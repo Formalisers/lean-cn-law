@@ -315,7 +315,7 @@ theorem timberExamples :
   [literalLedgerGapCandidate, companionPenaltyCandidate]
 
 @[legal_model] def timberCandidateBinding :
-    LegalModel (List (Interpretation.Candidate TimberCase)) :=
+    LegalModel (Unit → List (Interpretation.Candidate TimberCase)) :=
   ⟨{ source := art65p1, methods := [.literal, .systematic]
      supporting :=
        [⟨art66, .relatedProvision, "监督检查职责未自动包含具体制裁。"⟩,
@@ -324,7 +324,7 @@ theorem timberExamples :
      conclusion := "第65条第1款台账义务在本法责任章缺少直接对应罚则的线索，需并列考虑其他配套规范是否补充后果；不擅自定性。"
      scopeNote := "候选解释全部 unverified，不进入现行规则集，不作为缺陷入库。"
      externalFacts := ["其他法律、行政法规、地方性法规、规章及执法实践，均未在本模块内核定。"] },
-   timberInterpretationCandidates⟩
+   fun _ => timberInterpretationCandidates⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 两项候选解释均未进入现行规则集。 -/
