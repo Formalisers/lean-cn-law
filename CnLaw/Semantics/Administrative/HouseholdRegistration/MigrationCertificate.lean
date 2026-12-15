@@ -26,20 +26,25 @@ import CnLaw.Kernel.Organization
 namespace CnLaw.Semantics.HouseholdRegistration
 open CnLaw CnLaw.Organization CnLaw.Interpretation
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem ofBool_est (b : Bool) :
     FactStatus.ofBool b = .established ↔ b = true := by
   cases b <;> simp [FactStatus.ofBool]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem decide_true_of (p : Prop) [Decidable p] (h : p) : decide p = true := by
   simpa using h
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem decide_false_of (p : Prop) [Decidable p] (h : ¬ p) : decide p = false := by
   simpa using h
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem or_est_iff (a b : FactStatus) :
     a.or b = .established ↔ a = .established ∨ b = .established := by
   cases a <;> cases b <;> decide
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem not_est_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
@@ -378,11 +383,11 @@ theorem reissue_readings_disagree :
   applies := fun f => f.hasMigrationCertificate = .negated
   holds := fun f => documentRouteWithReissue f = .established
 
-@[legal_model] def interpretationCandidates : List (Interpretation.Candidate MoveInFacts) :=
+@[legal_model] def interpretationCandidates (_ : Unit) : List (Interpretation.Candidate MoveInFacts) :=
   [literalCandidate, reissueCandidate]
 
 @[legal_model] def interpretationCandidatesModel :
-    LegalModel (List (Interpretation.Candidate MoveInFacts)) :=
+    LegalModel (Unit → List (Interpretation.Candidate MoveInFacts)) :=
   ⟨{ source := art13p2
      methods := [.literal, .systematic]
      supporting := [⟨art13p1, .relatedProvision, "第 13 条第 1 款要求持迁移证件申报迁入。"⟩]
@@ -393,9 +398,9 @@ theorem reissue_readings_disagree :
 
 /-- 两项候选均不进入现行规则集。防误报；不作为缺陷入库；待法学复核。 -/
 theorem readingCandidates_pending :
-    interpretationCandidates.all (fun c => c.status = .unverified) = true ∧
+    (interpretationCandidatesModel.expected ()).all (fun c => c.status = .unverified) = true ∧
     literalCandidate.isCurrent = false ∧ reissueCandidate.isCurrent = false := by
-  simp [interpretationCandidates, literalCandidate, reissueCandidate,
+  simp [interpretationCandidatesModel, interpretationCandidates, literalCandidate, reissueCandidate,
     Interpretation.Candidate.isCurrent, Interpretation.CandidateStatus.inCurrentRuleSet]
 
 end CnLaw.Semantics.HouseholdRegistration
