@@ -9,10 +9,12 @@ import CnLaw.Kernel.Organization
 
 本模块核对统一缺陷线索 `a7ae4c60bb87` 所涉第 32 条补正逾期或补正后仍不齐的
 受理处理空白，并建模紧邻的第 82 条期限计算规则以及第 32 条第 2 款书面凭证义务。
-注意：任务提供的全国骨架文本第 32 条仅保留引言和末款，印刷分项（一）至（六）
-缺漏；本模块不编造缺失引文，只以任务文本可逐字核对的引言、末款和线索摘要所述
-分支类别建立模型，缺失分项的独立结构核对留待法学与语料复核。
-- 第 32 条引言：行政机关对申请人提出的行政许可申请应根据下列情况分别作出处理。
+第 32 条引文已按协调者依据 MCP 更新的官方现行文本逐字补齐五项：
+- 第（一）项：申请事项依法不需要取得行政许可的，应当即时告知申请人不受理；
+- 第（二）项：申请事项依法不属于本行政机关职权范围的，应当即时作出不予受理决定并告知向有关行政机关申请；
+- 第（三）项：申请材料存在可以当场更正的错误的，应当允许申请人当场更正；
+- 第（四）项：材料不齐全或者不符合法定形式的，应当当场或者在五日内一次告知需要补正的全部内容，逾期不告知的，自收到申请材料之日起即为受理；
+- 第（五）项：属于本行政机关职权范围，申请材料齐全、符合法定形式，或者申请人按照要求提交全部补正申请材料的，应当受理行政许可申请；
 - 第 32 条第 2 款：受理或不予受理应出具加盖专用印章和注明日期的书面凭证。
 - 第 82 条：本法规定的行政机关实施行政许可的期限以工作日计算，不含法定节假日。
 
@@ -119,6 +121,101 @@ theorem receiptChain_iff (d r : FactStatus) :
   provision := ⟨.registered "cn_04_043", "2019-04-23", ArticleId.ordinary 32, "1"⟩
   quotation := "行政机关对申请人提出的行政许可申请，应当根据下列情况分别作出处理："
 
+@[legal_source] def art32p1_1 : LawSource.SourceText where
+  provision := ⟨.registered "cn_04_043", "2019-04-23", ArticleId.ordinary 32, "1.1"⟩
+  quotation := "（一）申请事项依法不需要取得行政许可的，应当即时告知申请人不受理；"
+
+@[legal_source] def art32p1_2 : LawSource.SourceText where
+  provision := ⟨.registered "cn_04_043", "2019-04-23", ArticleId.ordinary 32, "1.2"⟩
+  quotation := "（二）申请事项依法不属于本行政机关职权范围的，应当即时作出不予受理的决定，并告知申请人向有关行政机关申请；"
+
+@[legal_source] def art32p1_3 : LawSource.SourceText where
+  provision := ⟨.registered "cn_04_043", "2019-04-23", ArticleId.ordinary 32, "1.3"⟩
+  quotation := "（三）申请材料存在可以当场更正的错误的，应当允许申请人当场更正；"
+
+@[legal_source] def art32p1_4 : LawSource.SourceText where
+  provision := ⟨.registered "cn_04_043", "2019-04-23", ArticleId.ordinary 32, "1.4"⟩
+  quotation := "（四）申请材料不齐全或者不符合法定形式的，应当当场或者在五日内一次告知申请人需要补正的全部内容，逾期不告知的，自收到申请材料之日起即为受理；"
+
+@[legal_source] def art32p1_5 : LawSource.SourceText where
+  provision := ⟨.registered "cn_04_043", "2019-04-23", ArticleId.ordinary 32, "1.5"⟩
+  quotation := "（五）申请事项属于本行政机关职权范围，申请材料齐全、符合法定形式，或者申请人按照本行政机关的要求提交全部补正申请材料的，应当受理行政许可申请。"
+
+@[legal_model] structure IntakePreliminaryFacts where
+  /-- 申请事项依法需要取得行政许可。 -/
+  requiresLicense : FactStatus
+  /-- 申请事项属于本行政机关职权范围。 -/
+  withinAuthority : FactStatus
+  /-- 行政机关已告知申请人向有关行政机关申请。 -/
+  referralInformed : FactStatus
+  /-- 申请材料存在可以当场更正的错误。 -/
+  onSiteCorrectable : FactStatus
+  /-- 行政机关允许申请人当场更正。 -/
+  onSiteCorrectionPermitted : FactStatus
+
+/-- 第（一）项：依法不需要取得行政许可时即时告知不受理的触发条件。 -/
+@[legal_model] def noLicenseNoticeDue (f : IntakePreliminaryFacts) : FactStatus :=
+  f.requiresLicense.not
+
+/-- 第（二）项：属于职权范围则不触发告知另申请；不属于职权时应告知向有关行政机关申请。 -/
+@[legal_model] def referralNoticeChain (f : IntakePreliminaryFacts) : FactStatus :=
+  f.withinAuthority.or f.referralInformed
+
+/-- 第（三）项：材料有可当场更正错误时应允许当场更正；无该错误时不由此项约束。 -/
+@[legal_model] def onSiteCorrectionChain (f : IntakePreliminaryFacts) : FactStatus :=
+  f.onSiteCorrectable.not.or f.onSiteCorrectionPermitted
+
+@[legal_model] structure IntakePreliminaryOutcome where
+  noLicenseNoticeDue : FactStatus
+  referralCompliant : FactStatus
+  onSiteCorrectionCompliant : FactStatus
+
+@[legal_model] def intakePreliminaryStatus (f : IntakePreliminaryFacts) :
+    IntakePreliminaryOutcome :=
+  { noLicenseNoticeDue := noLicenseNoticeDue f
+    referralCompliant := referralNoticeChain f
+    onSiteCorrectionCompliant := onSiteCorrectionChain f }
+
+@[legal_model] def intakePreliminaryModel :
+    LegalModel (IntakePreliminaryFacts → IntakePreliminaryOutcome) :=
+  ⟨{ source := art32p1
+     supporting := [⟨art32p1_1, .relatedProvision, "第（一）项：依法不需要取得行政许可的即时告知不受理。"⟩,
+       ⟨art32p1_2, .relatedProvision, "第（二）项：不属于职权范围的即时不予受理并告知向有关机关申请。"⟩,
+       ⟨art32p1_3, .relatedProvision, "第（三）项：可以当场更正的错误应允许当场更正。"⟩,
+       ⟨art32p1_4, .relatedProvision, "第（四）项：补正告知期限及逾期不告知的拟制受理。"⟩,
+       ⟨art32p1_5, .relatedProvision, "第（五）项：职权范围内材料齐全或补正齐全应受理。"⟩]
+     methods := [.literal, .systematic]
+     conclusion := "第 32 条五项分别规定不需要许可的即时告知、不属于职权的即时不予受理并告知另申请、可当场更正错误应允许当场更正、五工作日内一次告知补正及逾期拟制受理、以及符合条件的受理义务。"
+     scopeNote := "仅核对第（一）至（三）项的前期处理分支；第（四）（五）项与补正失败出口另由 SupplementCase 模型核对，均不认定缺陷。"
+     assumptions := ["以工作日序号表示第（四）项五日期限，且收件、告知、观察日顺序由外部核定。"]
+     externalFacts := ["是否需要许可、是否属于职权范围、是否告知另申请、材料是否可当场更正及是否允许当场更正。"] },
+   intakePreliminaryStatus⟩
+
+/-- 防误报；不作为缺陷入库；待法学复核。三项前期处理分支分别列出触发与合规条件。 -/
+theorem intakePreliminaryStatus_spec (f : IntakePreliminaryFacts) :
+    ((intakePreliminaryStatus f).noLicenseNoticeDue = .established ↔
+      f.requiresLicense = .negated) ∧
+    ((intakePreliminaryStatus f).referralCompliant = .established ↔
+      f.withinAuthority = .established ∨ f.referralInformed = .established) ∧
+    ((intakePreliminaryStatus f).onSiteCorrectionCompliant = .established ↔
+      f.onSiteCorrectable = .negated ∨ f.onSiteCorrectionPermitted = .established) := by
+  have h1 : (intakePreliminaryStatus f).noLicenseNoticeDue = .established ↔
+      f.requiresLicense = .negated := by
+    change noLicenseNoticeDue f = .established ↔ _
+    unfold noLicenseNoticeDue
+    exact not_est_iff _
+  have h2 : (intakePreliminaryStatus f).referralCompliant = .established ↔
+      f.withinAuthority = .established ∨ f.referralInformed = .established := by
+    change referralNoticeChain f = .established ↔ _
+    unfold referralNoticeChain
+    exact or_est_iff _ _
+  have h3 : (intakePreliminaryStatus f).onSiteCorrectionCompliant = .established ↔
+      f.onSiteCorrectable = .negated ∨ f.onSiteCorrectionPermitted = .established := by
+    change onSiteCorrectionChain f = .established ↔ _
+    unfold onSiteCorrectionChain
+    rw [or_est_iff, not_est_iff]
+  exact ⟨h1, h2, h3⟩
+
 /-- 申请人、收件与补正事实；noticeGiven 表示是否已一次告知全部补正内容。 -/
 @[legal_model] structure SupplementCase where
   /-- 申请事项属于本行政机关职权范围。 -/
@@ -186,7 +283,12 @@ theorem receiptChain_iff (d r : FactStatus) :
     LegalModel (SupplementCase → SupplementOutcome) :=
   ⟨{ source := art32p1
      methods := [.literal, .systematic]
-     supporting := [⟨art82, .relatedProvision, "第 82 条规定本条期限以工作日计算，不含法定节假日。"⟩,
+     supporting := [⟨art32p1_1, .relatedProvision, "第（一）项：不需要许可的即时告知不受理。"⟩,
+       ⟨art32p1_2, .relatedProvision, "第（二）项：不属于职权的不予受理并告知另申请。"⟩,
+       ⟨art32p1_3, .relatedProvision, "第（三）项：可当场更正错误允许当场更正。"⟩,
+       ⟨art32p1_4, .relatedProvision, "第（四）项：五工作日内一次告知补正及逾期拟制受理。"⟩,
+       ⟨art32p1_5, .relatedProvision, "第（五）项：职权范围内材料齐全或补正齐全应受理。"⟩,
+       ⟨art82, .relatedProvision, "第 82 条规定本条期限以工作日计算，不含法定节假日。"⟩,
        ⟨art32p2, .relatedProvision, "第 32 条第 2 款要求受理或不予受理时出具书面凭证。"⟩]
      conclusion := "对职权范围内材料不齐的申请先告知补正，按期补齐则受理，逾期不告知则拟制受理；不属于职权的不予受理。补正期限届满仍不齐或逾期不补正时，本条文义未给出受理或不予受理的出口。"
      scopeNote := "仅核对第 32 条列明处理路径及补正失败位置的规范状态，不判断应采何种补充处理，不认定立法瑕疵或解释空白。"

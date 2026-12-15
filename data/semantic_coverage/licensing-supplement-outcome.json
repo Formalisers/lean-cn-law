@@ -1,6 +1,12 @@
 [
   {
     "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.intakePreliminaryStatus_spec"
+  },
+  {
+    "law_id": "cn_04_043",
     "article": "82",
     "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
     "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.withinWorkingDays_iff"
