@@ -63,6 +63,12 @@
     "law_id": "cn_06_025",
     "article": "17",
     "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.stopMechanismCompliant_iff"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
     "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.filingExamples"
   },
   {

@@ -118,9 +118,9 @@ private theorem and_negated_left (a : FactStatus) : FactStatus.negated.and a = .
 @[legal_model] def prohibitionModel : LegalModel (FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := art9p2Source
      methods := [.literal]
-     conclusion := "未登记设立代表机构且开展临时活动未经备案的，不得在境内开展或变相开展活动，也不得接受委托、资助或代理。"
-     scopeNote := "仅核对禁止状态触发条件，不判断具体行为处罚。"
-     externalFacts := ["是否未登记设立代表机构、临时活动是否已备案。"] },
+     conclusion := "境外非政府组织未登记设立代表机构、开展临时活动未经备案的，不得在中国境内开展或者变相开展活动，不得委托、资助或者变相委托、资助中国境内任何单位和个人在中国境内开展活动。"
+     scopeNote := "仅核对境外非政府组织自身的禁止状态触发条件，不判断境内主体接受行为的责任或具体处罚。"
+     externalFacts := ["境外非政府组织是否未登记设立代表机构、临时活动是否未经备案。"] },
    unfiledProhibitionApplies⟩
 
 /-- 第17条第1款、第3款备案时间合规：普通情形须在开展前十五日（含）完成时间要求，
@@ -268,24 +268,51 @@ theorem extensionRefilingCompliant_iff (e r : FactStatus) :
   rw [or_eq_established_iff]
   simp [not_eq_established_iff]
 
-@[legal_model] def stopMechanismTriggered (findingViolatesArt5 notificationSent : FactStatus) :
-    FactStatus :=
-  FactStatus.all [findingViolatesArt5, notificationSent]
+/-- 第17条第5款义务触发事实：在备案临时活动域内，登记管理机关认定不符合第5条即触发
+及时通知中方合作单位停止活动的义务；通知发出与及时性另行检验履行。 -/
+@[legal_model] structure StopMechanismFacts where
+  filedTemporaryActivity : FactStatus
+  findingViolatesArt5 : FactStatus
+  notificationSent : FactStatus
+  notificationTimely : FactStatus
 
-@[legal_model] def stopModel : LegalModel (FactStatus → FactStatus → FactStatus) :=
+@[legal_model] def stopMechanismTriggered (f : StopMechanismFacts) : FactStatus :=
+  FactStatus.all [f.filedTemporaryActivity, f.findingViolatesArt5]
+
+@[legal_model] def stopMechanismCompliant (f : StopMechanismFacts) : FactStatus :=
+  FactStatus.all
+    [f.filedTemporaryActivity, f.findingViolatesArt5,
+     f.notificationSent, f.notificationTimely]
+
+@[legal_model] def stopModel :
+    LegalModel (StopMechanismFacts → FactStatus × FactStatus) :=
   ⟨{ source := art17p5Source
      methods := [.literal]
-     conclusion := "登记管理机关认为临时活动不符合第5条规定时，应及时通知中方合作单位停止活动。"
-     scopeNote := "仅核对通知停止机制触发状态，不判断第5条具体违规类型。"
-     externalFacts := ["登记管理机关是否认定不符合第5条及是否发出通知。"] },
-   stopMechanismTriggered⟩
+     conclusion := "登记管理机关认为备案的临时活动不符合第5条规定时，应及时通知中方合作单位停止活动；机关认定触发义务，通知发出与及时性检验履行。"
+     scopeNote := "仅在备案临时活动域内核对义务触发；不判断第5条具体违规类型，通知是否及时由外部事实核定，不自行设定具体时限。"
+     supporting := [⟨art17p1Source, .relatedProvision, "备案临时活动的范围依第17条第1款。"⟩]
+     externalFacts := ["是否属于备案临时活动、登记管理机关是否认定不符合第5条、是否发出通知及通知是否及时。"] },
+   fun f => (stopMechanismTriggered f, stopMechanismCompliant f)⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem stopMechanismTriggered_iff (v n : FactStatus) :
-    stopMechanismTriggered v n = .established ↔
-      v = .established ∧ n = .established := by
+/-- 防误报；不作为缺陷入库；待法学复核。
+备案临时活动被机关认定不符合第5条时，通知义务即触发，不取决于通知是否已发出或待定。 -/
+theorem stopMechanismTriggered_iff (f : StopMechanismFacts) :
+    stopMechanismTriggered f = .established ↔
+      f.filedTemporaryActivity = .established ∧
+      f.findingViolatesArt5 = .established := by
   unfold stopMechanismTriggered
   exact all2_eq_established_iff _ _
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+义务触发后，已发出通知且通知及时才构成履行合规。 -/
+theorem stopMechanismCompliant_iff (f : StopMechanismFacts) :
+    stopMechanismCompliant f = .established ↔
+      f.filedTemporaryActivity = .established ∧
+      f.findingViolatesArt5 = .established ∧
+      f.notificationSent = .established ∧
+      f.notificationTimely = .established := by
+  unfold stopMechanismCompliant
+  exact all4_eq_established_iff _ _ _ _
 
 /-- 合成对照：第17条期限12个月可过、13个月越界；延长未重新备案时否定；
 紧急活动时间要求成立而缺备案时综合状态否定。
@@ -303,7 +330,21 @@ theorem filingExamples :
     filingTimeCompliant .established (-100) = .established ∧
     filingTimeCompliant .undetermined (-100) = .undetermined ∧
     temporaryFilingObligation ⟨.negated, .established⟩ = .established ∧
-    temporaryFilingObligation ⟨.established, .established⟩ = .negated := by
+    temporaryFilingObligation ⟨.established, .established⟩ = .negated ∧
+    stopMechanismTriggered ⟨.established, .established, .negated, .negated⟩ =
+      .established ∧
+    stopMechanismTriggered ⟨.established, .established, .undetermined, .negated⟩ =
+      .established ∧
+    stopMechanismTriggered ⟨.established, .negated, .established, .established⟩ =
+      .negated ∧
+    stopMechanismCompliant ⟨.established, .established, .negated, .established⟩ =
+      .negated ∧
+    stopMechanismCompliant ⟨.established, .established, .undetermined, .established⟩ =
+      .undetermined ∧
+    stopMechanismCompliant ⟨.established, .established, .established, .negated⟩ =
+      .negated ∧
+    stopMechanismCompliant ⟨.established, .established, .established, .established⟩ =
+      .established := by
   decide
 
 /-! ## 第30条、第32条：活动后报告与境内主体接受禁止 -/
