@@ -15,8 +15,12 @@ import CnLaw.Kernel.Organization
 - 第 13 条第 1 款：到达迁入地后，城市三日内、农村十日内，由本人或户主持
   迁移证件申报迁入登记并缴销迁移证件。
 - 第 13 条第 2 款：没有迁移证件的公民仅列举复员转业退伍军人、回国华侨留学生、
-  被释放人员三类可凭其他证件申报迁入登记；未明定普通迁移人证书遗失、毁损后的
-  补办或替代申报路径。
+  被释放人员三类可凭其他证件申报迁入登记；条文本身未明定普通迁移人证书遗失、
+  毁损后的补办或替代申报路径。
+- 公安部公通字〔2021〕12号第 47 条另明列遗失或过期可向签发公安机关申请补领、
+  换领迁移证件，并凭所得迁移证件申请登记；该补领路径与无迁移证件的替代申报
+  不同，毁损情形另核。本模块区分原证遗失、申请补领、已获有效迁移证及仅持
+  其他替代材料，并从状态导出当前持证，避免以互斥输入构造分歧。
 
 共用口径：日期用自然数日序号，到达日与申报日按闭区间比较；无日期事实保留未定。
 “三日内/十日内”按到达日至申报日的日序号差处理，具体期间起算与顺延规则另核。
@@ -198,9 +202,9 @@ theorem migrationWindow_boundary :
   decide
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) :
+theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) (d : Nat) :
     migrationWindow rural a none = .undetermined ∧
-    migrationWindow rural none (some 1) = .undetermined := by
+    migrationWindow rural none (some d) = .undetermined := by
   cases a <;> simp [migrationWindow]
 
 /-! ## 第 13 条第 2 款：无迁移证件的三类凭证与遗失路径 -/
@@ -222,8 +226,14 @@ theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) :
   quotation := "（三）被人民法院、人民检察院或者公安机关释放的人，凭释放机关发给的证件。"
 
 @[legal_model] structure MoveInFacts where
-  /-- 持有迁移证件，或已依本条例外补办规则取得补发/替代证件。 -/
-  hasMigrationCertificate : FactStatus
+  /-- 原迁移证件已遗失（记载原证遗失事实，不直接等同于当前无有效迁移证）。 -/
+  originalCertificateLost : FactStatus
+  /-- 已向签发公安机关申请补领或换领迁移证件。 -/
+  reissueApplied : FactStatus
+  /-- 已取得补发或换发的有效迁移证件。 -/
+  reissuedCertificateObtained : FactStatus
+  /-- 仅持有其他替代材料（并非有效迁移证件）。 -/
+  substituteMaterialsOnly : FactStatus
   /-- 已按第 13 条第 1 款缴销迁移证件。 -/
   surrenderedCertificate : FactStatus
   /-- 第 13 条第 2 款第一类：复员、转业或退伍军人及兵役机关证件。 -/
@@ -235,27 +245,39 @@ theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) :
   /-- 第 13 条第 2 款第三类：被法院、检察院或公安机关释放及释放证件。 -/
   releasedByAuthority : FactStatus
   releaseDocument : FactStatus
-  /-- 本条例之外存在可适用的迁移证遗失补办或替代规则。 -/
-  supplementaryReissueRule : FactStatus
-  /-- 已依该外部规则取得补发或替代迁移证件。 -/
-  reissuedCertificate : FactStatus
+  /-- 本条例之外存在可适用的迁移证补领或换领规则（如公通字〔2021〕12号第47条）。 -/
+  reissueRuleApplicable : FactStatus
 
 @[legal_model] def listedDocumentBasis (f : MoveInFacts) : FactStatus :=
   (f.demobilizedOrRetired.and f.militaryCertificate).or
     ((f.returningOverseasOrStudent.and f.entryDocument).or
       (f.releasedByAuthority.and f.releaseDocument))
 
+/-- 由状态导出的当前持有效迁移证件：原证未遗失，或已取得补发、换发的有效
+迁移证件；仅持其他替代材料不构成持证。 -/
+@[legal_model] def currentMigrationCertificate (f : MoveInFacts) : FactStatus :=
+  (f.originalCertificateLost.not).or f.reissuedCertificateObtained
+
 /-- 仅依本条例第 13 条文义可申报迁入的凭证基础。 -/
 @[legal_model] def documentRouteLiteral (f : MoveInFacts) : FactStatus :=
-  f.hasMigrationCertificate.or (listedDocumentBasis f)
+  (currentMigrationCertificate f).or (listedDocumentBasis f)
 
-/-- 加入外部补办或替代规则后的凭证基础（待复核候选读法）。 -/
-@[legal_model] def documentRouteWithReissue (f : MoveInFacts) : FactStatus :=
-  (documentRouteLiteral f).or (f.supplementaryReissueRule.and f.reissuedCertificate)
+/-- 外部补领、换领路径：存在外部规则、已申请并取得有效迁移证件后申报。
+该路径所得仍是有效迁移证件，与仅持其他替代材料的无证申报不同。 -/
+@[legal_model] def documentRouteViaReissue (f : MoveInFacts) : FactStatus :=
+  (documentRouteLiteral f).or
+    (f.reissueRuleApplicable.and (f.reissueApplied.and f.reissuedCertificateObtained))
 
-/-- 第 13 条第 1 款持迁移证件者缴销证件的义务链；无迁移证件者不由此款要求缴销。 -/
+/-- 候选替代申报读法：普通迁移人遗失迁移证后仅持其他替代材料，未取得有效
+迁移证件时亦可申报迁入。此读法超出第 13 条文义，亦不同于公通字〔2021〕12号
+第 47 条凭补领所得迁移证件申报的路径，仅作未核验候选。 -/
+@[legal_model] def documentRouteWithSubstitute (f : MoveInFacts) : FactStatus :=
+  (documentRouteLiteral f).or
+    (f.originalCertificateLost.and f.substituteMaterialsOnly)
+
+/-- 第 13 条第 1 款持迁移证件者缴销证件的义务链；无有效迁移证件者不由此款要求缴销。 -/
 @[legal_model] def surrenderChain (f : MoveInFacts) : FactStatus :=
-  (f.hasMigrationCertificate.not).or f.surrenderedCertificate
+  (currentMigrationCertificate f).not.or f.surrenderedCertificate
 
 @[legal_model] def moveInDocumentModel : LegalModel (MoveInFacts → FactStatus) :=
   ⟨{ source := art13p2
@@ -264,32 +286,49 @@ theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) :
        ⟨art13p2_1, .relatedProvision, "第一类无迁移证件人员的凭证。"⟩,
        ⟨art13p2_2, .relatedProvision, "第二类无迁移证件人员的凭证。"⟩,
        ⟨art13p2_3, .relatedProvision, "第三类无迁移证件人员的凭证。"⟩]
-     conclusion := "有迁移证件者可持证申报；没有迁移证件者，条例仅列举三类特定人员凭所列证件申报。"
-     scopeNote := "仅核对条例明文列举的凭证基础，不判断遗失证件补办或行政机关裁量。"
-     externalFacts := ["是否持有迁移证件、三类特定身份及对应证件。"] },
+     conclusion := "当前持有有效迁移证件（包括依外部规则补领、换领所得的迁移证件）者可持证申报；没有迁移证件者，条例仅列举三类特定人员凭所列证件申报；仅持其他替代材料不当然构成凭证基础。"
+     scopeNote := "仅核对条例明文列举的凭证基础，不判断遗失或毁损证件补办、行政机关裁量或替代申报是否可行。"
+     externalFacts := ["原证是否遗失、是否取得补发或换发迁移证件、三类特定身份及对应证件、是否仅持其他替代材料。"] },
    documentRouteLiteral⟩
 
-@[legal_model] def reissueReadingModel : LegalModel (MoveInFacts → FactStatus) :=
+@[legal_model] def reissueRouteModel : LegalModel (MoveInFacts → FactStatus) :=
+  ⟨{ source := art13p2
+     methods := [.literal, .systematic]
+     supporting := [⟨art13p1, .relatedProvision, "第 13 条第 1 款要求持迁移证件申报迁入并缴销。"⟩]
+     conclusion := "依公通字〔2021〕12号第47条，遗失或过期可向签发公安机关申请补领、换领并凭所得迁移证件申请登记；所得为新有效迁移证件，故与严格持证路径衔接一致。"
+     scopeNote := "仅核对条例明文与补领取得新证后的路径衔接，不判断毁损、异地受理或原机关无法联系情形。"
+     externalFacts := ["原证遗失或过期、是否申请补领及是否取得补发或换发有效迁移证件。"] },
+   documentRouteViaReissue⟩
+
+@[legal_model] def substituteReadingModel : LegalModel (MoveInFacts → FactStatus) :=
   ⟨{ source := art13p2
      methods := [.systematic, .purposive]
      supporting := [⟨art13p1, .relatedProvision, "迁移证件申报与缴销的一般要求。"⟩]
-     conclusion := "将本条例外补办或替代证件规则纳入凭证基础，使普通迁移人遗失证件后可凭补发证件申报；此读法并无本条例明文依据。"
-     scopeNote := "仅为待复核候选解释，不进入现行规则集，不认定立法瑕疵或解释空白。"
-     externalFacts := ["是否存在外部补办规则及是否已取得补发或替代证件。"] },
-   documentRouteWithReissue⟩
+     conclusion := "假设普通迁移人遗失迁移证后仅持其他替代材料亦可申报迁入；此读法既无本条例明文，也不同于公通字〔2021〕12号第47条补领后凭所得迁移证件申报的路径。"
+     scopeNote := "仅为待复核候选解释，不进入现行规则集，不认定立法瑕疵或解释空白；毁损情形另核。"
+     externalFacts := ["原证是否遗失、是否仅持其他替代材料及是否已取得有效迁移证件。"] },
+   documentRouteWithSubstitute⟩
 
 @[legal_model] def surrenderModel : LegalModel (MoveInFacts → FactStatus) :=
   ⟨{ source := art13p1
      methods := [.literal]
-     conclusion := "持迁移证件申报迁入的，应缴销迁移证件；没有迁移证件的按第 2 款申报，不产生缴销原证件问题。"
-     scopeNote := "仅核对缴销义务触发，不判断缴销程序细节。"
-     externalFacts := ["是否持有迁移证件及是否已缴销。"] },
+     conclusion := "持有效迁移证件（含补领、换领所得有效迁移证件）申报迁入的，应缴销迁移证件；无有效迁移证件的按第 2 款申报，不产生缴销问题。"
+     scopeNote := "仅核对缴销义务触发，不判断缴销程序细节或遗失后补领程序。"
+     externalFacts := ["原证是否遗失或已获补发、换发迁移证件，以及是否已缴销。"] },
    surrenderChain⟩
+
+/-- 防误报；不作为缺陷入库；待法学复核。 -/
+theorem currentMigrationCertificate_iff (f : MoveInFacts) :
+    currentMigrationCertificate f = .established ↔
+      f.originalCertificateLost = .negated ∨
+        f.reissuedCertificateObtained = .established := by
+  unfold currentMigrationCertificate
+  rw [or_est_iff, not_est_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem documentRouteLiteral_iff (f : MoveInFacts) :
     documentRouteLiteral f = .established ↔
-      f.hasMigrationCertificate = .established ∨
+      currentMigrationCertificate f = .established ∨
       (f.demobilizedOrRetired = .established ∧ f.militaryCertificate = .established) ∨
       (f.returningOverseasOrStudent = .established ∧ f.entryDocument = .established) ∨
       (f.releasedByAuthority = .established ∧ f.releaseDocument = .established) := by
@@ -297,67 +336,107 @@ theorem documentRouteLiteral_iff (f : MoveInFacts) :
   simp only [or_est_iff, FactStatus.and_eq_established_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem documentRouteWithReissue_iff (f : MoveInFacts) :
-    documentRouteWithReissue f = .established ↔
+theorem documentRouteViaReissue_iff (f : MoveInFacts) :
+    documentRouteViaReissue f = .established ↔
       documentRouteLiteral f = .established ∨
-      (f.supplementaryReissueRule = .established ∧ f.reissuedCertificate = .established) := by
-  unfold documentRouteWithReissue
+      (f.reissueRuleApplicable = .established ∧ f.reissueApplied = .established ∧
+        f.reissuedCertificateObtained = .established) := by
+  unfold documentRouteViaReissue
+  simp only [or_est_iff, FactStatus.and_eq_established_iff]
+
+/-- 防误报；不作为缺陷入库；待法学复核。 -/
+theorem documentRouteWithSubstitute_iff (f : MoveInFacts) :
+    documentRouteWithSubstitute f = .established ↔
+      documentRouteLiteral f = .established ∨
+      (f.originalCertificateLost = .established ∧
+        f.substituteMaterialsOnly = .established) := by
+  unfold documentRouteWithSubstitute
   simp only [or_est_iff, FactStatus.and_eq_established_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem surrenderChain_iff (f : MoveInFacts) :
     surrenderChain f = .established ↔
-      f.hasMigrationCertificate = .negated ∨ f.surrenderedCertificate = .established := by
+      currentMigrationCertificate f = .negated ∨ f.surrenderedCertificate = .established := by
   unfold surrenderChain
   rw [or_est_iff, not_est_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem missingDocument_blocks_literal (f : MoveInFacts)
-    (hcert : f.hasMigrationCertificate = .negated)
+    (hcert : currentMigrationCertificate f = .negated)
     (hlisted : listedDocumentBasis f = .negated) :
     documentRouteLiteral f = .negated := by
   unfold documentRouteLiteral
   rw [hcert, hlisted]
   rfl
 
-/-! 遗失迁移证并取得外部补发证件的合成样本。 -/
+/-! 遗失原证、补领前后与仅持替代材料的合成样本。 -/
 
+/-- 原证遗失、未申请补领、未获有效迁移证，仅持其他替代材料且不属于三类人员。 -/
 @[legal_auxiliary "合成对照样本，不是独立法律规则"]
 def lostCertificateWitness : MoveInFacts :=
-  { hasMigrationCertificate := .negated, surrenderedCertificate := .negated,
+  { originalCertificateLost := .established, reissueApplied := .negated,
+    reissuedCertificateObtained := .negated, substituteMaterialsOnly := .established,
+    surrenderedCertificate := .negated,
     demobilizedOrRetired := .negated, militaryCertificate := .negated,
     returningOverseasOrStudent := .negated, entryDocument := .negated,
     releasedByAuthority := .negated, releaseDocument := .negated,
-    supplementaryReissueRule := .established, reissuedCertificate := .established }
+    reissueRuleApplicable := .established }
 
-/-- 严格按条例文义，无迁移证件且不属于三类列举人员时没有本条例内申报凭证基础。
+/-- 原证遗失后已申请补领并取得有效迁移证件，尚未缴销。 -/
+@[legal_auxiliary "合成对照样本，不是独立法律规则"]
+def reissuedCertificateWitness : MoveInFacts :=
+  { originalCertificateLost := .established, reissueApplied := .established,
+    reissuedCertificateObtained := .established, substituteMaterialsOnly := .negated,
+    surrenderedCertificate := .negated,
+    demobilizedOrRetired := .negated, militaryCertificate := .negated,
+    returningOverseasOrStudent := .negated, entryDocument := .negated,
+    releasedByAuthority := .negated, releaseDocument := .negated,
+    reissueRuleApplicable := .established }
+
+/-- 原证遗失且未获有效迁移证、仅持其他替代材料时，严格条文与补领路径均无
+本条例内申报凭证基础，且当前不持有可缴销的有效迁移证。
 防误报；不作为缺陷入库；待法学复核。 -/
 theorem literal_text_no_route :
-    documentRouteLiteral lostCertificateWitness = .negated := by
+    documentRouteLiteral lostCertificateWitness = .negated ∧
+    documentRouteViaReissue lostCertificateWitness = .negated ∧
+    currentMigrationCertificate lostCertificateWitness = .negated := by
   decide
 
-/-- 外部补办规则读法与严格文义读法对普通遗失证件者能否申报迁入给出相反结果。
+/-- 补领取得有效迁移证件后，状态导出的当前持证、严格条文路径与补领路径一致
+成立，未缴销时缴销义务成立。
 防误报；不作为缺陷入库；待法学复核。 -/
-theorem reissue_readings_disagree :
+theorem reissue_obtained_consistent :
+    currentMigrationCertificate reissuedCertificateWitness = .established ∧
+    documentRouteLiteral reissuedCertificateWitness = .established ∧
+    documentRouteViaReissue reissuedCertificateWitness = .established ∧
+    surrenderChain reissuedCertificateWitness = .negated := by
+  decide
+
+/-- 严格条文读法与无证替代申报读法在一致输入（原证遗失、未取得补发证件、
+仅持其他替代材料）上对普通遗失证件者能否申报迁入给出相反结果。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem substitute_readings_disagree :
     DisagreeOn
       (fun f : MoveInFacts =>
-        f.hasMigrationCertificate = .negated ∧
-        listedDocumentBasis f = .negated ∧
-        f.supplementaryReissueRule = .established ∧
-        f.reissuedCertificate = .established)
+        f.originalCertificateLost = .established ∧
+        f.reissuedCertificateObtained = .negated ∧
+        f.substituteMaterialsOnly = .established ∧
+        listedDocumentBasis f = .negated)
       (fun f => documentRouteLiteral f = .established)
-      (fun f => documentRouteWithReissue f = .established) := by
+      (fun f => documentRouteWithSubstitute f = .established) := by
   refine ⟨lostCertificateWitness, ?_, Or.inr ⟨?_, ?_⟩⟩
   · simp [lostCertificateWitness, listedDocumentBasis, FactStatus.or, FactStatus.and]
-  · simp [documentRouteWithReissue, documentRouteLiteral, listedDocumentBasis,
-      lostCertificateWitness, FactStatus.or, FactStatus.and]
+  · simp [documentRouteWithSubstitute, documentRouteLiteral,
+      currentMigrationCertificate, listedDocumentBasis,
+      lostCertificateWitness, FactStatus.or, FactStatus.and, FactStatus.not]
   · intro h
-    simp [documentRouteLiteral, listedDocumentBasis, lostCertificateWitness,
-      FactStatus.or, FactStatus.and] at h
+    simp [documentRouteLiteral, currentMigrationCertificate, listedDocumentBasis,
+      lostCertificateWitness, FactStatus.or, FactStatus.and, FactStatus.not] at h
 
 /-! 并列候选解释：均标记为 `unverified`，仅作线索复核对照。 -/
 
-/-- 严格文义候选：以第 13 条明列凭证为全部申报基础。 -/
+/-- 严格文义候选：以第 13 条明列凭证为全部申报基础；有效迁移证件含依补领
+规则取得的补发、换发证件。 -/
 @[legal_model] def literalCandidate : Interpretation.Candidate MoveInFacts where
   id := "household-13-literal-documents"
   provisionId := "cn_04_001#art13"
@@ -365,42 +444,43 @@ theorem reissue_readings_disagree :
   basis := { kind := .statutoryText
              sourceTitle := "中华人民共和国户口登记条例第 13 条"
              effectiveDate := some 19580109
-             scopeNote := "仅按条文列举判断迁入申报凭证基础。" }
+             scopeNote := "仅按条文列举判断迁入申报凭证基础；持证包括补领、换领所得有效迁移证件。" }
   status := .unverified
-  applies := fun f => f.hasMigrationCertificate = .negated
+  applies := fun f => currentMigrationCertificate f = .negated
   holds := fun f => documentRouteLiteral f = .established
 
-/-- 补办衔接候选：条例外补办或替代规则可补足凭证基础（待复核）。 -/
-@[legal_model] def reissueCandidate : Interpretation.Candidate MoveInFacts where
-  id := "household-13-supplementary-reissue"
+/-- 无证替代申报候选：假设普通迁移人遗失迁移证后仅持替代材料即可申报；
+与公通字〔2021〕12号第47条补领后凭所得迁移证件申报不同（待复核）。 -/
+@[legal_model] def substituteCandidate : Interpretation.Candidate MoveInFacts where
+  id := "household-13-substitute-materials"
   provisionId := "cn_04_001#art13"
   methods := [.systematic, .purposive]
   basis := { kind := .doctrinalOpinion
-             sourceTitle := "户口登记条例第 13 条迁移证遗失补办衔接假设"
+             sourceTitle := "户口登记条例第 13 条遗失迁移证后仅凭其他替代材料申报的假设"
              effectiveDate := some 19580109
-             scopeNote := "以行政补办或替代规则补足条例未列的普通遗失情形，条文本身并无明文。" }
+             scopeNote := "公通字〔2021〕12号第47条明列遗失或过期可向签发公安机关申请补领、换领，并凭所得迁移证件申请登记；无证替代申报与补领不同，毁损情形另核；条文本身并无明文。" }
   status := .unverified
-  applies := fun f => f.hasMigrationCertificate = .negated
-  holds := fun f => documentRouteWithReissue f = .established
+  applies := fun f => f.originalCertificateLost = .established
+  holds := fun f => documentRouteWithSubstitute f = .established
 
 @[legal_model] def interpretationCandidates (_ : Unit) : List (Interpretation.Candidate MoveInFacts) :=
-  [literalCandidate, reissueCandidate]
+  [literalCandidate, substituteCandidate]
 
 @[legal_model] def interpretationCandidatesModel :
     LegalModel (Unit → List (Interpretation.Candidate MoveInFacts)) :=
   ⟨{ source := art13p2
      methods := [.literal, .systematic]
      supporting := [⟨art13p1, .relatedProvision, "第 13 条第 1 款要求持迁移证件申报迁入。"⟩]
-     conclusion := "就普通迁移人遗失迁移证后的申报路径并列严格文义与外部补办衔接两项待复核解释。"
+     conclusion := "就普通迁移人遗失迁移证后是否可仅凭其他替代材料申报，并列严格文义与无证替代申报两项待复核解释；补领、换领后凭所得迁移证件申报与持证路径一致，另行核对。"
      scopeNote := "候选解释均不进入现行规则集，不擅自定性为立法瑕疵、解释空白或有意留白。"
-     externalFacts := ["是否持有迁移证件、是否属于三类列举人员及外部补办规则是否存在。"] },
+     externalFacts := ["原证是否遗失、是否已取得补发证件、是否仅持其他替代材料及是否属于三类列举人员。"] },
    interpretationCandidates⟩
 
 /-- 两项候选均不进入现行规则集。防误报；不作为缺陷入库；待法学复核。 -/
 theorem readingCandidates_pending :
     (interpretationCandidatesModel.expected ()).all (fun c => c.status = .unverified) = true ∧
-    literalCandidate.isCurrent = false ∧ reissueCandidate.isCurrent = false := by
-  simp [interpretationCandidatesModel, interpretationCandidates, literalCandidate, reissueCandidate,
+    literalCandidate.isCurrent = false ∧ substituteCandidate.isCurrent = false := by
+  simp [interpretationCandidatesModel, interpretationCandidates, literalCandidate, substituteCandidate,
     Interpretation.Candidate.isCurrent, Interpretation.CandidateStatus.inCurrentRuleSet]
 
 end CnLaw.Semantics.HouseholdRegistration

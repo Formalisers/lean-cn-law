@@ -45,13 +45,25 @@
     "law_id": "cn_04_001",
     "article": "13",
     "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.currentMigrationCertificate_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
     "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteLiteral_iff"
   },
   {
     "law_id": "cn_04_001",
     "article": "13",
     "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
-    "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteWithReissue_iff"
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteViaReissue_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteWithSubstitute_iff"
   },
   {
     "law_id": "cn_04_001",
@@ -75,7 +87,13 @@
     "law_id": "cn_04_001",
     "article": "13",
     "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
-    "theorem": "CnLaw.Semantics.HouseholdRegistration.reissue_readings_disagree"
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.reissue_obtained_consistent"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.substitute_readings_disagree"
   },
   {
     "law_id": "cn_04_001",
