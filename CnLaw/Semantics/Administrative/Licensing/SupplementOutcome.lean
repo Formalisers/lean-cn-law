@@ -25,18 +25,22 @@ import CnLaw.Kernel.Organization
 namespace CnLaw.Semantics.Licensing.SupplementOutcome
 open CnLaw CnLaw.Organization CnLaw.Interpretation
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem ofBool_decide_est (p : Prop) [Decidable p] :
     FactStatus.ofBool (decide p) = .established ↔ p := by
   by_cases h : p <;> simp [FactStatus.ofBool, h]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem ofBool_est (b : Bool) :
     FactStatus.ofBool b = .established ↔ b = true := by
   cases b <;> simp [FactStatus.ofBool]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem or_est_iff (a b : FactStatus) :
     a.or b = .established ↔ a = .established ∨ b = .established := by
   cases a <;> cases b <;> decide
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem not_est_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
@@ -319,11 +323,11 @@ theorem silence_deemed_acceptance :
   holds := fun c =>
     (acceptDuty c).or ((deemedAcceptance c).or (refusalDuty c)) = .established
 
-@[legal_model] def supplementCandidates : List (Interpretation.Candidate SupplementCase) :=
+@[legal_model] def supplementCandidates (_ : Unit) : List (Interpretation.Candidate SupplementCase) :=
   [literalGapCandidate, impliedDispositionCandidate]
 
 @[legal_model] def supplementCandidatesModel :
-    LegalModel (List (Interpretation.Candidate SupplementCase)) :=
+    LegalModel (Unit → List (Interpretation.Candidate SupplementCase)) :=
   ⟨{ source := art32p1
      methods := [.literal, .systematic]
      supporting := [⟨art82, .relatedProvision, "本条期限以工作日计算。"⟩]
@@ -369,10 +373,10 @@ theorem supplement_readings_disagree :
 
 /-- 两项候选均不进入现行规则集。防误报；不作为缺陷入库；待法学复核。 -/
 theorem readingCandidates_pending :
-    supplementCandidates.all (fun c => c.status = .unverified) = true ∧
+    (supplementCandidatesModel.expected ()).all (fun c => c.status = .unverified) = true ∧
     literalGapCandidate.isCurrent = false ∧
     impliedDispositionCandidate.isCurrent = false := by
-  simp [supplementCandidates, literalGapCandidate, impliedDispositionCandidate,
+  simp [supplementCandidatesModel, supplementCandidates, literalGapCandidate, impliedDispositionCandidate,
     Interpretation.Candidate.isCurrent, Interpretation.CandidateStatus.inCurrentRuleSet]
 
 end CnLaw.Semantics.Licensing.SupplementOutcome
