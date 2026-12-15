@@ -26,20 +26,25 @@ namespace CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior
 
 open CnLaw CnLaw.Organization
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem or_eq_established_iff (a b : FactStatus) :
     a.or b = .established ↔ a = .established ∨ b = .established := by
   cases a <;> cases b <;> decide
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem not_eq_established_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem and_negated_right (a : FactStatus) : a.and .negated = .negated := by
   cases a <;> rfl
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem and_negated_left (a : FactStatus) : FactStatus.negated.and a = .negated := by
   cases a <;> rfl
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem and4_eq_established_iff (a b c d : FactStatus) :
     FactStatus.all [a, b, c, d] = .established ↔
       a = .established ∧ b = .established ∧ c = .established ∧ d = .established := by
@@ -314,6 +319,7 @@ theorem top_level_gap_examples :
     [c.subject, c.violation,
      (c.hierarchicalSuperior.or c.otherSupervisor).not, c.specialProvision.not]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem literalGap_iff (c : SupervisorCase) :
     literalGap c = .established ↔
       c.subject = .established ∧ c.violation = .established ∧
@@ -322,6 +328,7 @@ private theorem literalGap_iff (c : SupervisorCase) :
   rw [and4_eq_established_iff]
   simp [not_eq_established_iff]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem extendedGap_iff (c : SupervisorCase) :
     extendedGap c = .established ↔
       c.subject = .established ∧ c.violation = .established ∧
