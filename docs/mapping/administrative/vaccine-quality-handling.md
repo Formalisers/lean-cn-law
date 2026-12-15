@@ -2,7 +2,7 @@
 
 ## 疫苗质量与安全信息处置（第70—78条）
 
-[《中华人民共和国疫苗管理法》](https://flk.npc.gov.cn/)（2019年6月29日通过，2019年12月1日施行，现行有效，`cn_04_069`；2026年12月15日核对）。模块 `CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling`，命名空间 `CnLaw.Semantics.VaccineAdministration`。本专题不重复 `StorageFines` 已覆盖的第85、86条单位罚款。
+[《中华人民共和国疫苗管理法》](https://flk.npc.gov.cn/)（2019年6月29日通过，2019年12月1日施行，现行有效，`cn_04_069`；2026年12月15日核对）。模块 `CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling`，命名空间 `CnLaw.Semantics.VaccineQualityHandling`。本专题不重复 `StorageFines` 已覆盖的第85、86条单位罚款。
 
 | 条款 | 核验场景与结论 | 公开定理 |
 | --- | --- | --- |

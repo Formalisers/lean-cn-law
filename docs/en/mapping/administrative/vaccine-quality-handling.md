@@ -2,7 +2,7 @@
 
 ## Vaccine quality and safety-information handling (Arts. 70–78)
 
-[PRC Vaccine Administration Law](https://flk.npc.gov.cn/) (adopted 2019-06-29, effective 2019-12-01, currently in force, `cn_04_069`; checked 2026-12-15). Module `CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling`, namespace `CnLaw.Semantics.VaccineAdministration`. This topic does not duplicate the institutional fines for Arts. 85–86 already covered by `StorageFines`.
+[PRC Vaccine Administration Law](https://flk.npc.gov.cn/) (adopted 2019-06-29, effective 2019-12-01, currently in force, `cn_04_069`; checked 2026-12-15). Module `CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling`, namespace `CnLaw.Semantics.VaccineQualityHandling`. This topic does not duplicate the institutional fines for Arts. 85–86 already covered by `StorageFines`.
 
 | Provision | Verification scenario and conclusion | Public theorems |
 | --- | --- | --- |

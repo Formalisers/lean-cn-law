@@ -27,7 +27,7 @@ import CnLaw.Kernel.Interpretation
 以正面模型和竞争解释候选显式呈现；候选全部标为 `unverified`，不认定立法缺陷，待法学复核。
 -/
 
-namespace CnLaw.Semantics.VaccineAdministration
+namespace CnLaw.Semantics.VaccineQualityHandling
 open CnLaw CnLaw.Organization
 open CnLaw.Interpretation
 
@@ -1464,4 +1464,4 @@ theorem art78_regression_reporters :
         .negated := by
   simp [art78ReportModel, art78Report, FactStatus.and, FactStatus.or]
 
-end CnLaw.Semantics.VaccineAdministration
+end CnLaw.Semantics.VaccineQualityHandling
