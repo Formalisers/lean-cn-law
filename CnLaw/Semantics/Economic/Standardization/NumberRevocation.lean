@@ -372,7 +372,7 @@ theorem numberRevocation_examples :
   [narrowNumberingCandidate, broadNumberingCandidate, abolitionProposalCandidate]
 
 @[legal_model] def numberCandidateBinding :
-    LegalModel (List (Interpretation.Candidate NumberingCase)) :=
+    LegalModel (Unit → List (Interpretation.Candidate NumberingCase)) :=
   ⟨{ source := art42, methods := [.literal, .systematic, .purposive]
      supporting :=
        [⟨art24p1, .relatedProvision, "编号规则义务为“未依法编号”的文义边界提供体系背景。"⟩,
@@ -380,7 +380,7 @@ theorem numberRevocation_examples :
      conclusion := "第42条“未依法编号”和“撤销相关标准编号”存在狭义与广义理解，且从未编号时撤销标的缺失；是否应补充废止标准路径须由法学复核判断。"
      scopeNote := "候选列表仅用于争点登记，全部 unverified，不进入现行规则集，不作缺陷定性。"
      externalFacts := ["是否有权解释、配套规范或修法动向，均未在本模型内核定。"] },
-   numberInterpretationCandidates⟩
+   fun _ => numberInterpretationCandidates⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 三个候选解释全部为 unverified，均不进入现行规则集。 -/
