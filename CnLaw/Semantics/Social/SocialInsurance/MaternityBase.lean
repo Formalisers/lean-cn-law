@@ -335,7 +335,7 @@ theorem registrationExamples :
   [literalPriorYearCandidate, currentYearFallbackCandidate]
 
 @[legal_model] def maternityCandidateBinding :
-    LegalModel (List (Interpretation.Candidate MaternityCase)) :=
+    LegalModel (Unit → List (Interpretation.Candidate MaternityCase)) :=
   ⟨{ source := art56p2, methods := [.literal, .systematic, .purposive]
      supporting :=
        [⟨art56p1, .relatedProvision, "津贴享受以第56条所列情形为要件。"⟩,
@@ -343,7 +343,7 @@ theorem registrationExamples :
      conclusion := "第56条第2款把津贴计发绑定于上年度单位职工月平均工资；新设单位或上年度无工资数据时严格文义基数缺失，是否允许本年度数据补位需配套规则明确，候选均未获有权确认。"
      scopeNote := "候选全部 unverified，不进入现行规则集；不擅自认定立法缺陷、解释空白或有意留白。"
      externalFacts := ["各地经办口径、规范性文件或有权解释是否规定补位规则，均未在本模块内核定。"] },
-   maternityCandidates⟩
+   fun _ => maternityCandidates⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 两项候选解释均未进入现行规则集。 -/
