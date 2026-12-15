@@ -79,10 +79,10 @@ theorem withinWorkingDays_iff (limit s f : Nat) :
   exact ofBool_decide_est _
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem withinWorkingDays_unknown (limit : Nat) (s : Option Nat) :
+theorem withinWorkingDays_unknown (limit : Nat) (s f : Option Nat) :
     withinWorkingDays limit s none = .undetermined ∧
-    withinWorkingDays limit none (some 1) = .undetermined := by
-  cases s <;> simp [withinWorkingDays]
+    withinWorkingDays limit none f = .undetermined := by
+  cases s <;> cases f <;> simp [withinWorkingDays]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem withinWorkingDays_boundary :
@@ -157,7 +157,8 @@ theorem receiptChain_iff (d r : FactStatus) :
 @[legal_model] def noLicenseNoticeDue (f : IntakePreliminaryFacts) : FactStatus :=
   f.requiresLicense.not
 
-/-- 第（二）项：属于职权范围则不触发告知另申请；不属于职权时应告知向有关行政机关申请。 -/
+/-- 第（二）项：属于职权范围则不触发告知另申请；不属于职权时应告知向有关行政机关申请。
+本谓词只核对职权归属与是否转告，不检验原文“即时作出不予受理决定”的即时性。 -/
 @[legal_model] def referralNoticeChain (f : IntakePreliminaryFacts) : FactStatus :=
   f.withinAuthority.or f.referralInformed
 
@@ -186,7 +187,7 @@ theorem receiptChain_iff (d r : FactStatus) :
        ⟨art32p1_5, .relatedProvision, "第（五）项：职权范围内材料齐全或补正齐全应受理。"⟩]
      methods := [.literal, .systematic]
      conclusion := "第 32 条五项分别规定不需要许可的即时告知、不属于职权的即时不予受理并告知另申请、可当场更正错误应允许当场更正、五工作日内一次告知补正及逾期拟制受理、以及符合条件的受理义务。"
-     scopeNote := "仅核对第（一）至（三）项的前期处理分支；第（四）（五）项与补正失败出口另由 SupplementCase 模型核对，均不认定缺陷。"
+     scopeNote := "仅核对第（一）至（三）项的前期处理分支，其中第（二）项只核职权归属与是否转告，不检验“即时”作出不予受理决定的时限；第（四）（五）项与补正失败出口另由 SupplementCase 模型核对，均不认定缺陷。"
      assumptions := ["以工作日序号表示第（四）项五日期限，且收件、告知、观察日顺序由外部核定。"]
      externalFacts := ["是否需要许可、是否属于职权范围、是否告知另申请、材料是否可当场更正及是否允许当场更正。"] },
    intakePreliminaryStatus⟩
@@ -248,10 +249,11 @@ theorem intakePreliminaryStatus_spec (f : IntakePreliminaryFacts) :
       if r ≤ n ∧ n ≤ o then .ofBool (decide (r + 5 < n)) else .undetermined
   | _, _, _, _ => .undetermined
 
-/-- 材料齐全或已按要求补齐且属于职权范围时的受理义务。 -/
+/-- 材料齐全或已按要求补齐且属于职权范围时的受理义务。第（五）项以申请人按要求提交
+全部补正材料为独立触发条件，不以机关另行证明第（四）项的按期告知为前提；迟延告知与
+逾期拟制受理分别由 `noticeTimely`、`noticeMissed`、`deemedAcceptance` 判断。 -/
 @[legal_model] def acceptDuty (c : SupplementCase) : FactStatus :=
-  c.withinAuthority.and
-    (c.completeOnFiling.or ((noticeTimely c).and c.supplementComplete))
+  c.withinAuthority.and (c.completeOnFiling.or c.supplementComplete)
 
 /-- 逾期不告知时自收到申请材料之日起即为受理的拟制受理。 -/
 @[legal_model] def deemedAcceptance (c : SupplementCase) : FactStatus :=
@@ -261,23 +263,27 @@ theorem intakePreliminaryStatus_spec (f : IntakePreliminaryFacts) :
 @[legal_model] def refusalDuty (c : SupplementCase) : FactStatus :=
   c.withinAuthority.not
 
-/-- 已告知补正、补正期限届满但补正材料仍不齐或逾期未补正的状态。 -/
+/-- 属于职权、初交材料不齐、补正期限届满且补正材料仍不齐或逾期未补正，
+同时不构成逾期不告知拟制受理的状态；不以机关已按期告知为必要条件。 -/
 @[legal_model] def gapPosition (c : SupplementCase) : FactStatus :=
-  FactStatus.all [c.withinAuthority, c.completeOnFiling.not, noticeTimely c,
+  FactStatus.all [c.withinAuthority, c.completeOnFiling.not,
     c.supplementWindowClosed, c.supplementComplete.not, (noticeMissed c).not]
 
-/-- 单次申请在本条各种处理路径下的输出。 -/
+/-- 单次申请在本条各种处理路径下的输出；告知是否及时作为独立判断列出，
+不与受理义务或拟制受理合并。 -/
 @[legal_model] structure SupplementOutcome where
   accept : FactStatus
   deemedAccept : FactStatus
   refuse : FactStatus
   gap : FactStatus
+  noticeTimely : FactStatus
 
 @[legal_model] def outcomeOf (c : SupplementCase) : SupplementOutcome :=
   { accept := acceptDuty c
     deemedAccept := deemedAcceptance c
     refuse := refusalDuty c
-    gap := gapPosition c }
+    gap := gapPosition c
+    noticeTimely := noticeTimely c }
 
 @[legal_model] def supplementOutcomeModel :
     LegalModel (SupplementCase → SupplementOutcome) :=
@@ -290,7 +296,7 @@ theorem intakePreliminaryStatus_spec (f : IntakePreliminaryFacts) :
        ⟨art32p1_5, .relatedProvision, "第（五）项：职权范围内材料齐全或补正齐全应受理。"⟩,
        ⟨art82, .relatedProvision, "第 82 条规定本条期限以工作日计算，不含法定节假日。"⟩,
        ⟨art32p2, .relatedProvision, "第 32 条第 2 款要求受理或不予受理时出具书面凭证。"⟩]
-     conclusion := "对职权范围内材料不齐的申请先告知补正，按期补齐则受理，逾期不告知则拟制受理；不属于职权的不予受理。补正期限届满仍不齐或逾期不补正时，本条文义未给出受理或不予受理的出口。"
+     conclusion := "对职权范围内材料不齐的申请，申请人按要求提交全部补正材料时即应受理，不另以机关证明第（四）项的按期告知为前提；机关逾期不告知则另发生拟制受理，不属于职权的不予受理。补正期限届满仍不齐或逾期不补正且未构成拟制受理时，本条文义未给出受理或不予受理的出口。"
      scopeNote := "仅核对第 32 条列明处理路径及补正失败位置的规范状态，不判断应采何种补充处理，不认定立法瑕疵或解释空白。"
      assumptions := ["以工作日序号表示期限，第五工作日届满前仍可告知，收件日与观察日先后由外部核定。"]
      externalFacts := ["是否属于本行政机关职权、材料是否齐全、是否一次告知、补正期限是否届满及申请人是否按要求提交全部补正材料。"] },
@@ -316,12 +322,11 @@ theorem noticeMissed_silence_iff (c : SupplementCase) (r o : Nat)
   rw [hg, hr, ho]
   exact ofBool_decide_est _
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
+/-- 防误报；不作为缺陷入库；待法学复核。受理义务不依赖机关是否按期告知。 -/
 theorem acceptDuty_iff (c : SupplementCase) :
     acceptDuty c = .established ↔
       c.withinAuthority = .established ∧
-        (c.completeOnFiling = .established ∨
-          (noticeTimely c = .established ∧ c.supplementComplete = .established)) := by
+        (c.completeOnFiling = .established ∨ c.supplementComplete = .established) := by
   unfold acceptDuty
   simp only [FactStatus.and_eq_established_iff, or_est_iff]
 
@@ -349,7 +354,6 @@ theorem gap_no_statutory_outcome (c : SupplementCase)
   rw [FactStatus.all_eq_established_iff] at h
   have hcomp := h c.withinAuthority (by simp)
   have hnotComplete := h c.completeOnFiling.not (by simp)
-  have htimely := h (noticeTimely c) (by simp)
   have hclosed := h c.supplementWindowClosed (by simp)
   have hnotSupplement := h c.supplementComplete.not (by simp)
   have hnotMissed := h (noticeMissed c).not (by simp)
@@ -358,7 +362,7 @@ theorem gap_no_statutory_outcome (c : SupplementCase)
   have hmNeg : noticeMissed c = .negated := (not_est_iff _).mp hnotMissed
   constructor
   · unfold acceptDuty
-    rw [hcomp, hcNeg, hsNeg, htimely]
+    rw [hcomp, hcNeg, hsNeg]
     rfl
   · constructor
     · unfold deemedAcceptance
@@ -378,8 +382,8 @@ theorem supplement_failure_no_outcome :
         supplementWindowClosed := .established, supplementComplete := .negated }
     gapPosition c = .established ∧ acceptDuty c = .negated ∧
       deemedAcceptance c = .negated ∧ refusalDuty c = .negated := by
-  simp [gapPosition, acceptDuty, deemedAcceptance, refusalDuty, noticeTimely,
-    noticeMissed, withinWorkingDays, FactStatus.all, FactStatus.and, FactStatus.or,
+  simp [gapPosition, acceptDuty, deemedAcceptance, refusalDuty,
+    noticeMissed, FactStatus.all, FactStatus.and, FactStatus.or,
     FactStatus.not, FactStatus.ofBool]
 
 /-- 逾期未告知的拟制受理：收件日后第五工作日届满仍属未逾期，第六工作日构成逾期。
@@ -445,7 +449,7 @@ private theorem supplementGapWitness_gap :
         observedDay := some 20, noticeDay := some 12,
         supplementWindowClosed := .established, supplementComplete := .negated }
     gapPosition c = .established := by
-  simp [gapPosition, noticeTimely, noticeMissed, withinWorkingDays, FactStatus.all,
+  simp [gapPosition, noticeMissed, FactStatus.all,
     FactStatus.and, FactStatus.not, FactStatus.ofBool]
 
 /-- 在补正失败的合成场景上，字面出口读法与体系完整读法给出相反判定。
