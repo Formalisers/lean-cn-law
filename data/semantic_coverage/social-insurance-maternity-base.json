@@ -70,5 +70,29 @@
     "article": "57",
     "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
     "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.registrationExamples"
+  },
+  {
+    "law_id": "cn_06_020",
+    "article": "56",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.eligibleCircumstance_iff"
+  },
+  {
+    "law_id": "cn_06_020",
+    "article": "56",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.art56EligibilityExamples"
+  },
+  {
+    "law_id": "cn_06_020",
+    "article": "57",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.art57_reviewBreach_iff"
+  },
+  {
+    "law_id": "cn_06_020",
+    "article": "57",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.art57_reviewExamples"
   }
 ]
