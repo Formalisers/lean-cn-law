@@ -112,7 +112,7 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
 
 @[legal_source] def art61CorrectionSource : LawSource.SourceText where
   provision := ⟨.registered "cn_05_041", "2022-08-01", 61, "1"⟩
-  quotation := "由上级机关责令改正"
+  quotation := "行政机关和法律、法规授权的具有管理公共事务职能的组织滥用行政权力，实施排除、限制竞争行为的，由上级机关责令改正；对直接负责的主管人员和其他直接责任人员依法给予处分。"
 
 @[legal_source] def art61DisciplineSource : LawSource.SourceText where
   provision := ⟨.registered "cn_05_041", "2022-08-01", 61, "1"⟩
@@ -128,9 +128,9 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
 
 /-- 第61条共用事实：主体、违法行为、上级机关是否存在、执法机构参与及特别规定。 -/
 @[legal_model] structure SuperiorFacts where
-  /-- 属于第39条至第45条的行政垄断主体。 -/
+  /-- 已按第61条核定属于行政机关或者法律、法规授权的具有管理公共事务职能的组织（衔接 art61Subject）。 -/
   subject : FactStatus
-  /-- 已实施滥用行政权力排除、限制竞争行为。 -/
+  /-- 已核定滥用行政权力，实施排除、限制竞争行为（衔接 art61Violation）。 -/
   violation : FactStatus
   /-- 存在法定的行政层级上级机关。 -/
   superiorExists : FactStatus
@@ -138,6 +138,44 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
   antitrustAgencyInvolved : FactStatus
   /-- 法律、行政法规对该处理另有规定。 -/
   specialProvision : FactStatus
+
+/-- 第61条主体与行为条件分解事实：行政机关或授权组织、滥用行政权力、排除或限制竞争。 -/
+@[legal_model] structure Art61ConductFacts where
+  administrativeOrgan : FactStatus
+  authorizedPublicAffairsOrg : FactStatus
+  abusesAdministrativePower : FactStatus
+  excludesOrRestrictsCompetition : FactStatus
+
+/-- 第61条主体范围：行政机关或者法律、法规授权的具有管理公共事务职能的组织。 -/
+@[legal_model] def art61Subject (f : Art61ConductFacts) : FactStatus :=
+  f.administrativeOrgan.or f.authorizedPublicAffairsOrg
+
+/-- 第61条行为条件：具备主体资格并滥用行政权力，实施排除、限制竞争行为。 -/
+@[legal_model] def art61Violation (f : Art61ConductFacts) : FactStatus :=
+  FactStatus.all
+    [art61Subject f, f.abusesAdministrativePower, f.excludesOrRestrictsCompetition]
+
+@[legal_model] def conductModel :
+    LegalModel ((Art61ConductFacts → FactStatus) × (Art61ConductFacts → FactStatus)) :=
+  ⟨{ source := art61CorrectionSource
+     methods := [.literal]
+     supporting := [⟨art39Source, .relatedProvision,
+       "第39条列举行政机关和授权组织实施行政垄断的具体形式之一。"⟩]
+     conclusion := "第61条主体为行政机关或法律、法规授权的具有管理公共事务职能的组织；行为条件为滥用行政权力，实施排除、限制竞争行为，之后才进入上级机关责令改正、处分、建议、书面报告及特别规定衔接。"
+     scopeNote := "仅核对主体与行为条件分解，不判断具体行政垄断行为类型或配套规定。"
+     externalFacts := ["主体的行政属性或授权属性、是否滥用行政权力及是否实施排除或限制竞争行为。"] },
+   (art61Subject, art61Violation)⟩
+
+/-- 第61条主体与行为条件分解的充要条件。防误报；不作为缺陷入库；待法学复核。 -/
+theorem art61_conduct_iff (f : Art61ConductFacts) :
+    art61Violation f = .established ↔
+      (f.administrativeOrgan = .established ∨
+        f.authorizedPublicAffairsOrg = .established) ∧
+      f.abusesAdministrativePower = .established ∧
+      f.excludesOrRestrictsCompetition = .established := by
+  unfold art61Violation art61Subject
+  rw [FactStatus.all_eq_established_iff]
+  simp [List.mem_cons, forall_eq_or_imp, forall_eq, or_eq_established_iff]
 
 /-- 第61条书面报告：无上级机关时报告对象缺位；特别规定另有处理时排除本条。 -/
 @[legal_model] def reportAvailable (f : SuperiorFacts) : FactStatus :=
@@ -164,8 +202,8 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
   ⟨{ source := art61ReportSource
      methods := [.literal]
      supporting := [⟨art61SpecialSource, .relatedProvision, "第61条第2款特别规定优先，排除本条报告路径。"⟩]
-     conclusion := "第61条要求将改正情况书面报告上级机关和反垄断执法机构；上级机关缺位时报告路径不能成立。"
-     scopeNote := "仅判断法定报告路径是否具备列明前提，不判断实际报告是否已经提交。"
+     conclusion := "主体实施滥用行政权力排除、限制竞争行为后，应当将有关改正情况书面报告上级机关和反垄断执法机构；上级机关缺位时报告路径不能成立。"
+     scopeNote := "仅判断法定报告路径是否具备列明前提，不判断实际报告是否已经提交或报告期限。"
      externalFacts := ["主体与违法行为是否成立、上级机关是否存在、特别规定是否适用。"] },
    reportAvailable⟩
 
@@ -174,33 +212,33 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
      methods := [.literal, .systematic]
      supporting := [⟨art39Source, .relatedProvision, "第39条确立行政垄断主体范围。"⟩,
        ⟨art61SpecialSource, .relatedProvision, "第61条第2款允许法律、行政法规另定处理。"⟩]
-     conclusion := "第61条把责令改正配置给上级机关；对处于行政层级顶端的机关，若无特别规定则可能无适格上级机关。"
+     conclusion := "第61条对具备主体资格并滥用行政权力、实施排除限制竞争行为者，把责令改正配置给上级机关；对处于行政层级顶端的机关，若无特别规定则可能无适格上级机关。"
      scopeNote := "不判断上位监督机关能否扩张解释，也不将主体空白自动定性为立法瑕疵。"
-     externalFacts := ["违法行为成立、上级机关是否存在及特别规定是否适用。"] },
+     externalFacts := ["主体与行为条件成立、上级机关是否存在及特别规定是否适用。"] },
    correctionAvailable⟩
 
 @[legal_model] def disciplineModel : LegalModel (SuperiorFacts → FactStatus) :=
   ⟨{ source := art61DisciplineSource
      methods := [.literal]
      supporting := [⟨art61CorrectionSource, .relatedProvision, "处分与责令改正在同句配置给上级机关处理路径。"⟩]
-     conclusion := "对直接负责的主管人员和其他直接责任人员依法给予处分与本条主体及处理前提一致。"
+     conclusion := "对直接负责的主管人员和其他直接责任人员依法给予处分，与主体、滥用行政权力实施排除限制竞争行为及上级机关处理路径相衔接。"
      scopeNote := "不判断处分种类、程序或责任人员身份。"
-     externalFacts := ["主体、违法行为、上级机关及特别规定事实。"] },
+     externalFacts := ["主体、行为条件、上级机关及特别规定事实。"] },
    disciplineAvailable⟩
 
 @[legal_model] def recommendationModel : LegalModel (SuperiorFacts → FactStatus) :=
   ⟨{ source := art61RecommendationSource
      methods := [.literal]
      supporting := [⟨art61CorrectionSource, .relatedProvision, "建议对象为「有关上级机关」。"⟩]
-     conclusion := "反垄断执法机构提出处理建议亦以存在有关上级机关为前提。"
+     conclusion := "对主体和行为条件成立者，反垄断执法机构可以向有关上级机关提出依法处理的建议；建议对象仍以上级机关存在为前提。"
      scopeNote := "不判断建议是否必须被采纳，也不判断执法机构内部程序。"
-     externalFacts := ["执法机构是否可提出建议、违法行为及上级机关是否存在。"] },
+     externalFacts := ["执法机构是否可提出建议、主体与行为条件及上级机关是否存在。"] },
    recommendationAvailable⟩
 
 @[legal_model] def specialModel : LegalModel (SuperiorFacts → FactStatus) :=
   ⟨{ source := art61SpecialSource
      methods := [.literal]
-     conclusion := "法律、行政法规对该处理另有规定时，依照其规定，不适用第61条默认处理路径。"
+     conclusion := "法律、行政法规对行政机关和授权组织滥用行政权力实施排除、限制竞争行为的处理另有规定时，依照其规定，不适用第61条默认处理路径。"
      scopeNote := "不判断是否存在其他法律、行政法规的特别规定，该事实由外部核定。"
      externalFacts := ["是否存在法律、行政法规另有处理规定。"] },
    specialHandlingApplies⟩
@@ -213,7 +251,7 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
   ⟨{ source := art61CorrectionSource
      methods := [.literal, .systematic]
      supporting := [⟨art61SpecialSource, .relatedProvision, "特别规定可另行提供处理路径，故排除空白判断。"⟩]
-     conclusion := "主体与违法行为成立、无上级机关且无特别规定时，第61条默认纠正机制缺乏适格主体。"
+     conclusion := "主体与滥用行政权力实施排除限制竞争行为成立、无上级机关且无特别规定时，第61条默认纠正机制缺乏适格主体。"
      scopeNote := "仅刻画第61条文本内部的默认机制缺口，不区分立法瑕疵、解释空白或有意留白。"
      externalFacts := ["主体、违法行为、上级机关是否存在及特别规定是否适用。"] },
    defaultMechanismGap⟩

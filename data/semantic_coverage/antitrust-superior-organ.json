@@ -64,5 +64,11 @@
     "article": "61",
     "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
     "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.superiorCandidateExamples"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.art61_conduct_iff"
   }
 ]
