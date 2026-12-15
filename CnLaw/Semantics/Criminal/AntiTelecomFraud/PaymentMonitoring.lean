@@ -26,23 +26,28 @@ namespace CnLaw.Semantics.AntiTelecomFraud.PaymentMonitoring
 
 open CnLaw CnLaw.Organization
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem or_eq_established_iff (a b : FactStatus) :
     a.or b = .established ↔ a = .established ∨ b = .established := by
   cases a <;> cases b <;> decide
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem and_eq_established_iff (a b : FactStatus) :
     a.and b = .established ↔ a = .established ∧ b = .established :=
   FactStatus.and_eq_established_iff a b
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem ofBool_and_decide_iff (p q : Prop) [Decidable p] [Decidable q] :
     FactStatus.ofBool (decide p && decide q) = .established ↔ p ∧ q := by
   by_cases hp : p <;> by_cases hq : q <;> simp [FactStatus.ofBool, hp, hq]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem all2_eq_established_iff (a b : FactStatus) :
     FactStatus.all [a, b] = .established ↔
       a = .established ∧ b = .established := by
   simp [FactStatus.all, FactStatus.and_eq_established_iff]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem all3_eq_established_iff (a b c : FactStatus) :
     FactStatus.all [a, b, c] = .established ↔
       a = .established ∧ b = .established ∧ c = .established := by
@@ -211,6 +216,7 @@ theorem art18MonitoringDuty_iff (f : AccountServiceFacts) :
   unfold art18MonitoringDuty
   exact all2_eq_established_iff _ _
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem art25p2DutySubject_bank_only_negated (k : ProviderKind)
     (ht : k.telecomOperator = .negated)
     (hi : k.internetServiceProvider = .negated) :
@@ -218,6 +224,7 @@ private theorem art25p2DutySubject_bank_only_negated (k : ProviderKind)
   unfold art25p2DutySubject
   simp [FactStatus.or, ht, hi]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem paymentSettlementProvider_bank_est (k : ProviderKind)
     (hb : k.bankingInstitution = .established) :
     paymentSettlementProvider k = .established := by
@@ -326,6 +333,7 @@ theorem art43BoundaryExamples :
     [(art25p2DutySubject c.provider).or (paymentSettlementProvider c.provider),
      c.listedBusiness]
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem literalStatus_iff (c : MonitoringCase) :
     literalMonitoringStatus c = .established ↔
       (c.provider.telecomOperator = .established ∨
@@ -373,6 +381,7 @@ def extendedMonitoringCandidate : Interpretation.Candidate MonitoringCase where
   applies := fun _ => True
   holds := fun c => extendedMonitoringStatus c = .established
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem extendedMonitoringStatus_iff (c : MonitoringCase) :
     extendedMonitoringStatus c = .established ↔
       (c.provider.telecomOperator = .established ∨
