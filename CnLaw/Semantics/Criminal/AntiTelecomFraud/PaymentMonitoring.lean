@@ -118,66 +118,130 @@ theorem paymentSettlementProvider_iff (k : ProviderKind) :
   provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "1"⟩
   quotation := "任何单位和个人不得为他人实施电信网络诈骗活动提供下列支持或者帮助："
 
+@[legal_source] def art25p1Item1Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "1.1"⟩
+  quotation := "（一）出售、提供个人信息；"
+
+@[legal_source] def art25p1Item2Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "1.2"⟩
+  quotation := "（二）帮助他人通过虚拟货币交易等方式洗钱；"
+
+@[legal_source] def art25p1Item3Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "1.3"⟩
+  quotation := "（三）其他为电信网络诈骗活动提供支持或者帮助的行为。"
+
 @[legal_source] def art25p2Source : LawSource.SourceText where
   provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "2"⟩
   quotation := "电信业务经营者、互联网服务提供者应当依照国家有关规定，履行合理注意义务，对利用下列业务从事涉诈支持、帮助活动进行监测识别和处置："
 
+@[legal_source] def art25p2Item1Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "2.1"⟩
+  quotation := "（一）提供互联网接入、服务器托管、网络存储、通讯传输、线路出租、域名解析等网络资源服务；"
+
+@[legal_source] def art25p2Item2Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "2.2"⟩
+  quotation := "（二）提供信息发布或者搜索、广告推广、引流推广等网络推广服务；"
+
+@[legal_source] def art25p2Item3Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "2.3"⟩
+  quotation := "（三）提供应用程序、网站等网络技术、产品的制作、维护服务；"
+
+@[legal_source] def art25p2Item4Source : LawSource.SourceText where
+  provision := ⟨.registered "cn_08_004", "2022-12-01", 25, "2.4"⟩
+  quotation := "（四）提供支付结算服务。"
+
 @[legal_model] structure SupportHelpFacts where
   anyUnitOrIndividual : FactStatus
   providesSupportForFraud : FactStatus
-  /-- 所提供支持属于本款「下列支持或者帮助」范围；项文未见于任务文本，作为外部事实。 -/
-  listedSupport : FactStatus
+  /-- 第（一）项：出售、提供个人信息。 -/
+  itemPersonalInfo : FactStatus
+  /-- 第（二）项：帮助他人通过虚拟货币交易等方式洗钱。 -/
+  itemMoneyLaundering : FactStatus
+  /-- 第（三）项：其他为电信网络诈骗活动提供支持或者帮助的行为。 -/
+  itemOtherSupport : FactStatus
+
+/-- 第25条第1款三项列举支持帮助行为择一成立。 -/
+@[legal_model] def supportItemListed (f : SupportHelpFacts) : FactStatus :=
+  f.itemPersonalInfo.or (f.itemMoneyLaundering.or f.itemOtherSupport)
 
 @[legal_model] def art25p1Prohibited (f : SupportHelpFacts) : FactStatus :=
-  FactStatus.all [f.anyUnitOrIndividual, f.providesSupportForFraud, f.listedSupport]
+  FactStatus.all [f.anyUnitOrIndividual, f.providesSupportForFraud, supportItemListed f]
 
 @[legal_model] def art25p1Model : LegalModel (SupportHelpFacts → FactStatus) :=
   ⟨{ source := art25p1Source
      methods := [.literal]
-     conclusion := "任何单位和个人不得为他人实施电信网络诈骗活动提供本款所列支持或者帮助；主体与帮助行为均需具备。"
-     scopeNote := "任务文本未列出本款项下具体项文，故仅将列举范围作为外部事实，不补写项号或项文。"
-     externalFacts := ["主体是否为任何单位或个人、是否提供支持帮助及是否属于本款列举范围。"] },
+     supporting := [⟨art25p1Item1Source, .relatedProvision, "第（一）项出售、提供个人信息。"⟩,
+       ⟨art25p1Item2Source, .relatedProvision, "第（二）项帮助他人通过虚拟货币交易等方式洗钱。"⟩,
+       ⟨art25p1Item3Source, .relatedProvision, "第（三）项其他支持、帮助行为。"⟩]
+     conclusion := "任何单位和个人不得为他人实施电信网络诈骗活动提供出售提供个人信息、帮助洗钱或者其他支持帮助行为。"
+     scopeNote := "仅核对主体、帮助电信网络诈骗事实与三项列举行为；不判断情节、责任或竞合。"
+     externalFacts := ["主体是否为任何单位或个人、是否提供支持帮助及三项列举行为是否成立。"] },
    art25p1Prohibited⟩
 
 /-- 第25条第2款义务主体：仅列电信业务经营者和互联网服务提供者。 -/
 @[legal_model] def art25p2DutySubject (k : ProviderKind) : FactStatus :=
   k.telecomOperator.or k.internetServiceProvider
 
+/-- 第25条第2款案涉业务与主体；四项业务逐项登记。 -/
 @[legal_model] structure MonitoringCase where
   provider : ProviderKind
-  /-- 案涉业务属于第2款「下列业务」范围；项文未见于任务文本，作为外部事实。 -/
-  listedBusiness : FactStatus
+  /-- 第（一）项：网络资源服务。 -/
+  networkResources : FactStatus
+  /-- 第（二）项：网络推广服务。 -/
+  networkPromotion : FactStatus
+  /-- 第（三）项：应用程序、网站等网络技术、产品的制作、维护服务。 -/
+  applicationTech : FactStatus
+  /-- 第（四）项：提供支付结算服务。 -/
+  paymentSettlement : FactStatus
 
-/-- 第25条第2款监测识别处置义务的适用状态：主体范围与业务范围均需成立。 -/
+/-- 第25条第2款四项列举业务择一成立。 -/
+@[legal_model] def listedBusiness (c : MonitoringCase) : FactStatus :=
+  c.networkResources.or (c.networkPromotion.or
+    (c.applicationTech.or c.paymentSettlement))
+
+/-- 第25条第2款监测识别处置义务的适用状态：主体范围与列举业务范围均需成立。 -/
 @[legal_model] def art25p2MonitoringDuty (c : MonitoringCase) : FactStatus :=
-  FactStatus.all [art25p2DutySubject c.provider, c.listedBusiness]
+  FactStatus.all [art25p2DutySubject c.provider, listedBusiness c]
 
 @[legal_model] def art25p2Model :
-    LegalModel ((ProviderKind → FactStatus) × (MonitoringCase → FactStatus)) :=
+    LegalModel ((ProviderKind → FactStatus) × (MonitoringCase → FactStatus) ×
+      (MonitoringCase → FactStatus)) :=
   ⟨{ source := art25p2Source
      methods := [.literal]
-     conclusion := "第25条第2款监测识别处置义务的主体仅列电信业务经营者、互联网服务提供者；未列银行业金融机构、非银行支付机构。"
-     scopeNote := "任务文本未含本款「下列业务」项文；是否包含支付结算业务由外部事实及法学复核确认，不自行填补。"
-     assumptions := ["业务是否属于本款列举范围为外部输入，模型不虚构项号或项文。"]
-     externalFacts := ["主体类别是否属于电信业务经营者或互联网服务提供者。", "利用的业务是否属于本款所列范围。"] },
-   (art25p2DutySubject, art25p2MonitoringDuty)⟩
+     supporting := [⟨art25p2Item1Source, .relatedProvision, "第（一）项网络资源服务。"⟩,
+       ⟨art25p2Item2Source, .relatedProvision, "第（二）项网络推广服务。"⟩,
+       ⟨art25p2Item3Source, .relatedProvision, "第（三）项应用程序、网站等网络技术、产品制作维护服务。"⟩,
+       ⟨art25p2Item4Source, .relatedProvision, "第（四）项提供支付结算服务。"⟩,
+       ⟨art15p1Source, .relatedProvision, "第15条列明支付结算服务由银行业金融机构、非银行支付机构提供。"⟩]
+     conclusion := "第25条第2款监测识别处置义务的主体仅列电信业务经营者、互联网服务提供者；所列业务包括网络资源、网络推广、应用程序网站技术及第四项支付结算服务。"
+     scopeNote := "第四项支付结算服务由第15条列明的银行业金融机构、非银行支付机构提供，但第25条第2款主体未列后者；是否扩张主体解释待法学复核，不自行填补。"
+     externalFacts := ["主体类别是否属于电信业务经营者或互联网服务提供者。", "四项列举业务是否分别成立。"] },
+   (art25p2DutySubject, listedBusiness, art25p2MonitoringDuty)⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art25p1Prohibited_iff (f : SupportHelpFacts) :
     art25p1Prohibited f = .established ↔
       f.anyUnitOrIndividual = .established ∧
-      f.providesSupportForFraud = .established ∧ f.listedSupport = .established := by
-  unfold art25p1Prohibited
-  exact all3_eq_established_iff _ _ _
+      f.providesSupportForFraud = .established ∧
+      (f.itemPersonalInfo = .established ∨
+        f.itemMoneyLaundering = .established ∨
+        f.itemOtherSupport = .established) := by
+  unfold art25p1Prohibited supportItemListed
+  rw [all3_eq_established_iff]
+  simp [or_eq_established_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art25p2MonitoringDuty_iff (c : MonitoringCase) :
     art25p2MonitoringDuty c = .established ↔
       (c.provider.telecomOperator = .established ∨
         c.provider.internetServiceProvider = .established) ∧
-      c.listedBusiness = .established := by
-  unfold art25p2MonitoringDuty art25p2DutySubject
-  rw [all2_eq_established_iff, or_eq_established_iff]
+      (c.networkResources = .established ∨
+        c.networkPromotion = .established ∨
+        c.applicationTech = .established ∨
+        c.paymentSettlement = .established) := by
+  unfold art25p2MonitoringDuty listedBusiness art25p2DutySubject
+  rw [all2_eq_established_iff]
+  simp [or_eq_established_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art25p2DutySubject_iff (k : ProviderKind) :
@@ -242,12 +306,13 @@ theorem art18_does_not_fill_art25p2
     (hi : k.internetServiceProvider = .negated)
     (hbiz : business = .established) :
     art18MonitoringDuty ⟨k, business⟩ = .established ∧
-    art25p2MonitoringDuty ⟨k, business⟩ = .negated := by
+    art25p2MonitoringDuty ⟨k, .negated, .negated, .negated, business⟩ = .negated := by
   constructor
   · unfold art18MonitoringDuty
     simp [FactStatus.all, FactStatus.and, paymentSettlementProvider_bank_est k hb, hbiz]
-  · unfold art25p2MonitoringDuty
-    simp [FactStatus.all, FactStatus.and, art25p2DutySubject_bank_only_negated k ht hi]
+  · unfold art25p2MonitoringDuty listedBusiness
+    simp [FactStatus.all, FactStatus.and, FactStatus.or,
+      art25p2DutySubject_bank_only_negated k ht hi, hbiz]
 
 /-- 合成对照：同一银行类支付主体及同一支付结算业务，第15条主体、第18条义务成立，
 第25条第2款义务主体与义务均不成立；同时展示电信业务经营者的正例。
@@ -262,10 +327,13 @@ theorem paymentSubjectExamples :
     paymentSettlementProvider bankOnly = .established ∧
     art18MonitoringDuty ⟨bankOnly, .established⟩ = .established ∧
     art25p2DutySubject bankOnly = .negated ∧
-    art25p2MonitoringDuty ⟨bankOnly, .established⟩ = .negated ∧
+    art25p2MonitoringDuty ⟨bankOnly, .negated, .negated, .negated, .established⟩ =
+      .negated ∧
     riskControlSubject bankOnly = .established ∧
-    art25p2MonitoringDuty ⟨telecomOnly, .established⟩ = .established ∧
-    art25p2MonitoringDuty ⟨telecomOnly, .undetermined⟩ = .undetermined := by
+    art25p2MonitoringDuty ⟨telecomOnly, .established, .negated, .negated, .negated⟩ =
+      .established ∧
+    art25p2MonitoringDuty ⟨telecomOnly, .negated, .negated, .negated, .undetermined⟩ =
+      .undetermined := by
   decide
 
 /-! ## 第43条：违反第25条第2款的行政罚款幅度 -/
@@ -331,16 +399,31 @@ theorem art43BoundaryExamples :
 @[legal_model] def extendedMonitoringStatus (c : MonitoringCase) : FactStatus :=
   FactStatus.all
     [(art25p2DutySubject c.provider).or (paymentSettlementProvider c.provider),
-     c.listedBusiness]
+     listedBusiness c]
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem listedBusiness_iff (c : MonitoringCase) :
+    listedBusiness c = .established ↔
+      (c.networkResources = .established ∨
+        c.networkPromotion = .established ∨
+        c.applicationTech = .established ∨
+        c.paymentSettlement = .established) := by
+  unfold listedBusiness
+  simp [or_eq_established_iff]
 
 @[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem literalStatus_iff (c : MonitoringCase) :
     literalMonitoringStatus c = .established ↔
       (c.provider.telecomOperator = .established ∨
         c.provider.internetServiceProvider = .established) ∧
-      c.listedBusiness = .established := by
+      listedBusiness c = .established := by
   unfold literalMonitoringStatus
-  exact art25p2MonitoringDuty_iff c
+  rw [art25p2MonitoringDuty_iff]
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact ⟨h1, (listedBusiness_iff c).mpr h2⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨h1, (listedBusiness_iff c).mp h2⟩
 
 @[legal_model] def monitoringCandidateModel :
     LegalModel ((MonitoringCase → FactStatus) × (MonitoringCase → FactStatus)) :=
@@ -388,7 +471,7 @@ private theorem extendedMonitoringStatus_iff (c : MonitoringCase) :
         c.provider.internetServiceProvider = .established ∨
         c.provider.bankingInstitution = .established ∨
         c.provider.nonBankPaymentInstitution = .established) ∧
-      c.listedBusiness = .established := by
+      listedBusiness c = .established := by
   unfold extendedMonitoringStatus art25p2DutySubject paymentSettlementProvider
   rw [all2_eq_established_iff]
   constructor
@@ -422,7 +505,7 @@ theorem monitoring_candidates_disagree_iff :
     (Interpretation.DisagreeOn (fun _ => True)
       literalMonitoringCandidate.holds extendedMonitoringCandidate.holds ↔
       ∃ c : MonitoringCase,
-        c.listedBusiness = .established ∧
+        listedBusiness c = .established ∧
         (c.provider.bankingInstitution = .established ∨
           c.provider.nonBankPaymentInstitution = .established) ∧
         c.provider.telecomOperator ≠ .established ∧
@@ -430,7 +513,7 @@ theorem monitoring_candidates_disagree_iff :
     literalMonitoringStatus
       ⟨{ telecomOperator := .negated, bankingInstitution := .established,
          nonBankPaymentInstitution := .negated, internetServiceProvider := .negated },
-       .established⟩ = .negated := by
+       .negated, .negated, .negated, .established⟩ = .negated := by
   refine ⟨rfl, rfl, ?_, by decide⟩
   constructor
   · rintro ⟨c, _hd, hdiff⟩
@@ -491,16 +574,19 @@ theorem monitoringCandidateExamples :
     let bankOnly : ProviderKind :=
       { telecomOperator := .negated, bankingInstitution := .established,
         nonBankPaymentInstitution := .negated, internetServiceProvider := .negated }
-    let c : MonitoringCase := ⟨bankOnly, .established⟩
+    let c : MonitoringCase := ⟨bankOnly, .negated, .negated, .negated, .established⟩
     literalMonitoringStatus c = .negated ∧
     extendedMonitoringStatus c = .established ∧
-    literalMonitoringStatus ⟨{ bankOnly with telecomOperator := .established }, .established⟩ =
-      .established ∧
-    extendedMonitoringStatus ⟨{ bankOnly with telecomOperator := .established }, .established⟩ =
-      .established ∧
+    literalMonitoringStatus
+      ⟨{ bankOnly with telecomOperator := .established }, .negated, .negated,
+        .negated, .established⟩ = .established ∧
+    extendedMonitoringStatus
+      ⟨{ bankOnly with telecomOperator := .established }, .negated, .negated,
+        .negated, .established⟩ = .established ∧
     let neither : ProviderKind :=
       { bankOnly with bankingInstitution := .negated, nonBankPaymentInstitution := .negated }
-    extendedMonitoringStatus ⟨neither, .established⟩ = .negated := by
+    extendedMonitoringStatus ⟨neither, .negated, .negated, .negated, .established⟩ =
+      .negated := by
   decide
 
 end CnLaw.Semantics.AntiTelecomFraud.PaymentMonitoring
