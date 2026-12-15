@@ -418,7 +418,7 @@ theorem monitoringExamples :
   [literalNoSanctionCandidate, companionPenaltySoilCandidate]
 
 @[legal_model] def soilWaterCandidateBinding :
-    LegalModel (List (Interpretation.Candidate MonitoringCase)) :=
+    LegalModel (Unit → List (Interpretation.Candidate MonitoringCase)) :=
   ⟨{ source := art41p1, methods := [.literal, .systematic]
      supporting :=
        [⟨art43, .relatedProvision, "监督检查主体规定本身不含处罚后果。"⟩,
@@ -429,7 +429,7 @@ theorem monitoringExamples :
      conclusion := "第41条监测上报义务在本法已建模责任条款内缺少直接行政罚则，需并列考虑其他配套规范是否补充；不擅自定性。"
      scopeNote := "候选解释全部 unverified，不进入现行规则集，不作为缺陷入库。"
      externalFacts := ["其他法律、行政法规、地方性法规、规章及执法实践，均未在本模块内核定。"] },
-   soilWaterCandidates⟩
+   fun _ => soilWaterCandidates⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 两项候选解释均未进入现行规则集。 -/
