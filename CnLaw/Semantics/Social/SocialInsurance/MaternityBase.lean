@@ -115,40 +115,38 @@ theorem art53_iff (c : MaternityCase) :
   fundPayment : FactStatus
 
 @[legal_model] def art54Benefits (c : MaternityCase) : Art54Outcome :=
-  { employeeBenefit := c.employerPaidMaternityInsurance
+  let employeeBenefit :=
+    FactStatus.all [c.employee, c.employerPaidMaternityInsurance]
+  { employeeBenefit := employeeBenefit
     spouseMedicalBenefit :=
-      FactStatus.and c.employerPaidMaternityInsurance c.unemployedSpouse
-    fundPayment :=
-      FactStatus.or c.employerPaidMaternityInsurance
-        (FactStatus.and c.employerPaidMaternityInsurance c.unemployedSpouse) }
+      FactStatus.all [c.employee, c.employerPaidMaternityInsurance, c.unemployedSpouse]
+    fundPayment := employeeBenefit }
 
 @[legal_model] def art54Binding : LegalModel (MaternityCase → Art54Outcome) :=
   ⟨{ source := art54p1, methods := [.literal]
      supporting := [⟨art54p2, .relatedProvision, "生育保险待遇包括生育医疗费用和生育津贴。"⟩]
-     conclusion := "用人单位已缴生育保险费的，其职工享受生育保险待遇；职工未就业配偶享受生育医疗费用待遇；所需资金从生育保险基金支付，待遇包含医疗费用与生育津贴。"
-     scopeNote := "只判断待遇与基金支付触发，不判断待遇具体金额、医疗费用目录或配偶资格细则。"
-     externalFacts := ["用人单位是否已缴生育保险费、职工未就业配偶身份及国家规定条件。"] },
+     conclusion := "用人单位已缴生育保险费的，其职工享受生育保险待遇；职工未就业配偶享受生育医疗费用待遇；所需资金从生育保险基金支付，待遇包含医疗费用与生育津贴。职工待遇与基金支付均以职工身份和单位已缴费为前提。"
+     scopeNote := "只判断职工身份与单位缴费两项前提下的待遇及基金支付触发，不判断待遇具体金额、医疗费用目录或配偶资格细则。"
+     externalFacts := ["是否职工身份、用人单位是否已缴生育保险费、职工未就业配偶身份及国家规定条件。"] },
    art54Benefits⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art54_iff (c : MaternityCase) :
     (art54Benefits c).employeeBenefit = .established ↔
-      c.employerPaidMaternityInsurance = .established ∧
+      c.employee = .established ∧ c.employerPaidMaternityInsurance = .established ∧
     ((art54Benefits c).spouseMedicalBenefit = .established ↔
-      c.employerPaidMaternityInsurance = .established ∧
+      c.employee = .established ∧ c.employerPaidMaternityInsurance = .established ∧
         c.unemployedSpouse = .established) := by
   unfold art54Benefits
-  simp [FactStatus.and_eq_established_iff]
+  simp [FactStatus.all, FactStatus.and_eq_established_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 单位缴费成立时基金支付成立；单位未缴费时两项待遇均不成立且基金支付不成立。 -/
 theorem art54_fundPayment_iff (c : MaternityCase) :
     (art54Benefits c).fundPayment = .established ↔
-      c.employerPaidMaternityInsurance = .established := by
+      c.employee = .established ∧ c.employerPaidMaternityInsurance = .established := by
   unfold art54Benefits
-  cases h : c.employerPaidMaternityInsurance <;>
-    cases s : c.unemployedSpouse <;>
-    simp [FactStatus.and, FactStatus.or]
+  simp [FactStatus.all, FactStatus.and_eq_established_iff]
 
 /-! ## 第56条：生育津贴三项情形与上年度月平均工资计发基数 -/
 
@@ -183,7 +181,7 @@ theorem eligibleCircumstance_iff (c : MaternityCase) :
 @[legal_model] def maternityAllowance (fallback : Bool) (c : MaternityCase) :
     AllowanceOutcome :=
   let entitled :=
-    FactStatus.and c.employerPaidMaternityInsurance (eligibleCircumstance c)
+    FactStatus.all [c.employee, c.employerPaidMaternityInsurance, eligibleCircumstance c]
   let base :=
     if fallback then
       match c.priorYearAverageMonthlyWageFen with
@@ -204,35 +202,52 @@ theorem eligibleCircumstance_iff (c : MaternityCase) :
      supporting :=
        [⟨art56p2, .relatedProvision, "生育津贴按职工所在用人单位上年度职工月平均工资计发。"⟩,
         ⟨art54p1, .relatedProvision, "职工享受生育保险待遇以用人单位已缴生育保险费为条件，并与第56条津贴要件结合。"⟩]
-     conclusion := "符合第56条第1款三项法定情形之一且用人单位已缴费的职工，其生育津贴按用人单位上年度职工月平均工资计发；上年度无工资数据时严格文义下计发基数缺失。"
+     conclusion := "职工符合第56条第1款三项法定情形之一且用人单位已缴费的，其生育津贴按用人单位上年度职工月平均工资计发；上年度无工资数据时严格文义下计发基数缺失。"
      scopeNote := "只判断津贴享受要件与月计发基数有无，不计算发放月数或津贴总额，也不把本年度补位当作现行明文。"
      assumptions := ["上年度/本年度月平均工资均以整数分计；选项 none 表示无已核定数据，不视为零工资。", "fallback 参数仅用于候选解释对照，不代表有权解释。"]
-     externalFacts := ["用人单位是否已缴生育保险费、是否符合第56条所列情形、上年度及本年度月平均工资数据。"] },
+     externalFacts := ["是否职工身份、用人单位是否已缴生育保险费、是否符合第56条所列情形、上年度及本年度月平均工资数据。"] },
    maternityAllowance⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 严格按上年度平均工资口径时，基数缺失当且仅当单位已缴、情形符合且上年度无数据。 -/
 theorem maternityAllowance_gap_iff (c : MaternityCase) :
     (maternityAllowance false c).baseGap = .established ↔
-      c.employerPaidMaternityInsurance = .established ∧
+      c.employee = .established ∧
+        c.employerPaidMaternityInsurance = .established ∧
         eligibleCircumstance c = .established ∧
         c.priorYearAverageMonthlyWageFen = none := by
   unfold maternityAllowance
-  cases hp : c.priorYearAverageMonthlyWageFen <;>
-    simp [FactStatus.and_eq_established_iff]
+  cases hp : c.priorYearAverageMonthlyWageFen with
+  | some w => simp
+  | none => simp [FactStatus.all, FactStatus.and_eq_established_iff]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 本年度补位读法下，仅当单位已缴、情形符合且上年度与本年度数据均缺失时仍存在基数缺口。 -/
 theorem maternityAllowance_fallback_gap_iff (c : MaternityCase) :
     (maternityAllowance true c).baseGap = .established ↔
-      c.employerPaidMaternityInsurance = .established ∧
+      c.employee = .established ∧
+        c.employerPaidMaternityInsurance = .established ∧
         eligibleCircumstance c = .established ∧
         c.priorYearAverageMonthlyWageFen = none ∧
         c.currentYearAverageMonthlyWageFen = none := by
   unfold maternityAllowance
-  cases hp : c.priorYearAverageMonthlyWageFen <;>
-    cases hc : c.currentYearAverageMonthlyWageFen <;>
-    simp [FactStatus.and_eq_established_iff]
+  cases hp : c.priorYearAverageMonthlyWageFen with
+  | some w => simp
+  | none =>
+      cases hc : c.currentYearAverageMonthlyWageFen with
+      | some w => simp
+      | none => simp [FactStatus.all, FactStatus.and_eq_established_iff]
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+上年度与本年度工资数据均缺失时，严格文义与本年度补位两种算法均无基数且缺口状态一致。 -/
+theorem bothYears_missing_agree (c : MaternityCase)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none)
+    (hCurrent : c.currentYearAverageMonthlyWageFen = none) :
+    (maternityAllowance false c).monthlyBaseFen = none ∧
+      (maternityAllowance true c).monthlyBaseFen = none ∧
+      (maternityAllowance false c).baseGap = (maternityAllowance true c).baseGap := by
+  unfold maternityAllowance
+  simp [hPrior, hCurrent]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 上年度数据存在时，两读法均采上年度月平均工资作为基数。 -/
@@ -401,7 +416,8 @@ theorem registrationExamples :
                effectiveDate := some 20181229
                scopeNote := "仅按上年度职工月平均工资计发，不补充本年度补位规则。" }
     status := .unverified
-    applies := fun c => c.employerPaidMaternityInsurance = .established ∧
+    applies := fun c => c.employee = .established ∧
+      c.employerPaidMaternityInsurance = .established ∧
       eligibleCircumstance c = .established ∧ c.priorYearAverageMonthlyWageFen = none
     holds := fun c => (maternityAllowance false c).baseGap = .established }
 
@@ -409,14 +425,15 @@ theorem registrationExamples :
   { id := "social-maternity-current-year-fallback"
     provisionId := "cn_06_020:2018-12-29:56.2"
     methods := [.systematic, .purposive]
-    basis := { kind := .adminRegulation
+    basis := { kind := .counterfactualOrDraft
                sourceTitle := "待核实的地方性规定或经办口径（本年度工资补位假设）"
-               scopeNote := "本年度补位尚无本条明文，具体补位规则待检索核实。" }
+               scopeNote := "本年度补位尚无本条明文，具体补位规则待检索核实；当前仅作尚无依据的反事实/草案对照假设。" }
     status := .unverified
-    applies := fun c => c.employerPaidMaternityInsurance = .established ∧
+    applies := fun c => c.employee = .established ∧
+      c.employerPaidMaternityInsurance = .established ∧
       eligibleCircumstance c = .established ∧ c.priorYearAverageMonthlyWageFen = none ∧
       (maternityAllowance true c).baseGap = .negated
-    holds := fun c => (maternityAllowance false c).baseGap ≠ .established }
+    holds := fun c => (maternityAllowance true c).baseGap = .established }
 
 @[legal_model] def maternityCandidates :
     List (Interpretation.Candidate MaternityCase) :=
@@ -443,17 +460,56 @@ theorem maternityCandidates_unverified :
 在同一新设单位无上年度、有本年度工资数据情形下，两项候选解释给出相反基数缺口结论。 -/
 theorem maternityCandidates_disagree :
     Interpretation.DisagreeOn
-      (fun c : MaternityCase => c.employerPaidMaternityInsurance = .established ∧
-        eligibleCircumstance c = .established ∧ c.priorYearAverageMonthlyWageFen = none)
+      (fun c : MaternityCase =>
+        literalPriorYearCandidate.applies c ∧ currentYearFallbackCandidate.applies c)
       literalPriorYearCandidate.holds currentYearFallbackCandidate.holds := by
   refine ⟨⟨.established, .established, .negated, .established, .negated, .negated, none,
       some 100000, .established, some 1, some 40⟩, ?_, ?_⟩
-  · decide
+  · simp only [literalPriorYearCandidate, currentYearFallbackCandidate, maternityAllowance,
+      FactStatus.all, FactStatus.and, FactStatus.or, eligibleCircumstance]
+    decide
   · left
     constructor
     · simp only [literalPriorYearCandidate, maternityAllowance]
       decide
     · simp only [currentYearFallbackCandidate, maternityAllowance]
       decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+合成回归：职工身份否定或待定时，第54条职工待遇、基金支付与第56条津贴资格/基数缺口
+及两项候选适用域均相应否定或待定。 -/
+theorem art54_employeeIdentityExamples :
+    let c : MaternityCase :=
+      ⟨.negated, .established, .negated, .established, .negated, .negated, none,
+        some 100000, .established, some 1, some 40⟩
+    (art54Benefits c).employeeBenefit = .negated ∧
+    (art54Benefits c).fundPayment = .negated ∧
+    (art54Benefits { c with employee := .undetermined }).employeeBenefit = .undetermined ∧
+    (art54Benefits { c with employee := .undetermined }).fundPayment = .undetermined ∧
+    (art54Benefits { c with unemployedSpouse := .established }).employeeBenefit = .negated ∧
+    (art54Benefits { c with unemployedSpouse := .established }).spouseMedicalBenefit =
+      .negated := by
+  decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+合成回归：职工身份否定或待定时，第56条津贴资格与基数缺口及两项候选适用域同步受限。 -/
+theorem art56_employeeIdentityExamples :
+    let c : MaternityCase :=
+      ⟨.negated, .established, .negated, .established, .negated, .negated, none,
+        some 100000, .established, some 1, some 40⟩
+    (maternityAllowance false c).entitlement = .negated ∧
+    (maternityAllowance false c).baseGap = .negated ∧
+    (maternityAllowance true c).baseGap = .negated ∧
+    (maternityAllowance false { c with employee := .undetermined }).entitlement =
+      .undetermined ∧
+    (maternityAllowance false { c with employee := .undetermined }).baseGap =
+      .undetermined ∧
+    ¬ literalPriorYearCandidate.applies c ∧
+    ¬ currentYearFallbackCandidate.applies c ∧
+    let d : MaternityCase := { c with employee := .established }
+    literalPriorYearCandidate.applies d ∧
+    currentYearFallbackCandidate.applies d := by
+  simp only [literalPriorYearCandidate, currentYearFallbackCandidate]
+  decide
 
 end CnLaw.Semantics.SocialInsurance.MaternityBase

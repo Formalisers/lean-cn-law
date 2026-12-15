@@ -19,6 +19,12 @@
   },
   {
     "law_id": "cn_06_020",
+    "article": "54",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.art54_employeeIdentityExamples"
+  },
+  {
+    "law_id": "cn_06_020",
     "article": "56",
     "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
     "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.maternityAllowance_gap_iff"
@@ -28,6 +34,18 @@
     "article": "56",
     "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
     "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.maternityAllowance_fallback_gap_iff"
+  },
+  {
+    "law_id": "cn_06_020",
+    "article": "56",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.bothYears_missing_agree"
+  },
+  {
+    "law_id": "cn_06_020",
+    "article": "56",
+    "module": "CnLaw.Semantics.Social.SocialInsurance.MaternityBase",
+    "theorem": "CnLaw.Semantics.SocialInsurance.MaternityBase.art56_employeeIdentityExamples"
   },
   {
     "law_id": "cn_06_020",
