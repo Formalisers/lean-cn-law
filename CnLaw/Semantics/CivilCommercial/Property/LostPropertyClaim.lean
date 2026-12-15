@@ -418,13 +418,13 @@ theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
   [literalKnownGapCandidate, notificationAnalogCandidate, voluntaryNoticeCandidate]
 
 @[legal_model] def lostPropertyCandidateBinding :
-    LegalModel (List (Interpretation.Candidate LostPropertyFacts)) :=
+    LegalModel (Unit → List (Interpretation.Candidate LostPropertyFacts)) :=
   ⟨{ source := art315, methods := [.literal, .systematic, .purposive]
      supporting := [⟨art318, .relatedProvision, "第318条以招领公告发布日为一年期间起算点。"⟩]
      conclusion := "知道权利人不领取时公告程序与第318条起算点存在字面衔接空白，候选解释包括承认空白、类推通知后起算及有关部门主动公告三种路径；均未获有权确认。"
      scopeNote := "候选全部 unverified，不进入现行规则集；不擅自认定立法缺陷或解释空白。"
      externalFacts := ["有关部门是否实际主动公告、是否有其他规范或有权解释，均未在本模块内核定。"] },
-   lostPropertyCandidates⟩
+   fun _ => lostPropertyCandidates⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 三项候选解释均未进入现行规则集。 -/
