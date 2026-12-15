@@ -1,0 +1,17 @@
+---
+
+## PRC Social Insurance Law: maternity-allowance base and missing prior-year wages for newly established employers
+
+[PRC Social Insurance Law](https://flk.npc.gov.cn/) (amended and effective 2018-12-29; national skeleton `law_id` `cn_06_020`; checked 2026-12-15).
+Module `CnLaw.Semantics.Social.SocialInsurance.MaternityBase`, theorem prefix `CnLaw.Semantics.SocialInsurance.MaternityBase`. Claimed in [legal-review Issue #446](https://github.com/lean-cn-law/lean-cn-law/issues/446). Existing `SocialInsuranceBaseBounds`, `Assessment` and other modules are left untouched.
+
+| Provision | Scenario checked and result | Public theorems |
+| --- | --- | --- |
+| Art. 53 | Employees participate in maternity insurance, the employer contributes, and the employee does not; duties are triggered by employee status. | `art53_iff` |
+| Art. 54 | Where the employer has paid maternity insurance, the employee enjoys maternity benefits, an unemployed spouse enjoys medical-expense benefits, fund payment is tied to payment by the employer, and benefits include medical expenses and maternity allowance. | `art54_iff`, `art54_fundPayment_iff` |
+| Art. 56 | Where the employer has paid and a prescribed circumstance is met, maternity allowance is payable; under the literal rule the base is the prior year's average monthly employee wage, so missing prior-year data leaves the monthly base unresolved; the current-year fallback candidate supplies a base where prior-year data is absent but current-year data exists; a zero wage is preserved rather than treated as missing; existing prior-year data is preserved under both readings. | `maternityAllowance_gap_iff`, `maternityAllowance_fallback_gap_iff`, `priorYear_preserved`, `maternityBaseExamples`, `maternityCandidates_unverified`, `maternityCandidates_disagree` |
+| Art. 57(1) | An employer must apply for social-insurance registration within 30 days of establishment; day 30 inclusive is timely for an application or elapsed period, day 31 is late, and unknown dates remain undetermined. | `art57_lateApplication_iff`, `art57_noApplication_iff`, `registrationExamples` |
+
+Synthetic regressions hold other facts fixed while varying prior-year/current-year wage data, employer payment, listed circumstance and zero wage: for a newly established employer with no prior-year data but current-year data, the literal `baseGap` is established while the current-year fallback reading yields a base; failure to pay or non-qualifying circumstance negates the gap; prior-year data `some 0` preserves a zero base rather than treating it as missing. Registration boundary regressions verify days 30 and 31.
+
+Wage bases are integers in fen, and `Option Nat` distinguishes no data from zero wage; the supplied statutory text does not enumerate the "one of the following circumstances" items of Art. 56, so they are external facts. The model does not decide allowance duration in months, maternity-leave days, medical-expense catalogues, specific local fallback rules, or other provisions; Art. 57 models only the para. 1 application deadline. Both candidates (a literal prior-year rule producing a base gap vs. current-year wage fallback) are `unverified` and outside the current rule set. The clue that a newly established employer with no prior-year wages lacks an Art. 56 maternity-allowance calculation base (`ae8231661021`) **awaits legal review** and is not classified as `legislativeDefect`/`interpretiveGap`/`constructiveLeave`.
