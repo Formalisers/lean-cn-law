@@ -417,8 +417,12 @@ theorem monitoring_candidates_disagree_iff :
         (c.provider.bankingInstitution = .established ∨
           c.provider.nonBankPaymentInstitution = .established) ∧
         c.provider.telecomOperator ≠ .established ∧
-        c.provider.internetServiceProvider ≠ .established) := by
-  refine ⟨rfl, rfl, ?_⟩
+        c.provider.internetServiceProvider ≠ .established) ∧
+    literalMonitoringStatus
+      ⟨{ telecomOperator := .negated, bankingInstitution := .established,
+         nonBankPaymentInstitution := .negated, internetServiceProvider := .negated },
+       .established⟩ = .negated := by
+  refine ⟨rfl, rfl, ?_, by decide⟩
   constructor
   · rintro ⟨c, _hd, hdiff⟩
     rcases hdiff with ⟨h1, h2⟩ | ⟨h1, h2⟩
