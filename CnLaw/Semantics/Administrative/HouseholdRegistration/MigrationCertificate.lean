@@ -211,15 +211,15 @@ theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) :
 
 @[legal_source] def art13p2_1 : LawSource.SourceText where
   provision := ⟨.registered "cn_04_001", "1958-01-09", ArticleId.ordinary 13, "2.1"⟩
-  quotation := "一、复员、转业和退伍的军人，凭县、市兵役机关或者团以上军事机关发给的证件；"
+  quotation := "（一）复员、转业和退伍的军人，凭县、市兵役机关或者团以上军事机关发给的证件；"
 
 @[legal_source] def art13p2_2 : LawSource.SourceText where
   provision := ⟨.registered "cn_04_001", "1958-01-09", ArticleId.ordinary 13, "2.2"⟩
-  quotation := "二、从国外回来的华侨和留学生，凭中华人民共和国护照或者入境证件；"
+  quotation := "（二）从国外回来的华侨和留学生，凭中华人民共和国护照或者入境证件；"
 
 @[legal_source] def art13p2_3 : LawSource.SourceText where
   provision := ⟨.registered "cn_04_001", "1958-01-09", ArticleId.ordinary 13, "2.3"⟩
-  quotation := "三、被人民法院、人民检察院或者公安机关释放的人，凭释放机关发给的证件。"
+  quotation := "（三）被人民法院、人民检察院或者公安机关释放的人，凭释放机关发给的证件。"
 
 @[legal_model] structure MoveInFacts where
   /-- 持有迁移证件，或已依本条例外补办规则取得补发/替代证件。 -/

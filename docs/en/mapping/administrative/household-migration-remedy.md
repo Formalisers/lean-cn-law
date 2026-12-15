@@ -3,7 +3,7 @@
 ## Household Registration Regulations of the PRC, Arts. 10, 11 and 13: migration certificates and move-in registration
 
 [Household Registration Regulations of the PRC](https://flk.npc.gov.cn/) (`cn_04_001`), effective on 9 January 1958; checked on 15 December 2026.
-This topic tracks legal review claim [#444](https://github.com/lean-cn-law/lean-cn-law/issues/444) and clue `e422be1afdcd`.
+This topic tracks legal review claim [#444](https://github.com/lean-cn-law/lean-cn-law/issues/444) and clue `e422be1afdcd`. The three items of Art. 13(2) have been synchronized verbatim with the coordinator's MCP-updated current official text using the "(1)–(3)" numbering.
 Module `CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate`, namespace `CnLaw.Semantics.HouseholdRegistration`.
 
 | Provision | Verified scenario and conclusion | Public theorems |

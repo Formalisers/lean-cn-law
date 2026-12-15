@@ -3,7 +3,7 @@
 ## 《中华人民共和国户口登记条例》第 10、11、13 条：迁移证件与迁入登记
 
 [《中华人民共和国户口登记条例》](https://flk.npc.gov.cn/)（`cn_04_001`，1958-01-09 施行，核对日期 2026-12-15）。
-本案对应法学复核认领 [#444](https://github.com/lean-cn-law/lean-cn-law/issues/444) 与线索 `e422be1afdcd`。
+本案对应法学复核认领 [#444](https://github.com/lean-cn-law/lean-cn-law/issues/444) 与线索 `e422be1afdcd`。第 13 条第 2 款三项分项已按协调者 MCP 更新后的官方现行文本逐字同步为“（一）至（三）”编号。
 模块 `CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate`，命名空间 `CnLaw.Semantics.HouseholdRegistration`。
 
 | 条款 | 核验场景与结论 | 公开定理 |
