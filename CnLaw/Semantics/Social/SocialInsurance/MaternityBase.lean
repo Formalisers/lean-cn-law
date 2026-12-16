@@ -431,8 +431,7 @@ theorem registrationExamples :
     status := .unverified
     applies := fun c => c.employee = .established ∧
       c.employerPaidMaternityInsurance = .established ∧
-      eligibleCircumstance c = .established ∧ c.priorYearAverageMonthlyWageFen = none ∧
-      (maternityAllowance true c).baseGap = .negated
+      eligibleCircumstance c = .established ∧ c.priorYearAverageMonthlyWageFen = none
     holds := fun c => (maternityAllowance true c).baseGap = .established }
 
 @[legal_model] def maternityCandidates :
@@ -474,6 +473,18 @@ theorem maternityCandidates_disagree :
       decide
     · simp only [currentYearFallbackCandidate, maternityAllowance]
       decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+上年度与本年度工资数据均缺失时，两项候选解释对同一缺口命题给出相同结论（均保留缺口），
+分歧仅在补位路径确有可补位数据时出现。 -/
+theorem maternityCandidates_agree_whenBothYearsMissing (c : MaternityCase)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none)
+    (hCurrent : c.currentYearAverageMonthlyWageFen = none) :
+    (literalPriorYearCandidate.holds c ↔ currentYearFallbackCandidate.holds c) := by
+  have h := bothYears_missing_agree c hPrior hCurrent
+  show (maternityAllowance false c).baseGap = .established ↔
+    (maternityAllowance true c).baseGap = .established
+  rw [h.2.2]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 合成回归：职工身份否定或待定时，第54条职工待遇、基金支付与第56条津贴资格/基数缺口
