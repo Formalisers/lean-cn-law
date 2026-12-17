@@ -100,5 +100,11 @@
     "article": "13",
     "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
     "theorem": "CnLaw.Semantics.HouseholdRegistration.readingCandidates_pending"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.invalid_original_certificate_no_route"
   }
 ]
