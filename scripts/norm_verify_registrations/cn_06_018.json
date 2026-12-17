@@ -1,0 +1,8 @@
+{
+  "law": "cn_06_018",
+  "edition": "2012-12-28",
+  "complete_text": {
+    "manifest": "corpus/manifest.json",
+    "corpus_id": "labor_contract_law"
+  }
+}

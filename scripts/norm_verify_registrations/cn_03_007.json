@@ -1,0 +1,8 @@
+{
+  "law": "cn_03_007",
+  "edition": "2023-12-29",
+  "complete_text": {
+    "manifest": "corpus/manifest.json",
+    "corpus_id": "company_law"
+  }
+}

@@ -332,6 +332,31 @@ class IssueAndPrTriageLogicTests(unittest.TestCase):
         self.assertIn(rsi.TRACK_CROSS, added_finding)
         self.assertIn(rsi.LABEL_LEGAL_REVIEW, added_finding)
 
+        # Sharded defect_findings PR triggers dept:* + needs-legal-review + track:cross-disciplinary
+        added_shard_finding = rsi.classify_pr(
+            ["data/defect_findings/cn_05_001_price.json"],
+            [],
+        )
+        self.assertEqual(
+            added_shard_finding,
+            ["dept:economic", rsi.LABEL_LEGAL_REVIEW, rsi.TRACK_CROSS],
+        )
+
+        # Sharded registrations, corpus/national, and semantic_coverage route cn_01..cn_09 to dept:*
+        for shard_path, expected_dept, expected_track in (
+            ("scripts/norm_verify_registrations/cn_01_001.json", "dept:constitutional", rsi.TRACK_LEAN),
+            ("corpus/national/cn_02_035/source.json", "dept:constitutional", rsi.TRACK_CROSS),
+            ("scripts/norm_verify_registrations/cn_03_007.json", "dept:civil-commercial", rsi.TRACK_LEAN),
+            ("corpus/national/cn_04_026/source.json", "dept:administrative", rsi.TRACK_CROSS),
+            ("data/semantic_coverage/cn_05_002_anti_monopoly.json", "dept:economic", rsi.TRACK_CROSS),
+            ("scripts/norm_verify_registrations/cn_06_018.json", "dept:social", rsi.TRACK_LEAN),
+            ("data/semantic_coverage/cn_07_001_env.json", "dept:ecological", rsi.TRACK_CROSS),
+            ("corpus/national/cn_08_001/source.json", "dept:criminal", rsi.TRACK_CROSS),
+            ("scripts/norm_verify_registrations/cn_09_007.json", "dept:procedural", rsi.TRACK_LEAN),
+        ):
+            with self.subTest(shard_path=shard_path):
+                self.assertEqual(rsi.classify_pr([shard_path], []), [expected_dept, expected_track])
+
         # Pure doctrinal report review PR
         added_report = rsi.classify_pr(
             ["reports/national_300_semantic_audit/04_administrative.md"],
@@ -786,6 +811,12 @@ class RSIDigestTests(unittest.TestCase):
 
     def test_known_hotspots_and_high_impact_infra_scope(self) -> None:
         for rel in (
+            "CnLaw/Generated/NormVerify.lean",
+            "reports/norm_verify_article_conclusions.json",
+            "scripts/norm_verify_registrations.json",
+            "results/faults.json",
+            "results/national_300_semantic_audit/proof_index_part_a.json",
+            "results/national_300_semantic_audit/proof_index_part_b.json",
             "results/unified_defects_ledger.json",
             "site/assets/defects_ledger.json",
             "site/docs/dashboard.html",
@@ -807,8 +838,16 @@ class RSIDigestTests(unittest.TestCase):
             "scripts/verification/verify.py",
             "scripts/sync_registry.py",
             "./scripts/sync_registry.py",
+            "scripts/generation/build_norm_verify.py",
+            "scripts/build_norm_verify.py",
+            "scripts/norm_verify_registrations.py",
+            "scripts/onboard_national_source.py",
+            "scripts/build_defect_ledger.py",
+            "scripts/defect_findings.py",
             "CnLaw/Kernel/TemporalValidity.lean",
             r".\CnLaw\Kernel\Norm.lean",
+            "CnLawNormVerify.lean",
+            "CnLawNormVerify/Adapter.lean",
             ".agents/skills/lean-cn-law-pr-review/SKILL.md",
         ):
             self.assertTrue(rsi.is_high_impact_infra_path(path), path)
