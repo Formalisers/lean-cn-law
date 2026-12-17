@@ -241,6 +241,23 @@ class OnboardNationalSourceTests(unittest.TestCase):
             # Verify tree integrity check passes on both onboarded laws
             self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 2)
 
+            # Updating a mutable manifest must not re-pin an unnumbered decision.
+            dec_dir = tmp_root / "corpus/national" / dec_id
+            decision = dec_dir / f"{dec_id}.md"
+            manifest = dec_dir / "source.json"
+            original, original_manifest = decision.read_bytes(), manifest.read_bytes()
+            changed = original.replace("第一段".encode(), "改写段".encode())
+            self.assertNotEqual(original, changed)
+            decision.write_bytes(changed)
+            rows = json.loads(original_manifest)
+            rows[0]["body_sha256"] = hashlib.sha256(changed).hexdigest()
+            manifest.write_text(json.dumps(rows), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "decision body SHA-256"):
+                ons.verify_corpus_national_tree(tmp_root)
+            decision.write_bytes(original)
+            manifest.write_bytes(original_manifest)
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 2)
+
             # Verify UTF-8 without BOM & LF line endings on written artifacts
             for written in (
                 tmp_root / f"corpus/national/{law_id}/source.json",
@@ -364,6 +381,18 @@ class OnboardNationalSourceTests(unittest.TestCase):
                 official_override=True,
             )
             self.assertEqual(override_res["status"], "onboarded")
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+
+            manifest = tmp_root / "corpus/national" / law_id / "source.json"
+            original = manifest.read_bytes()
+            for invalid in ("false", "true", 1, None):
+                with self.subTest(override=invalid):
+                    rows = json.loads(original)
+                    rows[0]["official_override"] = invalid
+                    manifest.write_text(json.dumps(rows), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "official_override"):
+                        ons.verify_corpus_national_tree(tmp_root)
+            manifest.write_bytes(original)
             self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
 
             # 5. Valid `--input --force` onboarding succeeds cleanly

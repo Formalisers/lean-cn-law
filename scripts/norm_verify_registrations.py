@@ -23,7 +23,6 @@ LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 LEAN_MODULE_PART = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LAW_ID_RE = re.compile(r"cn_\d{2}_\d{3}")
 HEX64_RE = re.compile(r"[0-9a-f]{64}")
-PART_MODULE_RE = re.compile(r".*\.Part\d{3}\Z")
 IMPORT_RE = re.compile(r"^\s*import\s+(CnLaw(?:\.[A-Za-z_][A-Za-z0-9_]*)+)\b", re.MULTILINE)
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 STRING_LITERAL_RE = re.compile(r'"((?:\\.|[^"\\\r\n])*)"')
@@ -607,7 +606,9 @@ def _load_dedicated_source_articles(
     fmt = row.get("format", "single_md")
     statutes_by_id = _load_national_statutes(root) or {}
     meta = statutes_by_id.get(source["law"])
-    is_official_override = bool(row.get("official_override", False))
+    is_official_override = row.get("official_override", False)
+    if not isinstance(is_official_override, bool):
+        raise ValueError(f"{target}: official_override must be a JSON boolean")
     if is_official_override:
         src_url = row.get("source")
         if not is_official_prc_source_url(src_url):
@@ -630,6 +631,13 @@ def _load_dedicated_source_articles(
             raise ValueError(f"Complete source statute_sha256 mismatch: {target}")
         rel_source = target.relative_to(root.resolve()).as_posix()
         parser_name = row.get("parser")
+        if meta and meta.get("is_unnumbered_body") and source.get("sha256") == meta["sha256"]:
+            # The manifest hashes the entire Markdown file. The national catalog
+            # independently pins the original bytes after the generated header.
+            _, marker, body = raw.partition(b"\n<!-- INFO END -->\n")
+            if (parser_name != "unnumbered_decision" or not marker
+                    or hashlib.sha256(body).hexdigest() != meta["sha256"]):
+                raise ValueError(f"{target}: decision body SHA-256 mismatch against pinned catalog")
         if parser_name in parsers.UNNUMBERED_PARSERS:
             articles = parsers.UNNUMBERED_PARSERS[parser_name](source["law"], target, rel_source)
         else:
@@ -1009,11 +1017,17 @@ def _parse_generated_symbol_laws(
 
 _NON_LITERAL_REGISTERED_PATTERNS = (
     re.compile(r'LawIdentity\.registered\b(?!\s*")'),
-    re.compile(r'(?:law\s*:=\s*|Provision\.mk\s*\(?\s*|⟨\s*)\.registered\b(?!\s*")'),
+    re.compile(r'(?:\blaw\s*:=|\bLawIdentity\s*:=|Provision\.mk|⟨)\s*(?:\(\s*)*\.registered\b(?!\s*")'),
+    re.compile(r'(?<![\w.])\.registered\b(?!\s*")[^,⟩:=]*:\s*(?:\w+\.)*LawIdentity\b'),
     re.compile(r'(?:CnLaw\.Edition\.|Edition\.)?Reference\.mk\b(?!\s*")'),
     re.compile(r':\s*(?:CnLaw\.)?Edition\.Reference\s*:=\s*⟨\s*(?!")'),
 )
 _INSTRUMENT_ASSIGN_RE = re.compile(r"\binstrument\s*:=\s*([^\s,}\n]+)")
+
+
+def has_non_literal_registration(code: str) -> bool:
+    """Use the same conservative constructor checks on base and HEAD Lean code."""
+    return any(pattern.search(code) for pattern in _NON_LITERAL_REGISTERED_PATTERNS)
 
 
 def _has_unresolved_dynamic_law_identity(
@@ -1021,9 +1035,8 @@ def _has_unresolved_dynamic_law_identity(
     known_generated_syms: set[str],
 ) -> bool:
     """Detect non-literal `LawIdentity.registered` / `Edition.Reference` / `Family.instrument`."""
-    for pat in _NON_LITERAL_REGISTERED_PATTERNS:
-        if pat.search(code):
-            return True
+    if has_non_literal_registration(code):
+        return True
     if "Family" in code or "legal_edition_family" in code:
         for match in _INSTRUMENT_ASSIGN_RE.finditer(code):
             rhs = match.group(1).strip()
@@ -1072,7 +1085,7 @@ def referenced_laws_in_closure(
 
     while queue:
         mod = queue.pop()
-        if mod in visited or PART_MODULE_RE.fullmatch(mod):
+        if mod in visited:
             continue
         if mod.startswith("CnLawNational."):
             continue

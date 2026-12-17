@@ -420,14 +420,36 @@ class NormVerifyShardingTest(unittest.TestCase):
             mod_file.write_text("def dyn (id : String) := LawIdentity.registered id\n", encoding="utf-8")
             self.assertIsNone(nv._referenced_laws_in_closure({mod_name}, sources, root=root))
 
-        # affected_generated_modules returns empty on docs-only diff, single leaf on 1-law diff
+        # A law-specific change also affects other groups consuming its snapshot.
         with patch.object(nv.subprocess, "check_output", return_value=b"README.md\0"):
             self.assertEqual(nv.affected_generated_modules(regs, "base"), [])
-        with patch.object(nv.subprocess, "check_output", return_value=b"scripts/norm_verify_registrations/cn_01_001.json\0"):
-            self.assertEqual(
-                nv.affected_generated_modules(regs, "base"),
-                ["CnLaw.Generated.Constitution.NormVerify"],
-            )
+        for path in (b"scripts/norm_verify_registrations/cn_01_001.json",
+                     b"CnLawNational/N/Constitution/S001/Part002.lean"):
+            with self.subTest(path=path), patch.object(nv.subprocess, "check_output", return_value=path + b"\0"):
+                self.assertLessEqual({
+                    "CnLaw.Generated.Constitution.NormVerify",
+                    "CnLaw.Generated.Constitutional.NormVerify",
+                }, set(nv.affected_generated_modules(regs, "base")))
+
+    def test_explicit_import_then_snapshot_consumer_without_unrelated_groups(self) -> None:
+        modules = [f"CnLaw.Generated.{name}.NormVerify" for name in ("A", "B", "C", "D")]
+        a, b, c, d = modules
+        fixture = {"groups": [
+            {"module": a},
+            {"module": b, "imports": [a], "sources": ["b"]},
+            {"module": c, "sources": ["b"]},
+            {"module": d},
+        ]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for module in modules:
+                path = root.joinpath(*module.split(".")).with_suffix(".lean")
+                path.parent.mkdir(parents=True)
+                path.touch()
+            with patch.object(nv, "with_validity_snapshots", return_value=fixture), \
+                    patch.object(nv, "registered_sources", return_value={"b": {"owner": b}}), \
+                    patch.object(nv.subprocess, "check_output", return_value=b"CnLaw/Generated/A/NormVerify.lean\0"):
+                self.assertEqual(nv.affected_generated_modules(fixture, "base", root=root), [a, b, c])
 
     def test_batched_discovery_seen_modules_deduplication_matches_monolithic_exactly(self) -> None:
         # Shared helper module emits MULTIPLE records and appears in both batch 0 and batch 1 environments.
@@ -777,10 +799,15 @@ class NormVerifyShardingTest(unittest.TestCase):
         self.assertNotIn("cn_01_001", nv.COMPLETE_TEXT_TRANSITION_LAWS)
         self.assertEqual(len(nv.COMPLETE_TEXT_TRANSITION_LAWS), 13)
 
-        sem = {"CnLaw/Semantics/Administrative/Punishment/Basic.lean", "scripts/tests/test_demo.py"}
+        manifest = nv.ROOT / "scripts/verification/complete_text_transition.json"
+        frozen = json.loads(manifest.read_text(encoding="utf-8"))["semantics_paths"]
+        self.assertEqual(set(frozen), {str(n) for n in nv.COMPLETE_TEXT_TRANSITION_PRS})
+        sem = {"CnLaw/Semantics/Administrative/AdministrativePenalty/OnSiteCollection.lean"}
+        self.assertEqual(set(frozen["2663"]), sem)
         for pr_num in sorted(nv.COMPLETE_TEXT_TRANSITION_PRS):
+            paths = set(frozen[str(pr_num)]) | {"scripts/tests/test_demo.py"}
             self.assertEqual(
-                nv.newly_activated_complete_text_transition(pr_num, sem, today=date(2026, 12, 28)),
+                nv.newly_activated_complete_text_transition(pr_num, paths, today=date(2026, 12, 28)),
                 (True, "2026-12-28"),
             )
 
@@ -797,6 +824,9 @@ class NormVerifyShardingTest(unittest.TestCase):
             (2348, sem),
             (9999, sem),
             (2663, {"README.md"}),
+            (2663, sem | {"CnLaw/Semantics/Unrelated.lean"}),
+            (2663, sem | {"scripts/parsers.py"}),
+            (2663, sem | {"scripts/verification/complete_text_transition.json"}),
             (2663, sem | {"scripts/generation/build_norm_verify.py"}),
             (2663, sem | {"CnLaw/Kernel/LegalModel.lean"}),
             (2663, sem | {".github/workflows/ci.yml"}),

@@ -84,6 +84,7 @@ NORMVERIFY_FINGERPRINT_PATHS = [
     "scripts/generation/build_norm_verify.py",
     "scripts/check_semantics_conformance.py",
     "scripts/verification/check_semantics_conformance.py",
+    "scripts/verification/complete_text_transition.json",
     "scripts/norm_verify_registrations.py",
     "scripts/norm_verify_registrations.json",
     "scripts/norm_verify_registrations",
@@ -117,6 +118,7 @@ GLOBAL_VERIFIER_EXACT_PATHS = frozenset({
     "reports/national_300_skeleton_index.json",
     "scripts/verification/normverify_deferrals.py",
     "scripts/verification/normverify_deferrals.json",
+    "scripts/verification/complete_text_transition.json",
 })
 LAW_ID_RE = re.compile(r"cn_\d{2}_\d{3}")
 
@@ -330,13 +332,13 @@ def render_snapshot(source: dict) -> list[str]:
 def _semantics_import_closure(seed_modules: set[str], root: Path | None = None) -> set[str]:
     """Return transitive CnLaw.* import closure (excluding PartNNN data shards and ValidityEvents/EditionHistory)."""
     resolved_root = ROOT if root is None else Path(root)
-    part_re = re.compile(r"Part\d{3}$")
+    part_re = re.compile(r"CnLaw\.Generated\..*\.Part\d{3}")
     skip_generated = {"CnLaw.Generated.ValidityEvents", "CnLaw.Generated.EditionHistory"}
     visited: set[str] = set()
     queue = [m for m in seed_modules if m.startswith("CnLaw.") and m not in skip_generated]
     while queue:
         mod = queue.pop()
-        if mod in visited or mod in skip_generated or part_re.search(mod.rsplit(".", 1)[-1]):
+        if mod in visited or mod in skip_generated or part_re.fullmatch(mod):
             continue
         visited.add(mod)
         path = resolved_root.joinpath(*mod.split(".")).with_suffix(".lean")
@@ -344,7 +346,7 @@ def _semantics_import_closure(seed_modules: set[str], root: Path | None = None) 
             continue
         text = path.read_text(encoding="utf-8")
         for imp in re.findall(r"^import\s+(CnLaw\.[A-Za-z0-9_.]+)", text, re.MULTILINE):
-            if imp not in visited and imp not in skip_generated and not part_re.search(imp.rsplit(".", 1)[-1]):
+            if imp not in visited and imp not in skip_generated and not part_re.fullmatch(imp):
                 queue.append(imp)
     return visited
 
@@ -440,8 +442,11 @@ def _scan_text_for_laws(text: str, token_map: dict[str, set[str]], *, check_dyna
     """Extract canonical law IDs mentioned in Lean source; return None fail-closed on non-literal LawIdentity.registered."""
     uncommented = _strip_lean_comments_preserving_strings(text)
     if check_dynamic:
-        if (re.search(r'\bLawIdentity\.registered\s+(?!")', uncommented)
-                or re.search(r'\bProvision\.mk\s+\(\s*\.registered\s+(?!")', uncommented)):
+        try:
+            from norm_verify_registrations import has_non_literal_registration
+        except ImportError:
+            return None
+        if has_non_literal_registration(uncommented):
             return None
     found: set[str] = set()
     for match in LAW_ID_RE.findall(uncommented):
@@ -2839,9 +2844,17 @@ def newly_activated_complete_text_transition(
     expires = date.fromisoformat(COMPLETE_TEXT_TRANSITION_EXPIRES)
     if current_day > expires:  # type: ignore[operator]
         return False, None
-    if not any(p.startswith("CnLaw/Semantics/") and p.endswith(".lean") for p in paths):
+    semantics = {p for p in paths if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
+    if not semantics or paths & GLOBAL_VERIFIER_EXACT_PATHS:
         return False, None
     if any(p.startswith(COMPLETE_TEXT_TRANSITION_GUARDED_INFRA) for p in paths):
+        return False, None
+    # Freeze each in-flight PR to its audited modules, as in new_gate_transition.
+    manifest = ROOT / "scripts/verification/complete_text_transition.json"
+    config = json.loads(manifest.read_text(encoding="utf-8"))
+    allowed = config["semantics_paths"].get(str(pr_number), [])
+    if (not isinstance(allowed, list) or not all(isinstance(p, str) for p in allowed)
+            or not semantics <= set(allowed)):
         return False, None
     return True, COMPLETE_TEXT_TRANSITION_EXPIRES
 
@@ -3035,6 +3048,21 @@ def affected_generated_modules(registrations: dict, base: str, *, root: Path | N
             for src in sources.values():
                 if src["law"] in relevant_laws or (set(src.get("law_aliases", ())) & relevant_laws):
                     candidates.add(src["owner"])
+
+        # A generated group can import another group's snapshot. Rebuild its
+        # consumers too, even when their own national sources did not change.
+        consumers: dict[str, set[str]] = {}
+        for group in expanded["groups"]:
+            dependencies = {sources[name]["owner"] for name in group.get("sources", ())}
+            dependencies.update(group.get("imports", ()))
+            for dependency in dependencies:
+                consumers.setdefault(dependency, set()).add(group["module"])
+        pending = list(candidates)
+        while pending:
+            for module in consumers.get(pending.pop(), ()):
+                if module not in candidates:
+                    candidates.add(module)
+                    pending.append(module)
     return sorted(
         m for m in candidates
         if m != "CnLaw.Generated.NormVerify"

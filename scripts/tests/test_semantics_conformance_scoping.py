@@ -13,17 +13,30 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import norm_verify_registrations as nvr
+from generation import build_norm_verify as nv
 from verification import check_semantics_conformance as csc
 
 
 class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
-    def test_live_14_complete_text_laws_and_11_shards(self) -> None:
+    def test_live_complete_text_laws_and_shards(self) -> None:
         regs = nvr.load_registrations()
-        self.assertEqual(len(regs["sources"]), 20)
-        self.assertEqual(len(regs["groups"]), 15)
+        base = json.loads(nvr.REGISTRATIONS.read_text(encoding="utf-8"))
+        shards = []
+        for path in nvr.REGISTRATIONS.with_suffix("").glob("*.json"):
+            shard = json.loads(path.read_text(encoding="utf-8"))
+            if "edition" not in shard:
+                shard["edition"] = nvr._derive_pinned_edition(shard, shard["law"], ROOT, path.name)
+            shards.append(shard)
+        self.assertCountEqual(
+            [(s["law"], s["edition"]) for s in regs["sources"]],
+            [(s["law"], s["edition"]) for s in base["sources"] + shards],
+        )
+        self.assertCountEqual(
+            [g["module"] for g in regs["groups"]],
+            {g["module"] for g in base["groups"]} | {s["owner"] for s in regs["sources"]},
+        )
 
         complete_sources = [s for s in regs["sources"] if s.get("complete_text")]
-        self.assertEqual(len(complete_sources), 14)
 
         expected_counts = {
             "cn_01_001": 143,
@@ -41,15 +54,20 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
             "cn_06_027": 71,
             "cn_09_007": 54,
         }
-        by_law = {s["law"]: s for s in complete_sources}
-        self.assertEqual(set(by_law), set(expected_counts))
+        catalog = nvr._load_national_statutes(ROOT)
+        assert catalog is not None
+        by_law = {s["law"]: s for s in complete_sources
+                  if s["law"] in catalog and s["sha256"] == catalog[s["law"]]["sha256"]}
+        self.assertLessEqual(set(expected_counts), set(by_law))
 
-        for law_id, expected_articles in expected_counts.items():
-            src = by_law[law_id]
+        for src in complete_sources:
+            law_id = src["law"]
             self.assertTrue(src["fingerprint"].endswith(".sha256"), src["fingerprint"])
             self.assertIn(".", src["declaration"])
             articles = csc.complete_source_articles(src)
-            self.assertEqual(len(articles), expected_articles, law_id)
+            self.assertTrue(articles, law_id)
+            if law_id in expected_counts and src is by_law[law_id]:
+                self.assertEqual(len(articles), expected_counts[law_id], law_id)
             self.assertTrue(all(a.law_id == law_id for a in articles))
 
         # Verify per-statute owners for newly sharded statutes
@@ -437,6 +455,36 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
                     root=tmp_root,
                 )
             )
+
+    def test_parenthesized_law_identity_and_topic_part_are_not_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            topic = root / "CnLaw/Semantics/Topic"
+            topic.mkdir(parents=True)
+            sources = [{"law": "cn_06_018"}]
+            module = "CnLaw.Semantics.Topic.Owner"
+            (topic / "Owner.lean").write_text("import CnLaw.Semantics.Topic.Part001\n", encoding="utf-8")
+            part = topic / "Part001.lean"
+            part.write_text('def law := "cn_06_018"\n', encoding="utf-8")
+            self.assertEqual(nvr.referenced_laws_in_closure([module], sources, root=root), {"cn_06_018"})
+            self.assertIn("CnLaw.Semantics.Topic.Part001", nv._semantics_import_closure({module}, root))
+            for code in (
+                'def p : Provision := ⟨(.registered ("cn_06_" ++ "018") : LawIdentity), "2012-12-28", (.ordinary 82), "1"⟩',
+                'def p (dyn : String) : Provision := ⟨((.registered dyn)), "2012-12-28", (.ordinary 82), "1"⟩',
+                'def idFor (s : String) : LawIdentity := .registered s',
+                'def idFor (s : String) := (.registered s : LawSource.LawIdentity)',
+                'def idFor (s : String) := (.registered s : CnLaw.LawSource.LawIdentity)',
+            ):
+                with self.subTest(code=code):
+                    part.write_text(code + "\n", encoding="utf-8")
+                    self.assertIsNone(nvr.referenced_laws_in_closure([module], sources, root=root))
+                    self.assertIsNone(nv._scan_text_for_laws(code, {}, check_dynamic=True))
+
+            for code in ('def law : LawIdentity := .registered "cn_06_018"',
+                         'def law := (.registered "cn_06_018" : LawIdentity)'):
+                part.write_text(code + "\n", encoding="utf-8")
+                self.assertEqual(nvr.referenced_laws_in_closure([module], sources, root=root), {"cn_06_018"})
+                self.assertEqual(nv._scan_text_for_laws(code, {}, check_dynamic=True), {"cn_06_018"})
 
     def test_inventory_batching_and_optional_wsl_lean_smoke(self) -> None:
         mods = [
