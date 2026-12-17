@@ -503,6 +503,7 @@ theorem supplement_readings_disagree :
   have hno := gap_no_statutory_outcome c hgap
   refine ⟨c, ⟨by simp [c], hgap⟩, Or.inr ⟨?_, ?_⟩⟩
   · unfold systematicOutcome impliedRefusal expressOutcome
+    dsimp only
     rw [hno.1, hno.2.1, hno.2.2, hgap]
     rfl
   · intro h
