@@ -342,6 +342,7 @@ theorem escheat_examples :
 
 /-- 类推解释下的归国家状态：以部门通知领取之日为一年期间起算点，其余结构与第318条
 文义模型一致。该起算点尚无明文依据，仅供候选解释对照，不进入现行规则集。 -/
+@[legal_auxiliary "类推候选解释的对照函数，不进入现行规则集"]
 def analogEscheatStatus (c : LostPropertyFacts) : FactStatus :=
   match c.deptNotifiedDay with
   | none => .undetermined
@@ -361,6 +362,7 @@ def analogEscheatStatus (c : LostPropertyFacts) : FactStatus :=
 
 /-- 类推解释下的衔接空白：字面空白在类推通知日起算的一年期间届满且无人认领时消解；
 期间未满或认领事实未定时仍保留待定空白。仅用于候选解释对照。 -/
+@[legal_auxiliary "类推候选解释的对照函数，不进入现行规则集"]
 def analogKnownGap (c : LostPropertyFacts) : FactStatus :=
   FactStatus.and (knownNonclaimGap c) (FactStatus.not (analogEscheatStatus c))
 
