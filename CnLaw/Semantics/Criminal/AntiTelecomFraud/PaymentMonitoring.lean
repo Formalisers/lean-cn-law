@@ -7,17 +7,16 @@ import CnLaw.Kernel.Organization
 
 2022年9月2日通过，2022年12月1日起施行（现行有效，`cn_08_004`）。
 官方公开来源：国家法律法规数据库 https://flk.npc.gov.cn/ （核对日期 2026-12-15）。
-本模块核验第25条全部两款，并对照第6条第6款、第15条第1款、第18条第1款及第43条，
+本模块核验第25条全部两款，并对照第6条第5款、第15条第1款、第18条第1款及第43条，
 核查统一缺陷账本线索 `9ad71f0b593d`：第25条第2款将「提供支付结算服务」的监测识别处置
 义务配置给电信业务经营者、互联网服务提供者，而第15条列明支付结算由银行业金融机构、
 非银行支付机构提供，可能形成义务主体空集。此处只作防误报核验；候选解释全部 `unverified`，
 不进入现行规则集，不作为缺陷入库，待法学复核。
 
 ## 共用口径与建模边界
-- 第25条抽取文本仅保留两款引导句，所附「下列业务」各项在任务文本中未列出；
-  因此将「业务属于该款所列范围」作为外部事实输入，不虚构或补写项号与项文；
-- 主文所述第2款第（四）项支付结算业务衔接问题按照线索描述记为候选对照，不当作
-  已核实项文；具体项号与文字须由法学复核者对照官方全文确认；
+- 第25条第2款四项列举业务（含第（四）项支付结算服务）按官方现行文本逐项保留原文与项号；
+- 第2款主体与第（一）至（三）项业务按文义建模；第（四）项支付结算业务的实际提供主体
+  是否应纳入该款主体范围，仅作为候选对照并列，不当作已核实结论；
 - 金额统一以整数「分」表示；罚款区间端点均计入本数，情节轻重为外部裁量事实；
 - 不建模第25条之外的电信、互联网、金融具体监管程序，也不评价行政处罚裁量基准。
 -/
@@ -53,9 +52,9 @@ private theorem all3_eq_established_iff (a b c : FactStatus) :
       a = .established ∧ b = .established ∧ c = .established := by
   simp [FactStatus.all, FactStatus.and_eq_established_iff]
 
-/-! ## 第6条第6款、第15条第1款：四类风险防控主体与支付结算服务主体 -/
+/-! ## 第6条第5款、第15条第1款：四类风险防控主体与支付结算服务主体 -/
 
-@[legal_source] def art6p6Source : LawSource.SourceText where
+@[legal_source] def art6p5Source : LawSource.SourceText where
   provision := ⟨.registered "cn_08_004", "2022-12-01", 6, "5"⟩
   quotation := "电信业务经营者、银行业金融机构、非银行支付机构、互联网服务提供者承担风险防控责任，建立反电信网络诈骗内部控制机制和安全责任制度，加强新业务涉诈风险安全评估。"
 
@@ -63,20 +62,20 @@ private theorem all3_eq_established_iff (a b c : FactStatus) :
   provision := ⟨.registered "cn_08_004", "2022-12-01", 15, "1"⟩
   quotation := "银行业金融机构、非银行支付机构为客户开立银行账户、支付账户及提供支付结算服务，和与客户业务关系存续期间，应当建立客户尽职调查制度，依法识别受益所有人，采取相应风险管理措施，防范银行账户、支付账户等被用于电信网络诈骗活动。"
 
-/-- 第6条第6款并列的四类主体；各项可同时成立，未核定为未定。 -/
+/-- 第6条第5款并列的四类主体；各项可同时成立，未核定为未定。 -/
 @[legal_model] structure ProviderKind where
   telecomOperator : FactStatus
   bankingInstitution : FactStatus
   nonBankPaymentInstitution : FactStatus
   internetServiceProvider : FactStatus
 
-/-- 第6条第6款风险防控主体：四类主体择一成立即可。 -/
+/-- 第6条第5款风险防控主体：四类主体择一成立即可。 -/
 @[legal_model] def riskControlSubject (k : ProviderKind) : FactStatus :=
   k.telecomOperator.or (k.bankingInstitution.or
     (k.nonBankPaymentInstitution.or k.internetServiceProvider))
 
 @[legal_model] def providerModel : LegalModel (ProviderKind → FactStatus) :=
-  ⟨{ source := art6p6Source
+  ⟨{ source := art6p5Source
      methods := [.literal]
      conclusion := "电信业务经营者、银行业金融机构、非银行支付机构、互联网服务提供者四类并列承担风险防控责任。"
      scopeNote := "本条仅确认四类主体并列，不据此推定任一主体承担其他条款的专门监测义务。"
@@ -390,15 +389,17 @@ theorem art43BoundaryExamples :
 
 /-! ## 候选解释：支付结算业务监测义务主体是否可扩张 -/
 
-/-- 严格文义：第25条第2款义务主体仅电报所列两类主体。 -/
+/-- 严格文义：第25条第2款义务主体仅列电信业务经营者、互联网服务提供者两类主体。 -/
 @[legal_model] def literalMonitoringStatus (c : MonitoringCase) : FactStatus :=
   art25p2MonitoringDuty c
 
-/-- 体系目的候选：支付结算业务由银行业金融机构、非银行支付机构实际提供，
-故将这两类主体纳入监测义务主体范围。 -/
+/-- 体系目的候选：仅就第（四）项支付结算业务，将实际提供该业务的银行业金融机构、
+非银行支付机构纳入监测义务主体；第（一）至（三）项业务仍限于电信业务经营者、
+互联网服务提供者。 -/
 @[legal_model] def extendedMonitoringStatus (c : MonitoringCase) : FactStatus :=
   FactStatus.all
-    [(art25p2DutySubject c.provider).or (paymentSettlementProvider c.provider),
+    [(art25p2DutySubject c.provider).or
+       ((paymentSettlementProvider c.provider).and c.paymentSettlement),
      listedBusiness c]
 
 @[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
@@ -433,7 +434,7 @@ private theorem literalStatus_iff (c : MonitoringCase) :
        "第15条列明支付结算服务由银行业金融机构、非银行支付机构提供。"⟩,
        ⟨art18p1Source, .relatedProvision,
        "第18条另设异常账户和可疑交易监测义务，对象与第25条第2款不同。"⟩]
-     conclusion := "第25条第2款文义主体仅列电信业务经营者、互联网服务提供者；支付结算实际提供主体是否应纳入属候选解释争点。"
+     conclusion := "第25条第2款文义主体仅列电信业务经营者、互联网服务提供者；第（四）项支付结算业务的实际提供主体是否应纳入该款主体范围属候选解释争点。"
      scopeNote := "候选解释全部 unverified，不进入现行规则集；不将主体缺口直接定性为缺陷。"
      externalFacts := ["案涉业务是否属于第25条第2款所列范围及主体类别。"] },
    (literalMonitoringStatus, extendedMonitoringStatus)⟩
@@ -446,7 +447,7 @@ def literalMonitoringCandidate : Interpretation.Candidate MonitoringCase where
   basis := { kind := .doctrinalOpinion
              sourceTitle := "第25条第2款义务主体严格文义假设"
              effectiveDate := some 20221201
-             scopeNote := "仅检验主体是否限于电报所列两类，待法学复核" }
+             scopeNote := "仅检验主体是否限于电信业务经营者、互联网服务提供者两类，待法学复核" }
   status := .unverified
   applies := fun _ => True
   holds := fun c => literalMonitoringStatus c = .established
@@ -459,7 +460,7 @@ def extendedMonitoringCandidate : Interpretation.Candidate MonitoringCase where
   basis := { kind := .doctrinalOpinion
              sourceTitle := "支付结算实际提供主体纳入监测义务的候选假设"
              effectiveDate := some 20221201
-             scopeNote := "仅检验银行业金融机构、非银行支付机构可否纳入第25条第2款主体，待法学复核" }
+             scopeNote := "仅检验银行业金融机构、非银行支付机构可否就第（四）项支付结算业务纳入第25条第2款主体，待法学复核" }
   status := .unverified
   applies := fun _ => True
   holds := fun c => extendedMonitoringStatus c = .established
@@ -467,10 +468,11 @@ def extendedMonitoringCandidate : Interpretation.Candidate MonitoringCase where
 @[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
 private theorem extendedMonitoringStatus_iff (c : MonitoringCase) :
     extendedMonitoringStatus c = .established ↔
-      (c.provider.telecomOperator = .established ∨
-        c.provider.internetServiceProvider = .established ∨
-        c.provider.bankingInstitution = .established ∨
-        c.provider.nonBankPaymentInstitution = .established) ∧
+      ((c.provider.telecomOperator = .established ∨
+        c.provider.internetServiceProvider = .established) ∨
+       ((c.provider.bankingInstitution = .established ∨
+         c.provider.nonBankPaymentInstitution = .established) ∧
+        c.paymentSettlement = .established)) ∧
       listedBusiness c = .established := by
   unfold extendedMonitoringStatus art25p2DutySubject paymentSettlementProvider
   rw [all2_eq_established_iff]
@@ -478,57 +480,51 @@ private theorem extendedMonitoringStatus_iff (c : MonitoringCase) :
   · rintro ⟨hsub, hbiz⟩
     refine ⟨?_, hbiz⟩
     rcases (or_eq_established_iff _ _).mp hsub with h12 | h34
-    · rcases (or_eq_established_iff _ _).mp h12 with ht | hi
-      · exact Or.inl ht
-      · exact Or.inr (Or.inl hi)
-    · rcases (or_eq_established_iff _ _).mp h34 with hb | hn
-      · exact Or.inr (Or.inr (Or.inl hb))
-      · exact Or.inr (Or.inr (Or.inr hn))
+    · exact Or.inl ((or_eq_established_iff _ _).mp h12)
+    · obtain ⟨hbn, hp⟩ := (FactStatus.and_eq_established_iff _ _).mp h34
+      exact Or.inr ⟨(or_eq_established_iff _ _).mp hbn, hp⟩
   · rintro ⟨hsub, hbiz⟩
     refine ⟨?_, hbiz⟩
-    rcases hsub with ht | hi | hb | hn
+    rcases hsub with h12 | ⟨hbn, hp⟩
     · exact (or_eq_established_iff _ _).mpr
-        (Or.inl ((or_eq_established_iff _ _).mpr (Or.inl ht)))
+        (Or.inl ((or_eq_established_iff _ _).mpr h12))
     · exact (or_eq_established_iff _ _).mpr
-        (Or.inl ((or_eq_established_iff _ _).mpr (Or.inr hi)))
-    · exact (or_eq_established_iff _ _).mpr
-        (Or.inr ((or_eq_established_iff _ _).mpr (Or.inl hb)))
-    · exact (or_eq_established_iff _ _).mpr
-        (Or.inr ((or_eq_established_iff _ _).mpr (Or.inr hn)))
+        (Or.inr ((FactStatus.and_eq_established_iff _ _).mpr
+          ⟨(or_eq_established_iff _ _).mpr hbn, hp⟩))
 
-/-- 两项候选均不进入现行规则集；仅当案涉业务属于列举范围、实际支付结算主体成立，
-且电信业务经营者与互联网服务提供者均未认定成立时，两候选对监测义务是否成立发生分歧。
+/-- 逐案充要条件：对任一具体案件，两候选解释在该案上发生分歧，当且仅当
+案涉业务包含第（四）项支付结算、银行业金融机构或非银行支付机构实际提供该业务，
+且电信业务经营者与互联网服务提供者均未认定成立。两候选均不进入现行规则集，
+且对全部案件适用（`applies` 恒真），故分歧只取决于两候选的逐案取值。
 防误报；不作为缺陷入库；待法学复核。 -/
-theorem monitoring_candidates_disagree_iff :
+theorem monitoring_candidates_disagree_iff (c : MonitoringCase) :
     literalMonitoringCandidate.isCurrent = false ∧
     extendedMonitoringCandidate.isCurrent = false ∧
-    (Interpretation.DisagreeOn (fun _ => True)
+    literalMonitoringCandidate.applies c ∧ extendedMonitoringCandidate.applies c ∧
+    (Interpretation.DisagreeOn (fun d => d = c)
       literalMonitoringCandidate.holds extendedMonitoringCandidate.holds ↔
-      ∃ c : MonitoringCase,
-        listedBusiness c = .established ∧
-        (c.provider.bankingInstitution = .established ∨
-          c.provider.nonBankPaymentInstitution = .established) ∧
-        c.provider.telecomOperator ≠ .established ∧
-        c.provider.internetServiceProvider ≠ .established) ∧
-    literalMonitoringStatus
-      ⟨{ telecomOperator := .negated, bankingInstitution := .established,
-         nonBankPaymentInstitution := .negated, internetServiceProvider := .negated },
-       .negated, .negated, .negated, .established⟩ = .negated := by
-  refine ⟨rfl, rfl, ?_, by decide⟩
+      (c.provider.bankingInstitution = .established ∨
+        c.provider.nonBankPaymentInstitution = .established) ∧
+      c.paymentSettlement = .established ∧
+      c.provider.telecomOperator ≠ .established ∧
+      c.provider.internetServiceProvider ≠ .established) := by
+  refine ⟨rfl, rfl, trivial, trivial, ?_⟩
   constructor
-  · rintro ⟨c, _hd, hdiff⟩
+  · rintro ⟨d, hd, hdiff⟩
+    rw [hd] at hdiff
     rcases hdiff with ⟨h1, h2⟩ | ⟨h1, h2⟩
     · have h1l : literalMonitoringStatus c = .established := by
         simpa [literalMonitoringCandidate] using h1
       have h2e : ¬ extendedMonitoringStatus c = .established := by
         simpa [extendedMonitoringCandidate] using h2
       have hl := (literalStatus_iff c).mp h1l
-      apply absurd ?_ h2e
-      rw [extendedMonitoringStatus_iff]
-      refine ⟨?_, hl.2⟩
-      rcases hl.1 with ht | hi
-      · exact Or.inl ht
-      · exact Or.inr (Or.inl hi)
+      have he : extendedMonitoringStatus c = .established := by
+        rw [extendedMonitoringStatus_iff]
+        refine ⟨?_, hl.2⟩
+        rcases hl.1 with ht | hi
+        · exact Or.inl (Or.inl ht)
+        · exact Or.inl (Or.inr hi)
+      exact absurd he h2e
     · have h1e : extendedMonitoringStatus c = .established := by
         simpa [extendedMonitoringCandidate] using h1
       have h2l : ¬ literalMonitoringStatus c = .established := by
@@ -545,19 +541,21 @@ theorem monitoring_candidates_disagree_iff :
         apply h2l
         rw [literalStatus_iff]
         exact ⟨Or.inr hi, hbiz⟩
-      rcases he.1 with ht | hi | hb | hn
-      · exact absurd ht hnotT
-      · exact absurd hi hnotI
-      · exact ⟨c, hbiz, Or.inl hb, hnotT, hnotI⟩
-      · exact ⟨c, hbiz, Or.inr hn, hnotT, hnotI⟩
-  · rintro ⟨c, hbiz, hbankOrNon, hnotT, hnotI⟩
-    refine ⟨c, trivial, Or.inr ⟨?_, ?_⟩⟩
+      rcases he.1 with h12 | ⟨hbn, hp⟩
+      · rcases h12 with ht | hi
+        · exact absurd ht hnotT
+        · exact absurd hi hnotI
+      · exact ⟨hbn, hp, hnotT, hnotI⟩
+  · rintro ⟨hbankOrNon, hp, hnotT, hnotI⟩
+    refine ⟨c, rfl, Or.inr ⟨?_, ?_⟩⟩
     · have he : extendedMonitoringStatus c = .established := by
         rw [extendedMonitoringStatus_iff]
-        refine ⟨?_, hbiz⟩
-        rcases hbankOrNon with hb | hn
-        · exact Or.inr (Or.inr (Or.inl hb))
-        · exact Or.inr (Or.inr (Or.inr hn))
+        refine ⟨Or.inr ⟨?_, hp⟩, ?_⟩
+        · rcases hbankOrNon with hb | hn
+          · exact Or.inl hb
+          · exact Or.inr hn
+        · rw [listedBusiness_iff]
+          exact Or.inr (Or.inr (Or.inr hp))
       simpa [extendedMonitoringCandidate] using he
     · have hl : ¬ literalMonitoringStatus c = .established := by
         intro h
