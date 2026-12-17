@@ -278,12 +278,13 @@ theorem art71_team_iff (central provincial : FactStatus) :
       InspectorDuties) :=
   ⟨{ source := art71p2
      methods := [.literal]
-     conclusion := "省级药监部门选派检查员入驻持有人后，检查员承担质量管理规范执行监督、风险与线索收集、报告建议和派驻期间行为负责四项职责。"
-     scopeNote := "仅核对四项职责是否随入驻触发，不判断检查员个人责任形式。"
-     externalFacts := ["省级药监部门选派入驻事实及各项职责履行、行为负责事实。"] },
+     conclusion := "省级药监部门选派检查员入驻持有人后，检查员负有质量管理规范执行监督、风险与线索收集、报告建议和派驻期间行为负责四项职责；本模型输出各项职责在入驻且相应履行事实同时成立时的履行核验状态。"
+     scopeNote := "仅核对四项职责的实际履行状态；入驻成立但某项报告或行为负责事实未履行时输出否定，仅表示尚未确认履行，不表示该职责未产生，也不判断检查员个人责任形式。"
+     externalFacts := ["省级药监部门选派入驻事实及各项职责实际履行、行为负责事实。"] },
    art71Inspector⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
+/-- 第71条第二款：仅核验派驻后的实际履行状态，不将某项未履行反推为职责未产生。
+防误报；不作为缺陷入库；待法学复核。 -/
 theorem art71_inspector_iff (stationed gmp risk report responsibility : FactStatus) :
     let d := art71InspectorModel.expected stationed gmp risk report responsibility
     d.gmpSupervision = .established ↔ stationed = .established ∧ gmp = .established := by
@@ -317,7 +318,7 @@ theorem art71_all_duties_iff (stationed gmp risk report responsibility : FactSta
   quotation := "药品监督管理部门应当建立疫苗上市许可持有人及其相关人员信用记录制度，纳入全国信用信息共享平台，按照规定公示其严重失信信息，实施联合惩戒。"
 
 @[legal_model] def art72MeasureEligible (hazard covered untimely : FactStatus) : FactStatus :=
-  FactStatus.all [hazard, covered, untimely.not]
+  FactStatus.all [hazard, covered, untimely]
 
 @[legal_model] def art72MeasureModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -331,9 +332,16 @@ theorem art71_all_duties_iff (stationed gmp risk report responsibility : FactSta
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art72_measure_iff (hazard covered untimely : FactStatus) :
     art72MeasureModel.expected hazard covered untimely = .established ↔
-      hazard = .established ∧ covered = .established ∧ untimely = .negated := by
-  simp [art72MeasureModel, art72MeasureEligible, FactStatus.all_eq_established_iff,
-    not_eq_established_iff]
+      hazard = .established ∧ covered = .established ∧ untimely = .established := by
+  simp [art72MeasureModel, art72MeasureEligible, FactStatus.all_eq_established_iff]
+
+/-- 第72条第一款三值对照：未及时消除应为正向输入，确定为否定时不触发，待定时仍待定。
+防误报；不作为缺陷入库；待法学复核。 -/
+example :
+    art72MeasureModel.expected .established .established .established = .established ∧
+    art72MeasureModel.expected .established .established .negated = .negated ∧
+    art72MeasureModel.expected .established .established .undetermined = .undetermined := by
+  decide
 
 @[legal_model] structure SuspensionMeasures where
   orderSuspend : FactStatus
@@ -495,48 +503,52 @@ theorem art73_distributor_excluded (issue necessary : FactStatus) :
     simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
       FactStatus.and, FactStatus.ofBool]
 
-@[legal_model] def art73HolderRecall (sold : FactStatus) (notified : Role → FactStatus)
+@[legal_model] def art73HolderRecall (sold issue : FactStatus) (notified : Role → FactStatus)
     (recalled recorded : FactStatus) : FactStatus :=
-  sold.and (FactStatus.all
-    ((art73RecallCooperators.expected.map notified) ++ [recalled, recorded]))
+  sold.and (issue.and (FactStatus.all
+    ((art73RecallCooperators.expected.map notified) ++ [recalled, recorded])))
 
 @[legal_model] def art73HolderRecallModel :
-    LegalModel (FactStatus → (Role → FactStatus) → FactStatus → FactStatus → FactStatus) :=
+    LegalModel (FactStatus → FactStatus → (Role → FactStatus) → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := art73p1
      methods := [.literal]
-     conclusion := "对已经销售的疫苗，持有人应及时通知疾控机构、疫苗配送单位、接种单位三类对象，按规定召回并如实记录召回和通知情况。"
-     scopeNote := "仅核对通知对象覆盖、召回与记录三项，不判断召回分级、时限和实际效果。"
-     externalFacts := ["疫苗已经销售、向三类对象通知、召回和如实记录事实。"] },
+     conclusion := "疫苗已经销售且存在或疑似存在质量问题的，持有人应及时通知疾控机构、疫苗配送单位、接种单位三类对象，按规定召回并如实记录召回和通知情况。"
+     scopeNote := "仅核对质量问题或疑似质量问题及已销售前提下的通知对象覆盖、召回与记录三项，不判断召回分级、时限和实际效果。"
+     externalFacts := ["疫苗存在或疑似存在质量问题、疫苗已经销售、向三类对象通知、召回和如实记录事实。"] },
    art73HolderRecall⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem art73_holder_recall_iff (sold : FactStatus) (notified : Role → FactStatus)
+/-- 第73条第一款后段：持有人召回通知、召回及记录义务以存在或疑似质量问题和已销售为前提。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_holder_recall_iff (sold issue : FactStatus) (notified : Role → FactStatus)
     (recalled recorded : FactStatus) :
-    art73HolderRecallModel.expected sold notified recalled recorded = .established ↔
-      sold = .established ∧ notified .diseaseControl = .established ∧
+    art73HolderRecallModel.expected sold issue notified recalled recorded = .established ↔
+      sold = .established ∧ issue = .established ∧
+      notified .diseaseControl = .established ∧
       notified .distributor = .established ∧ notified .vaccinationUnit = .established ∧
       recalled = .established ∧ recorded = .established := by
   simp [art73HolderRecallModel, art73HolderRecall, art73RecallCooperators,
     FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff]
 
-@[legal_model] def art73RecallCooperation (role : Role) (sold : FactStatus) : FactStatus :=
-  (FactStatus.ofBool (listedIn art73RecallCooperators.expected role)).and sold
+@[legal_model] def art73RecallCooperation (role : Role) (sold issue : FactStatus) : FactStatus :=
+  (FactStatus.ofBool (listedIn art73RecallCooperators.expected role)).and
+    (sold.and issue)
 
 @[legal_model] def art73RecallCooperationModel :
-    LegalModel (Role → FactStatus → FactStatus) :=
+    LegalModel (Role → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := art73p1
      methods := [.literal]
-     conclusion := "疾控机构、疫苗配送单位和接种单位对已销售疫苗的召回负配合义务；配送单位在配合主体中，但在第一句停配报告主体中未列名。"
-     scopeNote := "配合义务仅因同款后段列名及已销售疫苗事实触发，不表示其承担第一句主动停配或报告义务。"
-     externalFacts := ["主体类别及疫苗已经销售事实。"] },
+     conclusion := "疫苗存在或疑似存在质量问题且已经销售时，疾控机构、疫苗配送单位和接种单位负召回配合义务；配送单位在配合主体中，但在第一句停配报告主体中未列名。"
+     scopeNote := "配合义务因同款后段列名、存在或疑似质量问题和已销售疫苗事实共同触发，不表示其承担第一句主动停配或报告义务。"
+     externalFacts := ["主体类别、疫苗存在或疑似存在质量问题及疫苗已经销售事实。"] },
    art73RecallCooperation⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem art73_recall_cooperation_iff (role : Role) (sold : FactStatus) :
-    art73RecallCooperationModel.expected role sold = .established ↔
+/-- 第73条第一款后段：召回配合义务须同时具备列名主体、已销售及质量或疑似质量问题。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_recall_cooperation_iff (role : Role) (sold issue : FactStatus) :
+    art73RecallCooperationModel.expected role sold issue = .established ↔
       (role = .diseaseControl ∨ role = .distributor ∨ role = .vaccinationUnit) ∧
-        sold = .established := by
-  cases role <;> cases sold <;>
+        sold = .established ∧ issue = .established := by
+  cases role <;> cases sold <;> cases issue <;>
     simp [art73RecallCooperationModel, art73RecallCooperation, listedIn,
       art73RecallCooperators, FactStatus.and, FactStatus.ofBool]
 
@@ -592,23 +604,27 @@ def misconductAny (f : MisconductFacts) : FactStatus :=
   anyFact [f.concealReport, f.falseReport, f.delayedReport, f.omittedReport,
     f.concealEvidence, f.forgeEvidence, f.destroyEvidence]
 
-@[legal_model] def art73MisreportProhibition (role : Role) (f : MisconductFacts) : FactStatus :=
-  (FactStatus.ofBool (listedIn art73StopSubjects.expected role)).and (misconductAny f)
+@[legal_model] def art73MisreportProhibition (role : Role) (discovered : FactStatus)
+    (f : MisconductFacts) : FactStatus :=
+  (FactStatus.ofBool (listedIn art73StopSubjects.expected role)).and
+    (discovered.and (misconductAny f))
 
 @[legal_model] def art73MisreportModel :
-    LegalModel (Role → MisconductFacts → FactStatus) :=
+    LegalModel (Role → FactStatus → MisconductFacts → FactStatus) :=
   ⟨{ source := art73p3
      methods := [.literal, .systematic]
      supporting := [⟨art73p1, .relatedProvision, "本款禁止主体与第一句明列的三类主体保持一致。"⟩]
-     conclusion := "持有人、疾控机构和接种单位对存在或疑似存在质量问题的疫苗，不得瞒报、谎报、缓报、漏报，也不得隐匿、伪造、毁灭证据；任一禁止行为成立即为违反。独立配送单位不在本款明列主体中。"
-     scopeNote := "仅核对第73条第3款禁止主体与行为，不排除第78条第4款对‘有关单位和个人’的独立适用。"
-     externalFacts := ["主体类别及各项报告、证据相关事实。"] },
+     conclusion := "持有人、疾控机构和接种单位发现存在或者疑似存在质量问题疫苗的，不得瞒报、谎报、缓报、漏报，也不得隐匿、伪造、毁灭证据；发现事实与任一禁止行为同时成立即为触发。独立配送单位不在本款明列主体中。"
+     scopeNote := "仅核对第73条第3款禁止主体、发现事实与行为，发现与否未核定时不作违反认定；不排除第78条第4款对‘有关单位和个人’的独立适用。"
+     externalFacts := ["主体类别、是否发现存在或疑似质量问题疫苗及各项报告、证据相关事实。"] },
    art73MisreportProhibition⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem art73_misreport_iff (role : Role) (f : MisconductFacts) :
-    art73MisreportModel.expected role f = .established ↔
+/-- 第73条第三款：违反判断须同时具备明列主体、发现质量问题或疑似问题及任一禁止行为。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_misreport_iff (role : Role) (discovered : FactStatus) (f : MisconductFacts) :
+    art73MisreportModel.expected role discovered f = .established ↔
       (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+      discovered = .established ∧
       (f.concealReport = .established ∨ f.falseReport = .established ∨
         f.delayedReport = .established ∨ f.omittedReport = .established ∨
         f.concealEvidence = .established ∨ f.forgeEvidence = .established ∨
@@ -617,33 +633,45 @@ theorem art73_misreport_iff (role : Role) (f : MisconductFacts) :
   · have hlist : listedIn art73StopSubjects.expected .holder = true := by decide
     simp only [art73MisreportModel, art73MisreportProhibition, misconductAny, hlist,
       FactStatus.ofBool]
-    rw [FactStatus.established_and, anyFact7_eq_established_iff]
-    simp
+    simp [FactStatus.and_eq_established_iff, FactStatus.established_and,
+      anyFact7_eq_established_iff]
   · have hlist : listedIn art73StopSubjects.expected .diseaseControl = true := by decide
     simp only [art73MisreportModel, art73MisreportProhibition, misconductAny, hlist,
       FactStatus.ofBool]
-    rw [FactStatus.established_and, anyFact7_eq_established_iff]
-    simp
+    simp [FactStatus.and_eq_established_iff, FactStatus.established_and,
+      anyFact7_eq_established_iff]
   · have hlist : listedIn art73StopSubjects.expected .vaccinationUnit = true := by decide
     simp only [art73MisreportModel, art73MisreportProhibition, misconductAny, hlist,
       FactStatus.ofBool]
-    rw [FactStatus.established_and, anyFact7_eq_established_iff]
-    simp
+    simp [FactStatus.and_eq_established_iff, FactStatus.established_and,
+      anyFact7_eq_established_iff]
   · have hlist : listedIn art73StopSubjects.expected .distributor = false := by decide
     simp [art73MisreportModel, art73MisreportProhibition, hlist, FactStatus.ofBool,
       FactStatus.and]
 
+/-- 第73条第三款三值对照：发现与否未核定时，即使明列主体有禁止行为仍为待定。
+防误报；不作为缺陷入库；待法学复核。 -/
+example :
+    let f : MisconductFacts :=
+      { concealReport := .established, falseReport := .negated, delayedReport := .negated,
+        omittedReport := .negated, concealEvidence := .negated, forgeEvidence := .negated,
+        destroyEvidence := .negated }
+    art73MisreportModel.expected .holder .established f = .established ∧
+    art73MisreportModel.expected .holder .negated f = .negated ∧
+    art73MisreportModel.expected .holder .undetermined f = .undetermined := by
+  decide
+
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem art73_distributor_misreport (f : MisconductFacts) :
-    art73MisreportModel.expected .distributor f = .negated := by
+theorem art73_distributor_misreport (discovered : FactStatus) (f : MisconductFacts) :
+    art73MisreportModel.expected .distributor discovered f = .negated := by
   simp [art73MisreportModel, art73MisreportProhibition, listedIn,
     art73StopSubjects, FactStatus.and, FactStatus.ofBool]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art73_distributor_asymmetry :
     (art73StopReportModel.expected .distributor .established .established).stopDistribution = .negated ∧
-    art73RecallCooperationModel.expected .distributor .established = .established ∧
-    art73MisreportModel.expected .distributor
+    art73RecallCooperationModel.expected .distributor .established .established = .established ∧
+    art73MisreportModel.expected .distributor .established
       { concealReport := .established, falseReport := .negated, delayedReport := .negated,
         omittedReport := .negated, concealEvidence := .negated, forgeEvidence := .negated,
         destroyEvidence := .negated } = .negated := by
@@ -1420,10 +1448,12 @@ theorem art78_misconduct_iff (f : MisconductFacts) :
 但召回配合义务成立；同一持有人则第一句义务成立。防误报；不作为缺陷入库；待法学复核。 -/
 theorem art73_regression_distributor_vs_holder :
     let issue := FactStatus.established
-    let cooperation := art73RecallCooperationModel.expected .distributor .established
+    let cooperation := art73RecallCooperationModel.expected .distributor .established issue
+    let cooperationNoIssue := art73RecallCooperationModel.expected .distributor .established .negated
     let holderStop := art73StopReportModel.expected .holder issue .established
     let distributorStop := art73StopReportModel.expected .distributor issue .established
-    cooperation = .established ∧ holderStop.stopDistribution = .established ∧
+    cooperation = .established ∧ cooperationNoIssue = .negated ∧
+    holderStop.stopDistribution = .established ∧
     holderStop.report = .established ∧ distributorStop.stopDistribution = .negated ∧
     distributorStop.report = .negated := by
   simp [art73RecallCooperationModel, art73RecallCooperation, art73StopReportModel,
