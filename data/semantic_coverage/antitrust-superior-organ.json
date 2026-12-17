@@ -33,6 +33,18 @@
     "law_id": "cn_05_041",
     "article": "61",
     "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.disciplineAvailable_iff"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.discipline_without_superior"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
     "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.defaultMechanismGap_iff"
   },
   {

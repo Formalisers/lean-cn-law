@@ -14,7 +14,7 @@ import CnLaw.Kernel.Organization
 不作为缺陷入库，待法学复核。
 
 ## 共用口径与建模边界
-- 原文片段逐字取自任务提供的第61条、第39条文本（第61条抽取文本分行，分别保留为独立法源）；
+- 原文片段逐字取自国家法律法规数据库公布的《反垄断法》第39条、第61条现行文本（核对日期 2026-12-15；第61条抽取文本分行，分别保留为独立法源）；
 - 抽象行政层级以自然数表示，0 表示最高层级（用于检验「上级机关」非空性），
   具体机关身份和中央层级事实由外部核定；
 - 「上级机关」是否可扩张解释为其他监督主体仅作为候选解释并列，不擅自定性为
@@ -48,6 +48,13 @@ private theorem and_negated_left (a : FactStatus) : FactStatus.negated.and a = .
 private theorem and4_eq_established_iff (a b c d : FactStatus) :
     FactStatus.all [a, b, c, d] = .established ↔
       a = .established ∧ b = .established ∧ c = .established ∧ d = .established := by
+  simp [FactStatus.all, FactStatus.and_eq_established_iff]
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem and5_eq_established_iff (a b c d e : FactStatus) :
+    FactStatus.all [a, b, c, d, e] = .established ↔
+      a = .established ∧ b = .established ∧ c = .established ∧ d = .established ∧
+      e = .established := by
   simp [FactStatus.all, FactStatus.and_eq_established_iff]
 
 /-! ## 第39条：行政垄断禁止主体范围 -/
@@ -126,7 +133,7 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
   provision := ⟨.registered "cn_05_041", "2022-08-01", 61, "2"⟩
   quotation := "法律、行政法规对行政机关和法律、法规授权的具有管理公共事务职能的组织滥用行政权力实施排除、限制竞争行为的处理另有规定的，依照其规定。"
 
-/-- 第61条共用事实：主体、违法行为、上级机关是否存在、执法机构参与及特别规定。 -/
+/-- 第61条共用事实：主体、违法行为、上级机关是否存在、依法处分路径、执法机构参与及特别规定。 -/
 @[legal_model] structure SuperiorFacts where
   /-- 已按第61条核定属于行政机关或者法律、法规授权的具有管理公共事务职能的组织（衔接 art61Subject）。 -/
   subject : FactStatus
@@ -134,6 +141,8 @@ theorem art39Violation_iff (f : MonopolySubjectFacts) :
   violation : FactStatus
   /-- 存在法定的行政层级上级机关。 -/
   superiorExists : FactStatus
+  /-- 存在依法给予处分的适格主体与规范依据；第61条第1款未将处分权限定于行政上级机关。 -/
+  lawfulDisciplineRoute : FactStatus
   /-- 反垄断执法机构可以依法提出处理建议。 -/
   antitrustAgencyInvolved : FactStatus
   /-- 法律、行政法规对该处理另有规定。 -/
@@ -185,14 +194,15 @@ theorem art61_conduct_iff (f : Art61ConductFacts) :
 @[legal_model] def correctionAvailable (f : SuperiorFacts) : FactStatus :=
   FactStatus.all [f.subject, f.violation, f.superiorExists, f.specialProvision.not]
 
-/-- 第61条处分：与责令改正共享主体和上级机关前提，特别规定优先。 -/
+/-- 第61条处分：对直接负责的主管人员和其他直接责任人员依法给予处分；
+条文未将处分权限定于行政层级上级机关，故不以上级机关存在为前提。 -/
 @[legal_model] def disciplineAvailable (f : SuperiorFacts) : FactStatus :=
-  FactStatus.all [f.subject, f.violation, f.superiorExists, f.specialProvision.not]
+  FactStatus.all [f.subject, f.violation, f.lawfulDisciplineRoute, f.specialProvision.not]
 
-/-- 第61条处理建议：反垄断执法机构向有关上级机关提出，同样要求上级机关存在。 -/
+/-- 第61条处理建议：反垄断执法机构向有关上级机关提出，要求主体与行为条件成立且上级机关存在。 -/
 @[legal_model] def recommendationAvailable (f : SuperiorFacts) : FactStatus :=
   FactStatus.all
-    [f.violation, f.antitrustAgencyInvolved, f.superiorExists, f.specialProvision.not]
+    [f.subject, f.violation, f.antitrustAgencyInvolved, f.superiorExists, f.specialProvision.not]
 
 /-- 第61条第2款特别规定是否适用。 -/
 @[legal_model] def specialHandlingApplies (f : SuperiorFacts) : FactStatus :=
@@ -220,10 +230,11 @@ theorem art61_conduct_iff (f : Art61ConductFacts) :
 @[legal_model] def disciplineModel : LegalModel (SuperiorFacts → FactStatus) :=
   ⟨{ source := art61DisciplineSource
      methods := [.literal]
-     supporting := [⟨art61CorrectionSource, .relatedProvision, "处分与责令改正在同句配置给上级机关处理路径。"⟩]
-     conclusion := "对直接负责的主管人员和其他直接责任人员依法给予处分，与主体、滥用行政权力实施排除限制竞争行为及上级机关处理路径相衔接。"
-     scopeNote := "不判断处分种类、程序或责任人员身份。"
-     externalFacts := ["主体、行为条件、上级机关及特别规定事实。"] },
+     supporting := [⟨art61CorrectionSource, .relatedProvision,
+       "处分与责令改正同句出现；条文对作出处分的主体未限定为上级机关。"⟩]
+     conclusion := "对直接负责的主管人员和其他直接责任人员依法给予处分；处分路径是否成立取决于主体与违法行为、依法处分的适格主体与依据及特别规定，不以行政层级上级机关存在为前提。"
+     scopeNote := "不判断处分种类、程序或责任人员身份；具体处分主体与依据由外部核定，不将处分权限定于上级机关。"
+     externalFacts := ["主体与行为条件是否成立、是否存在依法给予处分的适格主体与依据、特别规定是否适用。"] },
    disciplineAvailable⟩
 
 @[legal_model] def recommendationModel : LegalModel (SuperiorFacts → FactStatus) :=
@@ -290,11 +301,33 @@ theorem correctionAvailable_iff (f : SuperiorFacts) :
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem recommendationAvailable_iff (f : SuperiorFacts) :
     recommendationAvailable f = .established ↔
-      f.violation = .established ∧ f.antitrustAgencyInvolved = .established ∧
-      f.superiorExists = .established ∧ f.specialProvision = .negated := by
+      f.subject = .established ∧ f.violation = .established ∧
+      f.antitrustAgencyInvolved = .established ∧ f.superiorExists = .established ∧
+      f.specialProvision = .negated := by
   unfold recommendationAvailable
+  rw [and5_eq_established_iff]
+  simp [not_eq_established_iff]
+
+/-- 处分路径的充要条件：主体与违法行为成立、存在依法处分的适格主体与依据且无特别规定；
+不以行政层级上级机关存在为前提。防误报；不作为缺陷入库；待法学复核。 -/
+theorem disciplineAvailable_iff (f : SuperiorFacts) :
+    disciplineAvailable f = .established ↔
+      f.subject = .established ∧ f.violation = .established ∧
+      f.lawfulDisciplineRoute = .established ∧ f.specialProvision = .negated := by
+  unfold disciplineAvailable
   rw [and4_eq_established_iff]
   simp [not_eq_established_iff]
+
+/-- 合成对照：无行政层级上级机关时，责令改正路径不能成立，
+但存在依法处分的适格主体与依据时，处分路径仍可成立。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem discipline_without_superior :
+    let f : SuperiorFacts :=
+      { subject := .established, violation := .established,
+        superiorExists := .negated, lawfulDisciplineRoute := .established,
+        antitrustAgencyInvolved := .negated, specialProvision := .negated }
+    correctionAvailable f = .negated ∧ disciplineAvailable f = .established := by
+  decide
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem defaultMechanismGap_iff (f : SuperiorFacts) :
@@ -326,6 +359,7 @@ theorem top_level_gap_examples :
     let f : SuperiorFacts :=
       { subject := .established, violation := .established,
         superiorExists := hierarchicalSuperiorStatus 0,
+        lawfulDisciplineRoute := .established,
         antitrustAgencyInvolved := .established, specialProvision := .negated }
     hierarchicalSuperiorStatus 0 = .negated ∧
     reportAvailable f = .negated ∧
@@ -413,36 +447,35 @@ def extendedSupervisorCandidate : Interpretation.Candidate SupervisorCase where
   applies := fun _ => True
   holds := fun c => extendedGap c = .established
 
-/-- 两项候选均不进入现行规则集；仅当主体和违法行为成立、无特别规定、
-行政层级上级缺位而其他监督主体未被否定时，两候选对缺口是否仍存在发生分歧。
+/-- 逐案充要条件：对任一具体案件，两候选解释在该案上发生分歧，当且仅当
+主体与违法行为成立、无特别规定、行政层级上级缺位而其他监督主体未被否定。
+两候选均不进入现行规则集，且对全部案件适用（`applies` 恒真），故分歧只取决于
+`literalGap`/`extendedGap` 的逐案取值。
 防误报；不作为缺陷入库；待法学复核。 -/
-theorem superior_candidates_disagree_iff :
+theorem superior_candidates_disagree_iff (c : SupervisorCase) :
     literalSuperiorCandidate.isCurrent = false ∧
     extendedSupervisorCandidate.isCurrent = false ∧
-    (Interpretation.DisagreeOn
-      (fun c => c.subject = .established ∧ c.violation = .established ∧
-        c.specialProvision = .negated)
+    literalSuperiorCandidate.applies c ∧ extendedSupervisorCandidate.applies c ∧
+    (Interpretation.DisagreeOn (fun d => d = c)
       literalSuperiorCandidate.holds extendedSupervisorCandidate.holds ↔
-      ∃ c : SupervisorCase,
-        c.subject = .established ∧ c.violation = .established ∧
-        c.specialProvision = .negated ∧ c.hierarchicalSuperior = .negated ∧
-        c.otherSupervisor ≠ .negated ∧
-        literalGap c = .established ∧ extendedGap c ≠ .established) := by
-  refine ⟨rfl, rfl, ?_⟩
+      c.subject = .established ∧ c.violation = .established ∧
+      c.specialProvision = .negated ∧ c.hierarchicalSuperior = .negated ∧
+      c.otherSupervisor ≠ .negated) := by
+  refine ⟨rfl, rfl, trivial, trivial, ?_⟩
   constructor
-  · rintro ⟨c, hd, hdiff⟩
+  · rintro ⟨d, hd, hdiff⟩
+    rw [hd] at hdiff
     rcases hdiff with ⟨h1, h2⟩ | ⟨h1, h2⟩
     · have h1' : literalGap c = .established := by
         simpa [literalSuperiorCandidate] using h1
       have h2' : ¬ extendedGap c = .established := by
         simpa [extendedSupervisorCandidate] using h2
       have hl := (literalGap_iff c).mp h1'
-      have he : c.hierarchicalSuperior = .negated := hl.2.2.1
-      refine ⟨c, hd.1, hd.2.1, hd.2.2, he, ?_, h1', h2'⟩
+      refine ⟨hl.1, hl.2.1, hl.2.2.2, hl.2.2.1, ?_⟩
       intro ho
       apply h2'
       rw [extendedGap_iff]
-      exact ⟨hl.1, hl.2.1, he, ho, hl.2.2.2⟩
+      exact ⟨hl.1, hl.2.1, hl.2.2.1, ho, hl.2.2.2⟩
     · have h1' : extendedGap c = .established := by
         simpa [extendedSupervisorCandidate] using h1
       have h2' : ¬ literalGap c = .established := by
@@ -452,10 +485,17 @@ theorem superior_candidates_disagree_iff :
         rw [literalGap_iff]
         exact ⟨he.1, he.2.1, he.2.2.1, he.2.2.2.2⟩
       exact absurd hlit h2'
-  · rintro ⟨c, hs, hv, hsp, hh, hon, hlit, hne⟩
-    refine ⟨c, ⟨hs, hv, hsp⟩, Or.inl ⟨?_, ?_⟩⟩
-    · simpa [literalSuperiorCandidate] using hlit
-    · simpa [extendedSupervisorCandidate] using hne
+  · rintro ⟨hs, hv, hsp, hh, hon⟩
+    refine ⟨c, rfl, Or.inl ⟨?_, ?_⟩⟩
+    · have hlit : literalGap c = .established := by
+        rw [literalGap_iff]
+        exact ⟨hs, hv, hh, hsp⟩
+      simpa [literalSuperiorCandidate] using hlit
+    · intro hext
+      have hx : extendedGap c = .established := by
+        simpa [extendedSupervisorCandidate] using hext
+      have := (extendedGap_iff c).mp hx
+      exact hon this.2.2.2.1
 
 /-- 合成对照：仅改变是否存在其他监督主体或特别规定，观察候选结论与缺口。
 防误报；不作为缺陷入库；待法学复核。 -/
