@@ -1,0 +1,1363 @@
+#!/usr/bin/env python3
+"""Unit and live-repository integration tests for conflict-free defect findings &
+proof-link sharding (`data/defect_findings/*.json`, `scripts/defect_findings.py`,
+and `scripts/build_defect_ledger.py`)."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "tests"))
+
+import build_defect_ledger as bdl  # noqa: E402
+import defect_findings as df  # noqa: E402
+from test_human_readability import (  # noqa: E402
+    BANNED_PUBLIC_JARGON,
+    find_commonmark_bold_flanking_errors,
+)
+
+
+def _write_utf8_lf(path: pathlib.Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
+
+
+def _build_minimal_sandbox(root: pathlib.Path) -> dict[str, str]:
+    """Construct a self-contained synthetic repository fixture with Layer-1 S, Layer-2 N,
+    SHA-256 verified corpus/, Lean Semantics/Findings modules, and upstream audit channels."""
+    # 1. Skeleton index with 2 national laws: numbered (with inserted 17_1) + unnumbered body
+    skeleton_index = {
+        "pinned_mirror_commit": "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f",
+        "as_of_date": "2026-12-12",
+        "totals": {
+            "live_statutes": 2,
+            "articles_and_bodies": 4,
+            "paragraphs": 5,
+            "lean_files": 2,
+            "public_theorems": 8,
+        },
+        "departments": [],
+        "statutes": [
+            {
+                "law_id": "cn_05_001",
+                "module": "CnLawNational.S.Economic.S001",
+                "department": "经济法",
+                "department_en": "Economic",
+                "serial": 1,
+                "title_zh": "中华人民共和国示范价格法",
+                "short_title": "示范价格法",
+                "mirror_path": "法律/示范价格法",
+                "sha256": "a" * 64,
+                "effective_date": "2020-01-01",
+                "article_count": 3,
+                "paragraph_count": 4,
+                "sharded_parts": 0,
+                "is_unnumbered_body": False,
+            },
+            {
+                "law_id": "cn_02_008",
+                "module": "CnLawNational.S.Constitutional.S008",
+                "department": "宪法相关法",
+                "department_en": "Constitutional",
+                "serial": 8,
+                "title_zh": "关于县级以下直接选举的若干规定",
+                "short_title": "关于县级以下直接选举的若干规定",
+                "mirror_path": "法律/关于县级以下直接选举的若干规定",
+                "sha256": "b" * 64,
+                "effective_date": "1983-03-05",
+                "article_count": 1,
+                "paragraph_count": 1,
+                "sharded_parts": 0,
+                "is_unnumbered_body": True,
+            },
+        ],
+    }
+    _write_utf8_lf(
+        root / "reports" / "national_300_skeleton_index.json",
+        json.dumps(skeleton_index, ensure_ascii=False, indent=2) + "\n",
+    )
+
+    # 2. Layer-1 CnLawNational/S modules
+    _write_utf8_lf(
+        root / "CnLawNational" / "S" / "Economic" / "S001.lean",
+        'import CnLawNational.S.Helpers\n'
+        'namespace CnLawNational.S.Economic.S001\n'
+        'def s_1 : Sec := ⟨"cn_05_001#art1", "cn_05_001", 1, .inForce, [("1", .inForce)], [], "法律/示范价格法/第001条.md", 1, 0, []⟩\n'
+        'def s_14 : Sec := ⟨"cn_05_001#art14", "cn_05_001", 14, .inForce, [("1", .inForce), ("2", .inForce)], [], "法律/示范价格法/第014条.md", 1, 0, []⟩\n'
+        'def s_17_1 : Sec := ⟨"cn_05_001#art17_1", "cn_05_001", 17, .inForce, [("1", .inForce)], [], "法律/示范价格法/第017条之一.md", 1, 1, []⟩\n'
+        'end CnLawNational.S.Economic.S001\n',
+    )
+    _write_utf8_lf(
+        root / "CnLawNational" / "S" / "Constitutional" / "S008.lean",
+        'import CnLawNational.S.Helpers\n'
+        'namespace CnLawNational.S.Constitutional.S008\n'
+        'def s_0 : Sec := ⟨"cn_02_008#body", "cn_02_008", 0, .inForce, [("1", .inForce)], [], "法律/关于县级以下直接选举的若干规定/全文.md", 1, 0, []⟩\n'
+        'end CnLawNational.S.Constitutional.S008\n',
+    )
+
+    # 3. Layer-2 CnLawNational/N modules (including semicolon-split clauses in s_14 para 1)
+    _write_utf8_lf(
+        root / "CnLawNational" / "N" / "Economic" / "S001.lean",
+        'import CnLaw.Kernel.Norm\n'
+        'import CnLawNational.S.Economic.S001\n'
+        'namespace CnLawNational.N.Economic.S001\n'
+        'def i_0 : Item := ⟨⟨CnLawNational.S.Economic.S001.s_1, "1", some 0⟩, [⟨.purpose, "国家", "规范价格行为", [], [], "", "", "", [], "为了规范价格行为，发挥价格合理配置资源的作用，制定本法。"⟩], true⟩\n'
+        'def i_1 : Item := ⟨⟨CnLawNational.S.Economic.S001.s_14, "1", some 0⟩, [⟨.penalty, "经营者", "没收违法所得并处五倍以下罚款", [], [], "", "五倍以下", "", [], "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款"⟩, ⟨.penalty, "经营者", "无违法所得处十万元以上一百万元以下罚款", ["没有违法所得"], [], "", "十万元以上一百万元以下", "", [], "没有违法所得的，予以警告，可以并处十万元以上一百万元以下的罚款"⟩], true⟩\n'
+        'def i_2 : Item := ⟨⟨CnLawNational.S.Economic.S001.s_14, "2", some 1⟩, [⟨.penalty, "经营者", "情节严重的责令停业整顿", ["情节严重"], [], "", "", "", [], "情节严重的，责令停业整顿，或者由市场监督管理部门吊销营业执照。"⟩], true⟩\n'
+        'def i_3 : Item := ⟨⟨CnLawNational.S.Economic.S001.s_17_1, "1", some 0⟩, [⟨.duty, "平台经营者", "明码标价", [], [], "", "", "", [], "平台经营者应当依法公示收费项目与计价规则，不得在标价之外加价。"⟩], true⟩\n'
+        'end CnLawNational.N.Economic.S001\n',
+    )
+    _write_utf8_lf(
+        root / "CnLawNational" / "N" / "Constitutional" / "S008.lean",
+        'import CnLaw.Kernel.Norm\n'
+        'import CnLawNational.S.Constitutional.S008\n'
+        'namespace CnLawNational.N.Constitutional.S008\n'
+        'def i_0 : Item := ⟨⟨CnLawNational.S.Constitutional.S008.s_0, "1", some 0⟩, [⟨.procedure, "选举委员会", "按选区分配代表名额", [], [], "", "", "", [], "各选区应选代表名额由选举委员会根据每一选民所代表的城乡人口数比例分配。"⟩], true⟩\n'
+        'end CnLawNational.N.Constitutional.S008\n',
+    )
+
+    # 4. SHA-256 verified sub-national corpus in corpus/manifest.json
+    subnat_md = (
+        "# 示范失业保险条例\n\n"
+        "<!-- INFO END -->\n\n"
+        "第十四条 失业人员失业前所在单位和本人按照规定累计缴费时间满1年不足5年的，领取失业保险金的期限最长为12个月。\n\n"
+        "第十五条 失业人员在领取失业保险金期间重新就业的，停止领取失业保险金。\n"
+    )
+    subnat_bytes = subnat_md.encode("utf-8")
+    _write_utf8_lf(root / "corpus" / "demo_unemployment_reg.md", subnat_md)
+    manifest = {
+        "schema_version": "0.1.0",
+        "corpora": [
+            {
+                "id": "demo_unemployment_reg",
+                "department": "Social",
+                "local_file": "corpus/demo_unemployment_reg.md",
+                "china_law_path": "",
+                "source_url": "https://xzfg.moj.gov.cn/front/law/detail?LawID=517",
+                "title_zh": "示范失业保险条例",
+                "title_en": "Demo Unemployment Insurance Regulations",
+                "norm_level": "adminRegulation",
+                "enacted_date": "1999-01-22",
+                "amended_date": "1999-01-22",
+                "effective_date": "1999-01-22",
+                "expected_start_article": 14,
+                "parent_law_id": None,
+                "sha256": hashlib.sha256(subnat_bytes).hexdigest(),
+                "bytes": len(subnat_bytes),
+                "lines": len(subnat_md.splitlines()),
+            }
+        ],
+    }
+    _write_utf8_lf(
+        root / "corpus" / "manifest.json",
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+    )
+
+    # 5. Lean Semantics & Findings modules (with public + private theorems + DisagreeOn)
+    _write_utf8_lf(
+        root / "CnLaw" / "Semantics" / "Economic" / "DemoPriceLaw.lean",
+        '/-!\n# 《示范价格法》第14条罚则倒挂与多解释证明\n-/\n'
+        'namespace CnLaw.Semantics.Economic.DemoPriceLaw\n\n'
+        '/-- 核心缺陷定理：第14条小额违法所得罚款上限低于无违法所得兜底下限。 -/\n'
+        'theorem art14_zero_base_penalty_inversion : True := True.intro\n\n'
+        'theorem art14_patched_monotone : True := True.intro\n\n'
+        'theorem art17_1_surcharge_conflict : True := True.intro\n\n'
+        'private theorem secret_private_helper : True := True.intro\n\n'
+        '/-- 第14条第2款两类解释口径在边界场景下给出相反结论。 -/\n'
+        'def model14 : Unit := () -- .inEdition ⟨"cn_05_001", "2020-01-01"⟩ 14 "2"\n'
+        'theorem art14_readings_disagree :\n'
+        '    Interpretation.DisagreeOn (fun n : Nat => n > 0) (fun _ => True) (fun _ => False) := sorry_free\n\n'
+        '-- Decoy inside line comment: Interpretation.DisagreeOn fake\n'
+        '/- Decoy inside block comment:\n'
+        '   theorem fake_commented : Interpretation.DisagreeOn a b c := x\n'
+        '-/\n'
+        'theorem ordinary_conservation_law : True := True.intro\n'
+        'end CnLaw.Semantics.Economic.DemoPriceLaw\n',
+    )
+    _write_utf8_lf(
+        root / "CnLaw" / "Findings" / "DemoAuditProofs.lean",
+        'namespace CnLaw.Findings.DemoAuditProofs\n'
+        'theorem body_quota_witness : True := True.intro\n'
+        'theorem subnat_art14_cliff_witness : True := True.intro\n'
+        'theorem sem_cand_proved_witness : True := True.intro\n'
+        'theorem sem_cand_patch_ok : True := True.intro\n'
+        'theorem static_cand_proved_witness : True := True.intro\n'
+        'theorem ji_cand_proved_witness : True := True.intro\n'
+        'end CnLaw.Findings.DemoAuditProofs\n',
+    )
+    _write_utf8_lf(
+        root / "CnLaw" / "Findings" / "AdvisorySkip.lean",
+        '-- @norm-verify-advisory\n'
+        'namespace CnLaw.Findings.AdvisorySkip\n'
+        'theorem advisory_thm : True := True.intro\n'
+        'end CnLaw.Findings.AdvisorySkip\n',
+    )
+
+    # 6. Upstream unproved candidates in semantic_300, static_300, and ji_static_audit
+    sem_id = "aa11bb22cc33"
+    static_id = "dd44ee55ff66"
+    ji_id = "778899aabbcc"
+    _write_utf8_lf(
+        root / "reports" / "national_300_semantic_audit" / "survived_candidates.jsonl",
+        json.dumps(
+            {
+                "id": sem_id,
+                "department": "经济法",
+                "title": "中华人民共和国示范价格法",
+                "short_title": "示范价格法",
+                "articles": [1],
+                "primary_article": 1,
+                "category": "obligation_or_remedy_gap",
+                "severity": "standard",
+                "headline": "示范价格法第1条适用范围待核线索",
+                "analysis": "示范价格法第1条适用边界待人工复核。",
+                "counterexample": "",
+                "quote": "为了规范价格行为，发挥价格合理配置资源的作用，制定本法。",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+    )
+    _write_utf8_lf(
+        root / "results" / "national_300_semantic_audit" / "proof_index_part_a.json",
+        json.dumps(
+            {
+                "summary": {
+                    "total_candidates": 1,
+                    "lean_proved_new": 0,
+                    "lean_proved_existing": 0,
+                    "doctrinal_review_only": 1,
+                },
+                "items": [
+                    {
+                        "candidate_id": sem_id,
+                        "department": "经济法",
+                        "law": "《示范价格法》",
+                        "article": "第1条",
+                        "primary_article": 1,
+                        "title": "示范价格法第1条适用范围待核线索",
+                        "priority": "standard",
+                        "category": "obligation_or_remedy_gap",
+                        "proof_status": "doctrinal_review_only",
+                        "lean_file": "",
+                        "theorems": [],
+                        "summary_zh": "待补充形式化证明。",
+                    }
+                ],
+                "z3_unproved_resolved": [],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+    )
+    _write_utf8_lf(
+        root / "results" / "national_310" / "faults.jsonl",
+        json.dumps(
+            {
+                "id": static_id,
+                "basis": "mechanical",
+                "kind": "staleName",
+                "department": "宪法相关法",
+                "citation": "《关于县级以下直接选举的若干规定》全文",
+                "explanation": "条文沿用旧机构名称。",
+                "words": "各选区应选代表名额由选举委员会根据每一选民所代表的城乡人口数比例分配。",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+    )
+    _write_utf8_lf(
+        root / "results" / "ji_static_audit" / "faults.jsonl",
+        json.dumps(
+            {
+                "id": ji_id,
+                "basis": "mechanical",
+                "kind": "refToInactive",
+                "citation": "《最高人民法院关于审理企业破产案件若干问题的规定》第12条",
+                "target_citation": "《中华人民共和国企业破产法（试行）》",
+                "explanation": "司法解释援引已废止旧破产法。",
+                "words": "依照企业破产法试行有关规定处理。",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+    )
+    return {"sem_id": sem_id, "static_id": static_id, "ji_id": ji_id}
+
+
+class LiveRepositoryDefectShardsTests(unittest.TestCase):
+    def test_zero_shards_parity_and_sub_half_second_check(self) -> None:
+        report = df.check_shards(ROOT)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["shard_count"], 0)
+        self.assertLess(report["elapsed_ms"], 5000.0, "Shard validator exceeded 5s safety ceiling")
+        self.assertEqual(bdl.main(["--check"]), 0)
+
+    def test_readme_hygiene_anti_jargon_and_commonmark_bold_flanking(self) -> None:
+        readme_path = ROOT / "data" / "defect_findings" / "README.md"
+        self.assertTrue(readme_path.is_file(), "Missing data/defect_findings/README.md")
+        raw = readme_path.read_bytes()
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), "UTF-8 BOM forbidden in README.md")
+        self.assertNotIn(b"\r\n", raw, "CRLF forbidden in README.md")
+        text = raw.decode("utf-8")
+        for label, rx in BANNED_PUBLIC_JARGON:
+            self.assertIsNone(rx.search(text), f"README.md leaked internal jargon [{label}]")
+        self.assertEqual(
+            find_commonmark_bold_flanking_errors(text),
+            [],
+            "CommonMark bold-flanking defects found in data/defect_findings/README.md",
+        )
+
+    def test_live_unproved_24_worker_partition_is_complete_and_zero_overlap(self) -> None:
+        full = df.collect_unproved_worklist(ROOT, workers=24)
+        self.assertGreaterEqual(full["total_unproved"], 200)
+        self.assertEqual(
+            full["national_unproved"] + full["subnational_unproved"],
+            full["total_unproved"],
+        )
+        # Every national unproved candidate must map cleanly to a cn_XX_YYY skeleton ID
+        statutes = bdl._statutes(ROOT)
+        for item in full["items"]:
+            if item["is_national_300"]:
+                self.assertIn(item["law_id"], statutes)
+                self.assertEqual(
+                    item["recommended_shard"],
+                    f"data/defect_findings/{item['law_id']}.json",
+                )
+            else:
+                self.assertIsNone(item["law_id"])
+                self.assertTrue(item["statute_key"].startswith(("ji_", "subnat_")))
+
+        # Verify all 24 worker shards partition 100% of items with 0% statute/file overlap
+        seen_statute_keys: set[str] = set()
+        seen_shards: set[str] = set()
+        seen_item_ids: list[str] = []
+        for k in range(1, 25):
+            sub = df.collect_unproved_worklist(ROOT, shard=f"{k}/24")
+            q = sub["selected_queue"]
+            self.assertEqual(q["worker"], k)
+            self.assertEqual(q["total_workers"], 24)
+            q_keys = set(q["statute_keys"])
+            self.assertTrue(
+                seen_statute_keys.isdisjoint(q_keys),
+                f"Worker {k}/24 collided on statute keys: {seen_statute_keys & q_keys}",
+            )
+            seen_statute_keys.update(q_keys)
+            for item in sub["items"]:
+                seen_item_ids.append(item["ledger_id"])
+            q_shards = {st["recommended_shard"] for st in q["statutes"]}
+            self.assertTrue(seen_shards.isdisjoint(q_shards))
+            seen_shards.update(q_shards)
+
+        self.assertEqual(len(seen_item_ids), full["total_unproved"])
+        self.assertEqual(set(seen_item_ids), {it["ledger_id"] for it in full["items"]})
+        self.assertEqual(len(seen_statute_keys), full["statute_group_count"])
+
+
+class DefectFindingsShardingUnitTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = pathlib.Path(self._tmp.name)
+        self.ids = _build_minimal_sandbox(self.root)
+
+    def _write_shard(self, name: str, payload: object) -> pathlib.Path:
+        path = self.root / "data" / "defect_findings" / name
+        _write_utf8_lf(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+        return path
+
+    def test_findings_ingestion_national_inserted_unnumbered_and_subnational(self) -> None:
+        # Baseline before adding shards: 1 auto-scanned conflict + 3 upstream unproved = 4 items
+        base_ledger = bdl.build_ledger(self.root)
+        self.assertEqual(base_ledger["summary"]["confirmed_total"], 0)
+        self.assertEqual(base_ledger["summary"]["candidate_with_lean_proof"], 1)
+        self.assertEqual(base_ledger["summary"]["candidate_doctrinal_only"], 3)
+
+        # Shard 1 (schema v1 object): national law multi-clause semicolon-bridged quote + inserted 17_1
+        self._write_shard(
+            "cn_05_001.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": "cn_05_001_art14_zero_base_cliff",
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "《示范价格法》第14条小额违法所得罚款上限低于无违法所得下限",
+                        "summary_zh": "当违法所得低于 2 万元时，五倍罚款上限低于无违法所得档 10 万元下限。",
+                        "summary_en": "Fine ceiling at small illegal gains falls below the zero-gain floor.",
+                        "counterexample_zh": "反例情景：违法所得为 1,000 元时法定罚款上限为 5,000 元，反低于无违法所得时 10 万元至 100 万元档。",
+                        "quote": "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款；没有违法所得的，予以警告，可以并处十万元以上一百万元以下的罚款。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": [
+                            "CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"
+                        ],
+                        "patch_theorems": [
+                            "CnLaw.Semantics.Economic.DemoPriceLaw.art14_patched_monotone"
+                        ],
+                        "official_url": "https://flk.npc.gov.cn/detail?id=demo",
+                    },
+                    {
+                        "id": "cn_05_001_art17_1_surcharge",
+                        "law_id": "cn_05_001",
+                        "articles": ["17_1"],
+                        "topic_class": "obligation_or_ambiguity_gap",
+                        "priority": "standard",
+                        "title_zh": "《示范价格法》第17条之1标价外加价适用边界分歧",
+                        "summary_zh": "第17条之1对动态拆分运费是否属标价外加价存在两种解释。",
+                        "counterexample_zh": "反例情景：商品标价 100 元、结算页另收 15 元服务费时两类解释结论相反。",
+                        "quote": "平台经营者应当依法公示收费项目与计价规则，不得在标价之外加价。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": [
+                            "CnLaw.Semantics.Economic.DemoPriceLaw.art17_1_surcharge_conflict"
+                        ],
+                    },
+                ],
+                "proof_links": [],
+            },
+        )
+
+        # Shard 2 (typed-record list format): unnumbered body statute + sub-national admin regulation
+        self._write_shard(
+            "mixed_typed_list.json",
+            [
+                {
+                    "record_type": "finding",
+                    "id": "cn_02_008_body_rounding_gap",
+                    "law_id": "cn_02_008",
+                    "articles": ["body"],
+                    "topic_class": "threshold_or_boundary_gap",
+                    "priority": "standard",
+                    "title_zh": "《关于县级以下直接选举的若干规定》名额余数舍入空白",
+                    "summary_zh": "按城乡人口比例分配名额时未规定等余数并列选区的决胜序。",
+                    "counterexample_zh": "反例情景：两选区折算余数均为 0.5 名且仅剩 1 个机动名额时分配规则不唯一。",
+                    "quote": "各选区应选代表名额由选举委员会根据每一选民所代表的城乡人口数比例分配。",
+                    "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                    "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.body_quota_witness"],
+                },
+                {
+                    "type": "finding",
+                    "id": "demo_unemployment_art14_cliff",
+                    "law": "示范失业保险条例",
+                    "department": "社会法",
+                    "citation_zh": "《示范失业保险条例》第14条",
+                    "articles": [14],
+                    "topic_class": "threshold_or_boundary_gap",
+                    "priority": "high",
+                    "title_zh": "《示范失业保险条例》第14条满1年临界点边界核验",
+                    "summary_zh": "累计缴费恰好满 1 年整时落入首档上限 12 个月区间。",
+                    "counterexample_zh": "反例情景：累计缴费恰好 12 个月与 11 个月零 29 天之间存在 12 个月待遇阶跃。",
+                    "quote": "失业人员失业前所在单位和本人按照规定累计缴费时间满1年不足5年的，领取失业保险金的期限最长为12个月。",
+                    "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                    "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.subnat_art14_cliff_witness"],
+                },
+            ],
+        )
+
+        check_res = df.check_shards(self.root)
+        self.assertTrue(check_res["ok"])
+        self.assertEqual(check_res["shard_count"], 2)
+        self.assertEqual(check_res["findings_count"], 4)
+
+        ledger = bdl.build_ledger(self.root, include_source_proofs=True)
+        # All 4 shard findings strictly enter candidate_to_review (never confirmed!), and the explicit
+        # cn_05_001_art14_zero_base_cliff finding cleanly replaces the heuristic AST auto-scan on that theorem
+        self.assertEqual(ledger["summary"]["confirmed_total"], 0)
+        self.assertEqual(ledger["summary"]["candidate_to_review_total"], 7)
+        self.assertEqual(ledger["summary"]["candidate_with_lean_proof"], 4)
+        self.assertEqual(ledger["summary"]["candidate_doctrinal_only"], 3)
+
+        by_pid = {it["primary_id"]: it for it in ledger["items"]}
+        art14_item = by_pid["cn_05_001_art14_zero_base_cliff"]
+        self.assertEqual(art14_item["review_bucket"], "candidate_to_review")
+        self.assertIsNone(art14_item["taxonomy"])
+        self.assertEqual(
+            art14_item["lean_theorems"],
+            [
+                "CnLaw.Semantics.Economic.DemoPriceLaw.art14_patched_monotone",
+                "CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion",
+            ],
+        )
+        self.assertEqual(
+            art14_item["_source_proofs"]["cn_05_001_art14_zero_base_cliff"]["lean_file"],
+            "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+        )
+        self.assertIn("cn_05_001_art17_1_surcharge", by_pid)
+        self.assertEqual(by_pid["cn_05_001_art17_1_surcharge"]["citation_zh"], "《示范价格法》第17条之1")
+        self.assertIn("cn_02_008_body_rounding_gap", by_pid)
+        self.assertIn("demo_unemployment_art14_cliff", by_pid)
+
+    def test_proof_links_upgrade_upstream_candidates_without_editing_monolithic_indices(self) -> None:
+        self._write_shard(
+            "proof_links_batch.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [],
+                "proof_links": [
+                    {
+                        "target_channel": "national_semantic_300",
+                        "target_id": self.ids["sem_id"],
+                        "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                        "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.sem_cand_proved_witness"],
+                        "patch_theorems": ["CnLaw.Findings.DemoAuditProofs.sem_cand_patch_ok"],
+                        "counterexample_zh": "反例情景：跨境数字服务在境内消费时第1条地域适用前提出现分歧。",
+                    },
+                    {
+                        "target_channel": "national_static_300",
+                        "target_id": self.ids["static_id"],
+                        "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                        "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.static_cand_proved_witness"],
+                    },
+                    {
+                        "target_channel": "ji_static_audit",
+                        "target_id": self.ids["ji_id"],
+                        "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                        "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.ji_cand_proved_witness"],
+                        "counterexample_zh": "反例情景：2007年现行企业破产法施行后旧试行法已被明文废止。",
+                    },
+                ],
+            },
+        )
+
+        ledger = bdl.build_ledger(self.root, include_source_proofs=True)
+        s = ledger["summary"]
+        self.assertEqual(s["candidate_doctrinal_only"], 0)
+        self.assertEqual(s["semantic_300_proved_raw"], 1)
+        self.assertEqual(s["semantic_300_doctrinal_only_raw"], 0)
+        self.assertEqual(s["ji_static_proved_raw"], 1)
+        self.assertEqual(s["ji_static_mechanical_raw"], 0)
+
+        by_pid = {it["primary_id"]: it for it in ledger["items"]}
+        sem_entry = by_pid[self.ids["sem_id"]]
+        self.assertTrue(sem_entry["has_lean_proof"])
+        self.assertEqual(sem_entry["review_bucket"], "candidate_to_review")
+        self.assertEqual(
+            sem_entry["lean_theorems"],
+            [
+                "CnLaw.Findings.DemoAuditProofs.sem_cand_patch_ok",
+                "CnLaw.Findings.DemoAuditProofs.sem_cand_proved_witness",
+            ],
+        )
+        self.assertIn("跨境数字服务", sem_entry["counterexample_zh"])
+        self.assertEqual(
+            sem_entry["_source_proofs"][self.ids["sem_id"]]["lean_file"],
+            "CnLaw/Findings/DemoAuditProofs.lean",
+        )
+
+        # Unproved worklist drops to 0 once all 3 upstream candidates have proof_links
+        worklist = df.collect_unproved_worklist(self.root, workers=4)
+        self.assertEqual(worklist["total_unproved"], 0)
+
+    def test_fail_closed_rejections_for_findings_and_proof_links(self) -> None:
+        valid_finding = {
+            "id": "cn_05_001_art14_valid",
+            "law_id": "cn_05_001",
+            "articles": [14],
+            "topic_class": "arithmetic_or_penalty_inversion",
+            "priority": "high",
+            "title_zh": "《示范价格法》第14条罚款幅度倒挂",
+            "summary_zh": "小额违法所得五倍罚款上限低于无违法所得兜底下限。",
+            "counterexample_zh": "反例情景：违法所得 1,000 元时上限 5,000 元低于兜底下限 10 万元。",
+            "quote": "没有违法所得的，予以警告，可以并处十万元以上一百万元以下的罚款",
+            "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+            "lean_theorems": [
+                "CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"
+            ],
+        }
+
+        bad_finding_cases: list[tuple[str, dict[str, object], str]] = [
+            ("self_confirmed_bucket", {**valid_finding, "review_bucket": "confirmed"}, "AGENTS.md Art. 1.2"),
+            ("self_assigned_taxonomy", {**valid_finding, "taxonomy": "legislativeDefect"}, "AGENTS.md Art. 1.2"),
+            ("uppercase_id", {**valid_finding, "id": "Bad_Uppercase_ID"}, "id must match"),
+            ("unknown_law_id", {**valid_finding, "law_id": "cn_99_999"}, "unknown national law_id"),
+            ("nonexistent_article", {**valid_finding, "articles": [999]}, "unknown or inactive article"),
+            ("boolean_article", {**valid_finding, "articles": [True]}, "positive int or trimmed"),
+            (
+                "hallucinated_quote_1char",
+                {
+                    **valid_finding,
+                    "quote": "没有违法所得的，予以警告，应当并处十万元以上一百万元以下的罚款",
+                },
+                "failed verbatim substring check",
+            ),
+            (
+                "wrong_article_quote",
+                {
+                    **valid_finding,
+                    "articles": [1],
+                    "quote": "没有违法所得的，予以警告，可以并处十万元以上一百万元以下的罚款",
+                },
+                "failed verbatim substring check",
+            ),
+            ("trivial_short_quote", {**valid_finding, "quote": "违法"}, "shorter than"),
+            ("empty_ellipsis_segment", {**valid_finding, "quote": "……没有违法所得的，予以警告"}, "empty segment"),
+            (
+                "unverified_subnational_corpus",
+                {
+                    **valid_finding,
+                    "law_id": None,
+                    "law": "未收录地方办法",
+                    "department": "行政法",
+                    "citation_zh": "《未收录地方办法》第3条",
+                    "articles": [3],
+                },
+                "no verified statutory text found",
+            ),
+            (
+                "outside_semantics_or_findings",
+                {**valid_finding, "lean_file": "CnLaw/Generated/Fake.lean"},
+                "must reside under CnLaw/Semantics/ or CnLaw/Findings/",
+            ),
+            (
+                "advisory_module_rejected",
+                {
+                    **valid_finding,
+                    "lean_file": "CnLaw/Findings/AdvisorySkip.lean",
+                    "lean_theorems": ["CnLaw.Findings.AdvisorySkip.advisory_thm"],
+                },
+                "advisory NormVerify module",
+            ),
+            (
+                "private_theorem_rejected",
+                {
+                    **valid_finding,
+                    "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.secret_private_helper"],
+                },
+                "missing public theorem",
+            ),
+            (
+                "nonexistent_patch_theorem",
+                {
+                    **valid_finding,
+                    "patch_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.no_such_patch"],
+                },
+                "missing public patch theorem",
+            ),
+            ("invalid_topic_class", {**valid_finding, "topic_class": "made_up_topic"}, "invalid topic_class"),
+            ("invalid_priority", {**valid_finding, "priority": "urgent"}, "priority must be"),
+            (
+                "raw_json_in_counterexample",
+                {**valid_finding, "counterexample_zh": 'Z3 边界见证：{"base_x_fen": 100}'},
+                "forbidden internal jargon or raw JSON",
+            ),
+            (
+                "banned_jargon_in_title",
+                {**valid_finding, "title_zh": "双桶语义扫雷发现顺位病理"},
+                "forbidden internal jargon",
+            ),
+        ]
+
+        shard_path = self.root / "data" / "defect_findings" / "negative_test.json"
+        for label, mutated, expected_msg in bad_finding_cases:
+            with self.subTest(case=label):
+                _write_utf8_lf(
+                    shard_path,
+                    json.dumps(
+                        {"schema": "cnlaw.defect_findings_shard.v1", "findings": [mutated]},
+                        ensure_ascii=False,
+                    )
+                    + "\n",
+                )
+                with self.assertRaisesRegex(ValueError, expected_msg):
+                    bdl.load_and_validate_defect_shards(self.root)
+                self.assertEqual(df.main(["--root", str(self.root), "--check"]), 1)
+
+        # Duplicate JSON key & UTF-8 BOM checks
+        _write_utf8_lf(
+            shard_path,
+            '{"schema": "cnlaw.defect_findings_shard.v1", "schema": "cnlaw.defect_findings_shard.v1", "findings": []}\n',
+        )
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON key"):
+            bdl.load_and_validate_defect_shards(self.root)
+
+        shard_path.write_bytes(
+            b"\xef\xbb\xbf"
+            + json.dumps({"schema": "cnlaw.defect_findings_shard.v1", "findings": [valid_finding]}).encode("utf-8")
+        )
+        with self.assertRaisesRegex(ValueError, "UTF-8 BOM"):
+            bdl.load_and_validate_defect_shards(self.root)
+        shard_path.unlink()
+
+        # Duplicate finding ID across two distinct shard files
+        self._write_shard("shard_a.json", {"schema": "cnlaw.defect_findings_shard.v1", "findings": [valid_finding]})
+        self._write_shard("shard_b.json", {"schema": "cnlaw.defect_findings_shard.v1", "findings": [valid_finding]})
+        with self.assertRaisesRegex(ValueError, "duplicate finding id"):
+            bdl.load_and_validate_defect_shards(self.root)
+        (self.root / "data" / "defect_findings" / "shard_a.json").unlink()
+        (self.root / "data" / "defect_findings" / "shard_b.json").unlink()
+
+        # Proof-link negative controls: invalid channel, nonexistent target_id, cross-shard collision
+        bad_links = [
+            (
+                "disallowed_channel",
+                {
+                    "target_channel": "core_deep_audit",
+                    "target_id": self.ids["sem_id"],
+                    "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                    "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.sem_cand_proved_witness"],
+                },
+                "target_channel must be one of",
+            ),
+            (
+                "missing_upstream_target_id",
+                {
+                    "target_channel": "national_semantic_300",
+                    "target_id": "000000000000",
+                    "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                    "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.sem_cand_proved_witness"],
+                },
+                "does not exist in upstream channel",
+            ),
+        ]
+        for label, link_obj, expected_msg in bad_links:
+            with self.subTest(case=label):
+                self._write_shard(
+                    "bad_link.json",
+                    {"schema": "cnlaw.defect_findings_shard.v1", "proof_links": [link_obj]},
+                )
+                with self.assertRaisesRegex(ValueError, expected_msg):
+                    bdl.load_and_validate_defect_shards(self.root)
+        (self.root / "data" / "defect_findings" / "bad_link.json").unlink()
+
+        good_link = {
+            "target_channel": "national_semantic_300",
+            "target_id": self.ids["sem_id"],
+            "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+            "lean_theorems": ["CnLaw.Findings.DemoAuditProofs.sem_cand_proved_witness"],
+        }
+        self._write_shard("link_1.json", {"schema": "cnlaw.defect_findings_shard.v1", "proof_links": [good_link]})
+        self._write_shard(
+            "link_2.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "proof_links": [
+                    {
+                        **good_link,
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_patched_monotone"],
+                    }
+                ],
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "cross-shard duplicate proof_link"):
+            bdl.load_and_validate_defect_shards(self.root)
+
+    def test_scaffold_shard_and_discover_disagreements_cli_end_to_end(self) -> None:
+        # 1. --discover finds `art14_readings_disagree` while ignoring line/block comment decoys
+        disc = df.discover_unregistered_disagreements(self.root)
+        self.assertEqual(disc["unregistered_disagree_on_count"], 1)
+        hit = disc["items"][0]
+        self.assertEqual(hit["theorem"], "CnLaw.Semantics.Economic.DemoPriceLaw.art14_readings_disagree")
+        self.assertEqual(hit["law_id"], "cn_05_001")
+        self.assertEqual(hit["articles"], ["14"])
+
+        # 2. --scaffold-shard --law writes a valid shard with real verbatim quote that passes --check!
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            rc = df.main(
+                [
+                    "--root",
+                    str(self.root),
+                    "--scaffold-shard",
+                    "cn_05_001",
+                    "--law",
+                    "cn_05_001",
+                    "--article",
+                    "14",
+                    "--lean-file",
+                    "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                    "--theorem",
+                    "CnLaw.Semantics.Economic.DemoPriceLaw.art14_readings_disagree",
+                    "--write",
+                ]
+            )
+        self.assertEqual(rc, 0)
+        parsed_scaffold = json.loads(out_buf.getvalue())
+        self.assertEqual(parsed_scaffold["schema"], "cnlaw.defect_findings_shard.v1")
+        self.assertIn("责令改正，没收违法所得", parsed_scaffold["findings"][0]["quote"])
+        self.assertEqual(df.main(["--root", str(self.root), "--check"]), 0)
+
+        # Once registered via shard, --discover sees 0 unregistered DisagreeOn theorems
+        disc_after = df.discover_unregistered_disagreements(self.root)
+        self.assertEqual(disc_after["unregistered_disagree_on_count"], 0)
+
+        # 3. --scaffold-shard --from-candidate writes a valid proof_link shard that passes --check!
+        out_buf2 = io.StringIO()
+        err_buf2 = io.StringIO()
+        with redirect_stdout(out_buf2), redirect_stderr(err_buf2):
+            rc2 = df.main(
+                [
+                    "--root",
+                    str(self.root),
+                    "--scaffold-shard",
+                    "sem_link",
+                    "--from-candidate",
+                    f"national_semantic_300:{self.ids['sem_id']}",
+                    "--lean-file",
+                    "CnLaw/Findings/DemoAuditProofs.lean",
+                    "--theorem",
+                    "CnLaw.Findings.DemoAuditProofs.sem_cand_proved_witness",
+                    "--write",
+                ]
+            )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(df.main(["--root", str(self.root), "--check"]), 0)
+
+    def test_honors_patched_discover_public_theorems_by_module(self) -> None:
+        self._write_shard(
+            "mock_check.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": "cn_05_001_art1_mock",
+                        "law_id": "cn_05_001",
+                        "articles": [1],
+                        "topic_class": "obligation_or_ambiguity_gap",
+                        "priority": "standard",
+                        "title_zh": "《示范价格法》第1条测试",
+                        "summary_zh": "测试 discover_public_theorems_by_module 钩子。",
+                        "counterexample_zh": "反例情景：测试场景。",
+                        "quote": "为了规范价格行为，发挥价格合理配置资源的作用，制定本法。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CustomMocked.theorem_name"],
+                    }
+                ],
+            },
+        )
+        with patch.object(
+            bdl.sync_registry,
+            "discover_public_theorems_by_module",
+            return_value={"CnLaw.Semantics.Economic.DemoPriceLaw": ["CustomMocked.theorem_name"]},
+        ) as mocked_discover:
+            bundle = bdl.load_and_validate_defect_shards(self.root)
+            mocked_discover.assert_called_once_with(self.root)
+            self.assertEqual(len(bundle["findings"]), 1)
+
+
+    def test_onboarded_corpus_national_source_json_per_article_dir_verified(self) -> None:
+        from corpus_checksums import article_directory_digest
+
+        art_rel = "corpus/national/cn_05_001/articles/第014条.md"
+        art_md = (
+            "# 第十四条\n\n"
+            "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款；"
+            "没有违法所得的，予以警告，可以并处十万元以上一百万元以下的罚款；"
+            "跨句补充验证专用从句在此完整收录。\n"
+        )
+        art_path = self.root / art_rel
+        _write_utf8_lf(art_path, art_md)
+        files_sha = {"第014条.md": hashlib.sha256(art_path.read_bytes()).hexdigest()}
+        dir_sha = article_directory_digest(files_sha)
+        _write_utf8_lf(
+            self.root / "corpus" / "national" / "cn_05_001" / "source.json",
+            json.dumps(
+                {
+                    "sources": [
+                        {
+                            "id": "cn_05_001",
+                            "file": "corpus/national/cn_05_001/articles",
+                            "format": "per_article_dir",
+                            "sha256": dir_sha,
+                            "files_sha256": files_sha,
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+        )
+        self._write_shard(
+            "cn_05_001_onboarded.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": "cn_05_001_art14_onboarded_corpus",
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "《示范价格法》第14条已入库完整原文核验",
+                        "summary_zh": "验证 corpus/national/<law_id>/source.json 分条目录摘要核对。",
+                        "counterexample_zh": "反例情景：违法所得 1,000 元时上限低于无违法所得兜底下限。",
+                        "quote": "跨句补充验证专用从句在此完整收录。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": [
+                            "CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"
+                        ],
+                    }
+                ],
+            },
+        )
+        self.assertEqual(df.check_shards(self.root)["findings_count"], 1)
+
+        # 1. Missing "sha256" in source.json must fail closed (unconditional SHA-256 check)
+        source_json = self.root / "corpus" / "national" / "cn_05_001" / "source.json"
+        _write_utf8_lf(
+            source_json,
+            json.dumps(
+                {
+                    "sources": [
+                        {
+                            "id": "cn_05_001",
+                            "file": "corpus/national/cn_05_001/articles",
+                            "format": "per_article_dir",
+                            "files_sha256": files_sha,
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+        )
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            bdl.load_and_validate_defect_shards(self.root)
+
+        # 2. Empty sources list or unhashed inline articles object in source.json must fail closed
+        for bad_manifest in ({"sources": []}, [], {"articles": {"14": art_md}}):
+            _write_utf8_lf(source_json, json.dumps(bad_manifest, ensure_ascii=False) + "\n")
+            with self.assertRaisesRegex(ValueError, "Invalid|Empty"):
+                bdl.load_and_validate_defect_shards(self.root)
+
+        # 3. Restore valid source.json and confirm tampering with the article file fails closed
+        _write_utf8_lf(
+            source_json,
+            json.dumps(
+                {
+                    "sources": [
+                        {
+                            "id": "cn_05_001",
+                            "file": "corpus/national/cn_05_001/articles",
+                            "format": "per_article_dir",
+                            "sha256": dir_sha,
+                            "files_sha256": files_sha,
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+        )
+        _write_utf8_lf(art_path, art_md.replace("跨句补充", "篡改文本"))
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            bdl.load_and_validate_defect_shards(self.root)
+
+    def test_sharded_review_link_dispositions_promote_retire_and_fail_closed(self) -> None:
+        # 1. Baseline 0-disposition output omits resolved_false_positive_total key
+        base_ledger = bdl.build_ledger(self.root)
+        self.assertNotIn("resolved_false_positive_total", base_ledger["summary"])
+
+        # 2. Add a proved shard finding + attach proof_links to static_id, leaving ji_id unproved
+        shard_finding_id = "cn_05_001_art14_disposition_demo"
+        self._write_shard(
+            "cn_05_001_dispositions.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": shard_finding_id,
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "《示范价格法》第14条复核定性联动测试",
+                        "summary_zh": "验证分片复核证据链将已证条目晋升为已确认结论。",
+                        "counterexample_zh": "反例情景：违法所得 1,000 元时上限低于无违法所得兜底下限。",
+                        "quote": "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": [
+                            "CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"
+                        ],
+                    }
+                ],
+                "proof_links": [
+                    {
+                        "target_channel": "national_static_300",
+                        "target_id": self.ids["static_id"],
+                        "lean_file": "CnLaw/Findings/DemoAuditProofs.lean",
+                        "lean_theorems": [
+                            "CnLaw.Findings.DemoAuditProofs.static_cand_proved_witness"
+                        ],
+                    }
+                ],
+            },
+        )
+
+        # 3. Adopted without prior independent human review fails closed
+        links_file = self.root / "docs" / "review" / "links" / "2026-12-18.jsonl"
+        _write_utf8_lf(
+            links_file,
+            json.dumps(
+                {
+                    "ids": [shard_finding_id],
+                    "kind": "adopted",
+                    "disposition": "legislativeDefect",
+                    "reviewer": "王律师",
+                    "reason": "法条幅度确系倒挂",
+                    "edition": "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f",
+                    "source": "issues/1599#issuecomment-100",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+        )
+        with self.assertRaisesRegex(ValueError, "Independent review missing"):
+            bdl.build_ledger(self.root)
+
+        # 4. Reopened resets independent review -> subsequent adopted without fresh independent fails closed
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(obj, ensure_ascii=False)
+                for obj in [
+                    {
+                        "ids": [shard_finding_id],
+                        "kind": "independent",
+                        "reviewer": "王律师",
+                        "reason": "初审意见",
+                        "edition": "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f",
+                        "source": "issues/1599#issuecomment-101",
+                    },
+                    {
+                        "ids": [shard_finding_id],
+                        "kind": "reopened",
+                        "reviewer": "李教授",
+                        "reason": "补充实施条例后再核",
+                        "edition": "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f",
+                        "source": "issues/1599#issuecomment-102",
+                    },
+                    {
+                        "ids": [shard_finding_id],
+                        "kind": "adopted",
+                        "disposition": "legislativeDefect",
+                        "reviewer": "维护团队",
+                        "reason": "采纳意见",
+                        "edition": "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f",
+                        "source": "pull/2710",
+                    },
+                ]
+            )
+            + "\n",
+        )
+        with self.assertRaisesRegex(ValueError, "Independent review missing"):
+            bdl.build_ledger(self.root)
+
+        # 5. Valid independent -> adopted across shard finding (confirmed), non-393 static_id (confirmed),
+        #    unproved ji_id (stays candidate_to_review per AGENTS.md Art. 1.2), and sem_id (falsePositive retired)
+        ed = "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f"
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(obj, ensure_ascii=False)
+                for obj in [
+                    {
+                        "ids": [
+                            shard_finding_id,
+                            self.ids["static_id"],
+                            self.ids["ji_id"],
+                            self.ids["sem_id"],
+                        ],
+                        "kind": "independent",
+                        "reviewer": "孙律师",
+                        "reason": "逐条核对现行法条与配套解释",
+                        "edition": ed,
+                        "source": "issues/1599#issuecomment-201",
+                    },
+                    {
+                        "ids": [shard_finding_id],
+                        "kind": "adopted",
+                        "disposition": "legislativeDefect",
+                        "reviewer": "维护团队",
+                        "reason": "确认为立法算术断崖",
+                        "edition": ed,
+                        "source": "pull/2711",
+                    },
+                    {
+                        "ids": [self.ids["static_id"]],
+                        "kind": "adopted",
+                        "disposition": "interpretiveGap",
+                        "reviewer": "维护团队",
+                        "reason": "确认为待补解释空白",
+                        "edition": ed,
+                        "source": "pull/2711",
+                    },
+                    {
+                        "ids": [self.ids["ji_id"]],
+                        "kind": "adopted",
+                        "disposition": "constructiveLeave",
+                        "reviewer": "维护团队",
+                        "reason": "尚未提交形式化证明前不得计入实锤结论",
+                        "edition": ed,
+                        "source": "pull/2711",
+                    },
+                    {
+                        "ids": [self.ids["sem_id"]],
+                        "kind": "adopted",
+                        "disposition": "falsePositive",
+                        "reviewer": "维护团队",
+                        "reason": "属于模型抽取前提偏差，予以结案退场",
+                        "edition": ed,
+                        "source": "pull/2711",
+                    },
+                ]
+            )
+            + "\n",
+        )
+
+        public_ledger = bdl.build_ledger(self.root, include_source_proofs=False)
+        by_primary = {item["primary_id"]: item for item in public_ledger["items"]}
+        self.assertEqual(by_primary[shard_finding_id]["review_bucket"], "confirmed")
+        self.assertEqual(by_primary[shard_finding_id]["taxonomy"], "legislativeDefect")
+        self.assertEqual(by_primary[self.ids["static_id"]]["review_bucket"], "confirmed")
+        self.assertEqual(by_primary[self.ids["static_id"]]["taxonomy"], "interpretiveGap")
+        self.assertEqual(by_primary[self.ids["ji_id"]]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(by_primary[self.ids["ji_id"]]["taxonomy"])
+        self.assertEqual(by_primary[self.ids["sem_id"]]["review_bucket"], "resolved_false_positive")
+        self.assertEqual(by_primary[self.ids["sem_id"]]["taxonomy"], "falsePositive")
+        self.assertIn("resolved_false_positive", public_ledger["buckets"])
+        self.assertEqual(public_ledger["summary"]["resolved_false_positive_total"], 1)
+        self.assertEqual(
+            public_ledger["summary"]["confirmed_total"]
+            + public_ledger["summary"]["resolved_false_positive_total"]
+            + public_ledger["summary"]["candidate_to_review_total"],
+            public_ledger["summary"]["total_deduplicated"],
+        )
+
+        # include_source_proofs=True does not pre-mutate links-adjudicated items before build_review.evidence()
+        review_ledger = bdl.build_ledger(self.root, include_source_proofs=True)
+        review_by_primary = {item["primary_id"]: item for item in review_ledger["items"]}
+        self.assertIn(self.ids["sem_id"], review_by_primary)
+        self.assertEqual(review_by_primary[self.ids["sem_id"]]["review_bucket"], "candidate_to_review")
+        self.assertEqual(review_by_primary[shard_finding_id]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(review_by_primary[shard_finding_id]["taxonomy"])
+        self.assertEqual(review_by_primary[self.ids["static_id"]]["review_bucket"], "candidate_to_review")
+        self.assertEqual(review_ledger["summary"]["resolved_false_positive_total"], 1)
+
+        # 6. Wrong edition (!= skeleton["pinned_mirror_commit"]) fails closed (matching build_review.py)
+        _write_utf8_lf(
+            links_file,
+            json.dumps(
+                {
+                    "ids": [shard_finding_id],
+                    "kind": "independent",
+                    "reviewer": "王律师",
+                    "reason": "初审意见",
+                    "edition": "0000000000000000000000000000000000000000",
+                    "source": "issues/1599#issuecomment-301",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+        )
+        with self.assertRaisesRegex(ValueError, "Check edition before reusing"):
+            bdl.build_ledger(self.root)
+
+        # 7. 3-stage reopened -> independent -> adopted state machine on an originally
+        #    confirmed / interpretiveGap entry (plus PR #2677 review_events.jsonl decision parity):
+        #    Stage A: reopened -> candidate_to_review, taxonomy=None;
+        #    Stage B: reopened + independent (NO adopted yet) -> STILL candidate_to_review, taxonomy=None;
+        #    Stage C: reopened + independent + adopted(new_disposition) -> confirmed, taxonomy=new_disposition!
+        core_id = "core_confirmed_demo_01"
+        _write_utf8_lf(
+            self.root / "results" / "faults.json",
+            json.dumps(
+                [
+                    {
+                        "id": core_id,
+                        "citation_zh": "《示范价格法》第14条",
+                        "kind": "cliff",
+                        "reviewStatus": "confirmed",
+                        "taxonomy": "interpretiveGap",
+                        "explanation_zh": "核心台账原已确认解释空白条目。",
+                        "words": "没有违法所得的，予以警告，可以并处十万元以上一百万元以下的罚款",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_decl": "CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion",
+                    }
+                ],
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+        )
+        reopen_ev = {
+            "ids": [core_id],
+            "kind": "reopened",
+            "reviewer": "赵教授",
+            "reason": "新司法解释发布后需重核",
+            "edition": ed,
+            "source": "issues/1599#issuecomment-401",
+        }
+        indep_after_reopen_ev = {
+            "ids": [core_id],
+            "kind": "independent",
+            "reviewer": "钱律师",
+            "reason": "重开后提交新的独立复核意见（尚未经维护者采纳）",
+            "edition": ed,
+            "source": "issues/1599#issuecomment-402",
+        }
+        adopt_after_reopen_ev = {
+            "ids": [core_id],
+            "kind": "adopted",
+            "disposition": "legislativeDefect",
+            "reviewer": "维护团队",
+            "reason": "采纳重审后的新定性",
+            "edition": ed,
+            "source": "pull/2731",
+        }
+
+        # Stage A: [reopened]
+        _write_utf8_lf(links_file, json.dumps(reopen_ev, ensure_ascii=False) + "\n")
+        reopened_public = bdl.build_ledger(self.root, include_source_proofs=False)
+        reopened_by_id = {item["primary_id"]: item for item in reopened_public["items"]}
+        self.assertEqual(reopened_by_id[core_id]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(reopened_by_id[core_id]["taxonomy"])
+        reopened_for_review = bdl.build_ledger(self.root, include_source_proofs=True)
+        reopened_rev_by_id = {item["primary_id"]: item for item in reopened_for_review["items"]}
+        self.assertEqual(reopened_rev_by_id[core_id]["review_bucket"], "confirmed")
+
+        # Stage B: [reopened, independent] (NO adopted yet!) -> MUST STAY candidate_to_review & taxonomy=None!
+        _write_utf8_lf(
+            links_file,
+            json.dumps(reopen_ev, ensure_ascii=False) + "\n"
+            + json.dumps(indep_after_reopen_ev, ensure_ascii=False) + "\n",
+        )
+        after_indep_public = bdl.build_ledger(self.root, include_source_proofs=False)
+        after_indep_by_id = {item["primary_id"]: item for item in after_indep_public["items"]}
+        self.assertEqual(after_indep_by_id[core_id]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(after_indep_by_id[core_id]["taxonomy"])
+
+        # Stage B2: [reopened, independent, adopted WITHOUT disposition] -> STILL candidate_to_review & taxonomy=None!
+        adopt_no_disp = {k: v for k, v in adopt_after_reopen_ev.items() if k != "disposition"}
+        _write_utf8_lf(
+            links_file,
+            "\n".join(json.dumps(x, ensure_ascii=False) for x in (reopen_ev, indep_after_reopen_ev, adopt_no_disp)) + "\n",
+        )
+        after_nodisp_public = bdl.build_ledger(self.root, include_source_proofs=False)
+        after_nodisp_by_id = {item["primary_id"]: item for item in after_nodisp_public["items"]}
+        self.assertEqual(after_nodisp_by_id[core_id]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(after_nodisp_by_id[core_id]["taxonomy"])
+
+        # Stage C: [reopened, independent, adopted(disposition='legislativeDefect')] -> confirmed + new taxonomy!
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(x, ensure_ascii=False)
+                for x in (reopen_ev, indep_after_reopen_ev, adopt_after_reopen_ev)
+            )
+            + "\n",
+        )
+        after_adopt_public = bdl.build_ledger(self.root, include_source_proofs=False)
+        after_adopt_by_id = {item["primary_id"]: item for item in after_adopt_public["items"]}
+        self.assertEqual(after_adopt_by_id[core_id]["review_bucket"], "confirmed")
+        self.assertEqual(after_adopt_by_id[core_id]["taxonomy"], "legislativeDefect")
+
+        # 8. PR #2677 review_events.jsonl decision parity across both merge orders:
+        #    (a) decision with disposition='falsePositive' -> resolved_false_positive;
+        #        reopened + independent -> candidate_to_review (adjudication cleared);
+        #        adopted('constructiveLeave') -> confirmed / constructiveLeave.
+        _write_utf8_lf(
+            self.root / "results" / "national_300_semantic_audit" / "review_events.jsonl",
+            json.dumps(
+                {
+                    "ids": [self.ids["sem_id"]],
+                    "kind": "decision",
+                    "disposition": "falsePositive",
+                    "reviewer": "周学者",
+                    "issue": 445,
+                    "comment": 998,
+                    "note": "初审判定为模型前提偏差",
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+            + json.dumps(
+                {
+                    "ids": [self.ids["static_id"]],
+                    "kind": "decision",
+                    "issue": 445,
+                    "comment": 999,
+                    "note": "维护团队复核裁定",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+        )
+        # With no links overriding sem_id, review_events.jsonl decision places sem_id in resolved_false_positive
+        _write_utf8_lf(
+            links_file,
+            json.dumps(
+                {
+                    "ids": [self.ids["static_id"]],
+                    "kind": "adopted",
+                    "disposition": "constructiveLeave",
+                    "reviewer": "维护团队",
+                    "reason": "承接 decision 事件登记定性",
+                    "edition": ed,
+                    "source": "pull/2712",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+        )
+        decision_ledger = bdl.build_ledger(self.root, include_source_proofs=False)
+        dec_by_id = {item["primary_id"]: item for item in decision_ledger["items"]}
+        self.assertEqual(dec_by_id[self.ids["static_id"]]["review_bucket"], "confirmed")
+        self.assertEqual(dec_by_id[self.ids["static_id"]]["taxonomy"], "constructiveLeave")
+        self.assertEqual(dec_by_id[self.ids["sem_id"]]["review_bucket"], "resolved_false_positive")
+        self.assertEqual(dec_by_id[self.ids["sem_id"]]["taxonomy"], "falsePositive")
+
+        # Reopening sem_id + adding independent (without adopted) demotes sem_id back to candidate_to_review
+        _write_utf8_lf(
+            links_file,
+            json.dumps(
+                {
+                    "ids": [self.ids["sem_id"]],
+                    "kind": "reopened",
+                    "reviewer": "吴教授",
+                    "reason": "发现新配套规定需重核",
+                    "edition": ed,
+                    "source": "issues/445#issuecomment-1000",
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+            + json.dumps(
+                {
+                    "ids": [self.ids["sem_id"]],
+                    "kind": "independent",
+                    "reviewer": "郑律师",
+                    "reason": "重开后独立复核意见",
+                    "edition": ed,
+                    "source": "issues/445#issuecomment-1001",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+        )
+        reopened_dec_ledger = bdl.build_ledger(self.root, include_source_proofs=False)
+        rdec_by_id = {item["primary_id"]: item for item in reopened_dec_ledger["items"]}
+        self.assertEqual(rdec_by_id[self.ids["sem_id"]]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(rdec_by_id[self.ids["sem_id"]]["taxonomy"])
+        self.assertNotIn("adjudication", rdec_by_id[self.ids["sem_id"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

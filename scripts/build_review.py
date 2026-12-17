@@ -146,6 +146,9 @@ def attach_events(by_id, events):
                 row["claimed"] = True
 
 
+DISPOSITIONS = frozenset({"legislativeDefect", "interpretiveGap", "constructiveLeave", "falsePositive"})
+
+
 def evidence(root, records, events=None):
     """Only explicit, individually attributable evidence can advance legal review."""
     by_id = {}
@@ -164,16 +167,28 @@ def evidence(root, records, events=None):
                 raise ValueError(f"Unknown evidence type in {path}")
             if not re.fullmatch(r"(?:issues|pull|discussions)/[1-9]\d*(?:#[\w-]+)?", link["source"]):
                 raise ValueError(f"Invalid evidence URL in {path}")
+            if "disposition" in link:
+                disposition = link["disposition"]
+                if kind != "adopted" or not isinstance(disposition, str) or disposition not in DISPOSITIONS:
+                    raise ValueError(f"Invalid disposition in {path}")
             matched = {by_id[rid]["id"]: by_id[rid] for rid in link["ids"]}
             for rid, row in matched.items():
                 if kind in {"independent", "adopted", "reopened"}:
-                    if not all(link.get(k, "").strip() for k in ("reviewer", "reason", "edition")):
+                    if not all(isinstance(link.get(k), str) and link.get(k, "").strip()
+                               for k in ("reviewer", "reason", "edition")):
                         raise ValueError(f"Missing legal review evidence: {rid}")
                     if link["edition"] != row["edition"]:
                         raise ValueError(f"Check edition before reusing {rid}")
                     if kind == "adopted" and row.get("status") not in {"independent", "confirmed", "decision"}:
                         raise ValueError(f"Independent review missing for {rid}")
                     row["status"] = kind
+                    if kind == "adopted":
+                        if "disposition" in link:
+                            row["disposition"] = link["disposition"]
+                        else:
+                            row.pop("disposition", None)
+                    elif kind in {"reopened", "independent"}:
+                        row.pop("disposition", None)
                 row.setdefault("links", []).append(link)
 
 
@@ -211,7 +226,7 @@ def questions(ledger, semantic, pairs, numeric, texts):
     for item in ledger["items"]:
         ids = [s["id"] for s in item["source_ids"]]
         primary = item["primary_id"]
-        if primary not in ids or item["review_bucket"] not in {"confirmed", "candidate_to_review"}:
+        if primary not in ids or item["review_bucket"] not in {"confirmed", "candidate_to_review", "resolved_false_positive"}:
             raise ValueError(f"Unknown ledger entry {primary}")
         parts = [sources.pop(rid) for rid in ids if rid in sources]
         # Put each question in one place even if it appears in several scans.
@@ -253,6 +268,8 @@ def questions(ledger, semantic, pairs, numeric, texts):
             row["evidence"]["extra"] = extra
         if item["review_bucket"] == "confirmed":
             row["status"] = "confirmed"
+        elif item["review_bucket"] == "resolved_false_positive":
+            row["status"] = "decision"
         groups[group].append(row)
     for row in sources.values():
         if row["dep"] != "行政法规":

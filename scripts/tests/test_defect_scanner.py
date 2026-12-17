@@ -1,0 +1,680 @@
+#!/usr/bin/env python3
+"""Unit and live-repository benchmark tests for `scripts/defect_scanner.py`."""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from fractions import Fraction
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+import defect_scanner as ds  # noqa: E402
+from build_defect_ledger import TOPIC_LABELS  # noqa: E402
+from tests.test_human_readability import BANNED_LEDGER_TEXT, BANNED_PUBLIC_JARGON  # noqa: E402
+
+
+def _make_norm(
+    quote: str,
+    *,
+    kind: str = "duty",
+    who: str = "当事人",
+    what: str = "履行法定义务",
+    cond: tuple[str, ...] = (),
+    exc: tuple[str, ...] = (),
+    when: str = "",
+    amt: str = "",
+    scope: str = "",
+) -> ds.CompiledNorm:
+    return ds.CompiledNorm(
+        kind=kind,
+        who=who,
+        what=what,
+        cond=cond,
+        exc=exc,
+        when=when,
+        amt=amt,
+        scope=scope,
+        quote=quote,
+    )
+
+
+def _make_article(
+    article_key: str,
+    paras_to_norms: dict[str, list[ds.CompiledNorm]],
+    *,
+    law_id: str = "cn_99_001",
+    status: str = "inForce",
+    paragraphs: list[tuple[str, str]] | None = None,
+    child_paths: list[tuple[int, ...]] | None = None,
+    open_texture: list[str] | None = None,
+) -> ds.ArticleRecord:
+    base_no = int(article_key.split("_")[0].split(".")[0]) if article_key != "body" else 0
+    if paragraphs is None:
+        pkeys = sorted(paras_to_norms.keys(), key=lambda x: int(x) if x.isdigit() else 0) or ["1"]
+        paragraphs = [(pk, "inForce") for pk in pkeys]
+    return ds.ArticleRecord(
+        law_id=law_id,
+        sec_name=f"s_{article_key}",
+        article_key=article_key,
+        base_no=base_no,
+        suffix_raw="0",
+        status=status,
+        paragraphs=paragraphs,
+        open_texture=open_texture or [],
+        source_file=f"法律/测试法/第{base_no:03d}条.md",
+        line_no=1,
+        child_paths=child_paths or [],
+        norms_by_para=paras_to_norms,
+    )
+
+
+def _make_statute(
+    articles: list[ds.ArticleRecord],
+    *,
+    law_id: str = "cn_99_001",
+    short_title: str = "测试法",
+    department_zh: str = "民法商法",
+    department_en: str = "CivilCommercial",
+) -> ds.StatuteScanInput:
+    has_norms = any(bool(a.norms_by_para) for a in articles)
+    return ds.StatuteScanInput(
+        law_id=law_id,
+        title_zh=f"中华人民共和国{short_title}",
+        short_title=short_title,
+        department_zh=department_zh,
+        department_en=department_en,
+        module_s=f"CnLawNational.S.{department_en}.S001",
+        effective_date="2025-01-01",
+        mirror_path=f"法律/{short_title}",
+        is_unnumbered_body=False,
+        articles=articles,
+        has_any_compiled_norms=has_norms,
+    )
+
+
+class DefectScannerDetectorsTests(unittest.TestCase):
+    """Test all 6 deterministic detectors on both positive anomalies (with exact witnesses) and clean rules."""
+
+    def test_detector1_boundary_collision_and_gaps_and_unit_conversions(self) -> None:
+        # Positive A: inclusive `以上` + `以下` collision at 5,000 RMB & unit-converted 1公里 vs 1000米
+        # Positive B: strict `>` vs `<` gap at 50%
+        # Positive C: discrete integer vacuum `十人以下` vs `十二人以上` at 11 persons
+        # Positive D: intra-statute qualification `六十五周岁以下` vs dismissal `年满六十五周岁` at 65
+        st_pos = _make_statute(
+            [
+                _make_article(
+                    "1",
+                    {
+                        "1": [
+                            _make_norm(
+                                "违法所得五千元以上的，并处两倍以上五倍以下罚款；违法所得五千元以下的，可以处一万元以下的罚款。",
+                                kind="penalty",
+                            )
+                        ]
+                    },
+                ),
+                _make_article(
+                    "2",
+                    {
+                        "1": [
+                            _make_norm(
+                                "持股比例超过百分之五十的，适用甲类披露；持股比例低于百分之五十的，适用乙类披露。",
+                                kind="duty",
+                            )
+                        ]
+                    },
+                ),
+                _make_article(
+                    "3",
+                    {
+                        "1": [
+                            _make_norm(
+                                "从业人员十人以下的，设兼职安全员；从业人员十二人以上的，应当设置专职安全管理机构。",
+                                kind="duty",
+                            )
+                        ]
+                    },
+                ),
+                _make_article(
+                    "4",
+                    {
+                        "1": [
+                            _make_norm(
+                                "防护距离一公里以上的，实行二级备案；防护距离一千米以下的，实行一级审批。",
+                                kind="procedure",
+                            )
+                        ]
+                    },
+                ),
+                _make_article(
+                    "18",
+                    {"1": [_make_norm("担任公证员，应当具备下列条件：年龄二十五周岁以上六十五周岁以下。", kind="duty")]},
+                ),
+                _make_article(
+                    "24",
+                    {"1": [_make_norm("公证员年满六十五周岁的，予以免职。", kind="procedure")]},
+                ),
+            ]
+        )
+        hits = ds.detect_boundary_collision_or_gap(st_pos)
+        by_art = {tuple(h["articles"]): h for h in hits}
+
+        self.assertIn(("1",), by_art)
+        self.assertEqual(by_art[("1",)]["subkind"], "inclusive_endpoint_collision")
+        self.assertEqual(by_art[("1",)]["witness"]["x_star"], "5000")
+
+        self.assertIn(("2",), by_art)
+        self.assertEqual(by_art[("2",)]["subkind"], "strict_point_vacuum")
+        self.assertEqual(by_art[("2",)]["witness"]["x_star"], "1/2")
+
+        self.assertIn(("3",), by_art)
+        self.assertEqual(by_art[("3",)]["subkind"], "discrete_integer_vacuum")
+        self.assertEqual(by_art[("3",)]["witness"]["x_star"], "11")
+
+        self.assertIn(("4",), by_art)
+        self.assertEqual(by_art[("4",)]["witness"]["unit"], "meter")
+        self.assertEqual(by_art[("4",)]["witness"]["x_star"], "1000")
+
+        self.assertIn(("18", "24"), by_art)
+        self.assertEqual(by_art[("18", "24")]["subkind"], "qualification_vs_dismissal_age_collision")
+        self.assertEqual(by_art[("18", "24")]["witness"]["x_star"], "65")
+
+        # Negative clean controls:
+        # 1) Exact partition (`五千元以上` vs `不足五千元`)
+        # 2) Continuous IIT Art. 6(4) stitch (`不超过四千元减除费用八百元` vs `四千元以上减除百分之二十的费用`)
+        # 3) Distinct criminal custodial types (`六个月以下拘役` vs `六个月以上有期徒刑`)
+        st_clean = _make_statute(
+            [
+                _make_article(
+                    "1",
+                    {"1": [_make_norm("违法所得五千元以上的，处二倍罚款；违法所得不足五千元的，处五千元以下罚款。", kind="penalty")]},
+                ),
+                _make_article(
+                    "2",
+                    {"1": [_make_norm("每次收入不超过四千元的，减除费用八百元；四千元以上的，减除百分之二十的费用。", kind="duty")]},
+                ),
+                _make_article(
+                    "3",
+                    {"1": [_make_norm("情节较轻的，处六个月以下拘役；情节较重的，处六个月以上有期徒刑。", kind="penalty")]},
+                ),
+            ]
+        )
+        self.assertEqual(ds.detect_boundary_collision_or_gap(st_clean), [])
+
+    def test_detector2_penalty_or_tier_cliff_and_paragraph_dedup(self) -> None:
+        # Positive: p1 has zero-base fallback complete inversion; p2 has threshold ceiling inversion (both must survive!)
+        st_pos = _make_statute(
+            [
+                _make_article(
+                    "10",
+                    {
+                        "1": [
+                            _make_norm(
+                                "有违法所得的，处违法所得一倍以上五倍以下的罚款；没有违法所得的，处十万元以上五十万元以下的罚款。",
+                                kind="penalty",
+                            )
+                        ],
+                        "2": [
+                            _make_norm(
+                                "违法经营额五万元以上的，并处违法经营额一倍以上三倍以下的罚款；违法经营额不足五万元的，并处五万元以上二十万元以下的罚款。",
+                                kind="penalty",
+                            )
+                        ],
+                    },
+                )
+            ]
+        )
+        hits = ds.detect_penalty_or_tier_cliff(st_pos)
+        self.assertEqual(len(hits), 2)
+        subkinds = {h["subkind"]: h for h in hits}
+        self.assertIn("zero_base_fallback_cliff", subkinds)
+        w_zero = subkinds["zero_base_fallback_cliff"]["witness"]
+        self.assertEqual(w_zero["base_x_fen"], 100)
+        self.assertTrue(w_zero["complete_interval_inversion"])
+
+        self.assertIn("threshold_tier_cliff", subkinds)
+        w_thr = subkinds["threshold_tier_cliff"]["witness"]
+        self.assertEqual(w_thr["base_x_fen"], 5000000)
+        self.assertTrue(w_thr["ceiling_inversion"])
+
+        # Negative clean controls: floor-clamped `不足X按X计算`, monotone tier, personal-actor fine
+        st_clean = _make_statute(
+            [
+                _make_article(
+                    "11",
+                    {
+                        "1": [
+                            _make_norm(
+                                "处违法经营额一倍以上五倍以下的罚款，违法经营额不足一万元的，按一万元计算。",
+                                kind="penalty",
+                            )
+                        ],
+                        "2": [
+                            _make_norm(
+                                "货值金额不足一万元的，处五千元以上一万元以下罚款；货值金额一万元以上的，处货值金额一倍以上五倍以下罚款；对直接负责的主管人员处二万元以上十万元以下罚款。",
+                                kind="penalty",
+                            )
+                        ],
+                    },
+                )
+            ]
+        )
+        self.assertEqual(ds.detect_penalty_or_tier_cliff(st_clean), [])
+
+    def test_detector3_deontic_tension(self) -> None:
+        # Positive: same subject + same governing action verb with duty vs prohibition and no exception marker
+        st_pos = _make_statute(
+            [
+                _make_article(
+                    "5",
+                    {
+                        "1": [_make_norm("托管机构应当向社会公开托管年度审计报告。", kind="duty", who="托管机构", what="向社会公开托管年度审计报告")],
+                        "2": [_make_norm("托管机构不得公开托管年度审计报告。", kind="prohibition", who="托管机构", what="公开托管年度审计报告")],
+                    },
+                )
+            ]
+        )
+        hits = ds.detect_deontic_tension(st_pos)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["subkind"], "must_vs_prohibited")
+        self.assertEqual(hits[0]["witness"]["subject"], "托管机构")
+
+        # Negative clean controls:
+        # 1) Explicit `前款`/`但...除外` exception
+        # 2) Complementary `符合条件` vs `不符合条件`
+        # 3) Shared noun object with distinct verbs (`不得取得` vs `应当处分`)
+        st_clean = _make_statute(
+            [
+                _make_article(
+                    "6",
+                    {
+                        "1": [_make_norm("托管机构应当公开托管报告。", kind="duty", who="托管机构", what="公开托管报告")],
+                        "2": [
+                            _make_norm(
+                                "涉及商业秘密的，除前款规定外，托管机构不得公开托管报告。",
+                                kind="prohibition",
+                                who="托管机构",
+                                what="公开托管报告",
+                                exc=("前款规定",),
+                            )
+                        ],
+                    },
+                ),
+                _make_article(
+                    "7",
+                    {
+                        "1": [_make_norm("符合法定条件的，登记机关应当予以登记。", kind="duty", who="登记机关", what="予以登记", cond=("符合法定条件",))],
+                        "2": [_make_norm("不符合法定条件的，登记机关不得予以登记。", kind="prohibition", who="登记机关", what="予以登记", cond=("不符合法定条件",))],
+                    },
+                ),
+                _make_article(
+                    "8",
+                    {
+                        "1": [_make_norm("控股子公司不得取得该上市公司的股份。", kind="prohibition", who="控股子公司", what="取得该上市公司的股份")],
+                        "2": [_make_norm("控股子公司应当及时处分该上市公司的股份。", kind="duty", who="控股子公司", what="及时处分该上市公司的股份")],
+                    },
+                ),
+            ]
+        )
+        self.assertEqual(ds.detect_deontic_tension(st_clean), [])
+
+    def test_detector4_voting_denominator_ambiguity(self) -> None:
+        st_pos = _make_statute(
+            [
+                _make_article(
+                    "59",
+                    {"1": [_make_norm("债权尚未确定的债权人，不得行使表决权。", kind="prohibition", who="债权人", what="不得行使表决权")]},
+                ),
+                _make_article(
+                    "64",
+                    {
+                        "1": [
+                            _make_norm(
+                                "债权人会议的决议，由出席会议的有表决权的债权人过半数通过，并且其所代表的债权额占无财产担保债权总额的二分之一以上。",
+                                kind="procedure",
+                                who="债权人会议",
+                                what="决议由出席会议的有表决权的债权人过半数通过",
+                            )
+                        ]
+                    },
+                ),
+            ]
+        )
+        hits = ds.detect_voting_denominator_ambiguity(st_pos)
+        self.assertEqual(len(hits), 1)
+        w = hits[0]["witness"]
+        self.assertEqual(hits[0]["articles"], ["64"])
+        self.assertIn("59", hits[0]["related_articles"])
+        self.assertTrue(w["passes_under_sub_pool"])
+        self.assertFalse(w["passes_under_total_pool"])
+        self.assertGreater(Fraction(w["yes_votes"], w["sub_pool"]), Fraction(1, 2))
+        self.assertLessEqual(Fraction(w["yes_votes"], w["total_pool"]), Fraction(1, 2))
+
+        # Clean control: non-voting procedural rule
+        st_clean = _make_statute(
+            [_make_article("1", {"1": [_make_norm("评审小组由五名专家组成，独立发表书面评审意见。", kind="procedure")]})]
+        )
+        self.assertEqual(ds.detect_voting_denominator_ambiguity(st_clean), [])
+
+    def test_detector5_deadline_or_hierarchy_window(self) -> None:
+        st_pos = _make_statute(
+            [
+                _make_article(
+                    "1",
+                    {"1": [_make_norm("当事人对处罚决定不服的，可以在接到处罚通知之日起十五日内申请行政复议。", kind="right")]},
+                ),
+                _make_article(
+                    "2",
+                    {"1": [_make_norm("当事人对行政处罚决定不服的，可以在收到决定书之日起十五日内直接向人民法院起诉。", kind="right")]},
+                ),
+                _make_article(
+                    "3",
+                    {"1": [_make_norm("授权决定的期限不得超过五年，被授权机关应当在授权期限届满前六个月以前向授权机关报告实施情况。", kind="duty")]},
+                ),
+                _make_article(
+                    "4",
+                    {"1": [_make_norm("审查办结期限不得超过二十日。受理机关应当自收到材料之日起十五日内完成初审，并自初审完成后十日内作出书面决定。", kind="procedure")]},
+                ),
+            ],
+            short_title="专项管理法",
+            department_zh="行政法",
+            department_en="Administrative",
+        )
+        hits = ds.detect_deadline_or_hierarchy_window(st_pos)
+        subkinds = {h["subkind"]: h for h in hits}
+        self.assertIn("special_admin_reconsideration_lt_60d", subkinds)
+        self.assertEqual(subkinds["special_admin_reconsideration_lt_60d"]["witness"]["conflict_window_days"], 45)
+        self.assertIn("special_admin_litigation_lt_6m", subkinds)
+        self.assertIn("advance_lead_exceeds_short_outer_duration", subkinds)
+        self.assertEqual(
+            subkinds["advance_lead_exceeds_short_outer_duration"]["witness"]["unsat_outer_durations"],
+            [1, 2, 3, 4, 5],
+        )
+        self.assertIn("sub_deadlines_sum_exceeds_outer_cap", subkinds)
+        self.assertEqual(subkinds["sub_deadlines_sum_exceeds_outer_cap"]["witness"]["overflow_days"], 5)
+
+        # Clean controls: 60-day reconsideration, post-reconsideration 15-day suit, court-ruling reconsideration
+        st_clean = _make_statute(
+            [
+                _make_article(
+                    "1",
+                    {
+                        "1": [
+                            _make_norm(
+                                "当事人对行政处罚决定不服的，可以自收到决定书之日起六十日内申请行政复议；对复议决定不服的，可以自收到复议决定书之日起十五日内向人民法院提起诉讼。",
+                                kind="right",
+                            )
+                        ],
+                        "2": [_make_norm("当事人对人民法院保全裁定不服的，可以自收到裁定书之日起五日内向作出裁定的人民法院申请复议一次。", kind="right")],
+                    },
+                )
+            ]
+        )
+        self.assertEqual(ds.detect_deadline_or_hierarchy_window(st_clean), [])
+
+    def test_detector6_dangling_internal_referral(self) -> None:
+        # Article 2 is deleted (`（删去）` / empty norms in N while statute has norms)
+        st_pos = _make_statute(
+            [
+                _make_article(
+                    "1",
+                    {"1": [_make_norm("违反前款规定的，依照本法第九十九条处罚。", kind="penalty")]},
+                ),
+                _make_article("2", {}, paragraphs=[("1", "inForce")]),  # Deleted placeholder in S (0 norms in N)
+                _make_article(
+                    "3",
+                    {
+                        "1": [_make_norm("适用前条规定的，从其规定。", kind="other")],
+                        "2": [_make_norm("违反前三款或者依照第二条规定处理的，予以纠正。", kind="duty")],
+                    },
+                ),
+            ]
+        )
+        self.assertIn("2", st_pos.deleted_keys)
+        hits = ds.detect_dangling_internal_referral(st_pos)
+        subkinds = {h["subkind"] for h in hits}
+        self.assertIn("prev_para_in_paragraph_1", subkinds)
+        self.assertIn("ref_to_nonexistent_article", subkinds)
+        self.assertIn("dangling_previous_article", subkinds)
+        self.assertIn("prev_n_paras_insufficient", subkinds)
+        self.assertIn("ref_to_deleted_article", subkinds)
+
+        # Negative clean control: external citation `《中华人民共和国民法典》第一千条` + valid `前款` in p2 + valid `前三款` in p4
+        st_clean = _make_statute(
+            [
+                _make_article(
+                    "1",
+                    {
+                        "1": [_make_norm("当事人享有民事权利，依照《中华人民共和国民法典》第一千条执行。", kind="right")],
+                        "2": [_make_norm("前款规定的权利受法律保护。", kind="effect")],
+                        "3": [_make_norm("有关部门应当依法履行职责。", kind="duty")],
+                        "4": [_make_norm("前三款规定自公布之日起施行。", kind="effect")],
+                    },
+                )
+            ]
+        )
+        self.assertEqual(ds.detect_dangling_internal_referral(st_clean), [])
+
+    def test_legacy_truncation_guard_detection(self) -> None:
+        long_quote = "甲" * 220
+        six_conds = ("条件一", "条件二", "条件三", "条件四", "条件五", "条件六")
+        eight_child_paths = [(1, i) for i in range(1, 9)]
+        art = _make_article(
+            "99",
+            {"1": [_make_norm(long_quote, cond=six_conds)]},
+            child_paths=eight_child_paths,
+        )
+        warns = ds.detect_article_truncation_warnings(art)
+        kinds = {w["kind"] for w in warns}
+        self.assertIn("legacy_char_cap_220", kinds)
+        self.assertIn("legacy_list_len_cap_6", kinds)
+
+    def test_sharded_national_corpus_source_json_verified_and_tamper_rejected(self) -> None:
+        import hashlib
+        from corpus_checksums import article_directory_digest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            art_dir = troot / "corpus" / "national" / "cn_99_001" / "articles"
+            art_dir.mkdir(parents=True)
+            art1_bytes = "第一条 违法所得五千元以上的，处二倍罚款；违法所得五千元以下的，处一万元以下罚款。\n".encode("utf-8")
+            (art_dir / "第001条.md").write_bytes(art1_bytes)
+            art1_sha = hashlib.sha256(art1_bytes).hexdigest()
+            files_sha = {"第001条.md": art1_sha}
+            src_manifest = troot / "corpus" / "national" / "cn_99_001" / "source.json"
+            src_manifest.write_text(
+                json.dumps(
+                    {
+                        "sources": [
+                            {
+                                "id": "cn_99_001",
+                                "format": "per_article_dir",
+                                "local_file": "corpus/national/cn_99_001/articles",
+                                "files_sha256": files_sha,
+                                "sha256": article_directory_digest(files_sha),
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            rec = _make_article("1", {})
+            ds._attach_local_corpus(troot, {"law_id": "cn_99_001"}, {"1": rec}, {})
+            self.assertIn("违法所得五千元以上", rec.corpus_text)
+
+            # Tamper with file bytes -> fail-closed ValueError!
+            (art_dir / "第001条.md").write_bytes("第一条 篡改文本。\n".encode("utf-8"))
+            rec2 = _make_article("1", {})
+            with self.assertRaises(ValueError):
+                ds._attach_local_corpus(troot, {"law_id": "cn_99_001"}, {"1": rec2}, {})
+
+
+class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
+    """Live-repository smoke, obligation/template schema, hygiene, and performance tests."""
+
+    def test_live_benchmark_statutes_and_deleted_article_detection(self) -> None:
+        # 1) Bankruptcy Law (`cn_03_020`): fast CPU (<2s) + voting denominator ambiguity on Art. 64/84/97
+        t0, cpu0 = time.perf_counter(), time.process_time()
+        res_bk = ds.scan_repository(ROOT, law_id="cn_03_020")
+        self.assertLess(time.process_time() - cpu0, 2.0)
+        self.assertLess(time.perf_counter() - t0, 15.0)
+        st_bk = res_bk["statutes"][0]
+        self.assertEqual(st_bk["articles_scanned"], 136)
+        bk_voting_arts = {
+            a for fn in st_bk["scanner_findings"] if fn["detector"] == "voting_denominator_ambiguity" for a in fn["articles"]
+        }
+        self.assertTrue({"64", "84", "97"}.issubset(bk_voting_arts))
+
+        # 2) Company Law (`cn_03_007`): fast CPU (<2s) + Art. 252 penalty cliff + Art. 265 50% boundary gap + Art. 66/116 voting
+        t0, cpu0 = time.perf_counter(), time.process_time()
+        res_co = ds.scan_repository(ROOT, law_id="cn_03_007")
+        self.assertLess(time.process_time() - cpu0, 2.0)
+        self.assertLess(time.perf_counter() - t0, 15.0)
+        st_co = res_co["statutes"][0]
+        self.assertEqual(st_co["articles_scanned"], 266)
+        co_by_det = {(fn["detector"], tuple(fn["articles"])) for fn in st_co["scanner_findings"]}
+        self.assertIn(("penalty_or_tier_cliff", ("252",)), co_by_det)
+        self.assertIn(("boundary_collision_or_gap", ("265",)), co_by_det)
+        self.assertIn(("voting_denominator_ambiguity", ("66",)), co_by_det)
+        self.assertIn(("voting_denominator_ambiguity", ("116",)), co_by_det)
+
+        # 3) Administrative Penalty Law (`cn_04_026`): fast CPU (<2s) + aggregates existing leads
+        t0, cpu0 = time.perf_counter(), time.process_time()
+        res_ap = ds.scan_repository(ROOT, law_id="cn_04_026")
+        self.assertLess(time.process_time() - cpu0, 2.0)
+        self.assertLess(time.perf_counter() - t0, 15.0)
+        st_ap = res_ap["statutes"][0]
+        self.assertEqual(st_ap["articles_scanned"], 86)
+        self.assertGreater(st_ap["existing_leads_summary"]["total"], 0)
+
+        # 4) Criminal Law (`cn_08_001`): detects deleted Art. 199 (`（删去）`) from S vs N
+        res_cr = ds.scan_repository(ROOT, law_id="cn_08_001", art_start=198, art_end=200)
+        self.assertIn("199", res_cr["statutes"][0]["deleted_articles"])
+
+    def test_cli_emit_obligations_and_finding_template_hygiene(self) -> None:
+        # 1) `--emit-obligations` on Bankruptcy Law Art. 64
+        out_buf = io.StringIO()
+        rc = 0
+        with redirect_stdout(out_buf):
+            rc = ds.main(["--law", "cn_03_020", "--article", "64", "--emit-obligations"])
+        self.assertEqual(rc, 0)
+        md = out_buf.getvalue()
+        self.assertIn("非实锤法律缺陷结论", md)
+        self.assertIn("semantic_mutation_check.py", md)
+        self.assertIn("Interpretation.lean", md)
+        self.assertIn("DisagreeOn", md)
+        for label, rx in BANNED_PUBLIC_JARGON:
+            self.assertIsNone(rx.search(md), f"--emit-obligations leaked banned jargon {label}")
+
+        # 2) `--emit-finding-template` on Company Law Art. 252
+        tpl_buf = io.StringIO()
+        with redirect_stdout(tpl_buf):
+            rc = ds.main(["--law", "cn_03_007", "--article", "252", "--emit-finding-template"])
+        self.assertEqual(rc, 0)
+        shard = json.loads(tpl_buf.getvalue())
+        self.assertEqual(shard["schema"], "cnlaw.defect_findings_shard.v1")
+        self.assertTrue(shard["findings"])
+        f0 = shard["findings"][0]
+        self.assertRegex(f0["id"], r"^[a-z0-9][a-z0-9_-]{2,63}$")
+        self.assertEqual(f0["law_id"], "cn_03_007")
+        self.assertEqual(f0["articles"], [252])
+        self.assertIn(f0["topic_class"], TOPIC_LABELS)
+        self.assertNotIn("review_bucket", f0)
+        self.assertIn("五万元以上二十万元以下", f0["quote"])
+        for field_name in ("title_zh", "summary_zh", "counterexample_zh"):
+            for label, rx in BANNED_LEDGER_TEXT:
+                self.assertIsNone(rx.search(f0[field_name]), f"Template {field_name} leaked {label}")
+
+        # Verify emitted quote is a 100% verbatim substring of CnLawNational/N or corpus/
+        st_map = ds._statutes(ROOT)
+        co_inp = ds.load_statute_scan_input(ROOT, st_map["cn_03_007"], ds._build_corpus_lookup(ROOT))
+        art252_quotes = co_inp.by_key["252"].verbatim_quotes()
+        self.assertTrue(any(f0["quote"] in q for q in art252_quotes))
+
+    def test_fast_parser_cache_and_comparison_guards_preserve_exact_semantics(self) -> None:
+        # 1) Fast-path Lean string/list parser matches escaped Lean literals & empty lists
+        expr = (
+            '⟨.duty, "用人单位（\\"甲方\\"）", "支付\\n经济补偿", ["工作满一年", "非\\"过失\\"解除"], '
+            '[], "解除时", "一倍", "本法\\t第四十七条", [1, 2], "原文\\x21引用"⟩'
+        )
+        parsed = ds.parse_compiled_norms_expr(expr)
+        self.assertEqual(len(parsed), 1)
+        n0 = parsed[0]
+        self.assertEqual(n0.who, '用人单位（"甲方"）')
+        self.assertEqual(n0.what, "支付\n经济补偿")
+        self.assertEqual(n0.cond, ("工作满一年", '非"过失"解除'))
+        self.assertEqual(n0.exc, ())
+        self.assertEqual(n0.scope, "本法\t第四十七条")
+        self.assertEqual(n0.quote, "原文!引用")
+
+        # 2) Frozen ArticleRecord cache returns exact parity with dynamic evaluation
+        art = ds.ArticleRecord(
+            law_id="cn_03_007",
+            sec_name="s_1",
+            article_key="1",
+            base_no=1,
+            suffix_raw="",
+            status="inForce",
+            paragraphs=[("1", "inForce"), ("2", "inForce")],
+            open_texture=[],
+            source_file="test.md",
+            line_no=1,
+            norms_by_para={"1": [n0], "99": [n0]},
+            corpus_paras={"2": "第二款正文。"},
+        )
+        dyn_deleted = art.is_deleted_or_inactive
+        dyn_norms = art.all_norms()
+        dyn_p1 = art.paragraph_text("1")
+        dyn_p2 = art.paragraph_text("2")
+        dyn_full = art.full_text()
+        art.freeze_scan_cache()
+        self.assertEqual(art.is_deleted_or_inactive, dyn_deleted)
+        self.assertEqual(art.all_norms(), dyn_norms)
+        self.assertEqual(art.paragraph_text("1"), dyn_p1)
+        self.assertEqual(art.paragraph_text("2"), dyn_p2)
+        self.assertEqual(art.full_text(), dyn_full)
+
+        # 3) Precompiled comparison guard tokens never drop matches across all comparison operators
+        samples = [
+            "违法所得五万元以上的，处十万元以下罚款；超过二十万元的，吊销许可证。",
+            "违法所得不足五万元的，或者不满三十日、未满十八周岁、低于百分之二十的，从轻处罚。",
+            "代表不低于十分之三表决权且不超过五十人、年满六十周岁、达到一百万元的，适用本款。",
+        ]
+        for sample in samples:
+            self.assertIsNotNone(ds._COMP_FAST_GUARD_RE.search(sample))
+            for pat_re, _op, guard_tokens in ds._COMPILED_COMP_PATTERNS:
+                raw_matches = [m.span() for m in pat_re.finditer(sample)]
+                if raw_matches:
+                    self.assertTrue(
+                        any(tok in sample for tok in guard_tokens),
+                        f"Guard tokens {guard_tokens} missed matches in {sample!r}",
+                    )
+
+    def test_full_300_statute_scan_under_10_seconds(self) -> None:
+        t0 = time.perf_counter()
+        cpu_t0 = time.process_time()
+        payload = ds.scan_repository(ROOT, scan_all=True)
+        cpu_elapsed = time.process_time() - cpu_t0
+        elapsed = time.perf_counter() - t0
+        self.assertLess(cpu_elapsed, 8.0, f"Full 300-law scan CPU time {cpu_elapsed:.2f}s (must be <8s)")
+        self.assertLess(elapsed, 45.0, f"Full 300-law scan wall time {elapsed:.2f}s (must be <45s under parallel CI load)")
+        s = payload["summary"]
+        self.assertEqual(s["statutes_scanned"], 300)
+        self.assertEqual(s["compiled_norms_scanned"], 48546)
+        self.assertGreater(s["scanner_findings_total"], 50)
+        self.assertGreater(s["truncation_warnings_total"], 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
