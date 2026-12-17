@@ -9,7 +9,7 @@ import CnLaw.Kernel.Organization
 
 本模块核对统一缺陷线索 `a7ae4c60bb87` 所涉第 32 条补正逾期或补正后仍不齐的
 受理处理空白，并建模紧邻的第 82 条期限计算规则以及第 32 条第 2 款书面凭证义务。
-第 32 条引文已按协调者依据 MCP 更新的官方现行文本逐字补齐五项：
+第 32 条五项及末款引文逐字核对国家法律法规数据库官方现行文本：
 - 第（一）项：申请事项依法不需要取得行政许可的，应当即时告知申请人不受理；
 - 第（二）项：申请事项依法不属于本行政机关职权范围的，应当即时作出不予受理决定并告知向有关行政机关申请；
 - 第（三）项：申请材料存在可以当场更正的错误的，应当允许申请人当场更正；
@@ -269,6 +269,18 @@ theorem intakePreliminaryStatus_spec (f : IntakePreliminaryFacts) :
   FactStatus.all [c.withinAuthority, c.completeOnFiling.not,
     c.supplementWindowClosed, c.supplementComplete.not, (noticeMissed c).not]
 
+/-- 字面读法的法定处理出口：以第 32 条明文列举的受理、拟制受理与不予受理为限。 -/
+@[legal_model] def expressOutcome (c : SupplementCase) : FactStatus :=
+  (acceptDuty c).or ((deemedAcceptance c).or (refusalDuty c))
+
+/-- 体系完整读法下的补充出口：补正失败位置按体系解释作不予受理或退回处理。 -/
+@[legal_model] def impliedRefusal (c : SupplementCase) : FactStatus :=
+  gapPosition c
+
+/-- 体系完整读法的法定处理出口：明文出口之外并入补正失败的隐含不予受理出口。 -/
+@[legal_model] def systematicOutcome (c : SupplementCase) : FactStatus :=
+  (expressOutcome c).or (impliedRefusal c)
+
 /-- 单次申请在本条各种处理路径下的输出；告知是否及时作为独立判断列出，
 不与受理义务或拟制受理合并。 -/
 @[legal_model] structure SupplementOutcome where
@@ -401,7 +413,8 @@ theorem silence_deemed_acceptance :
 
 /-! 并列候选解释：均标记为 `unverified`，仅作线索复核对照。 -/
 
-/-- 字面处理出口读法：补正期限届满仍不齐或逾期不补正时无明文受理处理。 -/
+/-- 字面处理出口读法：是否存在法定处理出口以第 32 条明文列举的受理、拟制
+受理与不予受理为限；补正失败位置三者均不成立，故否定存在法定处理出口。 -/
 @[legal_model] def literalGapCandidate : Interpretation.Candidate SupplementCase where
   id := "licensing-32-post-supplement-gap"
   provisionId := "cn_04_043#art32"
@@ -409,12 +422,13 @@ theorem silence_deemed_acceptance :
   basis := { kind := .statutoryText
              sourceTitle := "中华人民共和国行政许可法第 32 条"
              effectiveDate := some 20190423
-             scopeNote := "按第 32 条列明处理路径，补正失败位置不触发受理、拟制受理或不予受理。" }
+             scopeNote := "按第 32 条列明处理路径，法定处理出口以受理、拟制受理与不予受理为限；补正失败位置不触发任一列明出口。" }
   status := .unverified
   applies := fun c => c.withinAuthority = .established
-  holds := fun c => gapPosition c = .established
+  holds := fun c => expressOutcome c = .established
 
-/-- 体系完整读法：假定列明框架覆盖所有申请，补正失败时仍存在某种法定处理。
+/-- 体系完整读法：假定第 32 条处理框架覆盖全部申请，补正失败位置存在隐含的
+不予受理或退回处理出口；与字面读法围绕同一“是否存在法定处理出口”命题对照。
 防误报；不作为缺陷入库；待法学复核。 -/
 @[legal_model] def impliedDispositionCandidate : Interpretation.Candidate SupplementCase where
   id := "licensing-32-implied-disposition"
@@ -423,11 +437,10 @@ theorem silence_deemed_acceptance :
   basis := { kind := .doctrinalOpinion
              sourceTitle := "第 32 条处理框架完备性假设"
              effectiveDate := some 20190423
-             scopeNote := "假定至少有一个列明处理出口成立；条文本身未明定补正失败的出口。" }
+             scopeNote := "假定至少存在一个处理出口：除列明出口外，补正失败时按体系解释作不予受理或退回处理；条文本身未明定该出口。" }
   status := .unverified
   applies := fun c => c.withinAuthority = .established
-  holds := fun c =>
-    (acceptDuty c).or ((deemedAcceptance c).or (refusalDuty c)) = .established
+  holds := fun c => systematicOutcome c = .established
 
 @[legal_model] def supplementCandidates (_ : Unit) : List (Interpretation.Candidate SupplementCase) :=
   [literalGapCandidate, impliedDispositionCandidate]
@@ -437,7 +450,7 @@ theorem silence_deemed_acceptance :
   ⟨{ source := art32p1
      methods := [.literal, .systematic]
      supporting := [⟨art82, .relatedProvision, "本条期限以工作日计算。"⟩]
-     conclusion := "就补正期限届满仍不齐或逾期未补正时的法定处理并列无明文出口与体系完整存在处理两项待复核解释。"
+     conclusion := "就补正期限届满仍不齐或逾期未补正时是否存在法定处理出口，并列“出口以明文列举为限”与“存在隐含不予受理或退回出口”两项待复核解释；材料齐全等无争议情形两者一致。"
      scopeNote := "候选解释均不进入现行规则集，不擅自定性为立法瑕疵、解释空白或有意留白。"
      externalFacts := ["职权范围、材料是否齐全、是否一次告知、补正期限及补正提交事实。"] },
    supplementCandidates⟩
@@ -452,30 +465,50 @@ private theorem supplementGapWitness_gap :
   simp [gapPosition, noticeMissed, FactStatus.all,
     FactStatus.and, FactStatus.not, FactStatus.ofBool]
 
-/-- 在补正失败的合成场景上，字面出口读法与体系完整读法给出相反判定。
+/-- 材料齐全且属于职权范围的普通受理场景中，字面读法与体系完整读法一致认为
+存在法定处理出口，补正失败边界之外不产生解释分歧。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem supplement_readings_agree_on_complete (c : SupplementCase)
+    (hauth : c.withinAuthority = .established)
+    (hcomplete : c.completeOnFiling = .established) :
+    expressOutcome c = .established ∧ systematicOutcome c = .established := by
+  have hacc : acceptDuty c = .established := by
+    unfold acceptDuty
+    rw [hauth, hcomplete]
+    rfl
+  constructor
+  · unfold expressOutcome
+    rw [hacc]
+    rfl
+  · unfold systematicOutcome expressOutcome
+    rw [hacc]
+    rfl
+
+/-- 在补正失败的合成场景上，字面读法与体系完整读法就“是否存在法定处理出口”
+给出相反判定：字面读法否定，体系完整读法肯定隐含的不予受理或退回出口。
 防误报；不作为缺陷入库；待法学复核。 -/
 theorem supplement_readings_disagree :
     DisagreeOn
       (fun c : SupplementCase =>
-        c.withinAuthority = .established ∧
-        c.completeOnFiling = .negated ∧
-        noticeTimely c = .established ∧
-        c.supplementWindowClosed = .established ∧
-        c.supplementComplete = .negated ∧
-        noticeMissed c = .negated)
-      (fun c => gapPosition c = .established)
-      (fun c => (acceptDuty c).or ((deemedAcceptance c).or (refusalDuty c)) = .established) := by
+        c.withinAuthority = .established ∧ gapPosition c = .established)
+      (fun c => expressOutcome c = .established)
+      (fun c => systematicOutcome c = .established) := by
   let c : SupplementCase :=
     { withinAuthority := .established, completeOnFiling := .negated,
       noticeGiven := .established, receivedDay := some 10,
       observedDay := some 20, noticeDay := some 12,
       supplementWindowClosed := .established, supplementComplete := .negated }
-  refine ⟨c, ?_, Or.inl ⟨?_, ?_⟩⟩
-  · simp [c, noticeTimely, noticeMissed, withinWorkingDays, FactStatus.ofBool]
-  · simpa using supplementGapWitness_gap
+  have hgap : gapPosition c = .established := by
+    simpa [c] using supplementGapWitness_gap
+  have hno := gap_no_statutory_outcome c hgap
+  refine ⟨c, ⟨by simp [c], hgap⟩, Or.inr ⟨?_, ?_⟩⟩
+  · unfold systematicOutcome impliedRefusal expressOutcome
+    rw [hno.1, hno.2.1, hno.2.2, hgap]
+    rfl
   · intro h
-    have hno := gap_no_statutory_outcome c (by simpa using supplementGapWitness_gap)
-    simp [hno.1, hno.2.1, hno.2.2, FactStatus.or] at h
+    unfold expressOutcome at h
+    rw [hno.1, hno.2.1, hno.2.2] at h
+    exact absurd h (by decide)
 
 /-- 两项候选均不进入现行规则集。防误报；不作为缺陷入库；待法学复核。 -/
 theorem readingCandidates_pending :

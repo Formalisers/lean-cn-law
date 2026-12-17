@@ -81,6 +81,12 @@
     "law_id": "cn_04_043",
     "article": "32",
     "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.supplement_readings_agree_on_complete"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
     "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.supplement_readings_disagree"
   },
   {
