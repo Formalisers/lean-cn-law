@@ -291,6 +291,7 @@ theorem timberExamples :
 
 /-- 计入配套罚则事实后的衔接标记：台账违反、无已建模非法来源经营、且没有配套罚则时成立。
 `companionPenaltyExists` 为未经核实的外部事实，故该函数仅用于候选解释对照。 -/
+@[legal_auxiliary "候选解释对照的辅助函数，不是独立法定判断"]
 def companionPenaltyGap (c : TimberCase) : FactStatus :=
   FactStatus.and (ledgerDuty c).breach
     (FactStatus.and (FactStatus.not (illegalSourceBreach c))
