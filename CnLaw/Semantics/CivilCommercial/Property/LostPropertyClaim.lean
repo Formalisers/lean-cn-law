@@ -56,7 +56,7 @@ open CnLaw CnLaw.Organization
   quotation := "遗失物自发布招领公告之日起一年内无人认领的，归国家所有。"
 
 /-- 遗失物处理统一事实。日期以相对日编号表示；`claimed` 与 `claimDay` 分别记录认领事实与日期，
-二者外部一致性由事实核定。 -/
+`deptNotifiedDay` 记录通知领取的日期，供类推起算候选使用；事实外部一致性由输入核定。 -/
 @[legal_model] structure LostPropertyFacts where
   found : FactStatus
   returnedToOwner : FactStatus
@@ -65,6 +65,7 @@ open CnLaw CnLaw.Organization
   receivedByDept : FactStatus
   deptKnowsOwner : FactStatus
   deptNotifiedOwner : FactStatus
+  deptNotifiedDay : Option Nat
   ownerClaimedAfterNotice : FactStatus
   noticePublished : FactStatus
   noticeDay : Option Nat
@@ -106,7 +107,7 @@ open CnLaw CnLaw.Organization
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art314_iff (c : LostPropertyFacts) :
-    (art314Duties c).returnDuty = .established ↔ c.found = .established ∧
+    ((art314Duties c).returnDuty = .established ↔ c.found = .established) ∧
     ((art314Duties c).returnBreach = .established ↔
       c.found = .established ∧ c.returnedToOwner = .negated) := by
   cases hf : c.found <;> cases hr : c.returnedToOwner <;>
@@ -151,10 +152,10 @@ theorem art314_noticeOrDelivery_iff (c : LostPropertyFacts) :
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art315_iff (c : LostPropertyFacts) :
-    (art315Duties c).notifyDuty = .established ↔
-      c.receivedByDept = .established ∧ c.deptKnowsOwner = .established ∧
-      ((art315Duties c).announceDuty = .established ↔
-        c.receivedByDept = .established ∧ c.deptKnowsOwner = .negated) := by
+    ((art315Duties c).notifyDuty = .established ↔
+      c.receivedByDept = .established ∧ c.deptKnowsOwner = .established) ∧
+    ((art315Duties c).announceDuty = .established ↔
+      c.receivedByDept = .established ∧ c.deptKnowsOwner = .negated) := by
   cases hr : c.receivedByDept <;> cases hk : c.deptKnowsOwner <;>
     simp [art315Duties, hr, hk, FactStatus.and, FactStatus.not]
 
@@ -255,7 +256,10 @@ theorem art317_embezzlement_bars_claims (c : LostPropertyFacts)
           else
             match c.claimDay with
             | some claimedDay =>
-                if claimedDay ≤ pub + 365 then .negated else .established
+                match c.claimed with
+                | .established =>
+                    if claimedDay ≤ pub + 365 then .negated else .established
+                | _ => .undetermined
             | none =>
                 match c.claimed with
                 | .negated => .established
@@ -274,7 +278,7 @@ theorem art317_embezzlement_bars_claims (c : LostPropertyFacts)
 theorem escheat_year_boundaries (p : Nat) :
     let base : LostPropertyFacts :=
       ⟨.established, .established, .established, .established, .established, .established,
-        .established, .negated, .established, some p, .negated, none, p + 365,
+        .established, some p, .negated, .established, some p, .negated, none, p + 365,
         .established, .established, .negated, .negated, .established, .negated, .negated⟩
     escheatStatus base = .negated ∧
     escheatStatus { base with queryDay := p + 366 } = .established ∧
@@ -293,7 +297,7 @@ theorem escheat_no_notice (c : LostPropertyFacts)
   rw [hNoNotice]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-公告发布日或查询时点未核定，或认领事实未核定且无认领日时，归国家状态保持待定。 -/
+已发布招领公告但公告发布日未核定时，第318条期间无法起算，归国家状态保持待定。 -/
 theorem escheat_pending (c : LostPropertyFacts)
     (hPublished : c.noticePublished = .established)
     (hNoDay : c.noticeDay = none) :
@@ -306,7 +310,7 @@ theorem escheat_pending (c : LostPropertyFacts)
 theorem escheat_examples :
     let base : LostPropertyFacts :=
       ⟨.established, .established, .established, .established, .established, .established,
-        .established, .negated, .established, some 100, .negated, none, 466,
+        .established, some 100, .negated, .established, some 100, .negated, none, 466,
         .established, .established, .negated, .negated, .established, .negated, .negated⟩
     escheatStatus base = .established ∧
     escheatStatus { base with queryDay := 465 } = .negated ∧
@@ -335,6 +339,30 @@ theorem escheat_examples :
      scopeNote := "仅标记本模块已建模条文的衔接状态，不排除有关部门主动公告或配套规范另有安排，不擅自定性。"
      externalFacts := ["是否收到遗失物、是否知道权利人、是否通知、权利人是否领取及是否实际发布公告。"] },
    knownNonclaimGap⟩
+
+/-- 类推解释下的归国家状态：以部门通知领取之日为一年期间起算点，其余结构与第318条
+文义模型一致。该起算点尚无明文依据，仅供候选解释对照，不进入现行规则集。 -/
+def analogEscheatStatus (c : LostPropertyFacts) : FactStatus :=
+  match c.deptNotifiedDay with
+  | none => .undetermined
+  | some start =>
+      if c.queryDay ≤ start + 365 then .negated
+      else
+        match c.claimDay with
+        | some claimedDay =>
+            match c.claimed with
+            | .established =>
+                if claimedDay ≤ start + 365 then .negated else .established
+            | _ => .undetermined
+        | none =>
+            match c.claimed with
+            | .negated => .established
+            | _ => .undetermined
+
+/-- 类推解释下的衔接空白：字面空白在类推通知日起算的一年期间届满且无人认领时消解；
+期间未满或认领事实未定时仍保留待定空白。仅用于候选解释对照。 -/
+def analogKnownGap (c : LostPropertyFacts) : FactStatus :=
+  FactStatus.and (knownNonclaimGap c) (FactStatus.not (analogEscheatStatus c))
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 知道权利人并已通知但不领取、未发布公告时，第315条公告义务不成立，衔接标记成立，
@@ -375,7 +403,7 @@ theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
 
 @[legal_model] def literalKnownGapCandidate : Interpretation.Candidate LostPropertyFacts :=
   { id := "civil-lost-property-known-gap"
-    provisionId := "cn_03_001:2021-01-01:315.1"
+    provisionId := "cn_03_001:2021-01-01:318.1"
     methods := [.literal, .systematic]
     basis := { kind := .statutoryText
                sourceTitle := "中华人民共和国民法典第315、318条文义"
@@ -393,12 +421,12 @@ theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
     methods := [.purposive, .systematic]
     basis := { kind := .doctrinalOpinion
                sourceTitle := "待核证的“通知后起算/视为公告”类推解释假设"
-               scopeNote := "第318条明文起算点为公告发布日；类推通知后起算尚无明文依据，仅供复核。" }
+               scopeNote := "第318条明文起算点为公告发布日；本候选以通知领取日作为类推起算点，尚无明文依据，仅供复核。" }
     status := .unverified
     applies := fun c => c.receivedByDept = .established ∧ c.deptKnowsOwner = .established ∧
       c.deptNotifiedOwner = .established ∧ c.ownerClaimedAfterNotice = .negated ∧
-      c.noticePublished = .negated
-    holds := fun c => knownNonclaimGap c = .negated }
+      c.noticePublished = .negated ∧ c.deptNotifiedDay ≠ none
+    holds := fun c => analogKnownGap c = .established }
 
 @[legal_model] def voluntaryNoticeCandidate : Interpretation.Candidate LostPropertyFacts :=
   { id := "civil-lost-property-voluntary-notice"
@@ -433,22 +461,25 @@ theorem lostPropertyCandidates_unverified :
   decide
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-在同一“知道权利人、已通知、不领取、未公告”事实下，字面空白与类推通知后起算两候选给出相反判断。 -/
+在同一“知道权利人、已通知、不领取、未公告且通知日已知”事实下，字面空白与类推通知后起算
+两候选对一年期间届满后的衔接空白给出相反判断：字面口径仍无起算点，类推口径已可归国家。 -/
 theorem lostPropertyCandidates_disagree :
     Interpretation.DisagreeOn
       (fun c : LostPropertyFacts => c.receivedByDept = .established ∧
         c.deptKnowsOwner = .established ∧ c.deptNotifiedOwner = .established ∧
+        c.deptNotifiedDay ≠ none ∧
         c.ownerClaimedAfterNotice = .negated ∧ c.noticePublished = .negated)
       literalKnownGapCandidate.holds notificationAnalogCandidate.holds := by
   refine ⟨⟨.established, .negated, .negated, .negated, .established, .established,
-      .established, .negated, .negated, none, .negated, none, 400,
+      .established, some 0, .negated, .negated, none, .negated, none, 400,
       .established, .established, .negated, .negated, .negated, .negated, .negated⟩, ?_, ?_⟩
   · decide
   · left
     constructor
     · simp only [literalKnownGapCandidate, knownNonclaimGap]
       decide
-    · simp only [notificationAnalogCandidate, knownNonclaimGap]
+    · simp only [notificationAnalogCandidate, analogKnownGap, analogEscheatStatus,
+        knownNonclaimGap]
       decide
 
 end CnLaw.Semantics.LostPropertyClaim
