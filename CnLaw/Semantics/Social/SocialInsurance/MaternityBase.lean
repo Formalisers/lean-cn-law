@@ -100,7 +100,8 @@ theorem or_eq_established_iff (a b : FactStatus) :
 /-- 防误报；不作为缺陷入库；待法学复核。
 职工参加义务与单位缴费义务以职工身份触发；职工不缴费。 -/
 theorem art53_iff (c : MaternityCase) :
-    (art53Contribution c).participationDuty = .established ↔ c.employee = .established ∧
+    ((art53Contribution c).participationDuty = .established ↔
+      c.employee = .established) ∧
     ((art53Contribution c).employerContributionDuty = .established ↔
       c.employee = .established) ∧
       (art53Contribution c).employeeContributionDuty = .negated := by
@@ -132,8 +133,8 @@ theorem art53_iff (c : MaternityCase) :
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art54_iff (c : MaternityCase) :
-    (art54Benefits c).employeeBenefit = .established ↔
-      c.employee = .established ∧ c.employerPaidMaternityInsurance = .established ∧
+    ((art54Benefits c).employeeBenefit = .established ↔
+      c.employee = .established ∧ c.employerPaidMaternityInsurance = .established) ∧
     ((art54Benefits c).spouseMedicalBenefit = .established ↔
       c.employee = .established ∧ c.employerPaidMaternityInsurance = .established ∧
         c.unemployedSpouse = .established) := by
