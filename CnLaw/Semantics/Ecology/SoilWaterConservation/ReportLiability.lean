@@ -378,7 +378,9 @@ theorem art41_gap_without_harm (c : MonitoringCase)
     simp [hNoStaff, FactStatus.and]
   have hOrder : (art56Remedy c).orderRemediationDue = .negated := by
     unfold art56Remedy
-    simp [hNoErosion, FactStatus.and, FactStatus.not]
+    dsimp
+    rw [hNoErosion]
+    rfl
   have hCivil : (art58Liability c).civilLiabilityDue = .negated := by
     unfold art58Liability
     rw [hNoHarm]
