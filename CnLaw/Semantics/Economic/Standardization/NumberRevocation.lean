@@ -28,13 +28,9 @@ open CnLaw CnLaw.Organization
 
 /-! ## 第24条：标准编号义务与编号规则 -/
 
-@[legal_source] def art24p1 : LawSource.SourceText where
+@[legal_source] def art24 : LawSource.SourceText where
   provision := ⟨.registered "cn_05_007", "2018-01-01", 24, "1"⟩
-  quotation := "标准应当按照编号规则进行编号。"
-
-@[legal_source] def art24p2 : LawSource.SourceText where
-  provision := ⟨.registered "cn_05_007", "2018-01-01", 24, "2"⟩
-  quotation := "标准的编号规则由国务院标准化行政主管部门制定并公布。"
+  quotation := "标准应当按照编号规则进行编号。标准的编号规则由国务院标准化行政主管部门制定并公布。"
 
 /-- 第24条核验输入：标准是否存在、主管部门是否具备规则制定公布职权均属外部核定事实。 -/
 @[legal_model] structure NumberingRuleCase where
@@ -51,16 +47,15 @@ open CnLaw CnLaw.Organization
     ruleMakingDuty := c.ruleAuthority }
 
 @[legal_model] def numberingRuleBinding : LegalModel (NumberingRuleCase → NumberingRuleOutcome) :=
-  ⟨{ source := art24p1, methods := [.literal]
-     supporting := [⟨art24p2, .relatedProvision, "第24条第2款把编号规则制定公布职责限定于国务院标准化行政主管部门。"⟩]
-     conclusion := "标准存在即触发按编号规则编号的义务；规则制定公布义务只由国务院标准化行政主管部门承担。"
+  ⟨{ source := art24, methods := [.literal]
+     conclusion := "标准存在即触发按编号规则编号的义务；规则制定公布义务只由国务院标准化行政主管部门承担（第24条第一款第一句、第二句）。"
      scopeNote := "仅判断两项义务的触发，不判断是否已实际编号或编号规则是否已公布。"
      externalFacts := ["标准存在、主体是否国务院标准化行政主管部门。"] },
    numberingRule⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem numberingRule_iff (c : NumberingRuleCase) :
-    (numberingRule c).dutyToNumber = .established ↔ c.standardExists = .established ∧
+    ((numberingRule c).dutyToNumber = .established ↔ c.standardExists = .established) ∧
     ((numberingRule c).ruleMakingDuty = .established ↔ c.ruleAuthority = .established) := by
   rcases c with ⟨s, a⟩
   cases s <;> cases a <;> decide
@@ -252,7 +247,7 @@ theorem agencyStandardRemedy_iff (c : Art40Case) :
     LegalModel (Bool → NumberingCase → NumberingOutcome) :=
   ⟨{ source := art42, methods := [.literal, .systematic]
      supporting :=
-       [⟨art24p1, .relatedProvision, "第24条要求按编号规则编号，故“未依法编号”存在从未编号与编号不合规两种理解。"⟩,
+       [⟨art24, .relatedProvision, "第24条要求按编号规则编号，故“未依法编号”存在从未编号与编号不合规两种理解。"⟩,
         ⟨art40p1, .relatedProvision, "机关标准未编号或未备案的法条并列撤销编号与公告废止未备案标准，可供体系对照。"⟩,
         ⟨art39p2, .relatedProvision, "团体、企业标准实体违法时第39条第2款直接规定废止相关标准。"⟩]
      conclusion := "第42条先责令限期改正，逾期不改正由省级以上部门撤销相关标准编号并公示；条文以编号存在为撤销标的，未列公告废止标准替代路径。"
@@ -290,7 +285,7 @@ theorem neverNumbered_noObject (c : NumberingCase)
   cases ir <;> decide
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-从从未编号且未进入逾期阶段时，不因第42条发生撤销，仍保留限期改正义务。 -/
+从未编号且未进入逾期阶段时，不因第42条发生撤销，仍保留限期改正义务。 -/
 theorem neverNumbered_beforeDeadline (c : NumberingCase)
     (hCovered : c.coveredStandard = .established)
     (hNoNumber : c.hasNumber = .negated)
@@ -375,7 +370,7 @@ theorem numberRevocation_examples :
     LegalModel (Unit → List (Interpretation.Candidate NumberingCase)) :=
   ⟨{ source := art42, methods := [.literal, .systematic, .purposive]
      supporting :=
-       [⟨art24p1, .relatedProvision, "编号规则义务为“未依法编号”的文义边界提供体系背景。"⟩,
+       [⟨art24, .relatedProvision, "编号规则义务为“未依法编号”的文义边界提供体系背景。"⟩,
         ⟨art39p2, .relatedProvision, "实体违法情形规定废止标准，供对照研究但非移植依据。"⟩]
      conclusion := "第42条“未依法编号”和“撤销相关标准编号”存在狭义与广义理解，且从未编号时撤销标的缺失；是否应补充废止标准路径须由法学复核判断。"
      scopeNote := "候选列表仅用于争点登记，全部 unverified，不进入现行规则集，不作缺陷定性。"
