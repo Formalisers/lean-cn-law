@@ -421,6 +421,7 @@ theorem monitoringExamples :
 
 /-- 计入未经核实的配套罚则事实后，第41条监测上报违反是否仍在已建模责任条款内没有直接行政后果。
 该函数仅用于候选解释对照，不作为现行规则集结论。 -/
+@[legal_auxiliary "候选解释对照的辅助函数，不作为现行规则集结论"]
 def companionAwareAdministrativeGap (c : MonitoringCase) : FactStatus :=
   FactStatus.and (art41AdministrativeGap c) (FactStatus.not c.companionPenaltyExists)
 
