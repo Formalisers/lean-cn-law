@@ -75,12 +75,24 @@
     "law_id": "cn_07_009",
     "article": "56",
     "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
-    "theorem": "CnLaw.Semantics.SoilWaterConservation.harm_triggers_art56"
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.erosion_triggers_art56"
   },
   {
     "law_id": "cn_07_009",
     "article": "58",
     "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
     "theorem": "CnLaw.Semantics.SoilWaterConservation.art58_civil_iff"
+  },
+  {
+    "law_id": "cn_07_009",
+    "article": "58",
+    "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.art58_public_security_iff"
+  },
+  {
+    "law_id": "cn_07_009",
+    "article": "58",
+    "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.art58_criminal_iff"
   }
 ]
