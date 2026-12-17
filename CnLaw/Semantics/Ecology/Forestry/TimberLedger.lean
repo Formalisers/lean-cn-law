@@ -9,8 +9,8 @@ law_id `cn_07_002`，`CnLawNational.S.Ecology.S002`）。公开官方来源：�
 https://flk.npc.gov.cn/ ，核对日期 2026-12-15。
 
 本模块依次核验：
-- 第65条第1款：木材经营加工企业应当建立原料和产品出入库台账；
-- 第65条第2款：任何单位和个人不得收购、加工、运输明知是盗伐、滥伐等非法来源的林木；
+- 第65条第一句：木材经营加工企业应当建立原料和产品出入库台账；
+- 第65条第二句：任何单位和个人不得收购、加工、运输明知是盗伐、滥伐等非法来源的林木；
 - 第66条：县级以上人民政府林业主管部门的监督检查与依法查处职责；
 - 第70条第2款：应作出行政处罚决定而未作出时，上级主管部门的责令或直接处罚权限；
 - 第78条：收购、加工、运输明知是非法来源林木的责令停止、没收与价款三倍以下罚款。
@@ -22,19 +22,21 @@ https://flk.npc.gov.cn/ ，核对日期 2026-12-15。
 未建模边界：不判断台账具体项目、保存期限或会计口径，不判断盗伐/滥伐等非法来源的实体认定，
 不枚举第70条至第81条全部处罚条款；第70条第2款在本模块仅以第78条作为已建模的具体处罚依据，
 不覆盖未建模的其他处罚条款，也不判断其他法律、行政法规或地方性法规是否另设处罚。
-待法学复核：第65条第1款台账义务违反在本法内缺少直接可罚后果的衔接线索（131b2ed7fa42）。
+待法学复核：第65条第一句台账义务违反在本法内缺少直接可罚后果的衔接线索（131b2ed7fa42）。
 -/
 namespace CnLaw.Semantics.Forestry
 open CnLaw CnLaw.Organization
 
 /-! ## 第65条：台账义务与非法来源林木禁止 -/
 
-@[legal_source] def art65p1 : LawSource.SourceText where
+/-- 第65条第一句（该条仅有一款）。 -/
+@[legal_source] def art65s1 : LawSource.SourceText where
   provision := ⟨.registered "cn_07_002", "2020-07-01", 65, "1"⟩
   quotation := "木材经营加工企业应当建立原料和产品出入库台账。"
 
-@[legal_source] def art65p2 : LawSource.SourceText where
-  provision := ⟨.registered "cn_07_002", "2020-07-01", 65, "2"⟩
+/-- 第65条第二句（与第一句同属第1款，对照全国骨架仅登记段号 "1"）。 -/
+@[legal_source] def art65s2 : LawSource.SourceText where
+  provision := ⟨.registered "cn_07_002", "2020-07-01", 65, "1"⟩
   quotation := "任何单位和个人不得收购、加工、运输明知是盗伐、滥伐等非法来源的林木。"
 
 @[legal_source] def art66 : LawSource.SourceText where
@@ -50,7 +52,8 @@ open CnLaw CnLaw.Organization
   quotation := "违反本法规定，收购、加工、运输明知是盗伐、滥伐等非法来源的林木的，由县级以上人民政府林业主管部门责令停止违法行为，没收违法收购、加工、运输的林木或者变卖所得，可以处违法收购、加工、运输林木价款三倍以下的罚款。"
 
 /-- 统一事实输入。`ledgerEstablished` 表示原料和产品出入库台账均已建立；
-`knowinglyIllegalSource` 为“明知”要件的外部核定状态。 -/
+`knowinglyIllegalSource` 为“明知”要件的外部核定状态；`companionPenaltyExists` 表示
+已建模的本法责任条款之外是否有配套规范对未建台账另设处罚，属未经核实的外部事实。 -/
 @[legal_model] structure TimberCase where
   timberEnterprise : FactStatus
   ledgerEstablished : FactStatus
@@ -59,10 +62,11 @@ open CnLaw CnLaw.Organization
   competentAuthority : FactStatus
   superiorAuthority : FactStatus
   penaltyDecisionNotMade : FactStatus
+  companionPenaltyExists : FactStatus
   priceFen : Option Nat
   proposedFineFen : Nat
 
-/-- 第65条第1款输出：台账义务因企业身份触发，违反以未建立台账表示。 -/
+/-- 第65条第一句输出：台账义务因企业身份触发，违反以未建立台账表示。 -/
 @[legal_model] structure LedgerDutyOutcome where
   dutyActive : FactStatus
   breach : FactStatus
@@ -72,26 +76,26 @@ open CnLaw CnLaw.Organization
     breach := FactStatus.and c.timberEnterprise (FactStatus.not c.ledgerEstablished) }
 
 @[legal_model] def ledgerDutyBinding : LegalModel (TimberCase → LedgerDutyOutcome) :=
-  ⟨{ source := art65p1, methods := [.literal]
+  ⟨{ source := art65s1, methods := [.literal]
      conclusion := "木材经营加工企业负有建立原料和产品出入库台账的作为义务；该义务不因企业规模或是否已受检查而免除。"
-     scopeNote := "只判断第65条第1款义务是否存在及是否未建立台账，不直接规定法律后果，不判断台账内容格式。"
+     scopeNote := "只判断第65条第一句义务是否存在及是否未建立台账，不直接规定法律后果，不判断台账内容格式。"
      externalFacts := ["企业是否属于木材经营加工企业、是否已建立原料和产品出入库台账。"] },
    ledgerDuty⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem ledgerDuty_iff (c : TimberCase) :
-    (ledgerDuty c).dutyActive = .established ↔ c.timberEnterprise = .established ∧
+    ((ledgerDuty c).dutyActive = .established ↔ c.timberEnterprise = .established) ∧
     ((ledgerDuty c).breach = .established ↔
       c.timberEnterprise = .established ∧ c.ledgerEstablished = .negated) := by
   cases he : c.timberEnterprise <;> cases hl : c.ledgerEstablished <;>
     simp [ledgerDuty, he, hl, FactStatus.and, FactStatus.not]
 
-/-- 第65条第2款禁止行为：须同时具备实施收购、加工或运输与“明知”非法来源两项要件。 -/
+/-- 第65条第二句禁止行为：须同时具备实施收购、加工或运输与“明知”非法来源两项要件。 -/
 @[legal_model] def illegalSourceBreach (c : TimberCase) : FactStatus :=
   FactStatus.and c.acquiredProcessedTransported c.knowinglyIllegalSource
 
 @[legal_model] def illegalSourceBreachBinding : LegalModel (TimberCase → FactStatus) :=
-  ⟨{ source := art65p2, methods := [.literal]
+  ⟨{ source := art65s2, methods := [.literal]
      conclusion := "任何单位和个人不得收购、加工、运输明知是盗伐、滥伐等非法来源的林木；行为与明知要件并列。"
      scopeNote := "只判断禁止规范违反状态，不判断行政处罚后果，也不把“明知”推定为当然具备。"
      externalFacts := ["是否实施收购、加工、运输行为，以及是否明知林木为盗伐、滥伐等非法来源。"] },
@@ -102,7 +106,7 @@ theorem illegalSourceBreach_iff (c : TimberCase) :
     illegalSourceBreach c = .established ↔
       c.acquiredProcessedTransported = .established ∧
         c.knowinglyIllegalSource = .established := by
-  rcases c with ⟨e, l, k, a, ca, sa, nd, p, f⟩
+  rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
   cases a <;> cases k <;> simp [illegalSourceBreach, FactStatus.and_eq_established_iff]
 
 /-! ## 第66条：监督检查职责本身不等于处罚条款 -/
@@ -154,8 +158,8 @@ theorem supervisionAuthority_iff (c : SupervisionCase) :
 
 @[legal_model] def art78Binding : LegalModel (TimberCase → Art78Outcome) :=
   ⟨{ source := art78, methods := [.literal, .systematic]
-     supporting := [⟨art65p2, .relatedProvision, "第78条以违反第65条第2款禁止性规定为处罚前提。"⟩]
-     conclusion := "违反第65条第2款时，林业主管部门责令停止违法行为、没收林木或变卖所得；可以按林木价款三倍以下罚款，三倍含本数。"
+     supporting := [⟨art65s2, .relatedProvision, "第78条以违反第65条第二句禁止性规定为处罚前提。"⟩]
+     conclusion := "违反第65条第二句时，林业主管部门责令停止违法行为、没收林木或变卖所得；可以按林木价款三倍以下罚款，三倍含本数。"
      scopeNote := "只判断第78条后果触发与罚款上限，价款未核定时罚款许可保留待定，不推断必须并处罚款。"
      assumptions := ["价款与拟罚款金额均以非负整数分计，零基数仅作边界验算。"]
      externalFacts := ["非法来源林木的收购/加工/运输事实、明知、主管部门身份、经核定价款及拟处罚金额。"] },
@@ -166,7 +170,7 @@ theorem art78Remedy_iff (c : TimberCase) :
     (art78Remedy c).stopOrderDue = .established ↔
       c.acquiredProcessedTransported = .established ∧
         c.knowinglyIllegalSource = .established ∧ c.competentAuthority = .established := by
-  rcases c with ⟨e, l, k, a, ca, sa, nd, p, f⟩
+  rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
   cases a <;> cases k <;> cases ca <;>
     simp [art78Remedy, illegalSourceBreach, FactStatus.and_eq_established_iff]
 
@@ -174,7 +178,7 @@ theorem art78Remedy_iff (c : TimberCase) :
 theorem art78_fine_boundaries (p : Nat) :
     let base : TimberCase :=
       ⟨.established, .established, .established, .established, .established, .established,
-        .established, some p, 3 * p⟩
+        .negated, .established, some p, 3 * p⟩
     (art78Remedy base).finePermitted = .established ∧
     (art78Remedy { base with proposedFineFen := 3 * p + 1 }).finePermitted = .negated ∧
     (art78Remedy { base with priceFen := none }).finePermitted = .undetermined := by
@@ -206,7 +210,7 @@ theorem art78_unverified_price (c : TimberCase) (hPrice : c.priceFen = none)
    superiorIntervention⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-仅有台账违反而第65条第2款非法来源要件不成立时，第70条第2款不以监督检查职责自动触发。 -/
+仅有台账违反而第65条第二句非法来源要件不成立时，第70条第2款不以监督检查职责自动触发。 -/
 theorem ledger_only_no_superior_sanction (c : TimberCase)
     (hIllegal : illegalSourceBreach c = .negated) :
     superiorIntervention c = .negated := by
@@ -222,13 +226,13 @@ theorem ledger_only_no_superior_sanction (c : TimberCase)
   FactStatus.and (ledgerDuty c).breach (FactStatus.not (illegalSourceBreach c))
 
 @[legal_model] def ledgerEnforcementGapBinding : LegalModel (TimberCase → FactStatus) :=
-  ⟨{ source := art65p1, methods := [.literal, .systematic]
+  ⟨{ source := art65s1, methods := [.literal, .systematic]
      supporting :=
-       [⟨art65p2, .relatedProvision, "第2款另设明知非法来源林木禁止，具有独立构成要件。"⟩,
+       [⟨art65s2, .relatedProvision, "第65条第二句另设明知非法来源林木禁止，具有独立构成要件。"⟩,
         ⟨art66, .relatedProvision, "第66条仅规定监督检查与依法查处职责，本身未设台账违反的处罚种类幅度。"⟩,
         ⟨art70p2, .relatedProvision, "第70条第2款须有应作出处罚决定的具体依据。"⟩,
         ⟨art78, .relatedProvision, "第78条处罚以明知非法来源收购、加工、运输为要件。"⟩]
-     conclusion := "第65条第1款设定台账作为义务；在本模块已建模的第66、70、78条中，未建台账本身不触发直接行政制裁，第78条仅针对第65条第2款非法来源经营。"
+     conclusion := "第65条第一句设定台账作为义务；在本模块已建模的第66、70、78条中，未建台账本身不触发直接行政制裁，第78条仅针对第65条第二句非法来源经营。"
      scopeNote := "仅判断本模块已建模条款的衔接状态，不宣称本法全部责任条款或其他配套规范均无规定，不作立法缺陷、解释空白或有意留白定性。"
      externalFacts := ["台账建立情况、是否实施明知非法来源林木的收购加工运输、是否存在其他配套处罚规定。"] },
    ledgerEnforcementGap⟩
@@ -259,7 +263,7 @@ theorem ledger_only_gap (c : TimberCase)
 同一台账违反事实下，只要非法来源经营要件成立，第78条停止、没收与罚款路径即被触发。 -/
 theorem illegal_source_triggers_art78
     (e l ca sa nd : FactStatus) (price : Option Nat) (amount : Nat) :
-    let c : TimberCase := ⟨e, l, .established, .established, ca, sa, nd, price, amount⟩
+    let c : TimberCase := ⟨e, l, .established, .established, ca, sa, nd, .negated, price, amount⟩
     (art78Remedy c).stopOrderDue = ca ∧ (art78Remedy c).confiscationDue = ca := by
   dsimp only
   unfold art78Remedy
@@ -270,7 +274,7 @@ theorem illegal_source_triggers_art78
 theorem timberExamples :
     let base : TimberCase :=
       ⟨.established, .negated, .established, .established, .established, .established,
-        .established, some 10, 30⟩
+        .established, .negated, some 10, 30⟩
     (ledgerDuty base).breach = .established ∧
     (ledgerDuty { base with ledgerEstablished := .established }).breach = .negated ∧
     (ledgerDuty { base with timberEnterprise := .negated }).breach = .negated ∧
@@ -285,6 +289,14 @@ theorem timberExamples :
 
 /-! ## 候选解释登记：全部 unverified，不进入现行规则集 -/
 
+/-- 计入配套罚则事实后的衔接标记：台账违反、无已建模非法来源经营、且没有配套罚则时成立。
+`companionPenaltyExists` 为未经核实的外部事实，故该函数仅用于候选解释对照。 -/
+def companionPenaltyGap (c : TimberCase) : FactStatus :=
+  FactStatus.and (ledgerDuty c).breach
+    (FactStatus.and (FactStatus.not (illegalSourceBreach c))
+      (FactStatus.not c.companionPenaltyExists))
+
+/-- 字面体系解释：仅就本模块已建模的本法责任条款判断，台账违反且无非法来源经营时存在衔接空白。 -/
 @[legal_model] def literalLedgerGapCandidate : Interpretation.Candidate TimberCase :=
   { id := "forestry-ledger-literal-gap"
     provisionId := "cn_07_002:2020-07-01:65.1"
@@ -298,6 +310,8 @@ theorem timberExamples :
       illegalSourceBreach c = .negated
     holds := fun c => ledgerEnforcementGap c = .established }
 
+/-- 配套规范补充解释：候选按未经核实的配套罚则事实判断“是否仍存在衔接空白”；
+若本法之外另有规范对未建台账设定处罚，则该空白命题不成立。候选保持 unverified。 -/
 @[legal_model] def companionPenaltyCandidate : Interpretation.Candidate TimberCase :=
   { id := "forestry-ledger-companion-penalty"
     provisionId := "cn_07_002:2020-07-01:65.1"
@@ -308,7 +322,7 @@ theorem timberExamples :
     status := .unverified
     applies := fun c => (ledgerDuty c).breach = .established ∧
       illegalSourceBreach c = .negated
-    holds := fun c => ledgerEnforcementGap c = .negated }
+    holds := fun c => companionPenaltyGap c = .established }
 
 @[legal_model] def timberInterpretationCandidates :
     List (Interpretation.Candidate TimberCase) :=
@@ -316,12 +330,12 @@ theorem timberExamples :
 
 @[legal_model] def timberCandidateBinding :
     LegalModel (Unit → List (Interpretation.Candidate TimberCase)) :=
-  ⟨{ source := art65p1, methods := [.literal, .systematic]
+  ⟨{ source := art65s1, methods := [.literal, .systematic]
      supporting :=
        [⟨art66, .relatedProvision, "监督检查职责未自动包含具体制裁。"⟩,
         ⟨art70p2, .relatedProvision, "上级干预须有具体应处罚依据。"⟩,
         ⟨art78, .relatedProvision, "第78条仅以非法来源经营为处罚要件。"⟩]
-     conclusion := "第65条第1款台账义务在本法责任章缺少直接对应罚则的线索，需并列考虑其他配套规范是否补充后果；不擅自定性。"
+     conclusion := "第65条第一句台账义务在本法责任章缺少直接对应罚则的线索，需并列考虑其他配套规范是否补充后果；不擅自定性。"
      scopeNote := "候选解释全部 unverified，不进入现行规则集，不作为缺陷入库。"
      externalFacts := ["其他法律、行政法规、地方性法规、规章及执法实践，均未在本模块内核定。"] },
    fun _ => timberInterpretationCandidates⟩
@@ -333,21 +347,21 @@ theorem timberCandidates_unverified :
   decide
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-两项候选解释对同一“仅未建台账、无非法来源经营”情形给出相反的衔接判断。 -/
+在同一“仅未建台账、无非法来源经营且配套规范另有罚则”情形下，两项候选给出相反的衔接判断。 -/
 theorem timberCandidates_disagree :
     Interpretation.DisagreeOn
       (fun c : TimberCase => (ledgerDuty c).breach = .established ∧
-        illegalSourceBreach c = .negated)
+        illegalSourceBreach c = .negated ∧ c.companionPenaltyExists = .established)
       literalLedgerGapCandidate.holds companionPenaltyCandidate.holds := by
   refine ⟨⟨.established, .negated, .negated, .negated, .established, .established,
-      .established, none, 0⟩, ?_, ?_⟩
+      .established, .established, none, 0⟩, ?_, ?_⟩
   · decide
   · left
     constructor
     · simp only [literalLedgerGapCandidate, ledgerEnforcementGap, ledgerDuty,
         illegalSourceBreach]
       decide
-    · simp only [companionPenaltyCandidate, ledgerEnforcementGap, ledgerDuty,
+    · simp only [companionPenaltyCandidate, companionPenaltyGap, ledgerDuty,
         illegalSourceBreach]
       decide
 
