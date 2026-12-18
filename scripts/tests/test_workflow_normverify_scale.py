@@ -36,15 +36,16 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
         # Ensure corpus/national SHA-256 tree integrity is verified in CI without touching verify.py.
         self.assertIn("python3 scripts/onboard_national_source.py --check", ci_text)
 
-        advisory = ci_text.split("          report_bindings() {\n", 1)[1].split("\n          }\n", 1)[0]
+        advisory = ci_text.split("          finish_pr() {\n", 1)[1].split("\n          }\n", 1)[0]
         self.assertIn('python3 scripts/build_norm_verify.py --check --base "$base"', advisory)
         self.assertIn(
             'affected_generated=$(python3 scripts/build_norm_verify.py --print-affected-generated "$base")',
             advisory,
         )
+        self.assertIn('wait "$proofs_pid" || status=$?', advisory)
         self.assertIn("if (( print_status != 0 )); then", advisory)
-        self.assertIn('lake build CnLawNormVerify "${generated_targets[@]}"', advisory)
-        self.assertIn("lake build CnLaw.Generated.NormVerify CnLawNormVerify", advisory)
+        self.assertIn('(cd "$proofs_dir" && lake build CnLawNormVerify "${generated_targets[@]}")', advisory)
+        self.assertIn('(cd "$proofs_dir" && lake build CnLaw.Generated.NormVerify CnLawNormVerify)', advisory)
 
         # Verify the bash target-splitting logic against empty, multi-line, aggregate, and error cases.
         bash = shutil.which("bash")
@@ -58,6 +59,8 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
         snippet = textwrap.dedent(snippet_match.group(0))
         harness = (
             "set +e\n"
+            'proofs_dir="$PWD"\n'
+            'proofs_pid=""\n'
             'base="0123456789abcdef0123456789abcdef01234567"\n'
             'python3() { printf "%s" "$FAKE_GENERATED"; return "$FAKE_RC"; }\n'
             'lake() { printf "LAKE:%s\\n" "$*"; return 0; }\n'
@@ -65,7 +68,7 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
             + '\nprintf "STATUS:%s\\n" "$build_status"\n'
         )
         for fake_out, fake_rc, expected_lake, expected_status in (
-            ("", "0", "LAKE:build CnLawNormVerify", "STATUS:0"),
+            ("", "0", "LAKE:build CnLaw.Generated.NormVerify CnLawNormVerify", "STATUS:0"),
             (
                 "CnLaw.Generated.Administrative.S026.NormVerify\nCnLaw.Generated.Social.S027.NormVerify\n",
                 "0",
@@ -222,6 +225,8 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
             "docs/en/corpus-and-kernel-internals.md",
             ".agents/skills/lean-cn-law-formalize/SKILL.md",
             ".agents/skills/lean-cn-law-formalize/semantics-architecture-ref.md",
+            ".agents/skills/lean-cn-law-pr-review/high-impact.md",
+            ".agents/skills/lean-cn-law-pr-review/tracks/lean.md",
             "scripts/tests/test_workflow_normverify_scale.py",
         )
         for rel in owned_paths:
@@ -239,9 +244,25 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
             "docs/en/corpus-and-kernel-internals.md",
             ".agents/skills/lean-cn-law-formalize/SKILL.md",
             ".agents/skills/lean-cn-law-formalize/semantics-architecture-ref.md",
+            ".agents/skills/lean-cn-law-pr-review/high-impact.md",
+            ".agents/skills/lean-cn-law-pr-review/tracks/lean.md",
         ):
             flanking = find_commonmark_bold_flanking_errors((ROOT / md_rel).read_text(encoding="utf-8"))
             self.assertEqual(flanking, [], f"CommonMark bold-flanking errors in {md_rel}: {flanking}")
+
+        for review_rel in (
+            ".agents/skills/lean-cn-law-pr-review/high-impact.md",
+            ".agents/skills/lean-cn-law-pr-review/tracks/lean.md",
+        ):
+            review_text = (ROOT / review_rel).read_text(encoding="utf-8")
+            for token in (
+                "scripts/verification/complete_text_transition.json",
+                "2026-12-28",
+                "1856",
+                "2074",
+                "2348",
+            ):
+                self.assertIn(token, review_text, f"Missing {token!r} in {review_rel}")
 
         required_tokens = (
             "scripts/norm_verify_registrations/",

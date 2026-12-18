@@ -28,15 +28,7 @@ DEFAULT_DISCOVERY_BATCH_SIZE = 80
 DEFAULT_LAW_BATCH_SIZE = 5
 DEFAULT_ARTICLE_BATCH_SIZE = 60
 LAW_CONCLUSION_CACHE_VERSION = 1
-COMPLETE_TEXT_TRANSITION_EXPIRES = "2026-12-28"
-COMPLETE_TEXT_TRANSITION_EXCLUDED_CONTROLS: frozenset[int] = frozenset({1856, 2074, 2348})
-COMPLETE_TEXT_TRANSITION_PRS: frozenset[int] = frozenset({
-    # 15 Ready open community PRs audited in Wave-3
-    1694, 2142, 2145, 2196, 2198, 2237, 2239, 2240,
-    2331, 2354, 2490, 2571, 2577, 2646, 2663,
-    # 7 Draft open community PRs audited in Wave-3
-    2254, 2372, 2561, 2573, 2575, 2616, 2671,
-})
+COMPLETE_TEXT_TRANSITION_MANIFEST = ROOT / "scripts/verification/complete_text_transition.json"
 COMPLETE_TEXT_TRANSITION_LAWS: frozenset[str] = frozenset({
     "cn_02_035", "cn_03_001", "cn_03_006", "cn_03_007", "cn_03_020",
     "cn_04_026", "cn_04_044", "cn_05_002", "cn_06_010", "cn_06_018",
@@ -2827,21 +2819,61 @@ def complete_article_errors(previous: list[dict], current: list[dict], affected:
     return list(failures.values())
 
 
+def load_complete_text_transition_config(
+    manifest_path: Path = COMPLETE_TEXT_TRANSITION_MANIFEST,
+) -> dict | None:
+    """Load and validate complete_text_transition.json as single source of truth; None restores strictness."""
+    from verification.check_semantics_conformance import load_transition_config
+
+    base_cfg = load_transition_config(manifest_path)
+    if base_cfg is None:
+        return None
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    semantics_paths = data.get("semantics_paths")
+    if not isinstance(semantics_paths, dict):
+        raise ValueError(f"Transition manifest missing object semantics_paths: {manifest_path}")
+    expected_keys = {str(n) for n in base_cfg["grandfathered_prs"]}
+    if set(semantics_paths) != expected_keys:
+        raise ValueError(
+            f"Transition manifest semantics_paths keys must match grandfathered_prs: {manifest_path}"
+        )
+    frozen_paths: dict[int, frozenset[str]] = {}
+    for key, allowed in semantics_paths.items():
+        if (
+            not isinstance(allowed, list)
+            or not allowed
+            or not all(
+                isinstance(p, str) and p.startswith("CnLaw/Semantics/") and p.endswith(".lean")
+                for p in allowed
+            )
+        ):
+            raise ValueError(f"Invalid frozen semantics_paths for PR #{key} in {manifest_path}")
+        frozen_paths[int(key)] = frozenset(allowed)
+    return {
+        **base_cfg,
+        "semantics_paths": frozen_paths,
+    }
+
+
 def newly_activated_complete_text_transition(
     pr_number: int | None,
     paths: set[str],
     *,
     today: object | None = None,
+    manifest_path: Path = COMPLETE_TEXT_TRANSITION_MANIFEST,
 ) -> tuple[bool, str | None]:
-    """Bounded transition until 2026-12-28 for audited in-flight PRs on the 13 newly complete_text-wired laws."""
+    """Bounded transition from complete_text_transition.json for audited in-flight PRs on the 13 newly wired laws."""
     from datetime import date, datetime, timezone
 
-    if pr_number is None or pr_number in COMPLETE_TEXT_TRANSITION_EXCLUDED_CONTROLS:
+    if pr_number is None:
         return False, None
-    if pr_number not in COMPLETE_TEXT_TRANSITION_PRS:
+    config = load_complete_text_transition_config(manifest_path)
+    if config is None:
+        return False, None
+    if pr_number in config["excluded_negative_controls"] or pr_number not in config["grandfathered_prs"]:
         return False, None
     current_day = datetime.now(timezone.utc).date() if today is None else today
-    expires = date.fromisoformat(COMPLETE_TEXT_TRANSITION_EXPIRES)
+    expires = date.fromisoformat(config["expires_on"])
     if current_day > expires:  # type: ignore[operator]
         return False, None
     semantics = {p for p in paths if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
@@ -2850,13 +2882,10 @@ def newly_activated_complete_text_transition(
     if any(p.startswith(COMPLETE_TEXT_TRANSITION_GUARDED_INFRA) for p in paths):
         return False, None
     # Freeze each in-flight PR to its audited modules, as in new_gate_transition.
-    manifest = ROOT / "scripts/verification/complete_text_transition.json"
-    config = json.loads(manifest.read_text(encoding="utf-8"))
-    allowed = config["semantics_paths"].get(str(pr_number), [])
-    if (not isinstance(allowed, list) or not all(isinstance(p, str) for p in allowed)
-            or not semantics <= set(allowed)):
+    allowed = config["semantics_paths"].get(pr_number)
+    if not allowed or not semantics <= allowed:
         return False, None
-    return True, COMPLETE_TEXT_TRANSITION_EXPIRES
+    return True, config["expires_on"]
 
 
 def verify_complete_articles(registrations: dict, base: str, *, discover=None) -> None:

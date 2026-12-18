@@ -1,5 +1,36 @@
 {
+  "purpose": "Bounded transition for existing topical Semantics PRs touching the 13 newly complete_text-wired laws (#2745); only newly activated complete_text article-completeness gates on those 13 laws are advisory within the frozen semantics_paths below (22 snapshot PRs, of which #2573 and #2616 have since merged into main). Existing architecture, tests, and proofs remain strictly required.",
   "snapshot_at": "2026-12-17T19:41:35Z",
+  "expires_on": "2026-12-28",
+  "excluded_negative_controls": [
+    1856,
+    2074,
+    2348
+  ],
+  "grandfathered_prs": [
+    1694,
+    2142,
+    2145,
+    2196,
+    2198,
+    2237,
+    2239,
+    2240,
+    2254,
+    2331,
+    2354,
+    2372,
+    2490,
+    2561,
+    2571,
+    2573,
+    2575,
+    2577,
+    2616,
+    2646,
+    2663,
+    2671
+  ],
   "semantics_paths": {
     "1694": [
       "CnLaw/Semantics/CivilCommercial/Insurance/InsuranceLawDoubleInsurance.lean",

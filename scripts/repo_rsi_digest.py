@@ -112,6 +112,7 @@ TRANSITION_EXPIRY_WARNING_DAYS = 7
 TRANSITION_WINDOW_FILES: tuple[tuple[str, str], ...] = (
     ("semantics_conformance_transition", "scripts/verification/semantics_conformance_transition.json"),
     ("normverify_transition", "scripts/verification/normverify_transition.json"),
+    ("complete_text_transition", "scripts/verification/complete_text_transition.json"),
 )
 
 # Constitutional / governance paths that require owner attention

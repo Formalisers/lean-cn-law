@@ -1463,6 +1463,73 @@ class RSIBacklogTriageTests(unittest.TestCase):
                     rsi.compute_rsi_metrics(snap)
                 self.assertIn(f"open_prs[0].{field}", str(raised.exception))
 
+    def test_all_three_checked_in_transition_manifests_load_and_trigger_7_day_expiry_warning(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        registered = {rel for _, rel in rsi.TRANSITION_WINDOW_FILES}
+        self.assertEqual(
+            registered,
+            {
+                "scripts/verification/semantics_conformance_transition.json",
+                "scripts/verification/normverify_transition.json",
+                "scripts/verification/complete_text_transition.json",
+            },
+        )
+
+        windows = rsi._load_transition_windows({}, rsi.DEFAULT_REPO)
+        by_name = {w["name"]: w for w in windows}
+        self.assertEqual(
+            set(by_name),
+            {"semantics_conformance_transition", "normverify_transition", "complete_text_transition"},
+        )
+        self.assertEqual(by_name["complete_text_transition"]["expires_on"], "2026-12-28")
+        self.assertEqual(len(by_name["complete_text_transition"]["prs"]), 22)
+        for neg_ctrl in (1856, 2074, 2348):
+            self.assertNotIn(neg_ctrl, by_name["complete_text_transition"]["prs"])
+
+        open_prs = [
+            {"number": 1806, "draft": False, "author": "a", "mergeable": "MERGEABLE", "labels": []},
+            {"number": 2066, "draft": False, "author": "b", "mergeable": "MERGEABLE", "labels": []},
+            {"number": 2663, "draft": False, "author": "c", "mergeable": "MERGEABLE", "labels": []},
+            {"number": 1856, "draft": False, "author": "d", "mergeable": "MERGEABLE", "labels": []},
+            {"number": 2074, "draft": False, "author": "e", "mergeable": "MERGEABLE", "labels": []},
+            {"number": 2348, "draft": False, "author": "f", "mergeable": "MERGEABLE", "labels": []},
+        ]
+        # On 2026-12-20: semantics_conformance_transition has 0 days left (warns); 2026-12-28 windows have 8 days (>7d, no warn)
+        m_dec20 = rsi.compute_rsi_metrics(
+            {"repo": rsi.DEFAULT_REPO, "generated_at": "2026-12-20T12:00:00Z", "open_prs": open_prs},
+            now=datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(
+            [(row["number"], row["window"], row["days_remaining"]) for row in m_dec20.expiring_transition_prs],
+            [(1806, "semantics_conformance_transition", 0)],
+        )
+
+        # On 2026-12-21: semantics_conformance_transition is -1d (expired, still warns); both 2026-12-28 windows enter 7-day warning!
+        m_dec21 = rsi.compute_rsi_metrics(
+            {"repo": rsi.DEFAULT_REPO, "generated_at": "2026-12-21T12:00:00Z", "open_prs": open_prs},
+            now=datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertEqual(
+            [(row["number"], row["window"], row["days_remaining"]) for row in m_dec21.expiring_transition_prs],
+            [
+                (1806, "semantics_conformance_transition", -1),
+                (2066, "normverify_transition", 7),
+                (2663, "complete_text_transition", 7),
+            ],
+        )
+
+        # Negative control: missing required fields in complete_text_transition fails closed with TransitionWindowError
+        raw_complete = json.loads((root / "scripts/verification/complete_text_transition.json").read_text(encoding="utf-8"))
+        with TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            for missing_field in ("expires_on", "grandfathered_prs"):
+                incomplete = {k: v for k, v in raw_complete.items() if k != missing_field}
+                bad_path = tmp / f"no_{missing_field}.json"
+                bad_path.write_text(json.dumps(incomplete), encoding="utf-8")
+                with patch.object(rsi, "TRANSITION_WINDOW_FILES", (("complete_text_transition", str(bad_path)),)):
+                    with self.assertRaises(rsi.TransitionWindowError):
+                        rsi._load_transition_windows({}, rsi.DEFAULT_REPO)
+
 
 class _FakeResponse:
     def __init__(self, payload: bytes, headers: dict[str, str] | None = None):
