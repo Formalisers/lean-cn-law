@@ -220,20 +220,18 @@ def Alternatives.recordedIdentityCandidates {Model Instant : Type}
     (fun (actor, _) instant => domain actor instant)
 
 /-- Compare the actual date-dependent classification, not a second evaluator.
-The optional context restricts applicability; missing evidence is not a negative result. -/
+The interpretation supplies its own required context; missing evidence is not a negative result. -/
 def Candidate.objectClassification
     {Instant Concept Identity Subject Property : Type} {Criterion : ConceptReading → Type}
     (reading : ConceptReading) (window : CnLaw.TemporalValidity.ProvisionWindow)
     (candidate : Terminology.Candidate (DatedInterpretation
-      (fun t => ObjectClassificationQuery t Concept Identity Subject Property Criterion)))
-    (context : Option (ObjectClassificationQuery Instant Concept Identity Subject Property Criterion →
-      Instant → Prop) := none) :
+      (fun t => ObjectClassificationQuery t Concept Identity Subject Property Criterion))) :
     Candidate (ObjectClassificationQuery Instant Concept Identity Subject Property Criterion) Instant Bool :=
   let interpret := candidate.interpret reading
   ⟨candidate.key, fun q instant =>
-      match context with
+      match interpret.requiredContext with
       | none => window.inForceAt q.clock instant
-      | some additional => window.inForceAt q.clock instant ∧ additional q instant,
+      | some context => window.inForceAt q.clock instant ∧ context.window.inForceAt q.clock instant,
     fun q instant answer => interpret.judgesObjectAt { q with instant } answer,
     fun q instant _ _ left right =>
       interpret.judgesObjectAt_unique { q with instant } left right⟩

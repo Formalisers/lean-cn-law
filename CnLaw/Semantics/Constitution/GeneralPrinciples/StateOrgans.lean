@@ -261,7 +261,7 @@ formalized_article article1
                   ⟨stateNature.socialismTerm,
                     `article1SocialismAtDate, fun _ =>
                       ObjectClassificationQuery.interpretDesignation
-                        partyLeadership.reading.retainedWindow
+                        ({ partyLeadership.reading.editionContext with window := partyLeadership.reading.retainedWindow })
                         fundamentalSystem.model.expected.owner.id ⟨"cn.constitution.inUse"⟩
                         (fun query actual =>
                           query.classifiesAt (fun _ c => c.criterion)
@@ -275,8 +275,6 @@ formalized_article article1
                     distinction := "在相同事实和时点下，另一个有据归类为社会主义的制度，一般解释判纳入，限缩解释判不纳入。"
                     furtherProposals := ["回指第一款受人民民主专政限定的社会主义；同一制度须有两项归类依据。"]
                     furtherDistinctions := ["一般读法不要求人民民主专政的归类；2018 年语境读法另要求为当时实行并符合中国特色的制度。两者都不能替代第一款的限定。"]
-                    requiredContext := some { partyLeadership.reading.editionContext with
-                      window := partyLeadership.reading.retainedWindow }
                     competition := by
                         let current : ObjectId := ⟨"synthetic-current"⟩
                         let other : ObjectId := ⟨"synthetic-other"⟩
@@ -347,11 +345,9 @@ formalized_article article1
                           Bool ObjectId ObjectId OrgId ObjectId (ContextualClassification ObjectId)
                           meaning article1.retainedWindow
                         let alternatives :=
-                          #[compare fundamentalSystem.socialismInterpretations.first none,
-                            compare fundamentalSystem.socialismInterpretations.second
-                              (some fun q instant => article1.sourceInForceAt
-                                q.clock instant partyLeadership.reading.source = true),
-                            compare fundamentalSystem.socialismFromFirst none]
+                          #[compare fundamentalSystem.socialismInterpretations.first,
+                            compare fundamentalSystem.socialismInterpretations.second,
+                            compare fundamentalSystem.socialismFromFirst]
                         exact node_competition% socialismInterpretations with alternatives using
                           #[CnLaw.Syntax.NodeCompetition.Certificate.opposite
                               ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)

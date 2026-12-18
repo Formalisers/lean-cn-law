@@ -1413,21 +1413,23 @@ def Alternatives.ofTerminology (first second : Terminology.Candidate Model)
 /-- AI: Export the two existing meanings without naming them again or copying their proofs. -/
 def Alternatives.binaryOffers (alternatives : Alternatives Model)
     (node : Lean.Name) (first second distinction : String)
-    (requiredContext : Option CnLaw.LegalModel.RequiredEditionContext := none) : List Terminology.Offer :=
-  [{ declaration := alternatives.key alternatives.first, proposal := first, proofNode := some node },
+    (context : Model → Option CnLaw.LegalModel.RequiredEditionContext) : List Terminology.Offer :=
+  [{ declaration := alternatives.key alternatives.first, proposal := first, proofNode := some node
+     requiredContext := context alternatives.first },
    { declaration := alternatives.key alternatives.second, proposal := second, distinction,
-     proofNode := some node, requiredContext }]
+     proofNode := some node, requiredContext := context alternatives.second }]
 
 /-- Display metadata follows the actual comparison input, not the original spelling. -/
 class WordReviewDomain (Model : Type u) where
   category : String := ""
+  requiredContext : CnLaw.LegalModel.ConceptReading → Model → Option CnLaw.LegalModel.RequiredEditionContext := fun _ _ => none
 
 instance (priority := low) : WordReviewDomain Model := {}
 
 open CnLaw.LegalModel in
 instance : WordReviewDomain (Terminology.Candidate
     (DatedInterpretation (fun t => ObjectClassificationQuery t Concept Identity Subject Property Criterion))) :=
-  ⟨"classificationCriterion"⟩
+  ⟨"classificationCriterion", fun reading candidate => (candidate.interpret reading).requiredContext⟩
 
 open CnLaw.LegalModel in
 /-- The same proof-owned model supplies the word's review link. -/
@@ -1444,17 +1446,17 @@ structure BinaryReview where
   firstProposal : String
   secondProposal : String
   distinction : String
-  requiredContext : Option CnLaw.LegalModel.RequiredEditionContext := none
   furtherProposals : List String := []
   furtherDistinctions : List String := []
 
 def BinaryReview.offers (review : BinaryReview) (alternatives : Alternatives Model)
-    (node : Lean.Name) : List Terminology.Offer :=
+    (node : Lean.Name) (reading : CnLaw.LegalModel.ConceptReading) [domain : WordReviewDomain Model] : List Terminology.Offer :=
+  let context := domain.requiredContext reading
   (alternatives.binaryOffers node review.firstProposal review.secondProposal
-    review.distinction review.requiredContext) ++
+    review.distinction context) ++
     (alternatives.remaining.toList.zip review.furtherProposals).zipIdx.map fun ((model, proposal), index) =>
       { declaration := alternatives.key model, proposal, proofNode := some node
-        distinction := review.furtherDistinctions[index]?.getD "" }
+        distinction := review.furtherDistinctions[index]?.getD "", requiredContext := context model }
 
 structure Candidate (Facts Instant Answer : Type) where
   key : Lean.Name
@@ -1909,8 +1911,9 @@ private def lowerPhraseModel (mapping : Name) (inputs : Array NamedModelWord) (t
     let `({ $fields:structInstField,* }) := note |
       Macro.throwErrorAt note "expected named interpretation fields"
     if mentionsBinding `firstProposal note.raw then
+      let reading := mkIdentFrom name (mapping.str "reading")
       `(CnLaw.Syntax.NodeCompetition.BinaryReview.offers $note $bound
-        (formalized_node_id% $bound))
+        (formalized_node_id% $bound) $reading)
     else
       `(([{ declaration := ``$bound, $fields,* }] : List CnLaw.Syntax.Terminology.Offer))
   return (body, declaration, offer)

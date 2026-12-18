@@ -117,6 +117,21 @@ open CnLaw.Semantics.Constitution.StateInstitutions
 #guard ((Terminology.lookup terminology_index "社会主义").flatMap fun (_, offers) =>
   offers.map (·.1.proposal)).all (fun proposal => !proposal.startsWith "非默认：")
 
+-- The editor's actual terminology lookup must carry the exact required
+-- sentence, not merely its edition, paragraph or date window.
+private def datedSocialismOffers :=
+  (Terminology.lookup terminology_index "社会主义").flatMap fun (_, offers) =>
+    offers.filterMap fun (o, _) =>
+      if o.declaration == `article1SocialismAtDate then some o else none
+#guard datedSocialismOffers.length == 1
+#guard datedSocialismOffers.all fun o => o.requiredContext.any fun context =>
+  decide (context.source = (partyLeadership.model Unit).reading.source) &&
+  !context.activeOn 20180310 && context.activeOn 20180311 &&
+  let other := CnLaw.Semantics.Constitution.editionFamily.source .amended2018 1 "2" "禁止任何组织或者个人破坏社会主义制度。"
+  let swapped := { context with source := other }
+  decide (context.source.provision = swapped.source.provision) &&
+  swapped.activeOn 20180311 && !swapped.admittedIn context.source [context.source]
+
 -- The prohibition's object refers to the existing term and model owner,
 -- without declaring new interpretations at the citing node.
 #guard prohibitUndermine.termEntries.any (fun entry =>

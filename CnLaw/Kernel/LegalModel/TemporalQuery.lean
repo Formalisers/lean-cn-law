@@ -141,13 +141,14 @@ structure DatedInterpretation (Query : Type → Type) where
   judgesObjectAt : {Instant : Type} → Query Instant → Bool → Prop
   judgesObjectAt_unique : {Instant : Type} → (query : Query Instant) → {a b : Bool} →
     judgesObjectAt query a → judgesObjectAt query b → a = b
+  requiredContext : Option RequiredEditionContext := none
 
 def ObjectClassificationQuery.interpretClassification
     (model : (reading : ConceptReading) → Criterion reading → LegalModel (Identity → Prop))
     (concept : Concept) :
     DatedInterpretation (fun instant => ObjectClassificationQuery instant Concept Identity Subject Property Criterion) :=
   ⟨fun query => query.classifiesAt model concept query.object,
-    fun {_} query {_ _} left right => query.classification.judgesObjectAt_unique _ _ _ _ _ _ left right⟩
+    fun {_} query {_ _} left right => query.classification.judgesObjectAt_unique _ _ _ _ _ _ left right, none⟩
 
 /-- A refinement classifies the same observed object with a sourced base
 criterion and a second, independently sourced judgment. Missing refinement
@@ -181,7 +182,7 @@ def ObjectClassificationQuery.interpretRefinement
       subst rm
       have sameRegime := Option.some.inj (hr.symm.trans hr'')
       have sameIdeology : li = ri := by cases li <;> cases ri <;> simp_all
-      rw [la, rb, sameIdeology, sameRegime]⟩
+      rw [la, rb, sameIdeology, sameRegime], none⟩
 
 /-- The absence of the second criterion prevents either Boolean answer.
 The caller must identify the actual selected reading; unknown is not false. -/
@@ -204,12 +205,13 @@ theorem ObjectClassificationQuery.refinement_unresolved_of_missing
 
 def ObjectClassificationQuery.interpretDesignation [DecidableEq Subject] [DecidableEq Property]
     [DecidableEq Identity]
-    (window : TemporalValidity.ProvisionWindow) (subject : Subject) (property : Property)
+    (context : RequiredEditionContext) (subject : Subject) (property : Property)
     (qualifies : {Instant : Type} → ObjectClassificationQuery Instant Concept Identity Subject Property Criterion →
       Identity → Prop) :
     DatedInterpretation (fun instant => ObjectClassificationQuery instant Concept Identity Subject Property Criterion) :=
-  ⟨fun query => query.judgesDesignationAt (window.inForceAt query.clock query.instant) subject property (qualifies query),
-    fun {_} query {_ _} left right => query.judgesDesignationAt_unique _ _ _ _ left right⟩
+  ⟨fun query => query.judgesDesignationAt (context.window.inForceAt query.clock query.instant) subject property (qualifies query),
+    fun {_} query {_ _} left right => query.judgesDesignationAt_unique _ _ _ _ left right,
+    some context⟩
 
 /-- AI: A cited classification is only usable inside the citing provision's
 window. The selected interpretation still checks its own source and facts. -/
