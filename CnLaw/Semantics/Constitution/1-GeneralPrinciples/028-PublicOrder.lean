@@ -1,0 +1,213 @@
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+
+/-!
+# 宪法总纲：维护社会秩序
+
+1999 年修改句中第一组行为类别，不把旧版类别当成新版犯罪的别名。
+本条表达国家职责和规范分工，不认定具体违法犯罪、处罚种类或执行权限。
+-/
+namespace CnLaw.Semantics.Constitution.PublicOrder
+
+open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Generated.Constitution.RetainedParagraphs
+
+formalized_article article28
+  retained_from .enacted1982
+  where
+  -- AI 层级原文：句子｜国家维护社会秩序，镇压叛国和其他反革命的活动，制裁危害社会治安、破坏社会主义经济和其他犯罪的活动，惩办和改造犯罪分子。
+  | S maintainPublicOrder source
+      (open maintainPublicOrder in
+        ⟨fun edition => do
+            let ref ← editionFamily.reference? edition
+            let source ← fullStopSentenceAt? ref 28 1 0
+            return {
+              source := source
+              methods := [.literal]
+              conclusion := "国家维护社会秩序，区分当版列明的行为类别和已认定犯罪主体的处理。"
+              scopeNote := "1999 年改变安全活动的分类，本条不能据名称直接确定个案罪责或执法权限。"
+            },
+         fun edition tree => do
+            let state ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
+            let order ← (tree.boundWordValueAt ⟨`order, .nominal⟩ "秩序" order).join
+            let maintain ← (tree.boundWordValueAt ⟨`maintain, .predicate⟩ "维护" maintain).join
+            let security ← (tree.boundWordValueAt ⟨`security, .predicate⟩ "镇压" security).join
+            let modern ← tree.boundWordValueAt ⟨`modernClass, .nominal⟩ "犯罪" modernClass
+            let historical ← tree.boundWordValueAt ⟨`historicalClass, .nominal⟩ "反革命" historicalClass
+            let treason ← (tree.boundWordValueAt ⟨`treason, .coordination⟩ "叛国" treason).join
+            let securityHarm ← tree.boundWordValueAt ⟨`securityHarm, .modifier⟩ "危害" securityHarm
+            let sanctions ← (tree.boundWordValueAt ⟨`sanctions, .predicate⟩ "制裁" sanctions).join
+            let trafficOrder ← (tree.boundWordValueAt ⟨`publicOrderHarm, .predicate⟩ "危害" publicOrderHarm).join
+            let economicHarm ← (tree.boundWordValueAt ⟨`economicHarm, .predicate⟩ "破坏" economicHarm).join
+            let separateCrime ← (tree.boundWordValueAt ⟨`separateCrime, .nominal⟩ "犯罪" separateCrime).join
+            let subjects ← (tree.boundWordValueAt ⟨`subjects, .nominal⟩ "分子" subjects).join
+            let convicted ← (tree.boundWordValueAt ⟨`convicted, .nominal⟩ "犯罪" convicted).join
+            let punish ← (tree.boundWordValueAt ⟨`punish, .coordination⟩ "惩办" punish).join
+            let rehabilitate ← (tree.boundWordValueAt ⟨`rehabilitate, .coordination⟩ "改造" rehabilitate).join
+            let compiled := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1999).contains edition
+            guard (modern.isSome == compiled && historical.isSome != compiled && securityHarm.isSome == compiled)
+            let securityRule := security compiled
+            return (state, securityRule, sanctions, subjects,
+              fun (force : FactStatus) (actor : OrgId)
+                  (classify : ObjectId → FactStatus) (confirmedCrime : FactStatus) =>
+                let applicable := if actor == state then force else .negated
+                (securityRule (applicable, classify treason, historical.elim .negated classify,
+                               securityHarm.elim .negated classify, modern.elim .negated classify),
+                 sanctions (applicable, classify trafficOrder, classify economicHarm,
+                            classify separateCrime, confirmedCrime),
+                 [punish, rehabilitate].map (fun act => (act, subjects (applicable, classify convicted))),
+                 (NKind.duty, maintain, order, applicable)))⟩)
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
+          { explanation := "本条职责的国家主体，不推出某个机构拥有具体执法措施。",
+            value := .term state }
+    -- AI 层级原文：动词短语｜维护社会秩序，镇压叛国和其他反革命的活动，制裁危害社会治安、破坏社会主义经济和其他犯罪的活动，惩办和改造犯罪分子
+    | VERB
+      -- AI 层级原文：动词短语｜维护社会秩序
+      | VERB
+        | VERB "维护" =>
+            model_word maintain : ObjectId := ⟨"cn.constitution.art28.maintainOrder"⟩
+              at_slot ⟨`maintain, .predicate⟩ =>
+                { explanation := "维护社会秩序是一项独立职责，不以个案有罪为发生条件。"
+                  value := .term maintain }
+        -- AI 层级原文：名词短语｜社会秩序
+        | NOUN
+          | NOUN "社会"
+          | NOUN "秩序" =>
+              model_word order : ObjectId := ⟨"cn.constitution.art28.publicOrder"⟩
+                at_slot ⟨`order, .nominal⟩ =>
+                  { explanation := "维护的社会秩序对象。", value := .term order }
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜镇压叛国和其他反革命的活动
+      | VERB .conj
+        | VERB "镇压" =>
+            model_word security :
+              (Bool → FactStatus × FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
+              (fun usesModern (inScope, treason, oldClass, harmsSecurity, crime) =>
+                if usesModern then inScope.and ((treason.or harmsSecurity).and crime)
+                else inScope.and (treason.or oldClass))
+              at_slot ⟨`security, .predicate⟩ =>
+                { explanation := "查询本组的法定分类范围，不由此推断任何具体处置权或处置手段。",
+                  value := .term security }
+        -- AI 层级原文：名词短语｜叛国和其他反革命的活动
+        | NOUN
+          -- AI 层级原文：名词短语·修饰｜叛国和其他反革命的
+          | NOUN .adjunction
+            | VERB "叛国" =>
+                model_word treason : ObjectId := ⟨"cn.constitution.art28.treason"⟩
+                  at_slot ⟨`treason, .coordination⟩ =>
+                    { explanation := "列举类型，不能用指控代替经认定的犯罪事实。"
+                      value := .term treason }
+            | CCONJ "和"
+            -- AI 层级原文：名词短语｜其他反革命的
+            | NOUN .conj
+              | ADJ "其他"
+              | ([node_version retained_from .enacted1982 through .amended1993 =>
+                    -- AI 层级原文：名词短语｜反革命的
+                    (| NOUN
+                      | NOUN "反革命" =>
+                          model_word historicalClass : ObjectId := ⟨"cn.constitution.art28.historicalClass"⟩
+                            at_slot ⟨`historicalClass, .nominal⟩ =>
+                              { explanation := "仅沿用旧版所说的历史分类。", value := .term historicalClass }
+                      | PART "的"),
+                  node_version retained_from .amended1999 =>
+                    -- AI 层级原文：动词短语·修饰｜危害国家安全的
+                    (| VERB .adjunction
+                      | VERB "危害" =>
+                          model_word securityHarm : ObjectId := ⟨"cn.constitution.art28.securityHarm"⟩
+                            at_slot ⟨`securityHarm, .modifier⟩ =>
+                              { explanation := "危害国家安全只是现代分类的一部分。", value := .term securityHarm }
+                      -- AI 层级原文：名词短语｜国家安全
+                      | NOUN
+                        | NOUN "国家"
+                        | NOUN "安全"
+                        , { formalization := fun node => export_term nationalSecurityTerm => node }
+                      | PART "的")])
+          | ([node_version retained_from .enacted1982 through .amended1993 =>
+                  ClauseTree.writtenToken .NOUN "活动",
+              node_version retained_from .amended1999 =>
+                  -- AI 层级原文：名词短语｜犯罪活动
+                  (| NOUN
+                    | NOUN "犯罪" =>
+                        model_word modernClass : ObjectId := ⟨"cn.constitution.art28.modernCrime"⟩
+                          at_slot ⟨`modernClass, .nominal⟩ =>
+                            { explanation := "新版两项都以犯罪活动为中心；不能仅凭危害描述确认犯罪。"
+                              value := .term modernClass }
+                    | NOUN "活动")])
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜制裁危害社会治安、破坏社会主义经济和其他犯罪的活动
+      | VERB .conj
+        | VERB "制裁" =>
+            model_word sanctions :
+              (FactStatus × FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
+              (fun (inScope, harmsOrder, harmsEconomy, otherCrime, crime) =>
+                inScope.and ((harmsOrder.or (harmsEconomy.or otherCrime)).and crime))
+              at_slot ⟨`sanctions, .predicate⟩ =>
+                { explanation := "按「其他犯罪」作同组犯罪限定来核对；危害描述不直接证明罪责，具体制裁依法另查。",
+                  value := .term sanctions }
+        -- AI 层级原文：名词短语｜危害社会治安、破坏社会主义经济和其他犯罪的活动
+        | NOUN
+          -- AI 层级原文：动词短语·修饰｜危害社会治安、破坏社会主义经济和其他犯罪的
+          | VERB .adjunction
+            -- AI 层级原文：动词短语｜危害社会治安
+            | VERB
+              | VERB "危害" =>
+                  model_word publicOrderHarm : ObjectId := ⟨"cn.constitution.art28.publicOrderHarm"⟩
+                    at_slot ⟨`publicOrderHarm, .predicate⟩ =>
+                      { explanation := "制裁分支的治安危害；尚须有犯罪证据。", value := .term publicOrderHarm }
+              -- AI 层级原文：名词短语｜社会治安
+              | NOUN
+                | NOUN "社会"
+                | NOUN "治安"
+            | PUNCT "、"
+            -- AI 层级原文：动词短语｜破坏社会主义经济
+            | VERB .conj
+              | VERB "破坏" =>
+                  model_word economicHarm : ObjectId := ⟨"cn.constitution.art28.economicHarm"⟩
+                    at_slot ⟨`economicHarm, .predicate⟩ =>
+                      { explanation := "制裁分支的社会经济破坏；尚须核犯罪。", value := .term economicHarm }
+              -- AI 层级原文：名词短语｜社会主义经济
+              | NOUN
+                | NOUN "社会主义"
+                | NOUN "经济"
+            | CCONJ "和"
+            -- AI 层级原文：名词短语｜其他犯罪
+            | NOUN .conj
+              | ADJ "其他"
+              | NOUN "犯罪" =>
+                  model_word separateCrime : ObjectId := ⟨"cn.constitution.art28.separateCrime"⟩
+                    at_slot ⟨`separateCrime, .nominal⟩ =>
+                      { explanation := "其他犯罪类别，不把此标签当作个案有罪。", value := .term separateCrime }
+            | PART "的"
+          | NOUN "活动"
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜惩办和改造犯罪分子
+      | VERB .conj
+        -- AI 层级原文：动词短语｜惩办和改造
+        | VERB
+          | VERB "惩办" =>
+              model_word punish : ObjectId := ⟨"cn.constitution.art28.punish"⟩
+                at_slot ⟨`punish, .coordination⟩ =>
+                  { explanation := "只绑定行动类别，不给出处罚或权限。", value := .term punish }
+          | CCONJ "和"
+          | VERB "改造" .conj =>
+              model_word rehabilitate : ObjectId := ⟨"cn.constitution.art28.rehabilitate"⟩
+                at_slot ⟨`rehabilitate, .coordination⟩ =>
+                  { explanation := "与惩办分开，不认定任何具体措施。", value := .term rehabilitate }
+        -- AI 层级原文：名词短语｜犯罪分子
+        | NOUN
+          | NOUN "犯罪" =>
+              model_word convicted : ObjectId := ⟨"cn.constitution.art28.convicted"⟩
+                at_slot ⟨`convicted, .nominal⟩ =>
+                  { explanation := "犯罪分子须已有相应依法认定，不能把被指控者当作罪犯。", value := .term convicted }
+          | NOUN "分子" =>
+              model_word subjects :
+                (FactStatus × FactStatus → FactStatus) :=
+                (fun (inScope, establishedOffenderStatus) => inScope.and establishedOffenderStatus)
+                at_slot ⟨`subjects, .nominal⟩ =>
+                  { explanation := "这两项的共同对象是依法认定的犯罪主体，不把被指控者当作罪犯。",
+                    value := .term subjects }
+    | PUNCT "。"
+
+end CnLaw.Semantics.Constitution.PublicOrder

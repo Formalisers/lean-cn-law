@@ -24,7 +24,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«028-PublicOrder»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
