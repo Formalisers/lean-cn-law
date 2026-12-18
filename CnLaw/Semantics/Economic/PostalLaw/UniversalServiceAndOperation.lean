@@ -102,17 +102,51 @@ theorem postalBusinessLines_complete (b : PostalBusinessLine) :
        | none => .undetermined
        | some g => .ofBool (decide (g ≤ 10000))⟩
 
+/-- 第 15 条第 1 款印刷品重量全称判定与临界复验：
+对任意已知整数克数 `g`，落入普遍服务当且仅当 `g ≤ 5000`，超出当且仅当 `5000 < g`；
+重量未知（`none`）保留 `.undetermined`；并复验正常重量 `4999` 克与临界值 `5000`、`5001` 克。 -/
 theorem universalService_printedMatter_cliff :
+    (∀ g : Nat,
+      (universalServiceWeightCovered.expected .printedMatter (some g) = .established ↔ g ≤ 5000) ∧
+      (universalServiceWeightCovered.expected .printedMatter (some g) = .negated ↔ 5000 < g)) ∧
+    universalServiceWeightCovered.expected .printedMatter none = .undetermined ∧
+    universalServiceWeightCovered.expected .printedMatter (some 4999) = .established ∧
     universalServiceWeightCovered.expected .printedMatter (some 5000) = .established ∧
-    universalServiceWeightCovered.expected .printedMatter (some 5001) = .negated ∧
-    universalServiceWeightCovered.expected .printedMatter none = .undetermined := by
-  decide
+    universalServiceWeightCovered.expected .printedMatter (some 5001) = .negated := by
+  refine ⟨fun g => ?_, rfl, rfl, rfl, rfl⟩
+  simp only [universalServiceWeightCovered, FactStatus.ofBool]
+  by_cases h : g ≤ 5000
+  · have hgt : ¬ (5000 < g) := by omega
+    simp [h, hgt]
+  · have hgt : 5000 < g := by omega
+    simp [h, hgt]
 
+/-- 第 15 条第 1 款包裹重量全称判定与临界复验：
+对任意已知整数克数 `g`，落入普遍服务当且仅当 `g ≤ 10000`，超出当且仅当 `10000 < g`；
+重量未知（`none`）保留 `.undetermined`；并复验正常重量 `9999` 克与临界值 `10000`、`10001` 克。 -/
 theorem universalService_parcel_cliff :
+    (∀ g : Nat,
+      (universalServiceWeightCovered.expected .parcel (some g) = .established ↔ g ≤ 10000) ∧
+      (universalServiceWeightCovered.expected .parcel (some g) = .negated ↔ 10000 < g)) ∧
+    universalServiceWeightCovered.expected .parcel none = .undetermined ∧
+    universalServiceWeightCovered.expected .parcel (some 9999) = .established ∧
     universalServiceWeightCovered.expected .parcel (some 10000) = .established ∧
-    universalServiceWeightCovered.expected .parcel (some 10001) = .negated ∧
-    universalServiceWeightCovered.expected .parcel none = .undetermined := by
-  decide
+    universalServiceWeightCovered.expected .parcel (some 10001) = .negated := by
+  refine ⟨fun g => ?_, rfl, rfl, rfl, rfl⟩
+  simp only [universalServiceWeightCovered, FactStatus.ofBool]
+  by_cases h : g ≤ 10000
+  · have hgt : ¬ (10000 < g) := by omega
+    simp [h, hgt]
+  · have hgt : 10000 < g := by omega
+    simp [h, hgt]
+
+/-- 第 15 条第 1 款信件与邮政汇兑无重量限制全称定理：
+对任意 `w : Option Nat`（无论缺值或任意已知克数），信件与邮政汇兑在重量维度均恒为 `.established`，
+不受印刷品 5000 克与包裹 10000 克阈值影响。 -/
+theorem universalService_letter_and_remittance_weight_unrestricted (w : Option Nat) :
+    universalServiceWeightCovered.expected .letter w = .established ∧
+    universalServiceWeightCovered.expected .postalRemittance w = .established :=
+  ⟨rfl, rfl⟩
 
 /-- 第 15 条第 2 款明列的五项特殊服务业务（含三项免费寄递）。 -/
 @[legal_model, legal_non_action] inductive SpecialServiceKind where
