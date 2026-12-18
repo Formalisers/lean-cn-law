@@ -99,6 +99,12 @@ private def exactAddresses (edition : String) :=
   (rel.participants true, rel.participants false, rel.property)) ==
   [(.inl ruleOfLawState.state, .inr ruleOfLawState.governing, ruleOfLawState.implementation),
    (.inl ruleOfLawState.state, .inr ruleOfLawState.target, ruleOfLawState.building)]
+#guard ruleOfLawState.governanceBasis.subject == ruleOfLawState.governing
+#guard ruleOfLawState.governanceBasis.property == ruleOfLawState.basis
+#guard legalUnity.maintenanceTargets.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl legalUnity.state, .inr (legalUnity.system, legalUnity.unity), .duty),
+   (.inl legalUnity.state, .inr (legalUnity.system, legalUnity.dignity), .duty)]
 #guard ((ruleOfLawState.termEntries.filter (·.declaresTerm)).map
   (·.source.provision.edition)).eraseDups == ["1999-03-15", "2004-03-14", "2018-03-11"]
 #guard (constitutionalSupremacy.termEntries.filter (·.declaresTerm)).any
@@ -117,6 +123,41 @@ private def exactAddresses (edition : String) :=
   (fun _ _ => .undetermined) == .undetermined
 #guard constitutionalSupremacy.conflictStatus .established
   (fun _ => .negated) (fun _ _ => .established) == .negated
+
+#guard [complianceDuty.stateOrgans, complianceDuty.armedForces, complianceDuty.parties,
+  complianceDuty.associations, complianceDuty.units].all fun category =>
+    (complianceDuty.complianceFor .established
+      (fun key => if key == category then .established else .negated)).any
+        (fun duties => duties.map (·.subject) == [complianceDuty.constitution, complianceDuty.laws] &&
+          duties.all (fun d => d.property == (complianceDuty.compliance, .duty)))
+#guard (complianceDuty.complianceFor .established
+  (fun key => if key == complianceDuty.associations then .undetermined else .negated)).isNone
+#guard (complianceDuty.complianceFor .established (fun _ => .negated)).any List.isEmpty
+
+#guard [accountability.constitution, accountability.laws].all fun source =>
+  accountability.accountabilityStatus .established (fun law relation =>
+    if law == source && relation == accountability.violation then .established else .negated)
+      == .established
+#guard accountability.accountabilityStatus .established
+  (fun law _ => if law == accountability.constitution then .undetermined else .negated) == .undetermined
+#guard accountability.accountabilityOutcome .established
+  (fun law _ => if law == accountability.laws then .established else .negated) ==
+    (.established, some (.duty, accountability.accountabilityAction))
+#guard accountability.accountabilityOutcome .established (fun _ _ => .undetermined) ==
+    (.undetermined, none)
+
+#guard [noPrivilege.organization, noPrivilege.person].all fun actor =>
+  noPrivilege.privilegeStatus .established
+    (fun category => if category == actor then .established else .negated)
+    (fun holding object exceeds sources =>
+      if holding == noPrivilege.possession && object == noPrivilege.privilege &&
+         exceeds == noPrivilege.exceeds && sources == [noPrivilege.constitution, noPrivilege.laws]
+      then .established else .undetermined) == .established
+#guard noPrivilege.privilegeStatus .established
+  (fun category => if category == noPrivilege.person then .established else .negated)
+  (fun _ _ _ _ => .undetermined) == .undetermined
+#guard noPrivilege.privilegeStatus .established
+  (fun _ => .negated) (fun _ _ _ _ => .established) == .negated
 
 -- This fixture checks the author entry and the index. The same export is
 -- selectable at the actual printed position, without an alias at the old address.
