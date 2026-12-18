@@ -38,3 +38,14 @@
 - **版别复用**：全部九个模块统一复用 `CnLaw.Semantics.Constitutional.Legislation.Editions.legislationFamily`，不重复声明版本家族或手写施行日常量；第 120 条如实记录 2023 年修正文本保留“自 2000 年 7 月 1 日起施行”原制定条文与 2023-03-15 修正决定生效日的并存边界。
 - **公历期限约定**：第 20 条（1 个月前）、第 45 条（满两年）、第 66 条（一年内）、第 81 条（四个月内）、第 93 条第 5 款（满两年）、第 112 条第 1 款（两个月内）均采用 `CnLaw.Kernel.TimePeriod` 公历月/年运算（无对应日取月末，不作节假日顺延）；第 31 条（七日前）、第 40 条（三十日）、第 109 条（三十日内）、第 119 条第 2 款（三十日内）严格按法定日数计算。
 - **既有模块隔离**：未改动原有 `CnLaw/Semantics/Constitutional/Legislation/` 下任何历史文件及 `data/semantic_coverage/legislation-competence-review.json`。
+
+### 四、全法 120 条 NormVerify 类型化对照对齐
+
+九个 `CnLaw.Semantics.Constitutional.LegislationLaw.*` 模块已统一接入 `CnLaw.Kernel.LegalModel.Builders` 失败关闭组合子，完成对《中华人民共和国立法法》（`cn_02_035`，对应快照 `NormSemanticsPilot.legislation2023` / `CnLawNational.N.Constitutional.S035`）全法 **120 条、271 条抽取记录**的逐条类型化 `@[norm_projection]` 对照，并由 `scripts/generation/build_norm_verify.py` 自动生成至 `CnLaw/Generated/Constitutional/NormVerify.lean` 通过内核回归核验：
+
+- **记录与原文覆盖**：共声明 **274** 项类型化投影（覆盖全部 **271/271** 条 `S035` 抽取记录，含第 2 条第 1 款、第 2 条第 2 款与第 10 条第 1 款的主体/行为互补配对，外加既有 `Promulgation.lean` 第 28 条投影），全法 120 条官方法条正文 100% 完成原文映射（`unmappedSourceSpans = []`），无未核验抽取记录（`uncheckedRecords = []`）。
+- **107/120 条达成完整对齐（`complete`）**：含第 72 条第 2 款、第 82 条第 1 款与第 93 条第 2 款使用 `joinPrintedLines := true` 忠实拼接印刷项换行，以及第 37 至 47 条严格对齐上游无末尾句号引文。
+- **13/120 条如实标记为部分对齐（`partial`，严禁伪造投影）**：
+  - **上游 `S035` 引文截断（7 条）**：第 11、48、56、58、98、107、112 条（被截断的条文分项或分句仅建立原文映射 `EnumerationMapping`，不构造脱离上游结构字段的虚假投影）。
+  - **跨主体列举统领句上限（1 条）**：第 108 条第 1 款统领句（其下七项分别归属七类不同国家机关，不适用单一主体 `introductionSuffix`）。
+  - **上游 `S035` 结构化字段遗漏分句（5 条）**：第 1 条（“发挥立法的引领和推动作用”“根据宪法”）、第 74 条第 1 款（国务院法制机构组织起草句）、第 75 条第 2 款（审查报告说明主要问题句）、第 81 条第 1、3 款（第 1 款上位法比对短语及第 3 款综合考量因素分句）与第 87 条第 2 款（“地方性法规草案由”），遗漏分句均独立映射到官方法条正文而不强行塞入投影。
