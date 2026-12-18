@@ -1,4 +1,5 @@
 import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Kernel.LegalModel.Builders
 import CnLaw.Kernel.Organization
 
 /-!
@@ -329,5 +330,145 @@ example :
       ⟨.established, .established, .established, .established⟩ ∧
     remedies.expected {x with refusedOrDelayed := .negated} =
       ⟨.negated, .negated, .negated, .negated⟩ := by decide
+
+/-! ## NormVerify 逐条原文—规则机器对照投影（第67、68、73条） -/
+
+/-- 第67条第1款：国家机关、事业单位、国有企业及时支付账款及禁止拖延与强制审计结算。 -/
+@[legal_model, legal_non_action] inductive Art67p1Clause where
+  | timelyPaymentAndNoForcedAudit
+  deriving DecidableEq, Repr
+
+@[legal_model] def art67p1Scope : LegalModel (List Art67p1Clause) :=
+  art67p1.literalModel
+    "国家机关、事业单位、国有企业应当及时支付账款，不得以列明事由拒付拖延或违法强制要求以审计结果结算。"
+    "对应第67条第1款。"
+    [.timelyPaymentAndNoForcedAudit]
+
+@[legal_model] def art67p1Mapping : LegalModel.EnumerationMapping art67p1Scope :=
+  art67p1Scope.mapSingle
+    "国家机关、事业单位、国有企业应当依法或者依合同约定及时向民营经济组织支付账款，不得以人员变更、履行内部付款流程或者在合同未作约定情况下以等待竣工验收批复、决算审计等为由，拒绝或者拖延支付民营经济组织账款；除法律、行政法规另有规定外，不得强制要求以审计结果作为结算依据。"
+
+@[norm_projection] def art67p1Projection :
+    LegalModel.EnumerationProjection art67p1Scope :=
+  art67p1Mapping.statement .duty "国家机关、事业单位、国有企业"
+    (decode := art67p1Mapping.decodeExact
+      "依法或者依合同约定及时向民营经济组织支付账款，不得以人员变更、履行内部付款流程或者在合同未作约定情况下以等待竣工验收批复、决算审计等为由，拒绝或者拖延支付民营经济组织账款；除法律、行政法规另有规定外，不得强制要求以审计结果作为结算依据"
+      "国家机关、事业单位、国有企业应当依法或者依合同约定及时向民营经济组织支付账款，不得以人员变更、履行内部付款流程或者在合同未作约定情况下以等待竣工验收批复、决算审计等为由，拒绝或者拖延支付民营经济组织账款；除法律、行政法规另有规定外，不得强制要求以审计结果作为结算依据。")
+    (exceptions := ["法律、行政法规另有规定"])
+
+/-- 第67条第2款：审计机关依法对支付民营经济组织账款情况进行审计监督。 -/
+@[legal_model, legal_non_action] inductive Art67p2Clause where
+  | auditPaymentCompliance
+  deriving DecidableEq, Repr
+
+@[legal_model] def art67p2Scope : LegalModel (List Art67p2Clause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_068", "2025-04-30"⟩ (.ordinary 67) "2"
+    "审计机关依法对国家机关、事业单位和国有企业支付民营经济组织账款情况进行审计监督。").literalModel
+    "审计机关依法对国家机关、事业单位和国有企业支付民营经济组织账款情况进行审计监督。"
+    "对应第67条第2款。"
+    [.auditPaymentCompliance]
+
+@[legal_model] def art67p2Mapping : LegalModel.EnumerationMapping art67p2Scope :=
+  art67p2Scope.mapSingle "审计机关依法对国家机关、事业单位和国有企业支付民营经济组织账款情况进行审计监督。"
+
+@[norm_projection] def art67p2Projection :
+    LegalModel.EnumerationProjection art67p2Scope :=
+  art67p2Mapping.statement .authority "审计机关"
+    (decode := art67p2Mapping.decodeExact
+      "依法对国家机关、事业单位和国有企业支付民营经济组织账款情况进行审计监督"
+      "审计机关依法对国家机关、事业单位和国有企业支付民营经济组织账款情况进行审计监督。")
+
+/-- 第68条第1款：大型企业采购合理约定付款期限、及时支付及禁止第三方付款条件。 -/
+@[legal_model, legal_non_action] inductive Art68p1Clause where
+  | timelySmePaymentAndNoBackToBack
+  deriving DecidableEq, Repr
+
+@[legal_model] def art68p1Scope : LegalModel (List Art68p1Clause) :=
+  art68p1.literalModel
+    "大型企业向中小民营经济组织采购应当合理约定付款期限及时支付且不得以收到第三方付款为条件。"
+    "对应第68条第1款。"
+    [.timelySmePaymentAndNoBackToBack]
+
+@[legal_model] def art68p1Mapping : LegalModel.EnumerationMapping art68p1Scope :=
+  art68p1Scope.mapSingle
+    "大型企业向中小民营经济组织采购货物、工程、服务等，应当合理约定付款期限并及时支付账款，不得以收到第三方付款作为向中小民营经济组织支付账款的条件。"
+
+@[norm_projection] def art68p1Projection :
+    LegalModel.EnumerationProjection art68p1Scope :=
+  art68p1Mapping.statement .duty "大型企业"
+    (decode := art68p1Mapping.decodeExact
+      "合理约定付款期限并及时支付账款，不得以收到第三方付款作为向中小民营经济组织支付账款的条件"
+      "大型企业向中小民营经济组织采购货物、工程、服务等，应当合理约定付款期限并及时支付账款，不得以收到第三方付款作为向中小民营经济组织支付账款的条件。")
+    (prerequisites := ["向中小民营经济组织采购货物、工程、服务等"])
+
+/-- 第68条第2款：人民法院依法及时立案审理执行拖欠中小民营经济组织账款案件与调解。 -/
+@[legal_model, legal_non_action] inductive Art68p2Clause where
+  | expediteSmeArrearsAdjudication
+  deriving DecidableEq, Repr
+
+@[legal_model] def art68p2Scope : LegalModel (List Art68p2Clause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_068", "2025-04-30"⟩ (.ordinary 68) "2"
+    "人民法院对拖欠中小民营经济组织账款案件依法及时立案、审理、执行，可以根据自愿和合法的原则进行调解，保障中小民营经济组织合法权益。").literalModel
+    "人民法院对拖欠中小民营经济组织账款案件依法及时立案、审理、执行并可自愿合法调解。"
+    "对应第68条第2款。"
+    [.expediteSmeArrearsAdjudication]
+
+@[legal_model] def art68p2Mapping : LegalModel.EnumerationMapping art68p2Scope :=
+  art68p2Scope.mapSingle
+    "人民法院对拖欠中小民营经济组织账款案件依法及时立案、审理、执行，可以根据自愿和合法的原则进行调解，保障中小民营经济组织合法权益。"
+
+@[norm_projection] def art68p2Projection :
+    LegalModel.EnumerationProjection art68p2Scope :=
+  art68p2Mapping.statement .duty "人民法院"
+    (decode := art68p2Mapping.decodeExact
+      "对拖欠中小民营经济组织账款案件依法及时立案、审理、执行，可以根据自愿和合法的原则进行调解，保障中小民营经济组织合法权益"
+      "人民法院对拖欠中小民营经济组织账款案件依法及时立案、审理、执行，可以根据自愿和合法的原则进行调解，保障中小民营经济组织合法权益。")
+    (prerequisites := ["拖欠中小民营经济组织账款案件"])
+
+/-- 第73条第1款：公主体拒付拖延账款及地方政府违约的纠正、赔偿与处分责任。 -/
+@[legal_model, legal_non_action] inductive Art73p1Clause where
+  | rectifyCompensateAndDisciplineArrears
+  deriving DecidableEq, Repr
+
+@[legal_model] def art73p1Scope : LegalModel (List Art73p1Clause) :=
+  art73p1.literalModel
+    "国家机关、事业单位、国有企业拒付拖延账款及地方政府不履行承诺合同的纠正、赔偿与处分。"
+    "对应第73条第1款。"
+    [.rectifyCompensateAndDisciplineArrears]
+
+@[legal_model] def art73p1Mapping : LegalModel.EnumerationMapping art73p1Scope :=
+  art73p1Scope.mapSingle
+    "国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款，地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的，由有权机关予以纠正，造成损失的，依法予以赔偿；造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分。"
+
+@[norm_projection] def art73p1Projection :
+    LegalModel.EnumerationProjection art73p1Scope :=
+  art73p1Mapping.statement .duty "国家机关、事业单位、国有企业"
+    (decode := art73p1Mapping.decodeExact
+      "纠正拒绝或拖延支付民营经济组织账款的行为，赔偿损失，处分责任人员"
+      "国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款，地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的，由有权机关予以纠正，造成损失的，依法予以赔偿；造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分。")
+    (prerequisites := ["违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款"])
+
+/-- 第73条第2款：大型企业违法违约拒付或拖延支付中小民营经济组织账款的法律责任。 -/
+@[legal_model, legal_non_action] inductive Art73p2Clause where
+  | largeEnterpriseArrearsLiability
+  deriving DecidableEq, Repr
+
+@[legal_model] def art73p2Scope : LegalModel (List Art73p2Clause) :=
+  art73p2.literalModel
+    "大型企业违法违约拒绝或拖延支付中小民营经济组织账款的依法承担法律责任。"
+    "对应第73条第2款。"
+    [.largeEnterpriseArrearsLiability]
+
+@[legal_model] def art73p2Mapping : LegalModel.EnumerationMapping art73p2Scope :=
+  art73p2Scope.mapSingle
+    "大型企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付中小民营经济组织账款的，依法承担法律责任。"
+
+@[norm_projection] def art73p2Projection :
+    LegalModel.EnumerationProjection art73p2Scope :=
+  art73p2Mapping.statement .duty "大型企业"
+    (decode := art73p2Mapping.decodeExact
+      "依法承担法律责任"
+      "大型企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付中小民营经济组织账款的，依法承担法律责任。")
+    (prerequisites := ["违反法律、行政法规规定或者合同约定，拒绝或者拖延支付中小民营经济组织账款"])
 
 end CnLaw.Semantics.PrivateEconomy
