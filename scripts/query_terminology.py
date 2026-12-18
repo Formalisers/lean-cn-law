@@ -430,8 +430,22 @@ def lookup_database(path: Path, revision: str, term: str, effective_on: str | No
                     **options) -> dict:
     from term_binding_index import binding_reader
 
+    scoped = any(options.get(key) is not None for key in ("country", "department", "law", "article"))
     with binding_reader(path, revision) as catalog:
-        return lookup(catalog.matching_snapshot(term), term, effective_on, **options)
+        result = lookup(catalog.matching_snapshot(term, include_occurrences=scoped),
+                        term, effective_on, **options)
+        if not scoped:
+            page, size = options.get("page", 1), options.get("page_size", 20)
+            day = date_key(effective_on) if effective_on is not None else None
+            for entry in result["matches"]:
+                if "occurrences" not in entry:
+                    continue
+                count, values = catalog.occurrence_page(entry["id"], (page - 1) * size - 1, size)
+                if day is not None:
+                    values = [{"recordedSourceStatus": source_status(row, day), **row} for row in values]
+                entry["occurrenceCount"] = count
+                entry["occurrences"] = values
+        return result
 
 
 def main() -> None:

@@ -16,7 +16,7 @@ from lean_module_path import valid_module_name
 from terminology_json_stream import CatalogueStream
 
 _SHA = re.compile(r"[0-9a-f]{40}")
-_SCHEMA_VERSION = "3"
+_SCHEMA_VERSION = "4"
 _MAX_RECORD_BYTES = 64 * 1024 * 1024
 
 
@@ -114,9 +114,31 @@ class BindingReader:
         """Fetch a single complete terminology record, including its interpretations."""
         row = self.connection.execute(
             "SELECT payload FROM catalogue_record WHERE term_id = ?", (name,)).fetchone()
-        return unpack_record(row[0]) if row is not None else None
+        return self.with_occurrences(unpack_record(row[0])) if row is not None else None
 
-    def matching_snapshot(self, query: str) -> dict:
+    def with_occurrences(self, entry: dict) -> dict:
+        if "occurrences" not in entry:
+            return entry
+        rows = self.connection.execute(
+            "SELECT payload FROM term_occurrence WHERE term_id = ? ORDER BY ordinal",
+            (entry["id"],))
+        return {**entry, "occurrences": [unpack_record(payload) for (payload,) in rows]}
+
+    def occurrence_page(self, name: str, after: int, limit: int) -> tuple[int, list[dict]]:
+        if after < -1 or not 1 <= limit <= 100:
+            raise ValueError("Invalid occurrence page")
+        last = self.connection.execute(
+            "SELECT ordinal FROM term_occurrence WHERE term_id = ? ORDER BY ordinal DESC LIMIT 1",
+            (name,)).fetchone()
+        total = last[0] + 1 if last else 0
+        if after >= total - 1:
+            return total, []
+        rows = self.connection.execute(
+            """SELECT payload FROM term_occurrence WHERE term_id = ? AND ordinal > ?
+               ORDER BY ordinal LIMIT ?""", (name, after, limit))
+        return total, [unpack_record(payload) for (payload,) in rows]
+
+    def matching_snapshot(self, query: str, *, include_occurrences: bool = True) -> dict:
         """Retrieve only records that match the same spellings as JSON lookup."""
         snapshot = {"commit": self.revision, "dirty": False, "modules": ["CnLaw"]}
         for collection in ("entries", "lexicalDefinitions"):
@@ -131,16 +153,22 @@ class BindingReader:
                    ) AS hits USING (ordinal)
                    WHERE record.collection = ? ORDER BY record.ordinal""",
                 (query, collection, query.casefold(), collection, collection))
-            snapshot[collection] = [unpack_record(payload) for (payload,) in rows]
+            records = [unpack_record(payload) for (payload,) in rows]
+            snapshot[collection] = (
+                [self.with_occurrences(record) for record in records]
+                if collection == "entries" and include_occurrences else records)
         return snapshot
 
     def page(self, collection: str, after: int = -1, limit: int = 100) -> list[tuple[int, object]]:
         if not 1 <= limit <= 1000:
             raise ValueError("Catalogue pages must contain 1–1000 records")
-        return [(ordinal, unpack_record(payload)) for ordinal, payload in self.connection.execute(
+        rows = self.connection.execute(
             """SELECT ordinal, payload FROM catalogue_record
                WHERE collection = ? AND ordinal > ? ORDER BY ordinal LIMIT ?""",
-            (collection, after, limit))]
+            (collection, after, limit))
+        records = [(ordinal, unpack_record(payload)) for ordinal, payload in rows]
+        return ([(ordinal, self.with_occurrences(record)) for ordinal, record in records]
+                if collection == "entries" else records)
 
 
 @contextmanager
@@ -201,6 +229,10 @@ def build(index: Path, output: Path, revision: str) -> None:
                 ) WITHOUT ROWID;
                 CREATE UNIQUE INDEX catalogue_term ON catalogue_record (term_id)
                     WHERE term_id IS NOT NULL;
+                CREATE TABLE term_occurrence (
+                    term_id TEXT NOT NULL, ordinal INTEGER NOT NULL, payload BLOB NOT NULL,
+                    PRIMARY KEY (term_id, ordinal)
+                ) WITHOUT ROWID;
                 CREATE TABLE catalogue_lookup (
                     lookup_mode INTEGER NOT NULL, lookup_key TEXT NOT NULL,
                     collection TEXT NOT NULL, ordinal INTEGER NOT NULL,
@@ -233,6 +265,14 @@ def build(index: Path, output: Path, revision: str) -> None:
                             if not isinstance(value, dict) or not isinstance(value.get("id"), str):
                                 raise ValueError("Terminology entries must declare a string ID")
                             term_id, owner = owner_entry(value)
+                            if "occurrences" in value:
+                                occurrences = value["occurrences"]
+                                if not isinstance(occurrences, list):
+                                    raise ValueError(f"Invalid occurrences for {term_id}")
+                                db.executemany("INSERT INTO term_occurrence VALUES (?, ?, ?)", (
+                                    (term_id, i, pack_record(item)) for i, item in enumerate(occurrences)
+                                ))
+                                value = {**value, "occurrences": []}
                             if owner is not None:
                                 db.execute("INSERT INTO binding VALUES (?, ?)", (term_id, owner))
                                 parts = term_id.split(".")

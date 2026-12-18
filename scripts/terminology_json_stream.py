@@ -24,8 +24,8 @@ class CatalogueStream:
         self.eof = False
         self.decoder = json.JSONDecoder()
 
-    def refill(self):
-        incoming = self.stream.read(self.chunk_size)
+    def refill(self, size: int | None = None):
+        incoming = self.stream.read(self.chunk_size if size is None else size)
         self.buffer = self.buffer[self.offset:] + incoming
         self.offset = 0
         self.eof = not incoming
@@ -48,6 +48,7 @@ class CatalogueStream:
 
     def value(self):
         self.peek()
+        read_size = self.chunk_size
         while True:
             if len(self.buffer) - self.offset > 64 * 1024 * 1024:
                 raise ValueError("A single terminology record exceeds the 64 MiB import limit")
@@ -56,11 +57,13 @@ class CatalogueStream:
             except json.JSONDecodeError:
                 if self.eof:
                     raise
-                self.refill()
+                self.refill(read_size)
+                read_size = min(64 * 1024 * 1024, read_size * 2)
                 continue
             if end == len(self.buffer) or self.buffer[end] not in " \t\r\n,:]}":
                 if not self.eof:
-                    self.refill()
+                    self.refill(read_size)
+                    read_size = min(64 * 1024 * 1024, read_size * 2)
                     continue
                 if end != len(self.buffer):
                     raise ValueError("Invalid JSON token in the terminology catalogue")

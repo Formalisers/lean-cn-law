@@ -114,3 +114,30 @@ class TermBindingIndexTests(unittest.TestCase):
         with binding_reader(self.index, self.revision) as reader:
             self.assertEqual(reader.entry(terms[0]["id"])["models"], terms[0]["models"])
             self.assertEqual(reader.resolve(terms[0]["id"]), "CnLaw.«1-Title».«001-First»")
+
+    def test_common_term_reads_only_requested_occurrence_page(self):
+        from unittest.mock import patch
+        import term_binding_index as module
+        from query_terminology import lookup, lookup_database
+        for item in self.payload["entries"]:
+            item.update({"term": item["id"], "models": []})
+        subject = self.payload["entries"][0]
+        subject["term"] = "国家"
+        subject["source"] = "cn_01_001:2018-03-11:1:1"
+        subject["occurrences"] = [
+            {"source": f"cn_01_001:2018-03-11:{i}:1",
+             "recordedWindows": [{"window": {"from": 20180311, "until": None}}]}
+            for i in range(25_000)
+        ]
+        self.source.write_text(json.dumps(self.payload, ensure_ascii=False), encoding="utf-8")
+        build(self.source, self.index, self.revision)
+        self.source.unlink()
+        with patch.object(module, "unpack_record", wraps=module.unpack_record) as decoded:
+            answer = lookup_database(self.index, self.revision, "国家", "2019-01-01",
+                                     page=1025, page_size=20)
+            self.assertEqual(decoded.call_count, 21)
+        self.assertEqual(answer, lookup(self.payload, "国家", "2019-01-01",
+                                        page=1025, page_size=20))
+        with binding_reader(self.index, self.revision) as reader:
+            self.assertEqual(reader.occurrence_page(subject["id"], 10 ** 30, 20), (25_000, []))
+            self.assertEqual(reader.entry(subject["id"]), subject)

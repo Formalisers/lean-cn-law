@@ -38,7 +38,10 @@ A verified CI job publishes the SQLite catalogue. Convert an existing verified
 JSON exchange file with `python3 scripts/term_binding_index.py --index INDEX.json --output terminology-catalogue.sqlite --commit SHA`.
 Lean hands off one JSON record at a time and the database importer streams
 them rather than decoding a full catalogue at once. Explanation records are
-compressed separately from lookup rows. Bulk comparisons still accept JSON for compatibility. Ambiguous
+compressed separately from lookup rows. Ordinary source-occurrence pagination
+reads only the requested records, even for a widely reused term. Scope-filtered
+comparisons retain their existing semantics and can still examine all matching
+occurrences. Bulk comparisons still accept JSON for compatibility. Ambiguous
 or stale references fail; the catalogue does not choose among legal readings.
 
 A repeatable synthetic scale probe is
