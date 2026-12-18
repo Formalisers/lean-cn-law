@@ -229,7 +229,8 @@ formalized_article article4
             model_phrase targetedStatus :
               (FactStatus → (ObjectId → FactStatus) → FactStatus) :=
               (fun force get =>
-                if ethnicConductBans.targetScope == .universal then
+                if ethnicConductBans.targetScope == .universal &&
+                   ethnicConductBans.targetedModality == .prohibition then
                   targetedRule.activeStatus
                     (force, get ethnicConductBans.protectedCommunity,
                       get ethnicConductBans.discrimination, get ethnicConductBans.oppression)
@@ -254,13 +255,12 @@ formalized_article article4
                     { explanation := "破坏的宾语在此是民族团结，不因同字复用第一条的行为解释。",
                       value := .term undermining }
               -- AI 层级原文：名词短语｜民族团结
-              | NOUN
+              | NOUN export_term ethnicUnityTerm
                 | NOUN "民族"
-                | NOUN "团结" =>
-                    model_word root_field unityTarget : ObjectId := protectionAndRelations.unity =>
-                      { explanation := "复用前一句的团结概念并把它放在行为的对象位置。",
-                        value := .term unityTarget }
-                , { description := "这里是破坏的对象「民族团结」，不是泛指团结。" }
+                | NOUN "团结"
+                , { description := "把前句民族关系中的团结性质放在破坏的对象位置，不把任意团结都算进来。"
+                    formalization := fun node =>
+                      model_phrase root_field unityTarget : ObjectId := protectionAndRelations.unity => node }
             | CCONJ "和" []
             -- AI 层级原文：动词短语｜制造民族分裂
             | VERB .conj
@@ -269,13 +269,13 @@ formalized_article article4
                     { explanation := "另一分支的动作，不要求先发生前一分支。",
                       value := .term causing }
               -- AI 层级原文：名词短语｜民族分裂
-              | NOUN
+              | NOUN export_term ethnicDivisionTerm
                 | NOUN "民族"
-                | NOUN "分裂" =>
-                    model_word root_field divisionTarget : ObjectId := ⟨"cn.constitution.art4.ethnicDivision"⟩ =>
-                      { explanation := "限定「制造」的对象；不从「团结未证实」推出分裂。",
-                        value := .term divisionTarget }
-                , { description := "这里是制造的对象「民族分裂」，不是空间分割。" }
+                | NOUN "分裂"
+                , { description := "这里是制造的对象「民族分裂」，不是空间分割，也不能由团结缺证推出。"
+                    formalization := fun node =>
+                      model_phrase root_field divisionTarget : ObjectId :=
+                        ⟨"cn.constitution.art4.ethnicDivision"⟩ => node }
           | PART "的" []
         | NOUN "行为"
       , { description := "同一待核行为构成破坏民族团结或制造民族分裂即落入此项；不认定制裁。",
@@ -287,9 +287,13 @@ formalized_article article4
                 blocked := fun _ => .negated
                 effect := .prohibition } =>
             model_phrase divisionStatus :
-              (FactStatus → (ObjectId → FactStatus) → FactStatus) :=
-              (fun force get => divisionRule.activeStatus
-                (force, get ethnicConductBans.undermining, get ethnicConductBans.causing)) => node }
+              (FactStatus → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun force get =>
+                if ethnicConductBans.divisionModality == .prohibition then
+                  divisionRule.activeStatus
+                    (force, get ethnicConductBans.undermining ethnicConductBans.unityTarget,
+                      get ethnicConductBans.causing ethnicConductBans.divisionTarget)
+                else .undetermined) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。
@@ -546,7 +550,10 @@ formalized_article article4
             model_word languageEach : CnLaw.LegalModel.ScopeQuantifier := .universal =>
               { explanation := "逐一覆盖本句的各民族；本标记限定使用和发展本民族语言文字的自由。"
                 value := .term languageEach }
-        | VERB "有"
+        | VERB "有" =>
+            model_word languageModality : NKind := .right =>
+              { explanation := "宣示使用和发展语言文字的自由，不是强制行使。"
+                value := .term languageModality }
         -- AI 层级原文：名词短语｜使用和发展自己的语言文字的自由
         | NOUN
           -- AI 层级原文：动词短语·修饰｜使用和发展自己的语言文字的
@@ -591,7 +598,10 @@ formalized_article article4
             model_word customsEach : CnLaw.LegalModel.ScopeQuantifier := .universal =>
               { explanation := "逐一覆盖本句的各民族；本标记限定保持或者改革本民族风俗习惯的自由。"
                 value := .term customsEach }
-        | VERB "有"
+        | VERB "有" =>
+            model_word customsModality : NKind := .right =>
+              { explanation := "宣示保持或者改革风俗习惯的自由，不是强制行使。"
+                value := .term customsModality }
         -- AI 层级原文：名词短语｜保持或者改革自己的风俗习惯的自由
         | NOUN
           -- AI 层级原文：动词短语·修饰｜保持或者改革自己的风俗习惯的
@@ -647,11 +657,13 @@ formalized_article article4
                         (ObjectId × List ObjectId))
                   some (
                     (if culturalFreedoms.languageEach == .universal &&
+                         culturalFreedoms.languageModality == .right &&
                          culturalFreedoms.languageOwner == culturalFreedoms.holders then
                       [grant culturalFreedoms.languageScript culturalFreedoms.languageFreedom
                         [culturalFreedoms.useLanguage, culturalFreedoms.developLanguage]]
                      else []) ++
                     (if culturalFreedoms.customsEach == .universal &&
+                         culturalFreedoms.customsModality == .right &&
                          culturalFreedoms.customsOwner == culturalFreedoms.holders then
                       [grant culturalFreedoms.customaryPractice culturalFreedoms.customsFreedom
                         [culturalFreedoms.retainCustoms, culturalFreedoms.reformCustoms]]

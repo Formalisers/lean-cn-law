@@ -141,9 +141,13 @@ private def constituentState := autonomousAreasInState.model.expected
 #guard ethnicConductBans.targetedStatus .established (fun key =>
   if key == ethnicConductBans.protectedCommunity || key == ethnicConductBans.causing
   then .established else .negated) == .negated
-#guard ethnicConductBans.divisionStatus .established (fun key =>
-  if key == ethnicConductBans.causing then .established else .negated) == .established
-#guard ethnicConductBans.divisionStatus .established (fun key =>
+#guard ethnicConductBans.divisionStatus .established (fun key object =>
+  if key == ethnicConductBans.causing && object == ethnicConductBans.divisionTarget
+  then .established else .negated) == .established
+#guard ethnicConductBans.divisionStatus .established (fun key object =>
+  if key == ethnicConductBans.causing && object == ethnicConductBans.unityTarget
+  then .established else .negated) == .negated
+#guard ethnicConductBans.divisionStatus .established (fun key _ =>
   if key == ethnicConductBans.discrimination then .established else .negated) == .negated
 
 private def freedoms := culturalFreedoms.model.expected
@@ -157,6 +161,9 @@ private def terms (entries : List CnLaw.Syntax.Terminology.Entry) :=
 
 #guard (terms ethnicEquality.termEntries).contains "民族"
 #guard (terms (protectionAndRelations.termOccurrencesAt .enacted1982)).contains "少数民族"
+#guard (terms ethnicConductBans.termEntries).contains "民族团结"
+#guard (terms ethnicConductBans.termEntries).contains "民族分裂"
+#guard !(terms ethnicConductBans.termEntries).contains "分裂"
 #guard ["区域自治", "自治机关", "自治权"].all (terms regionalAutonomy.termEntries).contains
 #guard !(terms regionalAutonomy.termEntries).contains "自治"
 #guard (terms autonomousAreasInState.termEntries).contains "民族自治地方"
