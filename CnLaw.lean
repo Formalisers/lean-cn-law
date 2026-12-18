@@ -787,6 +787,7 @@ import CnLaw.Semantics.CivilCommercial.Trust.Termination
 import CnLaw.Semantics.CivilCommercial.Trust.TrustEnforcement
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
+import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans

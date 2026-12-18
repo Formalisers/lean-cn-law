@@ -13,6 +13,8 @@ private def retainedBranch (s : TSyntax `term) : Option (Option Syntax) :=
 
 private partial def quotation (s : Syntax) : String :=
   if leaves.contains s.getKind then s[2].isStrLit?.getD ""
+  else if let `(ClauseTree.writtenToken $_:term $word:str) := (⟨s⟩ : TSyntax `term) then
+    word.getString
   else if let `([$branches:term,*]) := (⟨s⟩ : TSyntax `term) then
     match branches.getElems.toList.mapM retainedBranch with
     -- Labels show the first authored alternative. Each realized edition is

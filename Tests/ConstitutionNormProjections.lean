@@ -2,6 +2,7 @@ import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
+import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -74,5 +75,21 @@ private def article5Records := article5National.flatMap fun row =>
     (.established, .negated, .established) with
   | .ok .duty => true
   | _ => false
+
+open CnLaw.Semantics.Constitution.EconomicSystem in
+private def article6Texts :=
+  (article6.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article6National := source.items.filter fun row =>
+  row.loc.sec.articleId == .ordinary 6 && row.read && row.loc.valid
+
+private def article6Records := article6National.flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article6National.map (·.loc.path) == ["1", "2"]
+#guard article6Records.map (fun (p, rule) => (p, rule.quote)) == article6Texts
+#guard article6Records.map (·.2.kind) == [.definition, .purpose, .purpose]
+#guard article6Records.map (·.2.cond) == [[], [], ["在社会主义初级阶段"]]
 
 end CnLawNormVerify.ConstitutionProjectionTests

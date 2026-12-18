@@ -665,12 +665,13 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean Tests/NormSyntaxStructure.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle2.lean"))
     run_cmd([sys.executable, "corpus/constitution-history/render_retained_paragraphs.py",
-             "3:3", "4:1", "--article", "5", "--check"])
+             "3:3", "4:1", "6:1", "6:2", "--article", "5", "--check"])
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
     run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle3.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle4.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionSourceRelocation.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle6.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
                      "CnLawNational.S.Constitution.S001"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionNormProjections.lean"))
