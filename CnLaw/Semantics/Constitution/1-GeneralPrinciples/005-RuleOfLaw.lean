@@ -215,7 +215,7 @@ formalized_article article5
       | NOUN
         | DET "一切"
         -- AI 层级原文：名词短语｜国家机关
-        | NOUN
+        | NOUN export_term stateAuthorityTerm
           | NOUN "国家"
           | NOUN "机关"
           , { description := "「国家机关」是列举中的一类主体，不等同于某一具名机关。"

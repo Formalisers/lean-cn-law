@@ -204,7 +204,7 @@ formalized_article article19
                   { explanation := "与工人并列，不限于工农联盟成员。", value := .term farmers }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜国家工作人员
-            | NOUN .conj
+            | NOUN .conj export_term stateWorkerTerm
               | NOUN "国家"
               | NOUN "工作"
               | NOUN "人员" =>
