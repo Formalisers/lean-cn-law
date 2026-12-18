@@ -25,6 +25,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 2. **每个完整原句同时核对句法、词法和术语复用。** 下面四项可以并行、交错和反复核对；新增和迁移都要在定稿前检查齐全。现有树也是待核的假设，不直接沿用。
    - **列全有原文依据、结构实质不同的句法候选。** 逐一试挂主从句、修饰语、条件、否定和量词，核对真正的并列及共享成分。记下原文片段、各自挂接和依据；不以相邻或标点为并列的充分证据，不穷举无依据的组合。
    - **比较并暂定最有依据的结构。** 用语序、虚词、标点和同版上下文说明它为何优于其他读法、其他读法为何保留或排除。证据不足以分高下就标待核，不硬选默认。区分句法候选、同一句法下的法律解释和历史版次差异。
+     - **拿不准时查原始句法指南。** 分不清状语与从句、修饰挂接或并列边界时，先查[《宾州汉语树库标注指南》](https://catalog.ldc.upenn.edu/docs/LDC2009T24/treebank/chinese-treebank-parses.pdf)的动词短语附加语（§ IV.3）、并列（§ VII）、从句（§ VIII）或标点（§ IX）；若需核对并列成分共享哪些修饰语，再查 [Universal Dependencies 的共享依存](https://universaldependencies.org/u/overview/enhanced-syntax.html#conjoined-verbs-and-verb-phrases)。用最相近的例子回查法条原文，把参考章节和取舍记在分析笔记，不抄进作者树。两个状语修饰同一谓语组，不因此另造共同成分。指南只辅助句法判断，不替法条决定默认读法、法律含义或效力。仍有歧义就保留候选。
    - **整节点能复用就不往下拆。** 从当前候选里的完整词或短语开始，运行下文的术语查询，核对来源、含义和适用范围。能复用就直接在当前层级引用，不重拆词、不重复建模；仍要核对它与上层的挂接。只有不能复用的词组才继续查中心和内部作用，按修饰、量化、否定或并列等需要拆分；对子节点递归先查再拆。查不到或索引不可用不等于没有登记。
    - **交叉复核。** 术语查询或词法分析若改变了中心、挂接、作用域或候选依据，就重比相关读法；句法发现新的词组范围，也重新查术语。逐字（含标点）重拼原文，确认词法与句法一致再定稿。仍有依据的备选及简短理由只挂在最小分歧节点，复用原节点，不抄草图或为每个组合复制整棵树。
 3. **版次落在实际改动处。** 先核对各版原文与法源；增删或替换只挂在最小完整的受影响节点，未动的部分继续沿用。引文版次、条文有效期、解释适用范围分别核对；同文不等于同解释，也不凭空标修法。
@@ -115,26 +116,9 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
   - **改 Lean 后复核影响分析**：修改前后分别运行 `python scripts/review_impact.py snapshot --lean -o before.json` / `after.json` → `python scripts/review_impact.py diff before.json after.json` → `review_queue.py` → `review_diff.py`（[`docs/review/README.md`](../../../docs/review/README.md)）；
   - **语义 Agent 边界评测与离线复验**：[`docs/semantic-agent-runtime.md`](../../../docs/semantic-agent-runtime.md)（`scripts/evaluate_semantic_agents.py`）。
 
-## 三、零冲突专题 PR 目录与热点隔离
+## 三、专题 PR 路径与生成文件
 
-严格遵守专题 PR 隔离边界，避免多人并行合并冲突：
-
-- **语义模块路径**：`CnLaw/Semantics/<Dept>/<Topic>/<Module>.lean`
-  - 可用 `<Dept>` 目录：`Constitution`（宪法本典）、`Constitutional`、`CivilCommercial`、`Administrative`、`Economic`、`Social`、`Ecology`、`Criminal`、`Procedural`、`Shared`（或全网扫描证明置于 `CnLaw/Findings/...`）。
-- **双语分片映射**（必须对称成对提供）：
-  - 中文：`docs/mapping/<dept>/<topic>.md`
-  - 英文：`docs/en/mapping/<dept>/<topic>.md`
-  - `<dept>` 对应目录：`constitutional`、`civil-commercial`、`administrative`、`economic`、`social`、`ecology`、`criminal`、`procedural`、`cross-department`。
-- **全国法律专题登记**：按[贡献指南](../../../CONTRIBUTING.md)与 [`docs/decisions.md`](../../../docs/decisions.md) 确立的实质建模准入红线（拒绝仅照搬单句固定罚款的浅层占位模型），将明确法源、条款与实质公开定理登记在 `data/semantic_coverage/<topic>.json`，执行 `python scripts/semantic_coverage.py` 并区分本次新建与补录。
-- **独立专题笔记（按需）**：`docs/topics/<dept>/<topic>.md` 与 `docs/en/topics/<dept>/<topic>.md`。
-- **判例校准与回放位置**：历史 `scripts/judgments/*.lean` 仅作存量回归保留（只允许删除式迁出，CI 增量门禁拒绝新增或改写 `scripts/**/*.lean`，见 [`scripts/README.md`](../../../scripts/README.md)）；新的指导性案例校准或回放证明应直接放在所属 `CnLaw/Semantics/`、`CnLaw/Examples/` 或 `CnLawNormVerify/` 模块中。
-- **严禁在专题 PR 中手改以下全局自动生成热点与归档**（与 `.github/workflows/sync-status.yml` 和 `contributors.yml` 保持一致）：
-  - `CnLaw.lean`、`CnLaw/AxiomAudit.lean`
-  - `results/unified_defects_ledger.json`、`site/assets/defects_ledger.json`、`site/assets/contributors.json`
-  - `docs/{,en/}legal-mapping.md`、`docs/{,en/}STATUS.md`
-  - `README.md`、`README_EN.md` 自动同步区
-  - `site/{,en/}index.html`、`site/{,en/}docs/dashboard.html`、`site/{,en/}defects/index.html`、`site/{,en/}research/phase-3.html`
-  - 已冻结的一、二期研究与公众报告归档 HTML，以及无关的 `site/public/` 图文报告。
+只改本专题文件。模块路径、双语映射、判例回放及不得手改的生成文件见[专题 PR 路径与生成文件](semantics-architecture-ref.md#g-专题-pr-路径与生成文件)。
 
 ## 四、本地全量核验与提交前自检
 

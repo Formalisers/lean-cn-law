@@ -145,3 +145,24 @@ python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-d
 ```
 
 `python scripts/build_norm_verify.py --report` 仅用于扫描尚未纳入已审核专题的普通 Semantics 声明作建议性诊断，不生成文件，也不替代独立核验或语义覆盖统计。对关键分支，先从法源和人类给出的场景独立写出期望值，再核对模型输出及下游结果；若自动变异测试出现未被捕获的变异（`SURVIVED`）或超出自动算子范围的前提/例外缺失，补上独立约束或对照例并保留原规则（在隔离副本验证负控后恢复，严禁提交临时变异）。交付时清晰区分“法源/解释结构关联”“经过独立真实语义对照”“历史正文见证”“合成控制”“缺法源/版本/结构字段”“待法学审核”，报告跑过的构建和测试、未审核范围与对应声明，不用绿色普通 CI 代替独立目标证据。
+
+## G. 专题 PR 路径与生成文件
+
+严格遵守专题 PR 隔离边界，避免多人并行合并冲突：
+
+- **语义模块路径**：`CnLaw/Semantics/<Dept>/<Topic>/<Module>.lean`
+  - 可用 `<Dept>` 目录：`Constitution`（宪法本典）、`Constitutional`、`CivilCommercial`、`Administrative`、`Economic`、`Social`、`Ecology`、`Criminal`、`Procedural`、`Shared`（或全网扫描证明置于 `CnLaw/Findings/...`）。
+- **双语分片映射**（必须对称成对提供）：
+  - 中文：`docs/mapping/<dept>/<topic>.md`
+  - 英文：`docs/en/mapping/<dept>/<topic>.md`
+  - `<dept>` 对应目录：`constitutional`、`civil-commercial`、`administrative`、`economic`、`social`、`ecology`、`criminal`、`procedural`、`cross-department`。
+- **全国法律专题登记**：按[贡献指南](../../../CONTRIBUTING.md)与 [`docs/decisions.md`](../../../docs/decisions.md) 确立的实质建模准入红线（拒绝仅照搬单句固定罚款的浅层占位模型），将明确法源、条款与实质公开定理登记在 `data/semantic_coverage/<topic>.json`，执行 `python scripts/semantic_coverage.py` 并区分本次新建与补录。
+- **独立专题笔记（按需）**：`docs/topics/<dept>/<topic>.md` 与 `docs/en/topics/<dept>/<topic>.md`。
+- **判例校准与回放位置**：历史 `scripts/judgments/*.lean` 仅作存量回归保留（只允许删除式迁出，CI 增量门禁拒绝新增或改写 `scripts/**/*.lean`，见 [`scripts/README.md`](../../../scripts/README.md)）；新的指导性案例校准或回放证明应直接放在所属 `CnLaw/Semantics/`、`CnLaw/Examples/` 或 `CnLawNormVerify/` 模块中。
+- **严禁在专题 PR 中手改以下全局自动生成热点与归档**（与 `.github/workflows/sync-status.yml` 和 `contributors.yml` 保持一致）：
+  - `CnLaw.lean`、`CnLaw/AxiomAudit.lean`
+  - `results/unified_defects_ledger.json`、`site/assets/defects_ledger.json`、`site/assets/contributors.json`
+  - `docs/{,en/}legal-mapping.md`、`docs/{,en/}STATUS.md`
+  - `README.md`、`README_EN.md` 自动同步区
+  - `site/{,en/}index.html`、`site/{,en/}docs/dashboard.html`、`site/{,en/}defects/index.html`、`site/{,en/}research/phase-3.html`
+  - 已冻结的一、二期研究与公众报告归档 HTML，以及无关的 `site/public/` 图文报告。
