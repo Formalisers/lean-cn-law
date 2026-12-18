@@ -193,6 +193,8 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("lean_command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    if args.index.suffix != ".sqlite":
+        parser.error("live preview requires the compact .sqlite index; create it with term_binding_index.py")
     command = args.lean_command
     if command and command[0] == "--":
         command = command[1:]

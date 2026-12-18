@@ -7,8 +7,8 @@ buffer. It is not yet a replacement for the repository's normal build or CI.
 
 To try it in an isolated VS Code workspace on macOS or Linux:
 
-1. Use a full locked terminology index (`modules: ["CnLaw"]`, clean, exact commit)
-   with provider modules already built. Start a separate VS Code instance with
+1. Use a compact `terminology-bindings.sqlite` (projected from the clean,
+   full catalogue at the exact commit) with provider modules already built. Start a separate VS Code instance with
    `CNLAW_TERM_PREVIEW_INDEX` set to the absolute path of that index and
    `CNLAW_TERM_PREVIEW_REVISION` set to its expected 40-character revision.
    A separate user-data directory gives the new process that environment.
@@ -28,7 +28,9 @@ It is not enabled by the repository.
 
 ### Large catalogues
 
-Use the compact `terminology-bindings.sqlite` from verified CI where available.
+The live server accepts only the compact `terminology-bindings.sqlite`,
+so it cannot accidentally parse the full JSON after every edit. Use the compact
+artifact from verified CI where available.
 You can also project a full, verified catalogue once with
 `python3 scripts/term_binding_index.py --index INDEX.json --output bindings.sqlite --commit SHA`.
 The database stores only exact declaration names, their reusable modules, and

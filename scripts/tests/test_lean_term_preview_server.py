@@ -1,5 +1,6 @@
 import io
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 
@@ -158,3 +159,13 @@ class ServerTests(unittest.TestCase):
             "resultId": "overlay", "data": [0, 0, 6, 1, 0, 1, 2, 3, 2, 0, 0, 4, 1, 3, 0],
         }})
         self.assertEqual(self.editor[-1]["result"], {"data": [0, 2, 3, 2, 0, 0, 4, 1, 3, 0]})
+
+
+    def test_editor_never_opens_full_json_on_the_hot_path(self):
+        proc = subprocess.run([sys.executable,
+            str(Path(__file__).resolve().parents[1] / "lean_term_preview_server.py"),
+            "--index", "large-full-catalogue.json", "--revision", "a" * 40,
+            "--", sys.executable, "-c", "raise SystemExit(77)"],
+            text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("requires the compact .sqlite index", proc.stderr)
