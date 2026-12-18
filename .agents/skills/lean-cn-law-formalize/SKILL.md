@@ -21,7 +21,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 
 先看[句法、拆词和复句的完整例子](syntax-worked-examples.md)。以下是写作检查项，可以交叉进行，不是固定顺序。复句例子可用 Lean 直接运行，分析时不要把结构候选与法律解释混在一起。
 
-1. **先精读，再独立写。** 先读已编译的宪法第一条示例：[句子、短语和词的层级](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean#L95-L115)、[树上的竞争解释及其证明](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean#L646-L675)、[2018 年新增句](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean#L536-L550)。用自己的话说明主干、修饰、证据和沿用范围，再独立分析新条文。不照搬第一条的树，也不模仿同文件尚未迁移的存量模型。
+1. **先精读，再独立写。** 先读已编译的宪法第一条示例：[句子、短语和词的层级](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean#L49-L83)、[树上的竞争解释及其证明](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean#L329-L367)、[2018 年新增句](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean#L457-L475)。用自己的话说明主干、修饰、证据和沿用范围，再独立分析新条文。不照搬第一条的树，也不模仿同文件尚未迁移的存量模型。
 2. **每个完整原句同时核对句法、词法和术语复用。** 下面四项可以并行、交错和反复核对；新增和迁移都要在定稿前检查齐全。现有树也是待核的假设，不直接沿用。
    - **列全有原文依据、结构实质不同的句法候选。** 逐一试挂主从句、修饰语、条件、否定和量词，核对真正的并列及共享成分。记下原文片段、各自挂接和依据；不以相邻或标点为并列的充分证据，不穷举无依据的组合。
    - **比较并暂定最有依据的结构。** 用语序、虚词、标点和同版上下文说明它为何优于其他读法、其他读法为何保留或排除。证据不足以分高下就标待核，不硬选默认。区分句法候选、同一句法下的法律解释和历史版次差异。
