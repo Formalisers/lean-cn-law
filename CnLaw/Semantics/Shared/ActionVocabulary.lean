@@ -152,17 +152,31 @@ def leadingWords (forms : List (String × List String)) (text : String) :
   let [(_, words, rest)] := found.filter (fun item => item.1 == longest) | none
   return (words, rest)
 
--- Keep the exact existing constructors (including match and repr behavior).
--- Attach the notice to every constructor and to each generated English alias.
-open Lean Elab Command in
-run_cmd do
-  let some (.inductInfo action) := (← getEnv).find? ``Action |
-    throwError "missing compatibility action type"
-  let names := action.ctors ++ actionNames.map (·.english)
-  for name in names do
-    let id := mkIdent name
-    elabCommand (← `(attribute [deprecated
-      "Legacy shared action. Define the action at its provision node, or explicitly cite its defining provision."
-      (since := "2026-12-18")] $id))
+-- Static compatibility metadata; the inventory parser does not execute commands.
+-- The vocabulary regression checks that this notice covers every existing constructor and alias.
+attribute [deprecated
+  "Legacy shared action. Define the action at its provision node, or explicitly cite its defining provision."
+  (since := "2026-12-18")]
+  Action.examine Action.approve Action.change Action.revoke Action.decide
+  Action.prescribe Action.invest Action.leaseOut Action.contractOut Action.distribute
+  Action.elect Action.appoint Action.remove Action.tiMing Action.tiYi
+  Action.submit Action.file Action.enact Action.amend Action.supplement
+  Action.publish Action.sign Action.issue Action.interpret Action.supervise
+  Action.implement Action.lingDao Action.zhiDao Action.manage Action.assign
+  Action.divide Action.prepare Action.execute Action.protect Action.guarantee
+  Action.represent Action.conduct Action.receive Action.dispatch Action.recall
+  Action.announce Action.mobilize Action.pardon Action.succeed Action.actTemporarily
+  Action.preside Action.convene Action.assist Action.beResponsible Action.report
+  Action.research Action.deliberate Action.draft Action.encroach Action.misappropriate
+  Action.withhold Action.comply Action.preserveSecret Action.contact Action.hear
+  Action.convey Action.serve Action.speak Action.vote Action.establish
+  Action.organize Action.train Action.assess Action.reward Action.discipline
+  Action.abrogate Action.award Action.forge Action.fraudulentlyClaim Action.sell
+  Action.conclude Action.takeMeasure Action.pass Action.request Action.mediate
+  Action.exerciseAuthority Action.exerciseDelegatedAuthority Action.takeOffice Action.cooperate Action.constrain
+  Action.divideResponsibility Action.exerciseLegislativePower Action.buXuan Action.receiveDefense Action.translate
+  Action.useLanguageInProceedings Action.postpone Action.extend Action.poHuai Action.suspendPayment
+  Action.withholdPayment Action.appropriate Action.divert Action.undermine Action.exerciseLeadership
+  Action.provideGuidance Action.nominate Action.propose Action.electReplacement
 
 end CnLaw.Semantics.Shared.ActionVocabulary
