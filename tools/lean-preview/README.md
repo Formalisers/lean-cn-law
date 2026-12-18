@@ -51,3 +51,17 @@ source or the checkout's Lake objects.
 CI has a separate regression step for the preview and staged compiler. The
 ordinary release build still uses its existing explicit imports; the preview
 step does not replace any release or semantic conformance checks.
+
+For a full standard Lake build in isolation, run
+`python3 scripts/build_term_import_snapshot.py --index INDEX --index-commit BASE_SHA --source-commit SOURCE_SHA CnLaw`.
+Both SHAs must be explicit, and the index commit must be an ancestor of the
+source. The fresh checkout builds the usual Lake target (including downstream
+imports). It refuses an indexed provider that changed since the base. It does
+not consume uncommitted source edits, publish its artifacts, or alter the
+original checkout or its Lake cache. A fresh checkout may fetch pinned Lake
+dependencies; it does not run `lake update`.
+
+This is a rollout path, not the default release job: a release job must supply
+a previously verified index before compilation, then export and check its own
+new index after compilation. Starting with a catalogue exported only after
+the same source has built would create a bootstrap dependency.

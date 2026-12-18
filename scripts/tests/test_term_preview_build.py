@@ -58,3 +58,33 @@ class PreviewBuildTests(unittest.TestCase):
             self.assertIn("002-Consumer.lean: 1 generated", result.stdout)
             self.assertEqual(consumer.read_text(encoding="utf-8"), plain)
             self.assertEqual(list(root.rglob("*.olean")), [])
+
+            # An ordinary Lake build of the committed root module must also
+            # discover the inferred dependency before the consumer compiles.
+            (root / "CnLaw.lean").write_text(
+                "import CnLaw.«1-Chapter».«002-Consumer»\n#guard result == 42\n",
+                encoding="utf-8")
+            run("git", "add", "CnLaw.lean")
+            run("git", "-c", "user.name=Test", "-c", "user.email=preview@example.invalid",
+                "-c", "commit.gpgsign=false", "commit", "-qm", "consumer root")
+            source = run("git", "rev-parse", "HEAD").stdout.strip()
+            build = (sys.executable, str(SCRIPTS / "build_term_import_snapshot.py"),
+                     "--index", str(index), "--index-commit", revision, "--source-commit")
+            full = run(*build, source, "CnLaw")
+            self.assertIn("1 additional term imports", full.stdout)
+            self.assertEqual(consumer.read_text(encoding="utf-8"), plain)
+            self.assertEqual(list(root.rglob("*.olean")), [])
+            self.assertFalse(run("git", "diff", "--name-only").stdout)
+
+            provider.write_text(provider.read_text(encoding="utf-8").replace("42", "43"),
+                                encoding="utf-8")
+            run("git", "add", str(provider.relative_to(root)))
+            run("git", "-c", "user.name=Test", "-c", "user.email=preview@example.invalid",
+                "-c", "commit.gpgsign=false", "commit", "-qm", "changed provider")
+            moved = run("git", "rev-parse", "HEAD").stdout.strip()
+            rejected = subprocess.run([*build, moved, "CnLaw"], cwd=root,
+                                      text=True, capture_output=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("Indexed term source changed", rejected.stderr)
+            self.assertNotIn("Checking commit", rejected.stdout)
+            self.assertEqual(consumer.read_text(encoding="utf-8"), plain)

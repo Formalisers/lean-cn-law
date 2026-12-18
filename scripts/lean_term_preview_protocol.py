@@ -174,7 +174,12 @@ class InfoViewRequest:
                     "start": state.overlay.lean_line(span["start"]),
                     "end": state.overlay.lean_line(span["end"]),
                 }}
-        elif method != "Lean.Widget.getGoToLocation":
+        elif method not in {
+            "Lean.Widget.getGoToLocation",
+            "Lean.Widget.InteractiveDiagnostics.infoToInteractive",
+            "Lean.Widget.InteractiveDiagnostics.msgToInteractive",
+            "Lean.Widget.lazyTraceChildrenToInteractive",
+        }:
             return None, params
         return cls(method, uri, state), {
             **params, "position": state.lean_position(params["position"]), "params": inner,
