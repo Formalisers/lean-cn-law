@@ -25,6 +25,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicService
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
+import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -418,5 +419,20 @@ private def article28Records := (source.items.filter fun row =>
 #guard article28Records.map (fun (p, rule) => (p, rule.quote)) == article28Texts
 #guard article28Records.map (·.2.kind) == [.duty]
 #guard article28Records.all (fun r => r.2.cond.isEmpty && r.2.who == "国家")
+
+open CnLaw.Semantics.Constitution.NationalDefense in
+private def article29Texts :=
+  let rows := article29.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")
+  ["1", "2"].map fun p =>
+    (p, String.join ((rows.filter (·.source.provision.paragraph == p)).map (·.source.quotation)))
+
+private def article29Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 29 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+-- The independent record quotes both first-paragraph sentences as one purpose.
+#guard article29Records.map (fun (p, rule) => (p, rule.quote)) == article29Texts
+#guard article29Records.map (·.2.kind) == [.purpose, .duty]
+#guard article29Records.all (·.2.cond.isEmpty)
 
 end CnLawNormVerify.ConstitutionProjectionTests
