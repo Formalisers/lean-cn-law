@@ -19,7 +19,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.ProfessionalTalent
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«023-ProfessionalTalent»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CivicEducation
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
