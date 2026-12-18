@@ -284,3 +284,44 @@ class CodeActionRequest:
                 action["diagnostics"] = self.source.editor_diagnostics(action["diagnostics"], self.uri)
             actions.append(action)
         return actions
+
+
+@dataclass(frozen=True)
+class SemanticTokensRequest:
+    """Remap relative LSP token positions; never expose overlay-only token deltas."""
+
+    uri: str
+    source: CheckedVersion
+
+    @classmethod
+    def prepare(cls, method: str, params: dict, state: CheckedVersion
+                ) -> tuple[SemanticTokensRequest, str, dict]:
+        if method.endswith("/delta"):
+            method = "textDocument/semanticTokens/full"
+            params = {k: v for k, v in params.items() if k != "previousResultId"}
+        if "range" in params:
+            params = {**params, "range": {key: state.lean_position(params["range"][key])
+                                         for key in ("start", "end")}}
+        return cls(params["textDocument"]["uri"], state), method, params
+
+    def restore(self, result: dict | None, _submitted: dict[str, CheckedVersion],
+                current: dict[str, CheckedVersion]) -> dict | None:
+        if current.get(self.uri) != self.source or result is None:
+            return None
+        data = result.get("data", [])
+        if "edits" in result or len(data) % 5:
+            return None
+        mapped = []
+        src_line = src_column = last_line = last_column = 0
+        for offset in range(0, len(data), 5):
+            delta, column, size, kind, modifiers = data[offset:offset + 5]
+            src_line += delta
+            src_column = column if delta else src_column + column
+            line = self.source.overlay.source_line(src_line)
+            if line is None:
+                continue
+            new_delta = line - last_line
+            next_column = src_column if new_delta else src_column - last_column
+            mapped.extend((new_delta, next_column, size, kind, modifiers))
+            last_line, last_column = line, src_column
+        return {"data": mapped}

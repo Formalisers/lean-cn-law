@@ -19,11 +19,11 @@ To try it in an isolated VS Code workspace on macOS or Linux:
    or Lean extension files are changed.
 
 Diagnostics, hover, definition locations, and InfoView's built-in goals,
-error details and go-to requests are mapped to source coordinates. The same
+error details, go-to requests, and semantic highlighting are mapped to source coordinates. The same
 preview applies to `use_term` inside `formalized_article`; it does not change the
 article's syntax, interpretation or exported model.
 When an index is stale, ambiguous or cyclic, imports are not injected; Lean
-checks the original text and the cause is logged in the Lean output. Quick fixes with immediate edits to the same document are mapped back to the authored buffer. Lazy actions, commands, cross-file edits, unsupported widget RPCs and semantic tokens remain disabled on buffers with generated imports rather than using wrong coordinates.
+checks the original text and the cause is logged in the Lean output. Quick fixes with immediate edits to the same document are mapped back to the authored buffer. Lazy actions, commands, cross-file edits, unsupported widget RPCs remain disabled on buffers with generated imports rather than using wrong coordinates.
 It is not enabled by the repository.
 
 ### Real-article regression

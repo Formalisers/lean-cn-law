@@ -13,7 +13,8 @@ from urllib.parse import unquote, urlsplit
 
 from check_term_import_cycles import PreviewBuffer, preview_buffers
 from lean_term_preview_protocol import (
-    CheckedVersion, CodeActionRequest, InfoViewRequest, NavigationRequest, apply_editor_changes,
+    CheckedVersion, CodeActionRequest, InfoViewRequest, NavigationRequest, SemanticTokensRequest,
+    apply_editor_changes,
 )
 
 
@@ -129,7 +130,11 @@ class PreviewServer:
             if method == "textDocument/waitForDiagnostics":
                 message = {**message, "params": {**params, "version": state.lean_version}}
             elif identifier is not None:
-                if method == "textDocument/codeAction" and state.overlay.inserted_lines:
+                if method.startswith("textDocument/semanticTokens/") and state.overlay.inserted_lines \
+                        and method.rsplit("/", 1)[-1] in {"full", "range", "delta"}:
+                    request, original_method, mapped = SemanticTokensRequest.prepare(method, params, state)
+                    message = {**message, "method": original_method}
+                elif method == "textDocument/codeAction" and state.overlay.inserted_lines:
                     request, mapped = CodeActionRequest.prepare(params, state)
                 elif method == "$/lean/rpc/call" and state.overlay.inserted_lines:
                     request, mapped = InfoViewRequest.prepare(params, state)

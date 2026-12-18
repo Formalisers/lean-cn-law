@@ -146,3 +146,15 @@ class ServerTests(unittest.TestCase):
         item = self.editor[-1]["result"][0]
         self.assertEqual(item["targetRange"], target)
         self.assertEqual(item["originSelectionRange"]["start"], point)
+
+    def test_semantic_tokens_skip_hidden_header_and_reencode_relative_positions(self):
+        self.open(self.a, "use_term A")
+        self.server.from_editor({"jsonrpc": "2.0", "id": 11,
+                                 "method": "textDocument/semanticTokens/full/delta",
+                                 "params": {"textDocument": {"uri": self.a}, "previousResultId": "x"}})
+        self.assertEqual(self.lean[-1]["method"], "textDocument/semanticTokens/full")
+        self.assertNotIn("previousResultId", self.lean[-1]["params"])
+        self.server.from_lean({"jsonrpc": "2.0", "id": 11, "result": {
+            "resultId": "overlay", "data": [0, 0, 6, 1, 0, 1, 2, 3, 2, 0, 0, 4, 1, 3, 0],
+        }})
+        self.assertEqual(self.editor[-1]["result"], {"data": [0, 2, 3, 2, 0, 0, 4, 1, 3, 0]})
