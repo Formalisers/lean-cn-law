@@ -5,8 +5,21 @@ private def leaves := [
   `CnLaw.Syntax.articleWrittenFieldsLeaf, `CnLaw.Syntax.articleWrittenLinkedLeaf,
   `CnLaw.Syntax.articleWrittenBoundLeaf,
   `CnLaw.Syntax.articleWrittenReferenceLeaf, `CnLaw.Syntax.articleParentRelationLeaf]
+private def retainedBranch (s : TSyntax `term) : Option (Option Syntax) :=
+  match s with
+  | `(node_version retained_from $_:term $[through $_:term]? => $tree:term) => some (some tree.raw)
+  | `(node_version retained_from $_:term $[through $_:term]? absent) => some none
+  | _ => none
+
 private partial def quotation (s : Syntax) : String :=
   if leaves.contains s.getKind then s[2].isStrLit?.getD ""
+  else if let `([$branches:term,*]) := (⟨s⟩ : TSyntax `term) then
+    match branches.getElems.toList.mapM retainedBranch with
+    -- Labels show the first authored alternative. Each realized edition is
+    -- verified independently; never concatenate mutually exclusive source words.
+    | some (some first :: _) => quotation first
+    | some (none :: _) => ""
+    | _ => String.join (s.getArgs.toList.map quotation)
   else String.join (s.getArgs.toList.map quotation)
 private partial def layers (f : FileMap) (s : Syntax) : List Json :=
   let nested := s.getArgs.toList.flatMap (layers f)

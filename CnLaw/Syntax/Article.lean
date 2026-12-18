@@ -2820,7 +2820,10 @@ macro_rules
             if word.role.isSome || word.field.isSome || word.organization.isSome then
               Macro.throwErrorAt word.name "edition-varying root field or organization export is not supported by this route"
             let (bound, nodeType, nodeValue) := (word.bound, word.type, word.value)
-            clauseCommands := clauseCommands.push (← `(
+            -- A later sentence's typed fields can cite an earlier retained
+            -- node. Schedule its stable value before later root models, just
+            -- as for fixed author-tree fields; its occurrence remains versioned.
+            commands := commands.push (← `(
               @[formalized_node_payload, legal_auxiliary "AI: typed payload of the retained source node"]
               def $bound : $nodeType := $nodeValue))
             if let some anchor := word.anchor then

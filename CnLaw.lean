@@ -90,6 +90,7 @@ import CnLaw.Generated.CivilCommercial.PublicFundOperationMeasures
 import CnLaw.Generated.CivilCommercial.SaleContractInterp
 import CnLaw.Generated.CivilCommercial.TrafficAccidentInterp1
 import CnLaw.Generated.CivilCommercial.TrafficAccidentInterp2
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Generated.Constitutional.LegislationLaw
 import CnLaw.Generated.Constitutional.LegislationLaw2015
 import CnLaw.Generated.CorpusDigests
@@ -786,6 +787,7 @@ import CnLaw.Semantics.CivilCommercial.Trust.Termination
 import CnLaw.Semantics.CivilCommercial.Trust.TrustEnforcement
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
+import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
