@@ -61,13 +61,22 @@ class CheckedVersion:
         """Ignore obsolete versions, but never hide failures in generated imports."""
         if params.get("version") != self.lean_version:
             return None
+        at = {"line": self.overlay.insertion_line, "character": 0}
+        anchor = {"start": at, "end": at}
         mapped = []
         for diagnostic in params["diagnostics"]:
-            span = self.editor_range(diagnostic["range"])
+            item = dict(diagnostic)
+            span = self.editor_range(item["range"])
+            item["range"] = span if span is not None else anchor
             if span is None:
-                at = {"line": self.overlay.insertion_line, "character": 0}
-                mapped.append({**diagnostic, "range": {"start": at, "end": at},
-                               "message": "[术语导入] " + diagnostic["message"]})
-            else:
-                mapped.append({**diagnostic, "range": span})
+                item["message"] = "[术语导入] " + item["message"]
+            if "fullRange" in item:
+                item["fullRange"] = self.editor_range(item["fullRange"]) or item["range"]
+            if "relatedInformation" in item and "uri" in params:
+                item["relatedInformation"] = [
+                    {**info, "location": {**loc, "range": self.editor_range(loc["range"]) or anchor}}
+                    if (loc := info["location"])["uri"] == params["uri"] else info
+                    for info in item["relatedInformation"]
+                ]
+            mapped.append(item)
         return {**params, "version": self.editor_version, "diagnostics": mapped}

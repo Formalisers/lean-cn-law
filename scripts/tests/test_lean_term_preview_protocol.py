@@ -31,3 +31,20 @@ class PreviewProtocolTests(unittest.TestCase):
         self.assertEqual(result["diagnostics"][0]["range"], span(1))
         self.assertEqual(result["diagnostics"][1]["message"], "[术语导入] module cannot be loaded")
         self.assertEqual(checked.lean_position({"line": 1, "character": 4}), {"line": 2, "character": 4})
+
+    def test_maps_lean_full_range_and_only_same_file_related_locations(self):
+        uri = "file:///Consumer.lean"
+        provider = "file:///Provider.lean"
+        checked = CheckedVersion(9, 12, PreviewBuffer("import Provider\nbody", 0, 1))
+        result = checked.remap_diagnostics({"uri": uri, "version": 12, "diagnostics": [{
+            "message": "mismatch", "range": span(1), "fullRange": span(2),
+            "relatedInformation": [
+                {"location": {"uri": uri, "range": span(1)}, "message": "consumer"},
+                {"location": {"uri": provider, "range": span(8)}, "message": "provider"},
+            ],
+        }]})
+        data = result["diagnostics"][0]
+        self.assertEqual(data["range"], span(0))
+        self.assertEqual(data["fullRange"], span(1))
+        self.assertEqual(data["relatedInformation"][0]["location"]["range"], span(0))
+        self.assertEqual(data["relatedInformation"][1]["location"]["range"], span(8))
