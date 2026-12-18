@@ -562,7 +562,7 @@ theorem ordinaryUnderstanding_dispute_required :
 /-- 第30条后段：两种以上解释为不利解释规则的单独门控。 -/
 @[legal_model] def favorableInterpretation : LegalModel (FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := srcArt30p1
-     methods := [.literal, .systematic, .teleological]
+     methods := [.literal, .systematic, .purposive]
      conclusion := "对合同条款有两种以上解释的，人民法院或者仲裁机构应当作出有利于被保险人和受益人的解释；以有两种以上解释为门控，且以前段格式条款争议前提成立为必要条件。"
      scopeNote := "两种以上解释未成立或未核定时保持未定，不越级给出有利解释，也不编码为『不得作有利解释』；不利解释为第二层规则，须先经通常理解，不得跳过前段前提。"
      externalFacts := ["对合同条款是否有两种以上解释", "前段格式条款与争议前提是否成立"] },
