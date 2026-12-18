@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 
 /-!

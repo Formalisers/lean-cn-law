@@ -42,8 +42,11 @@ class HistoricalTexts(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "article 67 has printed items"):
             render([(67, 5)])
-        with self.assertRaisesRegex(ValueError, "article 30 has printed items"):
-            render([], [30])
+        division = render([], [30])
+        self.assertIn("中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；"
+                      "（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。",
+                      division)
+        self.assertNotIn("| 30, 4 =>", division)
         self.assertIn("国家在必要时得设立特别行政区。", render([(31, 1)]))
 
     def test_every_current_numbered_article_ends_before_the_next_heading(self):

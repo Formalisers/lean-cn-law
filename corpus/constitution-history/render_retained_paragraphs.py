@@ -23,7 +23,19 @@ _ITEM_HEADING = re.compile(r"^[（(][〇零一二三四五六七八九十百两0
 def _addressable_editions(article):
     rows = article_evidence(article)["editions"]
     for row in rows:
-        if any(_ITEM_HEADING.match(text.lstrip()) for text in row["paragraphs"] or []):
+        paragraphs = row["paragraphs"] or []
+        items = [text for text in paragraphs if _ITEM_HEADING.match(text.lstrip())]
+        if not items:
+            continue
+        # The archive stores Art. 30's three printed items as lines. They are
+        # source segments of the first paragraph, not its own legal paragraphs.
+        expected = ["（一）", "（二）", "（三）"]
+        if (article == 30 and len(paragraphs) == 6 and len(items) == 3 and
+                paragraphs[0].endswith("如下：") and
+                all(part.startswith(mark) for part, mark in zip(paragraphs[1:4], expected)) and
+                [part[-1:] for part in paragraphs[1:4]] == ["；", "；", "。"]):
+            row["paragraphs"] = ["".join(paragraphs[:4]), *paragraphs[4:]]
+        else:
             raise ValueError(
                 f"article {article} has printed items in {row['edition']}; "
                 "the paragraph-only renderer cannot derive item addresses"

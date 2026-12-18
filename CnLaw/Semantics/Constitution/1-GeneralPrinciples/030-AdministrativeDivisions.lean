@@ -1,4 +1,6 @@
 import CnLaw.Semantics.Constitution.Editions
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Kernel.Objects
 import CnLaw.Kernel.Organization
 import CnLaw.Kernel.Norm
 import CnLaw.Syntax.Article
@@ -13,7 +15,7 @@ import CnLaw.Syntax.Article
 -/
 namespace CnLaw.Semantics.Constitution.LocalOrgans
 
-open CnLaw CnLaw.Organization CnLaw.Syntax
+open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Objects
 
 /-- 宪法第30、31、95条所用行政区划类别的统一类型。
 保留原地方机关专题的名称以便调用方复用同一类型；地区、人民公社是历史制度的分类，不能放进2018年各款的现行名单。 -/
@@ -46,102 +48,131 @@ end History
 formalized_article article30
   retained_from .enacted1982
   where
-  -- AI 层级原文：句子｜中华人民共和国的行政区域划分如下：
-  | S divisionHeading source 30 "1"
-    -- AI 层级原文：名词短语｜中华人民共和国的行政区域
-    | NOUN
-      -- AI 层级原文：名词短语·修饰｜中华人民共和国的
-      | NOUN .adjunction
-        | PROPN "中华人民共和国"
-        | PART "的"
-      -- AI 层级原文：名词短语｜行政区域
+  -- AI 层级原文：句子｜中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。
+  | S divisionOutline source 30 "1"
+    -- AI 层级原文：从句｜中华人民共和国的行政区域划分如下：
+    | S
+      -- AI 层级原文：名词短语｜中华人民共和国的行政区域
       | NOUN
-        | ADJ "行政"
-        | NOUN "区域"
-    -- AI 层级原文：动词短语｜划分如下
-    | VERB
-      | VERB "划分"
-      | ADV "如下" =>
-          model_word root_field heading : NKind := .definition =>
-            { explanation := "引出本款三个印刷编号，不是另一个区划类别。", value := .term heading }
-    | PUNCT "："
-
-  -- AI 层级原文：句子｜（一）全国分为省、自治区、直辖市；
-  | S nationalDivision source 30 "1.1"
-    | PUNCT "（"
-    | NUM "一"
-    | PUNCT "）"
-    | NOUN "全国"
-    -- AI 层级原文：动词短语｜分为省、自治区、直辖市
-    | VERB
-      | VERB "分为"
-      -- AI 层级原文：名词短语｜省、自治区、直辖市
+        -- AI 层级原文：名词短语·修饰｜中华人民共和国的
+        | NOUN .adjunction
+          | PROPN "中华人民共和国"
+            , { explanation := "这里确定全国区划范围，不另造国家身份，也不反向导入机构实现。"
+                value := .fromSyntax }
+          | PART "的"
+        -- AI 层级原文：名词短语｜行政区域
+        | NOUN
+          | ADJ "行政"
+          | NOUN "区域"
+      -- AI 层级原文：动词短语｜划分如下
+      | VERB
+        | VERB "划分"
+        | ADV "如下" =>
+            model_word root_field heading : NKind := .definition =>
+              { explanation := "引出本款三个印刷编号，不是另一个区划类别。", value := .term heading }
+      | PUNCT "："
+    -- AI 层级原文：从句｜（一）全国分为省、自治区、直辖市；
+    | S
+      | PUNCT "（"
+      | NUM "一"
+      | PUNCT "）"
+      | NOUN "全国"
+      -- AI 层级原文：动词短语｜分为省、自治区、直辖市
+      | VERB
+        | VERB "分为"
+        -- AI 层级原文：名词短语｜省、自治区、直辖市
+        | NOUN
+          | NOUN "省" =>
+              model_word kindProvince : Unit := .province =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindProvince }
+          | PUNCT "、"
+          | NOUN "自治区" .conj export_term autonomousRegionTerm =>
+              model_word kindAutonomousRegion : Unit := .autonomousRegion =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindAutonomousRegion }
+          | PUNCT "、"
+          | NOUN "直辖市" .conj export_term municipalityTerm =>
+              model_word kindMunicipality : Unit := .municipality =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindMunicipality }
+          , { description := "这里登记全国直接划分的普通行政区划类型；特别行政区由第31条另行规定。",
+              formalization := fun node =>
+                model_phrase root_field nationalUnits : List Unit := [divisionOutline.kindProvince, divisionOutline.kindAutonomousRegion, divisionOutline.kindMunicipality] => node }
+      | PUNCT "；"
+    -- AI 层级原文：从句｜（二）省、自治区分为自治州、县、自治县、市；
+    | S
+      | PUNCT "（"
+      | NUM "二"
+      | PUNCT "）"
+      -- AI 层级原文：名词短语｜省、自治区
       | NOUN
-        | NOUN "省"
+        | NOUN "省" =>
+            model_word kindProvince1 : Unit := divisionOutline.kindProvince =>
+              { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindProvince1 }
         | PUNCT "、"
-        | NOUN "自治区" .conj
-        | PUNCT "、"
-        | NOUN "直辖市" .conj
-        , { description := "这里登记全国直接划分的普通行政区划类型；特别行政区由第31条另行规定。",
-            formalization := fun node =>
-              model_phrase root_field units : List Unit := [.province, .autonomousRegion, .municipality] => node }
-    | PUNCT "；"
-
-  -- AI 层级原文：句子｜（二）省、自治区分为自治州、县、自治县、市；
-  | S provincialDivision source 30 "1.2"
-    | PUNCT "（"
-    | NUM "二"
-    | PUNCT "）"
-    -- AI 层级原文：名词短语｜省、自治区
-    | NOUN
-      | NOUN "省"
-      | PUNCT "、"
-      | NOUN "自治区" .conj
-      , { formalization := fun node =>
-            model_phrase root_field parents : List Unit := [.province, .autonomousRegion] => node }
-    -- AI 层级原文：动词短语｜分为自治州、县、自治县、市
-    | VERB
-      | VERB "分为"
-      -- AI 层级原文：名词短语｜自治州、县、自治县、市
-      | NOUN
-        | NOUN "自治州"
-        | PUNCT "、"
-        | NOUN "县" .conj
-        | PUNCT "、"
-        | NOUN "自治县" .conj
-        | PUNCT "、"
-        | NOUN "市" .conj
-        , { description := "省和自治区分别可以划分为这四种类别，不证明某个具体市的上下级关系。",
-            formalization := fun node =>
-              model_phrase root_field units : List Unit := [.autonomousPrefecture, .county, .autonomousCounty, .city]
-                => node }
-    | PUNCT "；"
-
-  -- AI 层级原文：句子｜（三）县、自治县分为乡、民族乡、镇。
-  | S countyDivision source 30 "1.3"
-    | PUNCT "（"
-    | NUM "三"
-    | PUNCT "）"
-    -- AI 层级原文：名词短语｜县、自治县
-    | NOUN
-      | NOUN "县"
-      | PUNCT "、"
-      | NOUN "自治县" .conj
-      , { formalization := fun node =>
-            model_phrase root_field parents : List Unit := [.county, .autonomousCounty] => node }
-    -- AI 层级原文：动词短语｜分为乡、民族乡、镇
-    | VERB
-      | VERB "分为"
-      -- AI 层级原文：名词短语｜乡、民族乡、镇
-      | NOUN
-        | NOUN "乡"
-        | PUNCT "、"
-        | NOUN "民族乡" .conj
-        | PUNCT "、"
-        | NOUN "镇" .conj
+        | NOUN "自治区" .conj =>
+            model_word kindAutonomousRegion1 : Unit := divisionOutline.kindAutonomousRegion =>
+              { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindAutonomousRegion1 }
         , { formalization := fun node =>
-              model_phrase root_field units : List Unit := [.township, .ethnicTownship, .town] => node }
-    | PUNCT "。"
+              model_phrase root_field provincialParents : List Unit := [divisionOutline.kindProvince1, divisionOutline.kindAutonomousRegion1] => node }
+      -- AI 层级原文：动词短语｜分为自治州、县、自治县、市
+      | VERB
+        | VERB "分为"
+        -- AI 层级原文：名词短语｜自治州、县、自治县、市
+        | NOUN
+          | NOUN "自治州" export_term autonomousPrefectureTerm =>
+              model_word kindAutonomousPrefecture : Unit := .autonomousPrefecture =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindAutonomousPrefecture }
+          | PUNCT "、"
+          | NOUN "县" .conj =>
+              model_word kindCounty : Unit := .county =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindCounty }
+          | PUNCT "、"
+          | NOUN "自治县" .conj export_term autonomousCountyTerm =>
+              model_word kindAutonomousCounty : Unit := .autonomousCounty =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindAutonomousCounty }
+          | PUNCT "、"
+          | NOUN "市" .conj =>
+              model_word kindCity : Unit := .city =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindCity }
+          , { description := "省和自治区分别可以划分为这四种类别，不证明某个具体市的上下级关系。",
+              formalization := fun node =>
+                model_phrase root_field provincialUnits : List Unit := [divisionOutline.kindAutonomousPrefecture, divisionOutline.kindCounty, divisionOutline.kindAutonomousCounty, divisionOutline.kindCity]
+                  => node }
+      | PUNCT "；"
+    -- AI 层级原文：从句｜（三）县、自治县分为乡、民族乡、镇。
+    | S
+      | PUNCT "（"
+      | NUM "三"
+      | PUNCT "）"
+      -- AI 层级原文：名词短语｜县、自治县
+      | NOUN
+        | NOUN "县" =>
+            model_word kindCounty1 : Unit := divisionOutline.kindCounty =>
+              { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindCounty1 }
+        | PUNCT "、"
+        | NOUN "自治县" .conj =>
+            model_word kindAutonomousCounty1 : Unit := divisionOutline.kindAutonomousCounty =>
+              { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindAutonomousCounty1 }
+        , { formalization := fun node =>
+              model_phrase root_field countyParents : List Unit := [divisionOutline.kindCounty1, divisionOutline.kindAutonomousCounty1] => node }
+      -- AI 层级原文：动词短语｜分为乡、民族乡、镇
+      | VERB
+        | VERB "分为"
+        -- AI 层级原文：名词短语｜乡、民族乡、镇
+        | NOUN
+          | NOUN "乡" =>
+              model_word kindTownship : Unit := .township =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindTownship }
+          | PUNCT "、"
+          | NOUN "民族乡" .conj export_term ethnicTownshipTerm =>
+              model_word kindEthnicTownship : Unit := .ethnicTownship =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindEthnicTownship }
+          | PUNCT "、"
+          | NOUN "镇" .conj =>
+              model_word kindTown : Unit := .town =>
+                { explanation := "原文所在层级的行政区划类别，不是具体地域隶属证明。", value := .term kindTown }
+          , { formalization := fun node =>
+                model_phrase root_field countyUnits : List Unit := [divisionOutline.kindTownship, divisionOutline.kindEthnicTownship, divisionOutline.kindTown] => node }
+      | PUNCT "。"
 
   -- AI 层级原文：句子｜直辖市和较大的市分为区、县。
   | S cityDivision source 30 "2"
@@ -154,7 +185,10 @@ formalized_article article30
         -- AI 层级原文：形容词短语·修饰｜较大的
         | ADJ .adjunction
           | ADV "较"
-          | ADJ "大"
+          | ADJ "大" =>
+              model_word root_field qualifiedCity : ObjectId := ⟨"cn.constitution.art30.legallyLargerCity"⟩ =>
+                { explanation := "法律上的较大的市须有依据，不由人口或一律由市名判定。"
+                  value := .term qualifiedCity }
           | PART "的"
         | NOUN "市"
       , { description := "「较大的」只限定后项「市」，其法律资格不能由市名或人口阈值自行确定。",
@@ -216,11 +250,18 @@ formalized_article article30
 
 /-! ## 第30条第一款：三个明列的分层关系 -/
 
+/-- Exact printed segments from the one authored first-paragraph tree. Kept
+separately only where existing sub-provision citations need their spans. -/
+@[legal_auxiliary "从首款同一棵树提取原编号片段供引文使用"]
+def printedDivisionParts : List String :=
+  divisionOutline.syntax.children.map (fun part =>
+    String.join ((ClauseTree.components part).map (·.text)))
+
 /-- 全国直接划分的三类；不是所有地域名称的全集。 -/
-@[legal_model] def firstLevelUnits : List Unit := nationalDivision.units
+@[legal_model] def firstLevelUnits : List Unit := divisionOutline.nationalUnits
 
 @[legal_model] def firstLevelBinding : LegalModel (List Unit) :=
-  ⟨{ source := editionFamily.source .amended2018 30 "1.1" nationalDivision.model.quotation
+  ⟨{ source := editionFamily.source .amended2018 30 "1.1" (printedDivisionParts[1]?.getD "")
      methods := [.literal]
      conclusion := "第30条第一项列明三种全国直接划分的普通行政区划。"
      scopeNote := "不将本项未列明的特别行政区误判为不存在；另见第31条。" }, firstLevelUnits⟩
@@ -229,10 +270,10 @@ formalized_article article30
   { entries := [("省",[.province]),("自治区",[.autonomousRegion]),("直辖市",[.municipality])] }
 
 /-- 省、自治区下的四类单位。直接层级关系的具体地域身份另查。 -/
-@[legal_model] def provincialChildren : List Unit := provincialDivision.units
+@[legal_model] def provincialChildren : List Unit := divisionOutline.provincialUnits
 
 @[legal_model] def provincialChildrenBinding : LegalModel (List Unit) :=
-  ⟨{ source := editionFamily.source .amended2018 30 "1.2" provincialDivision.model.quotation
+  ⟨{ source := editionFamily.source .amended2018 30 "1.2" (printedDivisionParts[2]?.getD "")
      methods := [.literal]
      conclusion := "本项列明省、自治区划分的四类行政单位。"
      scopeNote := "不认定某个实际市与其他行政区域的隶属关系。" }, provincialChildren⟩
@@ -240,10 +281,10 @@ formalized_article article30
 @[legal_model] def provincialChildrenMapping : LegalModel.EnumerationMapping provincialChildrenBinding :=
   { entries := [("自治州",[.autonomousPrefecture]),("县",[.county]),("自治县",[.autonomousCounty]),("市",[.city])] }
 
-@[legal_model] def countyChildren : List Unit := countyDivision.units
+@[legal_model] def countyChildren : List Unit := divisionOutline.countyUnits
 
 @[legal_model] def countyChildrenBinding : LegalModel (List Unit) :=
-  ⟨{ source := editionFamily.source .amended2018 30 "1.3" countyDivision.model.quotation
+  ⟨{ source := editionFamily.source .amended2018 30 "1.3" (printedDivisionParts[3]?.getD "")
      methods := [.literal]
      conclusion := "县、自治县下明列乡、民族乡、镇。"
      scopeNote := "本项仅明确行政区域的划分类型。" }, countyChildren⟩
@@ -259,15 +300,14 @@ formalized_article article30
 
 @[legal_model] def firstParagraphEdges : List (Option Unit × Unit) :=
   firstLevelUnits.map (fun child => (none,child)) ++
-  (provincialDivision.parents.flatMap (fun parent =>
+  (divisionOutline.provincialParents.flatMap (fun parent =>
     provincialChildren.map (fun child => (some parent,child)))) ++
-  (countyDivision.parents.flatMap (fun parent =>
+  (divisionOutline.countyParents.flatMap (fun parent =>
     countyChildren.map (fun child => (some parent,child))))
 
 @[legal_model] def firstParagraphEdgesBinding : LegalModel (List (Option Unit × Unit)) :=
   ⟨{ source := editionFamily.source .amended2018 30 "1"
-       (String.intercalate "\n" [divisionHeading.model.quotation, nationalDivision.model.quotation,
-         provincialDivision.model.quotation, countyDivision.model.quotation])
+       (String.intercalate "\n" printedDivisionParts)
      methods := [.literal,.systematic]
      conclusion := "第30条首款的三个分层列举形成完整的父子类别配对。"
      scopeNote := "无编号全国父节点只表示本款的全国范围，不生成具体地域标识。"
@@ -352,6 +392,12 @@ def decodeFirstParagraph (text : String) : Option (List (Option Unit × Unit)) :
   | .city => if cityChildren.contains child then largerCity else .undetermined
   | .autonomousPrefecture => .ofBool (prefectureChildren.contains child)
   | _ => .undetermined
+
+/-- Obtain the special city qualification via the authored condition. A
+case that merely shares the spelling of the city does not establish it. -/
+@[legal_auxiliary "按本条原文标记核对较大的市资格"]
+def subdivisionFor (parent child : Unit) (evidence : ObjectId → FactStatus) : FactStatus :=
+  directSubdivision parent child (evidence cityDivision.qualifiedCity)
 
 @[legal_model] def directSubdivisionBinding : LegalModel (Unit → Unit → FactStatus → FactStatus) :=
   ⟨{ source := cityChildrenBinding.reading.source
