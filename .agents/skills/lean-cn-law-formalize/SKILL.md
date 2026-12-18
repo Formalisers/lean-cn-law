@@ -95,6 +95,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 3. **只在归属节点导出。** 词节点写 `| PROPN "中华人民共和国" export_term prcTerm => …`，短语可写 `| NOUN export_term fundamentalSystemTerm`。索引词形和位置来自节点本身；导出父节点不会导出子节点。只有解释、没有独立术语时，解释留在原节点，不为进索引强设术语。
 4. **共享中心语仍用 `export_term`。** 只在值得单独复用的概念上登记。并列成员共用原文中心词时，在共同短语的树线写 `export_term economyAffairs ["经济", "事业"]`；由直接子节点核对分段原文，不手填数字位置。两个出口可以共享同一词叶，既不新增原文、也不自动给法律解释；查到的 `use_term` 只复用术语标识。见[可编译示例](../../../tests/DerivedTerminology.lean)。
 5. **检查新增与改名。** 新导出、改名或新增竞争解释都跑术语预检。索引可发现碰撞，不证明法律上的异同；确为不同对象，才在 `docs/review/terminology-name-distinctions.json` 对两个标识写实质区别。新增竞争模型在该节点用 `Offer.withDifferences` 及 `QueryContext.distinguish`：以同一组已知事实、同一时点和语境，证明与每个适用旧模型的确定结果不同；同批新模型逐对比较一次。直接复用或首个模型无需另造反例。
+   - 同节点的布尔反例可用 `NodeCompetition.Certificate.opposite`，两个模型必须对同一事实、同一时点都适用且判定相反。已选解释的归类用 `ObjectClassificationQuery.classifiesAt_of_selected`，缺少第二判据用 `refinement_unresolved_of_missing`；这些只复用推导，事实、法源和判断证据仍在节点。
 
 ### 3. 纯内核、精确算术与自动化变异检验
 - **纯 Lean 4.36.0**（严格对齐 [`lean-toolchain`](../../../lean-toolchain)）：零 Mathlib、零 `sorry`、零 `admit`、零 `native_decide`、零自定义 `axiom`、零模块顶层 `set_option maxRecDepth`、不引入未解释的编译告警（明确标记、尚待迁移的兼容弃用警告单列）；全部公开定理依赖严格限于 `{propext, Classical.choice, Quot.sound}`。

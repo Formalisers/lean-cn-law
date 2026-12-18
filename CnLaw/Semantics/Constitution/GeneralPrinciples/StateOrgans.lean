@@ -305,11 +305,11 @@ formalized_article article1
                               current, ⟨id⟩, .recorded meaning.source⟩] }
                         let classified (answer : Option Bool) (key object : ObjectId)
                             (proof : (criteria answer key meaning).criterion.expected object) :
-                            (query answer true).classification.judgesObjectAt (query answer true).observed
-                              key ((query answer true).selectedAt key) (fun _ selected => selected.criterion)
-                              true object true :=
-                          ⟨trivial, ⟨meaning, criteria answer key meaning⟩, rfl,
-                            List.Mem.head _, List.Mem.head _, rfl, fun _ => rfl, fun _ => proof⟩
+                            (query answer true).classifiesAt (fun _ selected => selected.criterion)
+                              key object true :=
+                          (query answer true).classifiesAt_of_selected (fun _ selected => selected.criterion)
+                            key object true ⟨meaning, criteria answer key meaning⟩ trivial rfl
+                            (List.Mem.head _) rfl (List.Mem.head _) rfl ⟨fun _ => rfl, fun _ => proof⟩
 
                         let general (answer : Option Bool) :
                             (fundamentalSystem.socialismInterpretations.first.interpret
@@ -337,14 +337,11 @@ formalized_article article1
                           fromFirst true false
                         have noUnprovedRegime (answer : Bool) :
                             ¬ (fundamentalSystem.socialismFromFirst.interpret
-                              fundamentalSystem.reading).judgesObjectAt (query none true) answer := by
-                          intro h
-                          obtain ⟨_, _, selected, named, _, _, _, _, available, _⟩ := h
-                          have same : (⟨meaning, criteria none socialist meaning⟩ :
-                              SelectedReading (ContextualClassification ObjectId)) = selected :=
-                            Option.some.inj named
-                          subst selected
-                          cases available
+                              fundamentalSystem.reading).judgesObjectAt (query none true) answer :=
+                          (query none true).refinement_unresolved_of_missing
+                            stateNature.reading.retainedWindow socialist (fun _ c => c.criterion)
+                            (fun _ c => c.regimeCriterion stateNature.regime.id)
+                            ⟨meaning, criteria none socialist meaning⟩ rfl rfl answer
 
                         let compare := @CnLaw.Syntax.NodeCompetition.Candidate.objectClassification
                           Bool ObjectId ObjectId OrgId ObjectId (ContextualClassification ObjectId)
@@ -356,15 +353,17 @@ formalized_article article1
                                 q.clock instant partyLeadership.reading.source = true),
                             compare fundamentalSystem.socialismFromFirst none]
                         exact node_competition% socialismInterpretations with alternatives using
-                          #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide,
-                              ⟨query none true, true, true, false, rfl, ⟨rfl, rfl⟩,
-                                general none, atDate none, by decide⟩⟩,
-                            ⟨⟨0, by decide⟩, ⟨2, by decide⟩, by decide,
-                              ⟨query (some false) true, true, true, false, rfl, rfl,
-                                general (some false), fromFirst false true, by decide⟩⟩,
-                            ⟨⟨1, by decide⟩, ⟨2, by decide⟩, by decide,
-                              ⟨query (some true) true, true, false, true, ⟨rfl, rfl⟩, rfl,
-                                atDate (some true), fromFirst true true, by decide⟩⟩] } =>
+                          #[CnLaw.Syntax.NodeCompetition.Certificate.opposite
+                              ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)
+                              (query none true) true true rfl ⟨rfl, rfl⟩ (general none) (atDate none),
+                            CnLaw.Syntax.NodeCompetition.Certificate.opposite
+                              ⟨0, by decide⟩ ⟨2, by decide⟩ (by decide)
+                              (query (some false) true) true true rfl rfl
+                              (general (some false)) (fromFirst false true),
+                            CnLaw.Syntax.NodeCompetition.Certificate.opposite
+                              ⟨1, by decide⟩ ⟨2, by decide⟩ (by decide)
+                              (query (some true) true) true false ⟨rfl, rfl⟩ rfl
+                              (atDate (some true)) (fromFirst true true)] } =>
               ClauseTree.word
                 { explanation := "本款未另选时沿用第一款的限定；另有一般读法与 2018 年语境读法。"
                   value := .temporalConcept stateNature.ideology

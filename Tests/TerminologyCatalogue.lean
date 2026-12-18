@@ -81,6 +81,11 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
 
 open CnLaw.Semantics.Constitution.StateInstitutions in
 #guard fundamentalSystem.socialismInterpretationsCompetition.problems.isEmpty
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard
+  let sources := fundamentalSystem.socialismInterpretationsCompetition.sources
+  sources.size == 3 && sources.all (·.fragment.isSome)
+
 
 open CnLaw.Semantics.Constitution.StateInstitutions in
 #guard ((article1 .enacted1982).any fun row =>

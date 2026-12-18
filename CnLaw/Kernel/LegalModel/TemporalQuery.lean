@@ -90,6 +90,25 @@ def ObjectClassificationQuery.classifiesAt
   query.classification.judgesObjectAt query.observed concept (query.selectedAt concept)
     model query.instant object answer
 
+/-- Introduce a classification from an explicit selection and the required
+evidence. A negative answer requires a proof of the negative criterion. -/
+theorem ObjectClassificationQuery.classifiesAt_of_selected
+    (query : ObjectClassificationQuery Instant Concept Identity Subject Property Criterion)
+    (model : (reading : ConceptReading) → Criterion reading → LegalModel (Identity → Prop))
+    (concept : Concept) (object : Identity) (answer : Bool) (selected : SelectedReading Criterion)
+    (observed : query.observed query.instant object)
+    (choice : query.selectedAt concept query.instant = some selected)
+    (registered : selected.reading ∈ query.classification.readingsAt query.instant concept)
+    (readingActive : query.classification.sourceValid selected.reading.source query.instant = true)
+    (criterionPresent : selected.classification ∈
+      query.classification.classificationsAt query.instant concept selected.reading)
+    (criterionActive : query.classification.sourceValid
+      (model selected.reading selected.classification).reading.source query.instant = true)
+    (answerAgrees : (model selected.reading selected.classification).expected object ↔ answer = true) :
+    query.classifiesAt model concept object answer :=
+  ⟨observed, selected, choice, List.mem_filter.mpr ⟨registered, readingActive⟩,
+    criterionPresent, criterionActive, answerAgrees⟩
+
 /-- AI: Resolve a sourced, uniquely designated object, then test the queried
 identity. An invalid interval, unknown observation or unresolved designation
 gives neither a positive nor a negative answer. -/
@@ -163,6 +182,25 @@ def ObjectClassificationQuery.interpretRefinement
       have sameRegime := Option.some.inj (hr.symm.trans hr'')
       have sameIdeology : li = ri := by cases li <;> cases ri <;> simp_all
       rw [la, rb, sameIdeology, sameRegime]⟩
+
+/-- The absence of the second criterion prevents either Boolean answer.
+The caller must identify the actual selected reading; unknown is not false. -/
+theorem ObjectClassificationQuery.refinement_unresolved_of_missing
+    (query : ObjectClassificationQuery Instant Concept Identity Subject Property Criterion)
+    (window : TemporalValidity.ProvisionWindow) (concept : Concept)
+    (base : (reading : ConceptReading) → Criterion reading → LegalModel (Identity → Prop))
+    (refineWith : (reading : ConceptReading) → Criterion reading →
+      Option (LegalModel (Identity → Option Bool)))
+    (selected : SelectedReading Criterion)
+    (choice : query.selectedAt concept query.instant = some selected)
+    (missing : refineWith selected.reading selected.classification = none) (answer : Bool) :
+    ¬ (ObjectClassificationQuery.interpretRefinement window concept base refineWith).judgesObjectAt
+      query answer := by
+  rintro ⟨_, _, actual, chosen, _, _, _, refined, found, _⟩
+  have same := Option.some.inj (chosen.symm.trans choice)
+  subst selected
+  rw [missing] at found
+  contradiction
 
 def ObjectClassificationQuery.interpretDesignation [DecidableEq Subject] [DecidableEq Property]
     [DecidableEq Identity]
