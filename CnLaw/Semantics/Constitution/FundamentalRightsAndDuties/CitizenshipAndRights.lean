@@ -14,7 +14,7 @@ open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 
 formalized_article article33
   retained_from .enacted1982
-  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.uniqueSentenceSource?
+  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex
   where
   -- AI 层级原文：句子｜凡具有中华人民共和国国籍的人都是中华人民共和国公民。
   | S defineCitizenship source 33 "1"

@@ -45,6 +45,27 @@ def SourceText.inEdition (edition : CnLaw.Edition.Reference) (article : ArticleI
     (paragraph : String) (quotation : String) : SourceText :=
   ⟨⟨.registered edition.instrument, edition.key, article, paragraph⟩, quotation⟩
 
+/-- AI: Sentence addresses derived from archived, complete editions. A source
+index binds edition, article, wording, and printed address as data rather than
+letting an arbitrary locator invent an address from the query input. -/
+structure PrintedSentenceIndex where
+  instrument : String
+  rows : List (ArticleId × List (String × List (List String × String)))
+
+def PrintedSentenceIndex.find? (index : PrintedSentenceIndex) (edition : Edition.Reference)
+    (article : ArticleId) (quotation : String) : Option SourceText := do
+  if edition.instrument != index.instrument || edition.key.isEmpty || quotation.isEmpty then none else
+    let [(_, sentences)] := index.rows.filter (fun row => row.1 == article) | none
+    let locations := sentences.flatMap fun (text, places) =>
+      if text == quotation then
+        places.filterMap fun (editions, paragraph) =>
+          if editions.contains edition.key then some paragraph else none
+      else []
+    match locations with
+    | [paragraph] => if paragraph.isEmpty then none else
+        some (SourceText.inEdition edition article paragraph quotation)
+    | _ => none
+
 /-- AI: A pending catalog cannot construct a registered law identity. -/
 structure PendingEditionCatalog (key : String) where
   title : String

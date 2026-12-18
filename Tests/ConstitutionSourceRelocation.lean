@@ -4,7 +4,7 @@ import CnLaw.Syntax.Article
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 
 open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs (uniqueSentenceSource?)
+open CnLaw.Generated.Constitution.RetainedParagraphs (uniqueSentenceSource? sentenceIndex)
 
 private def oldClause := "国家维护社会主义法制的统一和尊严。"
 private def inserted := "中华人民共和国实行依法治国，建设社会主义法治国家。"
@@ -20,6 +20,18 @@ private def source (edition : Edition) (quotation : String) :=
 #guard (uniqueSentenceSource? ⟨"cn_01_001", "2018-03-11"⟩ 5 (oldClause ++ "。")).isNone
 #guard (uniqueSentenceSource? ⟨"cn_01_001", "2018-03-11"⟩ 3
   "国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。").isNone
+
+-- An ambiguous archive cannot acquire a default printed location by row order.
+private def duplicate2018 := { sentenceIndex with rows := sentenceIndex.rows ++
+    [(CnLaw.ArticleId.ordinary 5, [(oldClause, [(["2018-03-11"], "999")])])] }
+#guard (duplicate2018.find? ⟨"cn_01_001", "2018-03-11"⟩ 5 oldClause).isNone
+
+-- The author entry requires archive data, not a custom callback.
+example : True := by
+  fail_if_success
+    let _index : CnLaw.LawSource.PrintedSentenceIndex :=
+      fun ref article quote => some (CnLaw.LawSource.SourceText.inEdition ref article "999" quote)
+  trivial
 
 private def model : LegalModel String :=
   ⟨{ source := editionFamily.source .enacted1982 5 "1" oldClause
@@ -86,7 +98,7 @@ private def exactAddresses (edition : String) :=
 -- This fixture checks the author entry and the index. The same export is
 -- selectable at the actual printed position, without an alias at the old address.
 formalized_article relocationIndexFixture retained_from .enacted1982
-  locate_sources uniqueSentenceSource? where
+  locate_sources sentenceIndex where
   | S sameWords source 5 "1"
     | NOUN "国家"
     | VERB "维护"

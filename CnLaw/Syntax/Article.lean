@@ -1496,16 +1496,16 @@ policies that remove tokens require the general per-edition tree route. -/
 def ArticleSentence.checkedPrintedSourceFor {Edition Value : Type} {Component : Type u}
     [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
     (editions : List Edition) (base : LegalModel Value)
-    (locate : CnLaw.Edition.Reference → CnLaw.ArticleId → String → Option CnLaw.LawSource.SourceText)
+    (archive : CnLaw.LawSource.PrintedSentenceIndex)
     (tree : ClauseTree Component)
     (_stable : (tree.indexedEditionReviews 0).2.isEmpty = true := by decide)
     (_wording : ((tree.layout.tree? (tree.components.map SourceComponent.text)).bind
       (fun realized => ReadingTree.bind? realized base.reading)).isSome = true := by decide)
     (_sources : (!editions.isEmpty && editions.all (fun e =>
-      ((RetainedSource.atPrintedAddress (Component := Component) family base locate).readingAt e).isSome))
-        = true := by decide) : Edition → Option (RetainedSentenceBinding Value) :=
+      ((RetainedSource.atPrintedAddress (Component := Component) family base archive.find?).readingAt e).isSome))
+        = true := by decide +kernel) : Edition → Option (RetainedSentenceBinding Value) :=
   let source : RetainedSource Edition Component Value :=
-    RetainedSource.atPrintedAddress family base locate
+    RetainedSource.atPrintedAddress family base archive.find?
   fun edition => if editions.contains edition then
     retainedTreeBinding? key family (RetainedNode.fixed tree) source.readingAt source.evaluate edition
   else none

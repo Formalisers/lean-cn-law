@@ -76,14 +76,17 @@ def render(addresses, articles=()):
             for phrase, paragraphs in positions.items():
                 if len(paragraphs) == 1:
                     located[article, phrase][paragraphs[0]].append(row["edition"])
-    entries = []
+    entries = defaultdict(list)
     for (article, phrase), locations in located.items():
-        rows = ", ".join(f"({json.dumps(editions)}, {para})" for para, editions in locations.items())
-        entries.append(f"  ({article}, {json.dumps(phrase, ensure_ascii=False)}, [{rows}])")
+        rows = ", ".join(f"({json.dumps(editions)}, {json.dumps(str(para))})" for para, editions in locations.items())
+        entries[article].append(f"({json.dumps(phrase, ensure_ascii=False)}, [{rows}])")
     body = "\n".join(
         f"  | {article}, {para} => [" + ",\n      ".join(cases) + "]"
         for (article, para), cases in by_address.items())
-    sentence_index = ",\n".join(entries)
+    sentence_index = ",\n".join(
+        f"  (.ordinary {a}, [" + ",\n    ".join(sentences) + "])"
+        for a, sentences in entries.items()
+    )
     return f'''-- Generated from manifest-checked fixed texts and amendments.
 import CnLaw.Kernel.LawSource
 
@@ -93,8 +96,11 @@ private def rowsAt : Nat → Nat → List (List String × String × List String)
 {body}
   | _, _ => []
 
-private def sentenceRows : List (Nat × String × List (List String × Nat)) := [
-{sentence_index}]
+/-- AI: Exact sentence addresses generated from the pinned article bodies. -/
+def sentenceIndex : CnLaw.LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001", [
+{sentence_index}
+]⟩
 
 /-- Select the actual source paragraph of this instrument and edition.
 Ambiguous, missing or foreign evidence does not supply a quotation. -/
@@ -121,14 +127,8 @@ def fullStopSentenceAt? (edition : CnLaw.Edition.Reference) (article paragraph s
 /-- An exact complete sentence can identify a renumbered paragraph only within
 an independently supplied full article of the requested edition. Multiple
 occurrences, omitted coverage, or unrecognized sentence boundaries fail closed. -/
-def uniqueSentenceSource? (edition : CnLaw.Edition.Reference) (article : CnLaw.ArticleId)
-    (quotation : String) : Option CnLaw.LawSource.SourceText := do
-  if edition.instrument != "cn_01_001" || article.extension != .plain then none else
-    let (_, _, locations) ← sentenceRows.find? (fun (a, text, _) => a == article.base && text == quotation)
-    match locations.filter (fun (keys, _) => keys.contains edition.key) with
-    | [(_, paragraph)] => some (CnLaw.LawSource.SourceText.inEdition edition
-          article (toString paragraph) quotation)
-    | _ => none
+def uniqueSentenceSource? :=
+  sentenceIndex.find?
 
 end CnLaw.Generated.Constitution.RetainedParagraphs
 '''

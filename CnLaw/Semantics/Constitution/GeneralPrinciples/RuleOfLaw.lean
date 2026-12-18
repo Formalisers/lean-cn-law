@@ -14,7 +14,7 @@ open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermi
 
 formalized_article article5
   retained_from .enacted1982
-  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.uniqueSentenceSource?
+  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex
   where
   -- AI 层级原文：句子｜中华人民共和国实行依法治国，建设社会主义法治国家。
   | S ruleOfLawState source 5 "1" retained_from .amended1999
