@@ -26,6 +26,17 @@ When an index is stale, ambiguous or cyclic, imports are not injected; Lean
 checks the original text and the cause is logged in the Lean output. Quick fixes with immediate edits to the same document are mapped back to the authored buffer. Lazy actions, commands, cross-file edits, unsupported widget RPCs remain disabled on buffers with generated imports rather than using wrong coordinates.
 It is not enabled by the repository.
 
+### Large catalogues
+
+Use the compact `terminology-bindings.sqlite` from verified CI where available.
+You can also project a full, verified catalogue once with
+`python3 scripts/term_binding_index.py --index INDEX.json --output bindings.sqlite --commit SHA`.
+The database stores only exact declaration names, their reusable modules, and
+indexed suffixes; editors and builds do not load the full interpretation
+catalogue on the edit path. The JSON remains the source for legally meaningful
+interpretation comparisons, citations and historical versions. Both files are
+bound to the same clean commit. As before, ambiguous or stale references fail.
+
 ### Real-article regression
 
 With the project built and the same pinned index, set

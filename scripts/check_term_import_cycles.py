@@ -14,36 +14,21 @@ import tempfile
 
 from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
 from semantic_mutation_check import mask_lean_source
+from term_binding_index import BindingReader, binding_reader, pinned_owners
 
 _TERM_REF = re.compile(r"(?<![\w.])use_term[ \t\r\n]+([\w'.]+)")
-_SHA = re.compile(r"[0-9a-f]{40}")
-
-
-def pinned_owners(index: dict, revision: str) -> dict[str, str]:
-    """A discovered owner is usable only from the exact clean, full index."""
-    if (not _SHA.fullmatch(revision) or index.get("commit") != revision
-            or index.get("dirty") is not False or index.get("modules") != ["CnLaw"]):
-        raise ValueError("Use a clean full terminology index locked to the exact requested SHA.")
-    out: dict[str, str] = {}
-    for entry in index["entries"]:
-        name = entry["id"]
-        label = entry.get("reuse", {}).get("import")
-        if label is None:
-            continue  # Discoverable explanation does not imply a reusable declaration.
-        owner = label.removeprefix("import ")
-        if not label.startswith("import ") or not valid_module_name(owner) or name in out:
-            raise ValueError(f"Invalid or duplicate indexed owner for {name}")
-        out[name] = owner
-    return out
 
 
 def term_references(source: str) -> set[str]:
     return {m[1] for m in _TERM_REF.finditer(mask_lean_source(source))}
 
 
-def proposed_imports(source: str, owners: dict[str, str]) -> set[str]:
+def proposed_imports(source: str, owners: dict[str, str] | BindingReader) -> set[str]:
     result = set()
     for key in sorted(term_references(source)):
+        if isinstance(owners, BindingReader):
+            result.add(owners.resolve(key))
+            continue
         if key in owners:
             result.add(owners[key])
             continue
@@ -92,7 +77,6 @@ def check_edges(existing: dict[str, set[str]], proposed: dict[str, set[str]]) ->
 
 def check_worktree(root: Path, files: set[str], index_path: Path, revision: str, *,
                    buffers: dict[str, str] | None = None) -> dict[str, list[str]]:
-    owners = pinned_owners(json.loads(index_path.read_text(encoding="utf-8")), revision)
     buffers = buffers or {}
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean"],
@@ -105,7 +89,8 @@ def check_worktree(root: Path, files: set[str], index_path: Path, revision: str,
     def source(p: str) -> str:
         return buffers[p] if p in buffers else (root / p).read_text(encoding="utf-8")
     source_paths = [p for p in sorted(files | buffers.keys()) if p in mods]
-    proposed = {mods[p]: proposed_imports(source(p), owners) for p in source_paths}
+    with binding_reader(index_path, revision) as owners:
+        proposed = {mods[p]: proposed_imports(source(p), owners) for p in source_paths}
     external = {owner for module, deps in proposed.items() for owner in deps if owner != module}
     if not external:
         return {}
