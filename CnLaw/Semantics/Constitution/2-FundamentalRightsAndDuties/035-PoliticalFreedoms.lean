@@ -1,4 +1,6 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 
 /-!
 # 宪法第二章：言论、出版、集会、结社、游行、示威的自由
@@ -13,6 +15,7 @@ namespace CnLaw.Semantics.Constitution.PoliticalFreedoms
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 
 formalized_article article35
   retained_from .enacted1982
@@ -23,7 +26,11 @@ formalized_article article35
     | NOUN
       | PROPN "中华人民共和国" =>
           use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
-      | NOUN "公民"
+      | NOUN "公民" =>
+          use_term protectListedOwnership.citizenTerm =>
+            model_word citizen : ObjectId := protectListedOwnership.citizen =>
+              { explanation := "六项自由的共同适用主体；不把特定活动的参加者当作公民的定义。",
+                value := .term citizen }
     -- AI 层级原文：动词短语｜有言论、出版、集会、结社、游行、示威的自由
     | VERB
       | VERB "有"
@@ -32,46 +39,54 @@ formalized_article article35
         -- AI 层级原文：动词短语·修饰｜言论、出版、集会、结社、游行、示威的
         | VERB .adjunction
           | NOUN "言论" =>
-              model_word root_field speech : ObjectId := ⟨"cn.constitution.art35.freedomOfSpeech"⟩ =>
+              model_word speech : ObjectId := ⟨"cn.constitution.art35.freedomOfSpeech"⟩ =>
                 { explanation := "言论自由是六项并列自由之一；不由此判定具体表达是否受保护。"
                   value := .term speech }
           | PUNCT "、" []
           | VERB "出版" .conj =>
-              model_word root_field publication : ObjectId := ⟨"cn.constitution.art35.freedomOfPublication"⟩ =>
+              model_word publication : ObjectId := ⟨"cn.constitution.art35.freedomOfPublication"⟩ =>
                 { explanation := "出版自由单列，不与新闻出版管理职权的条文混同。"
                   value := .term publication }
           | PUNCT "、" []
           | VERB "集会" .conj =>
-              model_word root_field assembly : ObjectId := ⟨"cn.constitution.art35.freedomOfAssembly"⟩ =>
+              model_word assembly : ObjectId := ⟨"cn.constitution.art35.freedomOfAssembly"⟩ =>
                 { explanation := "集会自由单列；其他法律对集会游行示威的许可、时间地点限制不在本句内。"
                   value := .term assembly }
           | PUNCT "、" []
           | VERB "结社" .conj =>
-              model_word root_field association : ObjectId := ⟨"cn.constitution.art35.freedomOfAssociation"⟩ =>
+              model_word association : ObjectId := ⟨"cn.constitution.art35.freedomOfAssociation"⟩ =>
                 { explanation := "结社自由单列，不由此直接认定任何组织已经登记或成立。"
                   value := .term association }
           | PUNCT "、" []
           | VERB "游行" .conj =>
-              model_word root_field procession : ObjectId := ⟨"cn.constitution.art35.freedomOfProcession"⟩ =>
+              model_word procession : ObjectId := ⟨"cn.constitution.art35.freedomOfProcession"⟩ =>
                 { explanation := "游行自由单列，与集会、示威分别进入效果，不互相替代。"
                   value := .term procession }
           | PUNCT "、" []
           | VERB "示威" .conj =>
-              model_word root_field demonstration : ObjectId := ⟨"cn.constitution.art35.freedomOfDemonstration"⟩ =>
+              model_word demonstration : ObjectId := ⟨"cn.constitution.art35.freedomOfDemonstration"⟩ =>
                 { explanation := "示威自由单列，与游行、集会分别进入效果，不互相替代。"
                   value := .term demonstration }
           | PART "的" []
         | NOUN "自由" =>
-            model_word root_field entitlement :
-                (CnLaw.RulePair.Rule (FactStatus × FactStatus)
-                  (List ObjectId) FactStatus) :=
+            model_word freedomHead : ObjectId := ⟨"cn.constitution.art35.politicalFreedoms"⟩ =>
+              { explanation := "六项并列动作共同修饰「自由」。", value := .term freedomHead }
+      , { description :=
+            "六项以顿号并列，共用「的」修饰中心语「自由」；六项分别写入同一权利效果，互不设定前提。",
+          formalization := fun node =>
+            model_phrase root_field entitlement :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus) (List ObjectId) FactStatus) :=
               { applies := fun (inScope, citizen) => inScope.and citizen
                 blocked := fun _ => .negated
                 effect := [politicalFreedoms.speech, politicalFreedoms.publication,
                   politicalFreedoms.assembly, politicalFreedoms.association,
                   politicalFreedoms.procession, politicalFreedoms.demonstration] } =>
-              { explanation := "六项自由共用同一权利规则；公民身份成立且在本句范围内时生效，没有另设例外。"
-                value := .term entitlement }
-      , { description :=
-            "六项以顿号并列，共用「的」修饰中心语「自由」；六项分别写入同一权利效果，互不设定前提。" }
+            model_phrase root_field freedomCategory : ObjectId := politicalFreedoms.freedomHead =>
+            model_phrase root_field freedomFor :
+              (ObjectId → FactStatus → (ObjectId → FactStatus) → FactStatus) :=
+              (fun freedom inScope evidence =>
+                let rule := politicalFreedoms.entitlement
+                if rule.effect.contains freedom then
+                  rule.activeStatus (inScope, evidence politicalFreedoms.citizen)
+                else .negated) => node }
     | PUNCT "。"

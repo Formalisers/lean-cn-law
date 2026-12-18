@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution.PoliticalFreedoms
@@ -29,3 +29,19 @@ private def spanText (row : SentenceProjection) (bounds : Nat × Nat) : String :
     spanText row modifier.span == "言论、出版、集会、结社、游行、示威的" &&
     modifier.parent.isSome && row.tree.constituentSpans.any (fun head =>
       spanText row head.span == "自由" && head.parent == modifier.parent)
+
+#guard sentences.all (fun row =>
+  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
+      (·.reference.key == row.source.provision.edition)) >>= fun version =>
+    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 35 1).any
+        (·.quotation == row.source.quotation))
+
+private def query := politicalFreedoms.model.expected.freedomFor
+#guard freedomRule.effect.all (fun freedom =>
+  query freedom .established (fun key =>
+    if key == politicalFreedoms.citizen then .established else .negated) == .established)
+#guard freedomRule.effect.all (fun freedom =>
+  query freedom .established (fun key =>
+    if key == politicalFreedoms.citizen then .undetermined else .established) == .undetermined)
+#guard query ⟨"unlisted-freedom"⟩ .established (fun _ => .established) == .negated
+#guard politicalFreedoms.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")

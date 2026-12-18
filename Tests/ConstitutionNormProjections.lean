@@ -32,7 +32,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«034-ElectoralRights»
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
