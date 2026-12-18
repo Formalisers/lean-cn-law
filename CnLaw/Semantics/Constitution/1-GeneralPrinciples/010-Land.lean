@@ -1,0 +1,549 @@
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
+
+/-!
+# 宪法总纲：土地归属、征收征用与利用
+
+1988 年变更第四款并增设使用权转让句；2004 年变更第三款并明定补偿。
+区分所有权、使用权和行使征收征用权；不凭条文名称或法源版别确认个案权属、批准或处罚。
+-/
+namespace CnLaw.Semantics.Constitution.Land
+
+open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Generated.Constitution.RetainedParagraphs
+open CnLaw.Semantics.Constitution.CollectiveEconomy (boundedRuralRights)
+
+formalized_article article10
+  retained_from .enacted1982
+  where
+  -- AI 层级原文：句子｜城市的土地属于国家所有。
+  | S urbanLand source 10 "1"
+    -- AI 层级原文：名词短语｜城市的土地
+    | NOUN
+      -- AI 层级原文：名词短语·修饰｜城市的
+      | NOUN .adjunction
+        | NOUN "城市" =>
+            model_word root_field city : ObjectId := ⟨"cn.constitution.art10.urbanArea"⟩ =>
+              { explanation := "限制本款所指土地的地域类别，实际区位另核。"
+                value := .term city }
+        | PART "的" []
+      | NOUN "土地" export_term landTerm =>
+          model_word root_field land : ObjectId := ⟨"cn.constitution.art10.land"⟩ =>
+            { explanation := "土地为所有权的客体；不是所有权本身，也不是使用权。", value := .term land }
+    -- AI 层级原文：动词短语｜属于国家所有
+    | VERB
+      | VERB "属于"
+      -- AI 层级原文：名词短语｜国家所有
+      | NOUN
+        | NOUN "国家" =>
+            model_word root_field state : OrgId := stateNature.subject.id =>
+              { explanation := "该类土地的所有者；城市类别的个案事实另核。", value := .term state }
+        | NOUN "所有"
+      , { formalization := fun node =>
+            model_phrase root_field applies : (FactStatus → FactStatus → FactStatus) :=
+              FactStatus.and =>
+            model_phrase ownershipFor :
+              (FactStatus → (ObjectId → FactStatus) → FactStatus × Option OrgId) :=
+              (fun force classify =>
+                let status := applies force ((classify urbanLand.land).and (classify urbanLand.city))
+                (status, if status == .established then some urbanLand.state else none)) => node }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜农村和城市郊区的土地，除由法律规定属于国家所有的以外，属于集体所有；宅基地和自留地、自留山，也属于集体所有。
+  | S collectiveLand source 10 "2"
+    -- AI 层级原文：从句｜农村和城市郊区的土地，除由法律规定属于国家所有的以外，属于集体所有
+    | S
+      -- AI 层级原文：名词短语｜农村和城市郊区的土地
+      | NOUN
+        -- AI 层级原文：名词短语·修饰｜农村和城市郊区的
+        | NOUN .adjunction
+          -- AI 层级原文：名词短语｜农村和城市郊区
+          | NOUN
+            | NOUN "农村" =>
+                model_word root_field ruralArea : ObjectId := ⟨"cn.constitution.art10.ruralArea"⟩ =>
+                  { explanation := "与城市郊区并列；两类同受依法国家所有的例外限制。"
+                    value := .term ruralArea }
+            | CCONJ "和" []
+            -- AI 层级原文：名词短语｜城市郊区
+            | NOUN .conj export_term suburbTerm
+              | NOUN "城市"
+              | NOUN "郊区"
+              , { description := "城市郊区是与农村并列的地域类别，不等同于城市全部土地。"
+                  formalization := fun node =>
+                    model_phrase root_field suburbanArea : ObjectId :=
+                      ⟨"cn.constitution.art10.suburbanArea"⟩ => node }
+          | PART "的" []
+        | NOUN "土地" =>
+            use_term urbanLand.landTerm =>
+              model_word root_field ruralLand : ObjectId := urbanLand.land =>
+                { explanation := "复用前款的土地客体；此处另有相应的地域和权属条件。"
+                  value := .term ruralLand }
+      | PUNCT "，"
+      -- AI 层级原文：介词短语·修饰｜除由法律规定属于国家所有的以外
+      | ADP .adjunction
+        | ADP "除"
+        -- AI 层级原文：从句｜由法律规定属于国家所有的
+        | S
+          -- AI 层级原文：介词短语·修饰｜由法律
+          | ADP .adjunction
+            | ADP "由"
+            | NOUN "法律"
+          | VERB "规定"
+          -- AI 层级原文：动词短语｜属于国家所有
+          | VERB
+            | VERB "属于"
+            -- AI 层级原文：名词短语｜国家所有
+            | NOUN
+              | NOUN "国家"
+              | NOUN "所有"
+              , { description := "依法国家所有是例外，不从土地名称直接认定权属。"
+                  formalization := fun node =>
+                    model_phrase root_field stateOwnershipException : ObjectId :=
+                      ⟨"cn.constitution.art10.stateOwnershipByLaw"⟩ => node }
+          | PART "的"
+        | ADP "以外"
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜属于集体所有
+      | VERB
+        | VERB "属于"
+        -- AI 层级原文：名词短语｜集体所有
+        | NOUN
+          | NOUN "集体"
+          | NOUN "所有"
+          , { description := "集体是所有者类别，不据此认定一个具体集体。"
+              formalization := fun node =>
+                model_phrase root_field collectiveOwner : ObjectId := ⟨"cn.constitution.art10.collectiveLandOwner"⟩ => node }
+        , { description := "依法国家所有是农村与城市郊区两类的例外；不知道是否有此例外时，不推定集体所有。",
+            formalization := fun node =>
+              model_phrase root_field rural :
+                (FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
+                (fun (inScope, rural, suburban, stateByLaw) =>
+                  inScope.and ((rural.or suburban).and stateByLaw.not)) =>
+              model_phrase ruralOwnershipFor :
+                (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) → FactStatus) :=
+                (fun force classify rights =>
+                  rural (force.and (classify collectiveLand.ruralLand), classify collectiveLand.ruralArea,
+                    classify collectiveLand.suburbanArea, rights collectiveLand.stateOwnershipException)) =>
+              model_phrase ruralHolding :
+                (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
+                  FactStatus × Option ObjectId) :=
+                (fun force classify rights =>
+                  let status := ruralOwnershipFor force classify rights
+                  (status, if status == .established then some collectiveLand.collectiveOwner else none)) => node }
+    | PUNCT "；"
+    -- AI 层级原文：从句｜宅基地和自留地、自留山，也属于集体所有
+    | S
+      -- AI 层级原文：名词短语｜宅基地和自留地、自留山
+      | NOUN
+        | NOUN "宅基地" export_term homesteadTerm =>
+            model_word root_field homestead : ObjectId := ⟨"cn.constitution.art10.homestead"⟩ =>
+              { explanation := "独立列示的土地类别，不从本句确认个案资格或使用范围。"
+                value := .term homestead }
+        | CCONJ "和" []
+        -- AI 层级原文：名词短语｜自留地、自留山
+        | NOUN .conj
+          | NOUN "自留地" =>
+              use_term boundedRuralRights.retainedPlotTerm =>
+                model_word root_field reservedPlot : ObjectId := boundedRuralRights.land =>
+                  { explanation := "复用第八条的资源术语；这里说明归属而非经营权。"
+                    value := .term reservedPlot }
+          | PUNCT "、"
+          | NOUN "自留山" .conj =>
+              use_term boundedRuralRights.retainedHillTerm =>
+                model_word root_field reservedHill : ObjectId := boundedRuralRights.hill =>
+                  { explanation := "复用第八条的资源术语；这里说明归属而非经营权。"
+                    value := .term reservedHill }
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜也属于集体所有
+      | VERB
+        | ADV "也"
+        | VERB "属于"
+        -- AI 层级原文：名词短语｜集体所有
+        | NOUN
+          | NOUN "集体"
+          | NOUN "所有"
+          , { description := "沿用前一分句的所有者类别，不搬来前一分句的除外条件。"
+              formalization := fun node =>
+                model_phrase root_field listedOwner : ObjectId := collectiveLand.collectiveOwner => node }
+        , { description := "分号后明确列出的三类；不把前一分句的除外状语自动带到这三个词上。",
+            formalization := fun node =>
+              model_phrase root_field listed :
+                (FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
+                (fun (inScope, homestead, reservedPlot, reservedHill) =>
+                  inScope.and (homestead.or (reservedPlot.or reservedHill))) =>
+              model_phrase listedOwnershipFor :
+                (FactStatus → (ObjectId → FactStatus) → FactStatus) :=
+                (fun force classify =>
+                  listed (force, classify collectiveLand.homestead, classify collectiveLand.reservedPlot,
+                    classify collectiveLand.reservedHill)) =>
+              model_phrase listedHolding :
+                (FactStatus → (ObjectId → FactStatus) → FactStatus × Option ObjectId) :=
+                (fun force classify =>
+                  let status := listedOwnershipFor force classify
+                  (status, if status == .established then some collectiveLand.listedOwner else none)) => node }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜国家为了公共利益的需要，可以依照法律规定对土地实行征用。
+  | S acquireLand source
+      (open acquireLand in
+        ⟨fun edition => do
+            let ref ← editionFamily.reference? edition
+            let source ← fullStopSentenceAt? ref 10 3 0
+            return {
+              source := source
+              methods := [.literal]
+              conclusion := "国家为公共利益需要，可以依法对土地实行当版列明的取得方式。"
+              scopeNote := "2004 年版起须给予补偿；不从本款推断具体主管机关、程序完成或补偿数额。"
+            },
+         fun _ tree => do
+            let evaluate ← (tree.boundWordValueAt ⟨`exercise, .predicate⟩ "实行" exercise).join
+            let _ ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
+            let _ ← (tree.boundWordValueAt ⟨`publicInterestNeed, .nominal⟩ "需要" publicInterestNeed).join
+            let _ ← (tree.boundWordValueAt ⟨`legalBasis, .nominal⟩ "规定" legalBasis).join
+            let _ ← (tree.boundWordValueAt ⟨`land, .modifier⟩ "土地" land).join
+            let modality ← (tree.boundWordValueAt ⟨`power, .predicate⟩ "可以" power).join
+            guard (modality == .power)
+            let take ← tree.boundWordValueAt ⟨`taking, .coordination⟩ "征收" taking
+            let old ← tree.boundWordValueAt ⟨`earlierRequisition, .predicate⟩ "征用" earlierRequisition
+            let new ← tree.boundWordValueAt ⟨`requisition, .coordination⟩ "征用" requisition
+            let compensate ← tree.boundWordValueAt ⟨`compensation, .predicate⟩ "补偿" compensation
+            let [_] := [old, new].filterMap id | none
+            guard (take.isSome == new.isSome && compensate.isSome == new.isSome)
+            return evaluate take.isSome compensate.isSome⟩)
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
+          { explanation := "本款的权力主体，不等同于已确定具体执行机关。", value := .term state }
+    -- AI 层级原文：动词短语｜为了公共利益的需要，可以依照法律规定对土地实行征用
+    | VERB
+      -- AI 层级原文：介词短语·修饰｜为了公共利益的需要
+      | ADP .adjunction
+        | ADP "为了"
+        -- AI 层级原文：名词短语｜公共利益的需要
+        | NOUN
+          -- AI 层级原文：名词短语·修饰｜公共利益的
+          | NOUN .adjunction
+            -- AI 层级原文：名词短语｜公共利益
+            | NOUN export_term publicInterestTerm
+              | ADJ "公共"
+              | NOUN "利益"
+            | PART "的" []
+          | NOUN "需要" =>
+              model_word publicInterestNeed : ObjectId := ⟨"cn.constitution.art10.publicInterestNeed"⟩
+                at_slot ⟨`publicInterestNeed, .nominal⟩ =>
+                  { explanation := "共同限定征收或征用的目的，不以公共利益抽象表述代替实际需要。"
+                    value := .term publicInterestNeed }
+      | PUNCT "，"
+      | AUX "可以" =>
+          model_word power : NKind := .power at_slot ⟨`power, .predicate⟩ =>
+            { explanation := "在条件成立时的权力，不是个案批准或已行使事实。"
+              value := .term power }
+      -- AI 层级原文：介词短语·修饰｜依照法律规定
+      | ADP .adjunction
+        | ADP "依照"
+        -- AI 层级原文：名词短语｜法律规定
+        | NOUN
+          | NOUN "法律"
+          | NOUN "规定" =>
+              model_word legalBasis : ObjectId := ⟨"cn.constitution.art10.acquisitionLegalBasis"⟩
+                at_slot ⟨`legalBasis, .nominal⟩ =>
+                  { explanation := "对两种取得方式都要求有实际法律依据。"
+                    value := .term legalBasis }
+      -- AI 层级原文：介词短语·修饰｜对土地
+      | ADP .adjunction
+        | ADP "对"
+        | NOUN "土地" =>
+            use_term urbanLand.landTerm =>
+              model_word land : ObjectId := urbanLand.land at_slot ⟨`land, .modifier⟩ =>
+                { explanation := "征收或征用的客体是土地，不把客体身份本身当成权力依据。"
+                  value := .term land }
+      -- AI 层级原文：动词短语｜实行征用
+      | VERB
+        | VERB "实行" =>
+            model_word exercise :
+              (Bool → Bool → FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus →
+                FactStatus × FactStatus) :=
+              (fun hasTaking hasCompensation (inScope, publicNeed, legalBasis, take, requisition, occurred) =>
+                let action := (if hasTaking then take else .negated).or requisition
+                let power := inScope.and (publicNeed.and (legalBasis.and action))
+                (power, if hasCompensation then power.and occurred else .negated))
+              at_slot ⟨`exercise, .predicate⟩ =>
+                { explanation := "依范围、公共利益和法律依据判断权力；依法行使后另判断本版列明的补偿义务。",
+                  value := .term exercise }
+        | ([node_version retained_from .enacted1982 through .amended1999 =>
+              -- AI 层级原文：动词短语｜征用
+              (| VERB
+                | VERB "征用" =>
+                    model_word earlierRequisition : ObjectId := ⟨"cn.constitution.art10.requisition"⟩
+                      at_slot ⟨`earlierRequisition, .predicate⟩ =>
+                        { explanation := "2004 年以前本款只列征用；不把另一版新增的征收或补偿倒填。"
+                          value := .term earlierRequisition }),
+            node_version retained_from .amended2004 =>
+              -- AI 层级原文：动词短语｜征收或者征用并给予补偿
+              (| VERB
+                -- AI 层级原文：动词短语｜征收或者征用
+                | VERB
+                  | VERB "征收" =>
+                      model_word taking : ObjectId := ⟨"cn.constitution.art10.expropriation"⟩
+                        at_slot ⟨`taking, .coordination⟩ =>
+                          { explanation := "2004 年进入本款的独立方式，不与「征用」同一建模。",
+                            value := .term taking }
+                  | CCONJ "或者" []
+                  | VERB "征用" .conj =>
+                      model_word requisition : ObjectId := acquireLand.earlierRequisition
+                        at_slot ⟨`requisition, .coordination⟩ =>
+                          { explanation := "沿用此前的征用；2004 年起与征收为两个独立选项。"
+                            value := .term requisition }
+                | ADV "并"
+                -- AI 层级原文：动词短语｜给予补偿
+                | VERB
+                  | VERB "给予"
+                  | NOUN "补偿" =>
+                      model_word compensation : ObjectId := ⟨"cn.constitution.art10.compensation"⟩
+                        at_slot ⟨`compensation, .predicate⟩ =>
+                          { explanation := "补偿附随于前面的整个析取，不只配最近的「征用」。",
+                            value := .term compensation })])
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜任何组织或者个人不得侵占、买卖、出租或者以其他形式非法转让土地。
+  | S prohibitLandTransfer source
+      (open prohibitLandTransfer in
+        ⟨fun edition => do
+            let ref ← editionFamily.reference? edition
+            let source ← fullStopSentenceAt? ref 10 4 0
+            return {
+              source := source
+              methods := [.literal]
+              conclusion := "禁止侵占、买卖及其他形式的非法土地转让；1982 年版另列出租。"
+              scopeNote := "删去单列出租不等于授权所有出租；使用权转让与土地出售有别。"
+            },
+         fun _ tree => do
+            let evaluate ← (tree.boundWordValueAt ⟨`rule, .predicate⟩ "不得" rule).join
+            let subject ← (tree.boundWordValueAt ⟨`anyone, .nominal⟩ "任何" anyone).join
+            guard (subject == .universal)
+            let _ ← (tree.boundWordValueAt ⟨`organization, .coordination⟩ "组织" organization).join
+            let _ ← (tree.boundWordValueAt ⟨`person, .coordination⟩ "个人" person).join
+            let _ ← (tree.boundWordValueAt ⟨`encroach, .coordination⟩ "侵占" encroach).join
+            let _ ← (tree.boundWordValueAt ⟨`sell, .coordination⟩ "买卖" sell).join
+            let _ ← (tree.boundWordValueAt ⟨`transfer, .predicate⟩ "转让" transfer).join
+            let _ ← (tree.boundWordValueAt ⟨`unlawful, .predicate⟩ "非法" unlawful).join
+            let _ ← (tree.boundWordValueAt ⟨`objectLand, .predicate⟩ "土地" objectLand).join
+            let rent ← tree.boundWordValueAt ⟨`rental, .predicate⟩ "出租" rental
+            return evaluate rent.isSome⟩)
+    -- AI 层级原文：名词短语｜任何组织或者个人
+    | NOUN
+      | DET "任何" .det =>
+          model_word anyone : CnLaw.LegalModel.ScopeQuantifier := .universal
+            at_slot ⟨`anyone, .nominal⟩ =>
+              { explanation := "两类主体均不预先排除。", value := .term anyone }
+      -- AI 层级原文：名词短语｜组织或者个人
+      | NOUN
+        | NOUN "组织" =>
+            use_term prohibitUndermine.organizationTerm =>
+              model_word organization : ObjectId := ⟨"cn.constitution.art10.organizationTransferActor"⟩
+                at_slot ⟨`organization, .coordination⟩ =>
+                  { explanation := "组织是一个独立主体分支，不以个人条件代替。"
+                    value := .term organization }
+        | CCONJ "或者" []
+        | NOUN "个人" .conj =>
+            use_term prohibitUndermine.personTerm =>
+              model_word person : ObjectId := ⟨"cn.constitution.art10.personTransferActor"⟩
+                at_slot ⟨`person, .coordination⟩ =>
+                  { explanation := "个人是另一个独立分支，不复制第一条的个案判断。"
+                    value := .term person }
+    -- AI 层级原文：动词短语｜不得侵占、买卖、出租或者以其他形式非法转让土地
+    | VERB
+      | AUX "不得" =>
+          model_word rule :
+            (Bool → CnLaw.RulePair.Rule
+              (FactStatus × FactStatus × FactStatus × FactStatus × FactStatus ×
+                FactStatus × FactStatus × FactStatus × FactStatus)
+              NKind FactStatus) :=
+            (fun hasRental =>
+              { applies := fun (inScope, organization, person, encroaches, trades, rents, transfers, unlawful, land) =>
+                  let acts := encroaches.or (trades.or ((if hasRental then rents else .negated).or
+                    (transfers.and unlawful)))
+                  inScope.and ((organization.or person).and (acts.and land))
+                blocked := fun _ => .negated
+                effect := .prohibition })
+            at_slot ⟨`rule, .predicate⟩ =>
+              { explanation := "非法限定末项转让；主体、行为、土地对象和法源范围分别用已核证据。",
+                value := .term rule }
+      -- AI 层级原文：动词短语｜侵占、买卖、出租或者以其他形式非法转让
+      | VERB
+        | VERB "侵占" =>
+            model_word encroach : ObjectId := ⟨"cn.constitution.art10.encroachLand"⟩
+              at_slot ⟨`encroach, .coordination⟩ =>
+                { explanation := "这是一条独立的行为分支，不用其它违法行为代替。"
+                  value := .term encroach }
+        | PUNCT "、"
+          , { explanation := "分隔同一并列中的侵占与买卖。", value := .fromSyntax }
+        | VERB "买卖" .conj =>
+            model_word sell : ObjectId := ⟨"cn.constitution.art10.tradeLand"⟩
+              at_slot ⟨`sell, .coordination⟩ =>
+                { explanation := "对象是土地，不把下一句有条件的使用权转让并入此项。"
+                  value := .term sell }
+        | ([node_version retained_from .enacted1982 through .enacted1982 =>
+              -- AI 层级原文：动词短语｜、出租
+              (| VERB .conj
+                | PUNCT "、"
+                | VERB "出租" =>
+                    model_word rental : ObjectId := ⟨"cn.constitution.art10.rental"⟩
+                      at_slot ⟨`rental, .predicate⟩ =>
+                        { explanation := "旧版在禁止动作中另列出租；新版不在此单列。", value := .term rental }),
+            node_version retained_from .amended1988 absent])
+        | CCONJ "或者"
+        -- AI 层级原文：动词短语｜以其他形式非法转让
+        | VERB .conj
+          -- AI 层级原文：介词短语·修饰｜以其他形式
+          | ADP .adjunction
+            | ADP "以"
+            -- AI 层级原文：名词短语｜其他形式
+            | NOUN
+              | ADJ "其他"
+              | NOUN "形式"
+          | ADV "非法" .advmod =>
+              model_word unlawful : ObjectId := ⟨"cn.constitution.art10.unlawfulTransfer"⟩
+                at_slot ⟨`unlawful, .predicate⟩ =>
+                  { explanation := "只限定末项转让；不从转让本身推定违法。"
+                    value := .term unlawful }
+          | VERB "转让" =>
+              model_word transfer : ObjectId := ⟨"cn.constitution.art10.transferLand"⟩
+                at_slot ⟨`transfer, .predicate⟩ =>
+                  { explanation := "须与同层违法限定一起核对。", value := .term transfer }
+      | NOUN "土地" =>
+          use_term urbanLand.landTerm =>
+            model_word objectLand : ObjectId := urbanLand.land
+              at_slot ⟨`objectLand, .predicate⟩ =>
+                { explanation := "上述行为共同指向土地；不把所有权、使用权和土地本体混为一谈。"
+                  value := .term objectLand }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜土地的使用权可以依照法律的规定转让。
+  | S transferLandUse source 10 "4" retained_from .amended1988
+    -- AI 层级原文：名词短语｜土地的使用权
+    | NOUN export_term landUseRightTerm
+      -- AI 层级原文：名词短语·修饰｜土地的
+      | NOUN .adjunction
+        | NOUN "土地"
+        | PART "的"
+      -- AI 层级原文：名词短语｜使用权
+      | NOUN
+        | VERB "使用"
+        | NOUN "权"
+      , { description := "依法可转让的是土地使用权，不是土地本体或所有权。"
+          formalization := fun node =>
+            model_phrase root_field landUse : ObjectId :=
+              ⟨"cn.constitution.art10.landUseRight"⟩ => node }
+    -- AI 层级原文：动词短语｜可以依照法律的规定转让
+    | VERB
+      | AUX "可以" =>
+          model_word root_field modality : NKind := .permission =>
+            { explanation := "有法律依据时的允许，并非所有转让都已获批准。"
+              value := .term modality }
+      -- AI 层级原文：介词短语·修饰｜依照法律的规定
+      | ADP .adjunction
+        | ADP "依照"
+        -- AI 层级原文：名词短语｜法律的规定
+        | NOUN
+          -- AI 层级原文：名词短语·修饰｜法律的
+          | NOUN .adjunction
+            | NOUN "法律"
+            | PART "的"
+          | NOUN "规定" =>
+              model_word root_field legalBasis : ObjectId := ⟨"cn.constitution.art10.landUseTransferLegalBasis"⟩ =>
+                { explanation := "对使用权转让适用的法律依据，不能用存在使用权代替。"
+                  value := .term legalBasis }
+      | VERB "转让" =>
+          model_word root_field action : ObjectId := ⟨"cn.constitution.art10.transferLandUseRight"⟩ =>
+            { explanation := "区别于前句对土地本身的非法转让。", value := .term action }
+      , { formalization := fun node =>
+            model_phrase root_field rule :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+              { applies := fun (inScope, landUseRight, legalBasis) =>
+                  inScope.and (landUseRight.and legalBasis)
+                blocked := fun _ => .negated
+                effect := .permission } =>
+            model_phrase transferStatus :
+              (FactStatus → (ObjectId → ObjectId → FactStatus) → (ObjectId → FactStatus) → FactStatus) :=
+              (fun force action basis =>
+                if transferLandUse.modality == .permission then
+                  rule.activeStatus (force, action transferLandUse.action transferLandUse.landUse,
+                    basis transferLandUse.legalBasis)
+                else .undetermined) => node }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜一切使用土地的组织和个人必须合理地利用土地。
+  | S useLandReasonably source 10 "5"
+    -- AI 层级原文：名词短语｜一切使用土地的组织和个人
+    | NOUN
+      | DET "一切" .det =>
+          model_word root_field anyone : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+            { explanation := "对所有经核实的土地使用者适用。", value := .term anyone }
+      -- AI 层级原文：动词短语·修饰｜使用土地的
+      | VERB .adjunction
+        | VERB "使用" =>
+            model_word root_field uses : ObjectId := ⟨"cn.constitution.art10.usesLand"⟩ =>
+              { explanation := "先核实际使用关系，不以土地所有权代替。", value := .term uses }
+        | NOUN "土地" =>
+            use_term urbanLand.landTerm =>
+              model_word root_field parcel : ObjectId := urbanLand.land =>
+                { explanation := "使用活动所指客体沿用本条土地对象。", value := .term parcel }
+        | PART "的" []
+      -- AI 层级原文：名词短语｜组织和个人
+      | NOUN
+        | NOUN "组织" =>
+            use_term prohibitUndermine.organizationTerm =>
+              model_word root_field organization : ObjectId := ⟨"cn.constitution.art10.organizationLandUser"⟩ =>
+                { explanation := "属于组织的使用者照样受义务约束。", value := .term organization }
+        | CCONJ "和" []
+        | NOUN "个人" .conj =>
+            use_term prohibitUndermine.personTerm =>
+              model_word root_field person : ObjectId := ⟨"cn.constitution.art10.personLandUser"⟩ =>
+                { explanation := "个人使用者独立适用，不要求组织共同使用。", value := .term person }
+    -- AI 层级原文：动词短语｜必须合理地利用土地
+    | VERB
+      | AUX "必须" =>
+          model_word root_field modality : NKind := .duty =>
+            { explanation := "依法定条件触发现行义务，不预断用地已合理。", value := .term modality }
+      -- AI 层级原文：ADV·修饰｜合理地
+      | ADV .adjunction
+        | ADV "合理" =>
+            model_word root_field reasonable : ObjectId := ⟨"cn.constitution.art10.reasonableLandUse"⟩ =>
+              { explanation := "限定利用方式，是义务内容而不是对实际行为合规的判断。"
+                value := .term reasonable }
+        | PART "地" []
+      | VERB "利用" =>
+          model_word root_field useAction : ObjectId := ⟨"cn.constitution.art10.utilizeLand"⟩ =>
+            { explanation := "义务所约束的是实际利用行为，不改变土地归属。"
+              value := .term useAction }
+      | NOUN "土地" =>
+          use_term urbanLand.landTerm =>
+            model_word root_field dutyParcel : ObjectId := urbanLand.land =>
+              { explanation := "合理利用的对象是前面的同一类土地。", value := .term dutyParcel }
+      , { description := "土地使用者负有合理利用义务；并非要求组织和个人共同使用才受约束。",
+          formalization := fun node =>
+            model_phrase root_field rule :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+              { applies := fun (inScope, organization, person, usesLand) =>
+                  inScope.and ((organization.or person).and usesLand)
+                blocked := fun _ => .negated
+                effect := .duty } =>
+            model_phrase dutyFor :
+              (FactStatus → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
+                FactStatus × Option (NKind × ObjectId × ObjectId × ObjectId)) :=
+              (fun force classified used =>
+                let status :=
+                  if useLandReasonably.anyone == .universal && useLandReasonably.parcel == useLandReasonably.dutyParcel &&
+                     useLandReasonably.modality == .duty then
+                    rule.activeStatus (force, classified useLandReasonably.organization,
+                      classified useLandReasonably.person, used useLandReasonably.uses useLandReasonably.parcel)
+                  else .undetermined
+                (status, if status == .established then
+                  some (useLandReasonably.modality, useLandReasonably.useAction,
+                    useLandReasonably.reasonable, useLandReasonably.dutyParcel)
+                else none)) => node }
+    | PUNCT "。"
+
+end CnLaw.Semantics.Constitution.Land

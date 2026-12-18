@@ -1,6 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.Land
 
 private def rows := article10.reviewProjection.sentences
@@ -55,3 +56,104 @@ private def rentalOnly : FactStatus × FactStatus × FactStatus × FactStatus ×
 #guard useLandReasonably.model.expected.rule.effect == .duty
 #guard useLandReasonably.model.expected.rule.activeStatus (.established, .negated, .established, .established)
   == .established
+
+#guard [Edition.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018].all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2, 3, 4, 5].all fun p =>
+      let rs := rows.filter (fun row =>
+        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
+      (sourceAt? ref 10 p).any fun src =>
+        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
+
+private def rewriteRequisition (tree : ClauseTree ReviewTypeBinding) (move : Bool) :
+    ClauseTree ReviewTypeBinding :=
+  tree.fold fun tag children =>
+    let label := match tag with
+      | .terminal category token =>
+        if token.text == "征用" then
+          .terminal { category with tokenLayout := .token, anchor := none } token
+        else if move && token.text == "征收" then
+          let wrong : Anchor := ⟨`requisition, .coordination⟩
+          .terminal { category with tokenLayout := .anchored wrong, anchor := some wrong } token
+        else tag
+      | _ => tag
+    RoseTree.node label children
+
+private def rejectsMissingOrMovedRequisition (e : Edition) (move : Bool) : Bool :=
+  ((acquireLand.retainedSyntax e).join).any fun input =>
+    let bad := rewriteRequisition input move
+    (bad.components.map (·.text)) == (input.components.map (·.text)) &&
+    (acquireLand.retainedSource.evaluate e bad).isNone
+
+#guard rejectsMissingOrMovedRequisition .amended1999 false
+#guard rejectsMissingOrMovedRequisition .amended2004 false
+#guard rejectsMissingOrMovedRequisition .amended2004 true
+#guard ((acquireLand.retainedSyntax .amended2004).join).any fun tree =>
+  ((rewriteRequisition tree true).boundWordValueAt ⟨`requisition, .coordination⟩
+    "征用" acquireLand.requisition).isNone
+#guard acquireLand.requisition == acquireLand.earlierRequisition
+
+#guard urbanLand.ownershipFor .established
+  (fun key => if key == urbanLand.city || key == urbanLand.land then .established else .negated) ==
+  (.established, some urbanLand.state)
+#guard urbanLand.ownershipFor .established
+  (fun key => if key == urbanLand.land then .established else .undetermined) == (.undetermined, none)
+#guard [collectiveLand.ruralArea, collectiveLand.suburbanArea].all fun area =>
+  let classify := fun key =>
+    if key == collectiveLand.ruralLand || key == area then .established else .negated
+  collectiveLand.ruralOwnershipFor .established classify (fun _ => .negated) == .established &&
+  collectiveLand.ruralOwnershipFor .established classify (fun _ => .established) == .negated &&
+  collectiveLand.ruralOwnershipFor .established classify (fun _ => .undetermined) == .undetermined
+#guard [collectiveLand.homestead, collectiveLand.reservedPlot, collectiveLand.reservedHill].all fun kind =>
+  collectiveLand.listedOwnershipFor .established
+    (fun key => if key == kind then .established else .negated) == .established
+#guard (acquireLand.modelAt .amended2004).any (fun m =>
+  m.expected (.established, .established, .established, .established, .negated, .negated)
+    == (.established, .negated))
+#guard (acquireLand.modelAt .amended2004).any (fun m =>
+  m.expected (.established, .established, .established, .negated, .established, .undetermined)
+    == (.established, .undetermined))
+
+#guard transferLandUse.landUse != urbanLand.land
+#guard transferLandUse.transferStatus .established
+  (fun action target =>
+    if action == transferLandUse.action && target == transferLandUse.landUse
+    then .established else .negated)
+  (fun key => if key == transferLandUse.legalBasis then .established else .undetermined)
+  == .established
+#guard transferLandUse.transferStatus .established
+  (fun _ target => if target == urbanLand.land then .established else .negated)
+  (fun _ => .established) == .negated
+#guard transferLandUse.transferStatus .established
+  (fun _ _ => .established) (fun _ => .undetermined) == .undetermined
+
+#guard [useLandReasonably.organization, useLandReasonably.person].all fun subject =>
+  useLandReasonably.dutyFor .established
+    (fun key => if key == subject then .established else .negated)
+    (fun action target => if action == useLandReasonably.uses && target == urbanLand.land
+      then .established else .undetermined) ==
+    (.established, some (.duty, useLandReasonably.useAction, useLandReasonably.reasonable, urbanLand.land))
+#guard useLandReasonably.dutyFor .established (fun _ => .established)
+  (fun _ _ => .undetermined) == (.undetermined, none)
+
+private def childrenHave (row : SentenceProjection) (whole : String) (parts : List String) : Bool :=
+  let spell := fun node => String.join ((PhraseStructure.Tree.terminals node).map (·.2))
+  row.tree.subtrees.any (fun node => spell node == whole &&
+    parts.all (fun part => node.children.any (fun child => spell child == part)))
+
+#guard (rows.filter (·.legacyDeclarationKey == `prohibitLandTransfer)).all fun row =>
+  childrenHave row "以其他形式非法转让" ["以其他形式", "非法", "转让"]
+#guard (rows.filter (fun row => row.legacyDeclarationKey == `acquireLand &&
+  row.source.quotation.endsWith "并给予补偿。")).all fun row =>
+  childrenHave row "征收或者征用并给予补偿" ["征收或者征用", "并", "给予补偿"]
+#guard transferLandUse.termEntries.any (fun occurrence =>
+  occurrence.declaresTerm && occurrence.spelling == "土地的使用权" &&
+    occurrence.source.provision.edition == "1988-04-12" &&
+    !(occurrence.recordedWindows.any (fun window => window.1 == "1982-12-04")))
+
+#guard collectiveLand.ruralHolding .established
+  (fun key => if key == collectiveLand.ruralLand || key == collectiveLand.ruralArea
+    then .established else .negated) (fun _ => .undetermined) == (.undetermined, none)
+#guard collectiveLand.listedHolding .established
+  (fun key => if key == collectiveLand.homestead then .established else .negated) ==
+    (.established, some collectiveLand.collectiveOwner)

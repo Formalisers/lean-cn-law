@@ -1100,6 +1100,19 @@ def ClauseTree.boundValueAt (node : ClauseTree Component)
   | [found] => if found == anchor then some (some value) else none
   | _ => none
 
+/-- An edition-selected action marker must be on its actual source word.
+Missing slots remain absent, while a moved or duplicated slot fails closed. -/
+def ClauseTree.boundWordValueAt (node : ClauseTree Component)
+    (anchor : Anchor) (spelling : String) (value : Value) : Option (Option Value) := do
+  match ← node.boundValueAt anchor value with
+  | none => return none
+  | some bound =>
+    let [(_, word)] := (PhraseStructure.Tree.terminals node).filter (fun (category, _) =>
+      category.tokenLayout.requiredAnchors.any (fun candidate => candidate.slot == anchor.slot))
+      | none
+    guard (word.text == spelling)
+    return some bound
+
 def ClauseTree.components (node : ClauseTree Component) : List (SourceComponent Component) :=
   PhraseStructure.Tree.yield node
 
