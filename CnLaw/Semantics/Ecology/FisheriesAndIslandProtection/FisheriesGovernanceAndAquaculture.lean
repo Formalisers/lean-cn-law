@@ -861,7 +861,9 @@ attribute [legal_auxiliary "非水产苗种生产者且非单位的个人水产�
 @[legal_model] def art28MinRetentionEndDate (recordDay : Ymd) : TimeOutcome Ymd :=
   computePeriodEnd recordDay (.years 2) .excludeStartDay .noRollover (fun _ => .workday)
 
-/-- 判断在特定查询日 `checkDay` 销毁或未保存记录是否违反第28条“至少保存二年”义务。 -/
+/-- 判断主体 `actor` 在基准记录日 `recordDay` 形成台账并实际保存至截止日 `retainedUntil` 时，
+是否符合第28条“如实记录并至少保存二年”义务（合规返回 `.established`，未如实记录或早于最末必保日销毁/停存返回 `.negated`，
+日期无效或如实记录状态未查明且保存达期时返回 `.undetermined`；不属于本条义务主体的个体养殖户返回 `.established`）。 -/
 @[legal_model] def art28RecordCompliant (actor : Art28RecordActor) (truthfullyRecorded : FactStatus)
     (recordDay retainedUntil : Ymd) : FactStatus :=
   if !art28ObligatedActors.expected.contains actor then

@@ -14,7 +14,7 @@ import CnLaw.Semantics.Ecology.FisheriesAndIslandProtection.FisheriesGovernanceA
 本模块覆盖《渔业法》第三章未覆盖条款（第30、37—39条）与第四章未覆盖条款（第40—43、46—52条），共15条，
 并按“反隐藏冲突铁律”对全部三条《渔业法》全国审计待复核线索给出纯内核证明：
 1. **第30条捕捞限额制度与两项纯内核缺口/死锁证明**：
-   - **线索 `6ffb54ecead4`**：第2条涵盖全部内水，第30条第1款宣示对渔业资源实行捕捞限额制度，但第30条第2款仅将总量确定权授予海洋水域（国务院渔业渔政主管部门）与国家确定的重要江河、湖泊（有关省级政府），未列非国家确定之其他内水（如县域大型水库），并列呈现“授权缺口读法”与“限缩适用读法”并证严格分歧（`Interpretation.DisagreeOn`）；
+   - **线索 `6ffb54ecead4`**：第2条涵盖全部内水，第30条第1款宣示对渔业资源实行捕捞限额制度，但第30条第2、4款条内仅明列海洋水域（国务院渔业渔政主管部门）、国家确定的重要江河湖泊（有关省级政府）及特殊种类资源（国务院渔业渔政主管部门规定）三类主体路径，条内未明列非国家确定之其他内水（如县域大型水库；条内未列不直接断言全法体系无授权）；先独立界定“普遍适用读法”与“限缩适用读法”下各自须配置第30条限额主体的水域类别，再与条内明列主体比对，并全称证成两读法的精确分歧域恰为 `otherInlandWater`（明确国家确定重要江河湖泊无误报分歧）；
    - **线索 `32fa566d7b56`**：跨省国家确定重要江河、湖泊的捕捞限额总量由有关省级政府“确定或者协商确定”，未像第7条第3款那样设置协商不成由上一级主管部门裁决的兜底机制——分别证明“共同协商读法下的僵局无解（`none`）”与“各自确定读法下的总量不唯一冲突（`100 ≠ 200`）”，并与第7条第3款形成直接体系对照定理；
    - **第30条第3款**：超额核减次年指标精确算术模型及单调性定理；
 2. **第45条第3—4款授权清单不对称（对应线索 `10ebf933f47e`）**：在不修改既有 `Fisheries/Catch.lean` 的前提下，证明第45条第3款明列四项授权制定事项（禁用捕捞方法、禁用渔具目录、最小网目尺寸、推荐渔具目录）并未包含第4款“幼鱼比例”；
@@ -77,7 +77,7 @@ attribute [legal_auxiliary "属于第2条内水范围但不在第30条第2款“
      ("有关省、自治区、直辖市人民政府确定或者协商确定", [.relevantProvincialGovernments]),
      ("国务院渔业渔政主管部门的有关规定", [.stateCouncilFisheriesDeptSpecialRules])]
 
-/-- 按第30条第2、4款正文解析捕捞限额总量确定主体：`otherInlandWater` 返回 `none`（无明文授权主体）。 -/
+/-- 按第30条第2、4款条内明文解析捕捞限额总量确定主体：`otherInlandWater` 返回 `none`（表示第30条第2、4款条内未明列确定主体，不直接断言全法体系无授权）。 -/
 @[legal_model] def art30QuotaAuthority : QuotaWaterClass → Option QuotaSettingOrgan
   | .marineJurisdictionalWaters => some .stateCouncilFisheriesDeptApprovedByCabinet
   | .nationalImportantRiverOrLake => some .relevantProvincialGovernments
@@ -92,35 +92,79 @@ attribute [legal_auxiliary "属于第2条内水范围但不在第30条第2款“
           .relatedProvision, "第30条第1款普遍宣示实行捕捞限额制度。"⟩] ++
        art30ListedQuotaClasses.reading.supporting
      methods := [.literal, .systematic]
-     conclusion := "第30条仅对海洋海域、国家确定重要江河湖泊及特殊种类渔业资源配置了限额确定主体，普通非清单内水在条文中无明确确定主体。"
-     scopeNote := "对应全国审计线索 6ffb54ecead4；该非清单内水是属授权缺口还是第2款限缩捕捞限额适用范围，以下列两项竞争读法并列呈现。" },
+     conclusion := "第30条第2、4款条内明列海洋管辖海域、国家确定的重要江河湖泊与特殊种类渔业资源三类限额确定主体；非清单普通内水在本条条内未明列确定主体（返回 `none`），是否由其他条款或配套规范另行配置主体留待法学复核，不据条内未列直接断言全法体系无授权。"
+     scopeNote := "对应全国审计线索 6ffb54ecead4；普通内水是否须配置第30条限额主体，以下列先独立界定适用范围再比对条内主体的双竞争读法并列呈现。" },
    art30QuotaAuthority⟩
 
-/-- 第30条双竞争读法对照模型：
-- `.1`（普遍适用 + 授权缺口读法）：第30条第1款适用于第2条全部水域，普通内水无确定主体导致制度在该分支落空（`false`）；
-- `.2`（第2款限缩适用范围读法）：第30条第2、4款反向界定限额制度仅适用于海洋、国家确定重要江河湖泊及特殊种类，其他内水依法无需单设国家捕捞限额（无授权缺口，`true`）。 -/
-@[legal_model] def art30DualReadingsModel : LegalModel (QuotaWaterClass → Bool × Bool) :=
+/-- 第30条双竞争读法独立适用条件与条内主体比对输出：
+先独立给出两读法下哪些 `QuotaWaterClass` 类别须配置第30条限额确定主体，再与第30条第2、4款条内明列主体是否存在（`hasTextualArt30Authority`）比对，避免任一读法退化为恒真占位：
+- `universalRequiresAuthority`（普遍适用读法）：第30条第1款普遍适用于第2条涵盖的全部四类水域/资源，故全部类别均须配置限额主体（`true`）；
+- `scopedRequiresAuthority`（第2、4款限缩适用范围读法）：仅第30条第2、4款明列的三类对象（海洋管辖海域、国家确定重要江河湖泊、特殊种类）须配置第30条限额主体，非清单普通内水不纳入本条限额覆盖（`false`）；
+- `hasTextualArt30Authority`：第30条第2、4款条内是否明列了限额确定主体（仅反映本条条内明列情况，不直接断言全法体系无授权）；
+- `universalReadingSatisfied`：普遍适用读法下，该类别是否“无需配置主体或条内已明列主体”（`!universalRequiresAuthority || hasTextualArt30Authority`）；
+- `scopedReadingSatisfied`：限缩适用读法下，该类别是否“无需配置主体或条内已明列主体”（`!scopedRequiresAuthority || hasTextualArt30Authority`）。 -/
+@[legal_model] structure Art30DualReadingEvaluation where
+  universalRequiresAuthority : Bool
+  scopedRequiresAuthority : Bool
+  hasTextualArt30Authority : Bool
+  universalReadingSatisfied : Bool
+  scopedReadingSatisfied : Bool
+  deriving DecidableEq, Repr
+
+@[legal_model] def art30DualReadingsModel : LegalModel (QuotaWaterClass → Art30DualReadingEvaluation) :=
   ⟨{ source := art30AuthorityModel.reading.source
      supporting := art30AuthorityModel.reading.supporting
      methods := [.literal, .systematic, .purposive]
-     conclusion := "并列呈现第30条普遍适用缺口读法（`.1`）与限缩适用读法（`.2`），二者在非国家确定之其他内水上严格分歧。"
-     scopeNote := "竞争读法并列对照，均交由法学复核。" },
-   fun w => ((art30AuthorityModel.expected w).isSome,
-             match art30AuthorityModel.expected w with | some _ => true | none => true)⟩
+     conclusion := "先独立刻画第30条普遍适用读法（四类均须配主体）与限缩适用读法（仅第2、4款明列三类须配主体）的适用范围，再比对第30条第2、4款条内主体配置：海洋、国家确定重要江河湖泊及特殊种类在两读法下均须配主体且条内均已配置（无分歧），仅非国家确定之其他内水在适用要求与条内满足性上均严格分歧。"
+     scopeNote := "仅衡量第30条条内明列主体与两竞争读法适用范围之比对，不据条内未列直接断言全法体系无授权；两竞争读法均交由法学复核。" },
+   fun w =>
+     let uReq := true
+     let sReq := art30ListedQuotaClasses.expected.contains w
+     let hasAuth := (art30AuthorityModel.expected w).isSome
+     { universalRequiresAuthority := uReq
+       scopedRequiresAuthority := sReq
+       hasTextualArt30Authority := hasAuth
+       universalReadingSatisfied := !uReq || hasAuth
+       scopedReadingSatisfied := !sReq || hasAuth }⟩
 
-/-- 反隐藏缺口与多解释分歧定理一（对应全国审计线索 `6ffb54ecead4`）：
-非国家确定重要江河湖泊的普通内水（如县域大型水库）处于第2条《渔业法》适用范围内，
-但在第30条第2、4款中无明文限额确定主体（`none`）；竞争读法A与读法B在此分支严格分歧。 -/
+/-- 反隐藏条内主体比对与全分类精确分歧域定理（对应全国审计线索 `6ffb54ecead4`）：
+1. 全部四类 `QuotaWaterClass` 的第30条第2、4款条内明列主体均精确锁定（其中 `otherInlandWater` 条内未明列，返回 `none`；不直接断言全法体系无授权）；
+2. 对全部类别 `w : QuotaWaterClass`，独立证成两读法下的“是否须配主体”与“条内配置是否满足”之精确取值，确保国家确定的重要江河湖泊（`nationalImportantRiverOrLake`）在两读法下均须配主体且均满足、绝不被误报分歧；
+3. 对全部类别全称证成两读法在适用要求与条内满足性上的分歧域均充要等价于 `w = .otherInlandWater`，并给出对应非空真 `Interpretation.DisagreeOn`。 -/
 theorem art30_other_inland_water_authority_gap_and_divergence :
     art2ScopeModel.expected (some .inlandWaters) .established = .established ∧
-    art30AuthorityModel.expected .otherInlandWater = none ∧
     art30AuthorityModel.expected .marineJurisdictionalWaters = some .stateCouncilFisheriesDeptApprovedByCabinet ∧
     art30AuthorityModel.expected .nationalImportantRiverOrLake = some .relevantProvincialGovernments ∧
+    art30AuthorityModel.expected .specialSpeciesResource = some .stateCouncilFisheriesDeptSpecialRules ∧
+    art30AuthorityModel.expected .otherInlandWater = none ∧
+    (∀ w : QuotaWaterClass,
+      (art30DualReadingsModel.expected w).universalRequiresAuthority = true ∧
+      (art30DualReadingsModel.expected w).scopedRequiresAuthority = (w != .otherInlandWater) ∧
+      (art30DualReadingsModel.expected w).hasTextualArt30Authority = (w != .otherInlandWater) ∧
+      (art30DualReadingsModel.expected w).universalReadingSatisfied = (w != .otherInlandWater) ∧
+      (art30DualReadingsModel.expected w).scopedReadingSatisfied = true) ∧
+    (art30DualReadingsModel.expected .nationalImportantRiverOrLake =
+      ⟨true, true, true, true, true⟩) ∧
+    (art30DualReadingsModel.expected .otherInlandWater =
+      ⟨true, false, false, false, true⟩) ∧
+    (∀ w : QuotaWaterClass,
+      ((art30DualReadingsModel.expected w).universalRequiresAuthority ≠
+       (art30DualReadingsModel.expected w).scopedRequiresAuthority) ↔ w = .otherInlandWater) ∧
+    (∀ w : QuotaWaterClass,
+      ((art30DualReadingsModel.expected w).universalReadingSatisfied ≠
+       (art30DualReadingsModel.expected w).scopedReadingSatisfied) ↔ w = .otherInlandWater) ∧
     Interpretation.DisagreeOn (fun _ : QuotaWaterClass => True)
-      (fun w => (art30DualReadingsModel.expected w).1 = true)
-      (fun w => (art30DualReadingsModel.expected w).2 = true) := by
-  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-  refine ⟨.otherInlandWater, trivial, Or.inr ⟨rfl, by decide⟩⟩
+      (fun w => (art30DualReadingsModel.expected w).universalRequiresAuthority = true)
+      (fun w => (art30DualReadingsModel.expected w).scopedRequiresAuthority = true) ∧
+    Interpretation.DisagreeOn (fun _ : QuotaWaterClass => True)
+      (fun w => (art30DualReadingsModel.expected w).universalReadingSatisfied = true)
+      (fun w => (art30DualReadingsModel.expected w).scopedReadingSatisfied = true) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
+  · intro w; cases w <;> decide
+  · intro w; cases w <;> decide
+  · intro w; cases w <;> decide
+  · refine ⟨.otherInlandWater, trivial, Or.inl ⟨rfl, by decide⟩⟩
+  · refine ⟨.otherInlandWater, trivial, Or.inr ⟨rfl, by decide⟩⟩
 
 /-- 跨省国家确定重要江河、湖泊捕捞限额总量协商输入（单位：精确吨或千克整数）。 -/
 @[legal_model] structure CrossProvincialQuotaProposal where
