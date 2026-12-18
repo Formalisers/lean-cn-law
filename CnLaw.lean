@@ -787,7 +787,6 @@ import CnLaw.Semantics.CivilCommercial.Trust.Termination
 import CnLaw.Semantics.CivilCommercial.Trust.TrustEnforcement
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
@@ -871,6 +870,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«034-ElectoralRights»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits

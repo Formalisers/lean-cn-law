@@ -33,7 +33,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-Citiz
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«034-ElectoralRights»
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001

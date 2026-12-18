@@ -240,7 +240,7 @@ formalized_article article5
         -- AI 层级原文：名词短语｜各社会团体
         | NOUN .conj
           | DET "各"
-          | NOUN "社会团体" =>
+          | NOUN "社会团体" export_term socialAssociationsTerm =>
               model_word root_field associations : ObjectId := ⟨"cn.constitution.art5.socialAssociations"⟩ =>
                 { explanation := "另一并列主体，本句未给出登记识别标准。", value := .term associations }
       | PUNCT "、" []

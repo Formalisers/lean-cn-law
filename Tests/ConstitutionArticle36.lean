@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»
 
 open CnLaw CnLaw.Organization
 open CnLaw.Semantics.Constitution.ReligiousFreedom
@@ -135,3 +135,45 @@ private def fourth := religiousIndependence.model.expected
   == .undetermined
 #guard fourth.independence.activeStatus (.negated, .established, .established, .established)
   == .negated
+
+open CnLaw.Objects
+
+#guard sentences.all (fun row =>
+  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
+      (·.reference.key == row.source.provision.edition)) >>= fun version =>
+    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 36
+      row.source.provision.paragraph.toNat!).any (fun source =>
+        source.quotation == String.join ((sentences.filter (fun other =>
+          other.source.provision.paragraph == row.source.provision.paragraph &&
+          other.source.provision.edition == row.source.provision.edition)).map (·.source.quotation))))
+
+#guard religiousFreedom.termEntries.any (fun row => !row.declaresTerm && row.spelling == "宗教信仰")
+#guard coercionAndDiscrimination.termEntries.any (fun row => !row.declaresTerm && row.spelling == "社会团体")
+#guard first.freedomFor religiousFreedom.belief .established (fun key =>
+  if key == religiousFreedom.citizen then .established else .negated) == .established
+#guard first.freedomFor religiousFreedom.belief .established (fun key =>
+  if key == religiousFreedom.citizen then .undetermined else .established) == .undetermined
+
+private def indicators (positive : List ObjectId) (key : ObjectId) : FactStatus :=
+  if positive.contains key then .established else .negated
+#guard second.coercionFor .established (indicators [coercionAndDiscrimination.individual,
+  coercionAndDiscrimination.coercionCitizen, coercionAndDiscrimination.coercion,
+  coercionAndDiscrimination.coercedNonbelief]) == .established
+#guard second.coercionFor .established (indicators [coercionAndDiscrimination.individual,
+  coercionAndDiscrimination.coercionCitizen, coercionAndDiscrimination.discrimination,
+  coercionAndDiscrimination.coercedNonbelief]) == .negated
+#guard second.discriminationFor .established (indicators [coercionAndDiscrimination.socialGroup,
+  coercionAndDiscrimination.nonreligiousCitizen, coercionAndDiscrimination.discrimination,
+  coercionAndDiscrimination.discriminatedNonbelief]) == .established
+#guard thirdProtection.protectionFor protectNormalReligiousActivities.state .established
+  (fun key => if key == protectNormalReligiousActivities.normal then .undetermined else .established)
+  == .undetermined
+#guard thirdProhibition.abuseFor .established
+  (indicators [prohibitReligiousAbuse.person, prohibitReligiousAbuse.means,
+    prohibitReligiousAbuse.harm, prohibitReligiousAbuse.affectedCitizen]) == .established
+#guard thirdProhibition.abuseFor .established
+  (indicators [prohibitReligiousAbuse.person, prohibitReligiousAbuse.disruption]) == .negated
+#guard fourth.independenceFor .established
+  (indicators [religiousIndependence.religiousAffair, religiousIndependence.foreignForce]) == .negated
+#guard fourth.independenceFor .established (fun key =>
+  if key == religiousIndependence.domination then .undetermined else .established) == .undetermined
