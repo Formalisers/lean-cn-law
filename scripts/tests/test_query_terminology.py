@@ -88,6 +88,12 @@ class TerminologyLookup(unittest.TestCase):
         self.assertNotIn("reuse", self.index["entries"][0])
         self.assertEqual([{"model": "A"}, {"model": "B"}], first["models"])
 
+    def test_segmented_export_has_reference_only_if_it_owns_a_compiled_id(self):
+        items = [{"id": "declared", "derived": True}, {"id": "unowned", "derived": True}]
+        result = MODULE.attach_term_references(items, {"declared": "CnLaw.Example"})
+        self.assertEqual(result[0]["reuse"]["use_term"], "use_term declared")
+        self.assertNotIn("reuse", result[1])
+
     def test_new_same_spelling_needs_an_explicit_pair_even_if_old_id_is_removed(self):
         new = {"id": "new.term", "term": "同名", "models": [], "reuse": {"use_term": "use_term new.term"}}
         proposed = {**self.index, "entries": [new]}

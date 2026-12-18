@@ -93,7 +93,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
    默认索引确实缺失或过旧才用 `python scripts/query_terminology.py --refresh`。需要全量对比时不要拿 `--module` 局部索引替代全量。另有 `--department` 可按来源法律部门筛选。
 2. **同一对象就引用。** 查看查询结果里的法源、候选和 `reuse`，导入实际定义模块。在消费节点用 `use_term` 引用已有标识；若需要语义值，再引用原定义节点导出的值，不复制模型。引用术语不等于选择解释，索引结果也不证明解释适用于当前法条。另核对当前条文的法源、主体、事实时点与条件；`--at` 只报告登记出处的已知效力，同名不等于同义。
 3. **只在归属节点导出。** 词节点写 `| PROPN "中华人民共和国" export_term prcTerm => …`，短语可写 `| NOUN export_term fundamentalSystemTerm`。索引词形和位置来自节点本身；导出父节点不会导出子节点。只有解释、没有独立术语时，解释留在原节点，不为进索引强设术语。
-4. **先区分原文和派生名称。** 普通导出对应原文中的连续词段。共享中心语的并列短语可在父节点调用 `ClauseTree.withSharedHeadTermsByName`，传现有直接子节点名和稳定检索 ID；写法见[可编译夹具](../../../tests/DerivedTerminology.lean)。只导出派生检索名和原文分段，不复制词叶、不自动建法律解释，也不生成可粘贴的 `use_term` 或逐字引文。
+4. **共享中心语仍用 `export_term`。** 只在值得单独复用的概念上登记。并列成员共用原文中心词时，在共同短语的树线写 `export_term economyAffairs ["经济", "事业"]`；由直接子节点核对分段原文，不手填数字位置。两个出口可以共享同一词叶，既不新增原文、也不自动给法律解释；查到的 `use_term` 只复用术语标识。见[可编译示例](../../../tests/DerivedTerminology.lean)。
 5. **检查新增与改名。** 新导出、改名或新增竞争解释都跑术语预检。索引可发现碰撞，不证明法律上的异同；确为不同对象，才在 `docs/review/terminology-name-distinctions.json` 对两个标识写实质区别。新增竞争模型在该节点用 `Offer.withDifferences` 及 `QueryContext.distinguish`：以同一组已知事实、同一时点和语境，证明与每个适用旧模型的确定结果不同；同批新模型逐对比较一次。直接复用或首个模型无需另造反例。
 
 ### 3. 纯内核、精确算术与自动化变异检验

@@ -810,7 +810,7 @@ formalized_article article2
           , { explanation := "「依照」引出管理活动必须遵循的法律依据，是条件而非独立的目的。"
               value := .fromSyntax }
         -- AI 层级原文：名词短语｜法律规定
-        | NOUN export_term legalBasisTerm
+        | NOUN
           | NOUN "法律"
             , { explanation := "「法律」限定规定的来源，不把这里预设为任何具体法律名称、法规或任意规范性文件。"
                 value := .fromSyntax }
@@ -827,7 +827,7 @@ formalized_article article2
           , { explanation := "「通过」引出管理活动可以采用的途径和形式，不是仅限一种单一方式。"
               value := .fromSyntax }
         -- AI 层级原文：名词短语｜各种途径和形式
-        | NOUN export_term channelsTerm
+        | NOUN
           | DET "各种"
             , { explanation := "「各种」表示途径和形式的开放性，不把本款读成穷尽列举；具体边界仍受法律规定约束。"
                 value := .fromSyntax }
@@ -849,14 +849,14 @@ formalized_article article2
       | VERB
         -- AI 层级原文：动词短语｜管理国家事务
         | VERB
-          | VERB "管理" export_term managementTerm =>
+          | VERB "管理" =>
               model_word root_field action : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.art2.managePublicAffairs"⟩ =>
                   { explanation := "「管理」在本款是一般公共事务参与和管理，不等同于第二款通过国家权力机关行使国家权力。"
                     value := .term action
                     scopeFacets := [⟨"动作范围", "须与依法、通过各种途径和形式的限定合并理解；本词本身不授予具体职权。"⟩] }
           -- AI 层级原文：名词短语｜国家事务
-          | NOUN export_term stateAffairsTerm
+          | NOUN
             | NOUN "国家"
               , { explanation := "「国家」限定所管理的是国家层面的事务，不指国家作为权力归属主体本身。"
                   value := .fromSyntax }
@@ -871,11 +871,10 @@ formalized_article article2
         -- AI 层级原文：动词短语｜管理经济和文化事业
         | VERB
           | VERB "管理" =>
-              use_term publicManagement.managementTerm =>
-                model_word manageEconomy : ObjectId := publicManagement.action =>
-                  { explanation := "同受依法和方式限定。", value := .term manageEconomy }
+              model_word manageEconomy : ObjectId := publicManagement.action =>
+                { explanation := "同受依法和方式限定。", value := .term manageEconomy }
           -- AI 层级原文：名词短语｜经济和文化事业
-          | NOUN export_term economyCultureTerm
+          | NOUN export_term economyAffairs ["经济", "事业"] export_term culturalAffairs ["文化", "事业"]
             | NOUN "经济"
               , { explanation := "「经济」与「文化」并列，共同限定成为管理对象的事业。"
                   value := .fromSyntax }
@@ -891,19 +890,15 @@ formalized_article article2
                     { explanation := "「经济和文化事业」是本款第二项管理对象类别，不能读成经济权或文化权已获直接授权。"
                       value := .term economyCulture
                       scopeFacets := [⟨"事项范围", "包含经济事业和文化事业两类；具体边界和法定程序另核。"⟩] }
-            , { description := "「经济」和「文化」共用「事业」；只派生检索名，不增加原文。"
-                formalization := fun node => node.withSharedHeadTerms 3
-                  [(⟨`cn.constitution.economyAffairs⟩, 0),
-                   (⟨`cn.constitution.culturalAffairs⟩, 2)] }
+            , { description := "「经济」和「文化」共用「事业」；两条术语共用一个原文词叶。" }
         | PUNCT "，"
         -- AI 层级原文：动词短语｜管理社会事务
         | VERB
           | VERB "管理" =>
-              use_term publicManagement.managementTerm =>
-                model_word manageSociety : ObjectId := publicManagement.action =>
-                  { explanation := "同受依法和方式限定。", value := .term manageSociety }
+              model_word manageSociety : ObjectId := publicManagement.action =>
+                { explanation := "同受依法和方式限定。", value := .term manageSociety }
           -- AI 层级原文：名词短语｜社会事务
-          | NOUN export_term socialAffairsTerm
+          | NOUN
             | NOUN "社会"
               , { explanation := "「社会」限定所管理的是社会事务，不把社会等同于国家或某个国家机关。"
                   value := .fromSyntax }

@@ -75,16 +75,16 @@ private def wrongManagementScope (tree : Tree) (both : Bool) : Option Tree :=
 -- Existing Norm consumers and the syntax entry see the same organ identities.
 example : powerOrgans.model.expected.organs = statePowerOrganRefs := rfl
 
--- Derived lookups share the one source head; they are not two quotations or models.
-private def derivedNames := publicManagement.termEntries.filter (fun row => row.tokenCount == 0)
-#guard derivedNames.map (·.spelling) == ["经济事业", "文化事业"]
-#guard derivedNames.map (fun row => row.sourceSegments.map (·.text)) ==
+-- Export exactly the two terms. Both reuse the same head token from the original.
+private def declaredTerms := publicManagement.termEntries.filter (·.declaresTerm)
+#guard declaredTerms.map (·.term) ==
+  [publicManagement.economyAffairs, publicManagement.culturalAffairs]
+#guard declaredTerms.map (·.spelling) == ["经济事业", "文化事业"]
+#guard declaredTerms.map (fun row => row.sourceSegments.map (·.text)) ==
   [["经济", "事业"], ["文化", "事业"]]
-#guard derivedNames.all (fun row => row.tokenCount == 0)
-#guard (publicManagement.termEntries.filter (·.term == publicManagement.managementTerm)).length == 3
-#guard (publicManagement.termEntries.filter
-  (fun row => row.term == publicManagement.managementTerm && row.declaresTerm)).length == 1
-
+#guard declaredTerms.all (fun row => row.tokenCount == 0)
+#guard publicManagement.manageEconomy == publicManagement.model.expected.action
+#guard publicManagement.manageSociety == publicManagement.model.expected.action
 
 -- This conjunction checks only the two conditions, never the grant of an authority.
 #guard publicManagement.model.expected.managementConditions .established .established == .established

@@ -582,7 +582,7 @@ structure ClauseCategory (Component : Type u) where
   fields : List Lean.Name := []
   references : CnLaw.LawSource.SourceText → List ArticleFieldUse := fun _ => []
   terms : List (Terminology.TermId × Bool × List Terminology.Offer) := []
-  sharedHead : Option (Nat × List (Terminology.TermId × Nat)) := none
+  termParts : List (Terminology.TermId × List String) := []
   interpretationSources : List Terminology.TermId := []
   organizationTerm : Option (Terminology.TermId × Lean.Name) := none
   ownedOrganization : Option (String × Lean.Name) := none
@@ -707,35 +707,11 @@ def terminology (node : ClauseTree Component) (term : Terminology.TermId)
     (declaresTerm : Bool) (models : List Terminology.Offer) : ClauseTree Component :=
   withParallelInterpretations (annotate (fun c => { c with terms := (term, declaresTerm, models) :: c.terms }) node) models
 
-/-- Derive search-only terms at a shared-head phrase. Index the real child slots
-(zero-based) for a final head and its earlier conjuncts; do not add token leaves.
-Explicit term IDs are independent of offsets and the resulting display spelling. -/
-def withSharedHeadTerms (node : ClauseTree Component) (head : Nat)
-    (members : List (Terminology.TermId × Nat)) : ClauseTree Component :=
-  annotate (fun c => { c with sharedHead := some (head, members) }) node
-
-/-- Author-facing named variant for already identified direct children. A missing
-or non-unique name produces no entry, never a guessed spelling or borrowed source.
-Use the numeric helper only as a low-level adapter for nodes without names. -/
-def withSharedHeadTermsByName (node : ClauseTree Component) (head : Lean.Name)
-    (members : List (Terminology.TermId × Lean.Name)) : ClauseTree Component :=
-  match node with
-  | RoseTree.node _ children =>
-    let resolve (name : Lean.Name) :=
-      match children.zipIdx.filterMap (fun (child, n) =>
-        let category := child.value.cat
-        if category.anchor.any (·.slot == name) || category.fields.contains name ||
-            category.note.any (·.syntaxRef == some name) ||
-            (match category.tokenLayout with
-             | .anchored anchor => anchor.slot == name
-             | .projected projection => projection.anchor.slot == name
-             | _ => false)
-        then some n else none) with
-      | [n] => some n
-      | _ => none
-    match resolve head, members.mapM (fun (term, name) => (resolve name).map (term, ·)) with
-    | some headSlot, some memberSlots => node.withSharedHeadTerms headSlot memberSlots
-    | _, _ => node
+/-- Attach an explicit term export assembled from selected direct constituents.
+The selectors record only the source pieces; they do not create word leaves. -/
+def withTermParts (node : ClauseTree Component) (term : Terminology.TermId)
+    (parts : List String) : ClauseTree Component :=
+  annotate (fun c => { c with termParts := (term, parts) :: c.termParts }) node
 
 /-- Cite interpretation ownership without adding an occurrence of another term,
 duplicating its offers, or selecting a reading at this node. -/
@@ -923,33 +899,31 @@ def ClauseTree.references (source : CnLaw.LawSource.SourceText) (node : ClauseTr
     List ArticleFieldUse :=
   node.fold fun label children => label.cat.references source ++ children.flatten
 
-private def sharedHeadEntries (source : CnLaw.LawSource.SourceText) (first : Nat)
-    (children : List (ClauseTree Component)) (head : Nat)
-    (members : List (Terminology.TermId × Nat)) : List Terminology.Entry := Id.run do
-  if members.length < 2 || (members.map (·.1.declaration)).eraseDups.length != members.length ||
-      (members.map Prod.snd).eraseDups.length != members.length ||
-      members.any (fun (_, child) => head ≤ child) then return []
+private def segmentedEntries (source : CnLaw.LawSource.SourceText) (first : Nat)
+    (children : List (ClauseTree Component))
+    (exports : List (Terminology.TermId × List String)) : List Terminology.Entry := Id.run do
   let mut offset := first
-  let mut segments : Array Terminology.SourceSegment := #[]
+  let mut segments : List Terminology.SourceSegment := []
   for child in children do
     let tokens := child.components
-    segments := segments.push ⟨offset, tokens.length, String.join (tokens.map (·.text))⟩
+    segments := ⟨offset, tokens.length, String.join (tokens.map (·.text))⟩ :: segments
     offset := offset + tokens.length
-  let some headSegment := segments[head]? | return []
-  if headSegment.tokenCount == 0 || headSegment.text.isEmpty then return []
-  let valid := members.all fun (_, slot) =>
-    (segments[slot]?).any (fun part => part.tokenCount > 0 && !part.text.isEmpty)
-  if !valid then return []
-  return members.filterMap fun (term, slot) => do
-    let segment ← segments[slot]?
-    some { term := term
-           spelling := segment.text ++ headSegment.text
-           source := source
-           firstToken := segment.firstToken
-           tokenCount := 0
-           declaresTerm := true
-           models := []
-           sourceSegments := [segment, headSegment] }
+  return exports.filterMap fun (term, selectors) => do
+    guard (selectors.length ≥ 2)
+    let parts ← selectors.mapM fun text => do
+      let [segment] := segments.filter (fun segment =>
+        segment.text == text && !text.isEmpty && segment.tokenCount > 0) | none
+      return segment
+    guard (parts.Pairwise (fun a b => a.firstToken + a.tokenCount ≤ b.firstToken))
+    let start ← parts.head?
+    return { term := term
+             spelling := String.join (parts.map (·.text))
+             source := source
+             firstToken := start.firstToken
+             tokenCount := 0
+             declaresTerm := true
+             models := []
+             sourceSegments := parts }
 
 mutual
   /-- AI: Retain nested term order while taking positions and text from the actual tree. -/
@@ -980,8 +954,7 @@ mutual
       let lexical := if !entries.isEmpty then [] else label.cat.lexicalTerm.toList.map fun entry =>
         ⟨⟨entry.declaration⟩, spelling, source, first, last - first, true, [], [], none, some entry, [], none, none, []⟩
       let derived := if label.terminal?.isSome then [] else
-        label.cat.sharedHead.toList.flatMap fun (head, members) =>
-          sharedHeadEntries source first children head members
+        segmentedEntries source first children label.cat.termParts
       (last, organizations ++ lexical ++ entries ++ derived ++ inner)
   def ClauseTree.termEntriesList (source : CnLaw.LawSource.SourceText) (first : Nat) :
       List (ClauseTree Component) → Nat × List Terminology.Entry
@@ -1682,6 +1655,7 @@ def terminologySearchJson (index : List Terminology.Entry) (reports : List NodeC
 macro "#lookup_terminology " word:str : command =>
   `(#eval Terminology.describe terminology_index $word)
 syntax (name := articleExportTerm) "export_term " ident (&" models " term:max)? " => " term : term
+syntax (name := articleExportTermParts) "export_term " ident "[" str,+ "]" " => " term : term
 syntax (name := articleRegisterTermModels)
   "register_term_models " term:max &" models " term:max " => " term : term
 syntax "use_term " term:max " => " term : term
@@ -1690,13 +1664,6 @@ macro_rules
 
 private partial def registersTermModels (tree : Syntax) : Bool :=
   tree.isOfKind `CnLaw.Syntax.articleRegisterTermModels ||
-    (tree.isIdent && (
-      tree.getId == `ClauseTree.withSharedHeadTerms ||
-      tree.getId == `CnLaw.Syntax.ClauseTree.withSharedHeadTerms ||
-      tree.getId == `withSharedHeadTerms ||
-      tree.getId == `ClauseTree.withSharedHeadTermsByName ||
-      tree.getId == `CnLaw.Syntax.ClauseTree.withSharedHeadTermsByName ||
-      tree.getId == `withSharedHeadTermsByName)) ||
     (match tree with | .node _ _ args => args.any registersTermModels | _ => false)
 
 macro_rules
@@ -1705,6 +1672,14 @@ macro_rules
 
 private partial def bindTermExports (mapping : Name) (tree : Syntax) :
     MacroM (Syntax × Array (TSyntax `command)) := do
+  if let `(export_term $name:ident [$parts:str,*] => $body:term) := (⟨tree⟩ : TSyntax `term) then
+    let declaration := mkIdentFrom name (mapping ++ name.getId)
+    let entry ← `(@[legal_auxiliary "AI: stable identity of this explicit term export"]
+      def $declaration : Terminology.TermId := term_declaration_id%)
+    let (lowered, nested) ← bindTermExports mapping body.raw
+    let lowered : TSyntax `term := ⟨lowered⟩
+    let rendered ← `(ClauseTree.withTermParts $lowered $declaration [$parts,*])
+    return (rendered.raw, #[entry] ++ nested)
   if tree.isOfKind `CnLaw.Syntax.articleExportTerm then
     let `(export_term $name:ident $[models $written:term]? => $body:term) := (⟨tree⟩ : TSyntax `term)
       | Macro.throwErrorAt tree "invalid terminology export"
@@ -2076,8 +2051,10 @@ syntax (name := articleWrittenBoundLeaf) "|" ident str "(" ident " := " term ")"
 syntax (name := articleWrittenReferenceLeaf) "|" ident str "(" ident ")"
   (colGt "," term:max)? : articleIndentedLine
 syntax "|" ident "⟨" term "⟩" : articleIndentedLine
+declare_syntax_cat articlePhraseExport
+syntax &"export_term " ident ("[" str,+ "]")? : articlePhraseExport
 syntax (name := articleIndentedPhrase) withPosition(
-  "|" ident ("." ident)* (&" export_term " ident)? ("(" ident " := " term ")")?
+  "|" ident ("." ident)* articlePhraseExport* ("(" ident " := " term ")")?
   colGt many1Indent(ppLine colEq articleIndentedLine)
   (colGt "," term:max)?) : articleIndentedLine
 
@@ -2176,6 +2153,18 @@ private partial def supplyWordReviewText (text : TSyntax `str) (tree : Syntax) :
       return .node info kind (← children.mapM (supplyWordReviewText text))
     | other => pure other
 
+/-- AI: Read only explicit terminal spellings, not strings appearing in a
+review, model, or proof. The mapping still verifies the compiled yield. -/
+private partial def writtenQuotation (stx : Syntax) : String :=
+  if stx.isOfKind `CnLaw.Syntax.articleWrittenLeaf ||
+      stx.isOfKind `CnLaw.Syntax.articleWrittenReviewedLeaf ||
+      stx.isOfKind `CnLaw.Syntax.articleWrittenFieldsLeaf ||
+      stx.isOfKind `CnLaw.Syntax.articleWrittenLinkedLeaf ||
+      stx.isOfKind `CnLaw.Syntax.articleWrittenBoundLeaf ||
+      stx.isOfKind `CnLaw.Syntax.articleWrittenReferenceLeaf then
+    stx[2].isStrLit?.getD ""
+  else String.join (stx.getArgs.toList.map writtenQuotation)
+
 private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
     MacroM (TSyntax `labelledTree) := do
   match line with
@@ -2241,16 +2230,32 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
     let tree ← lowerDependency (← `(ClauseTree.writtenToken $pos $text)) relation
     `(labelledTree| ($tree))
   | `(articleIndentedLine| | $tag:ident ⟨$word⟩) => `(labelledTree| [$tag ⟨$word⟩])
-  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[export_term $exported:ident]? $[($name:ident := $relation:term)]? $children:articleIndentedLine* $[, $review:term]?) => do
+  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $children:articleIndentedLine* $[, $review:term]?) => do
     let native ← children.mapM lowerIndentedLine
     let tree ← lowerPhraseTags tag marks native
     let child ← attachPhraseReview tree review
     let child ← match name, relation with
       | some name, some relation => `(model_phrase $name:ident := ($relation:term) => $child:term)
       | _, _ => pure child
-    let child ← match exported with
-      | some id => `(export_term $id => $child)
-      | none => pure child
+    let mut child := child
+    for spec in exports.reverse do
+      match spec with
+      | `(articlePhraseExport| export_term $id:ident [$parts:str,*]) =>
+        let subtrees := children.map (fun part => writtenQuotation part.raw)
+        let mut previous := none
+        if parts.getElems.size < 2 then
+          Macro.throwErrorAt spec "a segmented term needs at least two direct source constituents"
+        for part in parts.getElems do
+          let positions := (subtrees.zipIdx.filter fun (text, _) => text == part.getString).map Prod.snd
+          let #[position] := positions |
+            Macro.throwErrorAt part "term segment must identify one direct child by its exact text"
+          if previous.any (fun earlier => position ≤ earlier) then
+            Macro.throwErrorAt part "term segments must follow source order"
+          previous := some position
+        child ← `(export_term $id [$parts:str,*] => $child)
+      | `(articlePhraseExport| export_term $id:ident) =>
+        child ← `(export_term $id => $child)
+      | _ => Macro.throwErrorAt spec "invalid phrase term export"
     `(labelledTree| ($child))
   | _ => Macro.throwErrorAt line "expected a Linglib category or a typed child node"
 
@@ -2279,18 +2284,6 @@ private partial def lowerNestedIndentedTerms (tree : Syntax) : MacroM Syntax := 
     | .node info kind children =>
       return .node info kind (← children.mapM lowerNestedIndentedTerms)
     | other => pure other
-
-/-- AI: Read only explicit terminal spellings, not strings appearing in a
-review, model, or proof. The mapping still verifies the compiled yield. -/
-private partial def writtenQuotation (stx : Syntax) : String :=
-  if stx.isOfKind `CnLaw.Syntax.articleWrittenLeaf ||
-      stx.isOfKind `CnLaw.Syntax.articleWrittenReviewedLeaf ||
-      stx.isOfKind `CnLaw.Syntax.articleWrittenFieldsLeaf ||
-      stx.isOfKind `CnLaw.Syntax.articleWrittenLinkedLeaf ||
-      stx.isOfKind `CnLaw.Syntax.articleWrittenBoundLeaf ||
-      stx.isOfKind `CnLaw.Syntax.articleWrittenReferenceLeaf then
-    stx[2].isStrLit?.getD ""
-  else String.join (stx.getArgs.toList.map writtenQuotation)
 
 private partial def containsVersionedTerminal (stx : Syntax) : Bool :=
   stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedTerminal
