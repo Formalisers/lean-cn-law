@@ -65,6 +65,10 @@ class LeanSession:
         raise TimeoutError(f"No Lean response to {method}")
 
     def close(self):
+        if self.process.poll() is None:
+            # The Lean watchdog treats EOF without shutdown as abnormal.
+            self.request("shutdown", {})
+            self.send("exit", {})
         self.process.stdin.close()
         try:
             self.process.wait(timeout=3)
@@ -117,3 +121,49 @@ class RealArticlePreviewTest(unittest.TestCase):
             "params": {},
         })
         self.assertEqual([d for d in diagnostics if d.get("severity") == 1], [])
+
+    def test_rapid_remove_and_restore_term_import_keeps_current_infoview_position(self):
+        file = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples/002-PopularSovereignty.lean"
+        old = file.read_bytes()
+        self.addCleanup(lambda: self.assertEqual(file.read_bytes(), old))
+        source = old.decode("utf-8").replace(
+            "import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»\n", "")
+        tail = 'def previewIntentionalError : Nat := /-𠀀é-/ "not a natural number"'
+        good = source + "\n" + tail + "\n"
+        without = good.replace("use_term stateNature.prcTerm =>", "")
+        self.assertNotEqual(good, without)
+        uri = file.resolve().as_uri()
+        server = LeanSession([sys.executable, str(SCRIPTS / "lean_term_preview_server.py"),
+            "--index", os.environ["CNLAW_REAL_PREVIEW_INDEX"],
+            "--revision", os.environ["CNLAW_REAL_PREVIEW_REVISION"], "--", "lean", "--server"],
+            uri, good)
+        self.addCleanup(server.close)
+        server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": 1})
+        old_session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
+        for version, text in ((2, without), (3, good), (4, without), (5, good)):
+            server.send("textDocument/didChange", {"textDocument": {
+                "uri": uri, "version": version,
+            }, "contentChanges": [{"text": text}]})
+        server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": 5})
+        new_session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
+        lines = good.splitlines()
+        ix = next(i for i, text in enumerate(lines) if "stateNature.subject =>" in text)
+        point = {"textDocument": {"uri": uri}, "position": {
+            "line": ix, "character": lines[ix].index("stateNature.subject") + len("stateNature."),
+        }}
+        goal_parameters = {**point, "method": "Lean.Widget.getInteractiveTermGoal", "params": point}
+        if old_session != new_session:
+            # A handle owned by a replaced worker must not return data from the old document.
+            with self.assertRaises(RuntimeError):
+                server.request("$/lean/rpc/call", {**goal_parameters, "sessionId": old_session})
+        result = server.request("$/lean/rpc/call", {**goal_parameters, "sessionId": new_session})
+        self.assertEqual(result["range"]["start"]["line"], ix)
+        diagnostics = server.request("$/lean/rpc/call", {
+            **point, "sessionId": new_session, "method": "Lean.Widget.getInteractiveDiagnostics",
+            "params": {},
+        })
+        errs = [d for d in diagnostics if d.get("severity") == 1]
+        self.assertEqual(len(errs), 1, errs)
+        pos = errs[0]["range"]["start"]
+        self.assertEqual(pos["line"], len(lines) - 1)
+        self.assertEqual(pos["character"], len(tail.split('"')[0].encode("utf-16-le")) // 2)

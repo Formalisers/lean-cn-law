@@ -38,3 +38,16 @@ This verifies that declarations inside the real Article 2 macro jump to the
 numbered Article 1 source without changing either file. Run through Lake:
 compiled objects alone are not enough for Lean's go-to-definition; the language
 server also needs the package source search path.
+
+### Command-line check
+
+Run `python3 scripts/check_term_preview_build.py --index INDEX --revision SHA FILE.lean`
+from the checkout root. For dependencies also being checked, list those files
+too; they are compiled first into a temporary object directory. Unlisted
+dependencies are taken from the existing Lake build. Like the editor, this
+check refuses unresolved references and import cycles without changing the
+source or the checkout's Lake objects.
+
+CI has a separate regression step for the preview and staged compiler. The
+ordinary release build still uses its existing explicit imports; the preview
+step does not replace any release or semantic conformance checks.

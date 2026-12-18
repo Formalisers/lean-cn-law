@@ -376,6 +376,16 @@ jobs:
           env -u GH_TOKEN python3 scripts/query_terminology.py --index "$current" --expected-base "$base_sha" \
             --check-new-against "$baseline" | tee "$RUNNER_TEMP/terminology-review.json"
 
+      - name: Verify read-only term preview and command-line build
+        if: steps.changes.outputs.docs_only != 'true'
+        env:
+          CNLAW_REAL_PREVIEW_INDEX: ${{ runner.temp }}/terminology-index.json
+          CNLAW_TEST_REAL_LAKE: "1"
+        run: |
+          export CNLAW_REAL_PREVIEW_REVISION="$(git rev-parse HEAD)"
+          python3 -m unittest discover -s scripts/tests -p test_term_preview_build.py
+          lake env python3 -m unittest discover -s scripts/tests -p test_lean_term_preview_real_article.py
+
       - name: Upload terminology catalogue
         if: steps.changes.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v6
