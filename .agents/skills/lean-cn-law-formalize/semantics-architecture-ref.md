@@ -39,6 +39,7 @@
 - `supporting` 使用 `.relatedProvision`、`.companionNorm`、`.authoritativeInterpretation` 或 `.historicalText` 区分证据用途，并说明其版本与适用范围；出现一条配套法不等于其可在个案适用。
 - `assumptions` 明示建模约定（如有限类型表示、日期计数约定）；`externalFacts` 明示资格、实际日期、授权、抵触等需从外部核定的输入。不要把建模假设或外部事实写成法条明文。
 - `Reading` 是溯源说明，不是有权解释或法律审核结论。确有竞争读法时复用 `Interpretation.Candidate` 与 `InterpretiveAuthority` 表达依据、适用范围及采纳状态；没有真实证据不要制造法学争议。共同事实下不同已支持读法可以得出不同结果，未知优先规则不能自动选择。
+- 有权解释的引用由文书侧关联。审阅导出的 `quotation` 保留文书原句，`sourceExcerpt` 给出已核验片段及其 Unicode 字符区间（从零起、右端不含），与分词编号分开；同样的原文片段出现多次也不能混用。作者不手填字符位置。
 - 具体机关使用法源专题已绑定的 `OrgId`，机关类别使用 `OrgType`；`@[legal_model, legal_organization]` 的 `Organization.IdentityNames` 声明原文名称及有依据别称。专题枚举映射引用既有登记的机关名称时，直接用 `OrgRef` 或用 `@[legal_model, legal_organization_use]` 的 `OrganizationReferences` 显式投影，不另造机构键。确有同名不同机关时以 `IdentityDistinction` 另绑定具体区别法源供审核。共用后缀的原文名称可显式登记 `composedNames`，不把孤立动词当机关名称。主法源确实以机关为主体才设置 `sourceSubject := true` 请求独立主体名称对照。内核不列举具体法制的区划类型、具名机关或权限；行政区划与组织类别从宪法、组织法等专题复用，具体机关身份须查地域与时态档案，类别与实际存在及职权分离。解释授权显式传入适用的 `CompetencePolicy`。
 - 对事实判断复用 `Organization.FactStatus` 等既有类型，按协议保留未定；不存在证据不等于法律条件已经否定，也不等于该条件成立。需要外部裁量的开放概念不能仅凭数值最低线确定化。
 

@@ -127,6 +127,37 @@ private def exactCitations : List (Lean.Name × AuthoritativeTermCitation) :=
 #guard (Terminology.toJson terminology_index).compress.contains "officialInterpretations"
 #guard (Terminology.describe terminology_index "X").contains "有权解释文书"
 
+private def spanSmall : AuthoritativeTermCitation :=
+  { official with firstToken := 1, sourceSpan := ⟨["Instrument cites ", "X"], "X"⟩ }
+private def spanLarge : AuthoritativeTermCitation :=
+  { official with firstToken := 1, sourceSpan := ⟨["Instrument ", "cites X"], "cites X"⟩ }
+private def emitSpan (c : AuthoritativeTermCitation) : String :=
+  (Terminology.toJson (attachAuthoritativeTermCitations [owner] [(`fixture, c)])).compress
+
+-- Equal token coordinates need not mean equal slices under a different split.
+#guard spanSmall.verified?.isSome && spanLarge.verified?.isSome
+#guard emitSpan spanSmall != emitSpan spanLarge
+#guard (spanSmall.verified?.map (·.excerpt.text)) == some "X"
+#guard (spanLarge.verified?.map (·.excerpt.text)) == some "cites X"
+#guard (emitSpan spanSmall).contains "\"sourceExcerpt\""
+#guard (emitSpan spanSmall).contains "\"startCharacter\":17"
+#guard (emitSpan spanLarge).contains "\"startCharacter\":11"
+
+-- The same fragment occurs twice; Unicode offsets distinguish their locations.
+private def repeated : AuthoritativeTermCitation :=
+  { official with
+    instrument := { official.instrument with reading :=
+      { official.instrument.reading with source := { instrumentSource with quotation := "释X又X" } } }
+    firstToken := 1
+    sourceSpan := ⟨["释", "X", "又", "X"], "X"⟩ }
+private def repeatedLater : AuthoritativeTermCitation := { repeated with firstToken := 3 }
+#guard (emitSpan repeated).contains "\"startCharacter\":1"
+#guard (emitSpan repeated).contains "\"endCharacter\":2"
+#guard (emitSpan repeatedLater).contains "\"startCharacter\":3"
+#guard (emitSpan repeatedLater).contains "\"endCharacter\":4"
+#guard (emitSpan repeatedLater).contains "\"text\":\"X\""
+
+
 -- Discovering an official instrument need not select any of its textual branches.
 -- Ordinary non-authoritative alternatives remain explicitly selectable.
 private def readings : NodeCompetition.Alternatives (String × Nat) :=

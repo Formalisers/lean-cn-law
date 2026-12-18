@@ -19,11 +19,19 @@ def ExactInterpretiveTarget.matches (citation : ExactInterpretiveTarget)
   citation.source.provision.registeredKey?.isSome && citation.tokenCount != 0 &&
     decide (citation.source = source) && citation.firstToken == first && citation.tokenCount == count
 
+/-- Exact slice in the instrument quotation. Offsets count Unicode scalar values,
+are zero-based, and the end is exclusive. They do not depend on tokenization. -/
+structure VerifiedSourceExcerpt where
+  text : String
+  startCharacter : Nat
+  endCharacter : Nat
+
 /-- Authority is verified separately from the instrument's unresolved textual readings. -/
 structure VerifiedInterpretiveCitation where
   basis : CnLaw.Interpretation.AuthorityBasis
   effectiveOn : Nat
   checkedOn : Nat
+  excerpt : VerifiedSourceExcerpt
 
 /-- AI: The instrument's own source tokens and the exact quoted slice. The
 authoring adapter obtains the tokens from the compiled sentence, not the
@@ -68,6 +76,9 @@ def AuthoritativeTermCitation.verified? (citation : AuthoritativeTermCitation) :
   let authority := citation.instrument.expected
   guard citation.originMatches
   guard (bindingForConclusion citation.policy authority citation.checkedOn)
-  return ⟨authority.basis, authority.publication.effectiveOn, citation.checkedOn⟩
+  let start := (String.join (citation.sourceSpan.tokens.take citation.firstToken)).length
+  let text := citation.sourceSpan.excerpt
+  return ⟨authority.basis, authority.publication.effectiveOn, citation.checkedOn,
+    ⟨text, start, start + text.length⟩⟩
 
 end CnLaw.InterpretiveAuthority

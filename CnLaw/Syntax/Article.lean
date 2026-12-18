@@ -442,7 +442,7 @@ def describe (index : List Entry) (spelling : String) : String :=
     let listing := offers.map fun (offer, origin) =>
       s!"  {offer.declaration} · {formatLocation origin.source} · {offer.proposal}"
     let official := (officialInterpretations index entry.term).map fun (origin, declaration, citation) =>
-      s!"  有权解释文书 · {declaration} · {formatLocation origin.source} · 核验于 {citation.checkedOn}"
+      s!"  有权解释文书 · {declaration} · {formatLocation origin.source} · 「{citation.excerpt.text}」 · 核验于 {citation.checkedOn}"
     String.intercalate "\n" (s!"{heading} · {offers.length} 个候选" :: listing ++ official)
 
 private def sourceSegmentsJson (segments : List SourceSegment) : List (String × Lean.Json) :=
@@ -504,6 +504,10 @@ def toJson (index : List Entry)
     ("source", Lean.toJson (formatLocation entry.source)),
     ("quotation", Lean.toJson entry.source.quotation),
     ("firstToken", Lean.toJson entry.firstToken), ("tokenCount", Lean.toJson entry.tokenCount),
+    ("sourceExcerpt", Lean.Json.mkObj [
+      ("text", Lean.toJson origin.excerpt.text),
+      ("startCharacter", Lean.toJson origin.excerpt.startCharacter),
+      ("endCharacter", Lean.toJson origin.excerpt.endCharacter)]),
     ("kind", Lean.toJson (reprStr origin.basis.kind)), ("sourceTitle", Lean.toJson origin.basis.sourceTitle),
     ("documentNumber", Lean.toJson origin.basis.documentNumber),
     ("effectiveOn", Lean.toJson origin.effectiveOn), ("checkedOn", Lean.toJson origin.checkedOn),
