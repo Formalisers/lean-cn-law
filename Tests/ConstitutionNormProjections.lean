@@ -21,7 +21,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSport
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«023-ProfessionalTalent»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicService
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
