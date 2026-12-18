@@ -346,6 +346,8 @@ jobs:
           current="$RUNNER_TEMP/terminology-index.json"
           git diff --quiet HEAD -- CnLaw CnLaw.lean lakefile.toml lake-manifest.json
           env -u GH_TOKEN python3 scripts/query_terminology.py --index "$current" --refresh --from-compiled
+          echo "Verify term references and import dependencies against the current full catalogue"
+          env -u GH_TOKEN python3 scripts/check_term_import_cycles.py --index "$current" --commit "$(git rev-parse HEAD)"
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             exit 0
           fi

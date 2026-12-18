@@ -1,11 +1,13 @@
 """Check proposed use_term dependencies before Lean starts compiling modules."""
 from __future__ import annotations
 
+import argparse
 from collections import deque
 import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 
 from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
 from semantic_mutation_check import mask_lean_source
@@ -125,3 +127,33 @@ def check_worktree(root: Path, files: set[str], index_path: Path, revision: str)
             raise ValueError(f"Cannot parse imports in {p}: {entry['errors']}")
         graph[mods[p]] = {item["module"] for item in entry["result"]["imports"]}
     return check_edges(graph, proposed)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--index", required=True, type=Path)
+    parser.add_argument("--commit", required=True)
+    args = parser.parse_args(argv)
+    root = Path(__file__).resolve().parents[1]
+    try:
+        paths = subprocess.check_output(
+            ["git", "ls-files", "-z", "--", "CnLaw/Semantics"],
+            cwd=root, text=True, encoding="utf-8",
+        )
+        sources = {p for p in paths.split("\0") if p.endswith(".lean") and (root / p).is_file()}
+        if not sources:
+            raise ValueError("No semantics modules were found for term dependency verification.")
+        missing = check_worktree(root, sources, args.index, args.commit)
+        if missing:
+            details = "; ".join(f"{source}: {', '.join(owners)}"
+                                for source, owners in sorted(missing.items()))
+            raise ValueError("Missing term imports: " + details)
+        print(f"Term references and import dependencies passed for {len(sources)} semantics modules.")
+        return 0
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"Term references and import dependencies failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
