@@ -120,19 +120,23 @@ theorem art118_two_stage_reprimand_iff (x : Art118GuardianMisconductInput) :
   ⟨{ source := art119CoveredArticles.reading.source
      methods := [.literal]
      conclusion := "任一明列条文（27、28、39 条）违规即触发责令改正；拒不改正或情节严重任一成立即叠加依法处分。"
-     scopeNote := "仅忠实反映第 119 条正文范围，不擅自扩张至未列条文。"
+     scopeNote := "仅忠实反映第 119 条正文范围，不擅自扩张至未列条文；加重档事实处于 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，避免静默坍缩为 `.negated`。"
      externalFacts := ["是否违反第 27、28 或 39 条、是否拒不改正或情节严重。"] },
    fun breached refusedToRectify seriousCircumstance =>
-     if anyOf art119CoveredArticles.expected breached == .established then
-       let aggravated := refusedToRectify == .established || seriousCircumstance == .established
-       some ⟨true, false, false, 0, 0, false, false, aggravated, 0, 0⟩
-     else none⟩
+     if anyOf art119CoveredArticles.expected breached != .established then none
+     else match refusedToRectify.or seriousCircumstance with
+       | .established => some ⟨true, false, false, 0, 0, false, false, true, 0, 0⟩
+       | .negated => some ⟨true, false, false, 0, 0, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art119_covered_articles_exact (b : Art119CoveredArticle → FactStatus) (r s : FactStatus) :
     (art119SchoolViolationSanction.expected b r s).isSome = true ↔
-      b .art27 = .established ∨ b .art28 = .established ∨ b .art39 = .established := by
-  simp [art119SchoolViolationSanction, art119CoveredArticles, anyOf,
-    factStatus_or_established_iff]
+      (b .art27 = .established ∨ b .art28 = .established ∨ b .art39 = .established) ∧
+      r.or s ≠ .undetermined := by
+  cases hr : r.or s <;>
+    simp [art119SchoolViolationSanction, art119CoveredArticles, anyOf, hr,
+      factStatus_or_established_iff] <;>
+    (cases b .art27 <;> cases b .art28 <;> simp)
 
 /-! ## 第 120 条：未给予免费或优惠待遇的阶梯罚款 -/
 
@@ -143,20 +147,23 @@ theorem art119_covered_articles_exact (b : Art119CoveredArticle → FactStatus) 
        "违反本法第四十四条、第四十五条、第四十七条规定，未给予未成年人免费或者优惠待遇的，由市场监督管理、文化和旅游、交通运输等部门按照职责分工责令限期改正，给予警告；拒不改正的，处一万元以上十万元以下罚款。"
      methods := [.literal]
      conclusion := "初犯无罚款（仅责令限期改正与警告）；拒不改正触发强制 10,000 元至 100,000 元罚款，且不设情节严重直接跳档通道。"
-     scopeNote := "所有金额以整数分表示：`10_000 元 = 1_000_000 分`，`100_000 元 = 10_000_000 分`。"
+     scopeNote := "所有金额以整数分表示：`10_000 元 = 1_000_000 分`，`100_000 元 = 10_000_000 分`；`refusedToRectify` 为 `.undetermined` 时返回 `none`，不坍缩为一档轻罚。"
      externalFacts := ["是否违反第 44、45 或 47 条未给优惠、是否拒不改正。"] },
    fun breached refusedToRectify =>
      if breached != .established then none
-     else if refusedToRectify == .established then
-       some ⟨true, true, false, 1000000, 10000000, true, false, false, 0, 0⟩
-     else
-       some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩⟩
+     else match refusedToRectify with
+       | .established =>
+         some ⟨true, true, false, 1000000, 10000000, true, false, false, 0, 0⟩
+       | .negated =>
+         some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art120_fine_band_iff :
     art120ConcessionDenialFine.expected .established .negated =
       some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩ ∧
     art120ConcessionDenialFine.expected .established .established =
-      some ⟨true, true, false, 1000000, 10000000, true, false, false, 0, 0⟩ := by
+      some ⟨true, true, false, 1000000, 10000000, true, false, false, 0, 0⟩ ∧
+    art120ConcessionDenialFine.expected .established .undetermined = none := by
   decide
 
 /-! ## 第 121 条：违反第 50、51 条的阶梯与 100 万元违法所得比例罚款 -/
@@ -168,17 +175,19 @@ theorem art120_fine_band_iff :
        "违反本法第五十条、第五十一条规定的，由新闻出版、广播电视、电影、网信等部门按照职责分工责令限期改正，给予警告，没收违法所得，可以并处十万元以下罚款；拒不改正或者情节严重的，责令暂停相关业务、停产停业或者吊销营业执照、吊销相关许可证，违法所得一百万元以上的，并处违法所得一倍以上十倍以下的罚款，没有违法所得或者违法所得不足一百万元的，并处十万元以上一百万元以下罚款。"
      methods := [.literal]
      conclusion := "重档以违法所得 `100_000_000 分`（100 万元）为精确分界：`gain < 100_000_000` 固定为 `[10_000_000, 100_000_000]` 分，`gain ≥ 100_000_000` 切换为 `[gain, 10 * gain]` 分。"
-     scopeNote := "999,999.99 元至 1,000,000.00 元的 1 分 10 倍断崖跃迁及 10 万元档位重叠在缺陷分析模块严格证明。"
+     scopeNote := "999,999.99 元至 1,000,000.00 元的 1 分 10 倍断崖跃迁及 10 万元档位重叠在缺陷分析模块严格证明；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，不坍缩为一档轻罚。"
      externalFacts := ["是否违反第 50 或 51 条、是否拒不改正或情节严重、核定违法所得（分）。"] },
    fun breached refusedToRectify seriousCircumstance illegalGainFen =>
      if breached != .established then none
-     else if refusedToRectify == .established || seriousCircumstance == .established then
-       if illegalGainFen ≥ 100000000 then
-         some ⟨true, true, true, illegalGainFen, 10 * illegalGainFen, true, true, false, 0, 0⟩
-       else
-         some ⟨true, true, true, 10000000, 100000000, true, true, false, 0, 0⟩
-     else
-       some ⟨true, true, true, 0, 10000000, false, false, false, 0, 0⟩⟩
+     else match refusedToRectify.or seriousCircumstance with
+       | .established =>
+         if illegalGainFen ≥ 100000000 then
+           some ⟨true, true, true, illegalGainFen, 10 * illegalGainFen, true, true, false, 0, 0⟩
+         else
+           some ⟨true, true, true, 10000000, 100000000, true, true, false, 0, 0⟩
+       | .negated =>
+         some ⟨true, true, true, 0, 10000000, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art121_tier_and_gain_bounds (g : Nat) :
     (g < 100000000 →
@@ -190,9 +199,21 @@ theorem art121_tier_and_gain_bounds (g : Nat) :
   constructor
   · intro h
     have hnot : ¬ (g ≥ 100000000) := by omega
-    simp [art121HarmfulPublicationPenalty, hnot]
+    simp [art121HarmfulPublicationPenalty, FactStatus.or, hnot]
   · intro h
-    simp [art121HarmfulPublicationPenalty, h]
+    simp [art121HarmfulPublicationPenalty, FactStatus.or, h]
+
+/-- 三值回归定理：第 121 条加重档要件未明（`.undetermined`）且未被另一加重项确证覆盖时返回 `none`
+（严禁静默坍缩为 `.negated` 从而错误适用一档 10 万元封顶轻罚）；仅双项均否定返回一档，任一项已确证即确定进入重档。 -/
+theorem art121_undetermined_aggravation_does_not_collapse_to_tier1 :
+    art121HarmfulPublicationPenalty.expected .established .undetermined .undetermined 200_000_000 = none ∧
+    art121HarmfulPublicationPenalty.expected .established .negated .undetermined 200_000_000 = none ∧
+    art121HarmfulPublicationPenalty.expected .established .undetermined .negated 200_000_000 = none ∧
+    art121HarmfulPublicationPenalty.expected .established .negated .negated 200_000_000 =
+      some ⟨true, true, true, 0, 10000000, false, false, false, 0, 0⟩ ∧
+    art121HarmfulPublicationPenalty.expected .established .established .undetermined 200_000_000 =
+      some ⟨true, true, true, 200000000, 2000000000, true, true, false, 0, 0⟩ := by
+  decide
 
 /-! ## 第 122–126 条：公共场所/住宿、娱乐烟酒刀具、禁烟禁酒、用工与入职查询罚则 -/
 
@@ -203,20 +224,23 @@ theorem art121_tier_and_gain_bounds (g : Nat) :
        "场所运营单位违反本法第五十六条第二款规定、住宿经营者违反本法第五十七条规定的，由市场监督管理、应急管理、公安等部门按照职责分工责令限期改正，给予警告；拒不改正或者造成严重后果的，责令停业整顿或者吊销营业执照、吊销相关许可证，并处一万元以上十万元以下罚款。"
      methods := [.literal]
      conclusion := "仅覆盖第 56 条第 2 款（大型场所走失警报）与第 57 条（住宿入住询问报告），二档触发条件为拒不改正或造成严重后果。"
-     scopeNote := "第 56 条第 1、3 款未纳入本条罚则。"
+     scopeNote := "第 56 条第 1、3 款未纳入本条罚则；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，不坍缩为一档。"
      externalFacts := ["是否违反第 56 条第 2 款或第 57 条、是否拒不改正或造成严重后果。"] },
    fun breached refusedToRectify seriousConsequence =>
      if breached != .established then none
-     else if refusedToRectify == .established || seriousConsequence == .established then
-       some ⟨true, true, false, 1000000, 10000000, true, true, false, 0, 0⟩
-     else
-       some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩⟩
+     else match refusedToRectify.or seriousConsequence with
+       | .established =>
+         some ⟨true, true, false, 1000000, 10000000, true, true, false, 0, 0⟩
+       | .negated =>
+         some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art122_aggravated_fine_iff :
     art122VenueAlertAndLodgingPenalty.expected .established .negated .established =
       some ⟨true, true, false, 1000000, 10000000, true, true, false, 0, 0⟩ ∧
     art122VenueAlertAndLodgingPenalty.expected .established .negated .negated =
-      some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩ := by
+      some ⟨true, true, false, 0, 0, false, false, false, 0, 0⟩ ∧
+    art122VenueAlertAndLodgingPenalty.expected .established .undetermined .negated = none := by
   decide
 
 /-- 第 123 条：违反第 58 条、第 59 条第 1 款或第 60 条——一档可并处 5 万元以下罚款；拒不改正或情节严重二档停业吊销且“可以并处”5 万至 50 万元罚款（裁量性罚款）。 -/
@@ -226,19 +250,22 @@ theorem art122_aggravated_fine_iff :
        "相关经营者违反本法第五十八条、第五十九条第一款、第六十条规定的，由文化和旅游、市场监督管理、烟草专卖、公安等部门按照职责分工责令限期改正，给予警告，没收违法所得，可以并处五万元以下罚款；拒不改正或者情节严重的，责令停业整顿或者吊销营业执照、吊销相关许可证，可以并处五万元以上五十万元以下罚款。"
      methods := [.literal]
      conclusion := "一档（`0..5_000_000` 分）与二档（`5_000_000..50_000_000` 分）原文均写作“可以并处”（`fineMandatory = false`），区别于第 125、126 条重档强制“并处”。"
-     scopeNote := "精确记录 `50_000 元` 处的上下档重叠与裁量性质。"
+     scopeNote := "精确记录 `50_000 元` 处的上下档重叠与裁量性质；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，不坍缩为一档。"
      externalFacts := ["是否违反第 58 条、第 59 条第 1 款或第 60 条、是否拒不改正或情节严重。"] },
    fun breached refusedToRectify seriousCircumstance =>
      if breached != .established then none
-     else if refusedToRectify == .established || seriousCircumstance == .established then
-       some ⟨true, true, true, 5000000, 50000000, false, true, false, 0, 0⟩
-     else
-       some ⟨true, true, true, 0, 5000000, false, false, false, 0, 0⟩⟩
+     else match refusedToRectify.or seriousCircumstance with
+       | .established =>
+         some ⟨true, true, true, 5000000, 50000000, false, true, false, 0, 0⟩
+       | .negated =>
+         some ⟨true, true, true, 0, 5000000, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art123_discretionary_tier2_fine :
     (art123UnsuitableVenueTobaccoKnifePenalty.expected .established .established .negated).map
       (fun b => (b.fineMinFen, b.fineMaxFen, b.fineMandatory)) =
-    some (5000000, 50000000, false) := by
+    some (5000000, 50000000, false) ∧
+    art123UnsuitableVenueTobaccoKnifePenalty.expected .established .undetermined .undetermined = none := by
   decide
 
 /-- 第 124 条：违反第 59 条第 2 款吸烟饮酒的双主体罚则——前项为个人（责令改正+警告+可并处 500 元以下），后项为未及时制止的场所管理者（警告+并处 1 万元以下）。 -/
@@ -272,20 +299,23 @@ theorem art124_dual_subject_fines :
        "违反本法第六十一条规定的，由文化和旅游、人力资源和社会保障、市场监督管理等部门按照职责分工责令限期改正，给予警告，没收违法所得，可以并处十万元以下罚款；拒不改正或者情节严重的，责令停产停业或者吊销营业执照、吊销相关许可证，并处十万元以上一百万元以下罚款。"
      methods := [.literal]
      conclusion := "一档为裁量罚款 `0..10_000_000` 分（10 万元以下），二档转为强制并处 `10_000_000..100_000_000` 分（10 万至 100 万元）并停产停业或吊销证照。"
-     scopeNote := "与《禁止使用童工规定》按月定额罚款规则的竞合另依特别法与择一重处原则核定。"
+     scopeNote := "与《禁止使用童工规定》按月定额罚款规则的竞合另依特别法与择一重处原则核定；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，不坍缩为一档。"
      externalFacts := ["是否违反第 61 条、是否拒不改正或情节严重。"] },
    fun breached refusedToRectify seriousCircumstance =>
      if breached != .established then none
-     else if refusedToRectify == .established || seriousCircumstance == .established then
-       some ⟨true, true, true, 10000000, 100000000, true, true, false, 0, 0⟩
-     else
-       some ⟨true, true, true, 0, 10000000, false, false, false, 0, 0⟩⟩
+     else match refusedToRectify.or seriousCircumstance with
+       | .established =>
+         some ⟨true, true, true, 10000000, 100000000, true, true, false, 0, 0⟩
+       | .negated =>
+         some ⟨true, true, true, 0, 10000000, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art125_child_labor_fine_tiers :
     (art125ChildLaborPenalty.expected .established .negated .negated).map
       (fun b => (b.fineMaxFen, b.fineMandatory)) = some (10000000, false) ∧
     (art125ChildLaborPenalty.expected .established .negated .established).map
-      (fun b => (b.fineMinFen, b.fineMaxFen, b.fineMandatory)) = some (10000000, 100000000, true) := by
+      (fun b => (b.fineMinFen, b.fineMaxFen, b.fineMandatory)) = some (10000000, 100000000, true) ∧
+    art125ChildLaborPenalty.expected .established .negated .undetermined = none := by
   decide
 
 /-- 第 126 条：密切接触未成年人单位违反第 62 条入职查询或录用/续聘禁业人员——一档即强制“并处”5 万元以下罚款；拒不改正或造成严重后果二档停业吊销+强制并处 5 万至 50 万元罚款+对直接责任人员处分。 -/
@@ -295,14 +325,16 @@ theorem art125_child_labor_fine_tiers :
        "密切接触未成年人的单位违反本法第六十二条规定，未履行查询义务，或者招用、继续聘用具有相关违法犯罪记录人员的，由教育、人力资源和社会保障、市场监督管理等部门按照职责分工责令限期改正，给予警告，并处五万元以下罚款；拒不改正或者造成严重后果的，责令停业整顿或者吊销营业执照、吊销相关许可证，并处五万元以上五十万元以下罚款，对直接负责的主管人员和其他直接责任人员依法给予处分。"
      methods := [.literal]
      conclusion := "一档即采取强制并处 50,000 元以下罚款（无正数下限）；二档须“拒不改正”或“造成严重后果”，同时叠加停业吊销、50,000–500,000 元强制罚款与责任人员处分。"
-     scopeNote := "一档强制并处与第 125 条童工一档“可以并处”形成法定力度对照。"
+     scopeNote := "一档强制并处与第 125 条童工一档“可以并处”形成法定力度对照；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，不坍缩为一档。"
      externalFacts := ["是否违反第 62 条查询或禁业录用续聘规则、是否拒不改正或造成严重后果。"] },
    fun breached refusedToRectify seriousConsequence =>
      if breached != .established then none
-     else if refusedToRectify == .established || seriousConsequence == .established then
-       some ⟨true, true, false, 5000000, 50000000, true, true, true, 0, 0⟩
-     else
-       some ⟨true, true, false, 0, 5000000, true, false, false, 0, 0⟩⟩
+     else match refusedToRectify.or seriousConsequence with
+       | .established =>
+         some ⟨true, true, false, 5000000, 50000000, true, true, true, 0, 0⟩
+       | .negated =>
+         some ⟨true, true, false, 0, 5000000, true, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 theorem art126_mandatory_tier1_and_tier2_iff :
     (art126CloseContactQueryPenalty.expected .established .negated .negated).map
@@ -310,7 +342,8 @@ theorem art126_mandatory_tier1_and_tier2_iff :
       some (5000000, true, false) ∧
     (art126CloseContactQueryPenalty.expected .established .established .negated).map
       (fun b => (b.fineMinFen, b.fineMaxFen, b.fineMandatory, b.disciplinarySanction)) =
-      some (5000000, 50000000, true, true) := by
+      some (5000000, 50000000, true, true) ∧
+    art126CloseContactQueryPenalty.expected .established .undetermined .negated = none := by
   decide
 
 /-! ## 第 127 条：网络保护高额罚则（精准列举 7 条 + 100 万元断崖 + 个人双罚） -/
@@ -338,38 +371,101 @@ theorem art126_mandatory_tier1_and_tier2_iff :
               ("第七十七条", [.art77]),
               ("第八十条", [.art80])]
 
-/-- 第 127 条：无轻档免罚缓冲，初犯即强制并处高额单位罚款（以违法所得 100 万元为界分 1–10 倍或 10 万–100 万元）与 1 万–10 万元个人罚款；拒不改正或情节严重可并处停业关站吊销证照。 -/
+/-- 第 127 条：无轻档免罚缓冲，初犯即强制并处高额单位罚款（以违法所得 100 万元为界分 1–10 倍或 10 万–100 万元）与 1 万–10 万元个人罚款；拒不改正或情节严重可并处停业关站吊销证照（`suspendOrRevokeBusiness = true` 表示附加裁量可用，`false` 仅在两项加重均否定 `.negated` 时输出，任一加重未明且无另一项确证时返回 `none`）。 -/
 @[legal_model] def art127NetworkViolationPenalty :
     LegalModel ((Art127CoveredArticle → FactStatus) → FactStatus → FactStatus → Nat → Option PenaltyBand) :=
   ⟨{ source := art127CoveredArticles.reading.source
      methods := [.literal]
      conclusion := "与第 121 条初犯可免罚不同，第 127 条初犯即直接触发强制单位罚款及直接责任人员 `1_000_000..10_000_000` 分（1 万–10 万元）双罚制；同样在违法所得 `100_000_000` 分处存在 10 倍跳跃断崖。"
-     scopeNote := "拒不改正或情节严重时，暂停业务、停业整顿、关闭网站、吊销证照写作“并可以责令”。"
+     scopeNote := "拒不改正或情节严重时，暂停业务、停业整顿、关闭网站、吊销证照写作“并可以责令”（`suspendOrRevokeBusiness = true` 表征该附加措施具备法定可用性）；仅当两项加重均 `.negated` 时输出 `suspendOrRevokeBusiness = false`（确定不适用）；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，严禁以布尔 `false` 混同事实未明与确定不适用。"
      externalFacts := ["违规条文、是否拒不改正或情节严重、核定违法所得（分）。"] },
    fun breached refusedToRectify seriousCircumstance illegalGainFen =>
      if anyOf art127CoveredArticles.expected breached != .established then none
-     else
-       let aggravated := refusedToRectify == .established || seriousCircumstance == .established
-       if illegalGainFen ≥ 100000000 then
-         some ⟨true, true, true, illegalGainFen, 10 * illegalGainFen, true, aggravated, false, 1000000, 10000000⟩
-       else
-         some ⟨true, true, true, 10000000, 100000000, true, aggravated, false, 1000000, 10000000⟩⟩
+     else match refusedToRectify.or seriousCircumstance with
+       | .established =>
+         if illegalGainFen ≥ 100000000 then
+           some ⟨true, true, true, illegalGainFen, 10 * illegalGainFen, true, true, false, 1000000, 10000000⟩
+         else
+           some ⟨true, true, true, 10000000, 100000000, true, true, false, 1000000, 10000000⟩
+       | .negated =>
+         if illegalGainFen ≥ 100000000 then
+           some ⟨true, true, true, illegalGainFen, 10 * illegalGainFen, true, false, false, 1000000, 10000000⟩
+         else
+           some ⟨true, true, true, 10000000, 100000000, true, false, false, 1000000, 10000000⟩
+       | .undetermined => none⟩
 
-theorem art127_network_fine_and_personal_penalty (g : Nat) :
+/-- 第 127 条全称触发、全分量罚则区间与附加裁量可用性定理：
+对任意 7 条违规向量（`b`）、拒不改正（`r`）、情节严重（`s`）与核定违法所得分（`g`），同时证明：
+1. 触发与三值边界：返回 `some` 当且仅当第 72/73/74/75/76/77/80 条任一已确证且 `r.or s ≠ .undetermined`；
+2. 全 10 分量精确区间：分别在 `r = .established ∨ s = .established`（`suspendOrRevokeBusiness = true`，附加裁量可用）与 `r = .negated ∧ s = .negated`（`suspendOrRevokeBusiness = false`，附加措施确定不适用）下，对 `g < 100_000_000` 与 `100_000_000 ≤ g` 锁定全部十个分量；未触发或 `r.or s = .undetermined` 均返回 `none`；
+3. 具体反模型复验：覆盖仅第 75 条双否 100 万元、信息处理者仅第 72 条不拒改但情节严重且无所得（拒绝 `or -> and` 与“仅看第 75 条”两类改写）及仅第 72 条加重未明返回 `none`。 -/
+theorem art127_network_fine_and_personal_penalty
+    (b : Art127CoveredArticle → FactStatus) (r s : FactStatus) (g : Nat) :
+    let triggered : Prop :=
+      b .art72 = .established ∨ b .art73 = .established ∨ b .art74 = .established ∨
+      b .art75 = .established ∨ b .art76 = .established ∨ b .art77 = .established ∨
+      b .art80 = .established
+    let onlyArt72 : Art127CoveredArticle → FactStatus :=
+      fun a => if a = .art72 then .established else .negated
     let onlyArt75 : Art127CoveredArticle → FactStatus :=
       fun a => if a = .art75 then .established else .negated
-    (g < 100000000 →
-      art127NetworkViolationPenalty.expected onlyArt75 .negated .negated g =
+    ((art127NetworkViolationPenalty.expected b r s g).isSome = true ↔
+      triggered ∧ r.or s ≠ .undetermined) ∧
+    (triggered → (r = .established ∨ s = .established) → g < 100000000 →
+      art127NetworkViolationPenalty.expected b r s g =
+        some ⟨true, true, true, 10000000, 100000000, true, true, false, 1000000, 10000000⟩) ∧
+    (triggered → (r = .established ∨ s = .established) → 100000000 ≤ g →
+      art127NetworkViolationPenalty.expected b r s g =
+        some ⟨true, true, true, g, 10 * g, true, true, false, 1000000, 10000000⟩) ∧
+    (triggered → r = .negated → s = .negated → g < 100000000 →
+      art127NetworkViolationPenalty.expected b r s g =
         some ⟨true, true, true, 10000000, 100000000, true, false, false, 1000000, 10000000⟩) ∧
-    (100000000 ≤ g →
-      art127NetworkViolationPenalty.expected onlyArt75 .negated .negated g =
-        some ⟨true, true, true, g, 10 * g, true, false, false, 1000000, 10000000⟩) := by
-  constructor
+    (triggered → r = .negated → s = .negated → 100000000 ≤ g →
+      art127NetworkViolationPenalty.expected b r s g =
+        some ⟨true, true, true, g, 10 * g, true, false, false, 1000000, 10000000⟩) ∧
+    ((¬ triggered ∨ r.or s = .undetermined) →
+      art127NetworkViolationPenalty.expected b r s g = none) ∧
+    art127NetworkViolationPenalty.expected onlyArt75 .negated .negated 100000000 =
+      some ⟨true, true, true, 100000000, 1000000000, true, false, false, 1000000, 10000000⟩ ∧
+    art127NetworkViolationPenalty.expected onlyArt72 .negated .established 0 =
+      some ⟨true, true, true, 10000000, 100000000, true, true, false, 1000000, 10000000⟩ ∧
+    art127NetworkViolationPenalty.expected onlyArt72 .negated .undetermined 0 = none := by
+  have htrig : anyOf art127CoveredArticles.expected b = .established ↔
+      (b .art72 = .established ∨ b .art73 = .established ∨ b .art74 = .established ∨
+       b .art75 = .established ∨ b .art76 = .established ∨ b .art77 = .established ∨
+       b .art80 = .established) := by
+    simp [art127CoveredArticles, anyOf, factStatus_or_established_iff]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, by decide, by decide, by decide⟩
+  · by_cases ha : anyOf art127CoveredArticles.expected b = .established
+    · have ht := htrig.mp ha
+      cases hr : r.or s <;> by_cases hg : 100000000 ≤ g <;>
+        simp [art127NetworkViolationPenalty, ha, hr, hg, ht]
+    · have hnt : ¬ (b .art72 = .established ∨ b .art73 = .established ∨ b .art74 = .established ∨
+          b .art75 = .established ∨ b .art76 = .established ∨ b .art77 = .established ∨
+          b .art80 = .established) := fun h => ha (htrig.mpr h)
+      simp [art127NetworkViolationPenalty, ha, hnt]
+  · intro ht hrs hlt
+    have ha : anyOf art127CoveredArticles.expected b = .established := htrig.mpr ht
+    have hr : r.or s = .established := (factStatus_or_established_iff r s).mpr hrs
+    have hnot : ¬ (100000000 ≤ g) := by omega
+    simp [art127NetworkViolationPenalty, ha, hr, hnot]
+  · intro ht hrs hge
+    have ha : anyOf art127CoveredArticles.expected b = .established := htrig.mpr ht
+    have hr : r.or s = .established := (factStatus_or_established_iff r s).mpr hrs
+    simp [art127NetworkViolationPenalty, ha, hr, hge]
+  · intro ht hrn hsn hlt
+    have ha : anyOf art127CoveredArticles.expected b = .established := htrig.mpr ht
+    have hnot : ¬ (100000000 ≤ g) := by omega
+    simp [art127NetworkViolationPenalty, ha, hrn, hsn, FactStatus.or, hnot]
+  · intro ht hrn hsn hge
+    have ha : anyOf art127CoveredArticles.expected b = .established := htrig.mpr ht
+    simp [art127NetworkViolationPenalty, ha, hrn, hsn, FactStatus.or, hge]
   · intro h
-    have hnot : ¬ (g ≥ 100000000) := by omega
-    simp [art127NetworkViolationPenalty, art127CoveredArticles, anyOf, hnot, FactStatus.or]
-  · intro h
-    simp [art127NetworkViolationPenalty, art127CoveredArticles, anyOf, h, FactStatus.or]
+    rcases h with hnt | hru
+    · have ha : anyOf art127CoveredArticles.expected b ≠ .established := fun h => hnt (htrig.mp h)
+      simp [art127NetworkViolationPenalty, ha]
+    · by_cases ha : anyOf art127CoveredArticles.expected b = .established <;>
+        simp [art127NetworkViolationPenalty, ha, hru]
 
 /-! ## 第 128–129 条：国家机关工作人员渎职处分与民事/治安/刑事三轨追责 -/
 

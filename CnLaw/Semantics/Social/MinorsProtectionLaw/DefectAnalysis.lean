@@ -92,7 +92,7 @@ theorem art121_minimum_fine_below_illegal_gain (g : Nat)
       b.fineMinFen < g := by
   have hnot : ¬ (g ≥ 100000000) := by omega
   refine ⟨⟨true, true, true, 10000000, 100000000, true, true, false, 0, 0⟩, ?_, hlo⟩
-  simp [art121HarmfulPublicationPenalty, hnot]
+  simp [art121HarmfulPublicationPenalty, FactStatus.or, hnot]
 
 /-! ## 发现二：第 119 条学校罚则漏列第 40 条（性侵害隐瞒）的衔接不对称 -/
 
@@ -144,23 +144,26 @@ theorem art117_vs_art122_reporting_enforcement_asymmetry :
        ⟨complaintReportingChannel.reading.source, .relatedProvision, "对应《未成年人保护法》第 78 条投诉举报渠道义务。"⟩]
      methods := [.systematic]
      conclusion := "《未成年人保护法》第 127 条未列举第 69、78 条，但国务院《未成年人网络保护条例》第 53 条已就对应义务补设责令改正及拒不改正或情节严重处 5 万–50 万元单位罚款与 1 万–10 万元个人罚款。"
-     scopeNote := "说明下位行政法规已在 2024-01-01 后回应本法第 69、78 条的罚则空白，故本项应诚实定性为已由配套行政法规部分回应的解释/衔接空白，而不夸大为未填补的现行法律真空。"
+     scopeNote := "说明下位行政法规已在 2024-01-01 后回应本法第 69、78 条的罚则空白，故本项应诚实定性为已由配套行政法规部分回应的解释/衔接空白，而不夸大为未填补的现行法律真空；加重要件为 `.undetermined` 且未被另一加重项确证覆盖时返回 `none`，不坍缩为一档。"
      externalFacts := ["是否违反对应第 69 条第 2 款或第 78 条义务、是否拒不改正或情节严重。"] },
    fun breachedArt69or78 refusedToRectify seriousCircumstance =>
      if breachedArt69or78 != .established then none
-     else if refusedToRectify == .established || seriousCircumstance == .established then
-       some ⟨true, false, false, 5000000, 50000000, true, false, false, 1000000, 10000000⟩
-     else
-       some ⟨true, false, false, 0, 0, false, false, false, 0, 0⟩⟩
+     else match refusedToRectify.or seriousCircumstance with
+       | .established =>
+         some ⟨true, false, false, 5000000, 50000000, true, false, false, 1000000, 10000000⟩
+       | .negated =>
+         some ⟨true, false, false, 0, 0, false, false, false, 0, 0⟩
+       | .undetermined => none⟩
 
 /-- 证明：单纯违反第 78 条（未建投诉举报渠道）在本法第 127 条下无直接命中（返回 `none`），
-但在配套《未成年人网络保护条例》第 53 条下可触发责令改正及重档 5 万–50 万元罚款。 -/
+但在配套《未成年人网络保护条例》第 53 条下可触发责令改正及重档 5 万–50 万元罚款，且加重档事实未明时返回 `none` 不坍缩为一档。 -/
 theorem art127_omits_art78_filled_by_2024_regulation :
     let noArt127Trigger : Art127CoveredArticle → FactStatus := fun _ => .negated
     complaintReportingChannel.expected .established .negated .established .established = .negated ∧
     art127NetworkViolationPenalty.expected noArt127Trigger .established .negated 0 = none ∧
     companionRegulationArt53Fill.expected .established .established .negated =
-      some ⟨true, false, false, 5000000, 50000000, true, false, false, 1000000, 10000000⟩ := by
+      some ⟨true, false, false, 5000000, 50000000, true, false, false, 1000000, 10000000⟩ ∧
+    companionRegulationArt53Fill.expected .established .undetermined .negated = none := by
   decide
 
 /-! ## 发现五：第 17 条第 7 项与第 58 条游艺娱乐场所法定节假日例外的多解释分歧 -/
