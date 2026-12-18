@@ -793,7 +793,6 @@ import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CivicEducation
-import CnLaw.Semantics.Constitution.GeneralPrinciples.CultureAndHeritage
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
@@ -871,6 +870,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestm
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits

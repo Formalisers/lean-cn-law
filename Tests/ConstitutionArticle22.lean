@@ -1,6 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.CultureAndHeritage
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»
 
-open CnLaw CnLaw.Organization CnLaw.Syntax
+open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Objects CnLaw.LegalModel CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.CultureAndHeritage
 
 private def sentences := article22.reviewProjection.sentences
@@ -13,7 +14,7 @@ private def culture := developCulture.model.expected
 #guard culture.modality == .duty
 #guard culture.serviceGoals .established .established == .established
 #guard culture.serviceGoals .established .undetermined == .undetermined
-#guard [culture.library, culture.museum, culture.culturalCenter].eraseDups.length == 3
+#guard [developCulture.library, developCulture.museum, developCulture.culturalCenter].eraseDups.length == 3
 
 private def heritage := protectHeritage.model.expected.protection
 #guard heritage.effect == .duty
@@ -36,3 +37,61 @@ private def spansOf (row : SentenceProjection) (text : String) :=
   row.tree.subtrees.any fun part =>
     part.value.cat.review.any fun review =>
       review.scope.any fun entry => entry.1 == "句法候选（非默认）"
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2].all fun p =>
+      let rs := sentences.filter (fun r =>
+        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
+      (sourceAt? ref 22 p).any fun source =>
+        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
+
+private def goalsFor (choice : Option Lean.Name) (which : ObjectId) : Option (Option FactStatus) :=
+  (culturalGoalsFor choice (fun _ goal =>
+    if goal == developCulture.peopleService then .established else .undetermined)).toOption.bind
+    (fun rows => (rows.find? (·.1 == which)).map Prod.snd)
+
+#guard goalsFor none developCulture.museum == some (some .undetermined)
+#guard goalsFor (some `onlyLiterature) developCulture.museum == some none
+#guard goalsFor (some `onlyLiterature) developCulture.literatureArts == some (some .undetermined)
+#guard goalsFor none developCulture.publicCulture == none
+#guard goalsFor (some `unknown) developCulture.museum == none
+
+private def duty (site artifact precious other important : FactStatus) :=
+  protectHeritage.model.expected.dutyFor .established protectHeritage.state (fun field =>
+    if field == protectHeritage.historicSites then site
+    else if field == protectHeritage.relic then artifact
+    else if field == protectHeritage.precious then precious
+    else if field == protectHeritage.heritage then other
+    else if field == protectHeritage.important then important else .negated)
+
+#guard duty .negated .established .undetermined .negated .established == .undetermined
+#guard duty .negated .established .negated .established .negated == .negated
+#guard duty .negated .negated .established .established .established == .established
+#guard duty .established .negated .negated .negated .negated == .established
+
+private def misattach (tree : ClauseTree ReviewTypeBinding) : ClauseTree ReviewTypeBinding :=
+  tree.fold fun label children =>
+    let value := String.join (children.flatMap fun (child : ClauseTree ReviewTypeBinding) =>
+      child.components.map (·.text))
+    let note := label.cat.note.getD { description := "" }
+    let shifted := if note.syntaxRef == some `literatureOnly then some { note with syntaxRef := none }
+      else if value == "出版发行事业" then some { note with syntaxRef := some `literatureOnly }
+      else label.cat.note
+    let result := match label with
+      | .phrase category relation => .phrase { category with note := shifted } relation
+      | _ => label
+    RoseTree.node result children
+#guard
+  let original := developCulture.syntax
+  let wrong := misattach original
+  (original.components.map (·.text)) == (wrong.components.map (·.text)) &&
+  wrong.syntaxReferenceProblems.isEmpty &&
+  match selectCulturalScope wrong (some `onlyLiterature) with
+  | .error .invalidCandidateTree => true
+  | _ => false
+
+#guard (culture.duties developCulture.state).filterMap (fun (kind, action, target) =>
+  if kind == .duty && action == developCulture.conductCulture then some target else none)
+  == [developCulture.publicCulture]
+#guard (protectHeritage.termEntries.any fun e => e.declaresTerm && e.spelling == "历史文化遗产")
