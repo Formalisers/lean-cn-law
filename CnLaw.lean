@@ -801,6 +801,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.HealthAndSports
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NaturalResources
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
+import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ProfessionalTalent
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
