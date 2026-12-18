@@ -62,23 +62,55 @@ private theorem negative (a : FactStatus) :
         "国家安全机关工作人员依法执行反间谍工作任务时，依照规定出示工作证件，可以查验中国公民或者境外人员的身份证明，向有关个人和组织问询有关情况，对身份不明、有间谍行为嫌疑的人员，可以查看其随带物品。"⟩
      methods := [.literal]
      conclusion := "第一项核对出示工作证件后查验身份证明与问询情况的条件；第二项核对查看随带物品须额外同时满足身份不明且有间谍行为嫌疑。"
-     scopeNote := "未核实依法执行反间谍任务时返回未决；身份已明或无间谍行为嫌疑时不得依本条查看随带物品。"
+     scopeNote := "依法执行反间谍任务尚待核验（`.undetermined`）或未落入本条场景（`.negated`）时均由 `inScope` 返回 `.undetermined`（不将本条权限外推至其他法定依据，也不将任务待核混同为已核否定）；在依法执行任务已核实前提下，未出示证件时两项权限均否定，身份已明或无间谍行为嫌疑时查看随带物品权限否定。"
      externalFacts := ["依法执行任务、依规出示工作证件、对象身份不明、有间谍行为嫌疑。"] },
    fun f =>
      (inScope f.lawfulAssignment f.credentialsShown,
       inScope f.lawfulAssignment
         (FactStatus.all [f.credentialsShown, f.identityUnknown, f.espionageSuspected]))⟩
 
+/-- 第24条适用域未核时保持未决定理：对任意证件与对象事实，只要依法执行反间谍任务状态为 `.undetermined`，
+查验身份问询与查看随带物品两项输出恒为 `.undetermined`，拒绝将其错误折合为否定。 -/
+theorem art24_unverified_assignment_undetermined (cred idUnk susp : FactStatus) :
+    fieldVerification.expected ⟨.undetermined, cred, idUnk, susp⟩ =
+      (.undetermined, .undetermined) := rfl
+
+/-- 第24条已核任务下的两项否定充要定理：在依法执行反间谍任务已核实（`.established`）前提下，
+查验身份问询权限为 `.negated` 当且仅当未依规出示工作证件；查看随带物品权限为 `.negated` 当且仅当
+未出示工作证件、对象身份已明或无间谍行为嫌疑三者至少有一项为否定（不将未定折否）。 -/
+theorem art24_verified_assignment_negated_iff (cred idUnk susp : FactStatus) :
+    ((fieldVerification.expected ⟨.established, cred, idUnk, susp⟩).1 = .negated ↔
+      cred = .negated) ∧
+    ((fieldVerification.expected ⟨.established, cred, idUnk, susp⟩).2 = .negated ↔
+      cred = .negated ∨ idUnk = .negated ∨ susp = .negated) := by
+  cases cred <;> cases idUnk <;> cases susp <;> decide
+
+/-- 第24条查验问询与查看随带物品综合边界定理：
+同时全称锁定两项权限成立充要条件、任务未核时两项恒为 `.undetermined`、已核任务下两项的 `.negated` 充要条件，
+以及“任务与证件已核、身份已明但有嫌疑”时查验问询成立而查看随带物品否定的区分场景。 -/
 theorem art24_baggage_check_conjunctive (f : FieldVerificationFact) :
     ((fieldVerification.expected f).1 = .established ↔
       f.lawfulAssignment = .established ∧ f.credentialsShown = .established) ∧
     ((fieldVerification.expected f).2 = .established ↔
       f.lawfulAssignment = .established ∧ f.credentialsShown = .established ∧
-      f.identityUnknown = .established ∧ f.espionageSuspected = .established) := by
-  refine ⟨?_, ?_⟩
+      f.identityUnknown = .established ∧ f.espionageSuspected = .established) ∧
+    (fieldVerification.expected
+      ⟨.undetermined, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩ =
+      (.undetermined, .undetermined)) ∧
+    ((fieldVerification.expected
+      ⟨.established, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩).1 = .negated ↔
+      f.credentialsShown = .negated) ∧
+    ((fieldVerification.expected
+      ⟨.established, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩).2 = .negated ↔
+      f.credentialsShown = .negated ∨ f.identityUnknown = .negated ∨ f.espionageSuspected = .negated) ∧
+    (fieldVerification.expected ⟨.established, .established, .negated, .established⟩ =
+      (.established, .negated)) := by
+  refine ⟨?_, ?_, rfl, ?_, ?_, by decide⟩
   · simp only [fieldVerification, inScope]; cases f.lawfulAssignment <;> simp
   · simp only [fieldVerification, inScope]
     cases f.lawfulAssignment <;> simp [FactStatus.all, FactStatus.and_eq_established_iff]
+  · exact (art24_verified_assignment_negated_iff _ _ _).1
+  · exact (art24_verified_assignment_negated_iff _ _ _).2
 
 /-- 第28条第1款：检查对象类别（人身、物品、场所）。 -/
 @[legal_model, legal_non_action] inductive InspectionTarget where

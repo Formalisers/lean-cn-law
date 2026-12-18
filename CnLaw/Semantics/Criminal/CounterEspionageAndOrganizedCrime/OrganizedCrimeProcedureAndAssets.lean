@@ -15,7 +15,7 @@ import CnLaw.Semantics.Shared.ActionVocabulary
 3. 财产刑强制与任意配置、跨省异地执行刑罚、第36条减刑与假释省级复核、第37条强制开庭通知与第38条财产判项履行考量，并严格证出两项结构不对称：
    - 第36条内部：不满十年有期徒刑的黑社会组织者领导者或恶势力首要分子不落入第1款减刑省级复核，却落入第2款假释省级复核；
    - 第36条 × 第37条双向主体不对称：恶势力组织首要分子受第36条严格省级复核却漏于第37条强制开庭通知；黑社会性质组织普通成员受第37条强制开庭通知却不受第36条省级复核；
-4. 涉案财物查扣冻与全面财产调查、第41条无关财物三日内解除退还（精确公历日 `TimePeriod`）与必需生活费用物品保留、反洗钱协查、第43条三类财产先行变现审批保管告知、甄别公诉与法庭调查辩论、第45条第1–2款追缴没收退赔与混合财产等值追缴精确整数分界限、第46条三类扩大没收（含家庭财产仅限实际用于支持犯罪部分）、第47条黑社会性质组织犯罪逃匿通缉一年自然年（`TimePeriod.PeriodSpec.years 1`，含闰日收束）或死亡违法所得没收及未覆盖恶势力组织的主体范围对照、第48条洗钱及掩隐犯罪查处。
+4. 涉案财物查扣冻与全面财产调查、第41条无关财物三日内解除退还（精确公历日 `TimePeriod`）与必需生活费用物品保留、反洗钱协查、第43条三类财产先行变现审批保管告知、甄别公诉与法庭调查辩论、第45条第1–2款追缴没收退赔与混合财产等值追缴精确整数分界限、第46条三类扩大没收（含家庭财产仅限实际用于支持犯罪部分）、第47条黑社会性质组织犯罪逃匿通缉一年自然年（`TimePeriod.PeriodSpec.years 1`，不计起算日、含闰日收束，严格晚于届满日触发）或死亡违法所得没收及未覆盖恶势力组织的主体范围对照、第48条洗钱及掩隐犯罪查处。
 -/
 
 namespace CnLaw.Semantics.Criminal.CounterEspionageAndOrganizedCrime.OrganizedCrimeProcedureAndAssets
@@ -669,20 +669,20 @@ theorem art43_securities_require_rightholder_application (f : AdvanceDisposalFac
        some (unlawfulFen, totalMixedFen - unlawfulFen)
      else none⟩
 
-/-- 第46条家庭财产限额与等值追缴守恒定理：
-1. 在混合财产精确守恒下，追缴份额与保留合法份额之和恒等于混合总额；输入矛盾（`unlawful > total`）恒返回 `none`；
-2. 第46条第（二）项可追缴家庭财产数额以实际用于支持犯罪部分为硬上限。 -/
+/-- 第46条三类扩大没收数额上限校验：对各类法定涉案财产，拟追缴没收数额 `proposedFen` 不得超过法定可追缴上限 `eligibleFen`
+（其中第（二）项 `eligibleFen` 仅限家庭财产中实际用于支持有组织犯罪活动的部分）。 -/
 @[legal_model] def art46FamilyPropertyConfiscableValid :
     LegalModel (Art46ExtendedAssetKind → Nat → Nat → FactStatus) :=
   ⟨{ source := art46ExtendedAssetKinds.reading.source
      methods := [.literal]
-     conclusion := "第46条第（二）项仅允许对家庭财产中实际用于支持有组织犯罪活动的部分（proposedFen ≤ usedForCrimeFen）予以追缴没收；超出部分不合法。"
-     scopeNote := "第（一）（三）项按对应涉案全额核定，此处参数 `usedForCrimeFen` 在第（一）（三）项表示对应法定涉案全额。"
+     conclusion := "第46条第（二）项仅允许对家庭财产中实际用于支持有组织犯罪活动的部分（proposedFen ≤ eligibleFen）予以追缴没收；超出部分不合法。"
+     scopeNote := "第（一）（三）项按对应涉案全额核定，此处参数 `eligibleFen` 在第（一）（三）项表示对应法定涉案全额，在第（二）项表示家庭财产中实际用于支持有组织犯罪活动的部分。"
      externalFacts := ["财产类别、法定涉案/实际用于支持犯罪的数额（分）、拟追缴没收数额（分）。"] },
    fun kind eligibleFen proposedFen =>
      inScope (.ofBool (decide (kind ∈ art46ExtendedAssetKinds.expected)))
        (.ofBool (decide (proposedFen ≤ eligibleFen)))⟩
 
+/-- 第45条第2款混合财产等值追缴守恒定理：追缴份额与保留合法份额之和恒等于混合总额；输入矛盾（`unlawfulFen > totalMixedFen`）恒返回 `none`。 -/
 theorem art45_commingled_fen_conservation (u t : Nat) (h : u ≤ t) :
     commingledEquivalentConfiscationFen.expected .established u t = some (u, t - u) ∧
     u + (t - u) = t ∧
@@ -691,6 +691,7 @@ theorem art45_commingled_fen_conservation (u t : Nat) (h : u ≤ t) :
   · simp [commingledEquivalentConfiscationFen, h]
   · simp [commingledEquivalentConfiscationFen]
 
+/-- 第46条第（二）项家庭财产限额定理：可追缴家庭财产数额以实际用于支持犯罪部分 `eligibleFen` 为硬上限。 -/
 theorem art46_family_property_cap (u : Nat) :
     art46FamilyPropertyConfiscableValid.expected .familyAssetActuallyUsedPart u u = .established ∧
     art46FamilyPropertyConfiscableValid.expected .familyAssetActuallyUsedPart u (u + 1) = .negated := by
@@ -730,8 +731,8 @@ theorem art46_family_property_cap (u : Nat) :
       FactStatus × TimeOutcome Ymd) :=
   ⟨{ source := art47OrganizationScopes.reading.source
      methods := [.literal]
-     conclusion := "仅限黑社会性质组织犯罪案件：犯罪嫌疑人、被告人死亡，或逃匿且自通缉之日起满 1 个自然年（`PeriodSpec.years 1`，含闰年 366 日与闰日收束）后仍不能到案，且依刑法应追缴违法所得及其他涉案财产时，适用特别没收程序。"
-     scopeNote := "严格使用 `CnLaw.Kernel.TimePeriod` 自然年计算，杜绝硬编码 365 日近似；恶势力组织案件在第47条下返回否定。"
+     conclusion := "仅限黑社会性质组织犯罪案件：犯罪嫌疑人、被告人死亡，或逃匿且依刑诉法期间计算规则（不计发布通缉当日，`.excludeStartDay`）满 1 个自然年（`PeriodSpec.years 1`，含闰年 366 日与闰日收束至 2 月 28 日）的次日起仍不能到案（`due.lt checkDate`），且依刑法应追缴违法所得及其他涉案财产时，适用特别没收程序。"
+     scopeNote := "严格使用 `CnLaw.Kernel.TimePeriod` 自然年计算，杜绝硬编码 365 日近似；按《刑事诉讼法》第105条第2款「期间开始的时和日不算在期间以内」，`computePeriodEnd wantedDate (.years 1) .excludeStartDay .noRollover` 返回 1 年期间的最后一日 `due`（当日 24 时止仍属 1 年期间内），故「在通缉一年后不能到案」以严格晚于届满日 `due.lt checkDate` 判定（不含法定节假日顺延）；恶势力组织案件在第47条下返回否定。"
      externalFacts := ["组织类型、是否逃匿、通缉日期、当前审查日期、是否已死亡、依刑法应当追缴涉案财产。"] },
    fun org escaped wantedDate checkDate deceased shouldRecoverUnderCl =>
      let oneYearDate := computePeriodEnd wantedDate (.years 1) .excludeStartDay .noRollover (fun _ => .workday)
@@ -739,23 +740,27 @@ theorem art46_family_property_cap (u : Nat) :
        | .unknown _ => .undetermined
        | .determined due =>
          if !checkDate.valid then .undetermined
-         else escaped.and (.ofBool (Ymd.le due checkDate))
+         else escaped.and (.ofBool (due.lt checkDate))
      let eligible := match org with
        | .evilForceOrganization => .negated
        | .mafiaTypeOrganization => shouldRecoverUnderCl.and (deceased.or fugitiveMet)
      (eligible, oneYearDate)⟩
 
 /-- 第47条精确自然年闰年定理与恶势力组织排除不对称定理：
-1. 闰日 2024-02-29 发布通缉，满一自然年为 2025-02-28（非硬编码 365 日）；2024-01-01 发布通缉，跨 2024 闰年满一自然年为 2025-01-01（366 日后，第 365 日 2024-12-31 尚未满一年！）；
-2. 恶势力组织案件即便逃匿满一年或死亡，仍被第47条字面排除。 -/
+1. 按不计起算日（`.excludeStartDay`）计算 1 个自然年：闰日 2024-02-29 发布通缉，1 年期间末日为 2025-02-28（当日仍在 1 年期间内，未触发；次日 2025-03-01 满一年后触发）；2024-01-01 发布通缉，跨 2024 闰年 1 年期间末日为 2025-01-01（共 366 日，当日仍在 1 年期间内，未触发；次日 2025-01-02 满一年后触发）；
+2. 恶势力组织案件即便逃匿满一年后（2025-01-02）或死亡，仍被第47条字面排除。 -/
 theorem art47_exact_calendar_year_and_evil_force_asymmetry :
     (art47FugitiveConfiscation.expected .mafiaTypeOrganization .established ⟨2024, 2, 29⟩ ⟨2025, 2, 28⟩ .negated .established) =
+      (.negated, .determined ⟨2025, 2, 28⟩) ∧
+    (art47FugitiveConfiscation.expected .mafiaTypeOrganization .established ⟨2024, 2, 29⟩ ⟨2025, 3, 1⟩ .negated .established) =
       (.established, .determined ⟨2025, 2, 28⟩) ∧
-    (art47FugitiveConfiscation.expected .mafiaTypeOrganization .established ⟨2024, 1, 1⟩ ⟨2024, 12, 31⟩ .negated .established).1 =
+    (art47FugitiveConfiscation.expected .mafiaTypeOrganization .established ⟨2024, 1, 1⟩ ⟨2025, 1, 1⟩ .negated .established) =
+      (.negated, .determined ⟨2025, 1, 1⟩) ∧
+    (art47FugitiveConfiscation.expected .mafiaTypeOrganization .established ⟨2024, 1, 1⟩ ⟨2025, 1, 2⟩ .negated .established) =
+      (.established, .determined ⟨2025, 1, 1⟩) ∧
+    (art47FugitiveConfiscation.expected .evilForceOrganization .established ⟨2024, 1, 1⟩ ⟨2025, 1, 2⟩ .negated .established).1 =
       .negated ∧
-    (art47FugitiveConfiscation.expected .mafiaTypeOrganization .established ⟨2024, 1, 1⟩ ⟨2025, 1, 1⟩ .negated .established).1 =
-      .established ∧
-    (art47FugitiveConfiscation.expected .evilForceOrganization .established ⟨2024, 1, 1⟩ ⟨2025, 1, 1⟩ .negated .established).1 =
+    (art47FugitiveConfiscation.expected .evilForceOrganization .negated ⟨2024, 1, 1⟩ ⟨2025, 1, 2⟩ .established .established).1 =
       .negated := by
   decide
 
