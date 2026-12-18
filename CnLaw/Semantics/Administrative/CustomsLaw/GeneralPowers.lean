@@ -41,6 +41,16 @@ private theorem not_eq_established_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
 
+@[legal_auxiliary "三值逻辑中否定为否定的等价条件，不承载具体法条判断"]
+private theorem not_eq_negated_iff (a : FactStatus) :
+    a.not = .negated ↔ a = .established := by
+  cases a <;> decide
+
+@[legal_auxiliary "三值逻辑中合取否定的等价条件，不承载具体法条判断"]
+private theorem and_eq_negated_iff (a b : FactStatus) :
+    a.and b = .negated ↔ a = .negated ∨ b = .negated := by
+  cases a <;> cases b <;> decide
+
 @[legal_auxiliary "三值逻辑中析取成立的等价条件，不承载具体法条判断"]
 private theorem or_eq_established_iff (a b : FactStatus) :
     a.or b = .established ↔ a = .established ∨ b = .established := by
@@ -404,17 +414,78 @@ theorem art6p2_citizenResidence_absolutely_barred (i : OutsideZoneSearchInput)
   simp only [outsideZoneSearchRule, hConsistent, ite_false, hRes, FactStatus.not]
   cases i.outsideZone <;> cases i.investigatingSmugglingCase <;> rfl
 
-/-- 第 6 条第 2 款区外证据门槛与程序保护定理：仅有普通走私嫌疑而缺乏“有证据证明有走私嫌疑”时，
-区外可以依法经批准检查非住处场所，但不得扣留涉案运输工具、货物、物品；且缺乏当事人及见证人在场时，
-不得径行检查。 -/
+/-- 第 6 条第 2 款矛盾输入保未定定理：若一般走私嫌疑已被否定却同时肯定“有证据证明有走私嫌疑”，
+检查与扣留两项输出均保留 `.undetermined`。 -/
+theorem art6p2_contradictory_suspicion_undetermined (i : OutsideZoneSearchInput)
+    (hContra : i.hasSmugglingSuspicion = .negated ∧ i.hasEvidenceProvingSuspicion = .established) :
+    outsideZoneSearchRule.expected i = (.undetermined, .undetermined) := by
+  simp [outsideZoneSearchRule, hContra]
+
+/-- 第 6 条第 2 款区外场所检查全称三态刻画定理：对任意非矛盾输入，
+独立刻画区外检查权成立与否定的充要条件（涵盖当事人到场或见证人在场双通道，且未定输入不坍缩为否定）。 -/
+theorem art6p2_inspectPlace_iff (i : OutsideZoneSearchInput)
+    (hConsistent : ¬ (i.hasSmugglingSuspicion = .negated ∧ i.hasEvidenceProvingSuspicion = .established)) :
+    ((outsideZoneSearchRule.expected i).1 = .established ↔
+      i.outsideZone = .established ∧
+      i.investigatingSmugglingCase = .established ∧
+      i.isCitizenResidence = .negated ∧
+      i.hasSmugglingSuspicion = .established ∧
+      directorApprovalRule.expected i.approval = .established ∧
+      (i.partyPresent = .established ∨ i.witnessPresent = .established)) ∧
+    ((outsideZoneSearchRule.expected i).1 = .negated ↔
+      i.outsideZone = .negated ∨
+      i.investigatingSmugglingCase = .negated ∨
+      i.isCitizenResidence = .established ∨
+      i.hasSmugglingSuspicion = .negated ∨
+      directorApprovalRule.expected i.approval = .negated ∨
+      (i.partyPresent = .negated ∧ i.witnessPresent = .negated)) := by
+  simp [outsideZoneSearchRule, hConsistent,
+    FactStatus.and_eq_established_iff, not_eq_established_iff, or_eq_established_iff,
+    and_eq_negated_iff, not_eq_negated_iff, FactStatus.or_eq_negated_iff]
+
+/-- 第 6 条第 2 款区外财物扣留全称三态刻画定理：对任意非矛盾输入，
+独立刻画区外运输工具、货物、物品扣留权成立与否定的充要条件（须达到“有证据证明有走私嫌疑”增强门槛）。 -/
+theorem art6p2_detainProperty_iff (i : OutsideZoneSearchInput)
+    (hConsistent : ¬ (i.hasSmugglingSuspicion = .negated ∧ i.hasEvidenceProvingSuspicion = .established)) :
+    ((outsideZoneSearchRule.expected i).2 = .established ↔
+      i.outsideZone = .established ∧
+      i.investigatingSmugglingCase = .established ∧
+      directorApprovalRule.expected i.approval = .established ∧
+      i.hasEvidenceProvingSuspicion = .established) ∧
+    ((outsideZoneSearchRule.expected i).2 = .negated ↔
+      i.outsideZone = .negated ∨
+      i.investigatingSmugglingCase = .negated ∨
+      directorApprovalRule.expected i.approval = .negated ∨
+      i.hasEvidenceProvingSuspicion = .negated) := by
+  simp [outsideZoneSearchRule, hConsistent,
+    FactStatus.and_eq_established_iff, and_eq_negated_iff]
+
+/-- 第 6 条第 2 款区外证据门槛与程序保护对照定理：对任意有效关长批准（含直属海关关长直接批准），
+分别复验：
+1. 当事人在场、仅有普通走私嫌疑而无增强证据时可检查不可扣留；
+2. 当事人未到但有见证人在场、无增强证据时仍可径行检查且不可扣留；
+3. 当事人未到且无见证人在场、无增强证据时既不得检查亦不得扣留；
+4. 当事人在场且具备增强证据时检查与扣留均成立；
+5. 当事人未到且无见证人在场时即便具备增强证据亦不得依该段径行检查。 -/
 theorem art6p2_outsideZone_higher_threshold_asymmetry (a : DirectorApprovalInput)
     (hApp : directorApprovalRule.expected a = .established) :
+    directorApprovalRule.expected ⟨.established, .negated, .negated⟩ = .established ∧
     outsideZoneSearchRule.expected
       ⟨.established, .established, .negated, .established, .negated, a, .established, .negated⟩ =
       (.established, .negated) ∧
+    outsideZoneSearchRule.expected
+      ⟨.established, .established, .negated, .established, .negated, a, .negated, .established⟩ =
+      (.established, .negated) ∧
+    outsideZoneSearchRule.expected
+      ⟨.established, .established, .negated, .established, .negated, a, .negated, .negated⟩ =
+      (.negated, .negated) ∧
+    outsideZoneSearchRule.expected
+      ⟨.established, .established, .negated, .established, .established, a, .established, .negated⟩ =
+      (.established, .established) ∧
     (outsideZoneSearchRule.expected
       ⟨.established, .established, .negated, .established, .established, a, .negated, .negated⟩).1 =
       .negated := by
+  refine ⟨rfl, ?_⟩
   simp [outsideZoneSearchRule, hApp, FactStatus.and, FactStatus.or, FactStatus.not]
 
 /-- 第 6 条第 3 款及第 5–8 项：规定地区划定、金融邮政查询、连续追缉、配备武器与法定其他权力。 -/
