@@ -198,3 +198,89 @@ class InfoViewRequest:
             span = self.source.editor_range(result["range"])
             return {**result, "range": span} if span is not None else None
         return result
+
+
+@dataclass(frozen=True)
+class CodeActionRequest:
+    """Only eager, current-document edits whose whole ranges can be mapped."""
+
+    uri: str
+    source: CheckedVersion
+
+    @classmethod
+    def prepare(cls, params: dict, state: CheckedVersion) -> tuple[CodeActionRequest, dict]:
+        def lean_range(span):
+            return {key: state.lean_position(span[key]) for key in ("start", "end")}
+
+        context = params["context"]
+        diagnostics = []
+        for item in context["diagnostics"]:
+            if item.get("message", "").startswith("[术语导入] "):
+                continue
+            diag = {**item, "range": lean_range(item["range"])}
+            if "fullRange" in diag:
+                diag["fullRange"] = lean_range(diag["fullRange"])
+            # Related document diagnostics are not part of the source edit.
+            diag.pop("relatedInformation", None)
+            diagnostics.append(diag)
+        return cls(params["textDocument"]["uri"], state), {
+            **params, "range": lean_range(params["range"]),
+            "context": {**context, "diagnostics": diagnostics},
+        }
+
+    def restore(self, result: list[dict] | None, _submitted: dict[str, CheckedVersion],
+                current: dict[str, CheckedVersion]) -> list[dict]:
+        if current.get(self.uri) != self.source or not result:
+            return []
+
+        def edits(items):
+            values = []
+            at = self.source.overlay.insertion_line
+            for item in items:
+                span = item.get("range")
+                if span is None or span["start"]["line"] < at <= span["end"]["line"]:
+                    return None
+                mapped = self.source.editor_range(span)
+                if mapped is None:
+                    return None
+                values.append({**item, "range": mapped})
+            return values
+
+        actions = []
+        for item in result:
+            if "command" in item or "edit" not in item:
+                continue
+            edit = dict(item["edit"])
+            if "changes" in edit:
+                if set(edit["changes"]) != {self.uri}:
+                    continue
+                mapped = edits(edit["changes"][self.uri])
+                if mapped is None:
+                    continue
+                edit["changes"] = {self.uri: mapped}
+            if "documentChanges" in edit:
+                changed = []
+                for change in edit["documentChanges"]:
+                    doc = change.get("textDocument", {})
+                    if (doc.get("uri") != self.uri or
+                            doc.get("version") not in (None, self.source.lean_version)):
+                        break
+                    mapped = edits(change["edits"])
+                    if mapped is None:
+                        break
+                    changed.append({**change, "textDocument": {
+                        **doc, "version": self.source.editor_version,
+                    }, "edits": mapped})
+                else:
+                    edit["documentChanges"] = changed
+                    changed = None
+                if changed is not None:
+                    continue
+            if not (edit.get("changes") or edit.get("documentChanges")):
+                continue
+            action = {**item, "edit": edit}
+            action.pop("data", None)  # Lean includes generated coordinates even on eager actions.
+            if "diagnostics" in action:
+                action["diagnostics"] = self.source.editor_diagnostics(action["diagnostics"], self.uri)
+            actions.append(action)
+        return actions

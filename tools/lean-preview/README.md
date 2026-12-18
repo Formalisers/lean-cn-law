@@ -23,10 +23,7 @@ error details and go-to requests are mapped to source coordinates. The same
 preview applies to `use_term` inside `formalized_article`; it does not change the
 article's syntax, interpretation or exported model.
 When an index is stale, ambiguous or cyclic, imports are not injected; Lean
-checks the original text and the cause is logged in the Lean output. This
-prototype intentionally does not run unsupported position-sensitive features
-(for example code actions, other widget RPCs, or semantic tokens) on buffers with
-generated imports rather than displaying wrong locations or writing edits.
+checks the original text and the cause is logged in the Lean output. Quick fixes with immediate edits to the same document are mapped back to the authored buffer. Lazy actions, commands, cross-file edits, unsupported widget RPCs and semantic tokens remain disabled on buffers with generated imports rather than using wrong coordinates.
 It is not enabled by the repository.
 
 ### Real-article regression
@@ -49,7 +46,9 @@ check refuses unresolved references and import cycles without changing the
 source or the checkout's Lake objects.
 
 CI has a separate regression step for the preview and staged compiler. The
-ordinary release build still uses its existing explicit imports; the preview
+optional “Verify a full Lean term-import snapshot” workflow fetches the full
+catalogue from the exact successful main build given as input, then runs the
+isolated complete build. The ordinary release build still uses its existing explicit imports; the preview
 step does not replace any release or semantic conformance checks.
 
 For a full standard Lake build in isolation, run

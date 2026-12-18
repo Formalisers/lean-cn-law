@@ -54,9 +54,31 @@ class ServerTests(unittest.TestCase):
             "uri": self.a, "version": 1, "diagnostics": [],
         }))
         self.assertEqual(self.editor, [])
+        doc = {"uri": self.a}
+        original = {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}}
         self.server.from_editor({"jsonrpc": "2.0", "id": 7, "method": "textDocument/codeAction",
-                                 "params": {"textDocument": {"uri": self.a}}})
-        self.assertEqual(self.editor[-1], {"jsonrpc": "2.0", "id": 7, "result": None})
+                                 "params": {"textDocument": doc, "range": original,
+                                            "context": {"diagnostics": []}}})
+        lean_span = self.lean[-1]["params"]["range"]
+        self.assertEqual(lean_span["start"]["line"], 1)
+        self.server.from_lean({"jsonrpc": "2.0", "id": 7, "result": [
+            {"title": "Source edit", "data": {"params": "server coordinates"},
+             "edit": {"documentChanges": [{
+                "textDocument": {**doc, "version": 2},
+                "edits": [{"range": lean_span, "newText": "A"}],
+            }]}},
+            {"title": "Workspace command", "command": {"command": "editFile"}},
+            {"title": "Other file", "edit": {"changes": {self.b: [{"range": lean_span,
+                                                                    "newText": "?"}]}}},
+            {"title": "Generated text", "edit": {"changes": {self.a: [{"range": original,
+                                                                        "newText": "?"}]}}},
+        ]})
+        result = self.editor[-1]["result"]
+        self.assertEqual([action["title"] for action in result], ["Source edit"])
+        self.assertNotIn("data", result[0])
+        edit = result[0]["edit"]["documentChanges"][0]
+        self.assertEqual(edit["textDocument"]["version"], 2)
+        self.assertEqual(edit["edits"][0]["range"], original)
 
     def test_framing_counts_utf8_bytes(self):
         stream = io.BytesIO()
