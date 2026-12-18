@@ -344,7 +344,12 @@ theorem art160_calendar_lockup_full_and_disagreement (anchor transfer : Ymd) (mo
     (art160InCalendarLockup .inclusiveAnniversaryDay anchor transfer months = .undetermined ↔
       anchor.valid = false ∨ transfer.valid = false ∨ anchor.addMonthsClamped? months = none) ∧
     (art160InCalendarLockup .exclusiveAnniversaryDay anchor transfer months = .undetermined ↔
-      anchor.valid = false ∨ transfer.valid = false ∨ anchor.addMonthsClamped? months = none) := by
+      anchor.valid = false ∨ transfer.valid = false ∨ anchor.addMonthsClamped? months = none) ∧
+    ((art160InCalendarLockup .inclusiveAnniversaryDay anchor transfer months = .established ↔
+      art160InCalendarLockup .exclusiveAnniversaryDay anchor transfer months = .established) ↔
+      ¬ (anchor.valid = true ∧ transfer.valid = true ∧
+         ∃ e, anchor.addMonthsClamped? months = some e ∧
+           anchor.le transfer = true ∧ transfer.le e = true ∧ transfer.lt e = false)) := by
   unfold art160InCalendarLockup
   cases ha : anchor.valid <;> cases ht : transfer.valid
   · simp
@@ -354,8 +359,11 @@ theorem art160_calendar_lockup_full_and_disagreement (anchor transfer : Ymd) (mo
     cases he : anchor.addMonthsClamped? months with
     | none => simp
     | some e =>
-      cases h1 : anchor.le transfer <;> cases h2 : transfer.le e <;> cases h3 : transfer.lt e <;>
-        simp [FactStatus.ofBool, h2, h3]
+      cases h1 : anchor.le transfer <;> cases h2 : transfer.le e <;> cases h3 : transfer.lt e
+      all_goals
+        first
+        | (simp [FactStatus.ofBool, h2, h3]; done)
+        | (exfalso; simp [Ymd.le, h3] at h2)
 
 theorem art160_transfer_prohibited_iff (r : Art160LockupBoundaryReading) (f : Art160LockupFacts) :
     (art160TransferProhibited r f = .established ↔
