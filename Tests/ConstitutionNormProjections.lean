@@ -26,6 +26,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicService
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
+import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -434,5 +435,28 @@ private def article29Records := (source.items.filter fun row =>
 #guard article29Records.map (fun (p, rule) => (p, rule.quote)) == article29Texts
 #guard article29Records.map (·.2.kind) == [.purpose, .duty]
 #guard article29Records.all (·.2.cond.isEmpty)
+
+open CnLaw.Semantics.Constitution.LocalOrgans in
+private def article30Texts :=
+  let rows := article30.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")
+  ["1", "2", "3"].map fun p =>
+    (p, String.join ((rows.filter (fun r =>
+      r.source.provision.paragraph == p || r.source.provision.paragraph.startsWith (p ++ "."))).map
+        (·.source.quotation)))
+
+private def article30Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 30 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article30Records.map (fun (p, rule) => (p, rule.quote)) == article30Texts
+#guard article30Records.map (·.2.kind) == [.definition, .definition, .definition]
+#guard article30Records.all (·.2.cond.isEmpty)
+
+open CnLaw.Semantics.Constitution.LocalOrgans in
+#guard passes firstParagraphEdgesBinding firstParagraphProjection
+open CnLaw.Semantics.Constitution.LocalOrgans in
+#guard passes secondParagraphEdges secondParagraphEdgesProjection
+open CnLaw.Semantics.Constitution.LocalOrgans in
+#guard passes ethnicAutonomousAreasBinding ethnicAutonomousAreasProjection
 
 end CnLawNormVerify.ConstitutionProjectionTests
