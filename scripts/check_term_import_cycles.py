@@ -137,18 +137,28 @@ def header_imports(root: Path, paths: list[str]) -> list[set[str]]:
 
 
 def insert_imports(source: str, modules: list[str]) -> str:
-    """Preserve the existing header; refuse unfamiliar/no-import cases."""
+    """Insert before imports or the first command after module/prelude."""
     if not modules:
         return source
     if not all(valid_module_name(module) for module in modules):
         raise ValueError("Invalid generated module name")
     masked = mask_lean_source(source)
     first = re.search(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import[ \t]+", masked)
-    if first is None:
-        raise ValueError("Cannot safely insert into a file without an existing Lean import")
     newline = "\r\n" if "\r\n" in source else "\n"
     imports = "".join(f"import {module}{newline}" for module in sorted(set(modules)))
-    return source[:first.start()] + imports + source[first.start():]
+    if first is not None:
+        at = first.start()
+    else:
+        at = 0
+        for line in masked.splitlines(keepends=True):
+            command = line.strip()
+            if not command or command in {"module", "prelude"}:
+                at += len(line)
+            else:
+                break
+        if at and source[at - 1] not in "\r\n":
+            imports = newline + imports
+    return source[:at] + imports + source[at:]
 
 
 def apply_term_imports(root: Path, missing: dict[str, list[str]]) -> None:
@@ -158,6 +168,8 @@ def apply_term_imports(root: Path, missing: dict[str, list[str]]) -> None:
     rows: list[tuple[Path, bytes, bytes, set[str]]] = []
     for module, owners in sorted(missing.items()):
         path = root / source_path_for_module(module)
+        if path.resolve() != root.resolve() / source_path_for_module(module):
+            raise ValueError(f"Refusing to edit a symlinked source path: {path}")
         old = path.read_bytes()
         updated = insert_imports(old.decode("utf-8"), owners).encode("utf-8")
         rows.append((path, old, updated, set(owners)))

@@ -39,8 +39,10 @@ class TermImportCycleTests(unittest.TestCase):
         old = "/- Fake line\r\nimport Nope\r\n-/\r\nimport Init\r\ndef n := 1\r\n"
         expected = old.replace("import Init", "import CnLaw.«1-Chapter».«001-Source»\r\nimport Init")
         self.assertEqual(insert_imports(old, ["CnLaw.«1-Chapter».«001-Source»"]), expected)
-        with self.assertRaisesRegex(ValueError, "existing Lean import"):
-            insert_imports("-- import Init\ndef n := 1\n", ["CnLaw.Dep"])
+        self.assertEqual(insert_imports("-- import Init\ndef n := 1\n", ["CnLaw.Dep"]),
+                         "-- import Init\nimport CnLaw.Dep\ndef n := 1\n")
+        self.assertEqual(insert_imports("module\nprelude\n\ndef n := 1\n", ["CnLaw.Dep"]),
+                         "module\nprelude\n\nimport CnLaw.Dep\ndef n := 1\n")
 
     def test_indirect_and_simultaneously_proposed_cycles(self):
         with self.assertRaisesRegex(ValueError, "A → B → C → A"):
