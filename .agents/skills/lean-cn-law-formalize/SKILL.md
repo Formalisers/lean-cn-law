@@ -38,7 +38,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
    - 交付前确认确实检查到本次条文和层级且没有 `ADVISORY`；不能只看退出码。此检查只核对显示用的原文标注，不阻塞 CI，也不代替法源忠实度和句法核对。
 
 
-8. **新条文同时交可运行的回归。** 沿用相应专题的 `Tests/` 文件（宪法用 `Tests/ConstitutionArticleN.lean`），用 `lake env lean Tests/ConstitutionArticleN.lean` 核原文与版次、附着范围、确切标识，以及成立、明确否定和缺证三种结果；在 `scripts/verification/verify.py` 的宪法测试组登记。不要只比两标识不同，或只证明重拼能还原原文。
+8. **新条文同时交可运行的回归。** 沿用相应专题的 `Tests/` 文件（宪法用 `Tests/ConstitutionArticleN.lean`），用 `lake env lean Tests/ConstitutionArticleN.lean` 核原文与版次、附着范围、确切标识，以及成立、明确否定和缺证三种结果；在 `scripts/verification/verify.py` 的宪法测试组登记。逐个核对原文主体、条件、例外和否定是否改变最终结果；[用只改一项的反例验测试](syntax-worked-examples.md#检查条件有没有接进最终查询)，不把模型值当作预期。
 
 **身份稳定不等于状态恒定。** 名称和标识用于指同一对象，不据此断言它在任一时点存在、具有某种身份或处于某种状态。归类、任职、登记等用带参与者、实际时点或区间、解释与证据的关系表达；属性视图按需从关系派生，不另存无条件的布尔属性。法定日期只用于版次和效力窗口，事实查询保留原来的 `Instant`，不手写日期换算或把同日时刻合并。查无记录或记录冲突是待核，不是反面已证。
 

@@ -94,3 +94,10 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 没有远端基线时，在改动前保存快照提交 `BASE=$(git rev-parse HEAD)`。改完运行
 `python scripts/author_preflight.py --base "$BASE" <修改的条文和测试路径>`。只核验局部改动；
 不能替代有目标基线的 PR 检查，也不证明全仓术语没有重名。
+
+
+## 检查条件有没有接进最终查询
+
+[可运行夹具的 `acceptance`](../../../Tests/AuthorRelationExample.lean) 用完整查询验证「齐备且在有效期内」。先固定主体、时点和其余事实，逐一改动原文限定：条件满足、明确不满足、缺证。再换主体或时点，确认不串用这条规则。预期从原文独立写；对象标识也不要从被测定义反取。未找到适用条文与找到条文但证据不足，是不同结果。
+
+在隔离副本中把夹具的 `FactStatus.and` 改成 `fun ready _ => ready`，重新运行该 Lean 文件。错误版本必须能编译到断言，且最终查询应因忽略有效期而失败；恢复后应通过。实际条文照此逐项检查关键主体、条件和例外；并列或选择改变连接方式，否定检查作用域。若错误版本仍过，补测试，不提交变异或借前置编译失败算作捕获。

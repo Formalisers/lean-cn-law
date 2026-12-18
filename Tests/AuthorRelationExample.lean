@@ -63,4 +63,20 @@ private def query (who action what : ObjectId) (inside : Bool) : Option Bool :=
 #guard query acceptApplication.office acceptApplication.process ⟨"other.object"⟩ true == none
 #guard query acceptApplication.office acceptApplication.process acceptApplication.application false == none
 
+/-- Check the actual query, not just the condition function or the annotation.
+None means the coordinates or legal window do not match this rule. -/
+private def acceptance (who : ObjectId) (inside : Bool)
+    (ready valid : FactStatus) : Option FactStatus := do
+  let applies ← query who ⟨"example.process"⟩ ⟨"example.application"⟩ inside
+  if applies then some (acceptApplication.model.expected.conditions ready valid) else none
+
+-- The expected results are written from the sentence, not from the model.
+#guard acceptance ⟨"example.office"⟩ true .established .established == some .established
+#guard acceptance ⟨"example.office"⟩ true .negated .established == some .negated
+#guard acceptance ⟨"example.office"⟩ true .established .negated == some .negated
+#guard acceptance ⟨"example.office"⟩ true .undetermined .established == some .undetermined
+#guard acceptance ⟨"example.office"⟩ true .established .undetermined == some .undetermined
+#guard acceptance ⟨"other.office"⟩ true .established .established == none
+#guard acceptance ⟨"example.office"⟩ false .established .established == none
+
 end CnLaw.AuthorRelationExample
