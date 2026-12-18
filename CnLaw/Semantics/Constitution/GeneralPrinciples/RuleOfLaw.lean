@@ -1,0 +1,331 @@
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+
+/-!
+# 宪法总纲：法治、宪法遵守与责任
+
+1999 年新增首款，旧四款只顺移。宪法约束的对象、违反后的追究，以及个案职权、
+程序和处分分别判断；不从原则、禁止或追究要求直接推出处罚权限。
+-/
+namespace CnLaw.Semantics.Constitution.RuleOfLaw
+
+open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+
+formalized_article article5
+  retained_from .enacted1982
+  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.uniqueSentenceSource?
+  where
+  -- AI 层级原文：句子｜中华人民共和国实行依法治国，建设社会主义法治国家。
+  | S ruleOfLawState source 5 "1" retained_from .amended1999
+    | PROPN "中华人民共和国" =>
+        use_term stateNature.prcTerm =>
+          model_word root_field state : OrgId := stateNature.subject.id =>
+            { explanation := "复用第一条的同一国家；两项谓语均归属于该主体。",
+              value := .term state }
+    -- AI 层级原文：动词短语｜实行依法治国，建设社会主义法治国家
+    | VERB
+      -- AI 层级原文：动词短语｜实行依法治国
+      | VERB
+        | VERB "实行"
+        -- AI 层级原文：动词短语｜依法治国
+        | VERB
+          -- AI 层级原文：介词短语·修饰｜依法
+          | ADP .adjunction
+            | ADP "依"
+            | NOUN "法" =>
+                model_word root_field basis : ObjectId := ⟨"cn.constitution.art5.governanceLegalBasis"⟩ =>
+                  { explanation := "「依法」限定治国；本款未列举具体法律、机关权限或实施程序。",
+                    value := .term basis }
+          -- AI 层级原文：动词短语｜治国
+          | VERB
+            | VERB "治" =>
+                model_word root_field governing : ObjectId := ⟨"cn.constitution.art5.governUnderLaw"⟩ =>
+                  { explanation := "依法治国是国家实行的治理原则，不是单一授权行为。",
+                    value := .term governing }
+            | NOUN "国"
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜建设社会主义法治国家
+      | VERB .conj
+        | VERB "建设" =>
+            model_word root_field building : ObjectId := ⟨"cn.constitution.art5.buildRuleOfLawState"⟩ =>
+              { explanation := "建设的对象是后接的国家形态；不把目标当作某一时点已经达成。",
+                value := .term building }
+        -- AI 层级原文：名词短语｜社会主义法治国家
+        | NOUN
+          | NOUN "社会主义" =>
+              model_word root_field socialist : ObjectId := stateNature.ideology =>
+                { explanation := "与第一条的社会主义概念相衔接；不额外推定法治目标已实现。",
+                  value := .term socialist }
+          -- AI 层级原文：名词短语｜法治国家
+          | NOUN
+            | NOUN "法治"
+            | NOUN "国家" =>
+                model_word root_field target : ObjectId := ⟨"cn.constitution.art5.socialistRuleOfLawState"⟩ =>
+                  { explanation := "「社会主义」「法治」限定建设所指的国家形态，不另登记一个现实国家。",
+                    value := .term target }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜国家维护社会主义法制的统一和尊严。
+  | S legalUnity source 5 "1"
+    | NOUN "国家" =>
+        model_word root_field state : OrgId := stateNature.subject.id =>
+          { explanation := "国家是维护义务的主体；本句未授予具体机关处置职权。",
+            value := .term state }
+    -- AI 层级原文：动词短语｜维护社会主义法制的统一和尊严
+    | VERB
+      | VERB "维护" =>
+          model_word root_field modality : NKind := .duty =>
+            { explanation := "本句要求维护，不把这项义务缩成单一程序或处罚。",
+              value := .term modality }
+      -- AI 层级原文：名词短语｜社会主义法制的统一和尊严
+      | NOUN
+        -- AI 层级原文：名词短语·修饰｜社会主义法制的
+        | NOUN .adjunction
+          -- AI 层级原文：名词短语｜社会主义法制
+          | NOUN
+            | NOUN "社会主义"
+            | NOUN "法制" =>
+                model_word root_field system : ObjectId := ⟨"cn.constitution.art5.socialistLegalSystem"⟩ =>
+                  { explanation := "统一和尊严都是社会主义法制的性质；不与新首款的法治国家目标混同。",
+                    value := .term system }
+          | PART "的" []
+        -- AI 层级原文：名词短语｜统一和尊严
+        | NOUN
+          | NOUN "统一" =>
+              model_word root_field unity : ObjectId := ⟨"cn.constitution.art5.legalSystemUnity"⟩ =>
+                { explanation := "义务涵盖法制统一；本句不直接给出裁决规范冲突的程序。",
+                  value := .term unity }
+          | CCONJ "和"
+          | NOUN "尊严" .conj =>
+              model_word root_field dignity : ObjectId := ⟨"cn.constitution.art5.legalSystemDignity"⟩ =>
+                { explanation := "法制尊严与统一是两个并列的维护对象。",
+                  value := .term dignity }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜一切法律、行政法规和地方性法规都不得同宪法相抵触。
+  | S constitutionalSupremacy source 5 "2"
+    -- AI 层级原文：名词短语｜一切法律、行政法规和地方性法规
+    | NOUN
+      | DET "一切" =>
+          model_word root_field quantified : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+            { explanation := "与后面的「都」相应，三种规范都逐一受约束。",
+              value := .term quantified }
+      -- AI 层级原文：名词短语｜法律、行政法规和地方性法规
+      | NOUN
+        | NOUN "法律" =>
+            model_word root_field nationalLaw : ObjectId := ⟨"cn.constitution.art5.nationalLaw"⟩ =>
+              { explanation := "这里与行政法规、地方性法规并列，区别于条文中较宽泛的「法律」用法。",
+                value := .term nationalLaw }
+        | PUNCT "、" []
+        -- AI 层级原文：名词短语｜行政法规
+        | NOUN .conj
+          | NOUN "行政"
+          | NOUN "法规" =>
+              model_word root_field administrativeRegulation : ObjectId :=
+                ⟨"cn.constitution.art5.administrativeRegulation"⟩ =>
+                { explanation := "本款列出的一类规范，不自动纳入部门规章。",
+                  value := .term administrativeRegulation }
+        | CCONJ "和" []
+        -- AI 层级原文：名词短语｜地方性法规
+        | NOUN .conj
+          | ADJ "地方性"
+          | NOUN "法规" =>
+              model_word root_field localRegulation : ObjectId := ⟨"cn.constitution.art5.localRegulation"⟩ =>
+                { explanation := "原文只在这里列类别，不从当下立法等级向早期版回填制发主体。",
+                  value := .term localRegulation }
+    -- AI 层级原文：动词短语｜都不得同宪法相抵触
+    | VERB
+      | ADV "都"
+      | AUX "不得" =>
+          model_word root_field modality : NKind := .prohibition =>
+            { explanation := "三类规范都不得抵触宪法；本句不直接裁判撤销或无效的程序和后果。",
+              value := .term modality }
+      -- AI 层级原文：动词短语｜同宪法相抵触
+      | VERB
+        -- AI 层级原文：介词短语·修饰｜同宪法
+        | ADP .adjunction
+          | ADP "同"
+          | NOUN "宪法" =>
+              model_word root_field constitution : ObjectId := ⟨"cn.constitution.art5.constitution"⟩ =>
+                { explanation := "抵触关系的比较基准；适用的具体版本仍以法源核对为准。",
+                  value := .term constitution }
+        | ADV "相"
+        | VERB "抵触" =>
+            model_word root_field conflict : ObjectId := ⟨"cn.constitution.art5.constitutionalConflict"⟩ =>
+              { explanation := "是否抵触是需要独立证据的关系，不从规范类型本身推导。",
+                value := .term conflict }
+      , { description := "同一候选规范的类型、适用范围与抵触事实都须先核对。",
+          formalization := fun node =>
+            model_phrase root_field rule :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+              { applies := fun (force, listedKind, conflicts) => force.and (listedKind.and conflicts)
+                blocked := fun _ => .negated
+                effect := .prohibition } => node }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜一切国家机关和武装力量、各政党和各社会团体、各企业事业组织都必须遵守宪法和法律。
+  | S complianceDuty source 5 "3"
+    -- AI 层级原文：名词短语｜一切国家机关和武装力量、各政党和各社会团体、各企业事业组织
+    | NOUN
+      -- AI 层级原文：名词短语｜一切国家机关和武装力量
+      | NOUN
+        | DET "一切"
+        -- AI 层级原文：名词短语｜国家机关
+        | NOUN
+          | NOUN "国家"
+          | NOUN "机关" =>
+              model_word root_field stateOrgans : ObjectId := ⟨"cn.constitution.art5.stateOrgans"⟩ =>
+                { explanation := "主体类别，不指代某个具名机关。", value := .term stateOrgans }
+        | CCONJ "和"
+        | NOUN "武装力量" .conj =>
+            model_word root_field armedForces : ObjectId := ⟨"cn.constitution.art5.armedForces"⟩ =>
+              { explanation := "与国家机关并列，服从遵守义务的联系不等于机构身份相同。",
+                value := .term armedForces }
+      | PUNCT "、" []
+      -- AI 层级原文：名词短语｜各政党和各社会团体
+      | NOUN .conj
+        -- AI 层级原文：名词短语｜各政党
+        | NOUN
+          | DET "各"
+          | NOUN "政党" =>
+              model_word root_field parties : ObjectId := ⟨"cn.constitution.art5.politicalParties"⟩ =>
+                { explanation := "政党类别，不缩成具体单一政党。", value := .term parties }
+        | CCONJ "和"
+        -- AI 层级原文：名词短语｜各社会团体
+        | NOUN .conj
+          | DET "各"
+          | NOUN "社会团体" =>
+              model_word root_field associations : ObjectId := ⟨"cn.constitution.art5.socialAssociations"⟩ =>
+                { explanation := "另一并列主体，本句未给出登记识别标准。", value := .term associations }
+      | PUNCT "、" []
+      -- AI 层级原文：名词短语｜各企业事业组织
+      | NOUN .conj
+        | DET "各"
+        -- AI 层级原文：名词短语｜企业事业组织
+        | NOUN
+          -- AI 层级原文：名词短语·修饰｜企业事业
+          | NOUN .adjunction
+            | NOUN "企业"
+            | NOUN "事业" .conj
+          | NOUN "组织" =>
+              model_word root_field units : ObjectId := ⟨"cn.constitution.art5.enterpriseAndInstitutionOrganizations"⟩ =>
+                { explanation := "「企业事业」共享「组织」，保留原文分组；不推断分类已穷尽。",
+                  value := .term units }
+    -- AI 层级原文：动词短语｜都必须遵守宪法和法律
+    | VERB
+      | ADV "都" =>
+          model_word root_field quantified : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+            { explanation := "逐一覆盖列明主体，不要求同一主体同时属于所有类别。",
+              value := .term quantified }
+      | AUX "必须" =>
+          model_word root_field modality : NKind := .duty =>
+            { explanation := "规定规范遵守义务，不授予个案职权。", value := .term modality }
+      | VERB "遵守" =>
+          model_word root_field compliance : ObjectId := ⟨"cn.constitution.art5.complyWithLaw"⟩ =>
+            { explanation := "对象为后接的宪法和法律。", value := .term compliance }
+      -- AI 层级原文：名词短语｜宪法和法律
+      | NOUN
+        | NOUN "宪法" =>
+            model_word root_field constitution : ObjectId := constitutionalSupremacy.constitution =>
+              { explanation := "复用前句的宪法对象，这里是遵守义务的对象之一。",
+                value := .term constitution }
+        | CCONJ "和" []
+        | NOUN "法律" .conj =>
+            model_word root_field laws : ObjectId := ⟨"cn.constitution.art5.complianceLaws"⟩ =>
+              { explanation := "此处作为遵守义务的对象，不按前款并列中的类型解释自动缩限。",
+                value := .term laws }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜一切违反宪法和法律的行为，必须予以追究。
+  | S accountability source 5 "3"
+    -- AI 层级原文：名词短语｜一切违反宪法和法律的行为
+    | NOUN
+      | DET "一切" =>
+          model_word root_field quantified : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+            { explanation := "逐一覆盖符合条件的行为，不仅限于前句列举的主体。",
+              value := .term quantified }
+      -- AI 层级原文：动词短语·修饰｜违反宪法和法律的
+      | VERB .adjunction
+        | VERB "违反"
+        -- AI 层级原文：名词短语｜宪法和法律
+        | NOUN
+          | NOUN "宪法" =>
+              model_word root_field constitution : ObjectId := complianceDuty.constitution =>
+                { explanation := "违反所涉法源之一。", value := .term constitution }
+          | CCONJ "和" []
+          | NOUN "法律" .conj =>
+              model_word root_field laws : ObjectId := complianceDuty.laws =>
+                { explanation := "与宪法并列，针对各自适用规范核查违规事实，不要求同一行为同时违反两者。",
+                  value := .term laws }
+        | PART "的" []
+      | NOUN "行为"
+    | PUNCT "，"
+    -- AI 层级原文：动词短语｜必须予以追究
+    | VERB
+      | AUX "必须"
+      | VERB "予以"
+      | VERB "追究" =>
+          model_word root_field accountabilityAction : ObjectId := ⟨"cn.constitution.art5.pursueAccountability"⟩ =>
+            { explanation := "确立追究要求；本句不指定何种责任、处罚、程序或执行机关。",
+              value := .term accountabilityAction }
+      , { description := "在法源适用且同一行为的违规事实确立时触发追究义务。",
+          formalization := fun node =>
+            model_phrase root_field rule :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+              { applies := fun (force, unconstitutional, violatesLaw) =>
+                  force.and (unconstitutional.or violatesLaw)
+                blocked := fun _ => .negated
+                effect := .duty } => node }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜任何组织或者个人都不得有超越宪法和法律的特权。
+  | S noPrivilege source 5 "4"
+    -- AI 层级原文：名词短语｜任何组织或者个人
+    | NOUN
+      | DET "任何"
+      -- AI 层级原文：名词短语｜组织或者个人
+      | NOUN
+        | NOUN "组织" =>
+            use_term prohibitUndermine.organizationTerm =>
+              model_word root_field organization : ObjectId := ⟨"cn.constitution.art5.organizations"⟩ =>
+                { explanation := "复用主体类别的术语标识，不从第一条自动采用某个限缩解释。",
+                  value := .term organization }
+        | CCONJ "或者" []
+        | NOUN "个人" .conj =>
+            use_term prohibitUndermine.personTerm =>
+              model_word root_field person : ObjectId := ⟨"cn.constitution.art5.persons"⟩ =>
+                { explanation := "主体可属于个人分支，不要求同时是组织。",
+                  value := .term person }
+    -- AI 层级原文：动词短语｜都不得有超越宪法和法律的特权
+    | VERB
+      | ADV "都"
+      | AUX "不得"
+      | VERB "有"
+      -- AI 层级原文：名词短语｜超越宪法和法律的特权
+      | NOUN
+        -- AI 层级原文：动词短语·修饰｜超越宪法和法律的
+        | VERB .adjunction
+          | VERB "超越"
+          -- AI 层级原文：名词短语｜宪法和法律
+          | NOUN
+            | NOUN "宪法"
+            | CCONJ "和" []
+            | NOUN "法律" .conj
+          | PART "的" []
+        | NOUN "特权" =>
+            model_word root_field privilege : ObjectId := ⟨"cn.constitution.art5.extraLegalPrivilege"⟩ =>
+              { explanation := "禁令指超越宪法和法律的特权，不把任何依法设定的权限或豁免都视为违法。",
+                value := .term privilege }
+      , { description := "任一主体分支均适用；具体权利须先有证据证明超越了宪法和法律。",
+          formalization := fun node =>
+            model_phrase root_field rule :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus × FactStatus)
+                NKind FactStatus) :=
+              { applies := fun (force, organization, person, exceeds) =>
+                  force.and ((organization.or person).and exceeds)
+                blocked := fun _ => .negated
+                effect := .prohibition } => node }
+    | PUNCT "。"
+
+end CnLaw.Semantics.Constitution.RuleOfLaw

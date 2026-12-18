@@ -9,28 +9,62 @@ from reconstruct import article_evidence
 OUTPUT = Path(__file__).resolve().parents[2] / "CnLaw/Generated/Constitution/RetainedParagraphs.lean"
 
 
-def render(addresses):
+def plain_sentences(text):
+    segments = text.split("。")
+    plain = (segments[-1] == "" and all(segments[:-1]) and
+             not any(token in text for token in ("！", "？", "“", "”", "「", "」")))
+    return [body + "。" for body in segments[:-1]] if plain else []
+
+
+def render(addresses, articles=()):
     """Keep one quotation per distinct body; all matching edition keys are explicit."""
     blocks = []
+    complete = sorted(set(articles))
+    grouped = defaultdict(list)
     for article, paragraph in sorted(set(addresses)):
         if paragraph <= 0:
             raise ValueError("paragraph must be positive")
-        grouped = defaultdict(list)
+        if article in complete:
+            continue
         for row in article_evidence(article)["editions"]:
             paragraphs = row["paragraphs"] or []
             if len(paragraphs) < paragraph:
                 raise ValueError(f"article {article}, paragraph {paragraph} absent in {row['edition']}")
-            grouped[paragraphs[paragraph - 1]].append(row["edition"])
-        for text, editions in grouped.items():
-            keys = json.dumps(editions, ensure_ascii=False)
-            quotation = json.dumps(text, ensure_ascii=False)
-            segments = text.split("。")
-            plain = (segments[-1] == "" and all(segments[:-1]) and
-                     not any(token in text for token in ("！", "？", "“", "”", "「", "」")))
-            sentences = json.dumps([body + "。" for body in segments[:-1]] if plain else [],
-                                   ensure_ascii=False)
-            blocks.append(f"  ({article}, {paragraph}, {keys}, {quotation}, {sentences})")
+            grouped[article, paragraph, paragraphs[paragraph - 1]].append(row["edition"])
+    for article in complete:
+        for row in article_evidence(article)["editions"]:
+            if not row["paragraphs"]:
+                raise ValueError(f"article {article} absent in {row['edition']}")
+            for paragraph, text in enumerate(row["paragraphs"], 1):
+                grouped[article, paragraph, text].append(row["edition"])
+    # Sort addresses, preserving archive order for variants at the same address.
+    for (article, paragraph, text), editions in sorted(grouped.items(), key=lambda item: item[0][:2]):
+        keys = json.dumps(editions, ensure_ascii=False)
+        quotation = json.dumps(text, ensure_ascii=False)
+        sentences = json.dumps(plain_sentences(text), ensure_ascii=False)
+        blocks.append(f"  ({article}, {paragraph}, {keys}, {quotation}, {sentences})")
+    # Precompute unique sentence locations from full archived editions. The
+    # Lean proof only checks the six (or fewer) sentence keys and matching
+    # location rows, rather than traversing every archived paragraph per use.
+    located = defaultdict(lambda: defaultdict(list))
+    for article in complete:
+        for row in article_evidence(article)["editions"]:
+            sentences = [plain_sentences(body) for body in row["paragraphs"]]
+            if not all(sentences):
+                continue
+            positions = defaultdict(list)
+            for para, phrases in enumerate(sentences, 1):
+                for phrase in phrases:
+                    positions[phrase].append(para)
+            for phrase, paragraphs in positions.items():
+                if len(paragraphs) == 1:
+                    located[article, phrase][paragraphs[0]].append(row["edition"])
+    entries = []
+    for (article, phrase), locations in located.items():
+        rows = ", ".join(f"({json.dumps(editions)}, {para})" for para, editions in locations.items())
+        entries.append(f"  ({article}, {json.dumps(phrase, ensure_ascii=False)}, [{rows}])")
     body = ",\n".join(blocks)
+    sentence_index = ",\n".join(entries)
     return f'''-- Generated from manifest-checked fixed texts and amendments.
 import CnLaw.Kernel.LawSource
 
@@ -38,6 +72,9 @@ namespace CnLaw.Generated.Constitution.RetainedParagraphs
 
 private def rows : List (Nat × Nat × List String × String × List String) := [
 {body}]
+
+private def sentenceRows : List (Nat × String × List (List String × Nat)) := [
+{sentence_index}]
 
 /-- Select the actual source paragraph of this instrument and edition.
 Ambiguous, missing or foreign evidence does not supply a quotation. -/
@@ -63,17 +100,33 @@ def fullStopSentenceAt? (edition : CnLaw.Edition.Reference) (article paragraph s
         (.ordinary article) (toString paragraph))
     | _ => none
 
+/-- An exact complete sentence can identify a renumbered paragraph only within
+an independently supplied full article of the requested edition. Multiple
+occurrences, omitted coverage, or unrecognized sentence boundaries fail closed. -/
+def uniqueSentenceSource? (edition : CnLaw.Edition.Reference) (article : CnLaw.ArticleId)
+    (quotation : String) : Option CnLaw.LawSource.SourceText := do
+  if edition.instrument != "cn_01_001" || article.extension != .plain then none else
+    let (_, _, locations) ← sentenceRows.find? (fun (a, text, _) => a == article.base && text == quotation)
+    match locations.filter (fun (keys, _) => keys.contains edition.key) with
+    | [(_, paragraph)] => some (CnLaw.LawSource.SourceText.inEdition edition
+          article (toString paragraph) quotation)
+    | _ => none
+
 end CnLaw.Generated.Constitution.RetainedParagraphs
 '''
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("addresses", nargs="+", help="article:paragraph")
+    parser.add_argument("addresses", nargs="*", help="article:paragraph")
+    parser.add_argument("--article", action="append", type=int, default=[],
+                        help="include all paragraphs as printed in each archived edition")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if not args.addresses and not args.article:
+        parser.error("give at least one paragraph address or complete article")
     try:
-        text = render([tuple(map(int, addr.split(":"))) for addr in args.addresses])
+        text = render([tuple(map(int, addr.split(":"))) for addr in args.addresses], args.article)
     except (ValueError, TypeError) as error:
         parser.error(str(error))
     if args.check:

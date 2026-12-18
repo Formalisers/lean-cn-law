@@ -1,6 +1,7 @@
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
+import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -49,5 +50,29 @@ private def article4Records := article4National.flatMap (·.rules)
   [.purpose, .duty, .prohibition, .duty, .power, .definition, .right]
 #guard (article4Records.find? (·.kind == .prohibition)).any (·.who == "任何民族")
 #guard (article4Records.find? (·.kind == .right)).any (·.who == "各民族")
+
+-- Article 5: compare the actual archived paragraph locations and source text.
+-- Extraction calls the accountability clause a penalty; the reviewed model
+-- emits only the duty to pursue responsibility, with no sanction supplied.
+open CnLaw.Semantics.Constitution.RuleOfLaw in
+private def article5Texts :=
+  (article5.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article5National := source.items.filter fun row =>
+  row.loc.sec.articleId == .ordinary 5 && row.read && row.loc.valid
+
+private def article5Records := article5National.flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article5National.map (·.loc.path) == ["1", "2", "3", "4", "5"]
+#guard article5Records.map (fun (p, rule) => (p, rule.quote)) == article5Texts
+#guard article5Records.map (·.2.kind) ==
+  [.purpose, .duty, .prohibition, .duty, .penalty, .prohibition]
+
+#guard match CnLaw.Semantics.Constitution.RuleOfLaw.accountability.model.expected.rule.conclusion
+    (.established, .negated, .established) with
+  | .ok .duty => true
+  | _ => false
 
 end CnLawNormVerify.ConstitutionProjectionTests

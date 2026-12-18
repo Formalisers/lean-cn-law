@@ -769,6 +769,11 @@ structure RetainedNode.Branch (Edition : Type) (Component : Type u) where
 def RetainedNode.fixed (node : ClauseTree Component) : RetainedNode Edition Component :=
   fun _ => some (some node)
 
+/-- Resolve the edition type from the existing instrument's family. -/
+def RetainedNode.fixedFor (_ : CnLaw.Edition.Family Edition)
+    (node : ClauseTree Component) : RetainedNode Edition Component :=
+  RetainedNode.fixed node
+
 /-- AI: Use the same registered range semantics as an article or sentence. The
 explicit end may not leap over a gap of unverified edition windows. -/
 def RetainedNode.byEdition [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleDefaults Edition)
@@ -1400,6 +1405,26 @@ def RetainedSource.fromHistory [DecidableEq Edition] (history : Versioned Editio
     RetainedSource Edition Component Value :=
   ⟨fun e => (history.ruleAt? e).map (·.reading), fun e _ => history.expectedAt? e⟩
 
+/-- Select the same checked text at its actual printed address in an edition.
+An externally justified locator may move the paragraph, never the instrument,
+article, edition or quoted text. The typed sentence is not reconstructed. -/
+def RetainedSource.atPrintedAddress [DecidableEq Edition] {Value : Type} {Component : Type u}
+    (family : CnLaw.Edition.Family Edition) (base : LegalModel Value)
+    (locate : CnLaw.Edition.Reference → CnLaw.ArticleId → String →
+      Option CnLaw.LawSource.SourceText) : RetainedSource Edition Component Value :=
+  ⟨fun edition => do
+      let ref ← family.reference? edition
+      let source ← locate ref base.provision.article base.quotation
+      guard (source.provision.law == .registered ref.instrument &&
+        source.provision.law == base.provision.law &&
+        source.provision.edition == ref.key &&
+        source.provision.article == base.provision.article &&
+        !source.provision.paragraph.isEmpty &&
+        (ref.key != base.provision.edition || source.provision.paragraph == base.provision.paragraph) &&
+        source.quotation == base.quotation)
+      return { base.reading with source := source },
+   fun _ _ => some base.expected⟩
+
 /-- AI: Bind explicit terms in a versioned tree to a shared right endpoint.
 Only absent left slots can be omitted; every relation word and reference must
 be present, and the references must point to the same typed endpoint. -/
@@ -1436,6 +1461,26 @@ def ArticleSentence.checkedRetainedSourceFor {Edition Value : Type} {Component :
     Edition → Option (RetainedSentenceBinding Value) :=
   fun edition => if editions.contains edition then
     retainedTreeBinding? key family syntaxAt source.readingAt source.evaluate edition
+  else none
+
+/-- AI: The printed location is the only version-changing input. Check the
+unchanged tree once, and separately check every actual archive address. Review
+policies that remove tokens require the general per-edition tree route. -/
+def ArticleSentence.checkedPrintedSourceFor {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (editions : List Edition) (base : LegalModel Value)
+    (locate : CnLaw.Edition.Reference → CnLaw.ArticleId → String → Option CnLaw.LawSource.SourceText)
+    (tree : ClauseTree Component)
+    (_stable : (tree.indexedEditionReviews 0).2.isEmpty = true := by decide)
+    (_wording : ((tree.layout.tree? (tree.components.map SourceComponent.text)).bind
+      (fun realized => ReadingTree.bind? realized base.reading)).isSome = true := by decide)
+    (_sources : (!editions.isEmpty && editions.all (fun e =>
+      ((RetainedSource.atPrintedAddress (Component := Component) family base locate).readingAt e).isSome))
+        = true := by decide) : Edition → Option (RetainedSentenceBinding Value) :=
+  let source : RetainedSource Edition Component Value :=
+    RetainedSource.atPrintedAddress family base locate
+  fun edition => if editions.contains edition then
+    retainedTreeBinding? key family (RetainedNode.fixed tree) source.readingAt source.evaluate edition
   else none
 
 /-- AI: A named edition already covered by the authoring check has a total
@@ -2658,7 +2703,7 @@ private partial def lowerRetainedLine (defaults : TSyntax `term)
 
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
-  (" history_suffixes " term:max)?
+  (" history_suffixes " term:max)? (" locate_sources " term:max)?
   " where " articleSentenceSpec+ : command
 
 private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
@@ -2732,7 +2777,10 @@ private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Arr
 macro_rules
   | `(formalized_article $name:ident
       $[retained_from $first:term $[through $last:term]? $[in $retainedFamily:ident with_windows $windows:term]?]?
-      $[history_suffixes $suffixes:term]? where $items:articleSentenceSpec*) => do
+      $[history_suffixes $suffixes:term]? $[locate_sources $locator:term]?
+      where $items:articleSentenceSpec*) => do
+    if locator.isSome && (first.isNone || suffixes.isSome) then
+      Macro.throwErrorAt name "printed source lookup needs registered retained editions and no fixed history aliases"
     let mut commands : Array (TSyntax `command) := #[]
     -- AI: Without explicit compatibility inputs, resolve the single declaration
     -- from the authored namespace, not by searching or guessing an instrument.
@@ -2796,6 +2844,8 @@ macro_rules
       if let `(articleSentenceSpec| | S $mapping:ident source $history:term
           $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) := authoredItem then
         if children.any (fun node => containsVersionedTerminal node.raw) then
+          if locator.isSome then
+            Macro.throwErrorAt authoredItem "a whole-article printed source lookup currently requires fixed sentence wording"
           let some (family, windows) := articleWindows |
             Macro.throwErrorAt authoredItem "edition-varying syntax requires a registered family and windows"
           let (editions, family) ← match editionScope with
@@ -2912,7 +2962,12 @@ macro_rules
         | none => `([])
       let stem := quote history.getId.getString!
       let names ← `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
-      let (reading, withSource) ← bindNamedSource reading evidence family editions articleWindows commands
+      let (reading, withSource) ← if locator.isSome then do
+        -- The ordinary helper derives a same-address quotation history. Do
+        -- not expose those synthetic locations on the printed-source route.
+        let baseReading ← `(private def $reading : CnLaw.LegalModel.ConceptReading := $evidence)
+        pure (⟨reading.raw⟩, commands.push baseReading)
+      else bindNamedSource reading evidence family editions articleWindows commands
       commands := withSource
       let (loweredWords, words) ← lowerNamedModelWords mapping.getId
         (← lowerNestedIndentedTerms tree.raw) #[]
@@ -2974,6 +3029,34 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(run_cmd validateSyntaxReferences $key $authored))
       if !termCommands.isEmpty then
         clauseCommands := clauseCommands.push (← `(run_cmd validateTermParts $authored))
+      if let some lookup := locator then
+        if words.any (fun word => temporalRoot word || word.field.isSome || word.organization.isSome) then
+          Macro.throwErrorAt authoredItem "printed source lookup does not yet support temporal fields, exposed fields or local organization exports"
+        let key := quote mapping.getId
+        let fixed := mkIdentFrom mapping (mapping.getId.str "retainedSyntax")
+        let checked := mkIdentFrom mapping (mapping.getId.str "retainedBinding")
+        let view := mkIdentFrom mapping (mapping.getId.str "retainedView")
+        let modelAt := mkIdentFrom mapping (mapping.getId.str "modelAt")
+        clauseCommands := clauseCommands.push (← `(
+          @[legal_auxiliary "AI: the same sentence tree at every printed location"]
+          def $fixed := RetainedNode.fixedFor $family $authored))
+        clauseCommands := clauseCommands.push (← `(
+          @[legal_auxiliary "AI: exact source binding for the syntax tree"]
+          def $checked := ArticleSentence.checkedPrintedSourceFor $key $family $editions $base $lookup $authored))
+        clauseCommands := clauseCommands.push (← `(
+          @[legal_auxiliary "AI: edition review projected from the exact printed source"]
+          def $view := fun edition => ($checked edition).map RetainedSentenceBinding.view))
+        clauseCommands := clauseCommands.push (← `(
+          @[legal_auxiliary "AI: typed model projected from the exact printed source"]
+          def $modelAt := fun edition => ($checked edition).map RetainedSentenceBinding.model))
+        if !termCommands.isEmpty || registersTermModels authoredTree.raw then
+          let evidence ← match windows with | some known => pure known | none => `([])
+          let name := mkIdentFrom mapping (mapping.getId.str "termEntries")
+          clauseCommands := clauseCommands.push (← `(
+            @[terminology_projection, legal_auxiliary "AI: exact edition-specific terminology occurrences"]
+            def $name := ($editions).flatMap (ArticleSentence.retainedTermEntries $family $evidence $fixed $view)))
+        views := views.push ⟨view.raw⟩
+        continue
       if !words.isEmpty || !termCommands.isEmpty || registersTermModels authoredTree.raw then
         let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
         let evidence ← match windows with | some known => pure known | none => `([])

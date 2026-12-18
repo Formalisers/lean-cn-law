@@ -1,0 +1,111 @@
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.Editions
+import CnLaw.Syntax.Article
+import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
+
+open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs (uniqueSentenceSource?)
+
+private def oldClause := "国家维护社会主义法制的统一和尊严。"
+private def inserted := "中华人民共和国实行依法治国，建设社会主义法治国家。"
+private def source (edition : Edition) (quotation : String) :=
+  (editionFamily.reference? edition).bind fun ref => uniqueSentenceSource? ref 5 quotation
+
+#guard [Edition.enacted1982, .amended1988, .amended1993].all fun e =>
+  (source e oldClause).any (·.provision.paragraph == "1") && (source e inserted).isNone
+#guard [Edition.amended1999, .amended2004, .amended2018].all fun e =>
+  (source e oldClause).any (·.provision.paragraph == "2") &&
+  (source e inserted).any (·.provision.paragraph == "1")
+#guard (uniqueSentenceSource? ⟨"another-law", "2018-03-11"⟩ 5 oldClause).isNone
+#guard (uniqueSentenceSource? ⟨"cn_01_001", "2018-03-11"⟩ 5 (oldClause ++ "。")).isNone
+#guard (uniqueSentenceSource? ⟨"cn_01_001", "2018-03-11"⟩ 3
+  "国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。").isNone
+
+private def model : LegalModel String :=
+  ⟨{ source := editionFamily.source .enacted1982 5 "1" oldClause
+     methods := [.literal], conclusion := "国家维护社会主义法制的统一和尊严。"
+     scopeNote := "迁移法源定位不改已声明的价值。" },
+   "same-model-value"⟩
+private def byPrintedAddress : RetainedSource Edition ReviewTypeBinding String :=
+  RetainedSource.atPrintedAddress editionFamily model (fun ref _ text => uniqueSentenceSource? ref 5 text)
+
+#guard (byPrintedAddress.readingAt .enacted1982).any (·.source.provision.paragraph == "1")
+#guard (byPrintedAddress.readingAt .amended2018).any (·.source.provision.paragraph == "2")
+#guard (byPrintedAddress.evaluate .amended2018 (ClauseTree.writtenToken .NOUN "国家")) ==
+  some model.expected
+
+private def wrongArticle : RetainedSource Edition ReviewTypeBinding String :=
+  RetainedSource.atPrintedAddress editionFamily model fun ref _ quote =>
+    some (CnLaw.LawSource.SourceText.inEdition ref (.ordinary 6) "2" quote)
+#guard (wrongArticle.readingAt .amended2018).isNone
+
+
+open CnLaw.Semantics.Constitution.RuleOfLaw
+
+#guard (ruleOfLawState.modelAt .amended1993).isNone
+#guard (ruleOfLawState.modelAt .amended1999).any (·.reading.source.provision.paragraph == "1")
+#guard (legalUnity.modelAt .enacted1982).any (·.reading.source.provision.paragraph == "1")
+#guard (legalUnity.modelAt .amended2018).any (·.reading.source.provision.paragraph == "2")
+#guard (legalUnity.modelAt .enacted1982).map (fun m => m.expected.unity.key) ==
+  (legalUnity.modelAt .amended2018).map (fun m => m.expected.unity.key)
+private def exactAddresses (edition : String) :=
+  (article5.reviewProjection.sentences.filter (·.source.provision.edition == edition)).map
+    (·.source.provision.paragraph)
+
+#guard exactAddresses "1982-12-04" == ["1", "2", "3", "3", "4"]
+#guard exactAddresses "1993-03-29" == ["1", "2", "3", "3", "4"]
+#guard exactAddresses "1999-03-15" == ["1", "2", "3", "4", "4", "5"]
+#guard exactAddresses "2018-03-11" == ["1", "2", "3", "4", "4", "5"]
+#guard article5.reviewProjection.sentences.length == 33
+#guard article5.reviewProjection.sentences.all fun row =>
+  String.join row.tree.tokens == row.source.quotation
+
+
+#guard constitutionalSupremacy.model.expected.rule.activeStatus
+  (.established, .established, .established) == .established
+#guard constitutionalSupremacy.model.expected.rule.activeStatus
+  (.established, .undetermined, .established) == .undetermined
+#guard constitutionalSupremacy.model.expected.rule.activeStatus
+  (.established, .established, .negated) == .negated
+#guard accountability.model.expected.rule.activeStatus
+  (.established, .established, .negated) == .established
+#guard accountability.model.expected.rule.activeStatus
+  (.established, .negated, .established) == .established
+#guard match accountability.model.expected.rule.conclusion (.established, .negated, .established) with
+  | .ok .duty => true
+  | _ => false
+#guard noPrivilege.model.expected.rule.activeStatus
+  (.established, .negated, .established, .established) == .established
+#guard noPrivilege.model.expected.rule.activeStatus
+  (.established, .established, .negated, .undetermined) == .undetermined
+#guard noPrivilege.model.expected.rule.activeStatus
+  (.established, .negated, .negated, .established) == .negated
+#guard complianceDuty.model.expected.constitution == constitutionalSupremacy.constitution
+#guard complianceDuty.model.expected.laws != constitutionalSupremacy.nationalLaw
+
+-- This fixture checks the author entry and the index. The same export is
+-- selectable at the actual printed position, without an alias at the old address.
+formalized_article relocationIndexFixture retained_from .enacted1982
+  locate_sources uniqueSentenceSource? where
+  | S sameWords source 5 "1"
+    | NOUN "国家"
+    | VERB "维护"
+    | NOUN export_term fixtureLegalSystem
+      | NOUN "社会主义"
+      | NOUN "法制" =>
+          model_word root_field value : String := "unchanged-type-value" =>
+            { explanation := "定位回归，不产生新的法律解释。", value := .term value }
+    | PART "的"
+    | NOUN "统一"
+    | CCONJ "和"
+    | NOUN "尊严"
+    | PUNCT "。"
+
+#guard sameWords.termEntries.length == 6
+#guard sameWords.termEntries.all (fun entry => entry.term == sameWords.fixtureLegalSystem)
+#guard (sameWords.termEntries.map (·.source.provision.paragraph)) == ["1", "1", "1", "2", "2", "2"]
+
+private def wrongPrintedStart : RetainedSource Edition ReviewTypeBinding String :=
+  RetainedSource.atPrintedAddress editionFamily model fun ref article quote =>
+    some (CnLaw.LawSource.SourceText.inEdition ref article "2" quote)
+#guard (wrongPrintedStart.readingAt .enacted1982).isNone
