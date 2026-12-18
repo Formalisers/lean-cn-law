@@ -16,9 +16,9 @@ import CnLaw.Semantics.Administrative.LawyersAndNotarization.LawyerLiabilityAndD
 2. **第六章法律责任与第七章附则**：第 41 条与第 42 条两级罚则（精确分金额与停业整顿/停止执业自然月数）、第 42 条第 2 款故意或职务过失犯罪强制吊证与第 3 款诉讼代理限制、第 43 条公证机构相应赔偿与故意/重大过失追偿及民事诉讼、第 44 条当事人及第三人骗证伪造三轨责任、第 45 条驻外使领馆公证、第 46 条省级公证费标准制定权；
 3. **纯内核缺陷与跨法证明**：
    - `art30_art31_unbounded_exclusion_and_missing_refusal_deadline`（`6b004423f5a0`）：证明第 30 条核实/补材不计入期间无次数和总时长上限（任意长经过工作日均可维持计入天数 ≤ 15），且第 31 条对不予办理未设任何决定期限；
-   - `art41_vs_art42_penalty_band_inversion`：证明第 41 条轻档情节严重（机构 5 万元、公证员 5000 元并停业 6 个月）反重于第 42 条重档下限（机构 2 万元、公证员 2000 元且可不处停业 0 个月）；
+   - `art41_vs_art42_penalty_band_inversion`：证明第 41 条轻档情节严重（机构 5 万元、公证员 5000 元并停业 6 个月）与第 42 条重档非严重下限（机构 2 万元、公证员 2000 元且未选停业 0 个月）在法定罚幅上存在交叉重叠（罚幅相交本身不证明个案裁量违法），另由 `notary_art42_complete_penalty_iff` 全称证成第 42 条完整最终处置方案中情节严重必由省级吊销公证员执业证书；
    - `notary_art42_lacks_office_revocation_unlike_lawyer_art54`：证明《公证法》第 42 条在情节严重时仅设吊销公证员执业证书，缺失吊销公证机构执业证书罚则（对照《律师法》第 54 条）；
-   - `notary_art41_art42_lacks_county_authority_and_bundles_subjects`：证明第 41/42 条仅授权省级和设区的市级司法行政部门处罚（无县级处罚权），同时将公证员专属禁令与机构禁令捆绑在“公证机构及其公证员”同一主语下；
+   - `notary_art41_art42_lacks_county_authority`：证明尽管第 7 条允许在县设立公证机构，第 41/42 条仅授权省级和设区的市级司法行政部门处罚，对县级司法行政部门作出任何处罚方案均恒判定无权（`false`）；
    - `cross_law_criminal_bar_fee_level_and_recourse_comparison`：证明《公证法》第 42 条第 2 款对“职务过失犯罪”强制吊证而《律师法》第 53 条第 2 款排除全部过失犯罪；《公证法》第 46 条省级定价与《律师法》第 64 条国务院定价分层；以及两法（律师法第 58 条、公证法第 43 条）对一般过失均设内部追偿豁免。
 -/
 
@@ -216,7 +216,8 @@ theorem art29_verification_duty_iff (f : VerificationDutyFacts) :
       ("需要核实有关情况", [.verificationNeeded])] }
 
 /-- 第 30 条与第 31 条衔接计时模型（`countableWorkdays` 为计入 15 日限额的工作日，
-`excludedWorkdays` 为三类排除事由占用的工作日，`art31RefusalDeadlineDays` 忠实反映第 31 条未设拒绝期限）。 -/
+`excludedWorkdays` 为三类排除事由占用的工作日，`hasArt31RefusalGround` 标识是否存在第 31 条不予办理事由；
+第 31 条未设不予办理决定法定期限由独立模型 `art31RefusalStatutoryDeadline` 忠实表示为 `none`）。 -/
 @[legal_model] structure IssuanceTimelineState where
   countableWorkdays : Nat
   excludedWorkdays : Nat
@@ -512,25 +513,28 @@ theorem art35_archiving_and_transfer_iff (f : NotaryArchiveFacts) :
 @[legal_model] def notaryArt42PenaltyValid : LegalModel (NotaryPenaltyProposal → Bool) :=
   ⟨{ source := notaryArt42Violations.reading.source
      methods := [.literal]
-     conclusion := "省级或设区的市级部门对机构警告并罚 2000000–10000000 分（可并处 1–3 月停业整顿），对公证员警告并罚 200000–1000000 分（可并处 3–12 月停业），没收违法所得；情节严重由省级吊销公证员执业证书，但条文始终未设吊销公证机构执业证书之授权。"
-     scopeNote := "`officeRevocationOrdered` 恒须为 `false`，以如实反映本条无机构吊证权。"
+     conclusion := "校验第 42 条第 1 款完整最终行政处罚方案：对机构警告并罚 2000000–10000000 分（可并处 1–3 月停业整顿），对公证员警告并罚 200000–1000000 分（可并处 3–12 月停业），没收违法所得；情节严重时须由省级司法行政部门作出并包含吊销公证员执业证书（非严重时不得吊证，可由省级或设区的市级作出）；条文始终未设吊销公证机构执业证书之授权。"
+     scopeNote := "本入口校验第 42 条完整最终处置方案：情节严重却未吊销公证员执业证书，或由设区的市级部门代为吊证，均判为 `false`（若设区的市级部门对严重案件先行作出警告/罚款等阶段性处罚并移送省级吊证，属于后续吊证尚待办理之阶段性决定，而非完整最终处置合格）；`officeRevocationOrdered` 恒须为 `false`。"
      externalFacts := ["处罚机关层级、情节严重认定、机构与公证员罚没、停业及吊证决定。"] },
    fun p =>
-     let authorityOk := if p.notaryRevocationOrdered then p.organ == .provincial
-                        else p.organ == .prefectureCity || p.organ == .provincial
-     authorityOk &&
+     let revocationOk :=
+       if p.severe then
+         p.organ == .provincial && p.notaryRevocationOrdered
+       else
+         (p.organ == .prefectureCity || p.organ == .provincial) && !p.notaryRevocationOrdered
+     revocationOk &&
      p.warningGiven &&
      !p.officeRevocationOrdered &&
-     (if p.notaryRevocationOrdered then p.severe else true) &&
      2_000_000 ≤ p.officeFineFen && p.officeFineFen ≤ 10_000_000 &&
      (p.officeRectificationMonths == 0 || (1 ≤ p.officeRectificationMonths && p.officeRectificationMonths ≤ 3)) &&
      200_000 ≤ p.notaryFineFen && p.notaryFineFen ≤ 1_000_000 &&
      (p.notarySuspensionMonths == 0 || (3 ≤ p.notarySuspensionMonths && p.notarySuspensionMonths ≤ 12)) &&
      p.confiscatedGainFen == p.illegalGainFen⟩
 
-/-- 缺陷证明 N2（第 41 条与第 42 条罚则幅度重叠与轻重倒挂）：
-存在合法的第 41 条轻档情节严重处罚（机构罚 5 万元、公证员罚 5000 元并停业 6 个月）与合法的第 42 条重档处罚
-（机构罚 2 万元、公证员罚 2000 元且未选停业 0 个月），轻档违法三项量罚指标均严格重于重档违法。 -/
+/-- 缺陷证明 N2（第 41 条与第 42 条法定罚幅重叠对照）：
+存在合法的第 41 条轻档情节严重处罚（机构罚 5 万元、公证员罚 5000 元并停业 6 个月）与合法的第 42 条重档非严重基础处罚
+（机构罚 2 万元、公证员罚 2000 元且未选停业 0 个月），轻档严重三项量罚指标在法定区间上高于重档非严重下限。
+本定理仅揭示法定罚幅交叉重叠以供立法/学理复核，罚幅相交本身不证明具体个案裁量违法。 -/
 theorem art41_vs_art42_penalty_band_inversion :
     let minorSevere : NotaryPenaltyProposal :=
       ⟨.prefectureCity, true, true, 5_000_000, 0, false, 500_000, 6, false, 0, 0⟩
@@ -542,6 +546,51 @@ theorem art41_vs_art42_penalty_band_inversion :
     seriousBase.notaryFineFen < minorSevere.notaryFineFen ∧
     seriousBase.notarySuspensionMonths < minorSevere.notarySuspensionMonths := by
   decide
+
+/-- 第 42 条第 1 款完整最终处置方案全称充要刻画及必含省级个人吊证核验：
+1. 对任意方案 `p` 给出全部要件（严重与否对应机关及公证员吊证义务、警告、禁机构吊证、两类罚款闭区间、可选停业/停业整顿区间、没收违法所得）的充要条件；
+2. 证成完整方案有效且情节严重时必为省级机关并已吊销公证员执业证书；
+3. 核验具体对照反例：省级严重含吊证（停业 0 月或 6 月均通过）、省级严重漏吊证（拒绝）、非严重不吊证（通过）vs 非严重吊证（拒绝）、
+   严重市级代吊或市级未吊（均拒绝）、机构吊证（拒绝）。 -/
+theorem notary_art42_complete_penalty_iff (p : NotaryPenaltyProposal) :
+    (notaryArt42PenaltyValid.expected p = true ↔
+      ((p.severe = true → p.organ = .provincial ∧ p.notaryRevocationOrdered = true) ∧
+       (p.severe = false →
+         (p.organ = .prefectureCity ∨ p.organ = .provincial) ∧ p.notaryRevocationOrdered = false)) ∧
+      p.warningGiven = true ∧
+      p.officeRevocationOrdered = false ∧
+      2_000_000 ≤ p.officeFineFen ∧ p.officeFineFen ≤ 10_000_000 ∧
+      (p.officeRectificationMonths = 0 ∨
+        (1 ≤ p.officeRectificationMonths ∧ p.officeRectificationMonths ≤ 3)) ∧
+      200_000 ≤ p.notaryFineFen ∧ p.notaryFineFen ≤ 1_000_000 ∧
+      (p.notarySuspensionMonths = 0 ∨
+        (3 ≤ p.notarySuspensionMonths ∧ p.notarySuspensionMonths ≤ 12)) ∧
+      p.confiscatedGainFen = p.illegalGainFen) ∧
+    (notaryArt42PenaltyValid.expected p = true → p.severe = true →
+      p.organ = .provincial ∧ p.notaryRevocationOrdered = true) ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.provincial, true, true, 2_000_000, 0, false, 200_000, 0, true, 0, 0⟩ = true ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.provincial, true, true, 2_000_000, 0, false, 200_000, 6, true, 0, 0⟩ = true ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.provincial, true, true, 2_000_000, 0, false, 200_000, 0, false, 0, 0⟩ = false ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.provincial, false, true, 2_000_000, 0, false, 200_000, 0, false, 0, 0⟩ = true ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.provincial, false, true, 2_000_000, 0, false, 200_000, 0, true, 0, 0⟩ = false ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.prefectureCity, true, true, 2_000_000, 0, false, 200_000, 0, true, 0, 0⟩ = false ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.prefectureCity, true, true, 2_000_000, 0, false, 200_000, 0, false, 0, 0⟩ = false ∧
+    notaryArt42PenaltyValid.expected
+      ⟨.provincial, true, true, 2_000_000, 0, true, 200_000, 0, true, 0, 0⟩ = false := by
+  refine ⟨?_, ?_, by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+  · cases hs : p.severe <;> cases ho : p.organ <;>
+      simp [notaryArt42PenaltyValid, hs, ho, Bool.and_eq_true, Bool.or_eq_true, and_assoc]
+  · intro hvalid hs
+    cases ho : p.organ <;> cases hr : p.notaryRevocationOrdered <;>
+      simp [notaryArt42PenaltyValid, hs, ho, hr] at hvalid
+    exact ⟨rfl, rfl⟩
 
 /-- 缺陷证明 N3（《公证法》第 42 条缺失机构吊证罚则，对照《律师法》第 54 条）：
 对任何试图吊销公证机构执业证书的处罚方案，`notaryArt42PenaltyValid` 恒返回 `false`；
@@ -559,7 +608,8 @@ theorem notary_art41_art42_lacks_county_authority (p : NotaryPenaltyProposal)
     (hcounty : p.organ = .county) :
     notaryArt41PenaltyValid.expected p = false ∧
     notaryArt42PenaltyValid.expected p = false := by
-  cases hr : p.notaryRevocationOrdered <;> simp [notaryArt41PenaltyValid, notaryArt42PenaltyValid, hcounty, hr]
+  cases hs : p.severe <;> cases hr : p.notaryRevocationOrdered <;>
+    simp [notaryArt41PenaltyValid, notaryArt42PenaltyValid, hcounty, hs, hr]
 
 /-- 第 42 条第 2 款刑事强制吊证（故意犯罪或职务过失犯罪）与第 3 款被吊证公证员代理限制。 -/
 @[legal_model] structure NotaryCriminalRevocationFacts where

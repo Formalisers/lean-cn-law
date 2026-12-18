@@ -35,7 +35,7 @@
 | 6–7, 9–15 | 非营利独立民事责任定位；五类区划设立与不层层设立；两级审批颁证；负责人 3 年以上执业经历推选核准备案；十一项公证事项与法定必须公证；五项公证事务；六项机构禁令；内部过错追责与强制执业责任保险。 | `notary_office_nature_iff`, `notary_office_layout_iff`, `notary_office_approval_iff`, `notary_office_head_iff`, `notarization_matters_and_mandatory_iff`, `ancillary_affair_authorized_iff`, `office_prohibition_art13_iff`, `office_internal_governance_iff`, `office_liability_insurance_iff` |
 | 16–17, 21–24 | 公证员法定界定；省级配备方案核定报备；四阶段推荐审核任命颁证程序；履职保密与非法定事由及法定程序不被免职处罚保障；九项完整公证员禁令与四项完整免职事由及三级提请程序。 | `notary_definition_iff`, `notary_staffing_plan_iff`, `notary_appointment_procedure_iff`, `notary_duties_and_tenure_iff`, `notary_prohibition_art23_full_iff`, `notary_dismissal_art24_full_iff` |
 | 26–30, 32–35 | 委托办证及遗嘱/生存/收养本人办理例外；当事人如实说明与受理后告知存档；四项法定审查事项；核实与异地代核及协助义务；15 个工作日出证与三类不计入情形；公证书格式签章与民族文字文本；涉外双认证；公证费支付与法律援助全额免缴衔接第 31 条第（九）项；归档与重要档案期满移交档案馆。 | `agency_application_permitted_iff`, `art27_disclosure_and_archiving_iff`, `art28_examination_complete_iff`, `art29_verification_duty_iff`, `art32_certificate_form_iff`, `art33_foreign_legalization_iff`, `art34_legal_aid_full_exemption_clears_fee_duty`, `art35_archiving_and_transfer_iff` |
-| 41–46 | 第 41、42 条两级行政处罚（精确到分与停业自然月数）；故意或职务过失犯罪强制吊证及被吊证者代理限制；公证机构相应赔偿与故意/重大过失追偿及民诉救济；当事人及第三人骗证伪造三轨责任；驻外使领馆公证；省级公证费标准制定权。 | `art41_vs_art42_penalty_band_inversion`, `notary_art42_revoked_litigation_bar_iff`, `art43_notary_liability_and_recourse_iff`, `art44_third_party_liability_iff`, `art45_consular_notarization_iff`, `art46_notary_fee_competence_iff` |
+| 41–46 | 第 41、42 条两级行政处罚完整最终处置校验（精确到分与停业自然月数，第 42 条情节严重必含省级吊销公证员执业证书，并对照非严重不吊证、严重市级不得代吊及可选停业）；故意或职务过失犯罪强制吊证及被吊证者代理限制；公证机构相应赔偿与故意/重大过失追偿及民诉救济；当事人及第三人骗证伪造三轨责任；驻外使领馆公证；省级公证费标准制定权。 | `art41_vs_art42_penalty_band_inversion`, `notary_art42_complete_penalty_iff`, `notary_art42_revoked_litigation_bar_iff`, `art43_notary_liability_and_recourse_iff`, `art44_third_party_liability_iff`, `art45_consular_notarization_iff`, `art46_notary_fee_competence_iff` |
 
 ### 三、纯内核证明的法定边界冲突与待复核线索
 
@@ -46,10 +46,10 @@
 | 《律师法》第 42 条 × 第 51 条第（三）项 | 第 42 条禁止“本人或者其近亲属”利益冲突（析取），第 51 条第（三）项却写成“本人及其近亲属”（字面合取），在仅涉及本人或仅涉及近亲属冲突时两读法结论分叉。 | `art42_vs_art51_item3_literal_discrepancy` |
 | 《律师法》第 59 条 | 无证以律师名义执业仅按违法所得 1–5 倍罚款且无定额兜底，违法所得为 0 时合法罚款恒被迫归零，1 元所得上限仅 5 元。 | `art59_zero_gain_forces_zero_fine` |
 | 《律师法》第 16 条 × 第 59 条 | 无证人员未冒用“律师”名义在无法定例外下从事诉讼代理或辩护，违反第 16 条后段，但不触发第 59 条罚则。 | `art16_vs_art59_unlicensed_litigation_without_title_gap` |
-| 《律师法》第 52/53/57/17 条 | 6 个月停业同时落入第 52 条上限与第 53 条下限并触发第 57 条 3 年禁任合伙人；5 个月停业阻断第 17 条第（三）项设立人资格却不阻断合伙人资格；12 个月停业在“处罚日起 3 年”与“期满日起 3 年”间存在整 1 年分歧窗口。 | `art52_art53_art57_six_month_boundary_and_start_point_divergence` |
+| 《律师法》第 52/53/57/17 条 | 6 个月停业同时落入第 52 条上限与第 53 条下限并触发第 57 条 3 年禁任合伙人；5 个月停业阻断第 17 条第（三）项设立人资格却不阻断合伙人资格；12 个月停业在“处罚日起 3 年”与“期满日起 3 年”间存在整 1 年分歧窗口（且评估日早于处罚决定日时不构成回溯禁入，仅停业执行期内按期满口径视为受限）。 | `art52_art53_art57_six_month_boundary_and_start_point_divergence`, `founderThreeYearWindow_chronology_guard` |
 | 《律师法》第 55 条第 1 款 | 累犯吊证字面起算于“停业期满后二年内”，停业执行期间再犯在字面口径下未落入该窗口，而期满次日再犯反而触发吊证。 | `art55_active_suspension_textual_gap` |
 | 《律师法》第 56/59/57/12 条 | 县级司法行政部门无权直接处罚执业律师（第 56 条），却可直接处罚无证执业者（第 59 条）；第 57 条第 2 款字面仅指“被吊销”，未提及第 12 条“撤销并注销”。 | `art56_art59_county_competence_and_art57_revocation_asymmetry` |
 | 《公证法》第 30 条 × 第 31 条 | 核实与补材不计入 15 个工作日期限且无总时长或次数上限，叠加第 31 条未设不予办理决定期限，可致任意长期限下仍不超期且无拒绝决定。 | `art30_art31_unbounded_exclusion_and_missing_refusal_deadline` |
-| 《公证法》第 41 条 × 第 42 条 | 第 41 条轻档情节严重（机构 5 万元、公证员 5000 元并停业 6 月）在三项量罚指标上均重于第 42 条重档下限（机构 2 万元、公证员 2000 元且未选停业）。 | `art41_vs_art42_penalty_band_inversion` |
+| 《公证法》第 41 条 × 第 42 条 | 第 41 条轻档情节严重（机构 5 万元、公证员 5000 元并停业 6 月）在三项量罚指标的法定区间上高于第 42 条重档非严重下限（机构 2 万元、公证员 2000 元且未选停业；罚幅相交本身不证明个案裁量违法），另证第 42 条完整最终处置中情节严重必含省级公证员吊证。 | `art41_vs_art42_penalty_band_inversion`, `notary_art42_complete_penalty_iff` |
 | 《公证法》第 42 条 × 《律师法》第 54 条 | 《公证法》第 42 条在情节严重时仅设吊销公证员证，缺失吊销公证机构执业证书罚则；第 41、42 条亦未赋予县级司法行政部门处罚权。 | `notary_art42_lacks_office_revocation_unlike_lawyer_art54`, `notary_art41_art42_lacks_county_authority` |
 | 两法跨法制度对照 | 职务过失犯罪受刑事处罚触发《公证法》第 42 条第 2 款强制吊证，但不触发《律师法》第 53 条第 2 款；收费标准制定权分属中央（律师法第 64 条）与省级（公证法第 46 条）；两法对一般过失均设内部追偿豁免。 | `cross_law_criminal_bar_fee_level_and_recourse_comparison` |

@@ -600,7 +600,10 @@ theorem art57_partner_bar_iff (m : Nat) (expDate evalDate endDay : Ymd)
     have hge : 6 ≤ m := by omega
     cases hle : evalDate.le endDay <;> simp [FactStatus.ofBool, hge]
 
-/-- 按第 17 条第（三）项与第 57 条第 1 款不同起算点计算三年窗口内是否受限。 -/
+/-- 按第 17 条第（三）项与第 57 条第 1 款不同起算点计算三年窗口内是否受限。
+若任一日期非法或期满日早于处罚决定日（`expirationDate.lt impositionDate`），返回 `.undetermined`；
+若评估日早于处罚决定日（`evalDate.lt impositionDate`），尚未受到该次处罚，两种口径均返回 `.negated`；
+仅在 `impositionDate ≤ evalDate < expirationDate`（停业执行中）时，按期满日起算口径（`.fromExpirationDate`）视为受限（`.established`）。 -/
 @[legal_model] def founderThreeYearWindow :
     LegalModel (ThreeYearAnchorReading → Nat → Ymd → Ymd → Ymd → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_04_027", "2026-09-01"⟩ 17 "1.3"
@@ -609,20 +612,25 @@ theorem art57_partner_bar_iff (m : Nat) (expDate evalDate endDay : Ymd)
      supporting := [⟨threeYearAnchorReadings.reading.source, .relatedProvision,
        "对照第 57 条第 1 款以处罚期满日为起算点的明文口径。"⟩]
      conclusion := "任意月数（≥ 1）停止执业均触发第 17 条第（三）项三年回溯限制；两种起算口径在停业时长为正时产生窗口差。"
-     scopeNote := "用于精确对照起算点分歧与设立人/合伙人门槛差异。"
+     scopeNote := "日期非法或期满日早于处罚决定日（expirationDate < impositionDate）时返回 undetermined；评估日早于处罚决定日（evalDate < impositionDate）时尚未受该次处罚，两种口径均返回 negated；仅在处罚决定日后且期满日前（impositionDate ≤ evalDate < expirationDate）将 fromExpirationDate 视为停业执行中受限（established）。"
      externalFacts := ["停业月数、处罚决定日、停业期满日及设立申请日。"] },
    fun reading suspensionMonths impositionDate expirationDate evalDate =>
      if suspensionMonths == 0 then .negated
+     else if !impositionDate.valid || !expirationDate.valid || !evalDate.valid ||
+         expirationDate.lt impositionDate then .undetermined
+     else if evalDate.lt impositionDate then .negated
      else
-       let anchor := match reading with
-         | .fromImpositionDate => impositionDate
-         | .fromExpirationDate => expirationDate
-       if !anchor.valid || !evalDate.valid then .undetermined
-       else if evalDate.lt anchor then .established
-       else
-         match calendarPeriodEnd anchor (.years 3) with
+       match reading with
+       | .fromImpositionDate =>
+         match calendarPeriodEnd impositionDate (.years 3) with
          | .determined endDay => .ofBool (evalDate.le endDay)
-         | .unknown _ => .undetermined⟩
+         | .unknown _ => .undetermined
+       | .fromExpirationDate =>
+         if evalDate.lt expirationDate then .established
+         else
+           match calendarPeriodEnd expirationDate (.years 3) with
+           | .determined endDay => .ofBool (evalDate.le endDay)
+           | .unknown _ => .undetermined⟩
 
 /-- 缺陷证明 L4（第 52/53/57/17(3) 条三重边界交互）：
 （1）恰为 6 个月停业同时满足第 52 条上限与第 53 条下限，且触发第 57 条第 1 款三年禁任合伙人；
@@ -639,6 +647,26 @@ theorem art52_art53_art57_six_month_boundary_and_start_point_divergence :
     founderThreeYearWindow.expected .fromImpositionDate 12 ⟨2026, 1, 1⟩ ⟨2027, 1, 1⟩ ⟨2029, 6, 1⟩ = .negated ∧
     founderThreeYearWindow.expected .fromExpirationDate 12 ⟨2026, 1, 1⟩ ⟨2027, 1, 1⟩ ⟨2029, 6, 1⟩ = .established := by
   decide
+
+/-- 核验 `founderThreeYearWindow` 的前置时序防护：
+（1）对任意起算口径与任意停业月数，只要日期有效且 `impositionDate ≤ expirationDate`、评估日早于处罚决定日（`evalDate < impositionDate`），均返回 `.negated`（不因未来处罚回溯禁入）；
+（2）具体反例点 `2020-01-01 < 2026-01-01` 在两种起算口径下均返回 `.negated`；
+（3）仅在停业执行中（`2026-01-01 ≤ 2026-04-01 < 2026-07-01`）按 `.fromExpirationDate` 返回 `.established`；
+（4）期满日早于处罚决定日（时序倒置）返回 `.undetermined`。 -/
+theorem founderThreeYearWindow_chronology_guard (reading : ThreeYearAnchorReading)
+    (m : Nat) (imp exp eval : Ymd)
+    (hvalid : imp.valid = true ∧ exp.valid = true ∧ eval.valid = true)
+    (horder : exp.lt imp = false)
+    (hpre : eval.lt imp = true) :
+    founderThreeYearWindow.expected reading m imp exp eval = .negated ∧
+    founderThreeYearWindow.expected .fromImpositionDate 6 ⟨2026, 1, 1⟩ ⟨2026, 7, 1⟩ ⟨2020, 1, 1⟩ = .negated ∧
+    founderThreeYearWindow.expected .fromExpirationDate 6 ⟨2026, 1, 1⟩ ⟨2026, 7, 1⟩ ⟨2020, 1, 1⟩ = .negated ∧
+    founderThreeYearWindow.expected .fromExpirationDate 6 ⟨2026, 1, 1⟩ ⟨2026, 7, 1⟩ ⟨2026, 4, 1⟩ = .established ∧
+    founderThreeYearWindow.expected .fromExpirationDate 6 ⟨2026, 7, 1⟩ ⟨2026, 1, 1⟩ ⟨2026, 4, 1⟩ = .undetermined := by
+  refine ⟨?_, by decide, by decide, by decide, by decide⟩
+  by_cases hm : m = 0
+  · simp [founderThreeYearWindow, hm]
+  · simp [founderThreeYearWindow, hm, hvalid.1, hvalid.2.1, hvalid.2.2, horder, hpre]
 
 /-- 第 57 条第 2 款被吊销律师执业证书者禁任辩护人、诉讼代理人及监护人/近亲属例外。 -/
 @[legal_model] structure RevokedLitigationBarFacts where
@@ -730,14 +758,32 @@ theorem art58_civil_liability_and_ordinary_negligence_shield :
      let fineInRange := f.illegalGainFen ≤ f.fineFen && f.fineFen ≤ 5 * f.illegalGainFen
      (triggered, fineInRange)⟩
 
+/-- 第 59 条行为构成与罚款区间相互独立全称充要定理：
+分别对 `.1`（是否构成无证以律师名义从事法律服务，不受拟罚款金额是否越界影响）与 `.2`（拟罚款是否落在法定 1–5 倍闭区间）
+给出独立充要刻画，并保留合取等价；同步核验所得 100 分、拟罚 501 分/99 分时行为仍构成（`.established`）但罚款越界（`false`）。 -/
 theorem art59_unlicensed_penalty_iff (f : Art59UnlicensedSanctionFacts) :
-    (art59UnlicensedPenalty.expected f).1 = .established ∧
-    (art59UnlicensedPenalty.expected f).2 = true ↔
+    ((art59UnlicensedPenalty.expected f).1 = .established ↔
+      f.hasLawyerCertificate = .negated ∧ f.usesLawyerTitleForLegalService = .established) ∧
+    ((art59UnlicensedPenalty.expected f).1 = .negated ↔
+      f.hasLawyerCertificate = .established ∨ f.usesLawyerTitleForLegalService = .negated) ∧
+    ((art59UnlicensedPenalty.expected f).2 = true ↔
+      f.illegalGainFen ≤ f.fineFen ∧ f.fineFen ≤ 5 * f.illegalGainFen) ∧
+    ((art59UnlicensedPenalty.expected f).1 = .established ∧
+     (art59UnlicensedPenalty.expected f).2 = true ↔
       f.hasLawyerCertificate = .negated ∧
       f.usesLawyerTitleForLegalService = .established ∧
-      f.illegalGainFen ≤ f.fineFen ∧ f.fineFen ≤ 5 * f.illegalGainFen := by
-  simp only [art59UnlicensedPenalty, FactStatus.and_eq_established_iff, fs_not_eq_established,
-    Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+      f.illegalGainFen ≤ f.fineFen ∧ f.fineFen ≤ 5 * f.illegalGainFen) ∧
+    art59UnlicensedPenalty.expected ⟨.negated, .established, f.organ, 100, 501⟩ = (.established, false) ∧
+    art59UnlicensedPenalty.expected ⟨.negated, .established, f.organ, 100, 500⟩ = (.established, true) ∧
+    art59UnlicensedPenalty.expected ⟨.negated, .established, f.organ, 100, 99⟩ = (.established, false) ∧
+    art59UnlicensedPenalty.expected ⟨.undetermined, .established, f.organ, 100, 200⟩ = (.undetermined, true) := by
+  refine ⟨?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl⟩
+  · simp only [art59UnlicensedPenalty, FactStatus.and_eq_established_iff, fs_not_eq_established]
+  · simp only [art59UnlicensedPenalty]
+    cases f.hasLawyerCertificate <;> cases f.usesLawyerTitleForLegalService <;> decide
+  · simp only [art59UnlicensedPenalty, Bool.and_eq_true, decide_eq_true_eq]
+  · simp only [art59UnlicensedPenalty, FactStatus.and_eq_established_iff, fs_not_eq_established,
+      Bool.and_eq_true, decide_eq_true_eq, and_assoc]
 
 /-- 缺陷证明 L2（对应审计线索 `6fd77daaf6cb`）：第 59 条仅以违法所得 1–5 倍计罚而无定额兜底，
 零违法所得时任何合法罚款均被迫归零（`fineFen = 0`），1 元（100 分）所得时罚款上限仅 5 元（500 分）。 -/
