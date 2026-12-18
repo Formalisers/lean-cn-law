@@ -1,6 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Objects CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.NonPublicEconomy
 
 private def sentences := article11.reviewProjection.sentences
@@ -19,15 +20,28 @@ private def rights := sentences.filter (·.legacyDeclarationKey == `protectRight
   == .undetermined
 
 #guard (protectRights.modelAt .enacted1982).any (fun m =>
-  m.expected.activeStatus (.established, .negated, .established, .negated, .established) == .negated)
+  m.expected.1.activeStatus (.established, .negated, .established, .negated, .established) == .negated)
 #guard (protectRights.modelAt .amended1999).any (fun m =>
-  m.expected.activeStatus (.established, .negated, .established, .negated, .established) == .established)
+  m.expected.1.activeStatus (.established, .negated, .established, .negated, .established) == .established)
 #guard (protectRights.modelAt .amended1999).any (fun m =>
-  m.expected.activeStatus (.established, .negated, .negated, .established, .established) == .negated)
+  m.expected.1.activeStatus (.established, .negated, .negated, .established, .established) == .negated)
 #guard (protectRights.modelAt .amended2004).any (fun m =>
-  m.expected.activeStatus (.established, .negated, .negated, .established, .established) == .established)
+  m.expected.1.activeStatus (.established, .negated, .negated, .established, .established) == .established)
 #guard (protectRights.modelAt .amended2018).any (fun m =>
-  m.expected.activeStatus (.established, .established, .negated, .negated, .undetermined) == .undetermined)
+  m.expected.1.activeStatus (.established, .established, .negated, .negated, .undetermined) == .undetermined)
+
+-- The historical subject choice and each protected object's own evidence
+-- are read from the selected tree, not from generic unlinked inputs.
+#guard (protectRights.modelAt .amended1999).any (fun m =>
+  m.expected.2 .established protectRights.state
+    (fun id => if id == permitPrivateEconomy.privateEconomy then .established else .negated)
+    (fun law target => if law == protectRights.lawfulness && target == protectRights.right
+      then .established else .undetermined)
+  == [(.duty, protectRights.right, .established), (.duty, protectRights.interest, .undetermined)])
+#guard (protectRights.modelAt .enacted1982).any (fun m =>
+  (m.expected.2 .established protectRights.state
+    (fun id => if id == permitPrivateEconomy.privateEconomy then .established else .negated)
+    (fun _ _ => .established)).all (·.2.2 == .negated))
 
 #guard permitPrivateEconomy.model.expected.permission.effect == .permission
 #guard permitPrivateEconomy.model.expected.permission.activeStatus
@@ -38,9 +52,73 @@ private def rights := sentences.filter (·.legacyDeclarationKey == `protectRight
   (.established, .established, .negated) == .negated
 #guard protectAndAdministerPrivate.model.expected.administration .established .established == .established
 
-#guard promoteAndSupervise.model.expected.promotion.effect == .duty
-#guard promoteAndSupervise.model.expected.supervision.effect == .duty
-#guard promoteAndSupervise.model.expected.promotion.activeStatus (.established, .established) == .established
-#guard promoteAndSupervise.model.expected.supervision.activeStatus (.established, .established, .negated) == .negated
-#guard promoteAndSupervise.model.expected.supervision.activeStatus (.established, .established, .undetermined)
-  == .undetermined
+-- Check against the pinned edition source, not against the same tree twice.
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2, 3].all fun p =>
+      let rs := sentences.filter (fun row =>
+        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
+      match sourceAt? ref 11 p with
+      | none => rs.isEmpty
+      | some src => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
+
+private def competenceExamples (e : Edition) (supervise manage : FactStatus) :
+    List (List (NKind × ObjectId × FactStatus) × List (NKind × ObjectId × FactStatus)) :=
+  if !(editionFamily.reference? e).any (fun ref => sentences.any (fun row =>
+    row.legacyDeclarationKey == `promoteAndSupervise && row.source.provision.edition == ref.key)) then [] else
+    let authored := promoteAndSupervise.syntax
+    let result := (authored.layout.tree? (authored.components.map (·.text))).bind fun tree =>
+      promoteAndSupervise.model.expected.evaluate tree
+      .established promoteAndSupervise.state
+      (fun id => if id == marketComponent.nonPublicEconomy then .established else .negated)
+      (fun act basis => if basis != promoteAndSupervise.legalBasis then .negated
+        else if act == promoteAndSupervise.supervise then supervise else manage)
+    result.toList
+
+#guard (competenceExamples .amended1999 .established .established).isEmpty
+#guard (competenceExamples .amended2004 .negated .established).any (fun (promote, supervise) =>
+  promote == [(.duty, promoteAndSupervise.encourage, .established),
+              (.duty, promoteAndSupervise.support, .established),
+              (.duty, promoteAndSupervise.guide, .established)] &&
+  supervise == [(.duty, promoteAndSupervise.supervise, .negated), (.duty, promoteAndSupervise.manage, .established)])
+#guard (competenceExamples .amended2018 .established .undetermined).any (fun (promote, supervise) =>
+  promote.all (·.2.2 == .established) &&
+  supervise == [(.duty, promoteAndSupervise.supervise, .established), (.duty, promoteAndSupervise.manage, .undetermined)])
+
+private def withoutLegalMarker (tree : ClauseTree ReviewTypeBinding) : ClauseTree ReviewTypeBinding :=
+  tree.fold fun tag children =>
+    let label := match tag with
+      | .terminal category token =>
+        if token.text == "法" then
+          .terminal { category with tokenLayout := .token, anchor := none } token
+        else tag
+      | _ => tag
+    RoseTree.node label children
+
+#guard
+  let tree := promoteAndSupervise.syntax
+  let bad := withoutLegalMarker tree
+  (bad.components.map (·.text)) == (tree.components.map (·.text)) &&
+  (bad.layout.tree? (bad.components.map (·.text))).any (fun shifted =>
+    (promoteAndSupervise.model.expected.evaluate shifted .established promoteAndSupervise.state
+      (fun _ => .established) (fun _ _ => .established)).isNone)
+
+#guard individualSupplement.termEntries.any (fun e => e.declaresTerm && e.spelling == "个体经济" &&
+  e.source.provision.edition == "1982-12-04")
+#guard permitPrivateEconomy.termEntries.any (fun e => e.declaresTerm && e.spelling == "私营经济" &&
+  e.source.provision.edition == "1988-04-12")
+#guard marketComponent.termEntries.any (fun e => e.declaresTerm && e.spelling == "非公有制经济" &&
+  e.source.provision.edition == "1999-03-15")
+#guard marketComponent.termEntries.any (fun e => e.declaresTerm && e.spelling == "社会主义市场经济" &&
+  e.source.provision.edition == "1999-03-15")
+
+
+#guard administerIndividual.model.expected.actions .established administerIndividual.state
+    (fun id => if id == individualSupplement.individualEconomy then .established else .negated)
+    (fun action means => if means != administerIndividual.administrativeMeans then .negated
+      else if action == administerIndividual.helpIndividual then .undetermined else .established)
+  == [(administerIndividual.guideIndividual, .established),
+      (administerIndividual.helpIndividual, .undetermined),
+      (administerIndividual.superviseIndividual, .established)]
+#guard administerIndividual.termEntries.any (fun e =>
+  e.declaresTerm && e.spelling == "行政管理" && e.source.provision.edition == "1982-12-04")

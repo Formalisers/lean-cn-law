@@ -2988,8 +2988,11 @@ private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Arr
   for node in roots do
     let slot := node.name
     let (bound, nodeType, nodeValue) := (node.bound, node.type, node.value)
+    -- A root phrase wraps children in the lowered syntax, so those children
+    -- may follow it in traversal order even though they supply its operands.
+    -- Root-to-root dependencies still require declaration order.
     for dependency in words do
-      if dependency.name.getId == slot.getId then break
+      if dependency.role.isSome then continue
       if !boundWords.contains dependency.name.getId &&
           (mentionsBinding dependency.bound.getId nodeValue.raw ||
            mentionsBinding dependency.bound.getId nodeType.raw) then
