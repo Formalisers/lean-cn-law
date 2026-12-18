@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 import CnLaw.Syntax.SharedAdjunct
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Semantics.Constitution
@@ -28,6 +28,21 @@ private def rows := article6.reviewProjection.sentences
 #guard (publicOwnershipPrinciples.modelAt .enacted1982).map (·.expected) ==
   (publicOwnershipPrinciples.modelAt .amended2018).map (·.expected)
 
+#guard editions.all fun edition =>
+  (publicOwnershipPrinciples.modelAt edition).any fun model =>
+    let (owner, (abolish, system, (subject, object, act)), (implement, principle, facets)) := model.expected
+    owner == publicOwnershipFoundation.publicOwnership &&
+    abolish == publicOwnershipPrinciples.abolish && system == publicOwnershipPrinciples.exploitation &&
+    subject == publicOwnershipPrinciples.exploiterKind && object == publicOwnershipPrinciples.exploitedKind &&
+    act == publicOwnershipPrinciples.exploitationAct &&
+    implement == publicOwnershipPrinciples.implement && principle == publicOwnershipPrinciples.principle &&
+    facets == [publicOwnershipPrinciples.contribution, publicOwnershipPrinciples.distribution]
+
+#guard (rows.filter (·.source.quotation.startsWith "社会主义公有制消灭")).all fun row =>
+  row.tree.subtrees.any fun node =>
+    (PhraseStructure.Tree.terminals node).map (·.2) == ["人","剥削","人"] &&
+    node.children.length == 3
+
 private def stageRows := rows.filter (fun row =>
   row.source.quotation.startsWith "国家在社会主义初级阶段")
 #guard stageRows.map (·.source.provision.edition) == ["1999-03-15","2004-03-14","2018-03-11"]
@@ -40,3 +55,39 @@ private def stageRows := rows.filter (fun row =>
   primaryStageSystems.model.expected.distributionSystem
 #guard publicOwnershipFoundation.model.expected.ownershipByAll !=
   publicOwnershipFoundation.model.expected.collectiveOwnership
+
+#guard publicOwnershipFoundation.foundation.participants true == .inl publicOwnershipFoundation.economicSystem
+#guard publicOwnershipFoundation.foundation.participants false == .inr publicOwnershipFoundation.publicOwnership
+#guard publicOwnershipFoundation.foundation.property ==
+  (publicOwnershipFoundation.basisRelation, publicOwnershipFoundation.productionMeans)
+#guard publicOwnershipFoundation.ownershipForms.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl publicOwnershipFoundation.publicOwnership, .inr publicOwnershipFoundation.ownershipByAll,
+      publicOwnershipFoundation.formsLink),
+   (.inl publicOwnershipFoundation.publicOwnership, .inr publicOwnershipFoundation.collectiveOwnership,
+      publicOwnershipFoundation.formsLink)]
+#guard ["生产资料", "社会主义公有制", "全民所有制", "劳动群众集体所有制", "社会主义经济制度"].all
+  (fun term => (publicOwnershipFoundation.termEntries.filter (·.declaresTerm)).any (·.spelling == term))
+#guard primaryStageSystems.termEntries.any fun e =>
+  e.declaresTerm && e.spelling == "社会主义初级阶段" &&
+    e.source.provision.edition == "1999-03-15" &&
+    e.recordedWindows.map (·.1) == ["1999-03-15","2004-03-14","2018-03-11"]
+#guard (publicOwnershipPrinciples.termOccurrencesAt .enacted1982).any
+  (fun e => e.declaresTerm && e.spelling == "按劳分配" && e.source.provision.paragraph == "2")
+#guard (publicOwnershipPrinciples.termOccurrencesAt .amended2018).any
+  (fun e => e.declaresTerm && e.spelling == "按劳分配" && e.source.provision.paragraph == "1")
+#guard primaryStageSystems.workBasedDistribution == publicOwnershipPrinciples.distribution
+#guard (primaryStageSystems.stagePolicies .established (fun stage =>
+  if stage == primaryStageSystems.primaryStage then .established else .undetermined)).any fun rows =>
+    rows.map (fun rel => (rel.participants true, rel.participants false, rel.property)) ==
+    [(.inl primaryStageSystems.state, .inr primaryStageSystems.basicEconomicSystem,
+      (primaryStageSystems.retainEconomicSystem,
+       [(primaryStageSystems.publicComponent, primaryStageSystems.publicOwnershipPriority),
+        (primaryStageSystems.multipleOwnership, primaryStageSystems.jointDevelopment)])),
+     (.inl primaryStageSystems.state, .inr primaryStageSystems.distributionSystem,
+      (primaryStageSystems.retainDistributionSystem,
+       [(primaryStageSystems.workBasedDistribution, primaryStageSystems.workDistributionPriority),
+        (primaryStageSystems.multipleMethods, primaryStageSystems.coexistence)]))]
+#guard (primaryStageSystems.stagePolicies .established (fun _ => .undetermined)).isNone
+#guard (primaryStageSystems.stagePolicies .established (fun _ => .negated)).any List.isEmpty
+#guard (primaryStageSystems.stagePolicies .negated (fun _ => .established)).any List.isEmpty

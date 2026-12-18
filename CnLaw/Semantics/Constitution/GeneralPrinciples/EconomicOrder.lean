@@ -1,5 +1,5 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
-import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：经济体制、宏观调控与经济秩序
