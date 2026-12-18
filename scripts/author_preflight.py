@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
             run(*command)
         if args.terminology or args.base_index:
             if REGRESSION not in tests:
-                run("lake", "build", "CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans")
+                run("lake", "build", "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»")
                 run("lake", "env", "lean", REGRESSION)
             terminology(base, args.base_index.resolve() if args.base_index else None)
         else:

@@ -17,7 +17,7 @@ out=$(mktemp -d)
 trap 'rm -f -- "$out/ExportCompiledSyntax.olean" "$out/Dependency.olean" "$out/compiled.json"; rmdir -- "$out"' EXIT
 (
   cd "$repo"
-  lake build CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+  lake build 'CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»'
   export LEAN_PATH="$out${LEAN_PATH:+:$LEAN_PATH}"
   lake env lean --root="$src" -o "$out/ExportCompiledSyntax.olean" "$src/ExportCompiledSyntax.lean"
   lake env lean --root="$src" "$src/ExportArticle1.lean" > "$out/compiled.json"

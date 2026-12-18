@@ -1,5 +1,5 @@
 import ExportCompiledSyntax
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 open CnLaw.Syntax CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions
