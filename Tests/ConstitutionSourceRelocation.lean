@@ -79,6 +79,13 @@ private def exactAddresses (edition : String) :=
   (.established, .undetermined, .established) == .undetermined
 #guard constitutionalSupremacy.model.expected.rule.activeStatus
   (.established, .established, .negated) == .negated
+#guard complianceDuty.stateOrganClassFor complianceDuty.organState == some complianceDuty.stateOrgans
+#guard complianceDuty.stateOrganClassFor ⟨"unrelated-state"⟩ == none
+#guard [complianceDuty.enterpriseKind, complianceDuty.institutionKind].all (fun kind =>
+  (complianceDuty.complianceForUnit .established kind .established).any (fun duties => duties.length == 2))
+#guard (complianceDuty.complianceForUnit .established complianceDuty.enterpriseKind .undetermined).isNone
+#guard (complianceDuty.complianceForUnit .established ⟨"unlisted-organization"⟩ .established).isNone
+
 #guard accountability.model.expected.rule.activeStatus
   (.established, .established, .negated) == .established
 #guard accountability.model.expected.rule.activeStatus
@@ -101,6 +108,16 @@ private def exactAddresses (edition : String) :=
    (.inl ruleOfLawState.state, .inr ruleOfLawState.target, ruleOfLawState.building)]
 #guard ruleOfLawState.governanceBasis.subject == ruleOfLawState.governing
 #guard ruleOfLawState.governanceBasis.property == ruleOfLawState.basis
+#guard ruleOfLawState.goalCharacter.subject == ruleOfLawState.target
+#guard ruleOfLawState.goalCharacter.property == (ruleOfLawState.socialist, ruleOfLawState.aimKind)
+#guard constitutionalSupremacy.conflictForRegulatoryQualifier .established
+  constitutionalSupremacy.localScope (fun key =>
+    if key == constitutionalSupremacy.administrativeRegulation then .established else .negated)
+  (fun _ _ => .established) == some .negated
+#guard constitutionalSupremacy.conflictForRegulatoryQualifier .established
+  constitutionalSupremacy.administrativeScope (fun _ => .established) (fun _ _ => .undetermined) ==
+    some .undetermined
+#guard constitutionalSupremacy.regulationForQualifier ⟨"unsupported-regulation-qualifier"⟩ == none
 #guard legalUnity.maintenanceTargets.map (fun rel =>
   (rel.participants true, rel.participants false, rel.property)) ==
   [(.inl legalUnity.state, .inr (legalUnity.system, legalUnity.unity), .duty),

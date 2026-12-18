@@ -42,12 +42,15 @@ formalized_article article5
                     value := .term basis }
           -- AI 层级原文：动词短语｜治国
           | VERB
-            | VERB "治"
-            | NOUN "国"
+            | VERB "治" =>
+                model_word governs : ObjectId := ⟨"cn.constitution.art5.governUnderLaw"⟩ =>
+                  { explanation := "治理对象为本句国家；治理方式由「依法」另行限定。", value := .term governs }
+            | NOUN "国" =>
+                model_word governedState : OrgId := ruleOfLawState.state =>
+                  { explanation := "治国的对象与句首同属本款所指的国家，非其他国家。", value := .term governedState }
           , { description := "「依法」修饰治国；整个「依法治国」是国家实行的治理原则。"
               formalization := fun node =>
-                model_phrase root_field governing : ObjectId :=
-                  ⟨"cn.constitution.art5.governUnderLaw"⟩ =>
+                model_phrase root_field governing : ObjectId := ruleOfLawState.governs =>
                 model_phrase governanceBasis : (PropertyAttribution ObjectId ObjectId) :=
                   ⟨governing, ruleOfLawState.basis⟩ => node }
       | PUNCT "，"
@@ -66,18 +69,23 @@ formalized_article article5
                     value := .term socialist }
           -- AI 层级原文：名词短语｜法治国家
           | NOUN
-            | NOUN "法治"
-            | NOUN "国家"
+            | NOUN "法治" =>
+                model_word aimKind : ObjectId := ⟨"cn.constitution.art5.ruleOfLawStateKind"⟩ =>
+                  { explanation := "限定建设目标的法治性质，不等同于目标已经实现。", value := .term aimKind }
+            | NOUN "国家" =>
+                model_word stateAim : ObjectId := ⟨"cn.constitution.art5.socialistRuleOfLawState"⟩ =>
+                  { explanation := "国家形态是建设目标，不是现成登记的另一国家。", value := .term stateAim }
           , { description := "整个短语是建设目标，不是另登记一个现实国家。"
               formalization := fun node =>
-                model_phrase root_field target : ObjectId :=
-                  ⟨"cn.constitution.art5.socialistRuleOfLawState"⟩ => node }
+                model_phrase root_field target : ObjectId := ruleOfLawState.stateAim =>
+                model_phrase goalCharacter : (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                  ⟨target, (ruleOfLawState.socialist, ruleOfLawState.aimKind)⟩ => node }
       , { description := "两个谓语共享同一国家主体，但分别指向治理原则与建设目标。"
           formalization := fun node =>
             model_phrase stateTasks : (List (ObjectRelation Bool (OrgId ⊕ ObjectId) ObjectId)) :=
-              ([(ruleOfLawState.implementation, ruleOfLawState.governing),
-                (ruleOfLawState.building, ruleOfLawState.target)].map fun (action, goal) =>
-                  ⟨fun isState => if isState then .inl ruleOfLawState.state else .inr goal, action⟩) => node }
+              ([(ruleOfLawState.implementation, ruleOfLawState.governing, ruleOfLawState.governedState),
+                (ruleOfLawState.building, ruleOfLawState.target, ruleOfLawState.state)].map fun (action, goal, aState) =>
+                  ⟨fun isState => if isState then .inl aState else .inr goal, action⟩) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家维护社会主义法制的统一和尊严。
@@ -103,11 +111,13 @@ formalized_article article5
                   model_word socialist : ObjectId := stateNature.ideology =>
                     { explanation := "复用社会主义术语；这里修饰法制而非国家目标。"
                       value := .term socialist }
-            | NOUN "法制"
+            | NOUN "法制" =>
+                model_word institutionalSystem : ObjectId := ⟨"cn.constitution.art5.socialistLegalSystem"⟩ =>
+                  { explanation := "被维护的是制度；它的统一和尊严分别作为关系对象。",
+                    value := .term institutionalSystem }
             , { description := "统一和尊严都是社会主义法制的性质；不与「社会主义法治国家」混同。"
                 formalization := fun node =>
-                  model_phrase root_field system : ObjectId :=
-                    ⟨"cn.constitution.art5.socialistLegalSystem"⟩ => node }
+                  model_phrase root_field system : ObjectId := legalUnity.institutionalSystem => node }
           | PART "的" []
         -- AI 层级原文：名词短语｜统一和尊严
         | NOUN
@@ -146,21 +156,27 @@ formalized_article article5
         | PUNCT "、" []
         -- AI 层级原文：名词短语｜行政法规
         | NOUN .conj export_term administrativeRegulationTerm
-          | NOUN "行政"
-          | NOUN "法规"
+          | NOUN "行政" =>
+              model_word administrativeScope : ObjectId := ⟨"cn.constitution.art5.administrativeScope"⟩ =>
+                { explanation := "行政性质限定这里的法规类别；不是对所有行政文件的判断。", value := .term administrativeScope }
+          | NOUN "法规" =>
+              model_word adminHead : ObjectId := ⟨"cn.constitution.art5.administrativeRegulation"⟩ =>
+                { explanation := "中心词采用本短语限定的法规类别，不把两类法规混用。", value := .term adminHead }
           , { description := "本款列出的一类规范，不自动纳入部门规章。"
               formalization := fun node =>
-                model_phrase root_field administrativeRegulation : ObjectId :=
-                  ⟨"cn.constitution.art5.administrativeRegulation"⟩ => node }
+                model_phrase root_field administrativeRegulation : ObjectId := constitutionalSupremacy.adminHead => node }
         | CCONJ "和" []
         -- AI 层级原文：名词短语｜地方性法规
         | NOUN .conj export_term localRegulationTerm
-          | ADJ "地方性"
-          | NOUN "法规"
+          | ADJ "地方性" =>
+              model_word localScope : ObjectId := ⟨"cn.constitution.art5.localScope"⟩ =>
+                { explanation := "地方性限定这里的法规类别；不据此推定每一时点的制发机关。", value := .term localScope }
+          | NOUN "法规" =>
+              model_word localHead : ObjectId := ⟨"cn.constitution.art5.localRegulation"⟩ =>
+                { explanation := "中心词采用本短语限定的法规类别，不把两类法规混用。", value := .term localHead }
           , { description := "这里只列规范类别，不向早期版本回填现行制发主体。"
               formalization := fun node =>
-                model_phrase root_field localRegulation : ObjectId :=
-                  ⟨"cn.constitution.art5.localRegulation"⟩ => node }
+                model_phrase root_field localRegulation : ObjectId := constitutionalSupremacy.localHead => node }
     -- AI 层级原文：动词短语｜都不得同宪法相抵触
     | VERB
       | ADV "都" =>
@@ -204,7 +220,21 @@ formalized_article article5
                         ((classified constitutionalSupremacy.administrativeRegulation).or
                           (classified constitutionalSupremacy.localRegulation)),
                       conflicts constitutionalSupremacy.constitution constitutionalSupremacy.conflict)
-                else .undetermined) => node }
+                else .undetermined) =>
+            model_phrase regulationForQualifier : (ObjectId → Option ObjectId) :=
+              (fun qualifier =>
+                if qualifier == constitutionalSupremacy.administrativeScope then
+                  some constitutionalSupremacy.administrativeRegulation
+                else if qualifier == constitutionalSupremacy.localScope then
+                  some constitutionalSupremacy.localRegulation
+                else none) =>
+            model_phrase conflictForRegulatoryQualifier :
+              (FactStatus → ObjectId → (ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) → Option FactStatus) :=
+              (fun force qualifier classified conflicts =>
+                (regulationForQualifier qualifier).map fun kind =>
+                  conflictStatus force (fun candidate =>
+                    if candidate == kind then classified kind else .negated) conflicts) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切国家机关和武装力量、各政党和各社会团体、各企业事业组织都必须遵守宪法和法律。
@@ -216,12 +246,17 @@ formalized_article article5
         | DET "一切"
         -- AI 层级原文：名词短语｜国家机关
         | NOUN export_term stateAuthorityTerm
-          | NOUN "国家"
-          | NOUN "机关"
+          | NOUN "国家" =>
+              model_word organState : OrgId := stateNature.subject.id =>
+                { explanation := "限定所说国家机关所属国家，不从国家身份倒推出机关。", value := .term organState }
+          | NOUN "机关" =>
+              model_word stateOrganHead : ObjectId := ⟨"cn.constitution.art5.stateOrgans"⟩ =>
+                { explanation := "中心词指该类机关；是否属于这类仍须核证。", value := .term stateOrganHead }
           , { description := "「国家机关」是列举中的一类主体，不等同于某一具名机关。"
               formalization := fun node =>
-                model_phrase root_field stateOrgans : ObjectId :=
-                  ⟨"cn.constitution.art5.stateOrgans"⟩ => node }
+                model_phrase root_field stateOrgans : ObjectId := complianceDuty.stateOrganHead =>
+                model_phrase stateOrganClassFor : (OrgId → Option ObjectId) :=
+                  (fun country => if country == complianceDuty.organState then some stateOrgans else none) => node }
         | CCONJ "和" []
         | NOUN "武装力量" .conj export_term armedForcesTerm =>
             model_word root_field armedForces : ObjectId := ⟨"cn.constitution.art5.armedForces"⟩ =>
@@ -251,13 +286,22 @@ formalized_article article5
         | NOUN
           -- AI 层级原文：名词短语·修饰｜企业事业
           | NOUN .adjunction
-            | NOUN "企业"
-            | NOUN "事业" .conj
-          | NOUN "组织"
+            | NOUN "企业" =>
+                model_word enterpriseKind : ObjectId := ⟨"cn.constitution.art5.enterpriseOrganization"⟩ =>
+                  { explanation := "企业分支修饰组织，不加国有条件。", value := .term enterpriseKind }
+            | NOUN "事业" .conj =>
+                model_word institutionKind : ObjectId := ⟨"cn.constitution.art5.institutionOrganization"⟩ =>
+                  { explanation := "事业分支同样修饰组织，不要求同时是企业。", value := .term institutionKind }
+          | NOUN "组织" =>
+              model_word unitsHead : ObjectId := ⟨"cn.constitution.art5.enterpriseAndInstitutionOrganizations"⟩ =>
+                { explanation := "是企业与事业共用的中心词，不把所有组织都纳入。", value := .term unitsHead }
           , { description := "「企业事业」共享「组织」，保留原文分组；不推断分类已经穷尽。"
               formalization := fun node =>
-                model_phrase root_field units : ObjectId :=
-                  ⟨"cn.constitution.art5.enterpriseAndInstitutionOrganizations"⟩ => node }
+                model_phrase root_field units : ObjectId := complianceDuty.unitsHead =>
+                model_phrase unitConstituent :
+                  (ObjectId → Option ObjectId) :=
+                  (fun kind => if kind == complianceDuty.enterpriseKind || kind == complianceDuty.institutionKind
+                    then some units else none) => node }
     -- AI 层级原文：动词短语｜都必须遵守宪法和法律
     | VERB
       | ADV "都" =>
@@ -298,7 +342,16 @@ formalized_article article5
                   | .negated => some []
                   | .established =>
                     some ([complianceDuty.constitution, complianceDuty.laws].map fun source =>
-                      ⟨source, (complianceDuty.compliance, complianceDuty.modality)⟩)) => node }
+                      ⟨source, (complianceDuty.compliance, complianceDuty.modality)⟩)) =>
+            model_phrase complianceForUnit :
+              (FactStatus → ObjectId → FactStatus →
+                Option (List (PropertyAttribution ObjectId (ObjectId × NKind)))) :=
+              (fun force kind establishedKind =>
+                match complianceDuty.unitConstituent kind with
+                | some category =>
+                    complianceFor force fun candidate =>
+                      if candidate == category then establishedKind else .negated
+                | none => none) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切违反宪法和法律的行为，必须予以追究。
