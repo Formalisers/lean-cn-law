@@ -1,0 +1,89 @@
+import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+
+/-! Verify Article 2's six editions, syntax scopes and the limits of its
+three-valued management conditions without assuming that they grant an office. -/
+namespace CnLaw.ConstitutionArticle2Checks
+
+open CnLaw.Organization CnLaw.Syntax
+open CnLaw.Semantics.Constitution.StateInstitutions
+
+private def quotations : List String :=
+  ["中华人民共和国的一切权力属于人民。",
+   "人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。",
+   "人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。"]
+
+private def editions :=
+  ["1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15", "2004-03-14", "2018-03-11"]
+
+private def rows := article2.reviewProjection.sentences
+
+#guard rows.length == 18
+#guard editions.all fun edition =>
+  ((rows.filter (·.source.provision.edition == edition)).map (·.source.quotation)) == quotations
+#guard rows.all fun row => String.join row.tree.tokens == row.source.quotation
+
+private def spansOf (row : SentenceProjection) (text : String) :=
+  row.tree.constituentSpans.filter fun part =>
+    ((row.source.quotation.drop part.span.1).take (part.span.2 - part.span.1)).toString == text
+
+private def siblings (row : SentenceProjection) (a b : String) : Bool :=
+  (spansOf row a).any fun left => left.parent.isSome &&
+    (spansOf row b).any (fun right => right.phrase && left.parent == right.parent)
+
+private def exactParts (row : SentenceProjection) : Bool :=
+  (spansOf row "地方各级人民代表大会").any (·.phrase) &&
+  ["地方", "各", "级", "人民代表大会"].all (row.tree.tokens.contains ·) &&
+  !(row.tree.tokens.contains "地方各级人民代表大会")
+
+#guard (rows.filter (·.source.quotation == quotations[1]!)).all exactParts
+
+private def managementGroup := "管理国家事务，管理经济和文化事业，管理社会事务"
+
+private def managementScopeMatches (row : SentenceProjection) : Bool :=
+  siblings row "依照法律规定" managementGroup &&
+  siblings row "通过各种途径和形式" managementGroup &&
+  !siblings row "依照法律规定" "管理国家事务" &&
+  !siblings row "通过各种途径和形式" "管理国家事务"
+
+#guard (rows.filter (·.source.quotation == quotations[2]!)).all managementScopeMatches
+
+-- Change the compiled tree, not its source words. In the first mutant only the way
+-- qualifier is narrowed; the second puts both qualifiers inside the first predicate.
+private def wrongManagementScope (tree : Tree) (both : Bool) : Option Tree :=
+  match tree with
+  | .node root [actor, .node outer [basis, comma₁, way, comma₂,
+      .node grouping (.node first body :: rest)], stop] =>
+    let narrowed := .node first ((if both then [basis, comma₁] else []) ++ [way, comma₂] ++ body)
+    let leadingNodes := if both then [] else [basis, comma₁]
+    some (.node root [actor, .node outer (leadingNodes ++ [.node grouping (narrowed :: rest)]), stop])
+  | _ => none
+
+#guard (rows.filter (·.source.quotation == quotations[2]!)).all fun row =>
+  [false, true].all fun both =>
+    (wrongManagementScope row.tree both).any fun wrong =>
+      String.join wrong.tokens == row.source.quotation &&
+      !managementScopeMatches { row with tree := wrong }
+
+#guard popularSovereignty.model.expected.quantifier == .universal
+#guard popularSovereignty.model.expected.holder == ⟨"cn.constitution.people"⟩
+#guard powerOrgans.model.expected.actor == popularSovereignty.model.expected.holder
+#guard publicManagement.model.expected.actor == popularSovereignty.model.expected.holder
+
+-- Existing Norm consumers and the syntax entry see the same organ identities.
+example : powerOrgans.model.expected.organs = statePowerOrganRefs := rfl
+
+-- Derived lookups share the one source head; they are not two quotations or models.
+private def derivedNames := publicManagement.termEntries.filter (fun row => row.tokenCount == 0)
+#guard derivedNames.map (·.spelling) == ["经济事业", "文化事业"]
+#guard derivedNames.map (fun row => row.sourceSegments.map (·.text)) ==
+  [["经济", "事业"], ["文化", "事业"]]
+#guard derivedNames.all (fun row => row.tokenCount == 0)
+
+-- This conjunction checks only the two conditions, never the grant of an authority.
+#guard publicManagement.model.expected.managementConditions .established .established == .established
+#guard publicManagement.model.expected.managementConditions .undetermined .established == .undetermined
+#guard publicManagement.model.expected.managementConditions .established .undetermined == .undetermined
+#guard publicManagement.model.expected.managementConditions .negated .established == .negated
+#guard publicManagement.model.expected.managementConditions .established .negated == .negated
+
+end CnLaw.ConstitutionArticle2Checks

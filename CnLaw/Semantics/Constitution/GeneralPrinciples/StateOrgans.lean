@@ -957,4 +957,255 @@ attribute [deprecated "Legacy Norm list. Read the relevant temporal organization
   democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
   centralLocalDivisionPrinciples centralLocalDivisionPrinciplesMapping centralLocalDivisionPrinciplesProjection
 
+/-! ## 第2条：人民主权、国家权力机关与依法管理事务
+
+三款各保留原句及句法层级。第一款说明国家权力的来源；第二款列出人民行使
+国家权力的机关；第三款的「依照法律规定」「通过各种途径和形式」共同限定
+三项管理。权力来源、行使机关与个案授权分开：本条不单独认定具体职权、程序或诉权。 -/
+
+formalized_article article2
+  retained_from .enacted1982
+  where
+  -- AI 层级原文：句子｜中华人民共和国的一切权力属于人民。
+  | S popularSovereignty source 2 "1"
+    -- AI 层级原文：名词短语｜中华人民共和国的一切权力
+    | NOUN
+      -- AI 层级原文：名词短语·修饰｜中华人民共和国的
+      | NOUN .adjunction
+        | PROPN "中华人民共和国" =>
+            use_term constitutionalStateNatureComponents.prcTerm =>
+              model_word root_field state : CnLaw.Organization.TemporalOrganization :=
+                constitutionalStateNatureComponents.subject =>
+                  { explanation := "复用第一条对中华人民共和国的组织标识；这里只标识权力归属所系的国家。"
+                    value := .term state
+                    scopeFacets := [⟨"主体", "只标识同一国家，不另认定成立、存续或其具体职权。"⟩] }
+        | PART "的"
+          , { explanation := "把中华人民共和国接到「一切权力」，限定权力所属。"
+              value := .fromSyntax }
+      -- AI 层级原文：名词短语｜一切权力
+      | NOUN export_term allPowerTerm
+        | DET "一切" =>
+            model_word root_field quantifier : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+              { explanation := "「一切」限定权力归属的全称范围，不是逐项列举具体职权。"
+                value := .term quantifier
+                scopeFacets := [⟨"量化", "覆盖本款所称的一切权力；不表示每个公民逐一享有全部具体职权。"⟩] }
+        | NOUN "权力" =>
+            model_word root_field power : CnLaw.Objects.ObjectId :=
+              ⟨"cn.constitution.allPower"⟩ =>
+                { explanation := "「一切权力」是本款归属原则的对象总体，不列举某一项具体职权。"
+                  value := .term power
+                  scopeFacets := [⟨"对象范围", "具体机关如何取得并行使职权，须依宪法其他条文及法律另核。"⟩] }
+    | VERB "属于" =>
+        model_word root_field relation : CnLaw.Objects.ObjectId :=
+          ⟨"cn.constitution.art2.belongsToPeople"⟩ =>
+            { explanation := "「属于」表示国家权力归属人民这一宪法来源关系，不直接授予个案请求权。"
+              value := .term relation
+              scopeFacets := [⟨"规范性质", "权力归属的宪法原则；不等同于具体机关职权、具体诉权或可强制执行规则。"⟩] }
+    | NOUN "人民" export_term peopleTerm =>
+        model_word root_field holder : CnLaw.Objects.ObjectId :=
+          ⟨"cn.constitution.people"⟩ =>
+            { explanation := "「人民」是本款权力归属的主体，不是单个公民、组织或某个具体机关。"
+              value := .term holder
+              scopeFacets := [⟨"主体范围", "作为整体政治主体使用；成员、代表和行使程序不在本款展开。"⟩] }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。
+  | S powerOrgans source 2 "2"
+    -- AI 层级原文：名词短语｜人民行使国家权力的机关
+    | NOUN
+      -- AI 层级原文：名词短语·修饰｜人民行使国家权力的机关
+      | NOUN .adjunction
+        | NOUN "人民" =>
+            use_term popularSovereignty.peopleTerm =>
+              model_word root_field actor : CnLaw.Objects.ObjectId := popularSovereignty.holder =>
+                { explanation := "本款「人民」沿用前款同一政治主体身份，不另设人民或公民名单。"
+                  value := .term actor
+                  scopeFacets := [⟨"主体范围", "与第一款同一人民；本款不由此认定具体个人或组织可直接行使国家权力。"⟩] }
+        | VERB "行使" =>
+            model_word root_field action : CnLaw.Objects.ObjectId :=
+              ⟨"cn.constitution.art2.exerciseStatePower"⟩ =>
+                { explanation := "「行使」在本款指通过机关行使国家权力，与第三款一般管理公共事务的动作分开。"
+                  value := .term action
+                  scopeFacets := [⟨"动作范围", "只界定本款所称的权力行使关系，不单独证明具体权限或程序。"⟩] }
+        -- AI 层级原文：名词短语｜国家权力
+        | NOUN export_term statePowerTerm
+          | NOUN "国家"
+            , { explanation := "「国家」限定「权力」，使其成为本款国家权力行使关系的对象。"
+                value := .fromSyntax }
+          | NOUN "权力" =>
+              model_word root_field statePower : CnLaw.Objects.ObjectId :=
+                ⟨"cn.constitution.statePower"⟩ =>
+                  { explanation := "「国家权力」是本款行使关系的对象，区别于前款概括的「一切权力」。"
+                    value := .term statePower
+                    scopeFacets := [⟨"对象范围", "本款说明其行使机关，不另列举权力的具体内容或配置。"⟩] }
+        | PART "的"
+          , { explanation := "把「人民行使国家权力」接到中心词「机关」，说明是哪一类机关。"
+              value := .fromSyntax }
+        | NOUN "机关" =>
+            model_word organKind : CnLaw.Objects.ObjectId :=
+              ⟨"cn.constitution.statePowerOrgan"⟩ =>
+                { explanation := "「机关」是中心词；本款以右侧的全国人大和地方各级人大限定其外延。"
+                  value := .term organKind
+                  scopeFacets := [⟨"类别限定", "本款只处理国家权力机关这一类别，不把其他国家机关或社会组织纳入。"⟩] }
+      , { description := "「人民行使国家权力的」限定中心词「机关」；「人民」是行使的主语，「国家权力」是行使的对象。" }
+    | VERB "是"
+      , { explanation := "系词把「人民行使国家权力的机关」与右侧两类机关等同；不是把人民等同于机关。"
+          value := .fromSyntax }
+    -- AI 层级原文：名词短语｜全国人民代表大会和地方各级人民代表大会
+    | NOUN
+      | PROPN "全国人民代表大会" export_term npcTerm =>
+          model_word npc : CnLaw.Organization.OrgRef := (CnLaw.Organization.OrgRef.organization npcOrgId) =>
+            { explanation := "全国人民代表大会是具名中央机关；「全国人民代表大会」沿用既有机关身份。"
+              value := .term npc
+              scopeFacets := [⟨"机关身份", "只引用既有机关标识，不在此核查某一届组成或现实记录。"⟩] }
+      | CCONJ "和"
+        , { explanation := "连接全国人大与地方各级人大两类机关，本款将两者都列为其所是。"
+            value := .fromSyntax }
+      -- AI 层级原文：名词短语｜地方各级人民代表大会
+      | NOUN export_term localCongressTerm
+        -- AI 层级原文：名词短语·修饰｜地方各级
+        | NOUN .adjunction
+          | NOUN "地方"
+            , { explanation := "限定为地方，不包括全国人民代表大会。", value := .fromSyntax }
+          -- AI 层级原文：名词短语｜各级
+          | NOUN
+            | DET "各"
+              , { explanation := "逐一限定实际设有人民代表大会的地方层级。", value := .fromSyntax }
+            | NOUN "级"
+              , { explanation := "表示行政层级，本款不列举其层级。", value := .fromSyntax }
+        | NOUN "人民代表大会"
+          , { explanation := "由地方各级限定；完整短语指机关类别，不是某个具体组织。"
+              value := .fromSyntax }
+      , { description := "本句谓项并列全国人大和地方各级人大；「是」将左侧机关限定为该两类，未另列第三类。"
+          formalization := fun node =>
+            model_phrase root_field organs : (List CnLaw.Organization.OrgRef) :=
+              statePowerOrganRefs => node }
+    | PUNCT "。"
+
+  -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
+  | S publicManagement source 2 "3"
+    | NOUN "人民" =>
+        use_term popularSovereignty.peopleTerm =>
+          model_word root_field actor : CnLaw.Objects.ObjectId := popularSovereignty.holder =>
+            { explanation := "本款「人民」沿用第一款同一政治主体身份。"
+              value := .term actor
+              scopeFacets := [⟨"主体范围", "与第一款同一人民；本款不把它缩减为任何单一机关或个人。"⟩] }
+    -- AI 层级原文：动词短语｜依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务
+    | VERB
+      -- AI 层级原文：动词短语·修饰｜依照法律规定
+      | VERB .adjunction
+        | ADP "依照"
+          , { explanation := "「依照」引出管理活动必须遵循的法律依据，是条件而非独立的目的。"
+              value := .fromSyntax }
+        -- AI 层级原文：名词短语｜法律规定
+        | NOUN export_term legalBasisTerm
+          | NOUN "法律"
+            , { explanation := "「法律」限定规定的来源，不把这里预设为任何具体法律名称、法规或任意规范性文件。"
+                value := .fromSyntax }
+          | NOUN "规定" =>
+              model_word root_field legalBasis : CnLaw.Objects.ObjectId :=
+                ⟨"cn.constitution.art2.legalBasis"⟩ =>
+                  { explanation := "「法律规定」是管理活动的法定依据要求；具体依据与程序须另查实际适用法律。"
+                    value := .term legalBasis
+                    scopeFacets := [⟨"适用条件", "人民管理事务须依照法律规定，不能由本句直接推出无法律依据的授权或权利。"⟩] }
+      | PUNCT "，"
+      -- AI 层级原文：动词短语·修饰｜通过各种途径和形式
+      | VERB .adjunction
+        | ADP "通过"
+          , { explanation := "「通过」引出管理活动可以采用的途径和形式，不是仅限一种单一方式。"
+              value := .fromSyntax }
+        -- AI 层级原文：名词短语｜各种途径和形式
+        | NOUN export_term channelsTerm
+          | DET "各种"
+            , { explanation := "「各种」表示途径和形式的开放性，不把本款读成穷尽列举；具体边界仍受法律规定约束。"
+                value := .fromSyntax }
+          | NOUN "途径"
+            , { explanation := "「途径」是达到管理目的的渠道，不自行授予任何主体或程序。"
+                value := .fromSyntax }
+          | CCONJ "和"
+            , { explanation := "把「途径」与「形式」并列为可采用的渠道与方式。"
+                value := .fromSyntax }
+          | NOUN "形式" =>
+              model_word root_field channels : CnLaw.Objects.ObjectId :=
+                ⟨"cn.constitution.channelsAndForms"⟩ =>
+                  { explanation := "「各种途径和形式」是开放的方式限定，不是一份穷尽清单，也不豁免「依照法律规定」。"
+                    value := .term channels
+                    scopeFacets := [⟨"开放范围", "没有在宪法本款中固定渠道、组织或程序的名单；具体形式由法律规定及个案事实另核。"⟩] }
+          , { description := "「各种」限定并列的「途径和形式」；该短语整体是「通过」的宾语。" }
+      | PUNCT "，"
+      -- AI 层级原文：动词短语｜管理国家事务，管理经济和文化事业，管理社会事务
+      | VERB
+        -- AI 层级原文：动词短语｜管理国家事务
+        | VERB
+          | VERB "管理" export_term managementTerm =>
+              model_word root_field action : CnLaw.Objects.ObjectId :=
+                ⟨"cn.constitution.art2.managePublicAffairs"⟩ =>
+                  { explanation := "「管理」在本款是一般公共事务参与和管理，不等同于第二款通过国家权力机关行使国家权力。"
+                    value := .term action
+                    scopeFacets := [⟨"动作范围", "须与依法、通过各种途径和形式的限定合并理解；本词本身不授予具体职权。"⟩] }
+          -- AI 层级原文：名词短语｜国家事务
+          | NOUN export_term stateAffairsTerm
+            | NOUN "国家"
+              , { explanation := "「国家」限定所管理的是国家层面的事务，不指国家作为权力归属主体本身。"
+                  value := .fromSyntax }
+            | NOUN "事务" =>
+                model_word root_field stateAffairs : CnLaw.Objects.ObjectId :=
+                  ⟨"cn.constitution.stateAffairs"⟩ =>
+                    { explanation := "「国家事务」是本款第一项管理对象类别，不自行列举具体事项。"
+                      value := .term stateAffairs
+                      scopeFacets := [⟨"事项范围", "具体哪些事项属于国家事务，须依相应法律和实际职权另核。"⟩] }
+            , { description := "「国家」限定「事务」；本短语是第一次「管理」的宾语。" }
+        | PUNCT "，"
+        -- AI 层级原文：动词短语｜管理经济和文化事业
+        | VERB
+          | VERB "管理"
+            , { explanation := "与第一次出现的「管理」同义，同受前文的依法和方式限定。"
+                value := .term publicManagement.action }
+          -- AI 层级原文：名词短语｜经济和文化事业
+          | NOUN export_term economyCultureTerm
+            | NOUN "经济"
+              , { explanation := "「经济」与「文化」并列，共同限定成为管理对象的事业。"
+                  value := .fromSyntax }
+            | CCONJ "和"
+              , { explanation := "把经济事业与文化事业并列，不表示二者可以互相替代。"
+                  value := .fromSyntax }
+            | NOUN "文化"
+              , { explanation := "「文化」与「经济」并列，限定本项事业的范围。"
+                  value := .fromSyntax }
+            | NOUN "事业" =>
+                model_word root_field economyCulture : CnLaw.Objects.ObjectId :=
+                  ⟨"cn.constitution.economyCultureAffairs"⟩ =>
+                    { explanation := "「经济和文化事业」是本款第二项管理对象类别，不能读成经济权或文化权已获直接授权。"
+                      value := .term economyCulture
+                      scopeFacets := [⟨"事项范围", "包含经济事业和文化事业两类；具体边界和法定程序另核。"⟩] }
+            , { description := "「经济」和「文化」共用「事业」；只派生检索名，不增加原文。"
+                formalization := fun node => node.withSharedHeadTerms 3
+                  [(⟨`cn.constitution.economyAffairs⟩, 0),
+                   (⟨`cn.constitution.culturalAffairs⟩, 2)] }
+        | PUNCT "，"
+        -- AI 层级原文：动词短语｜管理社会事务
+        | VERB
+          | VERB "管理"
+            , { explanation := "与第一次出现的「管理」同义，同受前文的依法和方式限定。"
+                value := .term publicManagement.action }
+          -- AI 层级原文：名词短语｜社会事务
+          | NOUN export_term socialAffairsTerm
+            | NOUN "社会"
+              , { explanation := "「社会」限定所管理的是社会事务，不把社会等同于国家或某个国家机关。"
+                  value := .fromSyntax }
+            | NOUN "事务" =>
+                model_word root_field socialAffairs : CnLaw.Objects.ObjectId :=
+                  ⟨"cn.constitution.socialAffairs"⟩ =>
+                    { explanation := "「社会事务」是本款第三项管理对象类别，与前两项并列且同样受到依法及方式限定。"
+                      value := .term socialAffairs
+                      scopeFacets := [⟨"事项范围", "具体范围和法定管理程序另依法查核，不由本款创设具体权限。"⟩] }
+            , { description := "「社会事务」是本款第三项管理对象，与「国家事务」「经济和文化事业」并列。" }
+      , { description := "法律依据和具体方式均需核实，同样适用于三项管理；满足两点也不等于授予职权。"
+          formalization := fun node =>
+            model_phrase root_field managementConditions :
+              (CnLaw.Organization.FactStatus → CnLaw.Organization.FactStatus →
+                CnLaw.Organization.FactStatus) :=
+              CnLaw.Organization.FactStatus.and => node }
+    | PUNCT "。"
+
 end CnLaw.Semantics.Constitution.StateInstitutions

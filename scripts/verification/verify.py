@@ -662,6 +662,7 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean Tests/ArticleExactText.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
     run_cmd(lean_cmd("lake env lean Tests/NormSyntaxStructure.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle2.lean"))
     run_cmd(lean_cmd("lake build CnLaw.Kernel.InterpretiveAuthority.CitedSelection "
                      "CnLaw.Kernel.ConductScope "
                      "CnLaw.Kernel.Organization.ArchiveAt "
