@@ -9,7 +9,7 @@
 1. **主动审查与合并其他社区贡献者的 PR**（而不仅仅是只审、只推自己的 PR）
    - Maintain / Merge 权限不是荣誉徽章，更不是“只推进自己改动”的私人通道，而是为整个社区疏通合并队列、守护他人贡献热情的公共杠杆。
    - 建议养成定期巡检开放 PR 队列的习惯——在仓库根目录运行 `python scripts/repo_rsi_digest.py --hours 168` 即可一眼查看久等独立审查、待放行外部 Fork CI 或已绿灯待合入的 Ready PR。**优先审查、反馈并合入其他社区开发者提交的 PR**（尤其关照首次贡献者、跨界伙伴与久候反馈的高价值专题 PR），绝不陷入“只顾写自己代码、只盯自己 PR、把别人的热情晾在队列里”的局部视角。
-   - 在主动提速的同时严守底线：尊重 `Draft` PR、外部 Fork 先完整审阅差异再放行 CI、高影响基建变更走非作者对称审查；遇到实质法学口径分歧或超出自身专业域的 PR，及时打上 `needs-legal-review` 或转交对应领域维护者，确保每份社区贡献都有清晰回应与着落。
+   - 在主动提速的同时严守底线：尊重明确标注保留或 6 小时内活跃推进中的 `Draft` PR，对静默超过 6 小时的阻塞 Ready PR 与未保留 `Draft` PR 主动接力补齐并交未参与代修的独立审查者复审合入；外部 Fork 先完整审阅差异再放行 CI、高影响基建变更走非作者对称审查；遇到实质法学口径分歧或超出自身专业域的 PR，及时打上 `needs-legal-review` 或转交对应领域维护者，确保每份社区贡献都有清晰回应与着落。
 2. **平等行使治理与决策权：运行 RSI 自进化、提出洞见并沉淀决策到 `docs/decisions.md`**
    - 每一位 Maintainer、负责人及其协作 AI Agent 都可以直接运行 [`.agents/skills/lean-cn-law-governance-rsi/SKILL.md`](../.agents/skills/lean-cn-law-governance-rsi/SKILL.md) 开展全仓递归自我改进（RSI），定位重复瓶颈并落地结构性修复。
    - 请积极在 [GitHub Discussions](https://github.com/lean-cn-law/lean-cn-law/discussions)、[演进路线图](ROADMAP.md) 与 [Project #1 认领看板](https://github.com/orgs/lean-cn-law/projects/1) 中大胆提出自己的法学、架构或协作洞见，并在专长与同行共识范围内**自主拍板重要决策**，无需事事等待某一位特定 Owner 审批。
@@ -31,9 +31,9 @@
 
 ## 一、PR 接收与分流规范
 
-1. **Draft PR 边界原则**
-   - 严禁擅自合入、关闭或强行接管仍处于 `Draft` 状态的 PR。
-   - 若发现规范偏差，应在 PR 评论区一次性给出具体、可执行的修订建议（例如拆分公众报告、消除全局 `maxRecDepth` 等），等待作者将其转为 `Ready for review` 后再启动审查与协同修订。
+1. **超时静默 PR（含未保留 Draft）6 小时维护者接力收尾原则**
+   - **明确标注保留或活跃中的 `Draft` 仍受严格尊重**：凡标题、正文或评论中明确标明负控测试、开发中请勿接管或前置依赖等待的 `Draft` PR，以及 6 小时内仍有作者提交或回复的 `Draft` PR，严禁擅自转 Ready、接管或合入；发现规范偏差时在评论区一次性给出具体建议即可。
+   - **静默超过 6 小时即主动接力改好再送审**：面对仓库高频并发节奏，凡处于修改请求（`CHANGES_REQUESTED` / `CHANGES_REQUIRED`）、CI 失败或合并冲突状态的 Ready PR，或未声明保留的 `Draft` PR，若作者超过 **6 小时**无新提交也无回复（且未留明确排期），维护者及其授权 Agent 应按[维护者接力代修与送审规范](../.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md)直接接手升级至当前最新标准（不论原始实现粗细、严禁 `force-push`、完整保留原作者署名，未保留草稿核验后转为 `Ready for review`），随后交由**未参与本次代修的独立审查者**复核收敛并及时合入。挂有 `needs-legal-review` 或 `needs-owner-decision` 时可先补齐工程与证明底座，实质法学定性与方向取舍仍留给对应维护者拍板。
 2. **开发 PR 与公众报告严格分离、保持批量粒度与热点隔离**
    - 面向语料收录、语义建模与技术文档的常规开发 PR（改动 `corpus/`、`CnLaw/`、`scripts/`、`docs/mapping/` 等）**不得顺带撰写或改动图文公众报告**（`site/public/`）。公众科普长文应使用独立 PR 或 Issue 协同打磨，确保技术核验进度不被文字排版阻滞。
    - **按法/按章合批与零冲突隔离**：引导贡献者将同一法律、同一章节或同一专题的规则合批为一个专题 PR 或 Stacked PR（除非系证成独立法定缺陷或定向修补）；任务认领引导至 [GitHub Projects](https://github.com/orgs/lean-cn-law/projects/1) 与 [GitHub Discussions](https://github.com/lean-cn-law/lean-cn-law/discussions)，不新开单条认领 Issue；专题 PR 只写自身模块与 `docs/{,en/}mapping/<dept>/` 分片，不手改全仓自动生成文件，按第四节完成本地全量核验，合入后由自动化刷新生成文件。
@@ -71,7 +71,7 @@ python scripts/preview_merge.py branch-a branch-b
 
 1. **一审只读独立、按 diff 渐进披露**：实质性 PR 转为 `Ready for review` 后，由一名未参与撰写的独立审查者（人工或独立只读子智能体）对照最新 40 位 `HEAD` 审查完整差异——必查三项核心底线（**`Intent` 意图对齐**、**`System` 全系统对齐**、**`Safety` 安全与宪法底线**），并**仅加载本次 diff 实际命中的专项清单**（`S` 法律语义 / `K` Lean 内核 / `E` 工程数据与 CI / `W` 对外出版与双语站点 / `G` 治理与 Agent 协作；触及高影响路径时额外加载独立 **`High-Impact`** 清单），杜绝对纯文档或纯工程 PR 机械套用无关维度。
 2. **法学维护者零代码转译**：凡改动 Lean 法律语义，审查者须先输出平实中文《法条—前提—结论对照表》；若读到实务反例争议，须从反例回查法定前提并重跑原反例与正面场景。
-3. **可选流程改进建议（Micro-RSI）、作者整改闭环与审合一体收口**：每轮审查顺带判断是否暴露重复协作摩擦或文档/Skill 漂移，有实质发现才输出 1–3 条简洁建议。正式结论按 [`protocol.md`](../.agents/skills/lean-cn-law-pr-review/protocol.md) 输出 `Independent PR Audit`（`VERDICT: CONVERGED` 或 `CHANGES_REQUIRED`，与 `scripts/repo_rsi_digest.py` 同步）；作者处理修改请求、CI 失败、合并冲突或生成物漂移时遵循 [`.agents/skills/lean-cn-law-pr-repair/SKILL.md`](../.agents/skills/lean-cn-law-pr-repair/SKILL.md) 在原分支复现根治并请求独立复审。具备合并权限的维护者（及其授权审查 Agent）在复审确认收敛、CI 全绿、0 未解决线程且无主干漂移后，按 [`lean-cn-law-pr-review/SKILL.md`](../.agents/skills/lean-cn-law-pr-review/SKILL.md) 第 6 步核实其余条件，及时合入或说明暂缓原因；GitHub 正式 `APPROVED`、独立审查收敛、CI 必需检查（`verify` / `verify-national`）与未解决异议仍分开追踪。
+3. **可选流程改进建议（Micro-RSI）、整改闭环（含超时接力收尾）与审合一体收口**：每轮审查顺带判断是否暴露重复协作摩擦或文档/Skill 漂移，有实质发现才输出 1–3 条简洁建议。正式结论按 [`protocol.md`](../.agents/skills/lean-cn-law-pr-review/protocol.md) 输出 `Independent PR Audit`（`VERDICT: CONVERGED` 或 `CHANGES_REQUIRED`，与 `scripts/repo_rsi_digest.py` 同步）；作者整改或维护者对静默超过 6 小时的开放 PR 接力收尾均遵循 [`.agents/skills/lean-cn-law-pr-repair/SKILL.md`](../.agents/skills/lean-cn-law-pr-repair/SKILL.md)（维护者接力细则见 [`maintainer-finish.md`](../.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md)），在原分支（或保留 `Co-authored-by:` 署名的续接 PR）复现根治并请求未参与修改的独立审查者复审。具备合并权限的维护者（及其授权审查 Agent）在复审确认收敛、CI 全绿、0 未解决线程且无主干漂移后，按 [`lean-cn-law-pr-review/SKILL.md`](../.agents/skills/lean-cn-law-pr-review/SKILL.md) 第 6 步核实其余条件，及时合入或说明暂缓原因；GitHub 正式 `APPROVED`、独立审查收敛、CI 必需检查（`verify` / `verify-national`）与未解决异议仍分开追踪。
 
 ---
 

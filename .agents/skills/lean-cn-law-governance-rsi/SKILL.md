@@ -15,7 +15,7 @@ description: "维护者与负责人日常共治与协作体检（处理开放 PR
 
 维护者与负责人共同承担日常治理。Agent 依据本次授权选择相关任务，账号权限本身不扩大授权。
 
-1. **PR 审合一体清淤**：优先处理已收敛绿灯、被旧提交 `CHANGES_REQUESTED` 锁死、填补全国 300 部法律空白或高杠杆基础设施的 Ready PR；外部 Fork 先通读完整差异确认安全再放行 CI；按[独立审查第 6 步](../lean-cn-law-pr-review/SKILL.md)核对条件，及时合入或说明暂缓原因和下一步。巡检中同步排查 CI 全绿或静置 ≥24 小时的 Draft PR，可温和留言提醒作者点击 **Ready for review**（或执行 `gh pr ready`），同时严守 [`AGENTS.md`](../../../AGENTS.md) 第四条第 2 款，绝不擅自接管或合入他人的 Draft PR。
+1. **PR 审合一体清淤与 6 小时超时接力代修**：优先处理已收敛绿灯、被旧提交 `CHANGES_REQUESTED` 锁死、填补全国 300 部法律空白或高杠杆基础设施的 Ready PR；外部 Fork 先通读完整差异确认安全再放行 CI；按[独立审查第 6 步](../lean-cn-law-pr-review/SKILL.md)核对条件，及时合入或说明暂缓原因和下一步。巡检中同步通过 `repo_rsi_digest.py` 捞出**超时静默超过 6 小时**的阻塞 Ready PR（打回整改、CI 失败、合并冲突）与**未明确声明保留的静默 Draft PR**，在授权范围内按[维护者 6 小时接力代修规范](../lean-cn-law-pr-repair/maintainer-finish.md)直接改好升级（不论原底子粗细、保留原作者署名、未保留 Draft 转为 Ready），再交由未参与代修的独立审查者复核后迅速合入；明确标注负控/勿接管或 6 小时内活跃的 Draft 仍须严格尊重。
 2. **路线图防跑偏与反内耗巡检**：对照[`docs/ROADMAP.md`](../../../docs/ROADMAP.md)核查全国 300 部法律覆盖缺口、待人工复核线索进展以及司法解释、实务案例与跨省市地方法规扩展占比，及时引导避免单法重复刷 PR 或脱离主线的工具内耗。
 3. **GitHub Project #1 对账与归档**：把已合入主干的卡片及时同步至 `Done / 已完成` 或 `Legal Review / 待法学复核`，补挂核心跟踪 Issue，必要时运行 `python scripts/archive_project_done.py --apply` 归档已完成卡片，保持看板轻量准确。
 4. **Open Issues 零晾晒推进**：逐一核对主干已完整落地的 Issue 并写清成果总结后关闭；补全缺失的部门/赛道标签；当天回应新提报的工程故障单与 `#442`–`#449` 法学复核评论，不让社区声音石沉大海。
@@ -45,7 +45,7 @@ gh api repos/lean-cn-law/lean-cn-law/codeowners/errors
 3. **高影响基建变更与过渡白名单巡检**：抽查近期合入及在途的高影响基础设施 PR（修改 CI 工作流、核心核验与架构检查脚本、`sync_registry.py`、目录结构、`CnLaw/Kernel/` 或 `.agents/skills/`）是否满足“至少 1 名非作者独立审查通过 + PR 正文写明对在途开放 PR 的影响评估”（`@YinkaiYu` 紧急维护豁免除外）。同步巡检两套过渡期白名单的剩余未合入 PR 与到期清退状态，以及 `--inventory` 历史模块迁移进度：
    - 语义架构规范过渡白名单：[`scripts/verification/semantics_conformance_transition.json`](../../../scripts/verification/semantics_conformance_transition.json)（有效期至 `2026-12-20`）；
    - NormVerify 逐条核验过渡白名单：[`scripts/verification/normverify_transition.json`](../../../scripts/verification/normverify_transition.json)（按 `semantics_paths` 限域，有效期至 `2026-12-28`）。
-4. **自动化工作流与跨仓库兼容巡检**：对照[维护者手册](../../../docs/maintainer-playbook.md)核查过期批准、合并冲突与停滞认领（按最新 40 位提交哈希查验，尊重 `Draft`），并巡检线上工作流状态——含 `ci.yml`（四分片回归耗时平衡、Lake 缓存命中与建议性诊断）、`sync-status.yml`、`contributors.yml`、`pages.yml`、`publish-community.yml`（官网自动发布）、`national-z3-replay.yml`（每周一全国数值边界独立重放）及 `triage-and-label.yml` 的已完成卡片自动归档；核查与组织兄弟仓库（`lean-cn-law.github.io`、`cn-law-files`、`LeanLawBench`）及外部锁定语料镜像（`lexifina/china-law`）的接口与许可边界，未经决策记录确认的外部语料依赖不得静默并入主干。
+4. **自动化工作流与跨仓库兼容巡检**：对照[维护者手册](../../../docs/maintainer-playbook.md)核查过期批准、合并冲突、超 6 小时静默待接力 PR 与停滞认领（按最新 40 位提交哈希查验，尊重明确标注保留或活跃中的 `Draft`），并巡检线上工作流状态——含 `ci.yml`（四分片回归耗时平衡、Lake 缓存命中与建议性诊断）、`sync-status.yml`、`contributors.yml`、`pages.yml`、`publish-community.yml`（官网自动发布）、`national-z3-replay.yml`（每周一全国数值边界独立重放）及 `triage-and-label.yml` 的已完成卡片自动归档；核查与组织兄弟仓库（`lean-cn-law.github.io`、`cn-law-files`、`LeanLawBench`）及外部锁定语料镜像（`lexifina/china-law`）的接口与许可边界，未经决策记录确认的外部语料依赖不得静默并入主干。
 5. **决策日志覆盖度与文档可读性巡检**：回查近期已合入的关键架构、内核、CI、法学复核、前端体验与协作 PR 及 Discussions，识别由各位 Maintainer 或负责人确立却尚未沉淀进 `docs/decisions.md` 的重要决策，顺手清理冗余或已被取代的旧条目；同步检查是否出现面向人类与法学界的新增内部黑话或过期文案（对照[`lean-cn-law-clear-writing`](../lean-cn-law-clear-writing/SKILL.md)）。
 - **按需诊断工具**：`python scripts/preview_merge.py <branch-a> <branch-b>`（并行 PR 合并冲突预演）、`python scripts/review_impact.py snapshot --lean` + `diff`（评估 Lean 改动影响哪些复核题）、`python scripts/semantic_mutation_check.py --check`（语义证明变异测试基准健康度）。
 
