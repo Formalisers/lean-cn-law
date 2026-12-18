@@ -432,12 +432,17 @@ formalized_article article4
                 value := .term implement }
         -- AI 层级原文：名词短语｜区域自治
         | NOUN export_term regionalAutonomyTerm
-          | NOUN "区域"
-          | NOUN "自治"
+          | NOUN "区域" =>
+              model_word autonomyTerritory : ObjectId := regionalAutonomy.place =>
+                { explanation := "限定前文少数民族聚居的地域，而非自治行使主体。",
+                  value := .term autonomyTerritory }
+          | NOUN "自治" =>
+              model_word autonomySystem : ObjectId := ⟨"cn.constitution.art4.regionalAutonomy"⟩ =>
+                { explanation := "这里的自治是实行的制度，不等于设立的机关或行使的权力。",
+                  value := .term autonomySystem }
           , { description := "在符合本款所述条件的地域实行的区域自治制度。"
               formalization := fun node =>
-                model_phrase root_field autonomy : ObjectId :=
-                  ⟨"cn.constitution.art4.regionalAutonomy"⟩ => node }
+                model_phrase root_field autonomy : ObjectId := regionalAutonomy.autonomySystem => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜设立自治机关
       | VERB .conj
@@ -447,12 +452,17 @@ formalized_article article4
                 value := .term establish }
         -- AI 层级原文：名词短语｜自治机关
         | NOUN export_term autonomousOrganTerm
-          | NOUN "自治"
-          | NOUN "机关"
+          | NOUN "自治" =>
+              model_word organPurpose : ObjectId := regionalAutonomy.autonomy =>
+                { explanation := "限定该类机关在区域自治中的性质，不等于授予全部自治权。",
+                  value := .term organPurpose }
+          | NOUN "机关" =>
+              model_word organClass : OrgType :=
+                CnLaw.Semantics.Constitution.LocalOrgans.autonomousOrganRole.expected =>
+                { explanation := "机关类别按第一百一十二条识别，不增设其他机关。", value := .term organClass }
           , { description := "复用第一百一十二条的组织角色，不假设另有第三个独立机关。"
               formalization := fun node =>
-                model_phrase root_field organRole : OrgType :=
-                  CnLaw.Semantics.Constitution.LocalOrgans.autonomousOrganRole.expected => node }
+                model_phrase root_field organRole : OrgType := regionalAutonomy.organClass => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜行使自治权
       | VERB .conj
@@ -462,22 +472,31 @@ formalized_article article4
                 value := .term exercise }
         -- AI 层级原文：名词短语｜自治权
         | NOUN export_term autonomyPowerTerm
-          | NOUN "自治"
-          | NOUN "权"
+          | NOUN "自治" =>
+              model_word competenceScope : ObjectId := regionalAutonomy.autonomy =>
+                { explanation := "将权限限定在自治制度语境，不把其他地方职权纳入。",
+                  value := .term competenceScope }
+          | NOUN "权" =>
+              model_word competence : ObjectId := ⟨"cn.constitution.art4.autonomyPower"⟩ =>
+                { explanation := "中心词指行使的权限，不从此款推定每项具体权限。", value := .term competence }
           , { description := "自治权是行使的对象；行使主体、方式和具体权限须分别依据有关条文。"
               formalization := fun node =>
-                model_phrase root_field autonomyPower : ObjectId :=
-                  ⟨"cn.constitution.art4.autonomyPower"⟩ => node }
+                model_phrase root_field autonomyPower : ObjectId := regionalAutonomy.competence => node }
       , { description := "三个谓语共用聚居地域这个话题。地域是适用范围，不是行使职权的机关。"
           formalization := fun node =>
             model_phrase autonomyAtPlace :
               (List (ObjectRelation Bool (ObjectId ⊕ (ObjectId ⊕ OrgType)) ObjectId)) :=
-              ([(regionalAutonomy.implement, .inl regionalAutonomy.autonomy),
-               (regionalAutonomy.establish, .inr regionalAutonomy.organRole),
-               (regionalAutonomy.exercise, .inl regionalAutonomy.autonomyPower)].map
-                fun (action, object) =>
-                  ⟨fun isPlace => if isPlace then .inl regionalAutonomy.place else .inr object,
-                    action⟩) => node }
+              (([(regionalAutonomy.implement, .inl regionalAutonomy.autonomy,
+                    regionalAutonomy.autonomyTerritory == regionalAutonomy.place),
+                 (regionalAutonomy.establish, .inr regionalAutonomy.organRole,
+                    regionalAutonomy.organPurpose == regionalAutonomy.autonomy),
+                 (regionalAutonomy.exercise, .inl regionalAutonomy.autonomyPower,
+                    regionalAutonomy.competenceScope == regionalAutonomy.autonomy)] :
+                    List (ObjectId × (ObjectId ⊕ OrgType) × Bool)).filterMap
+                fun (action, object, withinScope) =>
+                  if withinScope then some
+                    ⟨fun isPlace => if isPlace then .inl regionalAutonomy.place else .inr object, action⟩
+                  else none) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜各民族自治地方都是中华人民共和国不可分离的部分。
