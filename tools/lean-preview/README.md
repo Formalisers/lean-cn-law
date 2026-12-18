@@ -18,10 +18,11 @@ To try it in an isolated VS Code workspace on macOS or Linux:
 3. Remove that workspace setting and reload to revert. No global settings
    or Lean extension files are changed.
 
-Diagnostics, hover, and definition locations are mapped to source coordinates.
+Diagnostics, hover, definition locations, and built-in InfoView goals are mapped
+to source coordinates.
 When an index is stale, ambiguous or cyclic, imports are not injected; Lean
 checks the original text and the cause is logged in the Lean output. This
 prototype intentionally does not run unsupported position-sensitive features
-(for example code actions, InfoView RPC, or semantic tokens) on buffers with
+(for example code actions, other widget RPCs, or semantic tokens) on buffers with
 generated imports rather than displaying wrong locations or writing edits.
 It is not enabled by the repository.

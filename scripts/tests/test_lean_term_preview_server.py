@@ -65,3 +65,23 @@ class ServerTests(unittest.TestCase):
         stream.seek(0)
         self.assertEqual(read_message(stream), message)
         self.assertIsNone(read_message(stream))
+
+    def test_infoview_term_goal_round_trips_both_positions_and_keeps_reference(self):
+        self.open(self.a, "use_term A")
+        doc = {"uri": self.a}
+        point = {"line": 0, "character": 3}
+        self.server.from_editor({"jsonrpc": "2.0", "id": 8, "method": "$/lean/rpc/call",
+                                 "params": {"textDocument": doc, "position": point, "sessionId": "3",
+                                            "method": "Lean.Widget.getInteractiveTermGoal",
+                                            "params": {"textDocument": doc, "position": point}}})
+        sent = self.lean[-1]["params"]
+        self.assertEqual(sent["position"]["line"], 1)
+        self.assertEqual(sent["params"]["position"]["line"], 1)
+        self.assertEqual(sent["sessionId"], "3")
+        remote_ref = {"p": "lean-owned"}
+        span = {"start": sent["position"], "end": sent["position"]}
+        self.server.from_lean({"jsonrpc": "2.0", "id": 8,
+                               "result": {"range": span, "term": remote_ref}})
+        self.assertEqual(self.editor[-1]["result"], {
+            "range": {"start": point, "end": point}, "term": remote_ref,
+        })

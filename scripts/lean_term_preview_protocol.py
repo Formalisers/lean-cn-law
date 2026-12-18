@@ -143,3 +143,36 @@ class NavigationRequest:
         if isinstance(result, list):
             return [value for item in result if (value := location(item)) is not None]
         return location(result)
+
+
+@dataclass(frozen=True)
+class InteractiveGoalRequest:
+    """The two built-in goal RPCs use both outer and inner source positions."""
+
+    method: str
+    uri: str
+    source: CheckedVersion
+
+    @classmethod
+    def prepare(cls, params: dict, state: CheckedVersion
+                ) -> tuple[InteractiveGoalRequest | None, dict]:
+        method = params["method"]
+        if method not in {"Lean.Widget.getInteractiveGoals", "Lean.Widget.getInteractiveTermGoal"}:
+            return None, params
+        uri = params["textDocument"]["uri"]
+        inner = params["params"]
+        if inner["textDocument"]["uri"] != uri:
+            return None, params
+        return cls(method, uri, state), {
+            **params, "position": state.lean_position(params["position"]),
+            "params": {**inner, "position": state.lean_position(inner["position"])},
+        }
+
+    def restore(self, result: dict | None, _submitted: dict[str, CheckedVersion],
+                current: dict[str, CheckedVersion]) -> dict | None:
+        if current.get(self.uri) != self.source or result is None:
+            return None
+        if self.method in {"Lean.Widget.getInteractiveTermGoal", "$/lean/plainTermGoal"}:
+            span = self.source.editor_range(result["range"])
+            return {**result, "range": span} if span is not None else None
+        return result

@@ -12,7 +12,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from check_term_import_cycles import PreviewBuffer, preview_buffers
-from lean_term_preview_protocol import CheckedVersion, NavigationRequest, apply_editor_changes
+from lean_term_preview_protocol import (
+    CheckedVersion, InteractiveGoalRequest, NavigationRequest, apply_editor_changes,
+)
 
 
 def read_message(stream):
@@ -127,7 +129,13 @@ class PreviewServer:
             if method == "textDocument/waitForDiagnostics":
                 message = {**message, "params": {**params, "version": state.lean_version}}
             elif identifier is not None:
-                request, mapped = NavigationRequest.prepare(method, params, self.checked)
+                if method == "$/lean/rpc/call" and state.overlay.inserted_lines:
+                    request, mapped = InteractiveGoalRequest.prepare(params, state)
+                elif method in ("$/lean/plainGoal", "$/lean/plainTermGoal"):
+                    request = InteractiveGoalRequest(method, uri, state)
+                    mapped = {**params, "position": state.lean_position(params["position"])}
+                else:
+                    request, mapped = NavigationRequest.prepare(method, params, self.checked)
                 if request is not None:
                     self.pending[identifier] = (request, self.checked.copy())
                     message = {**message, "params": mapped}
