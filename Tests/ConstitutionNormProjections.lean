@@ -15,6 +15,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignInvestment
+import CnLaw.Semantics.Constitution.GeneralPrinciples.Education
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -275,5 +276,21 @@ private def article18Records := (source.items.filter fun row =>
 #guard article18Records.map (·.2.cond) == [["依照中华人民共和国法律的规定"], [], []]
 #guard (article18Records.find? (·.2.kind == .duty)).map (·.2.who) ==
   (article18Records.find? (·.2.kind == .right)).map (·.2.who)
+
+open CnLaw.Semantics.Constitution.Education in
+private def article19Texts :=
+  (article19.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article19Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 19 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article19Records.map (fun (p, rule) => (p, rule.quote)) == article19Texts
+#guard article19Records.map (·.2.kind) == [.duty, .duty, .duty, .permission, .duty]
+#guard article19Records.map (·.2.cond) == [[], [], [], ["依照法律规定"], []]
+-- Extraction calls the encouragement a permission. The typed model preserves
+-- the state's support and the legal-basis condition without granting a license.
+#guard CnLaw.Semantics.Constitution.Education.encourageSocialEducation.model.expected.support.effect == .purpose
 
 end CnLawNormVerify.ConstitutionProjectionTests

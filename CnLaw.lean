@@ -792,6 +792,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicDevelopment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
+import CnLaw.Semantics.Constitution.GeneralPrinciples.Education
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignInvestment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
