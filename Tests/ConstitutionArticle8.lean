@@ -122,3 +122,24 @@ private def rule := boundedRuralRights.model.expected.rule
     [(Sum.inl protectAndSupport.state, Sum.inr protectAndSupport.development, protectAndSupport.encourage),
      (Sum.inl protectAndSupport.state, Sum.inr protectAndSupport.development, protectAndSupport.guide),
      (Sum.inl protectAndSupport.state, Sum.inr protectAndSupport.development, protectAndSupport.assist)]
+
+#guard ruralOperatingSystem.organizationCharacter.subject == ruralOperatingSystem.actor
+#guard ruralOperatingSystem.householdContractParts.subject == ruralOperatingSystem.householdOperation
+#guard ruralOperatingSystem.operationTiers.subject == ruralOperatingSystem.system
+#guard ruralOperatingSystem.operationTiers.property.2.1 == 2
+#guard ruralOperatingSystem.operationTiers.property.2.2 ==
+  [ruralOperatingSystem.unifiedOperation, ruralOperatingSystem.separateOperation]
+#guard ruralOperatingSystem.unifiedOperation != ruralOperatingSystem.separateOperation
+
+#guard boundedRuralRights.participantOrganizationCharacter.property ==
+  ruralOperatingSystem.organizationCharacter.property
+#guard boundedRuralRights.scopeBasis.subject == boundedRuralRights.statutoryScope
+#guard boundedRuralRights.sidelineCharacter.subject == boundedRuralRights.sideline
+#guard boundedRuralRights.rightForScopeSource .established (fun _ _ _ => .established)
+  (fun _ _ => .undetermined) (fun _ _ _ => .established)
+  boundedRuralRights.operate boundedRuralRights.sideline == .undetermined
+#guard boundedRuralRights.rightForScopeSource .established (fun _ _ _ => .established)
+  (fun statute provision =>
+    if statute == boundedRuralRights.scopeLaw && provision == boundedRuralRights.scopePrescription
+    then .established else .negated)
+  (fun _ _ _ => .established) boundedRuralRights.raise boundedRuralRights.livestock == .established
