@@ -10,7 +10,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicDevelopment
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEnterprise
