@@ -1,0 +1,33 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_term_import_cycles import PreviewBuffer
+from lean_term_preview_protocol import CheckedVersion, apply_editor_changes, offset_at_utf16
+
+
+def span(line):
+    return {key: {"line": line, "character": 0} for key in ("start", "end")}
+
+
+class PreviewProtocolTests(unittest.TestCase):
+    def test_incremental_edits_use_utf16(self):
+        original = "甲𠀀乙\r\n第二行"
+        change = {"range": {"start": {"line": 0, "character": 1},
+                            "end": {"line": 0, "character": 3}}, "text": "中"}
+        self.assertEqual(apply_editor_changes(original, [change]), "甲中乙\r\n第二行")
+        with self.assertRaisesRegex(ValueError, "surrogate"):
+            offset_at_utf16(original, 0, 2)
+
+    def test_stale_or_generated_diagnostics_do_not_replace_source_errors(self):
+        checked = CheckedVersion(3, 8, PreviewBuffer("-- comment\nimport A\nbody", 1, 1))
+        self.assertIsNone(checked.remap_diagnostics({"version": 7, "diagnostics": []}))
+        result = checked.remap_diagnostics({"version": 8, "diagnostics": [
+            {"range": span(2), "message": "real error"},
+            {"range": span(1), "message": "module cannot be loaded"},
+        ]})
+        self.assertEqual(result["version"], 3)
+        self.assertEqual(result["diagnostics"][0]["range"], span(1))
+        self.assertEqual(result["diagnostics"][1]["message"], "[术语导入] module cannot be loaded")
+        self.assertEqual(checked.lean_position({"line": 1, "character": 4}), {"line": 2, "character": 4})
