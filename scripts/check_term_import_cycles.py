@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+import tempfile
 
 from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
 from semantic_mutation_check import mask_lean_source
@@ -114,19 +115,67 @@ def check_worktree(root: Path, files: set[str], index_path: Path, revision: str)
         if previous.returncode or previous.stdout.replace(b"\r\n", b"\n") != (
                 root / rel).read_bytes().replace(b"\r\n", b"\n"):
             raise ValueError(f"Indexed term source changed: {rel}; refresh the locked index")
-    # Use Lean's header parser, not an approximation of its import grammar.
-    result = json.loads(subprocess.check_output(
+    deps = header_imports(root, paths)
+    graph = {mods[p]: imports for p, imports in zip(paths, deps, strict=True)}
+    return check_edges(graph, proposed)
+
+
+def header_imports(root: Path, paths: list[str]) -> list[set[str]]:
+    """Read real Lean module headers without compiling a module."""
+    data = json.loads(subprocess.check_output(
         ["lake", "env", "lean", "--deps-json", "--stdin"], cwd=root,
         input="\n".join(paths) + "\n", text=True, encoding="utf-8",
     ))["imports"]
-    if len(paths) != len(result):
+    if len(paths) != len(data):
         raise ValueError("Incomplete Lean dependency scan")
-    graph = {}
-    for p, entry in zip(paths, result, strict=True):
+    out = []
+    for path, entry in zip(paths, data, strict=True):
         if entry["errors"]:
-            raise ValueError(f"Cannot parse imports in {p}: {entry['errors']}")
-        graph[mods[p]] = {item["module"] for item in entry["result"]["imports"]}
-    return check_edges(graph, proposed)
+            raise ValueError(f"Cannot parse imports in {path}: {entry['errors']}")
+        out.append({item["module"] for item in entry["result"]["imports"]})
+    return out
+
+
+def insert_imports(source: str, modules: list[str]) -> str:
+    """Preserve the existing header; refuse unfamiliar/no-import cases."""
+    if not modules:
+        return source
+    if not all(valid_module_name(module) for module in modules):
+        raise ValueError("Invalid generated module name")
+    masked = mask_lean_source(source)
+    first = re.search(r"(?m)^[ \t]*(?:(?:public|private|meta)[ \t]+)*import[ \t]+", masked)
+    if first is None:
+        raise ValueError("Cannot safely insert into a file without an existing Lean import")
+    newline = "\r\n" if "\r\n" in source else "\n"
+    imports = "".join(f"import {module}{newline}" for module in sorted(set(modules)))
+    return source[:first.start()] + imports + source[first.start():]
+
+
+def apply_term_imports(root: Path, missing: dict[str, list[str]]) -> None:
+    """Validate every proposed header before touching any original file."""
+    if not missing:
+        return
+    rows: list[tuple[Path, bytes, bytes, set[str]]] = []
+    for module, owners in sorted(missing.items()):
+        path = root / source_path_for_module(module)
+        old = path.read_bytes()
+        updated = insert_imports(old.decode("utf-8"), owners).encode("utf-8")
+        rows.append((path, old, updated, set(owners)))
+    with tempfile.TemporaryDirectory(prefix="cnlaw-term-headers-") as temp:
+        paths = [str(path) for path, _, _, _ in rows]
+        candidates = []
+        for i, (_, _, updated, _) in enumerate(rows):
+            candidate = Path(temp) / f"Module{i}.lean"
+            candidate.write_bytes(updated)
+            candidates.append(str(candidate))
+        before = header_imports(root, paths)
+        after = header_imports(root, candidates)
+        for (path, old, _, additions), previous, revised in zip(rows, before, after, strict=True):
+            if revised != previous | additions or path.read_bytes() != old:
+                raise ValueError(f"Header validation failed; no term imports were written: {path}")
+    for path, _, updated, _ in rows:
+        path.write_bytes(updated)
+
 
 
 def main(argv: list[str] | None = None) -> int:

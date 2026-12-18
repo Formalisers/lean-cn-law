@@ -96,9 +96,10 @@ def terminology(base: str, artifact: Path | None) -> None:
             "--expected-base", base, "--check-new-against", str(artifact))
 
 
-def check_term_dependencies(paths: set[str], index: Path | None, revision: str | None) -> None:
+def check_term_dependencies(paths: set[str], index: Path | None, revision: str | None,
+                            *, fix: bool = False) -> None:
     """The author preflight must not skip references for lack of an index."""
-    from check_term_import_cycles import check_worktree, term_references
+    from check_term_import_cycles import apply_term_imports, check_worktree, term_references
 
     if bool(index) != bool(revision):
         raise ValueError("Supply both the full terminology index and its exact commit.")
@@ -115,8 +116,11 @@ def check_term_dependencies(paths: set[str], index: Path | None, revision: str |
     for module, owners in proposed.items():
         for owner in owners:
             print(f"{module} needs: import {owner}", flush=True)
+    if proposed and not fix:
+        raise ValueError("Missing term imports; no source files were changed. Add --fix-term-imports to apply.")
     if proposed:
-        raise ValueError("Missing term imports; no source files were changed.")
+        apply_term_imports(ROOT, proposed)
+        print("Added only missing term imports; review the file headers with git diff.", flush=True)
     print("Term references and import dependencies passed.", flush=True)
 
 
@@ -127,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-index", type=Path, help="downloaded terminology-index JSON for the exact target commit")
     parser.add_argument("--term-import-index", type=Path, help="check proposed term imports against a pinned full index")
     parser.add_argument("--term-index-commit", help="40-character commit that produced --term-import-index")
+    parser.add_argument("--fix-term-imports", action="store_true", help="write validated missing Lean imports before building")
     parser.add_argument("--full", action="store_true", help="also run the repository's full local PR suite")
     parser.add_argument("paths", nargs="*", help="optionally check only these repository-relative Lean paths")
     args = parser.parse_args(argv)
@@ -149,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             paths,
             args.term_import_index or args.base_index,
             args.term_index_commit or (base if args.base_index else None),
+            fix=args.fix_term_imports,
         )
         for command in quick_commands(modules, tests):
             run(*command)

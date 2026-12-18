@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import author_preflight
-from check_term_import_cycles import check_edges, pinned_owners, proposed_imports
+from check_term_import_cycles import check_edges, insert_imports, pinned_owners, proposed_imports
 
 
 class TermImportCycleTests(unittest.TestCase):
@@ -34,6 +34,13 @@ class TermImportCycleTests(unittest.TestCase):
                 file.write_text('use_term Source.term => node\n', encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Term references require"):
                     author_preflight.check_term_dependencies({path}, None, None)
+
+    def test_insertion_preserves_comments_and_crlf(self):
+        old = "/- Fake line\r\nimport Nope\r\n-/\r\nimport Init\r\ndef n := 1\r\n"
+        expected = old.replace("import Init", "import CnLaw.«1-Chapter».«001-Source»\r\nimport Init")
+        self.assertEqual(insert_imports(old, ["CnLaw.«1-Chapter».«001-Source»"]), expected)
+        with self.assertRaisesRegex(ValueError, "existing Lean import"):
+            insert_imports("-- import Init\ndef n := 1\n", ["CnLaw.Dep"])
 
     def test_indirect_and_simultaneously_proposed_cycles(self):
         with self.assertRaisesRegex(ValueError, "A → B → C → A"):
