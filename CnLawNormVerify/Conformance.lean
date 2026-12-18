@@ -1138,7 +1138,13 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
             mapped := mapped.insert n
             roots := roots.push decl
             if selectedModules.contains m then
-              let values ← listConstructorValues constructorCache (← Meta.mkAppM ``LegalModel.expected #[mkConst n])
+              -- EnumerationMapping.complete proves that the mapped values
+              -- are a permutation of model.expected. Inspect the same values
+              -- via that checked table without re-reducing a composed model.
+              let rows ← enumerationEntries (← Meta.mkAppM ``LegalModel.EnumerationMapping.entries #[mkConst decl])
+              let mut values := []
+              for (_, row) in rows do
+                values := values ++ (← listConstructorValues constructorCache row)
               for (c, value) in values do
                 mappedConstructors := mappedConstructors.insert c
                 let ctor ← getConstInfoCtor c
