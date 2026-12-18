@@ -111,8 +111,8 @@ theorem art1_purpose_iff (a b c d e : FactStatus) :
     ] }
 
 /-- 第 2 条第 1–4 款：完整监管管辖范围（境内银行业金融机构、境内准用机构、经批准境外设立机构、及前两类机构的境外业务活动）。
-输入：`domesticEstablished`、`approvedByRegulator`（用于第 3 款兜底机构或第 4 款境外设立机构）、
-`isOverseasEntity`（是否系经批准在境外设立的金融机构）、`isOverseasBusinessOfDomestic`（是否系第 2/3 款境内机构的境外业务活动）、
+输入：`domestic`、`approved`（用于第 3 款兜底机构或第 4 款境外设立机构）、
+`isOverseasEntity`（是否系经批准在境外设立的金融机构）、`isOverseasBusiness`（是否系第 2/3 款境内机构的境外业务活动）、
 `kind`（若属第 2/3 款机构或其境外业务则标明类别）。 -/
 @[legal_model] def supervisoryJurisdiction :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus →

@@ -74,7 +74,7 @@ open CnLaw.Semantics.Economic.CentralBankAndBankingSupervision.BankingSupervisio
     ] }
 
 /-- 第 43 条第 1 款与第 2 款：监管人员违法追责模型。
-参数 `isPara2CorruptionOrLeak` 为 `false` 评估第 1 款七类行为，为 `true` 评估第 2 款贪污受贿或泄露国家秘密、商业秘密、个人隐私。
+参数 `isPara2` 为 `false` 评估第 1 款七类行为，为 `true` 评估第 2 款贪污受贿或泄露国家秘密、商业秘密、个人隐私。
 返回 `(是否给予行政处分, 是否追究刑事责任)`。 -/
 @[legal_model] def art43StaffLiability :
     LegalModel (FactStatus → Bool → FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -249,8 +249,8 @@ theorem art44_vs_art45_criminal_fine_text_asymmetry (v : Art45Violation) :
     LegalModel (Art46Violation → Bool → Bool → Bool → InstitutionalPenaltyOutcome) :=
   ⟨{ source := art46Violations.reading.source
      methods := [.literal]
-     conclusion := "一经查实即责令改正并处 20 万元至 50 万元（`20,000,000`–`50,000,000` 分）罚款；情节特别严重或逾期不改可停业整顿或吊销许可证。"
-     scopeNote := "第 46 条无没收违法所得分句，处罚主体为国务院银行业监督管理机构。" },
+     conclusion := "一经查实即责令改正并处 20 万元至 50 万元（`20,000,000`–`50,000,000` 分）罚款；情节特别严重或逾期不改可停业整顿或吊销许可证（可选项“可以”）；构成犯罪的依法追究刑事责任。"
+     scopeNote := "第 46 条正文自身未单列没收违法所得分句（`confiscateIllegalGain = false` 仅反映本条明文，不排除另依其他条款处理），情节特别严重或逾期不改时停业整顿或吊销经营许可证保留为裁量可选项（“可以”），处罚主体为国务院银行业监督管理机构。" },
    fun _ severelySerious overdueUncured constitutesCrime =>
      { orderRectification := true
        confiscateIllegalGain := false
@@ -258,11 +258,18 @@ theorem art44_vs_art45_criminal_fine_text_asymmetry (v : Art45Violation) :
        maySuspendOrRevokeLicense := severelySerious || overdueUncured
        criminalProsecution := constitutesCrime }⟩
 
+/-- 第 46 条全五分量全称定理：对任意六类违法类别（`v`）、是否情节特别严重（`s`）、是否逾期不改（`o`）与是否构成犯罪（`c`），
+分别锁定五个输出字段等式：`orderRectification = true`、`confiscateIllegalGain = false`（仅指本条自身明文未单列没收）、
+`fineRange = ⟨20000000, 50000000⟩`、`maySuspendOrRevokeLicense = (s || o)`（可选停业整顿或吊销许可证）与 `criminalProsecution = c`。 -/
 theorem art46_immediate_fine_and_escalation (v : Art46Violation) (s o c : Bool) :
+    (art46ModerateInstitutionalPenalty.expected v s o c).orderRectification = true ∧
+    (art46ModerateInstitutionalPenalty.expected v s o c).confiscateIllegalGain = false ∧
     (art46ModerateInstitutionalPenalty.expected v s o c).fineRange = ⟨20000000, 50000000⟩ ∧
+    (art46ModerateInstitutionalPenalty.expected v s o c).maySuspendOrRevokeLicense = (s || o) ∧
     ((art46ModerateInstitutionalPenalty.expected v s o c).maySuspendOrRevokeLicense = true ↔
-      s = true ∨ o = true) := by
-  refine ⟨rfl, ?_⟩
+      s = true ∨ o = true) ∧
+    (art46ModerateInstitutionalPenalty.expected v s o c).criminalProsecution = c := by
+  refine ⟨rfl, rfl, rfl, rfl, ?_, rfl⟩
   cases s <;> cases o <;> simp [art46ModerateInstitutionalPenalty]
 
 /-- 第 47 条：不按照规定提供报表、报告等文件、资料的两阶段宽限罚款规则。
@@ -280,13 +287,24 @@ theorem art46_immediate_fine_and_escalation (v : Art46Violation) (s o c : Bool) 
      else if overdueUncured then (true, some ⟨10000000, 30000000⟩)
      else (true, none)⟩
 
-/-- 第 46(1.3) 条与第 47 条报表违法分档边界对比：未按规定报送若按期改正可免于第 47 条罚款，
-而提供虚假或隐瞒重要事实的报表依第 46 条须立即处 20 万–50 万元罚款。 -/
+/-- 第 46(1.3) 条与第 47 条报表违法分档边界对比与全五分量复验：
+未按规定报送若按期改正可免于第 47 条罚款；提供虚假或隐瞒重要事实报表依第 46 条须立即责令改正并处 20 万–50 万元罚款（本条自身未单列没收）；
+同时复验“未达特别严重、未逾期、不构罪”与“情节特别严重但不构罪（仅停吊可选开启、刑责仍为假）”两类完整五分量结果。 -/
 theorem art47_cure_safe_harbor_vs_art46_immediate_fine :
     art47ReportingFailurePenalty.expected true false = (true, none) ∧
     art47ReportingFailurePenalty.expected true true = (true, some ⟨10000000, 30000000⟩) ∧
-    (art46ModerateInstitutionalPenalty.expected .falseOrConcealedReports false false false).fineRange =
-      ⟨20000000, 50000000⟩ := by
+    art46ModerateInstitutionalPenalty.expected .falseOrConcealedReports false false false =
+      { orderRectification := true
+        confiscateIllegalGain := false
+        fineRange := ⟨20000000, 50000000⟩
+        maySuspendOrRevokeLicense := false
+        criminalProsecution := false } ∧
+    art46ModerateInstitutionalPenalty.expected .falseOrConcealedReports true false false =
+      { orderRectification := true
+        confiscateIllegalGain := false
+        fineRange := ⟨20000000, 50000000⟩
+        maySuspendOrRevokeLicense := true
+        criminalProsecution := false } := by
   decide
 
 /-- 第 48 条明列的针对直接责任人员的三项并行追责措施类别。 -/

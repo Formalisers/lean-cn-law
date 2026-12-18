@@ -35,7 +35,7 @@ open CnLaw.Semantics.Economic.CentralBankAndBankingSupervision.PBOCGovernance
 /-! ## 第三章 人民币（第 16、17、19、21、22 条） -/
 
 /-- 第 16 条：人民币法定货币地位与境内公共/私人债务不得拒收规则。
-`inPrcTerritory` 为境内支付事实，`isPublicOrPrivateDebt` 为公共或私人债务事实，`paidInRmb` 为以人民币支付。
+`inPrcTerritory` 为境内支付事实，`isDebt` 为公共或私人债务事实，`paidInRmb` 为以人民币支付，`refused` 为对方是否拒收。
 返回拒收是否违反第 16 条禁令。 -/
 @[legal_model] def legalTenderNonRefusal :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=

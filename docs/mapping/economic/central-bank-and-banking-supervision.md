@@ -62,7 +62,7 @@
 | --- | --- | --- |
 | 43 | 监管人员七类失职行为（第 1 款）与贪污泄密含个人隐私（第 2 款）在“构成犯罪”时行政处分适用条件的条内不对称。 | `art43_para1_vs_para2_criminal_gate_asymmetry` |
 | 44–45 | 无照设立/非法经营强制取缔与非犯罪 50 万元分界罚款；四类持牌机构重大违法 50 万元分界罚款与停业吊销加重条件；两处 50 万元分界处上限均跃升 +50 万元，且第 44 条与第 45 条在构成犯罪时行政罚款前置条件表述不对称。 | `art44_upper_bound_500k_cliff`, `art45_cliff_and_escalation`, `art44_vs_art45_criminal_fine_text_asymmetry` |
-| 46–49 | 第 46 条六类违法 20 万–50 万立即罚款与第 47 条未按规定报送报表“先责令改正、逾期才罚 10 万–30 万”对比；第 48 条第 2 项个人 5 万–50 万罚款受“机构行为尚不构成犯罪”阻断而第 1/3 项不受此限；第 49 条须以监管人员依法履职为前提。 | `art46_immediate_fine_and_escalation`, `art47_cure_safe_harbor_vs_art46_immediate_fine`, `art48_item2_barred_when_institution_crime`, `art49_unlawful_inspection_no_obstruction_liability` |
+| 46–49 | 第 46 条六类违法全五分量全称刻画（强制立即责令改正、本条自身明文未单列没收、20 万–50 万立即罚款、情节特别严重或逾期不改时可选停业整顿/吊销许可证、刑责严格绑定构罪要件；复验虚假报表一般情形与特别严重但不构罪情形）与第 47 条未按规定报送报表“先责令改正、逾期才罚 10 万–30 万”对比；第 48 条第 2 项个人 5 万–50 万罚款受“机构行为尚不构成犯罪”阻断而第 1/3 项不受此限；第 49 条须以监管人员依法履职为前提。 | `art46_immediate_fine_and_escalation`, `art47_cure_safe_harbor_vs_art46_immediate_fine`, `art48_item2_barred_when_institution_crime`, `art49_unlawful_inspection_no_obstruction_liability` |
 | 跨法对照 | 证明央行法第 46 条与银监法第 44、45 条 50 万元罚款断崖完全同构；两法信息共享机制对称；境外管辖边界差；兼职禁令中“基金会”列举差异。 | `cross_law_500k_penalty_cliff_uniformity`, `cross_law_info_sharing_symmetry`, `cross_law_overseas_jurisdiction_delta`, `cross_law_moonlighting_foundation_delta` |
 
 ### 待法学复核线索说明
