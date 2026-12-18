@@ -26,3 +26,11 @@ def module_name_for_path(path: PurePosixPath) -> str:
     if not parts:
         raise ValueError(f"Unsupported Lean module path: {path}")
     return ".".join(parts)
+
+
+def source_path_for_module(name: str) -> PurePosixPath:
+    """Invert the canonical module spelling; delimiters are not path characters."""
+    if not valid_module_name(name):
+        raise ValueError(f"Unsupported Lean module name: {name}")
+    parts = [part[1:-1] if part.startswith("«") else part for part in name.split(".")]
+    return PurePosixPath(*parts).with_suffix(".lean")

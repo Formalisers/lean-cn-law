@@ -24,6 +24,8 @@ ANTI_BYPASS_GUARDED_INFRA = (
 )
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
+
 
 def complete_source_articles(source: dict):
     """Read independently pinned source articles; no model quotation as authority."""
@@ -271,7 +273,7 @@ def changed_modules(base):
         ["git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base, "HEAD", "--", "CnLaw/Semantics"],
         cwd=ROOT,
     )
-    return sorted({p[:-5].replace("/", ".") for p in output.decode().split("\0") if p.endswith(".lean")})
+    return sorted({module_name_for_path(Path(p)) for p in output.decode().split("\0") if p.endswith(".lean")})
 
 
 def scripts_lean_violations(base, root=ROOT, head="HEAD"):
@@ -302,7 +304,7 @@ def edition_owner_candidates(root=ROOT) -> set[str]:
     family attribute in an ordinary single-file topic must also be visible even
     if a new duplicate owner deliberately does not import it.
     """
-    return {".".join(p.relative_to(root).with_suffix("").parts)
+    return {module_name_for_path(p.relative_to(root))
             for p in (root / "CnLaw/Semantics").rglob("*.lean")
             if p.name == "Editions.lean" or
             "legal_edition_family" in p.read_text(encoding="utf-8")}
@@ -313,7 +315,7 @@ def organization_owner_candidates(root=ROOT) -> set[str]:
 
     This does not search source for institution names or classify legal content.
     """
-    return {".".join(p.relative_to(root).with_suffix("").parts)
+    return {module_name_for_path(p.relative_to(root))
             for p in (root / "CnLaw/Semantics").rglob("*.lean")
             if "legal_organization" in p.read_text(encoding="utf-8")}
 
@@ -324,7 +326,7 @@ def changed_edition_candidates(changed: list[str], candidates: set[str],
     result = set(changed) & candidates
     if base is not None:
         for module in set(changed) - result:
-            path = module.replace(".", "/") + ".lean"
+            path = source_path_for_module(module).as_posix()
             previous = subprocess.run(["git", "show", f"{base}:{path}"], cwd=root,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                       check=False)
@@ -350,14 +352,14 @@ def edition_reverse_dependents(changed_owners: set[str], root=ROOT) -> set[str]:
         relative = path.relative_to(root)
         if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
             continue
-        module = ".".join(relative.with_suffix("").parts)
+        module = module_name_for_path(relative)
         for dependency in direct_imports(path.read_text(encoding="utf-8")):
             importers.setdefault(dependency, set()).add(module)
     seen = set()
     queue = list(changed_owners)
-    same_topics = {".".join(p.relative_to(root).with_suffix("").parts)
+    same_topics = {module_name_for_path(p.relative_to(root))
                    for owner in changed_owners if owner.endswith(".Editions")
-                   for p in (root / owner.replace(".", "/")).parent.rglob("*.lean")}
+                   for p in (root / source_path_for_module(owner)).parent.rglob("*.lean")}
     while queue:
         module = queue.pop()
         if module not in seen:
@@ -444,7 +446,7 @@ def main(argv: list[str] | None = None):
     expires_on = None
     pr_number = None
     if args.inventory:
-        modules = sorted(".".join(p.relative_to(ROOT).with_suffix("").parts)
+        modules = sorted(module_name_for_path(p.relative_to(ROOT))
                          for p in (ROOT / "CnLaw/Semantics").rglob("*.lean"))
     else:
         violations = scripts_lean_violations(args.base)
@@ -469,7 +471,7 @@ def main(argv: list[str] | None = None):
     if not modules:
         print("No added or modified Semantics modules.")
         return 0
-    if any(not all(part.isidentifier() for part in m.split(".")) for m in modules):
+    if any(not valid_module_name(m) for m in modules):
         raise ValueError("Unsupported module name in Semantics change")
     # Central owners must be visible even if a parallel definition does not
     # import the pre-existing owner. The checked set remains the diff only.

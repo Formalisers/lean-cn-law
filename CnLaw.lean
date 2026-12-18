@@ -868,6 +868,9 @@ import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalW
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization
 import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions
 import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionJudiciaryOrganization
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits
@@ -1734,6 +1737,7 @@ import CnLaw.Syntax.Article
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.EditionRegistry
 import CnLaw.Syntax.Projection
+import CnLaw.Syntax.RuleConditions
 import CnLaw.Syntax.Sentence
 import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Syntax.Temporal

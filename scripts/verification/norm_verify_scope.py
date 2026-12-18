@@ -16,8 +16,12 @@ import dataclasses
 import pathlib
 import re
 import subprocess
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from lean_module_path import module_name_for_path
 
 ADVISORY_MARKER = "-- @norm-verify-advisory"
 AUDIT_FILE_NAME = "AxiomAudit.lean"
@@ -35,7 +39,6 @@ ADVISORY_PROGRAMS = {
     "tools/norm-relation-advisory/Article74.lean",
 }
 
-_MODULE_PART = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -199,10 +202,10 @@ class LeanObject:
 
     @property
     def module(self) -> str:
-        parts = pathlib.PurePosixPath(self.rel).with_suffix("").parts
-        if any(not _MODULE_PART.fullmatch(part) for part in parts):
-            raise RuntimeError(f"Unsupported Lean module path: {self.rel}")
-        return ".".join(parts)
+        try:
+            return module_name_for_path(pathlib.PurePosixPath(self.rel))
+        except ValueError as error:
+            raise RuntimeError(str(error)) from error
 
 
 @dataclasses.dataclass(frozen=True)
