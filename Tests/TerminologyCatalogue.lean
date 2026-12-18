@@ -378,6 +378,20 @@ example : inheritedMarkerAgrees .amended2018 `coordination "、" orderedCoordina
       | VERB .conj (last := ())
         | VERB "支持")
 
+private def syntaxReferenceFixture (targets : List Lean.Name) : ClauseTree ReviewTypeBinding :=
+  PhraseStructure.Tree.node {
+    note := some {
+      description := "测试"
+      syntaxCandidates := [{ target := `destination, reason := "仅用于测试引用。" }] } }
+    (targets.map fun key =>
+      ClauseTree.terminology (ClauseTree.writtenToken .NOUN "目标") ⟨key⟩ true [])
+
+#guard (syntaxReferenceFixture [`destination]).syntaxReferenceProblems.isEmpty
+#guard (syntaxReferenceFixture [`elsewhere]).syntaxReferenceProblems ==
+  ["missing syntax candidate reference `destination`"]
+#guard (syntaxReferenceFixture [`alpha.destination, `beta.destination]).syntaxReferenceProblems ==
+  ["ambiguous syntax candidate reference `destination` (2 matching nodes)"]
+
 example : firstClauseValueType `leadership = some
     (TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId) := rfl
 

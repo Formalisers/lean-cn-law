@@ -854,17 +854,39 @@ def ClauseTree.reviewPhraseKind
           | _ => none
     | _ => none
 
+/-- AI: An endpoint is local to this sentence. Count matching nodes rather
+than spellings or aliases, so two labels on one node do not create ambiguity. -/
+private def ClauseTree.syntaxReferenceMatches (node : ClauseTree Component) (name : Lean.Name) :
+    List (ClauseTree Component) :=
+  node.subtrees.filter fun part =>
+    let c := part.value.cat
+    (c.note.any fun note => note.syntaxRef == some name) ||
+    (c.terms.any fun entry =>
+      match entry.1.declaration with | .str _ suffix => Lean.Name.mkSimple suffix == name | _ => false) ||
+    (match c.tokenLayout with | .projected p => p.anchor.slot == name | _ => false)
+
+/-- AI: Report whether a candidate's endpoint is missing or ambiguous before
+the review layout is rendered. Unused aliases do not affect candidates. -/
+def ClauseTree.syntaxReferenceProblems (node : ClauseTree Component) : List String :=
+  let refs := (node.subtrees.flatMap fun part =>
+    part.value.cat.note.toList.flatMap fun note =>
+      note.syntaxCandidates.flatMap fun candidate =>
+        candidate.modifiers.flatten ++ [candidate.target] ++ candidate.separator.toList).eraseDups
+  refs.filterMap fun name => match (node.syntaxReferenceMatches name).length with
+    | 0 => some s!"missing syntax candidate reference `{name}`"
+    | 1 => none
+    | n => some s!"ambiguous syntax candidate reference `{name}` ({n} matching nodes)"
+
+private def validateSyntaxReferences (key : Lean.Name) (tree : ClauseTree ReviewTypeBinding) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let problems := tree.syntaxReferenceProblems
+  unless problems.isEmpty do
+    throwError "{key}: {String.intercalate "; " problems}"
+
 def ClauseTree.layout (node : ClauseTree Component) : Layout :=
-  let quote := fun (part : ClauseTree Component) =>
-    String.join (PhraseStructure.Tree.yield part |>.map SourceComponent.text)
   let resolve := fun (name : Lean.Name) =>
-    match node.subtrees.filter (fun part =>
-      let c := part.value.cat
-      (c.note.any fun note => note.syntaxRef == some name) ||
-      (c.terms.any fun entry =>
-        match entry.1.declaration with | .str _ suffix => Lean.Name.mkSimple suffix == name | _ => false) ||
-      (match c.tokenLayout with | .projected p => p.anchor.slot == name | _ => false)) with
-    | [part] => some (quote part)
+    match node.syntaxReferenceMatches name with
+    | [part] => some (String.join (PhraseStructure.Tree.yield part |>.map SourceComponent.text))
     | _ => none
   (node.fold fun (label : PhraseStructure.Tree.Label (ClauseCategory Component) (SourceComponent Component))
       (children : List (Layout × Bool × List (SourceComponent Component))) =>
@@ -2687,6 +2709,9 @@ macro_rules
       let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
       clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
         def $authored : ClauseTree $component := $authoredTree))
+      if mentionsBinding `syntaxCandidates authoredTree.raw then
+        let key := quote mapping.getId
+        clauseCommands := clauseCommands.push (← `(run_cmd validateSyntaxReferences $key $authored))
       if !words.isEmpty || !termCommands.isEmpty || registersTermModels authoredTree.raw then
         let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
         let evidence ← match windows with | some known => pure known | none => `([])
