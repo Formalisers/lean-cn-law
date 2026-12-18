@@ -37,10 +37,24 @@ formalized_article article4
               { explanation := "以民族为平等关系的对象，不在本句定义民族身份、成员或识别规则。", value := .term community }
     -- AI 层级原文：形容词短语｜一律平等
     | ADJ
-      | ADV "一律"
+      | ADV "一律" =>
+          model_word uniformScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+            { explanation := "各民族适用同一平等判断，不因具体民族不同而变更。"
+              value := .term uniformScope }
       | ADJ "平等" =>
           model_word root_field relation : ObjectId := ⟨"cn.constitution.art4.equalStanding"⟩ =>
             { explanation := "确立不区分民族的平等原则，不据此列举所有具体权利或认定某个人的民族归属。", value := .term relation }
+      , { description := "只表达各民族普遍适用同一平等关系；不推断具体民族身份。"
+          formalization := fun node =>
+            model_phrase equalStandingFor :
+              ((ObjectId → ObjectId → FactStatus) → ObjectId →
+                Option (PropertyAttribution ObjectId ObjectId)) :=
+              (fun membership group =>
+                if ethnicEquality.quantifier == .universal &&
+                   ethnicEquality.uniformScope == .universal &&
+                   membership group ethnicEquality.community == .established then
+                  some ⟨group, ethnicEquality.relation⟩
+                else none) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等、团结、互助关系。
@@ -182,20 +196,24 @@ formalized_article article4
           | ADP "对"
           -- AI 层级原文：名词短语｜任何民族
           | NOUN
-            | DET "任何"
-            | NOUN "民族" =>
-                model_word root_field protectedCommunity : ObjectId := ethnicEquality.community =>
-                  { explanation := "适用对象不因少数民族身份而限缩；具体受对象是否落入范围仍须查证。",
-                    value := .term protectedCommunity }
+            | DET "任何" =>
+                model_word root_field targetScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+                  { explanation := "不预先排除任何民族；具体个案受对象仍须查证。"
+                    value := .term targetScope }
+            | NOUN "民族" condition_input protectedCommunity =>
+                use_term ethnicEquality.communityTerm =>
+                  model_word root_field protectedCommunity : ObjectId := ethnicEquality.community =>
+                    { explanation := "适用对象不因少数民族身份而限缩；具体受对象是否落入范围仍须查证。"
+                      value := .term protectedCommunity }
           | PART "的" []
         -- AI 层级原文：名词短语｜歧视和压迫
         | NOUN
-          | NOUN "歧视" =>
+          | NOUN "歧视" condition_input discrimination =>
               model_word root_field discrimination : ObjectId := ⟨"cn.constitution.art4.discrimination"⟩ =>
                 { explanation := "歧视是本句单列的一种行为，不用另一个行为的发生补证。",
                   value := .term discrimination }
-          | CCONJ "和"
-          | NOUN "压迫" .conj =>
+          | CCONJ "和" []
+          | NOUN "压迫" .conj condition_input oppression =>
               model_word root_field oppression : ObjectId := ⟨"cn.constitution.art4.oppression"⟩ =>
                 { explanation := "压迫与歧视并列；该词不自行认定具体事实构成压迫。",
                   value := .term oppression }
@@ -207,7 +225,15 @@ formalized_article article4
               { applies := fun (force, target, discriminates, oppresses) =>
                   force.and (target.and (discriminates.or oppresses))
                 blocked := fun _ => .negated
-                effect := .prohibition } => node }
+                effect := .prohibition } =>
+            model_phrase targetedStatus :
+              (FactStatus → (ObjectId → FactStatus) → FactStatus) :=
+              (fun force get =>
+                if ethnicConductBans.targetScope == .universal then
+                  targetedRule.activeStatus
+                    (force, get ethnicConductBans.protectedCommunity,
+                      get ethnicConductBans.discrimination, get ethnicConductBans.oppression)
+                else .undetermined) => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜禁止破坏民族团结和制造民族分裂的行为
     | VERB .conj
@@ -223,7 +249,7 @@ formalized_article article4
           | VERB
             -- AI 层级原文：动词短语｜破坏民族团结
             | VERB
-              | VERB "破坏" =>
+              | VERB "破坏" condition_input undermining =>
                   model_word root_field undermining : ObjectId := ⟨"cn.constitution.art4.undermineEthnicUnity"⟩ =>
                     { explanation := "破坏的宾语在此是民族团结，不因同字复用第一条的行为解释。",
                       value := .term undermining }
@@ -234,10 +260,11 @@ formalized_article article4
                     model_word root_field unityTarget : ObjectId := protectionAndRelations.unity =>
                       { explanation := "复用前一句的团结概念并把它放在行为的对象位置。",
                         value := .term unityTarget }
-            | CCONJ "和"
+                , { description := "这里是破坏的对象「民族团结」，不是泛指团结。" }
+            | CCONJ "和" []
             -- AI 层级原文：动词短语｜制造民族分裂
             | VERB .conj
-              | VERB "制造" =>
+              | VERB "制造" condition_input causing =>
                   model_word root_field causing : ObjectId := ⟨"cn.constitution.art4.causeEthnicDivision"⟩ =>
                     { explanation := "另一分支的动作，不要求先发生前一分支。",
                       value := .term causing }
@@ -248,6 +275,7 @@ formalized_article article4
                     model_word root_field divisionTarget : ObjectId := ⟨"cn.constitution.art4.ethnicDivision"⟩ =>
                       { explanation := "限定「制造」的对象；不从「团结未证实」推出分裂。",
                         value := .term divisionTarget }
+                , { description := "这里是制造的对象「民族分裂」，不是空间分割。" }
           | PART "的" []
         | NOUN "行为"
       , { description := "同一待核行为构成破坏民族团结或制造民族分裂即落入此项；不认定制裁。",
@@ -257,7 +285,11 @@ formalized_article article4
                 NKind FactStatus) :=
               { applies := fun (force, undermines, causes) => force.and (undermines.or causes)
                 blocked := fun _ => .negated
-                effect := .prohibition } => node }
+                effect := .prohibition } =>
+            model_phrase divisionStatus :
+              (FactStatus → (ObjectId → FactStatus) → FactStatus) :=
+              (fun force get => divisionRule.activeStatus
+                (force, get ethnicConductBans.undermining, get ethnicConductBans.causing)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。
@@ -463,14 +495,37 @@ formalized_article article4
                   value := .term state }
         -- AI 层级原文：形容词短语·修饰｜不可分离的
         | ADJ .adjunction
-          | ADV "不"
-          | AUX "可"
-          | VERB "分离"
+          -- AI 层级原文：形容词短语｜不可分离
+          | ADJ
+            | ADV "不" =>
+                model_word root_field negationOfSeparability : Bool := true =>
+                  { explanation := "否定「可分离」整个性质，不是否定「部分」。"
+                    value := .term negationOfSeparability }
+            -- AI 层级原文：动词短语｜可分离
+            | VERB
+              | AUX "可"
+                , { explanation := "限定分离的可能性；这里不是创设行为许可。"
+                    value := .fromSyntax }
+              | VERB "分离" =>
+                  model_word root_field separation : ObjectId := ⟨"cn.constitution.art4.territorialSeparation"⟩ =>
+                    { explanation := "涉及民族自治地方与国家整体分离，不涉及内部区划依法调整。"
+                      value := .term separation }
           | PART "的" []
         | NOUN "部分" =>
             model_word root_field relation : ObjectId := ⟨"cn.constitution.art4.inseparablePartOfState"⟩ =>
               { explanation := "限定民族自治地方与国家的整体部分关系，不抵消前句的法定自治。",
                 value := .term relation }
+      , { description := "把法定民族自治地方与国家整体相连，保留「不可」的否定，不自动生成处罚规范。"
+          formalization := fun node =>
+            model_phrase partOfState :
+              (Option (ObjectRelation Bool (List CnLaw.Semantics.Constitution.LocalOrgans.Unit ⊕ OrgId)
+                (ObjectId × ObjectId × Bool))) :=
+              (if autonomousAreasInState.quantifier == .universal then
+                some ⟨fun isPart => if isPart then .inl autonomousAreasInState.classifiedAreas
+                  else .inr autonomousAreasInState.state,
+                  (autonomousAreasInState.relation, autonomousAreasInState.separation,
+                    !autonomousAreasInState.negationOfSeparability)⟩
+               else none) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。

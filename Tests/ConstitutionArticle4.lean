@@ -79,9 +79,33 @@ private def rows := article4.reviewProjection.sentences
   actual.map (·.source.provision.paragraph) == ["1", "1", "1", "2", "3", "3", "4"] &&
   actual.all (fun row => String.join row.tree.tokens == row.source.quotation)
 
+private def childrenHave (row : SentenceProjection) (whole : String) (parts : List String) : Bool :=
+  row.tree.subtrees.any fun node => String.join ((PhraseStructure.Tree.terminals node).map (·.2)) == whole &&
+    parts.all (fun part => node.children.any fun child => String.join ((PhraseStructure.Tree.terminals child).map (·.2)) == part)
+
+#guard (rows.filter (fun row => row.source.provision.paragraph == "2")).all fun row =>
+  childrenHave row row.source.quotation ["根据各少数民族的特点和需要", "帮助各少数民族地区加速经济和文化的发展"] &&
+  childrenHave row "加速经济和文化的发展" ["加速", "经济和文化的发展"] &&
+  childrenHave row "经济和文化的发展" ["经济和文化的", "发展"]
+
+#guard (rows.filter (fun row => row.source.provision.paragraph == "4")).all fun row =>
+  childrenHave row "都有使用和发展自己的语言文字的自由" ["都", "有", "使用和发展自己的语言文字的自由"] &&
+  childrenHave row "都有保持或者改革自己的风俗习惯的自由" ["都", "有", "保持或者改革自己的风俗习惯的自由"] &&
+  childrenHave row "自己的语言文字" ["自己的", "语言文字"] &&
+  childrenHave row "自己的风俗习惯" ["自己的", "风俗习惯"]
+
 open CnLaw.Semantics.Constitution.LocalOrgans (Unit autonomousOrganRole)
 private def autonomy := regionalAutonomy.model.expected
 private def constituentState := autonomousAreasInState.model.expected
+#guard (ethnicEquality.equalStandingFor
+  (fun _ category => if category == ethnicEquality.community then .established else .undetermined)
+  ⟨"test.groupA"⟩).any (fun relation =>
+    relation.subject == ⟨"test.groupA"⟩ && relation.property == ethnicEquality.relation)
+#guard (ethnicEquality.equalStandingFor (fun _ _ => .undetermined) ⟨"test.groupA"⟩).isNone
+#guard (autonomousAreasInState.partOfState).any (fun relation =>
+  relation.participants true == .inl constituentState.classifiedAreas &&
+  relation.participants false == .inr constituentState.state &&
+  relation.property == (constituentState.relation, autonomousAreasInState.separation, false))
 #guard constituentState.state == ethnicEquality.state
 #guard constituentState.classifiedAreas ==
   [Unit.autonomousRegion, Unit.autonomousPrefecture, Unit.autonomousCounty]
@@ -107,6 +131,20 @@ private def constituentState := autonomousAreasInState.model.expected
    (.inl minorityDevelopment.beneficiaries, .inr minorityDevelopment.cultural,
     (minorityDevelopment.speedUp, minorityDevelopment.development))]
 
+
+#guard ethnicConductBans.targetedStatus .established (fun key =>
+  if key == ethnicConductBans.protectedCommunity || key == ethnicConductBans.discrimination
+  then .established else .negated) == .established
+#guard ethnicConductBans.targetedStatus .established (fun key =>
+  if key == ethnicConductBans.protectedCommunity then .established
+  else if key == ethnicConductBans.discrimination then .undetermined else .negated) == .undetermined
+#guard ethnicConductBans.targetedStatus .established (fun key =>
+  if key == ethnicConductBans.protectedCommunity || key == ethnicConductBans.causing
+  then .established else .negated) == .negated
+#guard ethnicConductBans.divisionStatus .established (fun key =>
+  if key == ethnicConductBans.causing then .established else .negated) == .established
+#guard ethnicConductBans.divisionStatus .established (fun key =>
+  if key == ethnicConductBans.discrimination then .established else .negated) == .negated
 
 private def freedoms := culturalFreedoms.model.expected
 #guard freedoms.languageOwner == freedoms.holders && freedoms.customsOwner == freedoms.holders
