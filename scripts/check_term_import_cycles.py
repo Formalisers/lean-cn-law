@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from collections import deque
+from contextlib import nullcontext
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -88,36 +90,49 @@ def check_edges(existing: dict[str, set[str]], proposed: dict[str, set[str]]) ->
     return added
 
 
-def check_worktree(root: Path, files: set[str], index_path: Path, revision: str) -> dict[str, list[str]]:
+def check_worktree(root: Path, files: set[str], index_path: Path, revision: str, *,
+                   buffers: dict[str, str] | None = None) -> dict[str, list[str]]:
     owners = pinned_owners(json.loads(index_path.read_text(encoding="utf-8")), revision)
+    buffers = buffers or {}
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean"],
         cwd=root, text=True, encoding="utf-8",
     )
     paths = sorted({p for p in tracked.split("\0") if p.endswith(".lean") and (root / p).is_file()})
     mods = {p: module_name_for_path(PurePosixPath(p)) for p in paths}
-    source_paths = [p for p in sorted(files) if p in mods]
-    proposed = {mods[p]: proposed_imports((root / p).read_text(encoding="utf-8"), owners)
-                for p in source_paths}
+    if buffers.keys() - mods.keys():
+        raise ValueError("Lean preview requires an existing source file inside this workspace")
+    def source(p: str) -> str:
+        return buffers[p] if p in buffers else (root / p).read_text(encoding="utf-8")
+    source_paths = [p for p in sorted(files | buffers.keys()) if p in mods]
+    proposed = {mods[p]: proposed_imports(source(p), owners) for p in source_paths}
     external = {owner for module, deps in proposed.items() for owner in deps if owner != module}
     if not external:
         return {}
-    # The base may predate edited consumers but it cannot certify a changed or
-    # moved owner. Refuse rather than importing something from a stale location.
-    present = set(mods.values())
-    for owner in sorted(external):
-        if owner not in present:
-            raise ValueError(f"Indexed module no longer exists in checkout: {owner}")
-        rel = source_path_for_module(owner).as_posix()
-        previous = subprocess.run(
-            ["git", "show", f"{revision}:{rel}"], cwd=root, capture_output=True,
-        )
-        if previous.returncode or previous.stdout.replace(b"\r\n", b"\n") != (
-                root / rel).read_bytes().replace(b"\r\n", b"\n"):
-            raise ValueError(f"Indexed term source changed: {rel}; refresh the locked index")
-    deps = header_imports(root, paths)
+
+    # Parse the authors' current headers, not merely their last saved files.
+    with tempfile.TemporaryDirectory(prefix="cnlaw-preview-headers-") if buffers else nullcontext() as temp:
+        headers = []
+        for i, path in enumerate(paths):
+            if path in buffers:
+                candidate = Path(temp) / f"Buffer{i}.lean"
+                candidate.write_bytes(buffers[path].encode("utf-8"))
+                headers.append(str(candidate))
+            else:
+                headers.append(path)
+        deps = header_imports(root, headers)
     graph = {mods[p]: imports for p, imports in zip(paths, deps, strict=True)}
-    return check_edges(graph, proposed)
+    result = check_edges(graph, proposed)
+
+    # The base cannot certify a changed or moved owner in the checkout or editor.
+    for owner in sorted(external):
+        rel = source_path_for_module(owner).as_posix()
+        previous = subprocess.run(["git", "show", f"{revision}:{rel}"], cwd=root, capture_output=True)
+        saved = (root / rel).read_bytes().replace(b"\r\n", b"\n")
+        edited = buffers[rel].encode("utf-8").replace(b"\r\n", b"\n") if rel in buffers else saved
+        if previous.returncode or previous.stdout.replace(b"\r\n", b"\n") != saved or edited != saved:
+            raise ValueError(f"Indexed term source changed: {rel}; refresh the locked index")
+    return result
 
 
 def header_imports(root: Path, paths: list[str]) -> list[set[str]]:
@@ -136,10 +151,10 @@ def header_imports(root: Path, paths: list[str]) -> list[set[str]]:
     return out
 
 
-def insert_imports(source: str, modules: list[str]) -> str:
+def import_insertion(source: str, modules: list[str]) -> tuple[int, str]:
     """Insert before imports or the first command after module/prelude."""
     if not modules:
-        return source
+        return 0, ""
     if not all(valid_module_name(module) for module in modules):
         raise ValueError("Invalid generated module name")
     masked = mask_lean_source(source)
@@ -158,7 +173,46 @@ def insert_imports(source: str, modules: list[str]) -> str:
                 break
         if at and source[at - 1] not in "\r\n":
             imports = newline + imports
-    return source[:at] + imports + source[at:]
+    return at, imports
+
+
+
+def insert_imports(source: str, modules: list[str]) -> str:
+    at, added = import_insertion(source, modules)
+    return source[:at] + added + source[at:]
+
+
+@dataclass(frozen=True)
+class PreviewBuffer:
+    text: str
+    insertion_line: int
+    inserted_lines: int
+
+    def source_line(self, lean_line: int) -> int | None:
+        """Translate a zero-based protocol line; generated imports have no source line."""
+        if lean_line < self.insertion_line:
+            return lean_line
+        if lean_line < self.insertion_line + self.inserted_lines:
+            return None
+        return lean_line - self.inserted_lines
+
+    def lean_line(self, line: int) -> int:
+        return line + (self.inserted_lines if line >= self.insertion_line else 0)
+
+
+def preview_buffers(root: Path, buffers: dict[str, str], index_path: Path,
+                    revision: str) -> dict[str, PreviewBuffer]:
+    """Prepare all editor buffers together without writing their source files."""
+    additions = check_worktree(root, set(buffers), index_path, revision, buffers=buffers)
+    output = {}
+    for relative, source in buffers.items():
+        imports = additions.get(module_name_for_path(PurePosixPath(relative)), [])
+        at, injected = import_insertion(source, imports)
+        if injected and at and source[at - 1] != "\n":
+            raise ValueError("Cannot map a generated import within a source line")
+        output[relative] = PreviewBuffer(source[:at] + injected + source[at:],
+                                         source[:at].count("\n"), injected.count("\n"))
+    return output
 
 
 def apply_term_imports(root: Path, missing: dict[str, list[str]]) -> None:

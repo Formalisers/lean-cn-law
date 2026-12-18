@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import author_preflight
-from check_term_import_cycles import check_edges, insert_imports, pinned_owners, proposed_imports
+from check_term_import_cycles import PreviewBuffer, check_edges, insert_imports, pinned_owners, proposed_imports
 
 
 class TermImportCycleTests(unittest.TestCase):
@@ -43,6 +43,11 @@ class TermImportCycleTests(unittest.TestCase):
                          "-- import Init\nimport CnLaw.Dep\ndef n := 1\n")
         self.assertEqual(insert_imports("module\nprelude\n\ndef n := 1\n", ["CnLaw.Dep"]),
                          "module\nprelude\n\nimport CnLaw.Dep\ndef n := 1\n")
+
+    def test_overlay_positions_do_not_hide_import_errors(self):
+        overlay = PreviewBuffer("-- comment\nimport A\nimport B\ndef value := 0\n", 1, 2)
+        self.assertEqual([overlay.source_line(i) for i in range(4)], [0, None, None, 1])
+        self.assertEqual([overlay.lean_line(i) for i in range(2)], [0, 3])
 
     def test_indirect_and_simultaneously_proposed_cycles(self):
         with self.assertRaisesRegex(ValueError, "A → B → C → A"):
