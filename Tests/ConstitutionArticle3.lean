@@ -252,4 +252,10 @@ private def declared (entries : List CnLaw.Syntax.Terminology.Entry) :=
 #guard (declared centralLocalDivision.termEntries).isEmpty
 #guard centralLocalDivision.localInitiative != centralLocalDivision.localEnthusiasm
 
+
+-- The two head leaves use Article 2's contextual meanings. The surrounding
+-- phrase must consume these typed leaves, not pass on a grammar-only label.
+#guard representativeOrigin.representativeLocalLevels == representativeOrigin.representativeLevelScope
+#guard representativeOrigin.model.expected.localCongress == representativeOrigin.representativeLocalCongress
+
 end CnLaw.ConstitutionArticle3Checks

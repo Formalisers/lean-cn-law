@@ -123,19 +123,23 @@ formalized_article article3
                   powerOrgans.levelQuantifier =>
                     { explanation := "复用第二条的逐级量化；不列举具体层级。"
                       value := .term representativeLevelQuantifier }
-            | NOUN "级"
-              , { explanation := "层级的范围由 002 的「地方各级」模型承载，不另设层级名单。"
-                  value := .fromSyntax }
+            | NOUN "级" =>
+                model_word representativeLevelScope :
+                  (ObjectId × CnLaw.LegalModel.ScopeQuantifier) := powerOrgans.localLevels =>
+                  { explanation := "「级」承接本短语的层级范围，不另设层级名单。"
+                    value := .term representativeLevelScope }
           , { description := "复用第二条的地方各级范围，不在本款枚举人大层级。"
               formalization := fun node => use_term powerOrgans.localLevelsTerm =>
                 model_phrase representativeLocalLevels :
-                  (ObjectId × CnLaw.LegalModel.ScopeQuantifier) := powerOrgans.localLevels => node }
-        | NOUN "人民代表大会"
-          , { explanation := "本节点是机关类别的中心词，实际所指由整段「地方各级人民代表大会」给出。"
-              value := .fromSyntax }
+                  (ObjectId × CnLaw.LegalModel.ScopeQuantifier) :=
+                  representativeOrigin.representativeLevelScope => node }
+        | NOUN "人民代表大会" =>
+            model_word representativeLocalCongress : OrgRef := powerOrgans.localCongress =>
+              { explanation := "中心词实指由本短语所限定的机关类别，不是任一具名机关。"
+                value := .term representativeLocalCongress }
         , { description := "复用第二条已限定的地方各级人民代表大会类别，不另枚举层级。"
             formalization := fun node => use_term powerOrgans.localCongressTerm =>
-              model_phrase root_field localCongress : OrgRef := powerOrgans.localCongress => node }
+              model_phrase root_field localCongress : OrgRef := representativeOrigin.representativeLocalCongress => node }
       , { description := "全国人民代表大会和地方各级人民代表大会共同作主语，后面的三项谓语均由二者承担。"
           formalization := fun node =>
             model_phrase representativeOrgans : (List OrgRef) :=
