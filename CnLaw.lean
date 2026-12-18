@@ -795,6 +795,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Education
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignInvestment
+import CnLaw.Semantics.Constitution.GeneralPrinciples.HealthAndSports
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NaturalResources
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
