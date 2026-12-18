@@ -506,23 +506,42 @@ private def enumerationConstructors (n : Name) : MetaM (List Name) := do
 /-- Follow the values inside constructor fields (including products), not
 type parameters or mere mentions in source. This preserves role/value pairing
 in a single legal mapping while exposing its nested enum constructors. -/
-private partial def valueConstructorNames (e : Expr) : MetaM (List (Name × Expr)) := do
-  if ← Meta.isProof e then return []
-  let e ← Meta.whnf e
-  let some name := e.getAppFn.constName? | return []
-  let some (.ctorInfo ctor) := (← getEnv).find? name | return []
-  let own := if modelTag.hasTag (← getEnv) ctor.induct &&
-      !(← enumerationConstructors ctor.induct).isEmpty then [(name,e)] else []
-  let fields := e.getAppArgs.extract ctor.numParams (ctor.numParams + ctor.numFields)
-  return own ++ (← fields.toList.mapM valueConstructorNames).flatten
+-- AI: Retained editions may project the same constructor values. Reuse the
+-- exact result of the same traversal within this audit, never by text or edition.
+private abbrev ConstructorCache := IO.Ref (Std.HashMap Expr (List (Name × Expr)))
+
+private partial def valueConstructorNames (cache : ConstructorCache) (input : Expr) :
+    MetaM (List (Name × Expr)) := do
+  let closed := !input.hasFVar && !input.hasMVar && !input.hasLooseBVars
+  if closed then
+    if let some result := (← cache.get).get? input then return result
+  let result ← visit
+  if closed then cache.modify (·.insert input result)
+  return result
+where
+  visit : MetaM (List (Name × Expr)) := do
+    if ← Meta.isProof input then return []
+    let e ← Meta.whnf input
+    let closed := !e.hasFVar && !e.hasMVar && !e.hasLooseBVars
+    if closed then
+      if let some result := (← cache.get).get? e then return result
+    let some name := e.getAppFn.constName? | return []
+    let some (.ctorInfo ctor) := (← getEnv).find? name | return []
+    let own := if modelTag.hasTag (← getEnv) ctor.induct &&
+        !(← enumerationConstructors ctor.induct).isEmpty then [(name,e)] else []
+    let fields := e.getAppArgs.extract ctor.numParams (ctor.numParams + ctor.numFields)
+    let result := own ++ (← fields.toList.mapM (valueConstructorNames cache)).flatten
+    if closed then cache.modify (·.insert e result)
+    return result
 
 /-- Reduce the actual modeled slice, not the string table or an all-constructors default. -/
-private partial def listConstructorValues (e : Expr) : MetaM (List (Name × Expr)) := do
+private partial def listConstructorValues (cache : ConstructorCache) (e : Expr) :
+    MetaM (List (Name × Expr)) := do
   let e ← Meta.whnf e
   if e.isAppOf ``List.nil then return []
   unless e.isAppOf ``List.cons do throwError "cannot reduce enumeration slice: {e}"
   let args := e.getAppArgs
-  return (← valueConstructorNames args[1]!) ++ (← listConstructorValues args[2]!)
+  return (← valueConstructorNames cache args[1]!) ++ (← listConstructorValues cache args[2]!)
 
 /-- Follow genuine typed identity projections to their raw canonical definition.
 Do not identify independent raw keys just because their evaluated strings agree. -/
@@ -1070,6 +1089,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   -- A proof-indexed mapping must name the exact list-valued LegalModel in the
   -- same topic module. Neither a second interpretation nor a nonempty table for
   -- some unrelated list can satisfy this requirement.
+  let constructorCache : ConstructorCache ← IO.mkRef {}
   let mut mapped : Std.HashSet Name := {}
   let mut mappedConstructors : Std.HashSet Name := {}
   for i in [:env.header.moduleNames.size] do
@@ -1089,11 +1109,18 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
             roots := roots.push decl
             if modules.contains m then
               let rows ← Meta.mkAppM ``LegalModel.OrderedSourceMapping.components #[mkConst decl]
-              for (ctor, _) in ← listConstructorValues rows do
+              for (ctor, _) in ← listConstructorValues constructorCache rows do
                 mappedConstructors := mappedConstructors.insert ctor
               for (row, ordinal) in (← listValues rows).zipIdx do
-                let category ← Meta.evalExpr String (mkConst ``String)
-                  (← Meta.mkAppM ``LegalModel.SourceComponent.category #[row])
+                -- AI: A concrete SourceComponent stores its category at field 1;
+                -- use the literal directly, with the existing evaluator as fallback.
+                let row ← Meta.whnf row
+                let categoryExpr ← if row.isAppOf ``SourceComponent.mk then
+                    pure row.getAppArgs[2]!
+                  else Meta.mkAppM ``SourceComponent.category #[row]
+                let category ← match categoryExpr with
+                  | .lit (.strVal category) => pure category
+                  | _ => Meta.evalExpr String (mkConst ``String) categoryExpr
                 unless category == "organization" do continue
                 let value ← Meta.whnf (← Meta.mkAppM ``LegalModel.SourceComponent.value #[row])
                 unless ← hasTemporalOrganizationValue value do
@@ -1111,7 +1138,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
             mapped := mapped.insert n
             roots := roots.push decl
             if selectedModules.contains m then
-              let values ← listConstructorValues (← Meta.mkAppM ``LegalModel.expected #[mkConst n])
+              let values ← listConstructorValues constructorCache (← Meta.mkAppM ``LegalModel.expected #[mkConst n])
               for (c, value) in values do
                 mappedConstructors := mappedConstructors.insert c
                 let ctor ← getConstInfoCtor c
