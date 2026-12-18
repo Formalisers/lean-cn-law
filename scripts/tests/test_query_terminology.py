@@ -236,3 +236,32 @@ class TerminologyLookup(unittest.TestCase):
         self.assertEqual(["unknown", "unknown"], [m["recordedSourceStatus"] for m in result["models"]])
         with self.assertRaises(ValueError):
             MODULE.date_key("2019-02-29")
+
+class ColdLookup(unittest.TestCase):
+    def test_source_search_is_literal_paginated_and_non_authoritative(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", directory], check=True)
+            path = root / "CnLaw/Semantics/Fixture.lean"
+            path.parent.mkdir(parents=True)
+            path.write_text("-- [民主] one\n-- 民主\n-- [民主] three\n", encoding="utf-8")
+            real_run = subprocess.run
+            with patch.object(MODULE.subprocess, "run", side_effect=lambda *args, **kw:
+                              real_run(*args, cwd=root, **kw)):
+                output = MODULE.source_search("[民主]", 2, 1)
+                absent = MODULE.source_search("没有", 1, 1)
+            self.assertFalse(output["authoritative"])
+            self.assertEqual(2, output["matchCount"])
+            self.assertEqual(3, output["matches"][0]["line"])
+            self.assertEqual(0, absent["matchCount"])
+            self.assertIn("does not establish uniqueness", absent["note"])
+
+    def test_trusted_artifact_must_match_exact_full_clean_scope_and_schema(self):
+        sha = "a" * 40
+        index = {"commit": sha, "dirty": False, "modules": ["CnLaw"], "entries": [],
+                 "lexicalDefinitions": [], "fieldReferences": [], "nodeCompetitionProofs": []}
+        MODULE.require_full_snapshot(index, sha)
+        for delta in ({"modules": ["CnLaw.Syntax.Article"]}, {"commit": "b" * 40},
+                      {"dirty": True}, {"entries": None}):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                MODULE.require_full_snapshot({**index, **delta}, sha)

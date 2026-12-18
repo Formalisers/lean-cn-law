@@ -351,9 +351,48 @@ def check_new_term_names(base: dict, proposed: dict, distinctions: list[dict]) -
     ]
 
 
+def source_search(term: str, page: int, page_size: int) -> dict:
+    """AI: Find literal source candidates without requiring an index or building Lean."""
+    if not term.strip() or any(char in term for char in ("\0", "\r", "\n")):
+        raise ValueError("provide a nonempty, single-line source search term")
+    result = subprocess.run(
+        ["git", "grep", "--no-color", "--untracked", "-F", "-I", "-n", "-z",
+         "-e", term, "--", ":(glob)CnLaw/Semantics/**/*.lean", ":(glob)CnLaw/Syntax/**/*.lean"],
+        capture_output=True, encoding="utf-8",
+    )
+    if result.returncode not in (0, 1):
+        raise ValueError(result.stderr.strip() or "git grep failed")
+    matches = []
+    for line in result.stdout.split("\n"):
+        if line:
+            path, number, source = line.split("\0", 2)
+            matches.append({"file": path, "line": int(number), "source": source})
+    start = (page - 1) * page_size
+    return {"kind": "literal-source-hints", "authoritative": False,
+            "scope": "Visible Lean source under CnLaw/Semantics and CnLaw/Syntax; not a compiled terminology index.",
+            "note": "No literal hits does not establish uniqueness or absence. "
+                    "Run the full compiled comparison for new exports, renames, or competing models.",
+            "term": term, "matchCount": len(matches), "page": page, "pageSize": page_size,
+            "matches": matches[start:start + page_size]}
+
+
+def require_full_snapshot(index: dict, expected_commit: str) -> None:
+    """AI: Validate a trusted artifact's scope, provenance metadata, and lookup schema."""
+    if (not isinstance(index, dict) or index.get("commit") != expected_commit
+            or index.get("dirty") is not False or index.get("modules") != ["CnLaw"]):
+        raise ValueError("expected a clean full terminology index for the exact requested commit")
+    for key in ("entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs"):
+        if not isinstance(index.get(key), list):
+            raise ValueError(f"invalid full terminology index: missing or invalid {key}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, default=Path(".lake/terminology.json"))
+    parser.add_argument("--require-full-at", metavar="SHA",
+                        help="require a trusted clean full lookup artifact at the exact Git commit")
+    parser.add_argument("--source-search", action="store_true",
+                        help="find literal source hints without building Lean (not a uniqueness check)")
     parser.add_argument("--refresh", action="store_true", help="rebuild and export an index")
     parser.add_argument("--module", action="append", help="limit the refresh to named modules")
     parser.add_argument("--from-compiled", action="store_true",
@@ -377,6 +416,18 @@ def main() -> None:
     args = parser.parse_args()
     if args.page < 1 or not 1 <= args.page_size <= 100:
         parser.error("page must be positive and page size must be between 1 and 100")
+    if args.source_search:
+        if args.term is None or any((
+                args.require_full_at, args.refresh, args.module, args.from_compiled, args.check_new_against,
+                args.name_distinctions, args.expected_base, args.at, args.country, args.department,
+                args.law, args.article, args.references_to_field, args.target_quotation)):
+            parser.error("--source-search requires a term and only supports pagination")
+        try:
+            print(json.dumps(source_search(args.term, args.page, args.page_size),
+                             ensure_ascii=False, indent=2))
+        except ValueError as error:
+            parser.error(str(error))
+        return
     if (args.at or args.country or args.department or args.law or args.article) and args.term is None:
         parser.error("date and scope filters require a term")
     if args.target_quotation is not None and not args.references_to_field:
@@ -387,6 +438,17 @@ def main() -> None:
         try:
             date_key(args.at)
         except ValueError as error:
+            parser.error(str(error))
+    snapshot = None
+    if args.require_full_at:
+        if (args.term is None and not args.references_to_field) or args.refresh:
+            parser.error("--require-full-at only validates an existing index for lookup")
+        if not re.fullmatch(r"[a-f0-9]{40}", args.require_full_at):
+            parser.error("--require-full-at requires a full 40-character Git commit")
+        try:
+            snapshot = json.loads(args.index.read_text(encoding="utf-8"))
+            require_full_snapshot(snapshot, args.require_full_at)
+        except (OSError, ValueError) as error:
             parser.error(str(error))
     if args.refresh:
         refresh(args.index, args.module or ["CnLaw"], from_compiled=args.from_compiled)
@@ -416,7 +478,7 @@ def main() -> None:
         if not args.index.is_file():
             parser.error("index not found; run once with --refresh")
         try:
-            result = lookup_references(json.loads(args.index.read_text(encoding="utf-8")),
+            result = lookup_references(snapshot or json.loads(args.index.read_text(encoding="utf-8")),
                                        *args.references_to_field, args.page, args.page_size, args.target_quotation)
         except ValueError as error:
             parser.error(str(error))
@@ -424,7 +486,7 @@ def main() -> None:
     elif args.term is not None:
         if not args.index.is_file():
             parser.error("index not found; run once with --refresh")
-        print(json.dumps(lookup(json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at,
+        print(json.dumps(lookup(snapshot or json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at,
                                 country=args.country, department=args.department, law=args.law,
                                 article=args.article, page=args.page, page_size=args.page_size),
                          ensure_ascii=False, indent=2))
