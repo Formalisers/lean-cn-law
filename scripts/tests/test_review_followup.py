@@ -119,7 +119,7 @@ class ReplayFixture(GitFixture):
             if name.startswith("scripts/"):
                 target = self.repo / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+                shutil.copyfile(SCRIPTS.parent / name, target)
         for name in ("lean-toolchain", "lakefile.toml", "lake-manifest.json",
                      "CnLawNormVerify/ReviewDeclarations.lean"):
             target = self.repo / name

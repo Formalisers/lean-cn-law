@@ -447,14 +447,14 @@ class ReviewTests(unittest.TestCase):
           URL.createObjectURL=x=>{blob=x;return "blob:test";};
           HTMLAnchorElement.prototype.click=()=>{};
           el("results").click();
-          if(blobURL)return;
+          if(blob)return;
           el("decision").querySelector("input[value=yes]").click();
           el("why").value="current";el("why").oninput();
           if(!el("finish").disabled)return;
           el("refs").value="public reference";el("refs").oninput();
           el("why").value="x".repeat(10000);el("why").oninput();
           el("finish").click();el("results").click();
-          if(blobURL || !el("message").textContent.includes(id))return;
+          if(blob || !el("message").textContent.includes(id))return;
           el("why").value="current";el("why").oninput();
           el("finish").click();el("results").click();
           // Chrome can dump the DOM before an asynchronous Blob read completes.
