@@ -792,6 +792,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NaturalResources
+import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOwnershipEconomy
