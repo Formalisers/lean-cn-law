@@ -1,0 +1,119 @@
+"""Optional real-article test: run through Lake's source and object paths."""
+
+import json
+import os
+from pathlib import Path
+import queue
+import subprocess
+import sys
+import threading
+import time
+import unittest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+ROOT = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+from lean_term_preview_server import read_message, write_message
+
+
+class LeanSession:
+    def __init__(self, command, uri, text):
+        self.count = 0
+        self.events = queue.Queue()
+        self.process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE)
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
+        self.uri = uri
+        self.request("initialize", {"rootUri": ROOT.as_uri(), "capabilities": {
+            "textDocument": {"definition": {"linkSupport": True}},
+        }})
+        self.send("initialized", {})
+        self.send("textDocument/didOpen", {"textDocument": {
+            "uri": uri, "languageId": "lean4", "version": 1, "text": text,
+        }})
+
+    def read(self):
+        try:
+            while (message := read_message(self.process.stdout)) is not None:
+                self.events.put(message)
+        finally:
+            self.events.put(None)
+
+    def send(self, method, params, id=None):
+        message = {"jsonrpc": "2.0", "method": method, "params": params}
+        if id is not None:
+            message["id"] = id
+        write_message(self.process.stdin, message)
+
+    def request(self, method, params):
+        self.count += 1
+        self.send(method, params, self.count)
+        deadline = time.monotonic() + 90
+        while (remaining := deadline - time.monotonic()) > 0:
+            message = self.events.get(timeout=remaining)
+            if message is None:
+                raise RuntimeError("Lean stopped unexpectedly")
+            if "method" in message and "id" in message:
+                write_message(self.process.stdin, {"jsonrpc": "2.0", "id": message["id"],
+                                                   "result": None})
+                continue
+            if message.get("id") == self.count:
+                if "error" in message:
+                    raise RuntimeError(f"{method}: {message['error']}")
+                return message["result"]
+        raise TimeoutError(f"No Lean response to {method}")
+
+    def close(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.process.terminate()
+            self.process.wait(timeout=3)
+        finally:
+            self.reader.join(timeout=1)
+            self.process.stdout.close()
+
+
+@unittest.skipUnless(os.environ.get("CNLAW_REAL_PREVIEW_INDEX")
+                     and os.environ.get("CNLAW_REAL_PREVIEW_REVISION"),
+                     "Requires a built checkout and a pinned terminology index")
+class RealArticlePreviewTest(unittest.TestCase):
+    def test_article2_macro_reference_jumps_to_numbered_article1_without_explicit_import(self):
+        chapter = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples"
+        file = chapter / "002-PopularSovereignty.lean"
+        provider = chapter / "001-StateNature.lean"
+        old = file.read_bytes()
+        self.addCleanup(lambda: self.assertEqual(file.read_bytes(), old))
+        explicit_import = "import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"
+        original = old.decode("utf-8")
+        authored = "".join(line for line in original.splitlines(keepends=True)
+                           if line.rstrip("\r\n") != explicit_import)
+        self.assertNotEqual(authored, original)
+        uri = file.resolve().as_uri()
+        server = LeanSession([sys.executable, str(SCRIPTS / "lean_term_preview_server.py"),
+            "--index", os.environ["CNLAW_REAL_PREVIEW_INDEX"],
+            "--revision", os.environ["CNLAW_REAL_PREVIEW_REVISION"], "--", "lean", "--server"],
+            uri, authored)
+        self.addCleanup(server.close)
+        server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": 1})
+        session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
+        for name in ("stateNature.prcTerm", "stateNature.subject"):
+            with self.subTest(name=name):
+                lines = authored.splitlines()
+                ix = next(i for i, text in enumerate(lines) if name in text)
+                point = {"textDocument": {"uri": uri}, "position": {
+                    "line": ix, "character": lines[ix].index(name) + len("stateNature."),
+                }}
+                links = server.request("textDocument/definition", point)
+                self.assertTrue(links, name)
+                self.assertEqual(links[0]["targetUri"], provider.resolve().as_uri())
+                self.assertEqual(links[0]["originSelectionRange"]["start"]["line"], ix)
+                target = links[0]["targetSelectionRange"]
+                self.assertTrue(target["start"]["character"] < target["end"]["character"])
+        diagnostics = server.request("$/lean/rpc/call", {
+            **point, "sessionId": session, "method": "Lean.Widget.getInteractiveDiagnostics",
+            "params": {},
+        })
+        self.assertEqual([d for d in diagnostics if d.get("severity") == 1], [])
