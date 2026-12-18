@@ -1,4 +1,6 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Syntax.SharedAdjunct
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 /-!
 # 宪法总纲：外国投资、经济合作与权益保护
@@ -8,8 +10,8 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 -/
 namespace CnLaw.Semantics.Constitution.ForeignInvestment
 
-open CnLaw CnLaw.Syntax CnLaw.Organization
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
 
 formalized_article article18
   retained_from .enacted1982
@@ -29,21 +31,31 @@ formalized_article article18
         | NOUN
           -- AI 层级原文：名词短语·修饰｜外国的
           | NOUN .adjunction
-            | NOUN "外国"
+            | NOUN "外国" =>
+                model_word foreignRelation : ObjectId := ⟨"cn.constitution.art18.foreignRelation"⟩ =>
+                  { explanation := "三类申请对象都须核对涉外身份。", value := .term foreignRelation }
             | PART "的"
           -- AI 层级原文：名词短语｜企业和其他经济组织或者个人
           | NOUN
             -- AI 层级原文：名词短语｜企业和其他经济组织
             | NOUN
-              | NOUN "企业"
+              | NOUN "企业" =>
+                  model_word investorEnterprise : ObjectId := ⟨"cn.constitution.art18.investorEnterprise"⟩ =>
+                    { explanation := "许可主体的企业类别；另核涉外身份。", value := .term investorEnterprise }
               | CCONJ "和"
               -- AI 层级原文：名词短语｜其他经济组织
               | NOUN .conj
                 | ADJ "其他"
                 | NOUN "经济"
-                | NOUN "组织"
+                | NOUN "组织" =>
+                    model_word investorOrganization : ObjectId := ⟨"cn.constitution.art18.investorOrganization"⟩ =>
+                      { explanation := "许可主体的其他经济组织类别。", value := .term investorOrganization }
             | CCONJ "或者"
-            | NOUN "个人" .conj
+            | NOUN "个人" .conj =>
+                use_term prohibitUndermine.personTerm =>
+                  model_word investorPerson : ObjectId := ⟨"cn.constitution.art18.investorPerson"⟩ =>
+                    { explanation := "首款许可主体之一；不因此成为第二款「它们」的指代对象。"
+                      value := .term investorPerson }
           , { description := "本款把外国限定共同用于企业、其他经济组织和个人；分类及其涉外联系须有证据。" }
         -- AI 层级原文：动词短语｜依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作
         | VERB
@@ -60,7 +72,11 @@ formalized_article article18
                       use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
                   | NOUN "法律"
                 | PART "的"
-              | NOUN "规定"
+              | NOUN "规定" =>
+                  model_word investmentLegalBasis : ObjectId := ⟨"cn.constitution.art18.investmentLegalBasis"⟩ =>
+                    { explanation := "投资和合作均须依照中国法律，依据按活动分别核对。", value := .term investmentLegalBasis }
+            , { description := "共同限定投资和合作，不必逐项重写。"
+                adjunctDistribution := .distributive }
           -- AI 层级原文：动词短语｜在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作
           | VERB
             -- AI 层级原文：动词短语｜在中国投资
@@ -68,8 +84,12 @@ formalized_article article18
               -- AI 层级原文：介词短语·修饰｜在中国
               | ADP .adjunction
                 | ADP "在"
-                | PROPN "中国"
-              | VERB "投资"
+                | PROPN "中国" =>
+                    model_word investmentLocation : ObjectId := ⟨"cn.constitution.art18.investmentLocation"⟩ =>
+                      { explanation := "在中国这一地点条件只作用于投资分支。", value := .term investmentLocation }
+              | VERB "投资" =>
+                  model_word investment : ObjectId := ⟨"cn.constitution.art18.investment"⟩ =>
+                    { explanation := "投资许可不等于已获个案准入批准。", value := .term investment }
             | PUNCT "，"
             -- AI 层级原文：动词短语｜同中国的企业或者其他经济组织进行各种形式的经济合作
             | VERB .conj
@@ -84,13 +104,17 @@ formalized_article article18
                     | PART "的"
                   -- AI 层级原文：名词短语｜企业或者其他经济组织
                   | NOUN
-                    | NOUN "企业"
+                    | NOUN "企业" =>
+                        model_word domesticEnterprise : ObjectId := ⟨"cn.constitution.art18.domesticEnterprise"⟩ =>
+                          { explanation := "经济合作的一类中国方面相对人。", value := .term domesticEnterprise }
                     | CCONJ "或者"
                     -- AI 层级原文：名词短语｜其他经济组织
                     | NOUN .conj
                       | ADJ "其他"
                       | NOUN "经济"
-                      | NOUN "组织"
+                      | NOUN "组织" =>
+                          model_word domesticOrganization : ObjectId := ⟨"cn.constitution.art18.domesticOrganization"⟩ =>
+                            { explanation := "经济合作的另一类中国方面相对人。", value := .term domesticOrganization }
               | VERB "进行"
               -- AI 层级原文：名词短语｜各种形式的经济合作
               | NOUN
@@ -100,9 +124,11 @@ formalized_article article18
                   | NOUN "形式"
                   | PART "的"
                 -- AI 层级原文：名词短语｜经济合作
-                | NOUN
+                | NOUN export_term economicCooperationTerm
                   | NOUN "经济"
-                  | NOUN "合作"
+                  | NOUN "合作" =>
+                      model_word cooperation : ObjectId := ⟨"cn.constitution.art18.cooperation"⟩ =>
+                        { explanation := "与中国企业或其他经济组织的经济合作；形式并不封闭。", value := .term cooperation }
           , { description := "依法的限定覆盖两个谓语；投资须核对在中国，合作须核对中国方面的企业或其他经济组织。",
               formalization := fun node =>
                 model_phrase root_field permit :
@@ -117,7 +143,28 @@ formalized_article article18
                         (cooperates.and (chineseEnterprise.or chineseEconomicOrg))
                       inScope.and ((investor.and legalBasis).and activity)
                     blocked := fun _ => .negated
-                    effect := .permission } => node }
+                    effect := .permission } =>
+                model_phrase root_field permissionFor :
+                  (FactStatus → (ObjectId → FactStatus) →
+                    (ObjectId → ObjectId → FactStatus) → (ObjectId → FactStatus) →
+                    (ObjectId → FactStatus) → List (NKind × ObjectId × FactStatus)) :=
+                  (fun scope classify legal conduct context =>
+                    let enterprise := classify permitInvestment.investorEnterprise
+                    let econOrg := classify permitInvestment.investorOrganization
+                    let person := classify permitInvestment.investorPerson
+                    let effective := permitInvestment.permit
+                    let foreign := classify permitInvestment.foreignRelation
+                    let investment := permitInvestment.investment
+                    let cooperation := permitInvestment.cooperation
+                    let basis := permitInvestment.investmentLegalBasis
+                    [(effective.effect, investment, effective.activeStatus
+                       (scope, foreign, enterprise, econOrg, person, legal investment basis,
+                        conduct investment, context permitInvestment.investmentLocation,
+                        .negated, .negated, .negated)),
+                     (effective.effect, cooperation, effective.activeStatus
+                       (scope, foreign, enterprise, econOrg, person, legal cooperation basis,
+                        .negated, .negated, conduct cooperation, context permitInvestment.domesticEnterprise,
+                        context permitInvestment.domesticOrganization))]) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。
@@ -130,21 +177,27 @@ formalized_article article18
         -- AI 层级原文：名词短语｜中国境内
         | NOUN
           | PROPN "中国"
-          | NOUN "境内"
+          | NOUN "境内" =>
+              model_word domesticPresence : ObjectId := ⟨"cn.constitution.art18.domesticPresence"⟩ =>
+                { explanation := "境内限定共用于三类组织。", value := .term domesticPresence }
         | PART "的"
       -- AI 层级原文：名词短语｜外国企业和其他外国经济组织以及中外合资经营的企业
       | NOUN
         -- AI 层级原文：名词短语｜外国企业
         | NOUN
           | ADJ "外国"
-          | NOUN "企业"
+          | NOUN "企业" =>
+              model_word foreignEnterprise : ObjectId := ⟨"cn.constitution.art18.foreignEnterprise"⟩ =>
+                { explanation := "属于境内适用时的第一类组织。", value := .term foreignEnterprise }
         | CCONJ "和"
         -- AI 层级原文：名词短语｜其他外国经济组织
         | NOUN .conj
           | ADJ "其他"
           | ADJ "外国"
           | NOUN "经济"
-          | NOUN "组织"
+          | NOUN "组织" =>
+              model_word otherForeignEconomicOrg : ObjectId := ⟨"cn.constitution.art18.otherForeignEconomicOrg"⟩ =>
+                { explanation := "其他外国经济组织是第二类。", value := .term otherForeignEconomicOrg }
         | CCONJ "以及"
         -- AI 层级原文：名词短语｜中外合资经营的企业
         | NOUN .conj
@@ -154,17 +207,27 @@ formalized_article article18
             | ADJ "合资"
             | VERB "经营"
             | PART "的"
-          | NOUN "企业"
+          | NOUN "企业" =>
+              model_word jointVenture : ObjectId := ⟨"cn.constitution.art18.jointVenture"⟩ =>
+                { explanation := "在中国境内的中外合资经营企业是第三类。", value := .term jointVenture }
       , { description := "境内限定覆盖三类组织，并列不要求兼具三种身份；这里不列个人。",
           formalization := fun node =>
             model_phrase root_field scope :
               (FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
               (fun (inChina, foreignEnterprise, otherForeignEconomicOrg, jointVenture) =>
-                inChina.and (foreignEnterprise.or (otherForeignEconomicOrg.or jointVenture))) => node }
+                inChina.and (foreignEnterprise.or (otherForeignEconomicOrg.or jointVenture))) =>
+            model_phrase root_field entityFacts :
+              ((ObjectId → FactStatus) → FactStatus × FactStatus × FactStatus × FactStatus) :=
+              (fun evidence =>
+                (evidence entitiesComply.domesticPresence, evidence entitiesComply.foreignEnterprise,
+                 evidence entitiesComply.otherForeignEconomicOrg, evidence entitiesComply.jointVenture)) => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜都必须遵守中华人民共和国的法律
     | VERB
-      | ADV "都"
+      | ADV "都" =>
+          model_word allEntities : ScopeQuantifier := .universal =>
+            { explanation := "三类境内组织中符合任一类别者均受该义务约束。"
+              value := .term allEntities }
       | AUX "必须"
       | VERB "遵守"
       -- AI 层级原文：名词短语｜中华人民共和国的法律
@@ -180,7 +243,14 @@ formalized_article article18
               (CnLaw.RulePair.Rule (FactStatus × FactStatus) NKind FactStatus) :=
               { applies := fun (inScope, listedEntity) => inScope.and listedEntity
                 blocked := fun _ => .negated
-                effect := .duty } => node }
+                effect := .duty } =>
+            model_phrase root_field complianceDuty :
+              (FactStatus → (ObjectId → FactStatus) → Option (NKind × FactStatus)) :=
+              (fun scope evidence => do
+                guard (entitiesComply.allEntities == .universal)
+                let rule := entitiesComply.rule
+                return (rule.effect, rule.activeStatus
+                  (scope, entitiesComply.scope (entitiesComply.entityFacts evidence)))) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜它们的合法的权利和利益受中华人民共和国法律的保护。
@@ -197,13 +267,19 @@ formalized_article article18
         | PART "的"
       -- AI 层级原文：形容词短语·修饰｜合法的
       | ADJ .adjunction
-        | ADJ "合法"
+        | ADJ "合法" =>
+            model_word lawfulness : ObjectId := ⟨"cn.constitution.art18.lawfulness"⟩ =>
+              { explanation := "合法性限定权利和利益，须分别核实。", value := .term lawfulness }
         | PART "的"
       -- AI 层级原文：名词短语｜权利和利益
       | NOUN
-        | NOUN "权利"
+        | NOUN "权利" =>
+            model_word lawfulRight : ObjectId := ⟨"cn.constitution.art18.lawfulRight"⟩ =>
+              { explanation := "受保护的一类客体。", value := .term lawfulRight }
         | CCONJ "和"
-        | NOUN "利益" .conj
+        | NOUN "利益" .conj =>
+            model_word lawfulInterest : ObjectId := ⟨"cn.constitution.art18.lawfulInterest"⟩ =>
+              { explanation := "与权利分开取合法性证据。", value := .term lawfulInterest }
     -- AI 层级原文：动词短语｜受中华人民共和国法律的保护
     | VERB
       | AUX "受"
@@ -226,7 +302,16 @@ formalized_article article18
               { applies := fun (inScope, target, lawfulInterest) =>
                   inScope.and ((entityScope target).and lawfulInterest)
                 blocked := fun _ => .negated
-                effect := .right } => node }
+                effect := .right } =>
+            model_phrase root_field protectionFor :
+              (FactStatus → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
+                List (NKind × ObjectId × FactStatus)) :=
+              (fun scope evidence lawful =>
+                let rule := protectEntities.protection
+                let entity := entitiesComply.entityFacts evidence
+                [protectEntities.lawfulRight, protectEntities.lawfulInterest].map fun target =>
+                  (rule.effect, target, rule.activeStatus (scope, entity, lawful protectEntities.lawfulness target))) =>
+              node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.ForeignInvestment

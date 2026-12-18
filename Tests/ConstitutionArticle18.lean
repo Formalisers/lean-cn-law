@@ -1,6 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignInvestment
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.ForeignInvestment
 
 private def sentences := article18.reviewProjection.sentences
@@ -39,3 +40,73 @@ private def protection := protectEntities.model.expected.protection
   == .negated
 #guard protection.activeStatus (.established, (.established, .established, .negated, .negated), .undetermined)
   == .undetermined
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2].all fun p =>
+      let rs := sentences.filter (fun r =>
+        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
+      (sourceAt? ref 18 p).any fun source =>
+        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
+
+private def investmentAndCooperation (location investLaw cooperationLaw : FactStatus) :=
+  permitInvestment.model.expected.permissionFor .established
+    (fun id => if id == permitInvestment.foreignRelation || id == permitInvestment.investorPerson
+      then .established else .negated)
+    (fun act basis => if basis != permitInvestment.investmentLegalBasis then .negated
+       else if act == permitInvestment.investment then investLaw else cooperationLaw)
+    (fun act => if act == permitInvestment.investment || act == permitInvestment.cooperation
+      then .established else .negated)
+    (fun id => if id == permitInvestment.investmentLocation then location
+      else if id == permitInvestment.domesticOrganization then .established else .negated)
+
+#guard investmentAndCooperation .negated .established .established ==
+  [(.permission, permitInvestment.investment, .negated),
+   (.permission, permitInvestment.cooperation, .established)]
+#guard investmentAndCooperation .established .undetermined .established ==
+  [(.permission, permitInvestment.investment, .undetermined),
+   (.permission, permitInvestment.cooperation, .established)]
+#guard investmentAndCooperation .established .established .undetermined ==
+  [(.permission, permitInvestment.investment, .established),
+   (.permission, permitInvestment.cooperation, .undetermined)]
+
+private def protectionOfOrganization (loc organization : FactStatus) :=
+  protectEntities.model.expected.protectionFor .established
+    (fun id => if id == entitiesComply.domesticPresence then loc
+      else if id == entitiesComply.otherForeignEconomicOrg then organization else .negated)
+    (fun key target => if key != protectEntities.lawfulness then .negated
+      else if target == protectEntities.lawfulRight then .established else .undetermined)
+
+#guard protectionOfOrganization .negated .established ==
+  [(.right, protectEntities.lawfulRight, .negated), (.right, protectEntities.lawfulInterest, .negated)]
+#guard protectionOfOrganization .established .established ==
+  [(.right, protectEntities.lawfulRight, .established), (.right, protectEntities.lawfulInterest, .undetermined)]
+#guard protectionOfOrganization .established .negated ==
+  [(.right, protectEntities.lawfulRight, .negated), (.right, protectEntities.lawfulInterest, .negated)]
+
+#guard permitInvestment.termEntries.any (fun e =>
+  e.declaresTerm && e.spelling == "经济合作" && e.source.provision.edition == "1982-12-04")
+
+#guard [entitiesComply.foreignEnterprise, entitiesComply.otherForeignEconomicOrg,
+  entitiesComply.jointVenture].all fun category =>
+  entitiesComply.model.expected.complianceDuty .established
+    (fun id => if id == entitiesComply.domesticPresence || id == category then .established else .negated)
+  == some (.duty, .established)
+#guard entitiesComply.model.expected.complianceDuty .established
+    (fun id => if id == entitiesComply.domesticPresence || id == permitInvestment.investorPerson
+      then .established else .negated)
+  == some (.duty, .negated)
+
+private def atText (tree : Tree) (path : List Nat) :=
+  (tree.atPath? path).map (String.join ∘ Tree.tokens)
+
+#guard (sentences.filter (·.legacyDeclarationKey == `permitInvestment)).all fun row =>
+  row.sharedAdjunctAttachments.map (fun edge =>
+    (atText row.tree edge.source, atText row.tree edge.target, edge.distribution)) ==
+  [(some "依照中华人民共和国法律的规定", some "在中国投资", .distributive),
+   (some "依照中华人民共和国法律的规定",
+    some "同中国的企业或者其他经济组织进行各种形式的经济合作", .distributive)]
+
+#guard (sentences.filter (·.legacyDeclarationKey == `entitiesComply)).all fun row =>
+  row.tree.subtrees.any (fun node => node.children.map (String.join ∘ Tree.tokens) ==
+    ["在中国境内的", "外国企业和其他外国经济组织以及中外合资经营的企业"])
