@@ -789,15 +789,21 @@ def RetainedNode.byEdition [DecidableEq Edition] (defaults : CnLaw.Edition.Artic
       | [(_, child)] => some child
       | _ => none
 
-/-- AI: Assemble the children only after the edition is resolved, so coordinates
-and review annotations come from the selected subtree, not the preceding one. -/
+/-- AI: Assemble the children only after edition selection. A missing or
+ambiguous child fails assembly; only an explicitly absent child is omitted.
+The caller's native constructor preserves the parent's category and annotations. -/
+def RetainedNode.assemble (children : List (RetainedNode Edition Component))
+    (build : List (ClauseTree Component) → ClauseTree Component) :
+    RetainedNode Edition Component :=
+  fun edition => do
+    let selected ← children.mapM (fun child => child edition)
+    pure (some (build (selected.filterMap id)))
+
 def RetainedNode.phrase (kind : PhraseKind) (description : String)
     (children : List (RetainedNode Edition Component))
     (model : Option Lean.Name := none) (examples : List (String × Lean.Name) := [])
     (scope : List (String × String) := []) : RetainedNode Edition Component :=
-  fun edition => do
-    let selected ← children.mapM (fun child => child edition)
-    some (some (.phrase kind description (selected.filterMap id) model examples scope))
+  assemble children fun selected => .phrase kind description selected model examples scope
 
 /-- AI: A typed phrase composes meaning and review syntax from the same operands.
 The semantic projection does not reparse the words or use their display labels. -/
@@ -913,6 +919,15 @@ def ClauseTree.layout (node : ClauseTree Component) : Layout :=
       | .terminal _ _, some category => Layout.native category none layout note label.cat.dependency
       | _, _ => layout
     (layout, label.cat.dependency == some .conj, tokens)).1
+
+/-- Bind the already-typed value to the selected tree. Only a missing
+occurrence gives explicit absence; ambiguity or a role mismatch is an error. -/
+def ClauseTree.boundValueAt (node : ClauseTree Component)
+    (anchor : Anchor) (value : Value) : Option (Option Value) :=
+  match node.layout.requiredAnchors.filter (fun found => found.slot == anchor.slot) with
+  | [] => some none
+  | [found] => if found == anchor then some (some value) else none
+  | _ => none
 
 def ClauseTree.components (node : ClauseTree Component) : List (SourceComponent Component) :=
   PhraseStructure.Tree.yield node
@@ -1306,30 +1321,63 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
         some ⟨key, Value, model, tokens, selected, bound, generated,
           fieldUses model.reading.source⟩
 
-/-- AI: A varying syntax tree is bound to the independently supplied model for this exact
-edition. A missing variant, wrong source, ambiguous node or changed quotation fails closed.
-Changing syntax alone never carries a model or interpretation across amendments. -/
+/-- AI: Expose the checker view and the typed query from the same checked
+model. An edition-specific value need not be extracted from an existential. -/
+structure RetainedSentenceBinding (Value : Type) where
+  view : ArticleSentence
+  model : LegalModel Value
+  sameModel : HEq view.model model
+
+/-- AI: Verify the independently sourced edition and quotation before evaluating
+the typed model on the selected tree. The same tree supplies review and references. -/
+private def ArticleSentence.retainedTreeBinding? {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (syntaxAt : RetainedNode Edition Component)
+    (readingAt : Edition → Option ConceptReading)
+    (evaluate : Edition → ClauseTree Component → Option Value)
+    (edition : Edition) (interpretations : Component → List ArticleSubreading := fun _ => []) :
+    Option (RetainedSentenceBinding Value) :=
+  match readingAt edition, (syntaxAt edition).join with
+  | some reading, some authored =>
+    if !Versioned.namedProjectionMatches family reading edition then none else
+      let layout := authored.layout
+      let source := reading.source
+      let leaves := authored.adaptReview authored.components source
+      let tokens := leaves.map SourceComponent.text
+      match (layout.tree? tokens).bind (fun tree => ReadingTree.bind? tree reading) with
+      | none => none
+      | some bound =>
+        match evaluate edition authored with
+        | none => none
+        | some value =>
+          let projections := (layout.indexedProjections 0).2
+          let selected := authored.editionSubreadings source ++
+            (leaves.zipIdx.flatMap fun (component, i) =>
+              (interpretations component.value).map (i, ·))
+          let generated := fun Instant => projections.filterMap fun (i, node) =>
+            (node.generate bound Instant).map fun value => (i, value)
+          let model : LegalModel Value := ⟨reading, value⟩
+          some ⟨⟨key, Value, model, tokens, selected, bound, generated, authored.references source⟩,
+            model, HEq.rfl⟩
+  | _, _ => none
+
+def ArticleSentence.atRetainedTreeWith? {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (syntaxAt : RetainedNode Edition Component)
+    (readingAt : Edition → Option ConceptReading)
+    (evaluate : Edition → ClauseTree Component → Option Value)
+    (edition : Edition) (interpretations : Component → List ArticleSubreading := fun _ => []) :
+    Option ArticleSentence :=
+  (retainedTreeBinding? key family syntaxAt readingAt evaluate edition interpretations).map (·.view)
+
+/-- AI: Existing histories use the same checked path with already-bound values. -/
 def ArticleSentence.atRetainedTree? {Edition Value : Type} {Component : Type u} [DecidableEq Edition]
     (key : Lean.Name) (versions : Versioned Edition Value) (syntaxAt : RetainedNode Edition Component)
     (edition : Edition) (interpretations : Component → List ArticleSubreading := fun _ => []) :
     Option ArticleSentence :=
-  match versions.ruleAt? edition, (syntaxAt edition).join with
-  | some model, some authored =>
-    let layout := authored.layout
-    let source := model.reading.source
-    let leaves := authored.adaptReview authored.components source
-    let tokens := leaves.map SourceComponent.text
-    match (layout.tree? tokens).bind (fun tree => ReadingTree.bind? tree model.reading) with
-    | none => none
-    | some bound =>
-      let projections := (layout.indexedProjections 0).2
-      let selected := authored.editionSubreadings source ++
-        (leaves.zipIdx.flatMap fun (component, i) =>
-          (interpretations component.value).map (i, ·))
-      let generated := fun Instant => projections.filterMap fun (i, node) =>
-        (node.generate bound Instant).map fun value => (i, value)
-      some ⟨key, Value, model, tokens, selected, bound, generated, authored.references source⟩
-  | _, _ => none
+  atRetainedTreeWith? key versions.family syntaxAt
+    (fun e => (versions.ruleAt? e).map (·.reading))
+    (fun e _ => versions.expectedAt? e) edition interpretations
 
 /-- AI: At publication, reject any retained edition with missing, ambiguous or
 misaligned syntax. Source text and legal readings come from the typed history. -/
@@ -1341,6 +1389,83 @@ def ArticleSentence.checkedRetainedTree {Edition Value : Type} {Component : Type
       (atRetainedTree? key versions syntaxAt edition).isSome) = true := by decide) :
     Edition → Option ArticleSentence :=
   atRetainedTree? key versions syntaxAt
+
+/-- Independent source evidence and the typed evaluation of the *selected*
+syntax. Edition selection must happen before either is used by a query. -/
+structure RetainedSource (Edition : Type) (Component : Type u) (Value : Type) where
+  readingAt : Edition → Option ConceptReading
+  evaluate : Edition → ClauseTree Component → Option Value
+
+def RetainedSource.fromHistory [DecidableEq Edition] (history : Versioned Edition Value) :
+    RetainedSource Edition Component Value :=
+  ⟨fun e => (history.ruleAt? e).map (·.reading), fun e _ => history.expectedAt? e⟩
+
+/-- AI: Bind explicit terms in a versioned tree to a shared right endpoint.
+Only absent left slots can be omitted; every relation word and reference must
+be present, and the references must point to the same typed endpoint. -/
+def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [DecidableEq Right]
+    (sourceAt : Edition → Option CnLaw.LawSource.SourceText)
+    (conclusion scopeNote : String)
+    (lefts : List (ClauseTree ReviewTypeBinding → Option (Option Left)))
+    (right : ClauseTree ReviewTypeBinding → Option (Option Right))
+    (verbs : List (ClauseTree ReviewTypeBinding → Option (Option Relation)))
+    (references : List (ClauseTree ReviewTypeBinding → Option (Option Right))) :
+    RetainedSource Edition ReviewTypeBinding
+      (List (CnLaw.Objects.ObjectRelation Bool (Left ⊕ Right) Relation)) :=
+  ⟨fun edition => (sourceAt edition).map fun source =>
+        { source, methods := [.literal, .systematic], conclusion, scopeNote },
+   fun _ tree => do
+      let selected ← lefts.mapM (· tree)
+      let endpoint ← (right tree).join
+      let modes ← verbs.mapM (fun member => (member tree).join)
+      let refers ← references.mapM (fun member => (member tree).join)
+      let selected := selected.filterMap id
+      guard (!selected.isEmpty && !modes.isEmpty && refers.all (· == endpoint))
+      return selected.flatMap fun subject => modes.map fun relation =>
+        ⟨fun isLeft => if isLeft then .inl subject else .inr endpoint, relation⟩⟩
+
+/-- AI: An authored retained window may not silently shrink to the supplied
+history. Only a checked source quotation and typed value produce an edition view. -/
+def ArticleSentence.checkedRetainedSourceFor {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (editions : List Edition) (source : RetainedSource Edition Component Value)
+    (syntaxAt : RetainedNode Edition Component)
+    (_covered : (!editions.isEmpty && editions.all (fun edition =>
+      (atRetainedTreeWith? key family syntaxAt source.readingAt source.evaluate edition).isSome)) =
+      true := by decide) :
+    Edition → Option (RetainedSentenceBinding Value) :=
+  fun edition => if editions.contains edition then
+    retainedTreeBinding? key family syntaxAt source.readingAt source.evaluate edition
+  else none
+
+/-- AI: A named edition already covered by the authoring check has a total
+typed model accessor. A projection need not redo proof reduction at each use. -/
+def ArticleSentence.checkedRetainedModelAt {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (editions : List Edition) (source : RetainedSource Edition Component Value)
+    (syntaxAt : RetainedNode Edition Component) (edition : CnLaw.Edition.Selection editions)
+    (covered : (!editions.isEmpty && editions.all (fun e =>
+      (atRetainedTreeWith? key family syntaxAt source.readingAt source.evaluate e).isSome)) =
+      true := by decide) : LegalModel Value :=
+  let selected := checkedRetainedSourceFor key family editions source syntaxAt covered edition.val
+  have ready : selected.isSome = true := by
+    have present := List.all_eq_true.mp (Bool.and_eq_true_iff.mp covered).2 edition.val edition.property
+    simpa [selected, checkedRetainedSourceFor, edition.property, atRetainedTreeWith?] using present
+  (selected.get ready).model
+
+/-- AI: Occurrences must follow the verified, selected tree: the same stable
+term can move, and a later insertion must not appear in an earlier edition.
+This is an edition-specific view, not a second global term declaration. -/
+def ArticleSentence.retainedTermEntries [DecidableEq Edition]
+    (family : CnLaw.Edition.Family Edition)
+    (windows : List (CnLaw.Edition.WindowEvidence Edition))
+    (syntaxAt : RetainedNode Edition ReviewTypeBinding)
+    (verified : Edition → Option ArticleSentence) (edition : Edition) : List Terminology.Entry :=
+  match verified edition, (syntaxAt edition).join with
+  | some sentence, some node =>
+    (node.termEntries sentence.tree.reading.source 0).2.map
+      (Terminology.Entry.withRetainedWindows family windows [edition])
+  | _, _ => []
 
 /-- AI: Resolve the retained edition before constructing its sentence views. Only the
 source-window operation uses day precision; the authored reading filter receives the full instant. -/
@@ -2500,6 +2625,37 @@ macro_rules
       | some last => `(some $last)
     `(RetainedNode.Branch.mk $first $ending (some $node))
 
+-- Prototype: lower only the changed native spine. Unaffected children still
+-- use the ordinary authoring pipeline. The independent quotation is bound later.
+private partial def lowerRetainedLine (defaults : TSyntax `term)
+    (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `term) := do
+  if !containsVersionedTerminal line.raw then
+    let child ← lowerIndentedLine line
+    return ← `(RetainedNode.fixed (ltree% $child))
+  match line with
+  | `(articleIndentedLine| | ([$branches:term,*])) =>
+    for branch in branches.getElems do
+      unless containsVersionedTerminal branch.raw do
+        Macro.throwErrorAt branch "all alternatives must specify an edition range"
+    `(RetainedNode.byEdition $defaults [$branches,*])
+  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) => do
+    unless exports.isEmpty && name.isNone && relation.isNone && pair.isNone do
+      Macro.throwErrorAt line "edition-dependent export or model binding is not yet supported on the varied parent"
+    let (kinds, relations) := marks.partition fun mark => [`adjunction, `projection].contains mark.getId
+    unless kinds.size ≤ 1 && relations.size ≤ 1 do
+      Macro.throwErrorAt tag "expected at most one attachment and one dependency"
+    unless kinds.size == 1 || [`NOUN, `VERB, `ADJ, `PROPN].contains tag.getId do
+      Macro.throwErrorAt tag "prototype requires a native category on the varied parent"
+    let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
+    let attachment := kinds[0]?.getD (mkIdentFrom tag `projection)
+    let attachment := mkIdentFrom attachment (`PhraseStructure.Tree.PhraseKind ++ attachment.getId)
+    let selected := mkIdentFrom tag `selectedChildren
+    let built ← lowerDependency (← `(ClauseTree.nativePhrase $pos $attachment $selected)) relations[0]?
+    let built ← attachPhraseReview built review
+    let retained ← children.mapM (lowerRetainedLine defaults)
+    `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
+  | _ => Macro.throwErrorAt line "put all retained alternatives in one list on the changed tree line"
+
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
   (" history_suffixes " term:max)?
@@ -2634,6 +2790,77 @@ macro_rules
           pure (⟨Syntax.node authoredItem.raw.getHeadInfo `CnLaw.Syntax.articleSourceAddressAtRoot
             ((args.extract 0 4).push version ++ args.extract 4 8)⟩ : TSyntax `articleSentenceSpec)
         else pure authoredItem
+      -- A versioned source term already carries independent per-edition
+      -- quotations and values. Only the changed tree route uses it; the ordinary
+      -- source-address branch below continues to reject unchecked alternatives.
+      if let `(articleSentenceSpec| | S $mapping:ident source $history:term
+          $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) := authoredItem then
+        if children.any (fun node => containsVersionedTerminal node.raw) then
+          let some (family, windows) := articleWindows |
+            Macro.throwErrorAt authoredItem "edition-varying syntax requires a registered family and windows"
+          let (editions, family) ← match editionScope with
+            | none => pure ((⟨declared.raw⟩ : TSyntax `term), family)
+            | some scope => match scope with
+              | `(articleEditionScope| retained_from $first:term $[through $last:term]?) =>
+                pure (← retainedEditionsTerm family windows first last, family)
+              | `(articleEditionScope| at .retained $editions:term in $family:ident) =>
+                pure (editions, family)
+              | _ => Macro.throwErrorAt scope "unsupported sentence edition scope"
+          if reviewFamily.isNone then reviewFamily := some family
+          let defaults ← `(({ family := $family, windows := $windows } : CnLaw.Edition.ArticleDefaults _))
+          let rows ← children.mapM (lowerRetainedLine defaults)
+          let assembled ← `(RetainedNode.assemble [$rows,*] (PhraseStructure.Tree.node ClauseCategory.S))
+          let (assembled, words) ← lowerNamedModelWords mapping.getId
+            (← lowerNestedIndentedTerms assembled.raw) #[]
+          let mut seen : NameSet := {}
+          for word in words do
+            if seen.contains word.name.getId then
+              Macro.throwErrorAt word.name "a typed node must have one stable name across the alternatives"
+            seen := seen.insert word.name.getId
+            if word.role.isSome || word.field.isSome || word.organization.isSome then
+              Macro.throwErrorAt word.name "edition-varying root field or organization export is not supported by this route"
+            let (bound, nodeType, nodeValue) := (word.bound, word.type, word.value)
+            clauseCommands := clauseCommands.push (← `(
+              @[formalized_node_payload, legal_auxiliary "AI: typed payload of the retained source node"]
+              def $bound : $nodeType := $nodeValue))
+            if let some anchor := word.anchor then
+              let atNode := mkIdentFrom bound (bound.getId.appendAfter "AtNode")
+              clauseCommands := clauseCommands.push (← `(
+                @[legal_auxiliary "AI: edition-local access to this typed retained node"]
+                def $atNode (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) :=
+                  ClauseTree.boundValueAt tree $anchor $bound))
+          let (assembled, termExports) ← bindTermExports mapping.getId assembled
+          clauseCommands := clauseCommands ++ termExports
+          let retainedSyntax := mkIdentFrom mapping (mapping.getId.str "retainedSyntax")
+          let assembled : TSyntax `term := ⟨assembled⟩
+          clauseCommands := clauseCommands.push (← `(def $retainedSyntax := $assembled))
+          let retainedSource := mkIdentFrom mapping (mapping.getId.str "retainedSource")
+          clauseCommands := clauseCommands.push (← `(
+            @[legal_auxiliary "AI: one retained source and evaluation for all article projections"]
+            def $retainedSource := ($history : RetainedSource _ CnLaw.LegalModel.ReviewTypeBinding _)))
+          let readingAt := mkIdentFrom mapping (mapping.getId.str "readingAt")
+          clauseCommands := clauseCommands.push (← `(
+            @[legal_auxiliary "AI: exact source lookup without reducing the typed model"]
+            def $readingAt := RetainedSource.readingAt $retainedSource))
+          let binding := mkIdentFrom mapping (mapping.getId.str "retainedBinding")
+          let view := mkIdentFrom mapping (mapping.getId.str "retainedView")
+          let modelAt := mkIdentFrom mapping (mapping.getId.str "modelAt")
+          let key := quote mapping.getId
+          clauseCommands := clauseCommands.push (← `(
+            def $binding := ArticleSentence.checkedRetainedSourceFor $key $family $editions $retainedSource $retainedSyntax))
+          clauseCommands := clauseCommands.push (← `(
+            def $view := fun edition => ($binding edition).map RetainedSentenceBinding.view))
+          clauseCommands := clauseCommands.push (← `(
+            def $modelAt := fun edition => ($binding edition).map RetainedSentenceBinding.model))
+          let modelIn := mkIdentFrom mapping (mapping.getId.str "modelInEdition")
+          clauseCommands := clauseCommands.push (← `(
+            def $modelIn := fun edition =>
+              ArticleSentence.checkedRetainedModelAt $key $family $editions $retainedSource $retainedSyntax edition))
+          let occurrences := mkIdentFrom mapping (mapping.getId.str "termOccurrencesAt")
+          clauseCommands := clauseCommands.push (← `(
+            def $occurrences := ArticleSentence.retainedTermEntries $family $windows $retainedSyntax $view))
+          views := views.push ⟨view.raw⟩
+          continue
       let (mapping, reading, evidence, editionScope, tree) ← match authoredItem with
         | `(articleSentenceSpec| | S $mapping:ident source $edition:term $article:num $paragraph:str
             $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) => do
