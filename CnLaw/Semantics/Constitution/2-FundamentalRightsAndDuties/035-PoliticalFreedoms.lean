@@ -33,7 +33,11 @@ formalized_article article35
                 value := .term citizen }
     -- AI 层级原文：动词短语｜有言论、出版、集会、结社、游行、示威的自由
     | VERB
-      | VERB "有"
+      | VERB "有" =>
+          model_word entitlementRelation : (FactStatus → FactStatus → FactStatus) :=
+            (fun inScope citizen => inScope.and citizen) =>
+            { explanation := "连接公民主体与六项自由，不等于已实际行使某项自由。",
+              value := .term entitlementRelation }
       -- AI 层级原文：名词短语｜言论、出版、集会、结社、游行、示威的自由
       | NOUN
         -- AI 层级原文：动词短语·修饰｜言论、出版、集会、结社、游行、示威的
@@ -76,7 +80,7 @@ formalized_article article35
           formalization := fun node =>
             model_phrase root_field entitlement :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus) (List ObjectId) FactStatus) :=
-              { applies := fun (inScope, citizen) => inScope.and citizen
+              { applies := fun (inScope, citizen) => politicalFreedoms.entitlementRelation inScope citizen
                 blocked := fun _ => .negated
                 effect := [politicalFreedoms.speech, politicalFreedoms.publication,
                   politicalFreedoms.assembly, politicalFreedoms.association,
