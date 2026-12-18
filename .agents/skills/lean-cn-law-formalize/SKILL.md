@@ -19,9 +19,9 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 
 ### 作者入口：把条文内容写在树上
 
-先看[句法、拆词和复句的完整例子](syntax-worked-examples.md)。以下是写作检查项，可以交叉进行，不是固定顺序。复句例子可用 Lean 直接运行，分析时不要把结构候选与法律解释混在一起。
+先看[句法、拆词和复句的完整例子](syntax-worked-examples.md)。以下是写作检查项，可以交叉进行，不是固定顺序。链接的完整夹具可运行，树片段需放回夹具，分析时不要把结构候选与法律解释混在一起。
 
-1. **先看最小例子，再独立写。** 先跑[最小完整条文](../../../Tests/AuthorMinimalArticle.lean)，再按需读宪法第一条的 [`stateNature` 树与术语、`fundamentalSystem` 竞争解释、`partyLeadership` 的 2018 年新增句](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean)；用声明名查找。用自己的话说明主干、修饰、证据和沿用范围，不照搬旧模型。
+1. **先看最小例子，再独立写。** 先按[冷工作区命令](syntax-worked-examples.md)跑最小夹具；简单实条可看[宪法第三十五条](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PoliticalFreedoms.lean)，再按需读宪法第一条的 [`stateNature` 树与术语、`fundamentalSystem` 竞争解释、`partyLeadership` 的 2018 年新增句](../../../CnLaw/Semantics/Constitution/GeneralPrinciples/StateOrgans.lean)；用声明名查找。用自己的话说明主干、修饰、证据和沿用范围，不照搬旧模型。
 2. **每个完整原句同时核对句法、词法和术语复用。** 下面四项可以并行、交错和反复核对；新增和迁移都要在定稿前检查齐全。现有树也是待核的假设，不直接沿用。
    - **列全有原文依据、结构实质不同的句法候选。** 逐一试挂主从句、修饰语、条件、否定和量词，核对真正的并列及共享成分。记下原文片段、各自挂接和依据；不以相邻或标点为并列的充分证据，不穷举无依据的组合。
    - **比较并暂定最有依据的结构。** 用语序、虚词、标点和同版上下文说明它为何优于其他读法、其他读法为何保留或排除。证据不足以分高下就标待核，不硬选默认。区分句法候选、同一句法下的法律解释和历史版次差异。
@@ -38,7 +38,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
    - 交付前确认确实检查到本次条文和层级且没有 `ADVISORY`；不能只看退出码。此检查只核对显示用的原文标注，不阻塞 CI，也不代替法源忠实度和句法核对。
 
 
-8. **新条文同时交可运行的回归。** 沿用相应专题的 `Tests/` 文件（宪法用 `Tests/ConstitutionArticleN.lean`），用 `lake env lean Tests/ConstitutionArticleN.lean` 核原文与版次、附着范围、确切标识，以及成立、明确否定和缺证三种结果；在既有验证入口登记。不要只比两标识不同，或只证明重拼能还原原文。
+8. **新条文同时交可运行的回归。** 沿用相应专题的 `Tests/` 文件（宪法用 `Tests/ConstitutionArticleN.lean`），用 `lake env lean Tests/ConstitutionArticleN.lean` 核原文与版次、附着范围、确切标识，以及成立、明确否定和缺证三种结果；在 `scripts/verification/verify.py` 的宪法测试组登记。不要只比两标识不同，或只证明重拼能还原原文。
 
 **身份稳定不等于状态恒定。** 名称和标识用于指同一对象，不据此断言它在任一时点存在、具有某种身份或处于某种状态。归类、任职、登记等用带参与者、实际时点或区间、解释与证据的关系表达；属性视图按需从关系派生，不另存无条件的布尔属性。法定日期只用于版次和效力窗口，事实查询保留原来的 `Instant`，不手写日期换算或把同日时刻合并。查无记录或记录冲突是待核，不是反面已证。
 
@@ -90,7 +90,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 
 ### 术语：先查，再复用或导出
 
-1. **查询。** 在仓库根目录查看现成索引，无需启动 Lean。查不到时先核对索引提交、来源筛选和是否过期，不马上新建。
+1. **查询。** 冷工作区先用[源码检索](syntax-worked-examples.md#冷工作区先查术语)；已有索引才运行下列查询。先核对提交、来源和新鲜度，不把查无结果当作可新建。
    ```sh
    python scripts/query_terminology.py '工农联盟'
    python scripts/query_terminology.py '社会主义' --country CN --law cn_01_001 --article 1 --at 2018-03-11
@@ -121,7 +121,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 
 ## 三、专题 PR 路径与生成文件
 
-只改本专题文件。模块路径、双语映射、判例回放及不得手改的生成文件见[专题 PR 路径与生成文件](semantics-architecture-ref.md#g-专题-pr-路径与生成文件)。
+只改本专题文件及对应验证登记。模块路径、双语映射、判例回放及不得手改的生成文件见[专题 PR 路径与生成文件](semantics-architecture-ref.md#g-专题-pr-路径与生成文件)。
 
 ## 四、本地全量核验与提交前自检
 
@@ -129,10 +129,10 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 - 全量新增与修改文件必须为 **UTF-8（无 BOM）+ LF（`\n`）换行**。
 - Windows 下通过 WSL 运行 Lean 时，**严禁并发运行多个 `lake build`**，以免触发 Lake 锁冲突。
 - 每次提交前先检查 `git status -sb`，**严禁 `git add -A` 或 `git add .`**，始终按显式路径暂存。
-- 普通条文 PR：提交到本地分支后运行 `python scripts/verify_all.py --pr`，不填 CI 分片、反向依赖或常规基线。工具从本地 `upstream/main`（或 `origin/main`）与当前提交找共同基线，自动运行现有检查；目标不是主分支时才用 `--base` 明示。只记录实际通过或未运行的项目。新模块只写表达法律模型所需的直接 `import`；依赖发现、生成登记和分片调度不由普通条文作者手写。
+- 普通条文 PR：提交到本地分支后运行 `python scripts/verify_all.py --pr`，不填 CI 分片、反向依赖或常规基线。工具从本地 `upstream/main`（或 `origin/main`）与当前提交找共同基线，自动运行现有检查；目标不是主分支时才用 `--base` 明示。无远端基线的快照用[局部预检](syntax-worked-examples.md#隔离快照预检)。只记录实际通过或未运行的项目。新模块只写表达法律模型所需的直接 `import`；依赖发现、生成登记和分片调度不由普通条文作者手写。
 - 若检查报告共用语法、生成器或依赖问题，在 PR 写清具体失败和受影响范围；不为凑绿灯改无关条文或移除检查。
 
-- 在 `main` 或同步分支上执行无基线核验时，`verify_all.py` 改用 `--no-base`，并额外执行 `python scripts/sync_registry.py --check-semantics-imports` 检查全仓语义模块可达性；`check_semantics_conformance.py` 不接受 `--no-base`，全仓盘点请用 `python scripts/check_semantics_conformance.py --inventory`。
+- 在 `main` 或同步分支上执行无基线核验时，`verify_all.py` 改用 `--no-base`，并额外执行 `python scripts/sync_registry.py --check-semantics-imports` 检查全仓语义模块可达性；`check_semantics_conformance.py` 不接受 `--no-base`，全仓盘点用 `python scripts/check_semantics_conformance.py --inventory`；无关模块阻断时单列，不当作本模块通过或失败。
 - **NormVerify 专项**：只在有独立同版证据时核查条件、排除等关系的忠实度，不能替代由正式句法入口导出的完整度核查。只修改旧 Norm 生成输入时，才按[存量迁移参考](semantics-architecture-ref.md#f-存量迁移及提交验收)处理生成物；不要手写与正式模型平行的抽取模型。
 - 新模块快速单文件预检可先执行 `lake env lean <path/to/Module.lean>` 与独立 `#print axioms` 检查；环境不全时如实记录已过与未跑项。
 

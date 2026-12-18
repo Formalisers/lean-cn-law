@@ -32,6 +32,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ElectoralRights
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms
+import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
@@ -539,5 +540,23 @@ private def article35Records := (source.items.filter fun row =>
 #guard article35Records.map (fun (p, rule) => (p, rule.quote)) == article35Texts
 #guard article35Records.map (·.2.kind) == [.right]
 #guard article35Records.all (·.2.cond.isEmpty)
+
+open CnLaw.Semantics.Constitution.ReligiousFreedom in
+private def article36Texts :=
+  (article36.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article36Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 36 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+-- 独立快照按四个款抽取为五条：第一款权利、第二款一条合并禁令、第三款
+-- 保护义务与滥用禁令、第四款独立地位。本模型在第二款内部再分强制与歧视，
+-- 故这里比对逐句文本、主体与规范类型，不把模型内部规则条数当作 Norm 字段。
+#guard (article36Records.map (fun (p, rule) => (p, rule.quote))).eraseDups == article36Texts
+#guard article36Records.map (·.2.kind) == [.right, .prohibition, .duty, .prohibition, .prohibition]
+#guard article36Records.map (·.2.who) ==
+  ["中华人民共和国公民", "任何国家机关、社会团体和个人", "国家", "任何人", "宗教团体和宗教事务"]
+#guard article36Records.all (·.2.cond.isEmpty)
 
 end CnLawNormVerify.ConstitutionProjectionTests

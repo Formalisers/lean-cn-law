@@ -2,7 +2,7 @@
 
 ## 先运行一个完整条文
 
-[最小示例](../../../Tests/AuthorMinimalArticle.lean)：`lake env lean Tests/AuthorMinimalArticle.lean`。先看版本登记、原文树、词节点的有类型值和同一条文生成的法源，再按需求阅读下面的结构。示例法源为人工夹具，实际条文复用已登记的版次，不另造版次。
+[最小示例](../../../Tests/AuthorMinimalArticle.lean)：冷工作区先运行 `lake build CnLaw.Syntax.Article CnLaw.Syntax.EditionRegistry`，再运行 `lake env lean Tests/AuthorMinimalArticle.lean`。先看版本登记、原文树、词节点的有类型值和同一条文生成的法源，再按需求阅读下面的结构。示例法源为人工夹具，实际条文复用已登记的版次，不另造版次。
 
 ## 定稿前交叉核对
 
@@ -87,3 +87,10 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 ```
 
 此命令校验产物声明的提交、全量范围和清洁状态，不为来历不明的产物背书。新登记、改名和新增竞争解释仍按[术语准入](SKILL.md#术语先查再复用或导出)做全量对比；局部索引不能替代它。确实没有可复用的全量产物时再运行 `python scripts/query_terminology.py --refresh`。
+
+
+## 隔离快照预检
+
+没有远端基线时，在改动前保存快照提交 `BASE=$(git rev-parse HEAD)`。改完运行
+`python scripts/author_preflight.py --base "$BASE" <修改的条文和测试路径>`。只核验局部改动；
+不能替代有目标基线的 PR 检查，也不证明全仓术语没有重名。
