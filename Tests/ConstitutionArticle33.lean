@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 
 open CnLaw CnLaw.Organization
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
@@ -26,3 +26,38 @@ private def rights := sentences.filter (·.legacyDeclarationKey == `rightsAndDut
   == .established
 #guard rightsAndDuties.model.expected.duty.activeStatus (.established, .established, .undetermined)
   == .undetermined
+
+open CnLaw.Objects
+
+#guard sentences.all (fun row =>
+  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
+      (·.reference.key == row.source.provision.edition)) >>= fun version =>
+    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 33
+      (row.source.provision.paragraph.toNat!)).any
+        (·.quotation == row.source.quotation))
+
+#guard defineCitizenship.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")
+#guard defineCitizenship.termEntries.any (fun row => row.declaresTerm && row.spelling == "国籍")
+#guard respectHumanRights.termEntries.any (fun row => row.declaresTerm && row.spelling == "人权")
+
+private def recognition := defineCitizenship.model.expected.recognizeFrom
+#guard recognition defineCitizenship.nationalityState defineCitizenship.citizenClass .established
+  (fun _ => .established) == .established
+#guard recognition defineCitizenship.nationalityState defineCitizenship.citizenClass .established
+  (fun key => if key == defineCitizenship.nationality then .undetermined else .established) == .undetermined
+#guard recognition ⟨"not-PRC"⟩ defineCitizenship.citizenClass .established
+  (fun _ => .established) == .negated
+
+private def responsibility := respectHumanRights.model.expected.responsibility
+#guard responsibility respectHumanRights.responsibleState respectHumanRights.respect .established
+  (fun key => if key == respectHumanRights.humanRight then .established else .negated) == .established
+#guard responsibility respectHumanRights.responsibleState respectHumanRights.protect .established
+  (fun key => if key == respectHumanRights.humanRight then .undetermined else .established) == .undetermined
+#guard responsibility respectHumanRights.responsibleState ⟨"other-act"⟩ .established
+  (fun _ => .established) == .negated
+
+private def paired := rightsAndDuties.model.expected
+#guard paired.rightFor .established
+  (fun key => if key == rightsAndDuties.sourcedDuty then .negated else .established) == .established
+#guard paired.dutyFor .established
+  (fun key => if key == rightsAndDuties.sourcedRight then .negated else .established) == .established

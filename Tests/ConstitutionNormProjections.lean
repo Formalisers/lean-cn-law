@@ -29,7 +29,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefens
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ElectoralRights
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms

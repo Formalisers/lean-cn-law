@@ -1,6 +1,6 @@
 import CnLaw.Syntax.RuleConditions
 import CnLaw.Syntax.SemanticCompleteness
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 
