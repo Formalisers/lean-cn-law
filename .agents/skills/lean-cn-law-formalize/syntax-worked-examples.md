@@ -43,3 +43,20 @@
 `withClauseLink` 只标记原节点上的分句关系，不从文字推出法律规则。例中的 `0` 和 `2` 是从零起数的直接子节点，逗号也占一个位置；不要写成整句词序。非对称的关系才有支持与中心方向。必要时才写这两个位置，不因为有逗号就添加链接。底层需要从既有子树构造新节点时才使用 `ClauseTree.linked`；已经有作者树就别用它重新列子树。
 
 [运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认条件链接挂在整句而没有另造一个法源节点。法律模型仍按实际法源另写；本例不代表现行法。
+
+## 冷工作区先查术语
+
+没有编译产物时，可以不启动 Lean，先定位可能已有的写法：
+
+```sh
+python scripts/query_terminology.py --source-search '民主集中制'
+```
+
+结果只是源码线索；未命中不代表没登记，尤其是拆段导出或不同写法。若已有可信来源（例如同一提交成功 CI 上传）的全量 `terminology-index` 产物，解压后可直接查：
+
+```sh
+python scripts/query_terminology.py --index /path/to/terminology.json \
+  --require-full-at "$(git rev-parse HEAD)" '民主集中制'
+```
+
+此命令校验产物声明的提交、全量范围和清洁状态，不为来历不明的产物背书。新登记、改名和新增竞争解释仍按[术语准入](SKILL.md#术语先查再复用或导出)做全量对比；局部索引不能替代它。确实没有可复用的全量产物时再运行 `python scripts/query_terminology.py --refresh`。
