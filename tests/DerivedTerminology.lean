@@ -27,6 +27,24 @@ private def absent (parts : List String) :=
 #guard ((ClauseTree.phrase .nominal "" [leaf "经济", leaf "经济", leaf "事业"]
   ).withTermParts term ["经济", "事业"] |>.termEntries source 0).2.isEmpty
 
+-- Token shape is not guessed by spelling: separators are known from UPOS.
+private def markedTree := ClauseTree.nativePhrase .NOUN .projection
+  [ClauseTree.writtenToken .NOUN "经济", ClauseTree.writtenToken .CCONJ "和",
+    ClauseTree.writtenToken .NOUN "文化", ClauseTree.writtenToken .NOUN "事业"]
+
+#guard ((markedTree.withTermParts term ["经济", "和"]).termEntries source 0).2.isEmpty
+#guard (markedTree.withTermParts term ["经济", "和"]).termPartProblems ==
+  ["fixture.testAffairs: part `和` is a standalone separator"]
+
+-- An ordinary constituent with an internal conjunction is still a valid part.
+private def groupedTree := ClauseTree.nativePhrase .NOUN .projection [
+  ClauseTree.nativePhrase .NOUN .projection
+    [ClauseTree.writtenToken .NOUN "经济", ClauseTree.writtenToken .CCONJ "和",
+      ClauseTree.writtenToken .NOUN "文化"],
+  ClauseTree.writtenToken .NOUN "事业"]
+#guard ((groupedTree.withTermParts term ["经济和文化", "事业"]).termEntries source 0).2.map
+  (·.spelling) == ["经济和文化事业"]
+
 edition_family for registered "fixture-author-syntax" titled "Synthetic phrase fixture" where
   enacted ("2020-01-01", 20200101)
 

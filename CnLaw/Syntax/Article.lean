@@ -921,22 +921,52 @@ def ClauseTree.references (source : CnLaw.LawSource.SourceText) (node : ClauseTr
     List ArticleFieldUse :=
   node.fold fun label children => label.cat.references source ++ children.flatten
 
-private def segmentedEntries (source : CnLaw.LawSource.SourceText) (first : Nat)
-    (children : List (ClauseTree Component))
-    (exports : List (Terminology.TermId × List String)) : List Terminology.Entry := Id.run do
+private def ClauseTree.standaloneSeparator (node : ClauseTree Component) : Bool :=
+  node.value.terminal?.isSome && match node.value.cat.linguistic with
+  | some (.lex .CCONJ) | some (.lex .SCONJ) | some (.lex .PUNCT) => true
+  | _ => false
+
+/-- A segmented export reuses ordinary constituents. A bare conjunction or
+punctuation mark separates parts, but is not one of the term's constituents.
+A whole constituent may still include internal punctuation or conjunctions. -/
+private def termParts (first : Nat) (children : List (ClauseTree Component))
+    (selectors : List String) : Except String (List Terminology.SourceSegment) := do
+  if selectors.length < 2 then throw "need at least two parts"
   let mut offset := first
-  let mut segments : List Terminology.SourceSegment := []
+  let mut segments : List (Terminology.SourceSegment × Bool) := []
   for child in children do
     let tokens := child.components
-    segments := ⟨offset, tokens.length, String.join (tokens.map (·.text))⟩ :: segments
+    segments := (⟨offset, tokens.length, String.join (tokens.map (·.text))⟩,
+      child.standaloneSeparator) :: segments
     offset := offset + tokens.length
-  return exports.filterMap fun (term, selectors) => do
-    guard (selectors.length ≥ 2)
-    let parts ← selectors.mapM fun text => do
-      let [segment] := segments.filter (fun segment =>
-        segment.text == text && !text.isEmpty && segment.tokenCount > 0) | none
-      return segment
-    guard (parts.Pairwise (fun a b => a.firstToken + a.tokenCount ≤ b.firstToken))
+  let parts ← selectors.mapM fun text => do
+    let [(segment, separator)] := segments.filter (fun (segment, _) =>
+      segment.text == text && !text.isEmpty && segment.tokenCount > 0)
+      | throw s!"part `{text}` must identify one immediate constituent"
+    if separator then throw s!"part `{text}` is a standalone separator"
+    pure segment
+  if !(decide (parts.Pairwise (fun a b => a.firstToken + a.tokenCount ≤ b.firstToken))) then
+    throw "parts must be distinct and in source order"
+  pure parts
+
+def ClauseTree.termPartProblems (node : ClauseTree Component) : List String :=
+  node.subtrees.flatMap fun part =>
+    part.value.cat.termParts.filterMap fun (term, selectors) =>
+      match termParts 0 part.children selectors with
+      | .ok _ => none
+      | .error problem => some s!"{term.declaration}: {problem}"
+
+private def validateTermParts (tree : ClauseTree ReviewTypeBinding) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let problems := tree.termPartProblems
+  unless problems.isEmpty do
+    throwError "{String.intercalate "; " problems}"
+
+private def segmentedEntries (source : CnLaw.LawSource.SourceText) (first : Nat)
+    (children : List (ClauseTree Component))
+    (exports : List (Terminology.TermId × List String)) : List Terminology.Entry :=
+  exports.filterMap fun (term, selectors) => do
+    let parts ← (termParts first children selectors).toOption
     let start ← parts.head?
     return { term := term
              spelling := String.join (parts.map (·.text))
@@ -2712,6 +2742,8 @@ macro_rules
       if mentionsBinding `syntaxCandidates authoredTree.raw then
         let key := quote mapping.getId
         clauseCommands := clauseCommands.push (← `(run_cmd validateSyntaxReferences $key $authored))
+      if !termCommands.isEmpty then
+        clauseCommands := clauseCommands.push (← `(run_cmd validateTermParts $authored))
       if !words.isEmpty || !termCommands.isEmpty || registersTermModels authoredTree.raw then
         let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
         let evidence ← match windows with | some known => pure known | none => `([])
