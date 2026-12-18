@@ -281,121 +281,90 @@ formalized_article article1
                         let current : ObjectId := ⟨"synthetic-current"⟩
                         let other : ObjectId := ⟨"synthetic-other"⟩
                         let meaning := fundamentalSystem.model.reading
-                        let criteria (key : ObjectId) (r : ConceptReading) : (ContextualClassification ObjectId) r :=
+                        let socialist : ObjectId := ⟨"cn.constitution.socialism"⟩
+                        let chinese : ObjectId := ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩
+                        let criteria (answer : Option Bool) (key : ObjectId) (r : ConceptReading) :
+                            ContextualClassification ObjectId r :=
                           { criterion := ⟨r, fun object =>
-                              if key == ⟨"cn.constitution.socialism"⟩ then object = current ∨ object = other else object = current⟩ }
-
-                        let Query :=
-                          ObjectClassificationQuery Bool ObjectId ObjectId OrgId ObjectId
-                            (ContextualClassification ObjectId)
-
-                        let query (now : Bool) : Query := {
-                          instant := now
-                          clock := ⟨fun t => if t then 20180311 else 20180310⟩
-                          object := other
-                          classification :=
-                            ⟨fun _ _ => [meaning], fun _ key r => [criteria key r], fun _ _ => true⟩
-                          observed := fun _ _ => True
-                          selectedAt := fun key _ => some ⟨meaning, criteria key meaning⟩
-                          facts :=
-                            [⟨fundamentalSystem.model.expected.owner.id, ⟨"cn.constitution.inUse"⟩, current, ⟨id⟩,
-                              .recorded meaning.source⟩] }
-
-                        let classificationKnown (key : ObjectId) (object : ObjectId)
-                            (expected : (criteria key meaning).criterion.expected object) :
-                            (query true).classification.judgesObjectAt (query true).observed key
-                              ((query true).selectedAt key) (fun _ selected => selected.criterion)
-                                true object true := by
-                          refine ⟨trivial, ⟨meaning, criteria key meaning⟩, rfl,
-                            List.Mem.head _, List.Mem.head _, rfl, ?_⟩
-                          exact ⟨fun _ => rfl, fun _ => expected⟩
-
-                        let generalKnown :
-                            ((fundamentalSystem.socialismInterpretations.first.interpret
-                              fundamentalSystem.model.reading)).judgesObjectAt (query true) true :=
-                          classificationKnown ⟨"cn.constitution.socialism"⟩ other (Or.inr rfl)
-
-                        let restrictedKnown :
-                            ((fundamentalSystem.socialismInterpretations.second.interpret
-                              fundamentalSystem.model.reading)).judgesObjectAt (query true) false :=
-                          ⟨rfl, trivial, current, by decide,
-                            ⟨classificationKnown ⟨"cn.constitution.socialism"⟩ current (Or.inl rfl),
-                             classificationKnown ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩ current rfl⟩, by decide⟩
-
-                        let refinedCriteria (before : Bool) (key : ObjectId) (r : ConceptReading) :
-                            (ContextualClassification ObjectId) r :=
-                          { criteria key r with
+                              if key == socialist then object = current ∨ object = other else object = current⟩
                             regimeCriterion := fun regime =>
                               if regime == stateNature.regime.id then
-                                some ⟨stateNature.reading, fun object =>
-                                  if object == other then some before else none⟩
+                                answer.map (fun result => ⟨stateNature.reading, fun object =>
+                                  if object == other then some result else none⟩)
                               else none }
+                        let query (answer : Option Bool) (now : Bool) :
+                            ObjectClassificationQuery Bool ObjectId ObjectId OrgId ObjectId
+                              (ContextualClassification ObjectId) :=
+                          { instant := now, clock := ⟨fun t => if t then 20180311 else 20180310⟩
+                            object := other
+                            classification :=
+                              ⟨fun _ _ => [meaning], fun _ key r => [criteria answer key r], fun _ _ => true⟩
+                            observed := fun _ _ => True
+                            selectedAt := fun key _ => some ⟨meaning, criteria answer key meaning⟩
+                            facts := [⟨fundamentalSystem.model.expected.owner.id, ⟨"cn.constitution.inUse"⟩,
+                              current, ⟨id⟩, .recorded meaning.source⟩] }
+                        let classified (answer : Option Bool) (key object : ObjectId)
+                            (proof : (criteria answer key meaning).criterion.expected object) :
+                            (query answer true).classification.judgesObjectAt (query answer true).observed
+                              key ((query answer true).selectedAt key) (fun _ selected => selected.criterion)
+                              true object true :=
+                          ⟨trivial, ⟨meaning, criteria answer key meaning⟩, rfl,
+                            List.Mem.head _, List.Mem.head _, rfl, fun _ => rfl, fun _ => proof⟩
 
-                        let withRegimeEvidence (before : Bool) (q : Query) : Query :=
-                          { q with
-                            classification := { q.classification with classificationsAt :=
-                              fun _ key r => [refinedCriteria before key r] }
-                            selectedAt := fun key _ => some ⟨meaning, refinedCriteria before key meaning⟩ }
-
-                        let firstParagraphKnown (answer now : Bool) :
-                            (fundamentalSystem.socialismFromFirst.interpret
-                              fundamentalSystem.model.reading).judgesObjectAt
-                                (withRegimeEvidence answer (query now)) answer := by
-                          refine ⟨?_, trivial, ⟨meaning, refinedCriteria answer ⟨"cn.constitution.socialism"⟩ meaning⟩, rfl,
+                        let general (answer : Option Bool) :
+                            (fundamentalSystem.socialismInterpretations.first.interpret
+                              meaning).judgesObjectAt (query answer true) true :=
+                          classified answer socialist other (Or.inr rfl)
+                        let atDate (answer : Option Bool) :
+                            (fundamentalSystem.socialismInterpretations.second.interpret
+                              meaning).judgesObjectAt (query answer true) false :=
+                          ⟨rfl, trivial, current, rfl,
+                            ⟨classified answer socialist current (Or.inl rfl), classified answer chinese current rfl⟩,
+                            by simp [query, current, other]⟩
+                        let fromFirst (answer now : Bool) :
+                            (fundamentalSystem.socialismFromFirst.interpret meaning).judgesObjectAt
+                              (query (some answer) now) answer := by
+                          refine ⟨?_, trivial, ⟨meaning, criteria (some answer) socialist meaning⟩, rfl,
                             List.Mem.head _, List.Mem.head _, rfl, _, rfl, rfl, true, answer, ?_, ?_, ?_⟩
                           · cases now <;> rfl
                           · exact ⟨fun _ => rfl, fun _ => Or.inr rfl⟩
                           · rfl
                           · cases answer <;> rfl
 
-                        -- AI: Earlier versions need no 2018 context; missing regime evidence never classifies.
+                        -- 回指不依赖 2018 年语境；没有制度限定的证据时不判定。
                         have earlierVersion : (fundamentalSystem.socialismFromFirst.interpret
-                            fundamentalSystem.reading).judgesObjectAt
-                              (withRegimeEvidence true (query false)) true :=
-                          firstParagraphKnown true false
-
+                            fundamentalSystem.reading).judgesObjectAt (query (some true) false) true :=
+                          fromFirst true false
                         have noUnprovedRegime (answer : Bool) :
-                          ¬ (fundamentalSystem.socialismFromFirst.interpret
-                            fundamentalSystem.reading).judgesObjectAt (query true) answer := by
+                            ¬ (fundamentalSystem.socialismFromFirst.interpret
+                              fundamentalSystem.reading).judgesObjectAt (query none true) answer := by
                           intro h
-                          obtain ⟨_, _, selected, named, _, _, _, found, available, _⟩ := h
-                          have same : (⟨meaning, criteria ⟨"cn.constitution.socialism"⟩ meaning⟩ : SelectedReading (ContextualClassification ObjectId))
-                            = selected :=
+                          obtain ⟨_, _, selected, named, _, _, _, _, available, _⟩ := h
+                          have same : (⟨meaning, criteria none socialist meaning⟩ :
+                              SelectedReading (ContextualClassification ObjectId)) = selected :=
                             Option.some.inj named
                           subst selected
                           cases available
 
                         let compare := @CnLaw.Syntax.NodeCompetition.Candidate.objectClassification
                           Bool ObjectId ObjectId OrgId ObjectId (ContextualClassification ObjectId)
-                          fundamentalSystem.model.reading article1.retainedWindow
+                          meaning article1.retainedWindow
                         let alternatives :=
                           #[compare fundamentalSystem.socialismInterpretations.first none,
                             compare fundamentalSystem.socialismInterpretations.second
                               (some fun q instant => article1.sourceInForceAt
-                                q.clock instant (partyLeadership.reading).source = true),
+                                q.clock instant partyLeadership.reading.source = true),
                             compare fundamentalSystem.socialismFromFirst none]
-
                         exact node_competition% socialismInterpretations with alternatives using
-                          #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
-                              exact ⟨query true, true, true, false, rfl, ⟨rfl, rfl⟩,
-                                generalKnown, restrictedKnown, by decide⟩)⟩,
-                            ⟨⟨0, by decide⟩, ⟨2, by decide⟩, by decide, (by
-                              refine ⟨withRegimeEvidence false (query true), true, true, false, rfl, rfl, ?_,
-                                firstParagraphKnown false true, by decide⟩
-                              refine ⟨trivial, ⟨meaning, refinedCriteria false ⟨"cn.constitution.socialism"⟩ meaning⟩, rfl,
-                                  List.Mem.head _, List.Mem.head _, rfl, ?_⟩
-                              exact ⟨fun _ => rfl, fun _ => Or.inr rfl⟩)⟩,
-                            ⟨⟨1, by decide⟩, ⟨2, by decide⟩, by decide, (by
-                              refine ⟨withRegimeEvidence true (query true), true, false, true, ⟨rfl, rfl⟩, rfl, ?_,
-                                firstParagraphKnown true true, by decide⟩
-                              refine ⟨rfl, trivial, current, by decide, ⟨?_, ?_⟩, by decide⟩
-                              · refine ⟨trivial, ⟨meaning, refinedCriteria true ⟨"cn.constitution.socialism"⟩ meaning⟩, rfl,
-                                  List.Mem.head _, List.Mem.head _, rfl, ?_⟩
-                                exact ⟨fun _ => rfl, fun _ => Or.inl rfl⟩
-                              · refine ⟨trivial, ⟨meaning,
-                                refinedCriteria true ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩ meaning⟩, rfl,
-                                  List.Mem.head _, List.Mem.head _, rfl, ?_⟩
-                                exact ⟨fun _ => rfl, fun _ => rfl⟩)⟩] } =>
+                          #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide,
+                              ⟨query none true, true, true, false, rfl, ⟨rfl, rfl⟩,
+                                general none, atDate none, by decide⟩⟩,
+                            ⟨⟨0, by decide⟩, ⟨2, by decide⟩, by decide,
+                              ⟨query (some false) true, true, true, false, rfl, rfl,
+                                general (some false), fromFirst false true, by decide⟩⟩,
+                            ⟨⟨1, by decide⟩, ⟨2, by decide⟩, by decide,
+                              ⟨query (some true) true, true, false, true, ⟨rfl, rfl⟩, rfl,
+                                atDate (some true), fromFirst true true, by decide⟩⟩] } =>
               ClauseTree.word
                 { explanation := "本款未另选时沿用第一款的限定；另有一般读法与 2018 年语境读法。"
                   value := .temporalConcept stateNature.ideology
