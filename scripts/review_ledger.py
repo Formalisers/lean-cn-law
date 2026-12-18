@@ -22,8 +22,19 @@ PAIR_NOTE_CHOICES = frozenset({
     "duty", "exception", "separate", "compatible", "priority", "conflict", "model", "unknown",
 })
 NOTE_CHOICES = frozenset({"", *SINGLE_NOTE_CHOICES, *PAIR_NOTE_CHOICES})
-NOTE_TEXT_LIMIT = 20_000
+NOTE_TEXT_LIMIT = 10_000
 CLOSED_REVIEW_STATUSES = frozenset({"confirmed", "independent", "adopted", "decision"})
+
+
+def _strip_note_text(value):
+    """Reject blank fields under both Python's strip and the browser's trim (BOM)."""
+    return value.strip() if value.replace("\ufeff", "").strip() else ""
+
+
+def _valid_note_text(value):
+    """Match the JavaScript string.length limit in site/assets/review.js (UTF-16 units)."""
+    return (isinstance(value, str) and len(value) <= NOTE_TEXT_LIMIT
+            and len(value.encode("utf-16-le")) <= 2 * NOTE_TEXT_LIMIT)
 
 
 def read_lines(path):
@@ -297,7 +308,9 @@ def collect_pending_urls(index, events, paginate, *, root=ROOT, api_base="https:
 
 
 def format_link_line(entry):
-    return json.dumps(entry, ensure_ascii=False, sort_keys=True, allow_nan=False)
+    # Keep Unicode text readable without breaking splitlines() in JSONL readers.
+    line = json.dumps(entry, ensure_ascii=False, sort_keys=True, allow_nan=False)
+    return line.replace("\x85", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
 def _is_hex(value, length):
@@ -480,17 +493,13 @@ def ingest_notes(notes_path, *, reviewer, source, kind="independent", root=ROOT,
         if choice != "" and choice not in allowed_choices:
             raise ValueError(f"Invalid choice {choice!r} on record {rid}")
 
-        if "reason" not in record or not isinstance(record["reason"], str) or len(record["reason"]) > NOTE_TEXT_LIMIT:
+        if not _valid_note_text(record.get("reason")):
             raise ValueError(f"Missing or invalid reason on record {rid}")
-        reason_clean = record["reason"].strip()
+        reason_clean = _strip_note_text(record["reason"])
 
-        if "preparation" in record and (
-            not isinstance(record["preparation"], str) or len(record["preparation"]) > NOTE_TEXT_LIMIT
-        ):
+        if "preparation" in record and not _valid_note_text(record["preparation"]):
             raise ValueError(f"Invalid preparation text on record {rid}")
-        if "references" in record and (
-            not isinstance(record["references"], str) or len(record["references"]) > NOTE_TEXT_LIMIT
-        ):
+        if "references" in record and not _valid_note_text(record["references"]):
             raise ValueError(f"Invalid references text on record {rid}")
         if "scope" in record and record["scope"] is not None and not _is_hex(record["scope"], 64):
             raise ValueError(f"Invalid 64-hex follow-up scope on record {rid}")
@@ -536,7 +545,7 @@ def ingest_notes(notes_path, *, reviewer, source, kind="independent", root=ROOT,
         if finished:
             if not choice or not reason_clean:
                 raise ValueError(f"Finished record {rid} requires both a valid choice and non-empty reason")
-            if follow is not None and choice != "unknown" and not record.get("references", "").strip():
+            if follow is not None and choice != "unknown" and not _strip_note_text(record.get("references", "")):
                 raise ValueError(f"Finished follow-up record {rid} requires non-empty public references")
             if kind == "independent" and row.get("status") in CLOSED_REVIEW_STATUSES:
                 raise ValueError(
@@ -613,8 +622,16 @@ def main(argv=None):
                         help="Link evidence kind for --ingest-notes (default: independent)")
     parser.add_argument("--proof-evidence", type=Path, metavar="PROOF_JSON",
                         help="Optional compiled proof-evidence bundle when ingesting proof-tracked notes")
+    parser.add_argument("--follow-up", nargs=3, metavar=("BEFORE", "AFTER", "BUNDLE"),
+                        help="Verify the original review_desk snapshots and batch for --ingest-notes")
+    parser.add_argument("--artifact", type=Path, metavar="DIR",
+                        help="Verify a complete publication instead of snapshots. Pass full event SHAs to --follow-up")
     parser.add_argument("--out", type=Path, help="Optional target docs/review/links/YYYY-MM-DD.jsonl file")
     args = parser.parse_args(argv)
+    if args.artifact is not None and args.follow_up is None:
+        parser.error("--artifact requires --follow-up")
+    if args.follow_up is not None and args.ingest_notes is None:
+        parser.error("--follow-up requires --ingest-notes")
     if args.ingest_notes is not None:
         if args.check or args.pending:
             parser.error("--ingest-notes cannot be combined with --check or --pending")
@@ -622,11 +639,25 @@ def main(argv=None):
             parser.error("--ingest-notes requires --reviewer and --source")
         try:
             collected_data = None
-            if args.proof_evidence is not None:
+            if args.follow_up is not None or args.proof_evidence is not None:
                 import build_review
+                collected_data = build_review.collect(ROOT)
+            if args.follow_up is not None:
+                import review_desk
+                before, after, bundle = args.follow_up
+                # Verify the original public packets before attaching per-question proof metadata.
+                if args.artifact is not None:
+                    collected_data = review_desk.from_artifact(
+                        collected_data, args.artifact, before, after, Path(bundle))
+                else:
+                    import review_impact
+                    snapshots = [review_impact.decode(Path(p).read_text(encoding="utf-8"))
+                                 for p in (before, after)]
+                    collected_data = review_desk.select(collected_data, *snapshots, Path(bundle))
+            if args.proof_evidence is not None:
                 import review_proof_version
                 ev = review_proof_version.read_evidence(args.proof_evidence, root=ROOT)
-                collected_data = review_proof_version.attach(build_review.collect(ROOT), ev)
+                collected_data = review_proof_version.attach(collected_data, ev)
                 collected_data["proofReview"] = True
             entries = ingest_notes(
                 args.ingest_notes,
@@ -636,7 +667,7 @@ def main(argv=None):
                 collected=collected_data,
                 out_path=args.out,
             )
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
             parser.error(str(exc))
         if args.out is None:
             for entry in entries:

@@ -102,6 +102,21 @@ def _make_statute(
     )
 
 
+class CompiledNormParserTests(unittest.TestCase):
+    def test_string_whitespace_is_independent_of_escapes(self):
+        for quoted, expected in (('"甲"', "甲"), ('"甲\\n"', "甲\n")):
+            with self.subTest(quoted=quoted):
+                expr = f'⟨.duty, {quoted}\t, "履行", ["材料"\t,\n"记录"], [], "", "", "", [], "条文"⟩'
+                rule, = ds.parse_compiled_norms_expr(expr)
+                self.assertEqual(rule.who, expected)
+                self.assertEqual(rule.cond, ("材料", "记录"))
+
+    def test_truncated_string_list_raises_a_parse_error(self):
+        for expr in ('["甲",', '["甲",   ', '[   '):
+            with self.subTest(expr=expr), self.assertRaises(ValueError):
+                ds._parse_lean_str_list(expr, 0)
+
+
 class DefectScannerDetectorsTests(unittest.TestCase):
     """Test all 6 deterministic detectors on both positive anomalies (with exact witnesses) and clean rules."""
 

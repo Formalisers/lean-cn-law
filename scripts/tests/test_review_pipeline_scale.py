@@ -12,13 +12,18 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_defect_ledger
 import build_review
+import review_desk
+import review_exchange
+import review_impact
 import review_ledger
+import review_queue
 
 
 NODE_BIN = shutil.which("node")
@@ -715,6 +720,103 @@ class ReviewLedgerPendingAndIngestTests(unittest.TestCase):
             )
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 review_ledger.main(["--ingest-notes", str(notes_file)])
+
+
+class FollowUpIngestTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        rows = []
+        for rid in ("changed", "unchanged"):
+            row = dict(id=rid, edition="edition", title="公开依据", headline="待核对的问题",
+                       summary="当前材料", aliases=[], other=[], theorems=["Example.main"],
+                       evidence=dict(files=["Example.lean"], theorems=["Example.main"],
+                                     sources=[["scan", rid]]))
+            row["key"] = build_review.question_key(row)
+            rows.append(row)
+        self.current = dict(edition="edition", groups=[rows, [], [], []])
+        self.enterContext(patch.object(build_review, "collect", return_value=self.current))
+        before = review_impact.snapshot(self.current, "a" * 40)
+        before["questions"]["changed"]["primary"]["summary"] = "旧版材料"
+        after = review_impact.snapshot(self.current, "b" * 40)
+        self.before, self.after, self.bundle = root / "before.json", root / "after.json", root / "bundle"
+        self.before.write_text(review_impact.encode(before), encoding="utf-8")
+        self.after.write_text(review_impact.encode(after), encoding="utf-8")
+        manifest, packets = review_queue.build_bundle(before, after, None, review_exchange.packets(self.current))
+        review_queue.write_bundle(self.bundle, manifest, packets)
+        self.desk = review_desk.select(self.current, before, after, self.bundle)
+        [row] = self.desk["pilot"]
+        self.note = dict(id=row["id"], key=row["key"], edition=row["edition"], choice="yes",
+                         reason="已核对修订内容", finished=True, references="公开依据",
+                         scope=self.desk["followUp"]["scope"])
+        self.notes = root / "legal-review.json"
+        self.batch = ("--follow-up", self.before, self.after, self.bundle)
+
+    def ingest(self, record, *args):
+        payload = dict(version="review-2/edition", records=[record])
+        self.notes.write_text(json.dumps(payload), encoding="utf-8")
+        with redirect_stdout(io.StringIO()) as stdout:
+            review_ledger.main(["--ingest-notes", str(self.notes), "--reviewer", "reviewer",
+                                "--source", "issues/2349#issuecomment-9001", *map(str, args)])
+        return json.loads(stdout.getvalue()) if stdout.getvalue() else None
+
+    def reject(self, message, record, *args):
+        with redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as error:
+            self.ingest(record, *args)
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn(message, stderr.getvalue())
+
+    def test_follow_up_notes_require_the_original_batch_and_references(self):
+        self.reject("scope mismatch", self.note)
+        self.assertEqual(self.ingest(self.note, *self.batch)["ids"], ["changed"])
+        self.reject("scope mismatch", dict(self.note, scope="0" * 64), *self.batch)
+        self.reject("public references", dict(self.note, references=" "), *self.batch)
+        unknown = dict(self.note, choice="unknown", references="")
+        self.assertEqual(self.ingest(unknown, *self.batch)["reason"], self.note["reason"])
+        outside = self.current["groups"][0][1]
+        forged = dict(self.note, id=outside["id"], key=outside["key"])
+        self.reject("Unknown review question ID", forged, *self.batch)
+        self.reject("missing required proof basis", self.note, *self.batch, "--proof-evidence", self.after)
+
+    def test_note_text_uses_the_browser_utf16_limit(self):
+        for field in ("reason", "preparation", "references"):
+            for full in ("甲" * 10000, "\U00020000" * 5000):
+                with self.subTest(field=field, chars=len(full)):
+                    row = {**self.note, field: full}
+                    self.assertEqual(self.ingest(row, *self.batch)["ids"], ["changed"])
+                    self.reject(field, {**row, field: full + "甲"}, *self.batch)
+
+    def test_note_whitespace_and_jsonl_round_trip(self):
+        for blank in (" \ufeff\u3000", "\x85"):
+            self.reject("non-empty reason", dict(self.note, reason=blank), *self.batch)
+            self.reject("non-empty public references", dict(self.note, references=blank), *self.batch)
+        reason = "甲\x85乙\u2028丙\u2029丁"
+        output = self.bundle.parent / "links.jsonl"
+        for _ in range(2):
+            self.ingest(dict(self.note, reason=reason), *self.batch, "--out", output)
+            [entry] = review_ledger.read_lines(output)
+            self.assertEqual(entry["reason"], reason)
+
+    def test_follow_up_rechecks_both_files_before_writing(self):
+        output = self.bundle.parent / "links.jsonl"
+        for name, replacement, error in (("questions.jsonl", "", "questions is empty"),
+                                         ("manifest.json", "{}", "manifest differs")):
+            with self.subTest(name=name):
+                path = self.bundle / name
+                original = path.read_bytes()
+                path.write_text(replacement, encoding="utf-8")
+                self.reject(error, self.note, *self.batch, "--out", output)
+                self.assertFalse(output.exists())
+                path.write_bytes(original)
+
+    def test_follow_up_publication_uses_the_event_commits_and_verified_selection(self):
+        artifact = self.bundle.parent / "artifact"
+        interval = ("a" * 40, "b" * 40)
+        args = ("--artifact", artifact, "--follow-up", *interval, self.bundle)
+        self.reject("requires --follow-up", self.note, "--artifact", artifact)
+        self.reject("specify both full event commits", self.note, "--artifact", artifact, *self.batch)
+        with patch.object(review_desk, "from_artifact", return_value=self.desk) as verify:
+            self.assertEqual(self.ingest(self.note, *args)["ids"], ["changed"])
+            verify.assert_called_once_with(self.current, artifact, *interval, self.bundle)
 
 
 @unittest.skipUnless(NODE_BIN, "Node.js binary required for JS VM execution tests")

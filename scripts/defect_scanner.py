@@ -328,7 +328,7 @@ def _read_lean_str(buf: str, pos: int, label: str) -> tuple[str, int]:
         if end_q != -1 and "\\" not in buf[pos + 1 : end_q]:
             val = buf[pos + 1 : end_q]
             nxt = end_q + 1
-            while nxt < n and buf[nxt] == " ":
+            while nxt < n and buf[nxt].isspace():
                 nxt += 1
             return val, nxt
     ms = _LEAN_STR_RE.match(buf, pos)
@@ -360,9 +360,11 @@ def _parse_lean_str_list(buf: str, pos: int) -> tuple[tuple[str, ...], int]:
     pos += 1
     out: list[str] = []
     while pos < n:
-        while pos < n and buf[pos] in " ,":
+        while pos < n and (buf[pos] == "," or buf[pos].isspace()):
             pos += 1
-        if pos < n and buf[pos] == "]":
+        if pos == n:
+            break
+        if buf[pos] == "]":
             return tuple(out), pos + 1
         if buf[pos] == '"':
             end_q = buf.find('"', pos + 1)
