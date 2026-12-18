@@ -256,11 +256,16 @@ formalized_article article4
                       value := .term undermining }
               -- AI 层级原文：名词短语｜民族团结
               | NOUN export_term ethnicUnityTerm
-                | NOUN "民族"
-                | NOUN "团结"
+                | NOUN "民族" =>
+                    use_term ethnicEquality.communityTerm =>
+                      model_word unityGroup : ObjectId := ethnicEquality.community =>
+                        { explanation := "限定本短语所涉及的民族群体。", value := .term unityGroup }
+                | NOUN "团结" =>
+                    model_word unityHead : ObjectId := protectionAndRelations.unity =>
+                      { explanation := "复用同条前句的团结关系。", value := .term unityHead }
                 , { description := "把前句民族关系中的团结性质放在破坏的对象位置，不把任意团结都算进来。"
                     formalization := fun node =>
-                      model_phrase root_field unityTarget : ObjectId := protectionAndRelations.unity => node }
+                      model_phrase root_field unityTarget : ObjectId := ethnicConductBans.unityHead => node }
             | CCONJ "和" []
             -- AI 层级原文：动词短语｜制造民族分裂
             | VERB .conj
@@ -270,12 +275,16 @@ formalized_article article4
                       value := .term causing }
               -- AI 层级原文：名词短语｜民族分裂
               | NOUN export_term ethnicDivisionTerm
-                | NOUN "民族"
-                | NOUN "分裂"
+                | NOUN "民族" =>
+                    use_term ethnicEquality.communityTerm =>
+                      model_word divisionGroup : ObjectId := ethnicEquality.community =>
+                        { explanation := "限定本短语所涉及的民族群体。", value := .term divisionGroup }
+                | NOUN "分裂" =>
+                    model_word divisionHead : ObjectId := ⟨"cn.constitution.art4.ethnicDivision"⟩ =>
+                      { explanation := "指民族之间的分裂，不能从团结证据不足反推。", value := .term divisionHead }
                 , { description := "这里是制造的对象「民族分裂」，不是空间分割，也不能由团结缺证推出。"
                     formalization := fun node =>
-                      model_phrase root_field divisionTarget : ObjectId :=
-                        ⟨"cn.constitution.art4.ethnicDivision"⟩ => node }
+                      model_phrase root_field divisionTarget : ObjectId := ethnicConductBans.divisionHead => node }
           | PART "的" []
         | NOUN "行为"
       , { description := "同一待核行为构成破坏民族团结或制造民族分裂即落入此项；不认定制裁。",
@@ -291,8 +300,11 @@ formalized_article article4
               (fun force get =>
                 if ethnicConductBans.divisionModality == .prohibition then
                   divisionRule.activeStatus
-                    (force, get ethnicConductBans.undermining ethnicConductBans.unityTarget,
-                      get ethnicConductBans.causing ethnicConductBans.divisionTarget)
+                    (force,
+                      (FactStatus.ofBool (ethnicConductBans.unityGroup == ethnicEquality.community)).and
+                        (get ethnicConductBans.undermining ethnicConductBans.unityTarget),
+                      (FactStatus.ofBool (ethnicConductBans.divisionGroup == ethnicEquality.community)).and
+                        (get ethnicConductBans.causing ethnicConductBans.divisionTarget))
                 else .undetermined) => node }
     | PUNCT "。"
 
