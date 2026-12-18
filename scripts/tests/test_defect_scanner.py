@@ -287,7 +287,8 @@ class DefectScannerDetectorsTests(unittest.TestCase):
         self.assertEqual(ds.detect_penalty_or_tier_cliff(st_clean), [])
 
     def test_detector3_deontic_tension(self) -> None:
-        # Positive: same subject + same governing action verb with duty vs prohibition and no exception marker
+        # Positive: same subject + same governing action verb with duty vs prohibition and no exception marker;
+        # machine-screened modal pairs MUST stay conservatively classified as interpretiveGap + standard priority!
         st_pos = _make_statute(
             [
                 _make_article(
@@ -302,12 +303,15 @@ class DefectScannerDetectorsTests(unittest.TestCase):
         hits = ds.detect_deontic_tension(st_pos)
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]["subkind"], "must_vs_prohibited")
+        self.assertEqual(hits[0]["hypothesis_taxonomy"], "interpretiveGap")
+        self.assertEqual(hits[0]["priority"], "standard")
         self.assertEqual(hits[0]["witness"]["subject"], "托管机构")
 
         # Negative clean controls:
         # 1) Explicit `前款`/`但...除外` exception
-        # 2) Complementary `符合条件` vs `不符合条件`
+        # 2) Complementary `符合条件` vs `不符合条件` & internal negation (`法律明文规定...` vs `法律没有明文规定...`)
         # 3) Shared noun object with distinct verbs (`不得取得` vs `应当处分`)
+        # 4) Complementary positive duty + negative harm/refusal prohibition (`应当保护...不得破坏`, `必须招收...不得拒绝招收`)
         st_clean = _make_statute(
             [
                 _make_article(
@@ -339,12 +343,104 @@ class DefectScannerDetectorsTests(unittest.TestCase):
                         "2": [_make_norm("控股子公司应当及时处分该上市公司的股份。", kind="duty", who="控股子公司", what="及时处分该上市公司的股份")],
                     },
                 ),
+                _make_article(
+                    "9",
+                    {
+                        "1": [
+                            _make_norm("公民和组织应当保护国防设施，不得破坏、危害国防设施。", kind="duty", who="公民和组织", what="保护国防设施"),
+                            _make_norm("不得破坏、危害国防设施。", kind="prohibition", who="公民和组织", what="不得破坏、危害国防设施"),
+                        ]
+                    },
+                ),
+                _make_article(
+                    "10",
+                    {
+                        "1": [
+                            _make_norm(
+                                "法律明文规定为犯罪行为的，依照法律定罪处刑",
+                                kind="duty",
+                                who="司法机关",
+                                what="对法律明文规定为犯罪行为的，依照法律定罪处刑",
+                                cond=("法律明文规定为犯罪行为",),
+                            ),
+                            _make_norm(
+                                "法律没有明文规定为犯罪行为的，不得定罪处刑。",
+                                kind="prohibition",
+                                who="司法机关",
+                                what="不得对法律没有明文规定为犯罪行为的定罪处刑",
+                                cond=("法律没有明文规定为犯罪行为",),
+                            ),
+                        ]
+                    },
+                ),
             ]
         )
         self.assertEqual(ds.detect_deontic_tension(st_clean), [])
 
+        # Quote guard: _pick_verbatim_quote NEVER silently returns an unrelated first sentence when needle is absent
+        art_unmatched = _make_article(
+            "63",
+            {"1": [_make_norm("股东会会议由董事会召集，董事长主持。", kind="procedure")]},
+        )
+        self.assertEqual(ds._pick_verbatim_quote(art_unmatched, "不存在的检索词"), "")
+
     def test_detector4_voting_denominator_ambiguity(self) -> None:
+        # Positive A: resolution passing clause genuinely leaves denominator (`全体` vs `出席/到会`) unspecified
+        # Positive B: single resolution passing clause mixes contradictory `出席` and `全体` denominators on the same metric
         st_pos = _make_statute(
+            [
+                _make_article(
+                    "120",
+                    {"1": [_make_norm("与审议事项有关联关系的委员，不得参与表决。", kind="prohibition", who="委员", what="不得参与表决")]},
+                ),
+                _make_article(
+                    "121",
+                    {
+                        "1": [
+                            _make_norm(
+                                "审计委员会作出决议，应当经审计委员会成员的过半数通过。",
+                                kind="procedure",
+                                who="审计委员会",
+                                what="作出决议应当经审计委员会成员的过半数通过",
+                            )
+                        ]
+                    },
+                ),
+                _make_article(
+                    "122",
+                    {
+                        "1": [
+                            _make_norm(
+                                "评审委员会作出决议，应当经出席会议的全体委员三分之二以上通过。",
+                                kind="procedure",
+                                who="评审委员会",
+                                what="作出决议应当经出席会议的全体委员三分之二以上通过",
+                            )
+                        ]
+                    },
+                ),
+            ]
+        )
+        hits = ds.detect_voting_denominator_ambiguity(st_pos)
+        by_art = {tuple(h["articles"]): h for h in hits}
+        self.assertIn(("121",), by_art)
+        self.assertEqual(by_art[("121",)]["subkind"], "unspecified_voting_denominator")
+        self.assertIn("120", by_art[("121",)]["related_articles"])
+        w = by_art[("121",)]["witness"]
+        self.assertTrue(w["passes_under_sub_pool"])
+        self.assertFalse(w["passes_under_total_pool"])
+        self.assertGreater(Fraction(w["yes_votes"], w["sub_pool"]), Fraction(1, 2))
+        self.assertLessEqual(Fraction(w["yes_votes"], w["total_pool"]), Fraction(1, 2))
+
+        self.assertIn(("122",), by_art)
+        self.assertEqual(by_art[("122",)]["subkind"], "contradictory_voting_denominator")
+
+        # Negative clean controls:
+        # 1) Dual-threshold Bankruptcy Law Art. 64 formula explicitly specifying both denominators
+        # 2) Separate quorum (`过半数出席方可举行`) + explicit passing denominator (`全体董事的过半数通过`)
+        # 3) Explicit denominator + separate signature sentence mentioning `出席会议的监事...签名`
+        # 4) Interim presiding-director selection (`由过半数的董事共同推举一名董事主持`) + non-voting procedural rule
+        st_clean = _make_statute(
             [
                 _make_article(
                     "59",
@@ -357,27 +453,27 @@ class DefectScannerDetectorsTests(unittest.TestCase):
                             _make_norm(
                                 "债权人会议的决议，由出席会议的有表决权的债权人过半数通过，并且其所代表的债权额占无财产担保债权总额的二分之一以上。",
                                 kind="procedure",
-                                who="债权人会议",
-                                what="决议由出席会议的有表决权的债权人过半数通过",
                             )
                         ]
                     },
                 ),
+                _make_article(
+                    "73",
+                    {"1": [_make_norm("董事会会议应当有过半数的董事出席方可举行。董事会作出决议，应当经全体董事的过半数通过。", kind="procedure")]},
+                ),
+                _make_article(
+                    "81",
+                    {
+                        "1": [_make_norm("监事会决议应当经全体监事的过半数通过。", kind="procedure")],
+                        "2": [_make_norm("监事会应当对所议事项的决定作成会议记录，出席会议的监事应当在会议记录上签名。", kind="duty")],
+                    },
+                ),
+                _make_article(
+                    "63",
+                    {"1": [_make_norm("副董事长不能履行职务或者不履行职务的，由过半数的董事共同推举一名董事主持。", kind="procedure")]},
+                ),
+                _make_article("1", {"1": [_make_norm("评审小组由五名专家组成，独立发表书面评审意见。", kind="procedure")]}),
             ]
-        )
-        hits = ds.detect_voting_denominator_ambiguity(st_pos)
-        self.assertEqual(len(hits), 1)
-        w = hits[0]["witness"]
-        self.assertEqual(hits[0]["articles"], ["64"])
-        self.assertIn("59", hits[0]["related_articles"])
-        self.assertTrue(w["passes_under_sub_pool"])
-        self.assertFalse(w["passes_under_total_pool"])
-        self.assertGreater(Fraction(w["yes_votes"], w["sub_pool"]), Fraction(1, 2))
-        self.assertLessEqual(Fraction(w["yes_votes"], w["total_pool"]), Fraction(1, 2))
-
-        # Clean control: non-voting procedural rule
-        st_clean = _make_statute(
-            [_make_article("1", {"1": [_make_norm("评审小组由五名专家组成，独立发表书面评审意见。", kind="procedure")]})]
         )
         self.assertEqual(ds.detect_voting_denominator_ambiguity(st_clean), [])
 
@@ -539,7 +635,7 @@ class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
     """Live-repository smoke, obligation/template schema, hygiene, and performance tests."""
 
     def test_live_benchmark_statutes_and_deleted_article_detection(self) -> None:
-        # 1) Bankruptcy Law (`cn_03_020`): fast CPU (<2s) + voting denominator ambiguity on Art. 64/84/97
+        # 1) Bankruptcy Law (`cn_03_020`): fast CPU (<2s); explicit dual-threshold Art. 64/84/97 MUST NOT false-positive!
         t0, cpu0 = time.perf_counter(), time.process_time()
         res_bk = ds.scan_repository(ROOT, law_id="cn_03_020")
         self.assertLess(time.process_time() - cpu0, 2.0)
@@ -549,9 +645,11 @@ class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
         bk_voting_arts = {
             a for fn in st_bk["scanner_findings"] if fn["detector"] == "voting_denominator_ambiguity" for a in fn["articles"]
         }
-        self.assertTrue({"64", "84", "97"}.issubset(bk_voting_arts))
+        self.assertTrue(bk_voting_arts.isdisjoint({"64", "84", "97"}))
 
-        # 2) Company Law (`cn_03_007`): fast CPU (<2s) + Art. 252 penalty cliff + Art. 265 50% boundary gap + Art. 66/116 voting
+        # 2) Company Law (`cn_03_007`): fast CPU (<2s) + Art. 252 penalty cliff + Art. 265 50% boundary gap +
+        #    Art. 121 genuinely unspecified audit-committee voting denominator (contrasting with Art. 137 `全体成员`),
+        #    while ALL explicit-denominator articles (15, 63, 66, 73, 81, 104, 116, 124, 135, 146) MUST NOT trigger!
         t0, cpu0 = time.perf_counter(), time.process_time()
         res_co = ds.scan_repository(ROOT, law_id="cn_03_007")
         self.assertLess(time.process_time() - cpu0, 2.0)
@@ -561,8 +659,10 @@ class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
         co_by_det = {(fn["detector"], tuple(fn["articles"])) for fn in st_co["scanner_findings"]}
         self.assertIn(("penalty_or_tier_cliff", ("252",)), co_by_det)
         self.assertIn(("boundary_collision_or_gap", ("265",)), co_by_det)
-        self.assertIn(("voting_denominator_ambiguity", ("66",)), co_by_det)
-        self.assertIn(("voting_denominator_ambiguity", ("116",)), co_by_det)
+        self.assertIn(("voting_denominator_ambiguity", ("121",)), co_by_det)
+        for clean_co_art in ("15", "63", "66", "73", "81", "104", "116", "124", "135", "146"):
+            self.assertNotIn(("voting_denominator_ambiguity", (clean_co_art,)), co_by_det)
+        self.assertNotIn(("deontic_tension", ("63",)), co_by_det)
 
         # 3) Administrative Penalty Law (`cn_04_026`): fast CPU (<2s) + aggregates existing leads
         t0, cpu0 = time.perf_counter(), time.process_time()
@@ -577,12 +677,39 @@ class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
         res_cr = ds.scan_repository(ROOT, law_id="cn_08_001", art_start=198, art_end=200)
         self.assertIn("199", res_cr["statutes"][0]["deleted_articles"])
 
+    def test_live_negative_controls_for_voting_and_deontic_detectors(self) -> None:
+        # Academic Degrees Law (`cn_04_079`) Art. 10 explicitly states `全体组成人员的三分之二以上出席` and `全体组成人员的过半数通过`
+        res_deg = ds.scan_repository(ROOT, law_id="cn_04_079", single_article="10")
+        deg_voting = [f for f in res_deg["statutes"][0]["scanner_findings"] if f["detector"] == "voting_denominator_ambiguity"]
+        self.assertEqual(deg_voting, [])
+
+        # Live negative controls for complementary duties / mutually exclusive conditions in `detect_deontic_tension`:
+        # - National Defense Law (`cn_02_034`) Art. 55 (`应当保护国防设施，不得破坏、危害国防设施`)
+        # - Criminal Law (`cn_08_001`) Art. 3 (`法律明文规定...定罪处刑；法律没有明文规定...不得定罪处刑`)
+        # - Commercial Bank Law (`cn_03_008`) Art. 33 & Art. 52 (`应当保证...支付，不得拖延、拒绝支付` / `应当遵守...违反...`)
+        # - Higher Education Law (`cn_04_035`) Art. 9 (`必须招收...残疾学生入学，不得因其残疾而拒绝招收`)
+        # - Company Law (`cn_03_007`) Art. 63
+        for law_id, art_no in (
+            ("cn_02_034", "55"),
+            ("cn_08_001", "3"),
+            ("cn_03_008", "33"),
+            ("cn_03_008", "52"),
+            ("cn_04_035", "9"),
+            ("cn_03_007", "63"),
+        ):
+            with self.subTest(law_id=law_id, article=art_no):
+                res = ds.scan_repository(ROOT, law_id=law_id, single_article=art_no)
+                deontic_hits = [
+                    f for f in res["statutes"][0]["scanner_findings"] if f["detector"] == "deontic_tension"
+                ]
+                self.assertEqual(deontic_hits, [])
+
     def test_cli_emit_obligations_and_finding_template_hygiene(self) -> None:
-        # 1) `--emit-obligations` on Bankruptcy Law Art. 64
+        # 1a) `--emit-obligations` on Company Law Art. 121 (unspecified voting denominator -> Interpretation.Reading track)
         out_buf = io.StringIO()
         rc = 0
         with redirect_stdout(out_buf):
-            rc = ds.main(["--law", "cn_03_020", "--article", "64", "--emit-obligations"])
+            rc = ds.main(["--law", "cn_03_007", "--article", "121", "--emit-obligations"])
         self.assertEqual(rc, 0)
         md = out_buf.getvalue()
         self.assertIn("非实锤法律缺陷结论", md)
@@ -591,6 +718,12 @@ class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
         self.assertIn("DisagreeOn", md)
         for label, rx in BANNED_PUBLIC_JARGON:
             self.assertIsNone(rx.search(md), f"--emit-obligations leaked banned jargon {label}")
+
+        # 1b) `--emit-obligations` on Bankruptcy Law Art. 64 (explicit dual-threshold -> clean positive formalization track)
+        bk_buf = io.StringIO()
+        with redirect_stdout(bk_buf):
+            self.assertEqual(ds.main(["--law", "cn_03_020", "--article", "64", "--emit-obligations"]), 0)
+        self.assertIn("常规正面深度建模条文", bk_buf.getvalue())
 
         # 2) `--emit-finding-template` on Company Law Art. 252
         tpl_buf = io.StringIO()
@@ -689,6 +822,12 @@ class DefectScannerLiveRepoAndCLITests(unittest.TestCase):
         self.assertEqual(s["compiled_norms_scanned"], 48546)
         self.assertGreater(s["scanner_findings_total"], 50)
         self.assertGreater(s["truncation_warnings_total"], 100)
+        for st in payload["statutes"]:
+            for fn in st["scanner_findings"]:
+                self.assertTrue(fn["quote"], f"Empty quote in {st['law_id']} {fn['id']}")
+                if fn["detector"] == "deontic_tension":
+                    self.assertEqual(fn["hypothesis_taxonomy"], "interpretiveGap")
+                    self.assertEqual(fn["priority"], "standard")
 
 
 if __name__ == "__main__":

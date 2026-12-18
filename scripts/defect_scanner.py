@@ -244,6 +244,7 @@ class ArticleRecord:
 
     def verbatim_quotes(self) -> list[str]:
         quotes = [n.quote for _, n in self.all_norms() if n.quote]
+        quotes.extend(cp for cp in self.corpus_paras.values() if cp)
         if self.corpus_text:
             quotes.append(self.corpus_text)
         return quotes
@@ -1323,12 +1324,11 @@ _STRICT_MIN_RE = re.compile(r"(?<!不)(?<!不得)超过[^，。；]{0,20}最低[
 
 _EXCEPTION_MARKER_RE = re.compile(
     r"(?:但[^。；]*除外|但是|除[^，。；]{1,35}外|前款|前两款|前三款|前条|"
-    r"另有规定|依照(?:本法)?第[零〇一二三四五六七八九十百千万两0-9]+条|"
-    r"按照(?:本法)?第[零〇一二三四五六七八九十百千万两0-9]+条|"
-    r"根据(?:本法)?第[零〇一二三四五六七八九十百千万两0-9]+条)"
+    r"另有规定|(?:依照|按照|根据|依据)(?:本法)?第[零〇一二三四五六七八九十百千万两0-9]+条)"
 )
 
-_VOTING_KEYWORD_RE = re.compile(r"(?:表决|决议|选举|通过|同意)")
+_VOTING_KEYWORD_RE = re.compile(r"(?:表决|决议|决定|选举|通过|同意|赞成)")
+_VOTING_RATIO_ALT = r"过半数|半数以上|二分之一以上|三分之二以上|四分之三以上|五分之四以上"
 _VOTING_RATIO_SPECS: tuple[tuple[re.Pattern[str], Fraction, bool, str], ...] = (
     (re.compile(r"过半数"), Fraction(1, 2), True, "过半数"),
     (re.compile(r"半数以上"), Fraction(1, 2), False, "半数以上"),
@@ -1336,6 +1336,28 @@ _VOTING_RATIO_SPECS: tuple[tuple[re.Pattern[str], Fraction, bool, str], ...] = (
     (re.compile(r"三分之二以上"), Fraction(2, 3), False, "三分之二以上"),
     (re.compile(r"四分之三以上"), Fraction(3, 4), False, "四分之三以上"),
     (re.compile(r"五分之四以上"), Fraction(4, 5), False, "五分之四以上"),
+)
+_VOTING_RATIO_MAP: dict[str, tuple[Fraction, bool]] = {
+    label: (frac, strict_gt) for _, frac, strict_gt, label in _VOTING_RATIO_SPECS
+}
+_VOTING_PASS_CLAUSE_RE = re.compile(
+    rf"(?P<prefix>[^，。；\n]{{0,48}}?)(?P<ratio>{_VOTING_RATIO_ALT})(?P<mid>[^，。；\n]{{0,18}}?)(?P<verb>通过|同意|赞成|表决通过|选举产生|始得当选|决定)"
+)
+_VOTING_REVERSE_PASS_CLAUSE_RE = re.compile(
+    rf"(?P<verb>通过|同意|赞成|作出决议|作出决定|表决)(?P<mid>[^，。；\n]{{0,16}}?)(?:须|应当|由|经|以)(?P<prefix>[^，。；\n]{{0,24}}?)(?P<ratio>{_VOTING_RATIO_ALT})"
+)
+_VOTING_NON_PASS_FILTER_RE = re.compile(
+    r"(?:出席[^，。；\n]{0,8}(?:方可|始得|才可)|参加[^，。；\n]{0,8}(?:方可|始得)|参与表决|"
+    r"推举一名|候选人人数|当选人数|当选代表的人数|不得在公司担任|提议召开|请求召开)"
+)
+_EXPLICIT_VOTING_DENOM_RE = re.compile(
+    r"(?:全体|总数|总额|总人数|总和|全部|实有|应到|"
+    r"出席|到会|参加(?:会议|大会|投票|表决)|参与表决|投票(?:人员|的村民|的选民|的代表)|在场|"
+    r"(?:代表|持有|占|所持)[^，。；\n]{0,20}(?:表决权|股份|出资|债权|份额|面积)|"
+    r"有表决权(?:的)?|无关联关系(?:的)?(?:董事|股东|委员|成员))"
+)
+_CONFLICTING_SINGLE_CLAUSE_DENOM_RE = re.compile(
+    r"(?:(?:出席|到会|在场)[^，。；\n并且]{0,14}(?:全体|总数|总额)|(?:全体|总数|总额)[^，。；\n并且]{0,14}(?:出席|到会|在场))"
 )
 _VOTING_EXCLUSION_RE = re.compile(
     r"(?:没有表决权|不享有表决权|不得行使表决权|无表决权|表决权受限制|回避表决|不得参与表决|"
@@ -1396,21 +1418,42 @@ def _deterministic_id(seed: str) -> str:
     return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:12]
 
 
+def _verbatim_sentences(block: str) -> list[str]:
+    out: list[str] = []
+    for raw in _SENT_PERIOD_SPLIT_RE.split(block):
+        s = raw.strip()
+        if s and s in block:
+            out.append(s)
+    return out
+
+
 def _pick_verbatim_quote(article: ArticleRecord, needle: str = "", para_no: str = "") -> str:
-    """Return a 100% verbatim quote from `CnLawNational/N` or `corpus/` containing `needle`."""
+    """Return a 100% verbatim quote from `CnLawNational/N` or `corpus/` containing `needle`.
+
+    When `needle` is provided, NEVER falls back to an unrelated first sentence: returns `""`
+    if no verbatim source in `article` contains `needle`.
+    """
     candidates: list[str] = []
     if para_no and para_no in article.norms_by_para:
         candidates.extend(n.quote for n in article.norms_by_para[para_no] if n.quote)
+    if para_no and para_no in article.corpus_paras and article.corpus_paras[para_no]:
+        cp = article.corpus_paras[para_no]
+        candidates.extend(_verbatim_sentences(cp))
+        candidates.append(cp)
     candidates.extend(n.quote for _, n in article.all_norms() if n.quote)
-    if para_no and para_no in article.corpus_paras:
-        candidates.append(article.corpus_paras[para_no])
+    for cp in article.corpus_paras.values():
+        if cp:
+            candidates.extend(_verbatim_sentences(cp))
+            candidates.append(cp)
     if article.corpus_text:
+        candidates.extend(_verbatim_sentences(article.corpus_text))
         candidates.append(article.corpus_text)
 
     if needle:
         for q in candidates:
             if needle in q:
                 return q
+        return ""
     return candidates[0] if candidates else ""
 
 
@@ -1596,8 +1639,10 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                     w_disp = _format_unit_witness(val, unit)
                     dedup = ("gap", art.article_key, unit, _frac_str(val))
                     if dedup not in seen_keys:
-                        seen_keys.add(dedup)
                         quote = _pick_verbatim_quote(art, gt_c["token"]) or _pick_verbatim_quote(art, lt_c["token"])
+                        if not quote:
+                            continue
+                        seen_keys.add(dedup)
                         findings.append(
                             {
                                 "id": _deterministic_id(f"scan|boundary_gap|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"),
@@ -1657,8 +1702,10 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                         dedup = ("collision", art.article_key, unit, _frac_str(val))
                         if dedup in seen_keys:
                             continue
-                        seen_keys.add(dedup)
                         quote = _pick_verbatim_quote(art, ge_c["token"]) or _pick_verbatim_quote(art, le_c["token"])
+                        if not quote:
+                            continue
+                        seen_keys.add(dedup)
                         findings.append(
                             {
                                 "id": _deterministic_id(f"scan|boundary_collision|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"),
@@ -1711,8 +1758,10 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                             w_disp = _format_unit_witness(solved["witness_fraction"], unit)
                             dedup = ("int_gap", art.article_key, unit, solved["witness_x"])
                             if dedup not in seen_keys:
+                                quote = _pick_verbatim_quote(art, le_c["token"]) or _pick_verbatim_quote(art, ge_c["token"])
+                                if not quote:
+                                    continue
                                 seen_keys.add(dedup)
-                                quote = _pick_verbatim_quote(art, le_c["token"])
                                 findings.append(
                                     {
                                         "id": _deterministic_id(f"scan|int_gap|{statute.law_id}|{art.article_key}|{unit}|{solved['witness_x']}"),
@@ -1748,29 +1797,31 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
             phrase = m_smin.group(0)
             dedup = ("strict_min", art.article_key, phrase)
             if dedup not in seen_keys:
-                seen_keys.add(dedup)
-                findings.append(
-                    {
-                        "id": _deterministic_id(f"scan|strict_min|{statute.law_id}|{art.article_key}|{phrase}"),
-                        "detector": "boundary_collision_or_gap",
-                        "subkind": "strict_gt_on_minimum_threshold",
-                        "law_id": statute.law_id,
-                        "articles": [art.article_key],
-                        "topic_class": "threshold_or_boundary_gap",
-                        "hypothesis_taxonomy": "legislativeDefect",
-                        "priority": "high",
-                        "witness": {
-                            "unit": "statutory_minimum",
-                            "x_star": "min_threshold",
-                            "matched_phrase": phrase,
-                            "solver": "exact_fraction+z3" if z3 is not None else "exact_fraction",
-                        },
-                        "title_zh": f"第{art.article_key}条对法定最低门槛使用不含本数的「超过」，导致恰好达标点被排除",
-                        "summary_zh": f"条文以严格大于词「{phrase}」界定达标条件，致使实际数额恰好等于法定最低门槛时反不满足字面要件。",
-                        "counterexample_zh": f"反例情景：当实际数值 x* 恰好等于法定最低门槛时，满足 x* >= 最低门槛，但不满足严格不等式「{phrase}」。",
-                        "quote": _pick_verbatim_quote(art, phrase),
-                    }
-                )
+                quote = _pick_verbatim_quote(art, phrase)
+                if quote:
+                    seen_keys.add(dedup)
+                    findings.append(
+                        {
+                            "id": _deterministic_id(f"scan|strict_min|{statute.law_id}|{art.article_key}|{phrase}"),
+                            "detector": "boundary_collision_or_gap",
+                            "subkind": "strict_gt_on_minimum_threshold",
+                            "law_id": statute.law_id,
+                            "articles": [art.article_key],
+                            "topic_class": "threshold_or_boundary_gap",
+                            "hypothesis_taxonomy": "legislativeDefect",
+                            "priority": "high",
+                            "witness": {
+                                "unit": "statutory_minimum",
+                                "x_star": "min_threshold",
+                                "matched_phrase": phrase,
+                                "solver": "exact_fraction+z3" if z3 is not None else "exact_fraction",
+                            },
+                            "title_zh": f"第{art.article_key}条对法定最低门槛使用不含本数的「超过」，导致恰好达标点被排除",
+                            "summary_zh": f"条文以严格大于词「{phrase}」界定达标条件，致使实际数额恰好等于法定最低门槛时反不满足字面要件。",
+                            "counterexample_zh": f"反例情景：当实际数值 x* 恰好等于法定最低门槛时，满足 x* >= 最低门槛，但不满足严格不等式「{phrase}」。",
+                            "quote": quote,
+                        }
+                    )
 
         # 1D) Consecutive-article (`art_i` and `art_{i+1}`) boundary collision or strict gap on the same `(unit, val)`
         if idx + 1 < len(live_articles):
@@ -1824,7 +1875,7 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                                     f"反例情景：当数值恰好为 x* = {w_disp} 时，既不落入第{art.article_key}条「{c_a['token']}」，"
                                     f"也不落入第{next_art.article_key}条「{c_b['token']}」。"
                                 ),
-                                "quote": _pick_verbatim_quote(art, c_a["token"]),
+                                "quote": _pick_verbatim_quote(art, c_a["token"]) or _pick_verbatim_quote(next_art, c_b["token"]),
                             }
                         )
                 elif ("<=" in cur_ops and ">=" in nxt_ops) or (">=" in cur_ops and "<=" in nxt_ops):
@@ -1870,7 +1921,7 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                                         f"反例情景：当数值恰好等于 x* = {w_disp} 时，同时满足第{art.article_key}条「{c_a['token']}」"
                                         f"与第{next_art.article_key}条「{c_b['token']}」。"
                                     ),
-                                    "quote": _pick_verbatim_quote(art, c_a["token"]),
+                                    "quote": _pick_verbatim_quote(art, c_a["token"]) or _pick_verbatim_quote(next_art, c_b["token"]),
                                 }
                             )
 
@@ -1935,11 +1986,11 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                                 f"反例情景：当当事人年龄恰好为 x* = {w_disp} 时，同时命中第{art_le.article_key}条「{c_le['token']}」"
                                 f"与第{art_ge.article_key}条「{c_ge['token']}」。"
                             ),
-                            "quote": _pick_verbatim_quote(art_le, c_le["token"]),
+                            "quote": _pick_verbatim_quote(art_le, c_le["token"]) or _pick_verbatim_quote(art_ge, c_ge["token"]),
                         }
                     )
 
-    return findings
+    return [fn for fn in findings if fn.get("quote")]
 
 
 # ---------------------------------------------------------------------------
@@ -2170,6 +2221,8 @@ def detect_penalty_or_tier_cliff(statute: StatuteScanInput) -> list[dict[str, An
                         )
 
                     quote = _pick_verbatim_quote(art, p_raw, pno) or _pick_verbatim_quote(art, f_raw, pno)
+                    if not quote:
+                        continue
                     findings.append(
                         {
                             "id": _deterministic_id(
@@ -2214,36 +2267,35 @@ _GENERIC_ACTORS: frozenset[str] = frozenset({"国家", "本法", "本条例", "�
 _ACTION_STOP_RE = re.compile(
     r"(?:应当|必须|不得|禁止|可以|有权|依照本法规定|依照法律规定|按照规定|依法|予以|进行|的|了|或者|以及|及|和)"
 )
-_NEG_COND_PREFIX_RE = re.compile(r"^(?:不|未|无|非|没有|未经|不符合|不具备|不足)")
+_COMPLEMENTARY_PROHIBITION_RE = re.compile(
+    r"(?:破坏|危害|损害|侵害|侵犯|毁损|损毁|丢失|丢弃|抛弃|遗弃|泄露|隐匿|伪造|篡改|挪用|挪作他用|"
+    r"克扣|截留|私分|贪污|侵占|摊派|强行|违法|非法|违规|违反|违背|拒绝|拖延|推诿|怠于|阻碍|妨碍|"
+    r"干扰|干涉|隐瞒|谎报|虚报|瞒报|虚假|欺诈|胁迫|体罚|变相体罚|侮辱|虐待|歧视|排斥|加重|"
+    r"过度|超标|超过|超出|超越|擅自|越权|滥用|不合理|不正当|不按|未按|不符合|不具备|未经|无证|无故|"
+    r"无管辖权|不享有|不得有下列行为|其他行为)"
+)
+_LEAD_ADV_RE = re.compile(
+    r"^(?:依法|依照本法规定|依照法律规定|依照法律的规定|依照本章规定|依照规定|按照规定|或者合同的约定|"
+    r"自[^，。；]{1,24}内[，,]?|在[^，。；]{1,24}(?:内|前|后|时|期间)[，,]?|即行|自行|直接|先|及时|立即|予以|进行)+"
+)
+_INLINE_COND_PREFIX_RE = re.compile(r"^([^，。；]{2,45}?)(?:的|后|时)[，,]")
+_INTERNAL_NEG_TOKENS_RE = re.compile(r"(?:没有|未经|不符合|不具备|不能|以外|之外|未|无|不|非)")
+_NEG_STEM_RE = re.compile(r"(?:没有|未经|不能|未|不|无|非)([\u4e00-\u9fff]{2,6})")
+_SPECIAL_EXCEPTION_COND_RE = re.compile(
+    r"(?:没有约定|未约定|约定不明|不同意见|紧急|危急|特殊|损害|违法|违规|违反|未经|不符合|不具备|不能|无力|逃逸|逾期|变更|终止|解除)"
+)
 _BOILERPLATE_COND_RE = re.compile(r"(?:有违法行为|违反本法规定|违反法律规定|依照本法规定|有下列情形之一)")
 _DISTINCT_ACTION_VERBS: tuple[str, ...] = (
-    "取得",
-    "处分",
-    "转让",
-    "申报",
-    "制定",
-    "公布",
-    "公开",
-    "备案",
-    "批准",
-    "撤销",
-    "变更",
-    "注销",
-    "登记",
-    "送达",
-    "执行",
-    "上缴",
-    "挂钩",
-    "罚款",
-    "没收",
-    "赔偿",
-    "补偿",
-    "收购",
-    "减持",
-    "出资",
-    "退回",
-    "发给",
-    "吊销",
+    "申请", "批准", "许可", "备案", "登记", "注销", "变更", "撤销", "撤回", "解除", "终止", "中止",
+    "公开", "公布", "公告", "公示", "报告", "通知", "告知", "送达", "签发", "出具", "载明", "明示", "宣布",
+    "设立", "成立", "建立", "制定", "组织", "选择", "委托", "代理", "设置", "到达", "安置", "采取", "选定", "指定", "审理",
+    "解散", "合并", "分立", "清算",
+    "取得", "处分", "转让", "出租", "出借", "出售", "收购", "购买", "采购", "销售", "出让", "发包",
+    "支付", "赔偿", "补偿", "退票", "退回", "返还", "缴纳", "征收", "收取", "抵免", "提取", "上缴", "挂钩", "减持", "出资", "发给",
+    "扣押", "查封", "冻结", "没收", "罚款", "吊销", "拘留", "定罪", "处刑", "处罚",
+    "招收", "录用", "聘任", "担任", "辞去", "免职", "退出",
+    "检查", "检验", "查验", "考核", "抽查", "调查", "审查", "审议", "听证", "见证", "入账",
+    "撤离", "执行", "履行", "实施", "使用", "制造", "配制", "配售", "施工", "投产", "供电", "传输", "收集", "申报",
 )
 
 
@@ -2252,43 +2304,118 @@ def _normalize_actor(who: str) -> str:
     return _ACTOR_SEP_RE.sub("", s).strip()
 
 
-def _action_core_bigrams(what: str) -> tuple[str, set[str], set[str]]:
-    cleaned = _NON_CJK_RE.sub("", _ACTION_STOP_RE.sub("", what))
+def _extract_effective_conds(n: CompiledNorm) -> tuple[str, ...]:
+    out: list[str] = [c.strip() for c in n.cond if c and c.strip()]
+    for txt in (n.what, n.quote):
+        m = _INLINE_COND_PREFIX_RE.match(txt.strip())
+        if m:
+            c = m.group(1).strip()
+            if c and c not in out:
+                out.append(c)
+    return tuple(out)
+
+
+def _extract_governed_action(n: CompiledNorm) -> tuple[str, set[str], set[str]]:
+    raw = n.what.strip()
+    modal_pat = {
+        "duty": r"(?:应当|必须)",
+        "prohibition": r"(?:不得|禁止)",
+        "permission": r"(?:可以|有权)",
+    }.get(n.kind)
+    if modal_pat:
+        mm = re.search(modal_pat, raw)
+        if mm:
+            raw = raw[mm.end() :].strip()
+    else:
+        m = _INLINE_COND_PREFIX_RE.match(raw)
+        if m and (n.cond or len(raw) - m.end() >= 4):
+            raw = raw[m.end() :].strip()
+    m = _INLINE_COND_PREFIX_RE.match(raw)
+    if m and len(raw) - m.end() >= 4:
+        raw = raw[m.end() :].strip()
+    raw = re.split(r"[；。]", raw)[0].strip()
+    raw = _LEAD_ADV_RE.sub("", raw).strip()
+    cleaned = _NON_CJK_RE.sub("", _ACTION_STOP_RE.sub("", raw))
     verbs = {v for v in _DISTINCT_ACTION_VERBS if v in cleaned}
     if len(cleaned) < 2:
         return cleaned, ({cleaned} if cleaned else set()), verbs
     return cleaned, {cleaned[i : i + 2] for i in range(len(cleaned) - 1)}, verbs
 
 
-def _conditions_complementary(cond_a: tuple[str, ...], cond_b: tuple[str, ...]) -> bool:
-    """Return True if `cond_a` and `cond_b` represent mutually exclusive `P` vs `¬P` or `before` vs `after` branches."""
+def _conditions_complementary(
+    cond_a: tuple[str, ...],
+    cond_b: tuple[str, ...],
+    *,
+    same_article: bool = True,
+    exact_same_predicate: bool = False,
+) -> bool:
+    """Return True if `cond_a` and `cond_b` partition into mutually exclusive or general-vs-special branches."""
     if not cond_a and not cond_b:
         return False
     joined_a = "；".join(cond_a)
     joined_b = "；".join(cond_b)
+    if (
+        not same_article
+        and any(tok in joined_a for tok in ("下列情形", "所列情形", "列举情形"))
+        and any(tok in joined_b for tok in ("下列情形", "所列情形", "列举情形"))
+    ):
+        return True
     for pos_tok, neg_tok in (
         ("前", "后"),
         ("之前", "之后"),
+        ("决定前", "决定"),
+        ("期满", "提前"),
         ("以内", "以外"),
         ("以上", "不满"),
+        ("以上", "不足"),
         ("超过", "以下"),
         ("同意", "不同意"),
         ("批准", "未批准"),
         ("许可", "未经许可"),
+        ("有关", "无关"),
+        ("有追索权", "无追索权"),
+        ("降低", "提高"),
+        ("境内", "境外"),
+        ("自己", "第三人"),
+        ("各自", "共同"),
+        ("超收", "结余"),
+        ("未发表", "已发表"),
+        ("经验收合格", "未经验收"),
+        ("故意", "过失"),
+        ("表明", "不能确定"),
     ):
         if (pos_tok in joined_a and neg_tok in joined_b) or (neg_tok in joined_a and pos_tok in joined_b):
             return True
 
-    norm_a = {_NON_CJK_ALNUM_RE.sub("", c) for c in cond_a if c}
-    norm_b = {_NON_CJK_ALNUM_RE.sub("", c) for c in cond_b if c}
+    for neg_src, pos_dst in ((joined_a, joined_b), (joined_b, joined_a)):
+        for stem in _NEG_STEM_RE.findall(neg_src):
+            if stem in pos_dst and not re.search(rf"(?:没有|未经|不能|未|不|无|非){re.escape(stem)}", pos_dst):
+                return True
+
+    norm_a = [c for c in (_NON_CJK_ALNUM_RE.sub("", _BOILERPLATE_COND_RE.sub("", x)) for x in cond_a) if c]
+    norm_b = [c for c in (_NON_CJK_ALNUM_RE.sub("", _BOILERPLATE_COND_RE.sub("", x)) for x in cond_b) if c]
     for ca in norm_a:
-        stem_a = _NEG_COND_PREFIX_RE.sub("", ca)
+        stem_a = _INTERNAL_NEG_TOKENS_RE.sub("", ca)
         is_neg_a = stem_a != ca
         for cb in norm_b:
-            stem_b = _NEG_COND_PREFIX_RE.sub("", cb)
+            stem_b = _INTERNAL_NEG_TOKENS_RE.sub("", cb)
             is_neg_b = stem_b != cb
-            if is_neg_a != is_neg_b and len(stem_a) >= 2 and (stem_a in stem_b or stem_b in stem_a):
+            if is_neg_a != is_neg_b and len(stem_a) >= 2 and len(stem_b) >= 2 and (stem_a in stem_b or stem_b in stem_a):
                 return True
+
+    if bool(norm_a) != bool(norm_b):
+        only_c = "；".join(norm_a or norm_b)
+        if not exact_same_predicate or _SPECIAL_EXCEPTION_COND_RE.search(only_c):
+            return True
+        return False
+
+    if norm_a and norm_b:
+        ca_all = "".join(norm_a)
+        cb_all = "".join(norm_b)
+        bga = {ca_all[i : i + 2] for i in range(len(ca_all) - 1)} if len(ca_all) >= 2 else {ca_all}
+        bgb = {cb_all[i : i + 2] for i in range(len(cb_all) - 1)} if len(cb_all) >= 2 else {cb_all}
+        if not bga or not bgb or (len(bga & bgb) / min(len(bga), len(bgb))) < 0.35:
+            return True
     return False
 
 
@@ -2299,12 +2426,54 @@ def _has_explicit_exception_link(n: CompiledNorm) -> bool:
     return bool(_EXCEPTION_MARKER_RE.search(blob))
 
 
+def _pick_deontic_pair_quote(
+    art_a: ArticleRecord,
+    pno_a: str,
+    na: CompiledNorm,
+    art_b: ArticleRecord,
+    pno_b: str,
+    nb: CompiledNorm,
+) -> str:
+    """Extract a verbatim quote covering the matched norm pair, never falling back to an unrelated sentence."""
+    qa = na.quote.strip()
+    qb = nb.quote.strip()
+    if art_a.article_key == art_b.article_key:
+        if qa and qb:
+            if qb in qa:
+                return qa
+            if qa in qb:
+                return qb
+            spans: list[str] = []
+            if pno_a == pno_b and pno_a in art_a.corpus_paras and art_a.corpus_paras[pno_a]:
+                cp = art_a.corpus_paras[pno_a]
+                spans.extend(_verbatim_sentences(cp))
+                spans.append(cp)
+            if art_a.corpus_text:
+                spans.extend(_verbatim_sentences(art_a.corpus_text))
+                cp_a = art_a.corpus_paras.get(pno_a, "")
+                cp_b = art_a.corpus_paras.get(pno_b, "")
+                if cp_a and cp_b and f"{cp_a}\n{cp_b}" in art_a.corpus_text:
+                    spans.append(f"{cp_a}\n{cp_b}")
+                spans.append(art_a.corpus_text)
+            for sp in spans:
+                if qa in sp and qb in sp:
+                    return sp
+        return qa or qb
+    return qa or qb
+
+
 def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
-    """Detect same-article or intra-statute norm pairs sharing subject & action keywords with
-    conflicting Hohfeldian modalities (`duty`/`prohibition` vs `permission`, or `duty` + `prohibition`)
-    and lacking an explicit cross-reference exception (`但...除外` / `前款` / `依照第X条`)."""
+    """Detect same-article or intra-statute norm pairs sharing subject & governed positive action predicate
+    with differing deontic modalities, excluding complementary positive/negative formulations (`应当保护…不得破坏`,
+    `应当招收…不得拒绝`) and partitioned conditional branches (`P` vs `¬P`).
+
+    All machine-screened modal leads are conservatively tagged as `interpretiveGap` with `priority="standard"`
+    awaiting human legal review (`AGENTS.md` Art. 1.2).
+    """
     findings: list[dict[str, Any]] = []
-    by_actor: dict[str, list[tuple[ArticleRecord, str, CompiledNorm, str, set[str], set[str]]]] = defaultdict(list)
+    by_actor: dict[
+        str, list[tuple[ArticleRecord, str, CompiledNorm, str, set[str], set[str], tuple[str, ...]]]
+    ] = defaultdict(list)
 
     for art in statute.articles:
         if art.article_key in statute.deleted_keys:
@@ -2317,10 +2486,13 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
                 continue
             if _has_explicit_exception_link(norm):
                 continue
-            core_str, bigrams, verbs = _action_core_bigrams(norm.what)
+            if norm.kind == "prohibition" and _COMPLEMENTARY_PROHIBITION_RE.search(f"{norm.what} {norm.quote}"):
+                continue
+            core_str, bigrams, verbs = _extract_governed_action(norm)
             if len(core_str) < 3 or not bigrams:
                 continue
-            by_actor[actor].append((art, pno, norm, core_str, bigrams, verbs))
+            eff_conds = _extract_effective_conds(norm)
+            by_actor[actor].append((art, pno, norm, core_str, bigrams, verbs, eff_conds))
 
     seen_pairs: set[tuple[str, str, str, str, str]] = set()
     modality_zh = {"duty": "义务（应当/必须）", "prohibition": "禁令（不得/禁止）", "permission": "允许（可以）"}
@@ -2329,30 +2501,41 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
         if len(bucket) < 2 or len(bucket) > 80:
             continue
         for i in range(len(bucket)):
-            art_a, pno_a, na, core_a, bg_a, verbs_a = bucket[i]
+            art_a, pno_a, na, core_a, bg_a, verbs_a, conds_a = bucket[i]
             for j in range(i + 1, len(bucket)):
-                art_b, pno_b, nb, core_b, bg_b, verbs_b = bucket[j]
+                art_b, pno_b, nb, core_b, bg_b, verbs_b, conds_b = bucket[j]
                 if (na.kind, nb.kind) not in _CONFLICTING_MODALITY_PAIRS:
                     continue
-                # Reject noun-object-only overlaps when both sides have explicit, disjoint governing verbs
-                if verbs_a and verbs_b and not (verbs_a & verbs_b):
+                if not (verbs_a & verbs_b):
+                    continue
+                first_va = min(verbs_a, key=lambda v: core_a.find(v))
+                first_vb = min(verbs_b, key=lambda v: core_b.find(v))
+                if first_va != first_vb:
+                    continue
+                if ("各自" in na.what and "共同" in nb.what) or ("共同" in na.what and "各自" in nb.what):
+                    continue
+                if ("提前" in na.what and "提前" not in nb.what) or ("提前" in nb.what and "提前" not in na.what):
                     continue
                 shared = bg_a & bg_b
                 if len(shared) < 2:
                     continue
                 overlap_ratio = len(shared) / min(len(bg_a), len(bg_b))
                 same_article = art_a.article_key == art_b.article_key
-                min_ratio = 0.55 if same_article else 0.72
+                min_ratio = 0.65 if same_article else 0.78
                 if overlap_ratio < min_ratio:
                     continue
-                if _conditions_complementary(na.cond, nb.cond):
+                exact_same_pred = core_a == core_b and len(core_a) >= 6
+                if _conditions_complementary(
+                    conds_a,
+                    conds_b,
+                    same_article=same_article,
+                    exact_same_predicate=exact_same_pred,
+                ):
                     continue
-                # Strip generic boilerplate ("有违法行为") before checking condition compatibility
-                if na.cond and nb.cond:
-                    ca_spec = _NON_CJK_ALNUM_RE.sub("", _BOILERPLATE_COND_RE.sub("", "".join(na.cond)))
-                    cb_spec = _NON_CJK_ALNUM_RE.sub("", _BOILERPLATE_COND_RE.sub("", "".join(nb.cond)))
-                    if ca_spec and cb_spec and len(set(ca_spec) & set(cb_spec)) < 2:
-                        continue
+
+                quote = _pick_deontic_pair_quote(art_a, pno_a, na, art_b, pno_b, nb)
+                if not quote:
+                    continue
 
                 arts = sorted(dict.fromkeys([art_a.article_key, art_b.article_key]), key=lambda x: (x == "body", x))
                 pair_sig = (actor, arts[0], arts[-1], min(na.kind, nb.kind), max(na.kind, nb.kind))
@@ -2362,7 +2545,6 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
 
                 shared_kw = "、".join(sorted(shared)[:4])
                 is_hard_clash = {na.kind, nb.kind} == {"duty", "prohibition"}
-                hyp = "legislativeDefect" if (is_hard_clash and same_article) else "interpretiveGap"
                 loc_desc = (
                     f"第{art_a.article_key}条内部（第{pno_a}款与第{pno_b}款）"
                     if same_article
@@ -2377,26 +2559,39 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
                         "subkind": "must_vs_prohibited" if is_hard_clash else "mandatory_vs_permissive",
                         "law_id": statute.law_id,
                         "articles": [art_a.article_key] if same_article else [art_a.article_key, art_b.article_key],
-                        "topic_class": "deadlock_or_contradiction" if is_hard_clash else "obligation_or_ambiguity_gap",
-                        "hypothesis_taxonomy": hyp,
-                        "priority": "high" if is_hard_clash else "standard",
+                        "topic_class": "obligation_or_ambiguity_gap",
+                        "hypothesis_taxonomy": "interpretiveGap",
+                        "priority": "standard",
                         "witness": {
                             "subject": actor,
+                            "governing_verb": first_va,
                             "shared_action_bigrams": sorted(shared)[:6],
                             "action_overlap_ratio": round(overlap_ratio, 3),
-                            "norm_a": {"article": art_a.article_key, "para": pno_a, "kind": na.kind, "what": na.what},
-                            "norm_b": {"article": art_b.article_key, "para": pno_b, "kind": nb.kind, "what": nb.what},
+                            "norm_a": {
+                                "article": art_a.article_key,
+                                "para": pno_a,
+                                "kind": na.kind,
+                                "what": na.what,
+                                "quote": na.quote,
+                            },
+                            "norm_b": {
+                                "article": art_b.article_key,
+                                "para": pno_b,
+                                "kind": nb.kind,
+                                "what": nb.what,
+                                "quote": nb.quote,
+                            },
                         },
-                        "title_zh": f"{loc_desc}对同一主体「{actor}」同类行为规定了无显式但书衔接的冲突模态",
+                        "title_zh": f"{loc_desc}对主体「{actor}」同类行为（{first_va}）分设不同规范模态，待核查适用边界",
                         "summary_zh": (
-                            f"{loc_desc}均针对主体「{actor}」围绕（{shared_kw}）设定规范：一方为{modality_zh[na.kind]}，"
-                            f"另一方为{modality_zh[nb.kind]}，且条文未见「但……除外」「前款」或「依照第X条」显式例外转致。"
+                            f"{loc_desc}均针对主体「{actor}」围绕「{first_va}」（{shared_kw}）设定规范：一方为{modality_zh[na.kind]}，"
+                            f"另一方为{modality_zh[nb.kind]}，且未检索到显式但书或条号转致，需结合一般/特别关系与适用前提核查是否存在解释张力。"
                         ),
                         "counterexample_zh": (
-                            f"反例情景：当主体「{actor}」同时处于两款适用场景时，规范甲要求「{na.what[:40]}」（{modality_zh[na.kind]}），"
-                            f"而规范乙规定「{nb.what[:40]}」（{modality_zh[nb.kind]}），需以多解释内核或作用域划分消解。"
+                            f"反例情景：若主体「{actor}」在重叠事实场景下同时触发两处规范，规范甲规定「{na.what[:40]}」（{modality_zh[na.kind]}），"
+                            f"规范乙规定「{nb.what[:40]}」（{modality_zh[nb.kind]}），需以作用域划分或多解释分支明确衔接关系。"
                         ),
-                        "quote": na.quote,
+                        "quote": quote,
                     }
                 )
 
@@ -2409,12 +2604,12 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
 
 
 def detect_voting_denominator_ambiguity(statute: StatuteScanInput) -> list[dict[str, Any]]:
-    """Flag voting/quorum rules combining attendance (`出席`) + majority/supermajority ratio +
-    qualified voter/creditor/shareholder subset where numerator pool vs denominator pool can diverge."""
+    """Inspect each voting/resolution-passing threshold clause itself and flag ONLY clauses that
+    genuinely omit their denominator pool (`全体/总额/总数` vs `出席/到会/参加/所持表决权`) or mix
+    contradictory denominator qualifiers on the SAME single resolution threshold."""
     findings: list[dict[str, Any]] = []
     live_articles = [a for a in statute.articles if a.article_key not in statute.deleted_keys]
 
-    # Locate articles in this statute that carve out non-voting / disqualified / forfeited subsets
     exclusion_articles: list[tuple[str, str]] = []
     for a in live_articles:
         ft = a.full_text()
@@ -2426,27 +2621,15 @@ def detect_voting_denominator_ambiguity(statute: StatuteScanInput) -> list[dict[
         full = art.full_text()
         if not full or not _VOTING_KEYWORD_RE.search(full):
             continue
-
-        matched_ratio: tuple[Fraction, bool, str] | None = None
-        for rx, frac, strict_gt, label in _VOTING_RATIO_SPECS:
-            if rx.search(full):
-                matched_ratio = (frac, strict_gt, label)
-                break
-        if matched_ratio is None:
+        if not any(rx.search(full) for rx, _, _, _ in _VOTING_RATIO_SPECS):
             continue
 
-        ratio, strict_gt, ratio_label = matched_ratio
-        has_attendance = "出席" in full
-        has_total_pool = bool(_VOTING_TOTAL_POOL_RE.search(full))
         same_art_excl = _VOTING_EXCLUSION_RE.search(full)
-
-        # Find nearby voting-exclusion article within +/- 16 articles in the same chapter/statute (e.g. Art 59 -> 64, Art 52 -> 66)
         nearby_excl: tuple[str, str] | None = None
         if not same_art_excl and exclusion_articles and art.base_no > 0:
             for ex_key, ex_tok in exclusion_articles:
                 ex_rec = statute.by_key.get(ex_key)
                 if ex_rec and ex_rec.base_no > 0 and 0 < abs(ex_rec.base_no - art.base_no) <= 16:
-                    # Require shared collective-body vocabulary (股东 / 债权人 / 董事 / 代表 / 委员 / 成员)
                     ex_text = ex_rec.full_text()
                     shared_body = [
                         w for w in ("债权人", "股东", "董事", "监事", "委员", "成员", "代表") if w in full and w in ex_text
@@ -2455,59 +2638,98 @@ def detect_voting_denominator_ambiguity(statute: StatuteScanInput) -> list[dict[
                         nearby_excl = (ex_key, ex_tok)
                         break
 
-        subkind = ""
-        related_arts = [art.article_key]
-        excl_note = ""
-        if has_attendance and _VOTING_CREDITOR_TOTAL_RE.search(full):
-            subkind = "attendance_vs_qualified_or_total_denominator"
-            if same_art_excl:
-                excl_note = f"同条并含表决权排除子集「{same_art_excl.group(0)}」"
-            elif nearby_excl:
-                related_arts = sorted(dict.fromkeys([nearby_excl[0], art.article_key]), key=lambda k: statute.by_key[k].base_no)
-                excl_note = f"关联第{nearby_excl[0]}条表决权限制子集「{nearby_excl[1]}」"
-        elif has_total_pool and (same_art_excl or nearby_excl):
-            subkind = "qualified_subset_denominator_divergence"
-            if same_art_excl:
-                excl_note = f"同条含表决权排除/受限子集「{same_art_excl.group(0)}」"
-            elif nearby_excl:
-                related_arts = sorted(dict.fromkeys([nearby_excl[0], art.article_key]), key=lambda k: statute.by_key[k].base_no)
-                excl_note = f"关联第{nearby_excl[0]}条表决权排除/失权子集「{nearby_excl[1]}」"
-        else:
-            continue
+        seen_art: set[tuple[str, str]] = set()
+        for sent in re.split(r"[。；\n]+", full):
+            sent = sent.strip()
+            if not sent or not any(rx.search(sent) for rx, _, _, _ in _VOTING_RATIO_SPECS):
+                continue
+            for clause in re.split(r"[，]+", sent):
+                clause = clause.strip()
+                if not clause or _VOTING_NON_PASS_FILTER_RE.search(clause):
+                    continue
+                m = _VOTING_PASS_CLAUSE_RE.search(clause) or _VOTING_REVERSE_PASS_CLAUSE_RE.search(clause)
+                if m is None:
+                    continue
+                prefix = m.group("prefix")
+                mid = m.group("mid")
+                if "获得" in prefix and "选票" in (prefix + mid):
+                    continue
+                ratio_label = m.group("ratio")
+                ratio, strict_gt = _VOTING_RATIO_MAP[ratio_label]
 
-        witness = solve_voting_denominator_witness(ratio, strict_gt=strict_gt)
-        quote = _pick_verbatim_quote(art, ratio_label)
-        extra_clause = f"（{excl_note}）" if excl_note else ""
-        findings.append(
-            {
-                "id": _deterministic_id(f"scan|voting|{statute.law_id}|{'_'.join(related_arts)}|{ratio_label}|{subkind}"),
-                "detector": "voting_denominator_ambiguity",
-                "subkind": subkind,
-                "law_id": statute.law_id,
-                "articles": [art.article_key],
-                "related_articles": related_arts,
-                "topic_class": "obligation_or_ambiguity_gap",
-                "hypothesis_taxonomy": "interpretiveGap",
-                "priority": "high",
-                "witness": {
-                    **witness,
-                    "ratio_phrase": ratio_label,
-                    "has_attendance_qualifier": has_attendance,
-                    "related_exclusion_articles": related_arts,
-                },
-                "title_zh": f"第{art.article_key}条表决规则「{ratio_label}」存在出席基数、有表决权子集与总额分母口径分歧",
-                "summary_zh": (
-                    f"条文结合「{'出席' if has_attendance else '代表表决权'}」与多数决门槛「{ratio_label}」{extra_clause}；"
-                    f"未决/无表决权/缺席份额是否计入分母，直接决定决议是否通过，需以多解释 `Interpretation.Reading` 显式并列建模。"
-                ),
-                "counterexample_zh": (
-                    f"反例情景：设总基数为 {witness['total_pool']}、出席或有表决权有效分母子集为 {witness['sub_pool']}、"
-                    f"赞成数为 {witness['yes_votes']}：按有效子集分母计为 {witness['sub_pool_share']}（满足「{ratio_label}」通过），"
-                    f"按全量基数分母计为 {witness['total_pool_share']}（未达「{ratio_label}」否决）。"
-                ),
-                "quote": quote,
-            }
-        )
+                has_conflict = bool(_CONFLICTING_SINGLE_CLAUSE_DENOM_RE.search(clause))
+                has_explicit = bool(_EXPLICIT_VOTING_DENOM_RE.search(clause))
+                if not has_conflict and has_explicit:
+                    continue
+
+                subkind = (
+                    "contradictory_voting_denominator"
+                    if has_conflict
+                    else "unspecified_voting_denominator"
+                )
+                if (ratio_label, subkind) in seen_art:
+                    continue
+                quote = _pick_verbatim_quote(art, clause)
+                if not quote:
+                    continue
+                seen_art.add((ratio_label, subkind))
+
+                related_arts = [art.article_key]
+                excl_note = ""
+                if same_art_excl:
+                    excl_note = f"（同条并含表决资格规定「{same_art_excl.group(0)}」）"
+                elif nearby_excl:
+                    related_arts = sorted(
+                        dict.fromkeys([nearby_excl[0], art.article_key]),
+                        key=lambda k: statute.by_key[k].base_no,
+                    )
+                    excl_note = f"（关联第{nearby_excl[0]}条表决资格规定「{nearby_excl[1]}」）"
+
+                witness = solve_voting_denominator_witness(ratio, strict_gt=strict_gt)
+                if has_conflict:
+                    title_zh = f"第{art.article_key}条表决通过条款「{clause}」在同一门槛内并置出席基数与全体总额分母"
+                    summary_zh = (
+                        f"表决通过分句「{clause}」在同一决议门槛上同时出现出席/到会限定与全体/总额限定{excl_note}，"
+                        f"需通过多解释 `Interpretation.Reading` 明确分母基数。"
+                    )
+                else:
+                    title_zh = f"第{art.article_key}条表决通过条款「{clause}」未明示按全体基数抑或出席/到会基数计票"
+                    summary_zh = (
+                        f"表决通过分句「{clause}」仅规定多数决比例「{ratio_label}」而未明示分母为全体组成人员/全体成员"
+                        f"抑或出席/到会并有表决权人员{excl_note}，不同分母口径直接影响决议是否通过。"
+                    )
+
+                findings.append(
+                    {
+                        "id": _deterministic_id(
+                            f"scan|voting|{statute.law_id}|{art.article_key}|{ratio_label}|{subkind}"
+                        ),
+                        "detector": "voting_denominator_ambiguity",
+                        "subkind": subkind,
+                        "law_id": statute.law_id,
+                        "articles": [art.article_key],
+                        "related_articles": related_arts,
+                        "topic_class": "obligation_or_ambiguity_gap",
+                        "hypothesis_taxonomy": "interpretiveGap",
+                        "priority": "standard",
+                        "witness": {
+                            **witness,
+                            "ratio_phrase": ratio_label,
+                            "matched_clause": clause,
+                            "has_explicit_denominator": has_explicit,
+                            "has_conflicting_denominator": has_conflict,
+                            "related_exclusion_articles": related_arts,
+                        },
+                        "title_zh": title_zh,
+                        "summary_zh": summary_zh,
+                        "counterexample_zh": (
+                            f"反例情景：设全体基数为 {witness['total_pool']}、实际出席/到会有效表决基数为 {witness['sub_pool']}、"
+                            f"赞成数为 {witness['yes_votes']}：按出席/到会分母计为 {witness['sub_pool_share']}（满足「{ratio_label}」通过），"
+                            f"按全体基数分母计为 {witness['total_pool_share']}（未达「{ratio_label}」否决）。"
+                        ),
+                        "quote": quote,
+                    }
+                )
 
     return findings
 
@@ -2786,7 +3008,7 @@ def detect_deadline_or_hierarchy_window(statute: StatuteScanInput) -> list[dict[
                             }
                         )
 
-    return findings
+    return [fn for fn in findings if fn.get("quote")]
 
 
 # ---------------------------------------------------------------------------
@@ -3064,7 +3286,7 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
                                 }
                             )
 
-    return findings
+    return [fn for fn in findings if fn.get("quote")]
 
 
 DETECTOR_FUNCS = {

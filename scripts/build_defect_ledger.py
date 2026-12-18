@@ -1146,45 +1146,6 @@ def _merge_into(target: dict[str, Any], inc: dict[str, Any]) -> None:
         target["priority"] = "high"
 
 
-def _make_entry(inc: dict[str, Any]) -> dict[str, Any]:
-    lean_file = (inc.get("lean_file") or "").strip()
-    raw_files = [str(f).strip() for f in (inc.get("lean_files") or []) if str(f).strip()]
-    if lean_file and lean_file not in raw_files:
-        raw_files.append(lean_file)
-    lean_files = sorted(set(raw_files), key=lambda f: (_lean_file_priority(f), f))
-    primary_lean_file = lean_files[0] if lean_files else ""
-    lean_theorems = sorted({t for t in (inc.get("lean_theorems") or []) if t})
-    has_proof = bool(inc.get("has_lean_proof") and (primary_lean_file or lean_theorems))
-    return {
-        "id": f"{inc['source_channel']}:{inc['source_id']}",
-        "primary_id": inc["source_id"],
-        "review_bucket": inc["review_bucket"],
-        "taxonomy": inc.get("taxonomy"),
-        "law": inc["law"],
-        "articles": sorted({a for a in inc.get("articles", []) if a > 0}),
-        "citation_zh": inc["citation_zh"],
-        "department": inc["department"],
-        "department_en": DEPARTMENT_META.get(inc["department"], {}).get("en", inc["department"]),
-        "topic_class": inc["topic_class"],
-        "topic_label_zh": TOPIC_LABELS.get(inc["topic_class"], {}).get("zh", inc["topic_class"]),
-        "topic_label_en": TOPIC_LABELS.get(inc["topic_class"], {}).get("en", inc["topic_class"]),
-        "priority": inc.get("priority", "standard"),
-        "title_zh": inc["title_zh"],
-        "summary_zh": inc["summary_zh"],
-        "summary_en": inc.get("summary_en", ""),
-        "counterexample_zh": inc.get("counterexample_zh", ""),
-        "quote": inc.get("quote", ""),
-        "official_url": inc.get("official_url", ""),
-        "has_lean_proof": has_proof,
-        "lean_file": primary_lean_file,
-        "lean_files": lean_files,
-        "lean_theorems": lean_theorems,
-        "source_channels": [inc["source_channel"]],
-        "source_ids": [{"channel": inc["source_channel"], "id": inc["source_id"]}],
-        "_raw_kind": inc.get("raw_kind", ""),
-    }
-
-
 _SHARD_BANNED_TEXT_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("raw JSON witness", re.compile(r'Z3\s*边界见证：\{|\{"[a-z_]+":')),
     ("双桶/桶一/桶二/2-Bucket", re.compile(r"双桶|桶一|桶二|2-[Bb]ucket|Bucket\s*[12]")),
@@ -2163,123 +2124,36 @@ def _apply_proof_links_to_inc(
     return (not was_proved) and inc["has_lean_proof"]
 
 
-BUCKET_SORT_RANK: dict[str, int] = {
-    "confirmed": 0,
-    "candidate_to_review": 1,
-    "resolved_false_positive": 2,
-}
-
-
 def _apply_review_link_dispositions(
     root: Path,
     entries: list[dict[str, Any]],
     *,
     include_source_proofs: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Bridge `review_events.jsonl` decisions and sharded `docs/review/links/*.jsonl` dispositions.
+    """Replay sharded `docs/review/links/*.jsonl` dispositions on top of adjudicated entries.
 
     Maintains persistent prior-disposition invalidation across event replay: once an
     entry is ``reopened``, its prior ``confirmed`` / ``resolved_false_positive``
     status and ``taxonomy`` stay invalidated through subsequent ``independent``
     reviews and can only be restored by a subsequent ``adopted`` event carrying a
-    valid new ``disposition``.
+    valid new ``disposition``. Conflicting dispositions across channels without an
+    intervening ``reopened`` event fail closed with ``ValueError``.
     """
     by_id: dict[str, dict[str, Any]] = {}
-    sem_by_id: dict[str, dict[str, Any]] = {}
-    primary_by_id: dict[str, dict[str, Any]] = {}
     state: dict[str, str] = {}
+    active_disp: dict[str, str] = {}
     for entry in entries:
         ekey = entry["id"]
         if entry["review_bucket"] == "confirmed":
-            state[ekey] = "confirmed"
+            state[ekey] = "decision" if "adjudication" in entry else "confirmed"
+            if isinstance(entry.get("taxonomy"), str) and entry["taxonomy"]:
+                active_disp[ekey] = entry["taxonomy"]
         elif entry["review_bucket"] == "resolved_false_positive":
             state[ekey] = "decision"
-        primary_by_id[entry["primary_id"]] = entry
-        for sid in entry["source_ids"]:
-            if sid["channel"] == "national_semantic_300" and sid["id"]:
-                sem_by_id[sid["id"]] = entry
+            active_disp[ekey] = "falsePositive"
         for rid in dict.fromkeys([entry["primary_id"], *(s["id"] for s in entry["source_ids"])]):
             if rid:
                 by_id[rid] = entry
-
-    # 1. Seed `review_events.jsonl` `decision` events (compatible in both merge orders with PR #2677).
-    events_path = root / "results" / "national_300_semantic_audit" / "review_events.jsonl"
-    if events_path.is_file():
-        seen_decision_keys: set[tuple[str, Any, Any]] = set()
-        decided_by_entry: dict[str, str] = {}
-        for raw_line in events_path.read_text(encoding="utf-8").splitlines():
-            if not raw_line.strip():
-                continue
-            ev = json.loads(raw_line)
-            if not isinstance(ev, dict) or ev.get("kind") != "decision":
-                continue
-            ev_ids = (
-                ev["ids"]
-                if isinstance(ev.get("ids"), list)
-                else ([ev["id"]] if isinstance(ev.get("id"), str) else [])
-            )
-            ev_disp = ev.get("disposition")
-            if ev_disp is not None and (not isinstance(ev_disp, str) or ev_disp not in REVIEW_LINK_DISPOSITIONS):
-                raise ValueError(f"Invalid decision disposition in review_events.jsonl: {ev_disp!r}")
-            for raw_cid in ev_ids:
-                cid = str(raw_cid).strip() if isinstance(raw_cid, str) else ""
-                if not cid:
-                    continue
-                ent = sem_by_id.get(cid) or primary_by_id.get(cid) or by_id.get(cid)
-                if ent is None:
-                    if ev_disp is not None:
-                        raise ValueError(f"Decision event references unknown ledger candidate: {cid}")
-                    continue
-                ekey = ent["id"]
-                if state.get(ekey) != "confirmed":
-                    state[ekey] = "decision"
-                if ev_disp is None:
-                    continue
-                dedup_key = (cid, ev.get("comment"), ev.get("pr"))
-                if dedup_key in seen_decision_keys:
-                    raise ValueError(f"Duplicate decision event: {dedup_key}")
-                seen_decision_keys.add(dedup_key)
-                expected_issue = DEPARTMENT_META.get(ent["department"], {}).get("issue_number")
-                if "issue" in ev and expected_issue != ev.get("issue"):
-                    raise ValueError(
-                        f"Decision event issue #{ev.get('issue')} does not match department "
-                        f"{ent['department']} (#{expected_issue}) for {cid}"
-                    )
-                if ev_disp == "legislativeDefect" and not ev.get("pr") and not ent["has_lean_proof"]:
-                    raise ValueError(
-                        f"Confirming legislativeDefect without an existing Lean proof requires a reviewed PR: {cid}"
-                    )
-                if ent["review_bucket"] == "confirmed" and "adjudication" not in ent:
-                    if ent.get("taxonomy") != ev_disp:
-                        raise ValueError(
-                            f"Decision disposition {ev_disp!r} conflicts with confirmed core taxonomy "
-                            f"{ent.get('taxonomy')!r} for {ekey}"
-                        )
-                prev_disp = decided_by_entry.get(ekey)
-                if prev_disp is not None and prev_disp != ev_disp:
-                    raise ValueError(f"Conflicting decision dispositions for {ekey}: {prev_disp!r} vs {ev_disp!r}")
-                decided_by_entry[ekey] = ev_disp
-                if ev_disp == "falsePositive":
-                    ent["review_bucket"] = "resolved_false_positive"
-                    ent["taxonomy"] = "falsePositive"
-                elif ent["has_lean_proof"] or ev.get("pr") or ev_disp in {"interpretiveGap", "constructiveLeave"}:
-                    ent["review_bucket"] = "confirmed"
-                    ent["taxonomy"] = ev_disp
-                link_issue = ev.get("source_issue", ev.get("issue"))
-                source_url = (
-                    ev["source_url"]
-                    if isinstance(ev.get("source_url"), str) and ev["source_url"].strip()
-                    else f"{GITHUB_REPO}/issues/{link_issue}#issuecomment-{ev.get('comment')}"
-                )
-                adj: dict[str, Any] = {
-                    "disposition": ev_disp,
-                    "reviewer": str(ev.get("reviewer") or "").strip(),
-                    "note": str(ev.get("note") or "").strip(),
-                    "source_url": source_url,
-                }
-                if "pr" in ev and ev["pr"] is not None:
-                    adj["pr"] = ev["pr"]
-                ent["adjudication"] = adj
 
     links_dir = root / "docs" / "review" / "links"
     link_files = sorted(links_dir.glob("*.jsonl")) if links_dir.is_dir() else []
@@ -2334,7 +2208,7 @@ def _apply_review_link_dispositions(
                 if rid in by_id:
                     ent = by_id[rid]
                     matched_entries.setdefault(ent["id"], (rid, ent))
-            for ekey, (rid, _ent) in matched_entries.items():
+            for ekey, (rid, ent) in matched_entries.items():
                 if (
                     kind in {"independent", "adopted", "reopened"}
                     and expected_edition
@@ -2343,12 +2217,12 @@ def _apply_review_link_dispositions(
                     raise ValueError(f"Check edition before reusing {rid}")
                 if kind == "independent":
                     state[ekey] = "independent"
-                    dispositions.pop(ekey, None)
-                    adopted_meta.pop(ekey, None)
-                    # Do NOT clear `invalidated_prior`: an independent review after `reopened`
-                    # must not resurrect an earlier confirmed/dismissed taxonomy before `adopted`.
+                    # Do NOT clear `invalidated_prior` (an independent review after `reopened`
+                    # must not resurrect an earlier taxonomy before `adopted`), and do NOT clear
+                    # `active_disp` if the entry was NOT reopened (cross-channel conflict check).
                 elif kind == "reopened":
                     state[ekey] = "reopened"
+                    active_disp.pop(ekey, None)
                     dispositions.pop(ekey, None)
                     adopted_meta.pop(ekey, None)
                     invalidated_prior.add(ekey)
@@ -2357,9 +2231,22 @@ def _apply_review_link_dispositions(
                         raise ValueError(f"Independent review missing for {rid}")
                     state[ekey] = "adopted"
                     if "disposition" in link:
-                        dispositions[ekey] = link["disposition"]
+                        disp = link["disposition"]
+                        prev_active = active_disp.get(ekey)
+                        if prev_active is not None and prev_active != disp:
+                            raise ValueError(
+                                f"Conflicting review disposition for {ekey}: "
+                                f"{prev_active!r} vs {disp!r} (reopen first)"
+                            )
+                        if disp == "legislativeDefect" and not ent["has_lean_proof"]:
+                            raise ValueError(
+                                f"Confirming legislativeDefect without an existing Lean proof "
+                                f"requires a Lean proof link: {rid}"
+                            )
+                        active_disp[ekey] = disp
+                        dispositions[ekey] = disp
                         adopted_meta[ekey] = {
-                            "disposition": link["disposition"],
+                            "disposition": disp,
                             "reviewer": link["reviewer"].strip(),
                             "note": link["reason"].strip(),
                             "source_url": f"{GITHUB_REPO}/{source}",
@@ -2383,13 +2270,14 @@ def _apply_review_link_dispositions(
                 entry["taxonomy"] = "falsePositive"
                 if ekey in adopted_meta:
                     entry["adjudication"] = dict(adopted_meta[ekey])
-        elif not include_source_proofs:
-            if disp is not None and entry["has_lean_proof"]:
+        elif disp is not None:
+            if not include_source_proofs:
                 entry["review_bucket"] = "confirmed"
                 entry["taxonomy"] = disp
                 if ekey in adopted_meta:
                     entry["adjudication"] = dict(adopted_meta[ekey])
-            elif ekey in invalidated_prior and entry["review_bucket"] in {"confirmed", "resolved_false_positive"}:
+        elif not include_source_proofs:
+            if ekey in invalidated_prior and entry["review_bucket"] in {"confirmed", "resolved_false_positive"}:
                 entry["review_bucket"] = "candidate_to_review"
                 entry["taxonomy"] = None
                 entry.pop("adjudication", None)
@@ -2399,6 +2287,143 @@ def _apply_review_link_dispositions(
             if entry["review_bucket"] == "resolved_false_positive" and ekey not in invalidated_prior:
                 resolved_false_positive_total += 1
     return entries, resolved_false_positive_total
+
+
+def _make_entry(inc: dict[str, Any]) -> dict[str, Any]:
+    lean_file = (inc.get("lean_file") or "").strip()
+    raw_files = [str(f).strip() for f in (inc.get("lean_files") or []) if str(f).strip()]
+    if lean_file and lean_file not in raw_files:
+        raw_files.append(lean_file)
+    lean_files = sorted(set(raw_files), key=lambda f: (_lean_file_priority(f), f))
+    primary_lean_file = lean_files[0] if lean_files else ""
+    lean_theorems = sorted({t for t in (inc.get("lean_theorems") or []) if t})
+    has_proof = bool(inc.get("has_lean_proof") and (primary_lean_file or lean_theorems))
+    return {
+        "id": f"{inc['source_channel']}:{inc['source_id']}",
+        "primary_id": inc["source_id"],
+        "review_bucket": inc["review_bucket"],
+        "taxonomy": inc.get("taxonomy"),
+        "law": inc["law"],
+        "articles": sorted({a for a in inc.get("articles", []) if a > 0}),
+        "citation_zh": inc["citation_zh"],
+        "department": inc["department"],
+        "department_en": DEPARTMENT_META.get(inc["department"], {}).get("en", inc["department"]),
+        "topic_class": inc["topic_class"],
+        "topic_label_zh": TOPIC_LABELS.get(inc["topic_class"], {}).get("zh", inc["topic_class"]),
+        "topic_label_en": TOPIC_LABELS.get(inc["topic_class"], {}).get("en", inc["topic_class"]),
+        "priority": inc.get("priority", "standard"),
+        "title_zh": inc["title_zh"],
+        "summary_zh": inc["summary_zh"],
+        "summary_en": inc.get("summary_en", ""),
+        "counterexample_zh": inc.get("counterexample_zh", ""),
+        "quote": inc.get("quote", ""),
+        "official_url": inc.get("official_url", ""),
+        "has_lean_proof": has_proof,
+        "lean_file": primary_lean_file,
+        "lean_files": lean_files,
+        "lean_theorems": lean_theorems,
+        "source_channels": [inc["source_channel"]],
+        "source_ids": [{"channel": inc["source_channel"], "id": inc["source_id"]}],
+        "_raw_kind": inc.get("raw_kind", ""),
+    }
+
+
+BUCKET_SORT_RANK: dict[str, int] = {
+    "confirmed": 0,
+    "candidate_to_review": 1,
+    "resolved_false_positive": 2,
+}
+
+
+def _apply_review_decisions(root: Path, entries: list[dict[str, Any]]) -> None:
+    """Apply validated human legal-review decision events from review_events.jsonl.
+
+    Offline checks validate the fields, not the identity or authority of the
+    reviewer. Maintainers must check attribution against the source comment.
+    Only explicit ``kind == "decision"`` events with a named reviewer,
+    source comment reference, rationale, and valid 4-way
+    ``disposition`` advance ledger buckets. Opinions, claims, objections, and
+    revisions never change adjudication status.
+    """
+    from review_ledger import event_source_url, read_lines, validate_event_shape
+
+    events_path = root / "results" / "national_300_semantic_audit" / "review_events.jsonl"
+    if not events_path.is_file():
+        return
+    events = read_lines(events_path)
+    decisions: list[dict[str, Any]] = []
+    for event in events:
+        validate_event_shape(event)
+        if event["kind"] == "decision":
+            decisions.append(event)
+    if not decisions:
+        return
+
+    sem_by_id: dict[str, dict[str, Any]] = {}
+    primary_by_id: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        primary_by_id[entry["primary_id"]] = entry
+        for sid in entry["source_ids"]:
+            if sid["channel"] == "national_semantic_300":
+                sem_by_id[sid["id"]] = entry
+
+    seen_event_keys: set[tuple[str, int, int | None]] = set()
+    decided_by_entry: dict[str, str] = {}
+    for event in decisions:
+        disposition = event["disposition"]
+        for cid in event["ids"]:
+            dedup_key = (cid, event["comment"], event.get("pr"))
+            if dedup_key in seen_event_keys:
+                raise ValueError(f"Duplicate decision event: {dedup_key}")
+            seen_event_keys.add(dedup_key)
+
+            entry = sem_by_id.get(cid) or primary_by_id.get(cid)
+            if entry is None:
+                raise ValueError(f"Decision event references unknown ledger candidate: {cid}")
+
+            expected_issue = DEPARTMENT_META.get(entry["department"], {}).get("issue_number")
+            if expected_issue != event["issue"]:
+                raise ValueError(
+                    f"Decision event issue #{event['issue']} does not match department {entry['department']} "
+                    f"(#{expected_issue}) for {cid}"
+                )
+
+            if disposition == "legislativeDefect" and not event.get("pr") and not entry["has_lean_proof"]:
+                raise ValueError(
+                    f"Confirming legislativeDefect without an existing Lean proof requires a reviewed PR: {cid}"
+                )
+
+            if entry["review_bucket"] == "confirmed" and "adjudication" not in entry:
+                if entry.get("taxonomy") != disposition:
+                    raise ValueError(
+                        f"Decision disposition {disposition!r} conflicts with confirmed core taxonomy "
+                        f"{entry.get('taxonomy')!r} for {entry['id']}"
+                    )
+
+            prev_disposition = decided_by_entry.get(entry["id"])
+            if prev_disposition is not None and prev_disposition != disposition:
+                raise ValueError(
+                    f"Conflicting decision dispositions for {entry['id']}: "
+                    f"{prev_disposition!r} vs {disposition!r}"
+                )
+            decided_by_entry[entry["id"]] = disposition
+
+            if disposition == "falsePositive":
+                entry["review_bucket"] = "resolved_false_positive"
+                entry["taxonomy"] = "falsePositive"
+            else:
+                entry["review_bucket"] = "confirmed"
+                entry["taxonomy"] = disposition
+
+            adjudication: dict[str, Any] = {
+                "disposition": disposition,
+                "reviewer": event["reviewer"].strip(),
+                "note": event["note"].strip(),
+                "source_url": event_source_url(event),
+            }
+            if "pr" in event:
+                adjudication["pr"] = event["pr"]
+            entry["adjudication"] = adjudication
 
 
 def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> dict[str, Any]:
@@ -3020,15 +3045,19 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
         if matched is None:
             deep_exposed_new_unique += 1
 
+    # ------------------------------------------------------------------
+    # Apply verified human legal-review decision events (fail-closed)
+    # ------------------------------------------------------------------
+    _apply_review_decisions(root, entries)
+
+    # ------------------------------------------------------------------
+    # Finalize entries: attach review URLs, Lean GitHub URLs, strip internal fields, sort deterministically
+    # ------------------------------------------------------------------
     entries, resolved_false_positive_total = _apply_review_link_dispositions(
         root,
         entries,
         include_source_proofs=include_source_proofs,
     )
-
-    # ------------------------------------------------------------------
-    # Finalize entries: attach review URLs, Lean GitHub URLs, strip internal fields, sort deterministically
-    # ------------------------------------------------------------------
     dept_rank = {d: i for i, d in enumerate(DEPARTMENT_ORDER)}
     for e in entries:
         e.pop("_raw_kind", None)
@@ -3091,7 +3120,7 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
     adjudicated_total = len(confirmed) + len(resolved_fp)
     review_progress_pct = round((adjudicated_total / max(1, total_dedup)) * 100.0, 2)
 
-    buckets_payload: dict[str, dict[str, str]] = {
+    buckets: dict[str, dict[str, str]] = {
         "confirmed": {
             "label_zh": "已人工复核确认",
             "label_en": "Confirmed & Doctrinally Adjudicated",
@@ -3102,12 +3131,12 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
         },
     }
     if resolved_fp:
-        buckets_payload["resolved_false_positive"] = {
-            "label_zh": "已排除误报",
-            "label_en": "Reviewed & Dismissed False Positives",
+        buckets["resolved_false_positive"] = {
+            "label_zh": "已复核排除（误报/前提偏差）",
+            "label_en": "Reviewed & Dismissed (False Positive)",
         }
 
-    summary_payload: dict[str, Any] = {
+    summary: dict[str, Any] = {
         "total_deduplicated": total_dedup,
         "confirmed_total": len(confirmed),
         "confirmed_by_taxonomy": {
@@ -3133,16 +3162,14 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
         "deep_semantics_exposed_scanned": channel_raw_counts["deep_semantics_exposed"],
         "deep_semantics_exposed_new_unique": deep_exposed_new_unique,
     }
-    effective_fp_total = len(resolved_fp) if resolved_fp else resolved_false_positive_total
-    if effective_fp_total > 0:
-        summary_payload["resolved_false_positive_total"] = effective_fp_total
     if resolved_fp:
-        summary_payload["adjudicated_total"] = adjudicated_total
+        summary["resolved_false_positive_total"] = len(resolved_fp)
+        summary["adjudicated_total"] = adjudicated_total
 
     return {
         "schema_version": SCHEMA_VERSION,
-        "buckets": buckets_payload,
-        "summary": summary_payload,
+        "buckets": buckets,
+        "summary": summary,
         "by_department": by_department,
         "channels": CHANNEL_LABELS,
         "topics": TOPIC_LABELS,
@@ -3172,8 +3199,8 @@ def check_topic_ledger(root: Path = ROOT, *, base: str | None = None) -> int:
         return 1
     ledger = json.loads(rendered)
     s = ledger["summary"]
-    resolved_fp_count = int(s.get("resolved_false_positive_total", 0))
-    if s["confirmed_total"] + resolved_fp_count + s["candidate_to_review_total"] != s["total_deduplicated"]:
+    resolved_fp = int(s.get("resolved_false_positive_total", 0))
+    if s["confirmed_total"] + resolved_fp + s["candidate_to_review_total"] != s["total_deduplicated"]:
         print("Unified defect ledger bucket partition invariant violated", file=sys.stderr)
         return 1
     if base is not None:

@@ -1104,7 +1104,7 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
                         "kind": "adopted",
                         "disposition": "constructiveLeave",
                         "reviewer": "维护团队",
-                        "reason": "尚未提交形式化证明前不得计入实锤结论",
+                        "reason": "经法学复核确认为立法有意留白（与 decision 渠道一致，无需附缺陷反例证明）",
                         "edition": ed,
                         "source": "pull/2711",
                     },
@@ -1128,8 +1128,8 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
         self.assertEqual(by_primary[shard_finding_id]["taxonomy"], "legislativeDefect")
         self.assertEqual(by_primary[self.ids["static_id"]]["review_bucket"], "confirmed")
         self.assertEqual(by_primary[self.ids["static_id"]]["taxonomy"], "interpretiveGap")
-        self.assertEqual(by_primary[self.ids["ji_id"]]["review_bucket"], "candidate_to_review")
-        self.assertIsNone(by_primary[self.ids["ji_id"]]["taxonomy"])
+        self.assertEqual(by_primary[self.ids["ji_id"]]["review_bucket"], "confirmed")
+        self.assertEqual(by_primary[self.ids["ji_id"]]["taxonomy"], "constructiveLeave")
         self.assertEqual(by_primary[self.ids["sem_id"]]["review_bucket"], "resolved_false_positive")
         self.assertEqual(by_primary[self.ids["sem_id"]]["taxonomy"], "falsePositive")
         self.assertIn("resolved_false_positive", public_ledger["buckets"])
@@ -1142,14 +1142,49 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
         )
 
         # include_source_proofs=True does not pre-mutate links-adjudicated items before build_review.evidence()
-        review_ledger = bdl.build_ledger(self.root, include_source_proofs=True)
-        review_by_primary = {item["primary_id"]: item for item in review_ledger["items"]}
+        review_ledger_doc = bdl.build_ledger(self.root, include_source_proofs=True)
+        review_by_primary = {item["primary_id"]: item for item in review_ledger_doc["items"]}
         self.assertIn(self.ids["sem_id"], review_by_primary)
         self.assertEqual(review_by_primary[self.ids["sem_id"]]["review_bucket"], "candidate_to_review")
         self.assertEqual(review_by_primary[shard_finding_id]["review_bucket"], "candidate_to_review")
         self.assertIsNone(review_by_primary[shard_finding_id]["taxonomy"])
         self.assertEqual(review_by_primary[self.ids["static_id"]]["review_bucket"], "candidate_to_review")
-        self.assertEqual(review_ledger["summary"]["resolved_false_positive_total"], 1)
+        self.assertEqual(
+            review_ledger_doc["summary"]["confirmed_total"]
+            + int(review_ledger_doc["summary"].get("resolved_false_positive_total", 0))
+            + review_ledger_doc["summary"]["candidate_to_review_total"],
+            review_ledger_doc["summary"]["total_deduplicated"],
+        )
+
+        # 5b. Unproved legislativeDefect in adopted link MUST fail closed (symmetric with review_events.jsonl decision!)
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(x, ensure_ascii=False)
+                for x in [
+                    {
+                        "ids": [self.ids["ji_id"]],
+                        "kind": "independent",
+                        "reviewer": "孙法官",
+                        "reason": "初审意见",
+                        "edition": ed,
+                        "source": "issues/1599#issuecomment-200",
+                    },
+                    {
+                        "ids": [self.ids["ji_id"]],
+                        "kind": "adopted",
+                        "disposition": "legislativeDefect",
+                        "reviewer": "维护团队",
+                        "reason": "无 Lean 证明线索不得直接确认立法技术瑕疵",
+                        "edition": ed,
+                        "source": "pull/2711",
+                    },
+                ]
+            )
+            + "\n",
+        )
+        with self.assertRaisesRegex(ValueError, "Confirming legislativeDefect without an existing Lean proof"):
+            bdl.build_ledger(self.root, include_source_proofs=False)
 
         # 6. Wrong edition (!= skeleton["pinned_mirror_commit"]) fails closed (matching build_review.py)
         _write_utf8_lf(
@@ -1269,38 +1304,73 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
         self.assertEqual(after_adopt_by_id[core_id]["review_bucket"], "confirmed")
         self.assertEqual(after_adopt_by_id[core_id]["taxonomy"], "legislativeDefect")
 
-        # 8. PR #2677 review_events.jsonl decision parity across both merge orders:
-        #    (a) decision with disposition='falsePositive' -> resolved_false_positive;
-        #        reopened + independent -> candidate_to_review (adjudication cleared);
-        #        adopted('constructiveLeave') -> confirmed / constructiveLeave.
-        _write_utf8_lf(
-            self.root / "results" / "national_300_semantic_audit" / "review_events.jsonl",
-            json.dumps(
-                {
-                    "ids": [self.ids["sem_id"]],
-                    "kind": "decision",
-                    "disposition": "falsePositive",
-                    "reviewer": "周学者",
-                    "issue": 445,
-                    "comment": 998,
-                    "note": "初审判定为模型前提偏差",
-                },
-                ensure_ascii=False,
-            )
-            + "\n"
-            + json.dumps(
-                {
-                    "ids": [self.ids["static_id"]],
-                    "kind": "decision",
-                    "issue": 445,
-                    "comment": 999,
-                    "note": "维护团队复核裁定",
-                },
-                ensure_ascii=False,
-            )
-            + "\n",
-        )
-        # With no links overriding sem_id, review_events.jsonl decision places sem_id in resolved_false_positive
+        # 8. PR #2677 unified decision event shape & fail-closed cross-channel conflict parity:
+        #    (a) BOTH `review_ledger.group_events` and `build_defect_ledger.build_ledger` accept and reject
+        #        the exact same `decision` event stream (`disposition` + `reviewer` required; `pr` optional
+        #        unless confirming unproved `legislativeDefect`).
+        #    (b) Cross-channel conflicting dispositions (`decision` vs `adopted` or `core` vs `adopted` or
+        #        multiple `adopted` with different dispositions) without `reopened` FAIL CLOSED (`ValueError`).
+        import review_ledger as rl_mod
+
+        fake_index = {
+            self.ids["sem_id"]: {"issue": 445, "lean_file": "", "theorems": []},
+            self.ids["static_id"]: {
+                "issue": 442,
+                "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                "theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"],
+            },
+        }
+        events_file = self.root / "results" / "national_300_semantic_audit" / "review_events.jsonl"
+        links_file.unlink(missing_ok=True)
+
+        invalid_streams = [
+            # Missing disposition on decision
+            [{"ids": [self.ids["static_id"]], "kind": "decision", "reviewer": "维护团队", "issue": 442, "comment": 990, "note": "缺少定性"}],
+            # Missing reviewer on decision
+            [{"ids": [self.ids["static_id"]], "kind": "decision", "disposition": "constructiveLeave", "issue": 442, "comment": 991, "note": "缺少复核人"}],
+            # Wrong department issue (#445 vs #442)
+            [{"ids": [self.ids["static_id"]], "kind": "decision", "disposition": "constructiveLeave", "reviewer": "维护团队", "issue": 445, "comment": 995, "note": "部门议题错配"}],
+            # Unproved legislativeDefect without reviewed PR
+            [{"ids": [self.ids["sem_id"]], "kind": "decision", "disposition": "legislativeDefect", "reviewer": "周学者", "issue": 445, "comment": 992, "note": "无证明缺PR"}],
+            # Smuggling disposition on opinion
+            [{"ids": [self.ids["sem_id"]], "kind": "opinion", "disposition": "falsePositive", "issue": 445, "comment": 993, "note": "意见夹带定性"}],
+            # Revision without PR
+            [{"ids": [self.ids["static_id"]], "kind": "revision", "issue": 442, "comment": 994, "note": "修订缺少PR"}],
+        ]
+        for bad_stream in invalid_streams:
+            with self.subTest(bad_stream=bad_stream):
+                with self.assertRaises(ValueError):
+                    rl_mod.group_events(bad_stream, fake_index)
+                _write_utf8_lf(events_file, "\n".join(json.dumps(e, ensure_ascii=False) for e in bad_stream) + "\n")
+                with self.assertRaises(ValueError):
+                    bdl.build_ledger(self.root, include_source_proofs=False)
+
+        valid_stream = [
+            {
+                "ids": [self.ids["sem_id"]],
+                "kind": "decision",
+                "disposition": "falsePositive",
+                "reviewer": "周学者",
+                "issue": 445,
+                "comment": 998,
+                "note": "初审判定为模型前提偏差",
+            },
+            {
+                "ids": [self.ids["static_id"]],
+                "kind": "decision",
+                "disposition": "constructiveLeave",
+                "reviewer": "维护团队",
+                "issue": 442,
+                "comment": 999,
+                "note": "维护团队复核裁定为有意留白",
+            },
+        ]
+        grouped_valid = rl_mod.group_events(valid_stream, fake_index)
+        self.assertEqual(len(grouped_valid[self.ids["sem_id"]]), 1)
+        self.assertEqual(len(grouped_valid[self.ids["static_id"]]), 1)
+
+        _write_utf8_lf(events_file, "\n".join(json.dumps(e, ensure_ascii=False) for e in valid_stream) + "\n")
+        # Corroborating adopted link with the SAME disposition succeeds cleanly
         _write_utf8_lf(
             links_file,
             json.dumps(
@@ -1309,7 +1379,7 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
                     "kind": "adopted",
                     "disposition": "constructiveLeave",
                     "reviewer": "维护团队",
-                    "reason": "承接 decision 事件登记定性",
+                    "reason": "与 decision 事件一致的归档记录",
                     "edition": ed,
                     "source": "pull/2712",
                 },
@@ -1324,39 +1394,142 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
         self.assertEqual(dec_by_id[self.ids["sem_id"]]["review_bucket"], "resolved_false_positive")
         self.assertEqual(dec_by_id[self.ids["sem_id"]]["taxonomy"], "falsePositive")
 
-        # Reopening sem_id + adding independent (without adopted) demotes sem_id back to candidate_to_review
+        # Cross-channel conflicting disposition (`decision` = constructiveLeave vs `adopted` = interpretiveGap)
+        # WITHOUT `reopened` MUST fail closed (both directly and with an intermediate non-reopening `independent`)!
+        for conflict_links in (
+            [
+                {
+                    "ids": [self.ids["static_id"]],
+                    "kind": "adopted",
+                    "disposition": "interpretiveGap",
+                    "reviewer": "维护团队",
+                    "reason": "未经重开直接改判不同定性",
+                    "edition": ed,
+                    "source": "pull/2713",
+                }
+            ],
+            [
+                {
+                    "ids": [self.ids["static_id"]],
+                    "kind": "independent",
+                    "reviewer": "王教授",
+                    "reason": "未重开直接追加意见",
+                    "edition": ed,
+                    "source": "issues/445#issuecomment-1050",
+                },
+                {
+                    "ids": [self.ids["static_id"]],
+                    "kind": "adopted",
+                    "disposition": "interpretiveGap",
+                    "reviewer": "维护团队",
+                    "reason": "未重开直接改判定性",
+                    "edition": ed,
+                    "source": "pull/2714",
+                },
+            ],
+            # Core confirmed (`interpretiveGap`) vs conflicting `adopted` (`legislativeDefect`) without `reopened`
+            [
+                {
+                    "ids": [core_id],
+                    "kind": "adopted",
+                    "disposition": "legislativeDefect",
+                    "reviewer": "维护团队",
+                    "reason": "未重开直接改判核心既有定性",
+                    "edition": ed,
+                    "source": "pull/2715",
+                }
+            ],
+            # Two `adopted` links with conflicting dispositions without `reopened`
+            [
+                {
+                    "ids": [self.ids["ji_id"]],
+                    "kind": "independent",
+                    "reviewer": "甲学者",
+                    "reason": "首轮复核",
+                    "edition": ed,
+                    "source": "issues/1599#issuecomment-1060",
+                },
+                {
+                    "ids": [self.ids["ji_id"]],
+                    "kind": "adopted",
+                    "disposition": "interpretiveGap",
+                    "reviewer": "维护团队",
+                    "reason": "首轮采纳为待补解释空白",
+                    "edition": ed,
+                    "source": "pull/2716",
+                },
+                {
+                    "ids": [self.ids["ji_id"]],
+                    "kind": "independent",
+                    "reviewer": "乙学者",
+                    "reason": "未重开次轮意见",
+                    "edition": ed,
+                    "source": "issues/1599#issuecomment-1061",
+                },
+                {
+                    "ids": [self.ids["ji_id"]],
+                    "kind": "adopted",
+                    "disposition": "constructiveLeave",
+                    "reviewer": "维护团队",
+                    "reason": "未重开改判有意留白",
+                    "edition": ed,
+                    "source": "pull/2717",
+                },
+            ],
+        ):
+            with self.subTest(conflict_links=conflict_links):
+                _write_utf8_lf(
+                    links_file,
+                    "\n".join(json.dumps(x, ensure_ascii=False) for x in conflict_links) + "\n",
+                )
+                with self.assertRaisesRegex(ValueError, "Conflicting review disposition"):
+                    bdl.build_ledger(self.root, include_source_proofs=False)
+
+        # Reopening sem_id + adding independent (without adopted) demotes sem_id back to candidate_to_review,
+        # and subsequent adopted('interpretiveGap') on unproved sem_id cleanly promotes it to confirmed!
+        reopen_sem = {
+            "ids": [self.ids["sem_id"]],
+            "kind": "reopened",
+            "reviewer": "吴教授",
+            "reason": "发现新配套规定需重核",
+            "edition": ed,
+            "source": "issues/445#issuecomment-1000",
+        }
+        indep_sem = {
+            "ids": [self.ids["sem_id"]],
+            "kind": "independent",
+            "reviewer": "郑律师",
+            "reason": "重开后独立复核意见",
+            "edition": ed,
+            "source": "issues/445#issuecomment-1001",
+        }
         _write_utf8_lf(
             links_file,
-            json.dumps(
-                {
-                    "ids": [self.ids["sem_id"]],
-                    "kind": "reopened",
-                    "reviewer": "吴教授",
-                    "reason": "发现新配套规定需重核",
-                    "edition": ed,
-                    "source": "issues/445#issuecomment-1000",
-                },
-                ensure_ascii=False,
-            )
-            + "\n"
-            + json.dumps(
-                {
-                    "ids": [self.ids["sem_id"]],
-                    "kind": "independent",
-                    "reviewer": "郑律师",
-                    "reason": "重开后独立复核意见",
-                    "edition": ed,
-                    "source": "issues/445#issuecomment-1001",
-                },
-                ensure_ascii=False,
-            )
-            + "\n",
+            json.dumps(reopen_sem, ensure_ascii=False) + "\n" + json.dumps(indep_sem, ensure_ascii=False) + "\n",
         )
         reopened_dec_ledger = bdl.build_ledger(self.root, include_source_proofs=False)
         rdec_by_id = {item["primary_id"]: item for item in reopened_dec_ledger["items"]}
         self.assertEqual(rdec_by_id[self.ids["sem_id"]]["review_bucket"], "candidate_to_review")
         self.assertIsNone(rdec_by_id[self.ids["sem_id"]]["taxonomy"])
         self.assertNotIn("adjudication", rdec_by_id[self.ids["sem_id"]])
+
+        adopt_sem_gap = {
+            "ids": [self.ids["sem_id"]],
+            "kind": "adopted",
+            "disposition": "interpretiveGap",
+            "reviewer": "维护团队",
+            "reason": "重开复核后确认为待补解释空白",
+            "edition": ed,
+            "source": "pull/2718",
+        }
+        _write_utf8_lf(
+            links_file,
+            "\n".join(json.dumps(x, ensure_ascii=False) for x in (reopen_sem, indep_sem, adopt_sem_gap)) + "\n",
+        )
+        re_adopted_ledger = bdl.build_ledger(self.root, include_source_proofs=False)
+        radopt_by_id = {item["primary_id"]: item for item in re_adopted_ledger["items"]}
+        self.assertEqual(radopt_by_id[self.ids["sem_id"]]["review_bucket"], "confirmed")
+        self.assertEqual(radopt_by_id[self.ids["sem_id"]]["taxonomy"], "interpretiveGap")
 
 
 if __name__ == "__main__":

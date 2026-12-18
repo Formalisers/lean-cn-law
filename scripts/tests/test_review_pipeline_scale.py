@@ -1087,6 +1087,25 @@ const indexTab = mountPage(reviewPayload, "#" + targetId, new Map(), new Map(), 
 assert.equal(indexTab.doc.getElementById("q").value, targetId);
 const targetDetails = indexTab.doc.getElementById("r-" + targetId);
 assert.ok(targetDetails && targetDetails.open === true);
+
+// 7. Follow-up pilot.html export (with followUp.scope + #refs) writes scope & references into exported JSON!
+if (process.argv[5] && process.argv[6]) {
+  const followPayload = JSON.parse(fs.readFileSync(process.argv[5], "utf8"));
+  const followTargetId = followPayload.pilot[0];
+  const followTab = mountPage(followPayload, "#" + followTargetId, new Map(), new Map(), { pathname: "/pilot.html" });
+  followTab.doc.getElementById("decision").querySelector('[value="yes"]').click();
+  followTab.doc.getElementById("why").value = "已逐字对照修订前后条文与证明边界，确认增量变更准确。";
+  followTab.doc.getElementById("why").oninput();
+  const refsBox = followTab.doc.getElementById("refs");
+  assert.ok(refsBox);
+  refsBox.value = "《企业破产法》第64条官方文本";
+  refsBox.oninput();
+  followTab.doc.getElementById("finish").click();
+  followTab.doc.getElementById("save").click();
+  const exportedFollowJson = followTab.getLastDownload();
+  assert.ok(exportedFollowJson);
+  fs.writeFileSync(process.argv[6], exportedFollowJson, "utf8");
+}
 console.log("REVIEW_JS_SCALE_OK");
 """
         with tempfile.TemporaryDirectory() as tmp:
@@ -1094,10 +1113,41 @@ console.log("REVIEW_JS_SCALE_OK");
             harness_js = tmp_dir / "harness.cjs"
             payload_json = tmp_dir / "payload.json"
             exported_notes = tmp_dir / "exported.json"
+            follow_payload_json = tmp_dir / "follow_payload.json"
+            exported_follow_notes = tmp_dir / "exported_follow.json"
             out_links = tmp_dir / "docs/review/links/2026-12-18.jsonl"
+
+            # Prepare real review_desk follow-up batch for browser -> CLI roundtrip
+            follow_current = {
+                "groups": subset_groups,
+                "pilot": [],
+                "date": "2026-12-18",
+                "repo": build_review.REPO,
+                "edition": edition,
+            }
+            before_snap = review_impact.snapshot(follow_current, "a" * 40)
+            before_snap["questions"][non393_target["id"]]["primary"]["summary"] = "旧版摘要文本"
+            after_snap = review_impact.snapshot(follow_current, "b" * 40)
+            before_p = tmp_dir / "before.json"
+            after_p = tmp_dir / "after.json"
+            bundle_p = tmp_dir / "bundle"
+            before_p.write_text(review_impact.encode(before_snap), encoding="utf-8")
+            after_p.write_text(review_impact.encode(after_snap), encoding="utf-8")
+            f_manifest, f_packets = review_queue.build_bundle(
+                before_snap, after_snap, None, review_exchange.packets(follow_current)
+            )
+            review_queue.write_bundle(bundle_p, f_manifest, f_packets)
+            desk_data = review_desk.select(follow_current, before_snap, after_snap, bundle_p)
+            desk_page_payload = {
+                **desk_data,
+                "pilot": [r["id"] for r in desk_data["pilot"]],
+                "practice": True,
+                "reviewCenter": "defects/index.html",
+            }
 
             harness_js.write_text(harness, encoding="utf-8")
             payload_json.write_text(json.dumps(pilot_payload, ensure_ascii=False), encoding="utf-8")
+            follow_payload_json.write_text(json.dumps(desk_page_payload, ensure_ascii=False), encoding="utf-8")
 
             proc = subprocess.run(
                 [
@@ -1106,6 +1156,8 @@ console.log("REVIEW_JS_SCALE_OK");
                     str(ROOT / "site/assets/review.js"),
                     str(payload_json),
                     str(exported_notes),
+                    str(follow_payload_json),
+                    str(exported_follow_notes),
                 ],
                 capture_output=True,
                 text=True,
@@ -1116,7 +1168,7 @@ console.log("REVIEW_JS_SCALE_OK");
             self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
             self.assertIn("REVIEW_JS_SCALE_OK", proc.stdout)
 
-            # End-to-end round-trip: exported browser JSON -> review_ledger.ingest_notes -> build_review.evidence!
+            # End-to-end round-trip 1: standard exported browser JSON -> review_ledger.ingest_notes -> build_review.evidence!
             ingested = review_ledger.ingest_notes(
                 exported_notes,
                 reviewer="wechat-lawyer",
@@ -1132,6 +1184,67 @@ console.log("REVIEW_JS_SCALE_OK");
             row_copy.pop("links", None)
             build_review.evidence(tmp_dir, [row_copy])
             self.assertEqual(row_copy["status"], "independent")
+
+            # End-to-end round-trip 2: incremental pilot.html browser export (with followUp.scope + references) -> CLI --follow-up!
+            follow_doc = json.loads(exported_follow_notes.read_text(encoding="utf-8"))
+            self.assertEqual(follow_doc["records"][0]["scope"], desk_data["followUp"]["scope"])
+            with patch.object(build_review, "collect", return_value=follow_current):
+                # Positive: matching --follow-up batch + valid references -> accepted!
+                with redirect_stdout(io.StringIO()) as cli_out:
+                    review_ledger.main(
+                        [
+                            "--ingest-notes",
+                            str(exported_follow_notes),
+                            "--reviewer",
+                            "wechat-lawyer",
+                            "--source",
+                            "issues/2349#issuecomment-10000",
+                            "--follow-up",
+                            str(before_p),
+                            str(after_p),
+                            str(bundle_p),
+                        ]
+                    )
+                cli_entry = json.loads(cli_out.getvalue())
+                self.assertEqual(cli_entry["ids"], ["d5f89a9ecf58"])
+                self.assertEqual(cli_entry["kind"], "independent")
+
+                # Negative A: omitting --follow-up on a pilot.html export rejects with actionable --follow-up guidance
+                with redirect_stderr(io.StringIO()) as err_no_flag, self.assertRaises(SystemExit):
+                    review_ledger.main(
+                        [
+                            "--ingest-notes",
+                            str(exported_follow_notes),
+                            "--reviewer",
+                            "wechat-lawyer",
+                            "--source",
+                            "issues/2349#issuecomment-10001",
+                        ]
+                    )
+                self.assertIn("--follow-up", err_no_flag.getvalue())
+                self.assertIn("scope mismatch", err_no_flag.getvalue())
+
+                # Negative B: matching scope but empty references on non-unknown choice -> rejected!
+                no_refs_path = tmp_dir / "exported_follow_norefs.json"
+                no_refs_doc = deepcopy(follow_doc)
+                no_refs_doc["records"][0]["references"] = "   "
+                no_refs_path.write_text(json.dumps(no_refs_doc, ensure_ascii=False), encoding="utf-8")
+                with redirect_stderr(io.StringIO()) as err_no_refs, self.assertRaises(SystemExit):
+                    review_ledger.main(
+                        [
+                            "--ingest-notes",
+                            str(no_refs_path),
+                            "--reviewer",
+                            "wechat-lawyer",
+                            "--source",
+                            "issues/2349#issuecomment-10002",
+                            "--follow-up",
+                            str(before_p),
+                            str(after_p),
+                            str(bundle_p),
+                        ]
+                    )
+                self.assertIn("public references", err_no_refs.getvalue())
 
     def test_defects_js_zero_github_ctas_all_332_non393_items_and_claim_opinion_badges(self):
         ledger_doc = json.loads((ROOT / "results/unified_defects_ledger.json").read_text(encoding="utf-8"))

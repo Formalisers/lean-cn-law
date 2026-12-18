@@ -133,8 +133,9 @@ def attach_events(by_id, events):
         row = by_id[rid]
         for event in history:
             kind = event["kind"]
+            link_issue = event.get("source_issue", event["issue"])
             link = dict(kind=kind, note=event["note"],
-                        source=f"issues/{event['issue']}#issuecomment-{event['comment']}")
+                        source=f"issues/{link_issue}#issuecomment-{event['comment']}")
             if event.get("pr"):
                 link["pr"] = event["pr"]
             links = row.setdefault("links", [])
@@ -142,6 +143,8 @@ def attach_events(by_id, events):
                 links.append(link)
             if kind == "decision":
                 row["status"] = "decision"
+                if "disposition" in event:
+                    row["disposition"] = event["disposition"]
             elif kind == "claim":
                 row["claimed"] = True
 
@@ -184,10 +187,15 @@ def evidence(root, records, events=None):
                     row["status"] = kind
                     if kind == "adopted":
                         if "disposition" in link:
+                            if row.get("disposition") is not None and row["disposition"] != link["disposition"]:
+                                raise ValueError(
+                                    f"Conflicting review disposition for {rid}: "
+                                    f"{row['disposition']!r} vs {link['disposition']!r}"
+                                )
                             row["disposition"] = link["disposition"]
-                        else:
+                        elif row.get("status") != "adopted":
                             row.pop("disposition", None)
-                    elif kind in {"reopened", "independent"}:
+                    elif kind == "reopened":
                         row.pop("disposition", None)
                 row.setdefault("links", []).append(link)
 

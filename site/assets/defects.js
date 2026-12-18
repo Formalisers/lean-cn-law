@@ -262,6 +262,14 @@
       ? (isEn ? "Comment on this finding →" : "补充或质疑这条结论 →")
       : (isEn ? "Review this question →" : "核对这条线索 →");
 
+    var formLinkHtml = !isReviewed && item.review_form_url
+      ? '<a class="defect-secondary-link" href="' +
+        esc(item.review_form_url) +
+        '" target="_blank" rel="noopener">' +
+        (isEn ? "Open Structured Review Form ↗" : "填写结构化复核表单 ↗") +
+        "</a>"
+      : "";
+
     var localReviewUrl = item.primary_id
       ? "../review.html#" + encodeURIComponent(item.primary_id)
       : "";
@@ -402,14 +410,6 @@
           (isEn ? "View in Review Queue →" : "查看复核题目页 →") +
           "</a>"
         : "";
-
-    var formLinkHtml = !isReviewed && item.review_form_url
-      ? '<a class="defect-secondary-link" href="' +
-        esc(item.review_form_url) +
-        '" target="_blank" rel="noopener">' +
-        (isEn ? "Open Structured Review Form ↗" : "填写结构化复核表单 ↗") +
-        "</a>"
-      : "";
 
     var threadLinkHtml =
       !isReviewed &&
