@@ -693,6 +693,7 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle24.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle25.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle26.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle27.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
                      "CnLawNational.S.Constitution.S001"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionNormProjections.lean"))

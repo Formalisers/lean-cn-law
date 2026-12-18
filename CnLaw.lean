@@ -806,6 +806,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ProfessionalTalent
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
+import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicService
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ScienceAndTechnology
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
