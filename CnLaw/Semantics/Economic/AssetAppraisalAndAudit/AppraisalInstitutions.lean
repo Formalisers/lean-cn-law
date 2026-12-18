@@ -42,6 +42,16 @@ private theorem not_eq_established_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
 
+@[legal_auxiliary "三值合取否定的等价刻画"]
+private theorem and_eq_negated_iff (a b : FactStatus) :
+    a.and b = .negated ↔ a = .negated ∨ b = .negated := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "三值否定为否定的等价刻画"]
+private theorem not_eq_negated_iff (a : FactStatus) :
+    a.not = .negated ↔ a = .established := by
+  cases a <;> decide
+
 /-! ## 第 16 条：评估机构登记、30 日内备案与「工商行政管理部门」旧称多解释对照 -/
 
 /-- 第 16 条评估机构设立登记与 30 日内备案核验输入。
@@ -274,27 +284,92 @@ theorem art21_risk_mechanism_iff (i fund ins : FactStatus) :
       | .negated => .established
       | .undetermined => .undetermined⟩⟩
 
+/-- 第 22 条第 2 款全称定理：对任意两个以上当事人（含两人、三人及任意 `2 ≤ partyCount`），
+均须由全体当事人协商委托，且协商履行状态精确等于原始协商事实 `allPartiesConsulted`。 -/
 theorem art22_two_parties_requires_consultation (inp : ClientSelectionInput)
-    (hp : inp.partyCount = 2) :
+    (hp : 2 ≤ inp.partyCount) :
     (assessClientSelection.expected inp).jointConsultationRequired = .established ∧
     (assessClientSelection.expected inp).jointConsultationSatisfied = inp.allPartiesConsulted := by
   simp [assessClientSelection, hp, FactStatus.ofBool]
 
+/-- 第 22 条第 2 款全称定理：对任意不足两人的情形（`partyCount < 2`，即 0 或 1 人），
+不触发多当事人共同协商义务，且 `jointConsultationSatisfied` 为 `.established`。 -/
 theorem art22_single_party_no_joint_consultation (inp : ClientSelectionInput)
-    (hp : inp.partyCount = 1) :
+    (hp : inp.partyCount < 2) :
     (assessClientSelection.expected inp).jointConsultationRequired = .negated ∧
     (assessClientSelection.expected inp).jointConsultationSatisfied = .established := by
-  simp [assessClientSelection, hp, FactStatus.ofBool]
+  have hnot : ¬ (2 ≤ inp.partyCount) := by omega
+  simp [assessClientSelection, hnot, FactStatus.ofBool]
+
+/-- 第 22 条第 2 款任意人数双向全称定理：对任意 `inp : ClientSelectionInput`，
+完整刻画 `jointConsultationRequired` 与 `jointConsultationSatisfied` 在全部人数上的取值。 -/
+theorem art22_joint_consultation_any_party_count (inp : ClientSelectionInput) :
+    ((assessClientSelection.expected inp).jointConsultationRequired = .established ↔
+      2 ≤ inp.partyCount) ∧
+    ((assessClientSelection.expected inp).jointConsultationRequired = .negated ↔
+      inp.partyCount < 2) ∧
+    (2 ≤ inp.partyCount →
+      (assessClientSelection.expected inp).jointConsultationSatisfied = inp.allPartiesConsulted) ∧
+    (inp.partyCount < 2 →
+      (assessClientSelection.expected inp).jointConsultationSatisfied = .established) := by
+  refine ⟨?_, ?_, fun h => (art22_two_parties_requires_consultation inp h).2,
+    fun h => (art22_single_party_no_joint_consultation inp h).2⟩
+  · simp only [assessClientSelection, FactStatus.ofBool]
+    by_cases h : 2 ≤ inp.partyCount <;> simp [h]
+  · simp only [assessClientSelection, FactStatus.ofBool]
+    by_cases h : 2 ≤ inp.partyCount
+    · have hlt : ¬ (inp.partyCount < 2) := by omega
+      simp [h, hlt]
+    · have hlt : inp.partyCount < 2 := by omega
+      simp [h, hlt]
+
+/-- 第 22 条第 3 款法定评估选聘三分支全称定理：对任意 `inp : ClientSelectionInput`，
+分别刻画属于法定评估、非属法定评估以及是否属法定评估待查三种情形下 `statutorySelectionSatisfied` 的精确输出。 -/
+theorem art22_statutory_selection_three_branches (inp : ClientSelectionInput) :
+    (inp.isStatutoryAppraisal = .established →
+      (assessClientSelection.expected inp).statutorySelectionSatisfied =
+        inp.selectedLawfullyForStatutory) ∧
+    (inp.isStatutoryAppraisal = .negated →
+      (assessClientSelection.expected inp).statutorySelectionSatisfied = .established) ∧
+    (inp.isStatutoryAppraisal = .undetermined →
+      (assessClientSelection.expected inp).statutorySelectionSatisfied = .undetermined) := by
+  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> simp [assessClientSelection, h]
 
 theorem art22_autonomous_selection_iff (inp : ClientSelectionInput) :
-    (assessClientSelection.expected inp).autonomousSelectionValid = .established ↔
+    ((assessClientSelection.expected inp).autonomousSelectionValid = .established ↔
       inp.institutionCompliant = .established ∧
       inp.clientAutonomousChoice = .established ∧
-      inp.externalIllegalInterference = .negated := by
+      inp.externalIllegalInterference = .negated) ∧
+    ((assessClientSelection.expected inp).autonomousSelectionValid = .negated ↔
+      inp.institutionCompliant = .negated ∨
+      inp.clientAutonomousChoice = .negated ∨
+      inp.externalIllegalInterference = .established) := by
   cases inp with
   | mk ic ac inf pc cons st sl =>
-    simp [assessClientSelection, allEstablished, FactStatus.and_eq_established_iff,
-      not_eq_established_iff]
+    simp [assessClientSelection, allEstablished, FactStatus.and_established,
+      FactStatus.and_eq_established_iff, not_eq_established_iff,
+      and_eq_negated_iff, not_eq_negated_iff]
+
+/-- 第 22 条三人未协商与法定选聘复验定理（机构合规、选择自主、无非法干预前提下，
+程序不合规或待查可与机构资格合格并存，不据此推断合同无效）：
+1. 三位当事人未协商、属法定评估且选聘不合法 → 须协商、协商否定、法定选聘否定；
+2. 三位当事人未协商、属法定评估且选聘合法性待查 → 须协商、协商否定、法定选聘保留未定；
+3. 三位当事人未协商、是否属法定评估待查 → 法定选聘保留未定；
+4. 三位当事人未协商、非属法定评估 → 法定选聘不触发障碍（`.established`）。 -/
+theorem art22_three_parties_and_statutory_regression :
+    assessClientSelection.expected
+      ⟨.established, .established, .negated, 3, .negated, .established, .negated⟩ =
+      ⟨.established, .established, .negated, .negated⟩ ∧
+    assessClientSelection.expected
+      ⟨.established, .established, .negated, 3, .negated, .established, .undetermined⟩ =
+      ⟨.established, .established, .negated, .undetermined⟩ ∧
+    assessClientSelection.expected
+      ⟨.established, .established, .negated, 3, .negated, .undetermined, .established⟩ =
+      ⟨.established, .established, .negated, .undetermined⟩ ∧
+    assessClientSelection.expected
+      ⟨.established, .established, .negated, 3, .negated, .negated, .negated⟩ =
+      ⟨.established, .established, .negated, .established⟩ := by
+  decide
 
 /-! ## 第 23 条：委托合同、付费与禁收回扣、资料真实完整合法责任 -/
 
