@@ -22,6 +22,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.CultureAndHeritage
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ProfessionalTalent
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CivicEducation
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
+import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -376,5 +377,18 @@ private def article25Records := (source.items.filter fun row =>
 #guard article25Records.map (fun (p, rule) => (p, rule.quote)) == article25Texts
 #guard article25Records.map (·.2.kind) == [.purpose]
 #guard article25Records.all (fun r => r.2.cond.isEmpty && r.2.who == "国家")
+
+open CnLaw.Semantics.Constitution.Environment in
+private def article26Texts :=
+  (article26.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article26Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 26 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article26Records.map (fun (p, rule) => (p, rule.quote)) == article26Texts
+#guard article26Records.map (·.2.kind) == [.duty, .duty]
+#guard article26Records.all (fun r => r.2.cond.isEmpty && r.2.who == "国家")
 
 end CnLawNormVerify.ConstitutionProjectionTests
