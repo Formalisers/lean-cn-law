@@ -110,8 +110,8 @@ private def firstRows := rows.filter (·.source.quotation == firstQuotation)
 #guard democraticCentralism.principleRelation.property == democraticCentralism.implementation
 
 #guard representativeOrigin.model.expected.quantifier == .universal
-#guard representativeOrigin.model.expected.representativeOrgans == powerOrgans.organs
-#guard representativeOrigin.model.expected.representativeOrgans ==
+#guard representativeOrigin.representativeOrgans == powerOrgans.organs
+#guard representativeOrigin.representativeOrgans ==
   [.organization npcOrgId, .organizationType localCongressType]
 #guard representativeOrigin.model.expected.people == popularSovereignty.holder
 #guard representativeOrigin.model.expected.election ==
@@ -183,6 +183,11 @@ private def revisedAccountability := accountabilityEdges .amended2018
 #guard fourthRows.all fun row => siblings row "中央和地方的" "国家机构"
 #guard centralLocalDivision.leadingTier == centralLocalDivision.centralTier
 #guard centralLocalDivision.localActor == centralLocalDivision.localTier
+#guard article3.reviewProjection.sentences.filter (fun row => row.source.quotation == secondQuotation)
+    |>.all (fun row =>
+      siblings row "地方各级" "人民代表大会" && siblings row "各" "级")
+#guard representativeOrganActors.expected ==
+  [representativeOrigin.npcOrgans, representativeOrigin.localCongress]
 #guard representativeOrigin.representativeLocalLevel == powerOrgans.localLevel
 #guard representativeOrigin.representativeLocalLevels.1 == powerOrgans.localLevels.1
 #guard representativeOrigin.representativeLocalLevels.2 == powerOrgans.localLevels.2

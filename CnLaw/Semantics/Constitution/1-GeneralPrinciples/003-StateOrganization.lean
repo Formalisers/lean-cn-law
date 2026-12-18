@@ -135,11 +135,11 @@ formalized_article article3
               value := .fromSyntax }
         , { description := "复用第二条已限定的地方各级人民代表大会类别，不另枚举层级。"
             formalization := fun node => use_term powerOrgans.localCongressTerm =>
-              model_phrase localCongress : OrgRef := powerOrgans.localCongress => node }
+              model_phrase root_field localCongress : OrgRef := powerOrgans.localCongress => node }
       , { description := "全国人民代表大会和地方各级人民代表大会共同作主语，后面的三项谓语均由二者承担。"
           formalization := fun node =>
-            model_phrase root_field representativeOrgans : (List OrgRef) :=
-              powerOrgans.organs => node }
+            model_phrase representativeOrgans : (List OrgRef) :=
+              [representativeOrigin.npcOrgans, representativeOrigin.localCongress] => node }
     -- AI 层级原文：动词短语｜都由民主选举产生，对人民负责，受人民监督
     | VERB
       | ADV "都" =>
