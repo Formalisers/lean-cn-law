@@ -66,3 +66,51 @@ class TermBindingIndexTests(unittest.TestCase):
                 plan = db.execute("EXPLAIN QUERY PLAN " + sql).fetchone()[3]
                 self.assertIn("SEARCH", plan)
                 self.assertNotIn("SCAN", plan)
+
+    def test_full_records_scoped_lookup_and_cursor_pages_match_exchange_json(self):
+        from query_terminology import lookup, lookup_database
+        for item in self.payload["entries"]:
+            item.setdefault("term", item["id"])
+            item.setdefault("models", [])
+
+        self.payload["entries"][0].update({
+            "term": "公民", "lexical": {"english": "Citizen"},
+            "models": [{"source": "cn_01_001:2018-03-11:33:1", "recordedWindows": [
+                {"window": {"from": 20180311, "until": None}},
+            ]}],
+            "occurrences": [{"source": "cn_01_001:2018-03-11:33:1"}],
+            "source": "cn_01_001:2018-03-11:33:1",
+        })
+        self.payload["lexicalDefinitions"] = [{"chinese": "公民", "english": "Citizen"}]
+        self.payload["fieldReferences"] = [{"field": "characterization"}]
+        self.payload["nodeCompetitionProofs"] = [{"reading": "保留原文"}]
+        self.source.write_text(json.dumps(self.payload, ensure_ascii=False), encoding="utf-8")
+        build(self.source, self.index, self.revision)
+        terms = ("公民", "CITIZEN", "Cn.First.current", "未登记")
+        for term in terms:
+            self.assertEqual(lookup_database(self.index, self.revision, term, "2018-03-12",
+                                            country="CN", department="Constitution"),
+                             lookup(self.payload, term, "2018-03-12",
+                                    country="CN", department="Constitution"))
+        with binding_reader(self.index, self.revision) as catalog:
+            self.assertEqual(catalog.entry("Cn.First.current"), self.payload["entries"][0])
+            self.assertEqual(catalog.page("fieldReferences"), [(0, self.payload["fieldReferences"][0])])
+            self.assertEqual(catalog.page("nodeCompetitionProofs"),
+                             [(0, self.payload["nodeCompetitionProofs"][0])])
+            self.assertEqual(catalog.page("entries", after=0, limit=1),
+                             [(1, self.payload["entries"][1])])
+
+    def test_rich_payload_is_compressed_separately_from_binding_rows(self):
+        terms = self.payload["entries"]
+        terms[0]["models"] = [{"explanation": "原文不丢失" * 1024}]
+        self.source.write_text(json.dumps(self.payload, ensure_ascii=False), encoding="utf-8")
+        build(self.source, self.index, self.revision)
+        with closing(sqlite3.connect(self.index)) as db:
+            mark, length = db.execute(
+                "SELECT substr(payload, 1, 1), length(payload) FROM catalogue_record WHERE term_id=?",
+                (terms[0]["id"],)).fetchone()
+        self.assertEqual(mark, b"z")
+        self.assertLess(length, 1024)
+        with binding_reader(self.index, self.revision) as reader:
+            self.assertEqual(reader.entry(terms[0]["id"])["models"], terms[0]["models"])
+            self.assertEqual(reader.resolve(terms[0]["id"]), "CnLaw.«1-Title».«001-First»")

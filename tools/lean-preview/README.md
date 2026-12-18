@@ -7,8 +7,7 @@ buffer. It is not yet a replacement for the repository's normal build or CI.
 
 To try it in an isolated VS Code workspace on macOS or Linux:
 
-1. Use a compact `terminology-bindings.sqlite` (projected from the clean,
-   full catalogue at the exact commit) with provider modules already built. Start a separate VS Code instance with
+1. Use the complete indexed `terminology-catalogue.sqlite` at the exact commit with provider modules already built. Start a separate VS Code instance with
    `CNLAW_TERM_PREVIEW_INDEX` set to the absolute path of that index and
    `CNLAW_TERM_PREVIEW_REVISION` set to its expected 40-character revision.
    A separate user-data directory gives the new process that environment.
@@ -28,16 +27,24 @@ It is not enabled by the repository.
 
 ### Large catalogues
 
-The live server accepts only the compact `terminology-bindings.sqlite`,
-so it cannot accidentally parse the full JSON after every edit. Use the compact
-artifact from verified CI where available.
-You can also project a full, verified catalogue once with
-`python3 scripts/term_binding_index.py --index INDEX.json --output bindings.sqlite --commit SHA`.
-The database stores only exact declaration names, their reusable modules, and
-indexed suffixes; editors and builds do not load the full interpretation
-catalogue on the edit path. The JSON remains the source for legally meaningful
-interpretation comparisons, citations and historical versions. Both files are
-bound to the same clean commit. As before, ambiguous or stale references fail.
+The live server reads `terminology-catalogue.sqlite`, the full catalogue
+with indexed lookup tables. Interpretation models, citations, histories, and
+other sections are kept in that same database. The editor reads only the
+binding rows needed by its current references. The richer author lookup uses
+the same database, for example
+`python3 scripts/query_terminology.py --index terminology-catalogue.sqlite --require-full-at SHA 术语`.
+
+A verified CI job publishes the SQLite catalogue. Convert an existing verified
+JSON exchange file with `python3 scripts/term_binding_index.py --index INDEX.json --output terminology-catalogue.sqlite --commit SHA`.
+The import streams individual catalogue records rather than decoding the whole
+JSON at once, and explanation records are compressed separately from lookup
+rows. Bulk comparisons still accept JSON for compatibility. Ambiguous
+or stale references fail; the catalogue does not choose among legal readings.
+
+A repeatable synthetic scale probe is
+`python3 tools/lean-preview/benchmark_catalogue.py --records 250000`. It
+measures catalogue import, memory, and indexed queries separately from Lean
+startup or recompilation.
 
 ### Real-article regression
 

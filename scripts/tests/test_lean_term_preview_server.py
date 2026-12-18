@@ -168,4 +168,4 @@ class ServerTests(unittest.TestCase):
             "--", sys.executable, "-c", "raise SystemExit(77)"],
             text=True, capture_output=True)
         self.assertEqual(proc.returncode, 2)
-        self.assertIn("requires the compact .sqlite index", proc.stderr)
+        self.assertIn("requires the indexed .sqlite catalogue", proc.stderr)

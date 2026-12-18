@@ -47,17 +47,17 @@ jobs:
           dest="$RUNNER_TEMP/locked-term-catalogue"
           mkdir -p "$dest"
           bindings="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" \
-            --jq '.artifacts[] | select(.name=="terminology-bindings" and .expired==false) | .name')"
-          if [[ "$bindings" == "terminology-bindings" ]]; then
+            --jq '.artifacts[] | select(.name=="terminology-catalogue-db" and .expired==false) | .name')"
+          if [[ "$bindings" == "terminology-catalogue-db" ]]; then
             gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
-              --name terminology-bindings --dir "$dest"
-            test -f "$dest/terminology-bindings.sqlite"
+              --name terminology-catalogue-db --dir "$dest"
+            test -f "$dest/terminology-catalogue.sqlite"
           else
-            # Compatibility for verified main runs made before the compact index was added.
+            # Compatibility for verified main runs made before the SQLite catalogue was added.
             gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
               --name terminology-index --dir "$dest"
             env -u GH_TOKEN python3 scripts/term_binding_index.py \
-              --index "$dest/terminology-index.json" --output "$dest/terminology-bindings.sqlite" \
+              --index "$dest/terminology-index.json" --output "$dest/terminology-catalogue.sqlite" \
               --commit "$INDEX_SHA"
           fi
 
@@ -76,6 +76,6 @@ jobs:
         run: |
           set -euo pipefail
           env -u GH_TOKEN python3 scripts/build_term_import_snapshot.py \
-            --index "$RUNNER_TEMP/locked-term-catalogue/terminology-bindings.sqlite" \
+            --index "$RUNNER_TEMP/locked-term-catalogue/terminology-catalogue.sqlite" \
             --index-commit "$INDEX_SHA" --source-commit "$GITHUB_SHA" CnLaw
           git diff --exit-code

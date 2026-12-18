@@ -1,4 +1,4 @@
-"""Read a compact, revision-pinned term-to-module lookup without loading explanations."""
+"""Store the full catalogue and its indexed import bindings in one pinned SQLite snapshot."""
 
 from __future__ import annotations
 
@@ -10,34 +10,77 @@ import re
 import sqlite3
 import sys
 import tempfile
+import zlib
 
 from lean_module_path import valid_module_name
+from terminology_json_stream import CatalogueStream
 
 _SHA = re.compile(r"[0-9a-f]{40}")
-_SCHEMA_VERSION = "1"
+_SCHEMA_VERSION = "3"
+_MAX_RECORD_BYTES = 64 * 1024 * 1024
 
 
-def pinned_owners(index: dict, revision: str) -> dict[str, str]:
+
+def pack_record(value: object) -> bytes:
+    raw = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(raw) > _MAX_RECORD_BYTES:
+        raise ValueError("A terminology record exceeds the 64 MiB stored payload limit")
+    if len(raw) >= 256:
+        compressed = zlib.compress(raw, level=3)
+        if len(compressed) + 24 < len(raw):
+            return b"z" + compressed
+    return b"j" + raw
+
+
+def unpack_record(data: bytes) -> object:
+    if data[:1] == b"j" and len(data) <= _MAX_RECORD_BYTES + 1:
+        return json.loads(data[1:])
+    if data[:1] != b"z":
+        raise ValueError("Invalid terminology record encoding")
+    decoder = zlib.decompressobj()
+    try:
+        raw = decoder.decompress(data[1:], _MAX_RECORD_BYTES + 1)
+    except zlib.error as exc:
+        raise ValueError("Invalid compressed terminology record") from exc
+    if len(raw) > _MAX_RECORD_BYTES or not decoder.eof or decoder.unused_data:
+        raise ValueError("Invalid or oversized compressed terminology record")
+    return json.loads(raw)
+
+
+def validate_catalogue_header(index: dict, revision: str) -> None:
     """A discovered owner is usable only from the exact clean, full index."""
     if (not _SHA.fullmatch(revision) or index.get("commit") != revision
             or index.get("dirty") is not False or index.get("modules") != ["CnLaw"]):
         raise ValueError("Use a clean full terminology index locked to the exact requested SHA.")
+
+
+def owner_entry(entry: dict) -> tuple[str, str | None]:
+    name = entry["id"]
+    label = entry.get("reuse", {}).get("import")
+    if label is None:
+        return name, None
+    owner = label.removeprefix("import ")
+    if not label.startswith("import ") or not valid_module_name(owner):
+        raise ValueError(f"Invalid indexed owner for {name}")
+    return name, owner
+
+
+def pinned_owners(index: dict, revision: str) -> dict[str, str]:
+    validate_catalogue_header(index, revision)
     out: dict[str, str] = {}
     for entry in index["entries"]:
-        name = entry["id"]
-        label = entry.get("reuse", {}).get("import")
-        if label is None:
-            continue  # Discoverable explanation does not imply a reusable declaration.
-        owner = label.removeprefix("import ")
-        if not label.startswith("import ") or not valid_module_name(owner) or name in out:
-            raise ValueError(f"Invalid or duplicate indexed owner for {name}")
-        out[name] = owner
+        name, owner = owner_entry(entry)
+        if owner is not None:
+            if name in out:
+                raise ValueError(f"Duplicate indexed owner for {name}")
+            out[name] = owner
     return out
 
 
 class BindingReader:
     def __init__(self, connection: sqlite3.Connection, revision: str):
         self.connection = connection
+        self.revision = revision
         metadata = dict(connection.execute("SELECT key, value FROM metadata"))
         if (not _SHA.fullmatch(revision) or metadata != {
                 "schema": _SCHEMA_VERSION, "commit": revision, "scope": "clean-full-CnLaw"}):
@@ -67,6 +110,39 @@ class BindingReader:
         return owner
 
 
+    def entry(self, name: str) -> dict | None:
+        """Fetch a single complete terminology record, including its interpretations."""
+        row = self.connection.execute(
+            "SELECT payload FROM catalogue_record WHERE term_id = ?", (name,)).fetchone()
+        return unpack_record(row[0]) if row is not None else None
+
+    def matching_snapshot(self, query: str) -> dict:
+        """Retrieve only records that match the same spellings as JSON lookup."""
+        snapshot = {"commit": self.revision, "dirty": False, "modules": ["CnLaw"]}
+        for collection in ("entries", "lexicalDefinitions"):
+            rows = self.connection.execute(
+                """SELECT record.payload FROM catalogue_record AS record
+                   JOIN (
+                     SELECT ordinal FROM catalogue_lookup
+                       WHERE lookup_mode = 0 AND lookup_key = ? AND collection = ?
+                     UNION
+                     SELECT ordinal FROM catalogue_lookup
+                       WHERE lookup_mode = 1 AND lookup_key = ? AND collection = ?
+                   ) AS hits USING (ordinal)
+                   WHERE record.collection = ? ORDER BY record.ordinal""",
+                (query, collection, query.casefold(), collection, collection))
+            snapshot[collection] = [unpack_record(payload) for (payload,) in rows]
+        return snapshot
+
+    def page(self, collection: str, after: int = -1, limit: int = 100) -> list[tuple[int, object]]:
+        if not 1 <= limit <= 1000:
+            raise ValueError("Catalogue pages must contain 1–1000 records")
+        return [(ordinal, unpack_record(payload)) for ordinal, payload in self.connection.execute(
+            """SELECT ordinal, payload FROM catalogue_record
+               WHERE collection = ? AND ordinal > ? ORDER BY ordinal LIMIT ?""",
+            (collection, after, limit))]
+
+
 @contextmanager
 def binding_reader(path: Path, revision: str):
     if path.suffix != ".sqlite":
@@ -89,16 +165,47 @@ def binding_reader(path: Path, revision: str):
         connection.close()
 
 
+
+def lookup_keys(collection: str, row: object) -> set[tuple[int, str]]:
+    if not isinstance(row, dict):
+        return set()
+    fields = ("definition", "pinyin", "english", "chinese")
+    if collection == "entries":
+        values = {(0, row[key]) for key in ("term", "id", "definition")
+                  if isinstance(row.get(key), str)}
+        lexical = row.get("lexical", {})
+    elif collection == "lexicalDefinitions":
+        values, lexical = set(), row
+    else:
+        return set()
+    return values | {(1, lexical[key].casefold()) for key in fields
+                     if isinstance(lexical.get(key), str)}
+
+
 def build(index: Path, output: Path, revision: str) -> None:
     if output.resolve() == index.resolve() or output.suffix != ".sqlite":
-        raise ValueError("Choose a separate .sqlite output for term bindings")
-    owners = pinned_owners(json.loads(index.read_text(encoding="utf-8")), revision)
+        raise ValueError("Choose a separate .sqlite output for the terminology catalogue")
     with tempfile.TemporaryDirectory(prefix=".term-binding-", dir=output.parent) as scratch:
         candidate = Path(scratch) / "bindings.sqlite"
         with closing(sqlite3.connect(candidate)) as db, db:
             db.executescript("""
                 CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
                 CREATE TABLE binding (name TEXT PRIMARY KEY, owner TEXT NOT NULL) WITHOUT ROWID;
+                CREATE TABLE catalogue_section (
+                    name TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT
+                ) WITHOUT ROWID;
+                CREATE TABLE catalogue_record (
+                    collection TEXT NOT NULL, ordinal INTEGER NOT NULL,
+                    term_id TEXT, payload BLOB NOT NULL,
+                    PRIMARY KEY (collection, ordinal)
+                ) WITHOUT ROWID;
+                CREATE UNIQUE INDEX catalogue_term ON catalogue_record (term_id)
+                    WHERE term_id IS NOT NULL;
+                CREATE TABLE catalogue_lookup (
+                    lookup_mode INTEGER NOT NULL, lookup_key TEXT NOT NULL,
+                    collection TEXT NOT NULL, ordinal INTEGER NOT NULL,
+                    PRIMARY KEY (lookup_mode, lookup_key, collection, ordinal)
+                ) WITHOUT ROWID;
                 CREATE TABLE suffix (
                     key TEXT NOT NULL, name TEXT NOT NULL,
                     PRIMARY KEY (key, name)
@@ -107,11 +214,40 @@ def build(index: Path, output: Path, revision: str) -> None:
             db.executemany("INSERT INTO metadata VALUES (?, ?)", (
                 ("schema", _SCHEMA_VERSION), ("commit", revision), ("scope", "clean-full-CnLaw"),
             ))
-            db.executemany("INSERT INTO binding VALUES (?, ?)", owners.items())
-            db.executemany("INSERT INTO suffix VALUES (?, ?)", (
-                (".".join(parts[i:]), name) for name in owners
-                for parts in (name.split("."),) for i in range(1, len(parts))
-            ))
+            header = {}
+            entries_seen = False
+            with index.open(encoding="utf-8") as source:
+                for event in CatalogueStream(source):
+                    value, key = event.value, event.key
+                    if event.is_array_header:
+                        db.execute("INSERT INTO catalogue_section VALUES (?, 'array', NULL)", (key,))
+                        entries_seen |= key == "entries"
+                    elif event.ordinal is None:
+                        if key in ("commit", "dirty", "modules"):
+                            header[key] = value
+                        db.execute("INSERT INTO catalogue_section VALUES (?, 'value', ?)",
+                                   (key, json.dumps(value, ensure_ascii=False)))
+                    else:
+                        term_id = None
+                        if key == "entries":
+                            if not isinstance(value, dict) or not isinstance(value.get("id"), str):
+                                raise ValueError("Terminology entries must declare a string ID")
+                            term_id, owner = owner_entry(value)
+                            if owner is not None:
+                                db.execute("INSERT INTO binding VALUES (?, ?)", (term_id, owner))
+                                parts = term_id.split(".")
+                                db.executemany("INSERT INTO suffix VALUES (?, ?)", (
+                                    (".".join(parts[i:]), term_id) for i in range(1, len(parts))
+                                ))
+                        db.execute("INSERT INTO catalogue_record VALUES (?, ?, ?, ?)",
+                                   (key, event.ordinal, term_id,
+                                    pack_record(value)))
+                        db.executemany("INSERT INTO catalogue_lookup VALUES (?, ?, ?, ?)", (
+                            (mode, term, key, event.ordinal) for mode, term in lookup_keys(key, value)
+                        ))
+            validate_catalogue_header(header, revision)
+            if not entries_seen:
+                raise ValueError("The full catalogue lacks an entries collection")
         candidate.replace(output)
 
 

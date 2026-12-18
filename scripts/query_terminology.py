@@ -387,6 +387,15 @@ def require_full_snapshot(index: dict, expected_commit: str) -> None:
             raise ValueError(f"invalid full terminology index: missing or invalid {key}")
 
 
+
+def lookup_database(path: Path, revision: str, term: str, effective_on: str | None = None,
+                    **options) -> dict:
+    from term_binding_index import binding_reader
+
+    with binding_reader(path, revision) as catalog:
+        return lookup(catalog.matching_snapshot(term), term, effective_on, **options)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, default=Path(".lake/terminology.json"))
@@ -440,6 +449,20 @@ def main() -> None:
             date_key(args.at)
         except ValueError as error:
             parser.error(str(error))
+    if args.index.suffix == ".sqlite":
+        if (args.term is None or not args.require_full_at or
+                any((args.refresh, args.module, args.from_compiled, args.check_new_against,
+                     args.name_distinctions, args.expected_base, args.references_to_field))):
+            parser.error("SQLite term lookup requires a term and --require-full-at; "
+                         "use the JSON exchange file for export or bulk comparison")
+        try:
+            answer = lookup_database(args.index, args.require_full_at, args.term, args.at,
+                                     country=args.country, department=args.department, law=args.law,
+                                     article=args.article, page=args.page, page_size=args.page_size)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        print(json.dumps(answer, ensure_ascii=False, indent=2))
+        return
     snapshot = None
     if args.require_full_at:
         if (args.term is None and not args.references_to_field) or args.refresh:

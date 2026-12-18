@@ -346,7 +346,7 @@ jobs:
           current="$RUNNER_TEMP/terminology-index.json"
           git diff --quiet HEAD -- CnLaw CnLaw.lean lakefile.toml lake-manifest.json
           env -u GH_TOKEN python3 scripts/query_terminology.py --index "$current" --refresh --from-compiled
-          bindings="$RUNNER_TEMP/terminology-bindings.sqlite"
+          bindings="$RUNNER_TEMP/terminology-catalogue.sqlite"
           env -u GH_TOKEN python3 scripts/term_binding_index.py --index "$current" \
             --output "$bindings" --commit "$(git rev-parse HEAD)"
           echo "Verify term references and import dependencies against the current full catalogue"
@@ -382,7 +382,7 @@ jobs:
       - name: Verify read-only term preview and command-line build
         if: steps.changes.outputs.docs_only != 'true'
         env:
-          CNLAW_REAL_PREVIEW_INDEX: ${{ runner.temp }}/terminology-bindings.sqlite
+          CNLAW_REAL_PREVIEW_INDEX: ${{ runner.temp }}/terminology-catalogue.sqlite
           CNLAW_TEST_REAL_LAKE: "1"
         run: |
           CNLAW_REAL_PREVIEW_REVISION="$(git rev-parse HEAD)"
@@ -398,12 +398,12 @@ jobs:
           path: ${{ runner.temp }}/terminology-index.json
           if-no-files-found: error
 
-      - name: Upload compact terminology bindings
+      - name: Upload the indexed terminology catalogue
         if: steps.changes.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: terminology-bindings
-          path: ${{ runner.temp }}/terminology-bindings.sqlite
+          name: terminology-catalogue-db
+          path: ${{ runner.temp }}/terminology-catalogue.sqlite
           if-no-files-found: error
 
       - name: Upload terminology comparison
