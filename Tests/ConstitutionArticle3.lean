@@ -75,7 +75,7 @@ private def fourthRows := rows.filter (·.source.quotation == fourthQuotation)
   siblings row "在中央的统一领导下" "充分发挥地方的主动性、积极性" &&
   !siblings row "在中央的统一领导下" "原则" &&
   siblings row "在中央的统一领导下，充分发挥地方的主动性、积极性的" "原则" &&
-  siblings row "地方" "主动性、积极性" &&
+  siblings row "地方的" "主动性、积极性" &&
   !siblings row "地方的主动性、积极性" "在中央的统一领导下" &&
   row.tree.subtrees.any fun part =>
     part.value.cat.review.any fun review =>
@@ -99,6 +99,16 @@ example : centralLocalDivision.leadershipScope ≠
 #guard democraticCentralism.model.expected.principle ==
   (⟨"cn.constitution.democraticCentralism"⟩ : CnLaw.Objects.ObjectId)
 
+private def firstRows := rows.filter (·.source.quotation == firstQuotation)
+#guard firstRows.all fun row =>
+  siblings row "中华人民共和国的国家机构" "实行民主集中制的原则" &&
+  siblings row "中华人民共和国的" "国家机构" &&
+  siblings row "民主集中制的" "原则"
+
+#guard democraticCentralism.principleRelation.participants true == .inl democraticCentralism.organs
+#guard democraticCentralism.principleRelation.participants false == .inr democraticCentralism.principle
+#guard democraticCentralism.principleRelation.property == democraticCentralism.implementation
+
 #guard representativeOrigin.model.expected.quantifier == .universal
 #guard representativeOrigin.model.expected.representativeOrgans == powerOrgans.organs
 #guard representativeOrigin.model.expected.representativeOrgans ==
@@ -110,6 +120,29 @@ example : centralLocalDivision.leadershipScope ≠
   (⟨"cn.constitution.art3.accountableToPeople"⟩ : CnLaw.Objects.ObjectId)
 #guard representativeOrigin.model.expected.supervision ==
   (⟨"cn.constitution.art3.supervisedByPeople"⟩ : CnLaw.Objects.ObjectId)
+
+#guard representativeOrigin.supervisingPeople == representativeOrigin.people
+
+private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier) :=
+  match (stateOrganAccountability.retainedSyntax .amended2018).join with
+  | none => none
+  | some tree =>
+    let source := RetainedSource.binaryRelations
+      (fun (edition : CnLaw.Semantics.Constitution.Edition) =>
+        (stateOrganAccountability.readingAt edition).map (fun (r : CnLaw.LegalModel.ConceptReading) => r.source))
+      "测试" "只替换量词，保持机关类别、端点和谓词不变。"
+      [stateOrganAccountability.administrationAtNode, stateOrganAccountability.supervisionCommissionAtNode,
+        stateOrganAccountability.courtAtNode, stateOrganAccountability.procuratorateAtNode]
+      stateOrganAccountability.congressCategoryAtNode
+      [stateOrganAccountability.formationAtNode, stateOrganAccountability.accountabilityAtNode,
+        stateOrganAccountability.supervisionAtNode]
+      [stateOrganAccountability.pronounResponsibleAtNode, stateOrganAccountability.pronounSupervisedAtNode]
+      (some (fun _ => some q))
+    source.evaluate .amended2018 tree
+
+#guard (withThirdQuantifier (some .universal)).any (·.length == 12)
+#guard (withThirdQuantifier (some .existential)).isNone
+#guard (withThirdQuantifier none).isNone
 
 -- The optional typed word is bound once, and is not available in earlier
 -- editions merely because its stable declaration exists.
@@ -147,6 +180,20 @@ private def revisedAccountability := accountabilityEdges .amended2018
     (.inl supervisionType, .inr stateOrganAccountability.congressCategory, mode))
 
 
+#guard fourthRows.all fun row => siblings row "中央和地方的" "国家机构"
+#guard centralLocalDivision.leadingTier == centralLocalDivision.centralTier
+#guard centralLocalDivision.localActor == centralLocalDivision.localTier
+#guard representativeOrigin.representativeLocalLevel == powerOrgans.localLevel
+#guard representativeOrigin.representativeLocalLevels.1 == powerOrgans.localLevels.1
+#guard representativeOrigin.representativeLocalLevels.2 == powerOrgans.localLevels.2
+#guard centralLocalDivision.localTier == powerOrgans.localLevel
+#guard centralLocalDivision.organsInDivision == democraticCentralism.organs
+#guard centralLocalDivision.exerciseExtent.subject == centralLocalDivision.localExercise
+#guard centralLocalDivision.exerciseExtent.property == centralLocalDivision.extent
+#guard centralLocalDivision.allocationRule.participants true == .inl centralLocalDivision.division
+#guard centralLocalDivision.allocationRule.participants false == .inr centralLocalDivision.divisionPrinciple
+#guard centralLocalDivision.allocationRule.property == centralLocalDivision.compliance
+
 #guard centralLocalDivision.model.expected.centralLocalOrgans ==
   (⟨"cn.constitution.art3.centralAndLocalStateOrgans"⟩ : CnLaw.Objects.ObjectId)
 #guard centralLocalDivision.model.expected.division ==
@@ -171,6 +218,18 @@ private def accountabilityRolesStable (edition : CnLaw.Semantics.Constitution.Ed
 #guard [CnLaw.Semantics.Constitution.Edition.enacted1982, .amended1988, .amended1993, .amended1999,
   .amended2004, .amended2018].all accountabilityRolesStable
 
+-- The author tree drives all three predicates, with the distinct right endpoint
+-- for formation and the correct People's reference for each later predicate.
+#guard representativeOrigin.representativeRelations.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  representativeOrigin.representativeOrgans.flatMap (fun organ =>
+    [(.inl organ, .inr representativeOrigin.election, representativeOrigin.elected),
+     (.inl organ, .inr representativeOrigin.people, representativeOrigin.accountability),
+     (.inl organ, .inr representativeOrigin.supervisingPeople, representativeOrigin.supervision)])
+#guard representativeOrganRelations.expected ==
+  [.democraticallyElected, .accountableToPeople, .supervisedByPeople]
+#guard representativeOrganActors.expected == powerOrgans.organs
+
 -- The current article 3(3) relationship roles cannot collapse into the
 -- second paragraph's distinct relations to the people.
 #guard (stateOrganAccountability.modelAt .amended2018).any (fun row =>
@@ -184,7 +243,8 @@ private def declared (entries : List CnLaw.Syntax.Terminology.Entry) :=
 #guard (declared democraticCentralism.termEntries).map (·.spelling) ==
   ["国家机构", "民主集中制"]
 #guard (declared representativeOrigin.termEntries).map (·.spelling) == ["民主选举"]
-#guard (declared centralLocalDivision.termEntries).map (·.spelling) ==
-  ["主动性", "积极性"]
+-- Contextual facets keep their typed models without widening the public vocabulary.
+#guard (declared centralLocalDivision.termEntries).isEmpty
+#guard centralLocalDivision.localInitiative != centralLocalDivision.localEnthusiasm
 
 end CnLaw.ConstitutionArticle3Checks

@@ -1641,12 +1641,16 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [Decidab
     (lefts : List (ClauseTree ReviewTypeBinding → Option (Option Left)))
     (right : ClauseTree ReviewTypeBinding → Option (Option Right))
     (verbs : List (ClauseTree ReviewTypeBinding → Option (Option Relation)))
-    (references : List (ClauseTree ReviewTypeBinding → Option (Option Right))) :
+    (references : List (ClauseTree ReviewTypeBinding → Option (Option Right)))
+    (universal : Option (ClauseTree ReviewTypeBinding → Option (Option ScopeQuantifier)) := none) :
     RetainedSource Edition ReviewTypeBinding
       (List (CnLaw.Objects.ObjectRelation Bool (Left ⊕ Right) Relation)) :=
   ⟨fun edition => (sourceAt edition).map fun source =>
         { source, methods := [.literal, .systematic], conclusion, scopeNote },
    fun _ tree => do
+      if let some marker := universal then
+        let quantifier ← (marker tree).join
+        guard (quantifier == .universal)
       let selected ← lefts.mapM (· tree)
       let endpoint ← (right tree).join
       let modes ← verbs.mapM (fun member => (member tree).join)

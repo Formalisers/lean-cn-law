@@ -134,15 +134,24 @@ formalized_article article2
       -- AI 层级原文：名词短语｜地方各级人民代表大会
       | NOUN .conj export_term localCongressTerm
         -- AI 层级原文：名词短语·修饰｜地方各级
-        | NOUN .adjunction
-          | NOUN "地方"
-            , { explanation := "限定为地方，不包括全国人民代表大会。", value := .fromSyntax }
+        | NOUN .adjunction export_term localLevelsTerm
+          | NOUN "地方" export_term localLevelTerm =>
+              model_word localLevel : CnLaw.Objects.ObjectId := ⟨"cn.constitution.localLevel"⟩ =>
+                { explanation := "相对于中央的地方层级；本节点不指一个具名地区，也不枚举具体行政层级。"
+                  value := .term localLevel }
           -- AI 层级原文：名词短语｜各级
           | NOUN
-            | DET "各"
-              , { explanation := "逐一限定实际设有人民代表大会的地方层级。", value := .fromSyntax }
+            | DET "各" =>
+                model_word levelQuantifier : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+                  { explanation := "覆盖相关的各个层级，不由这个量词枚举层级。"
+                    value := .term levelQuantifier }
             | NOUN "级"
-              , { explanation := "表示行政层级，本款不列举其层级。", value := .fromSyntax }
+              , { explanation := "表示层级；所涉机关实际有哪些层级，由适用的法源核对。", value := .fromSyntax }
+          , { description := "以地方为范围，覆盖被修饰的机关实际具有的各个层级；不固定为人大的层级清单。"
+              formalization := fun node =>
+                model_phrase localLevels :
+                  (CnLaw.Objects.ObjectId × CnLaw.LegalModel.ScopeQuantifier) :=
+                  (powerOrgans.localLevel, powerOrgans.levelQuantifier) => node }
         | NOUN "人民代表大会"
           , { explanation := "由地方各级限定；完整短语指机关类别，不是某个具体组织。"
               value := .fromSyntax }

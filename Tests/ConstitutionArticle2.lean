@@ -125,6 +125,13 @@ example : powerOrgans.organs = statePowerOrganRefs := rfl
 example : powerOrgans.organs =
     [powerOrgans.model.expected.npc, powerOrgans.model.expected.localCongress] := rfl
 
+-- The modifier can be reused independently of the institution it modifies.
+#guard powerOrgans.localLevels.1 == powerOrgans.localLevel
+#guard powerOrgans.localLevels.2 == .universal
+private def powerOrganExports := (powerOrgans.termEntries.filter (·.declaresTerm)).map (·.spelling)
+#guard (powerOrganExports.filter (fun s => s == "地方" || s == "地方各级")).length == 2
+#guard ["全国人民代表大会", "地方各级人民代表大会", "地方各级", "地方"].all powerOrganExports.contains
+
 -- Export exactly the two terms. Both reuse the same head token from the original.
 private def declaredTerms := publicManagement.termEntries.filter (·.declaresTerm)
 #guard declaredTerms.map (·.term) ==
