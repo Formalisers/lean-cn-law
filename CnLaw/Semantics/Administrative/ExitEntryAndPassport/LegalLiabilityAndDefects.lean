@@ -669,13 +669,15 @@ theorem art80_saturation_and_single_person_contrast (n : Nat) :
        expulsionLawfulAndFinal := expOk
        tenYearEntryBanActive := expOk.and (art81TenYearBan r.assessmentDate r.expulsionDate) }⟩
 
-/-- 2024-02-29（闰日）被驱逐出境，精确10年公历末日校验（含闰年边界），且非公安部作出决定时不构成合法驱逐出境。 -/
+/-- 精确10年公历末日校验（同时覆盖常规首日 `2024-01-01` → `2033-12-31`/`2034-01-01` 与闰日 `2024-02-29` → `2034-02-28`/`2034-03-01` 边界），且非公安部作出决定时不构成合法驱逐出境。 -/
 theorem art81_ten_year_calendar_and_mps_exclusivity :
-    let mk (d : Ymd) (mps : FactStatus) : Art81ExpulsionInput :=
-      ⟨.negated, .established, mps, some ⟨2024, 1, 1⟩, d⟩
-    (art81DepartureAndExpulsion.expected (mk ⟨2033, 12, 31⟩ .established)).tenYearEntryBanActive = .established ∧
-    (art81DepartureAndExpulsion.expected (mk ⟨2034, 1, 1⟩ .established)).tenYearEntryBanActive = .negated ∧
-    (art81DepartureAndExpulsion.expected (mk ⟨2025, 1, 1⟩ .negated)).expulsionLawfulAndFinal = .negated := by
+    let mk (start d : Ymd) (mps : FactStatus) : Art81ExpulsionInput :=
+      ⟨.negated, .established, mps, some start, d⟩
+    (art81DepartureAndExpulsion.expected (mk ⟨2024, 1, 1⟩ ⟨2033, 12, 31⟩ .established)).tenYearEntryBanActive = .established ∧
+    (art81DepartureAndExpulsion.expected (mk ⟨2024, 1, 1⟩ ⟨2034, 1, 1⟩ .established)).tenYearEntryBanActive = .negated ∧
+    (art81DepartureAndExpulsion.expected (mk ⟨2024, 2, 29⟩ ⟨2034, 2, 28⟩ .established)).tenYearEntryBanActive = .established ∧
+    (art81DepartureAndExpulsion.expected (mk ⟨2024, 2, 29⟩ ⟨2034, 3, 1⟩ .established)).tenYearEntryBanActive = .negated ∧
+    (art81DepartureAndExpulsion.expected (mk ⟨2024, 1, 1⟩ ⟨2025, 1, 1⟩ .negated)).expulsionLawfulAndFinal = .negated := by
   decide
 
 /-! ## 第82条：口岸秩序、外国船员未办临时入境登陆与未办登轮证上下外国船舶 -/
@@ -857,12 +859,25 @@ theorem art85OfficialMisconduct_iff (r : Art85OfficialMisconductInput) :
    fun isBorderInspection fineFen =>
      isBorderInspection.and (FactStatus.ofBool (decide (fineFen ≤ 50_000)))⟩
 
-/-- 第86条当场处罚500元边界与全章强制下限对照定理：
-500元（50,000分）恰可达（如第78条第1款1日非法居留500元、第76/82条）；
-500.01元（50,001分）及第71/72/73/74/79/80/83(1)/84条全部法定最低罚款均不可直接适用第86条当场决定。 -/
-theorem art86_on_site_500yuan_reachability :
+/-- 第 86 条当场处罚决定全称触发/排除定理与全章强制下限对照：
+对任意实施机关三态（`organ`）与拟处罚款额（`fineFen`，单位：分），精确刻画：
+1. 触发（`.established`）当且仅当确系出入境边防检查机关且 `fineFen ≤ 50_000`；
+2. 排除（`.negated`）当且仅当非出入境边防检查机关或 `50_000 < fineFen`（含非边检机关 500 元、任意机关 50,001 分）；
+3. 未决（`.undetermined`）当且仅当机关未明（`.undetermined`）且 `fineFen ≤ 50_000`；
+4. 500 元（50,000 分）与 500.01 元（50,001 分）及全章第 71/72/73/74/78/80/84 条法定最低罚款可达性对照；
+5. 本条当场作出处罚决定（限边检机关且 500 元以下）与第 87 条当场收缴罚款（无 500 元上限）分属独立程序环节，详见 `art86_decision_distinct_from_art87_on_site_collection`。 -/
+theorem art86_on_site_500yuan_reachability (organ : FactStatus) (fineFen : Nat) :
+    (art86BorderOnSiteDecision.expected organ fineFen = .established ↔
+      organ = .established ∧ fineFen ≤ 50_000) ∧
+    (art86BorderOnSiteDecision.expected organ fineFen = .negated ↔
+      organ = .negated ∨ 50_000 < fineFen) ∧
+    (art86BorderOnSiteDecision.expected organ fineFen = .undetermined ↔
+      organ = .undetermined ∧ fineFen ≤ 50_000) ∧
     art86BorderOnSiteDecision.expected .established 50_000 = .established ∧
     art86BorderOnSiteDecision.expected .established 50_001 = .negated ∧
+    art86BorderOnSiteDecision.expected .negated 50_000 = .negated ∧
+    art86BorderOnSiteDecision.expected .undetermined 50_000 = .undetermined ∧
+    art86BorderOnSiteDecision.expected .undetermined 50_001 = .negated ∧
     art86BorderOnSiteDecision.expected .established
       ((art71IllegalCrossingPenalty.expected ⟨.established, .negated, .negated, .negated, false⟩).band.mandatoryFineMinFen) = .negated ∧
     art86BorderOnSiteDecision.expected .established
@@ -879,7 +894,17 @@ theorem art86_on_site_500yuan_reachability :
       ((art80IllegalEmploymentPenalties.expected false 1).workerBand.mandatoryFineMinFen) = .negated ∧
     art86BorderOnSiteDecision.expected .established
       ((art84VesselRoutePenalties.expected ⟨.established, .negated, .negated⟩).fineMinFen) = .negated := by
-  decide
+  refine ⟨?_, ?_, ?_, by decide, by decide, by decide, by decide, by decide,
+    by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+  · by_cases h : fineFen ≤ 50_000 <;> cases organ <;>
+      simp [art86BorderOnSiteDecision, FactStatus.ofBool, FactStatus.and, h]
+  · by_cases h : fineFen ≤ 50_000
+    · have hnot : ¬ (50_000 < fineFen) := by omega
+      cases organ <;> simp [art86BorderOnSiteDecision, FactStatus.ofBool, FactStatus.and, h, hnot]
+    · have hgt : 50_000 < fineFen := by omega
+      cases organ <;> simp [art86BorderOnSiteDecision, FactStatus.ofBool, FactStatus.and, h, hgt]
+  · by_cases h : fineFen ≤ 50_000 <;> cases organ <;>
+      simp [art86BorderOnSiteDecision, FactStatus.ofBool, FactStatus.and, h]
 
 /-- 第87条：15日银行缴款期限与两种当场收缴罚款情形。 -/
 @[legal_model] structure Art87FinePaymentInput where
@@ -914,6 +939,14 @@ theorem art87FinePayment_15day_boundary (r : Art87FinePaymentInput)
   · simp [art87FinePayment, hp, test?, FactStatus.ofBool, FactStatus.and]
   · simp [art87FinePayment, hp, test?, FactStatus.ofBool, FactStatus.and]
   · simp [art87FinePayment, either_iff]
+
+/-- 第 86 条当场作出处罚决定与第 87 条当场收缴罚款的程序独立性证明：
+即使罚款数额超过 500 元（如 `50_001` 分）导致第 86 条当场决定被排除（`.negated`），
+只要满足第 87 条两项法定情形之一，仍可依法当场收缴罚款（`onSiteCollectionAuthorized = .established`）。 -/
+theorem art86_decision_distinct_from_art87_on_site_collection :
+    art86BorderOnSiteDecision.expected .established 50_001 = .negated ∧
+    (art87FinePayment.expected ⟨none, .negated, .negated, .established⟩).onSiteCollectionAuthorized = .established := by
+  decide
 
 /-- 第88条：构成犯罪的依法追究刑事责任。 -/
 @[legal_model] def art88CriminalReservation :

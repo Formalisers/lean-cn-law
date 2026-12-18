@@ -503,10 +503,47 @@ theorem art18SupplyOrSellPassport_spec (r : Art18SupplyOrSellInput) :
        confiscateIllegalPassport := trig
        exitEntryLawBand := res71.band }⟩
 
+/-- 第 19 条转致《出境入境管理法》第 71 条全分量全称定理：
+对任意三态持用伪造/变造护照（`u`）、冒用他人护照（`i`）及严重情节标志（`s`），同时锁定：
+1. `routedToExitEntryLawArt71` 与 `confiscateIllegalPassport` 均精确等于三态析取 `u.or i` 且与第 71 条 `liabilityTriggered` 一致；
+2. `exitEntryLawBand` 精确等于第 71 条对应档次，并以独立数值分别锁定一般档（`100_000..500_000` 分、拘留 `0..0` 日）与严重档（拘留 `5..10` 日、可选并罚 `mandatoryFineMinFen = 0`、`statedFineMinFen = 200_000`、`fineMaxFen = 1_000_000` 分）；
+3. 显式核验仅持用伪造护照一般档与严重档、未证持用（`.undetermined`）与两项均否（`.negated`）四类场景，防止漏传 `serious`、关闭收缴或混淆 `.undetermined` 与 `.negated`。 -/
 theorem art19_routes_cleanly_to_art71 (u i : FactStatus) (s : Bool) :
-    (art19FakeOrImpersonatedBorderUse.expected u i s).routedToExitEntryLawArt71 =
-      (art71IllegalCrossingPenalty.expected ⟨u, i, .negated, .negated, s⟩).liabilityTriggered := by
-  cases u <;> cases i <;> cases s <;> decide
+    let out := art19FakeOrImpersonatedBorderUse.expected u i s
+    let res71 := art71IllegalCrossingPenalty.expected ⟨u, i, .negated, .negated, s⟩
+    out.routedToExitEntryLawArt71 = u.or i ∧
+    out.routedToExitEntryLawArt71 = res71.liabilityTriggered ∧
+    out.confiscateIllegalPassport = u.or i ∧
+    out.exitEntryLawBand = res71.band ∧
+    (s = false → out.exitEntryLawBand =
+      { mandatoryFineMinFen := 100_000, statedFineMinFen := 100_000, fineMaxFen := 500_000,
+        detentionMinDays := 0, detentionMaxDays := 0,
+        includesWarning := false, confiscateIllegalGains := false }) ∧
+    (s = true → out.exitEntryLawBand =
+      { mandatoryFineMinFen := 0, statedFineMinFen := 200_000, fineMaxFen := 1_000_000,
+        detentionMinDays := 5, detentionMaxDays := 10,
+        includesWarning := false, confiscateIllegalGains := false }) ∧
+    art19FakeOrImpersonatedBorderUse.expected .established .negated false =
+      { routedToExitEntryLawArt71 := .established
+        confiscateIllegalPassport := .established
+        exitEntryLawBand :=
+          { mandatoryFineMinFen := 100_000, statedFineMinFen := 100_000, fineMaxFen := 500_000,
+            detentionMinDays := 0, detentionMaxDays := 0,
+            includesWarning := false, confiscateIllegalGains := false } } ∧
+    art19FakeOrImpersonatedBorderUse.expected .established .negated true =
+      { routedToExitEntryLawArt71 := .established
+        confiscateIllegalPassport := .established
+        exitEntryLawBand :=
+          { mandatoryFineMinFen := 0, statedFineMinFen := 200_000, fineMaxFen := 1_000_000,
+            detentionMinDays := 5, detentionMaxDays := 10,
+            includesWarning := false, confiscateIllegalGains := false } } ∧
+    (art19FakeOrImpersonatedBorderUse.expected .undetermined .negated false).routedToExitEntryLawArt71 = .undetermined ∧
+    (art19FakeOrImpersonatedBorderUse.expected .undetermined .negated false).confiscateIllegalPassport = .undetermined ∧
+    (art19FakeOrImpersonatedBorderUse.expected .negated .negated false).routedToExitEntryLawArt71 = .negated ∧
+    (art19FakeOrImpersonatedBorderUse.expected .negated .negated false).confiscateIllegalPassport = .negated := by
+  cases u <;> cases i <;> cases s <;>
+    refine ⟨rfl, rfl, rfl, rfl, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl⟩ <;>
+    intro h <;> first | rfl | cases h
 
 /-- 第20条：护照签发机关工作人员六项违法违纪行为行政处分与刑事责任。 -/
 @[legal_model] structure Art20StaffMisconductInput where
