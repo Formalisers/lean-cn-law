@@ -143,3 +143,17 @@ private def rule := boundedRuralRights.model.expected.rule
     if statute == boundedRuralRights.scopeLaw && provision == boundedRuralRights.scopePrescription
     then .established else .negated)
   (fun _ _ _ => .established) boundedRuralRights.raise boundedRuralRights.livestock == .established
+
+private def ruralHistoricalSlots (edition : Edition) (isCommune isLinkedContract : Bool) : Bool :=
+  ((ruralCooperatives.retainedSyntax edition).join).any fun tree =>
+    ((ruralCooperatives.communeScopeAtNode tree).join.isSome == isCommune) &&
+    ((ruralCooperatives.outputLinkAtNode tree).join.isSome == isLinkedContract) &&
+    ((ruralCooperatives.historicContractingAtNode tree).join.isSome == isLinkedContract) &&
+    ((ruralCooperatives.priorityAtNode tree).join.isSome == isLinkedContract) &&
+    ((ruralCooperatives.waysAtNode tree).join == some ruralCooperatives.ways)
+
+#guard ruralHistoricalSlots .enacted1982 true false
+#guard ruralHistoricalSlots .amended1988 true false
+#guard ruralHistoricalSlots .amended1993 false true
+#guard [Edition.amended1999, .amended2004, .amended2018].all fun e =>
+  ruralHistoricalSlots e false false
