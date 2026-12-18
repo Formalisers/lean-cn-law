@@ -1,6 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.Environment
 
 private def sentences := article26.reviewProjection.sentences
@@ -28,3 +29,33 @@ private def forestry := forests.model.expected
 #guard forestry.planting.activeStatus (.established, .established, .negated, .negated) == .negated
 #guard forestry.conservation.effect == .duty
 #guard forestry.conservation.activeStatus (.established, .established) == .established
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2].all fun p =>
+      let rs := sentences.filter (fun row => row.source.provision.edition == ref.key &&
+        row.source.provision.paragraph == toString p)
+      (sourceAt? ref 26 p).any fun src =>
+        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
+
+private def eligibleRows (action target : ObjectId) (status : FactStatus) :=
+  (environment.inquiries .established protectEnvironment.state
+    (fun id => if id == target then .established else .negated)
+    (fun function object => if function == action && object == target then status else .negated))
+  .filter (fun row => row.2.2.2 != .negated)
+
+#guard [protectEnvironment.protect, protectEnvironment.improve].all fun action =>
+  [protectEnvironment.livingEnvironment, protectEnvironment.ecologicalEnvironment].all fun target =>
+    eligibleRows action target .established == [(.duty, action, target, .established)]
+#guard [protectEnvironment.prevent, protectEnvironment.remedy].all fun action =>
+  [protectEnvironment.pollution, protectEnvironment.otherHazard].all fun target =>
+    eligibleRows action target .undetermined == [(.duty, action, target, .undetermined)]
+#guard (eligibleRows protectEnvironment.remedy protectEnvironment.livingEnvironment .established).isEmpty
+
+#guard (forestry.duties .established forests.state (fun _ => .established) (fun action _ =>
+  if action == forests.protectTrees then .established else .negated)) ==
+  [(.duty, forests.organizePlanting, forests.plantingTrees, .negated),
+   (.duty, forests.encouragePlanting, forests.plantingTrees, .negated),
+   (.duty, forests.protectTrees, forests.trees, .established)]
+#guard ["生活环境", "生态环境", "污染"].all fun word =>
+  protectEnvironment.termEntries.any (fun e => e.declaresTerm && e.spelling == word)
