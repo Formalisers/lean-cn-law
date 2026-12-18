@@ -30,6 +30,12 @@ private def inviolable := privatePropertyRight.model.expected.protection
   m.expected (.established, .established, .established, .established, .undetermined, .established)
     == (.undetermined, .established))
 
+-- Compare exactly the same facts in both editions. The property branch also
+-- protects ownership after the change; the inheritance branch is unchanged.
+example (facts : FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus) :
+    (protectInheritance.modelAt .amended1999).map (fun m => (m.expected facts).2) =
+      (protectInheritance.modelAt .amended2004).map (fun m => (m.expected facts).2) := rfl
+
 private def acquisition := acquirePrivateProperty.model.expected.acquisition
 #guard acquirePrivateProperty.model.expected.property == privatePropertyRight.model.expected.property
 #guard acquisition
