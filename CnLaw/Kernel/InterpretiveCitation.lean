@@ -25,6 +25,21 @@ structure VerifiedInterpretiveCitation where
   effectiveOn : Nat
   checkedOn : Nat
 
+/-- AI: The instrument's own source tokens and the exact quoted slice. The
+authoring adapter obtains the tokens from the compiled sentence, not the
+target law, and compares the selected slice with the explicit exact fragment. -/
+structure InterpretiveSourceSpan where
+  tokens : List String
+  excerpt : String
+
+def InterpretiveSourceSpan.matches (span : InterpretiveSourceSpan) (source : SourceText)
+    (first count : Nat) : Bool :=
+  count != 0 && first + count ≤ span.tokens.length &&
+    span.tokens.all (fun token => !token.isEmpty) &&
+    String.join span.tokens == source.quotation &&
+    !span.excerpt.trimAscii.isEmpty &&
+    String.join ((span.tokens.drop first).take count) == span.excerpt
+
 /-- Source-side adapter. The existing authority model checks competence and scope;
 the typed citation ties the exact target to the instrument's own reading. -/
 structure AuthoritativeTermCitation where
@@ -33,19 +48,25 @@ structure AuthoritativeTermCitation where
   /-- Coordinates in the instrument's quotation, not in the cited law. -/
   firstToken : Nat
   tokenCount : Nat
+  sourceSpan : InterpretiveSourceSpan
   policy : CompetencePolicy
   checkedOn : Nat
   cited : ∃ support ∈ instrument.reading.supporting, support.source = target.source ∧
     support.role = .relatedProvision
 
+/-- AI: Bound the origin independently of competence and target matching. -/
+def AuthoritativeTermCitation.originMatches (citation : AuthoritativeTermCitation) : Bool :=
+  let origin := citation.instrument.reading.source
+  origin.provision.registeredKey?.isSome &&
+    decide (origin ≠ citation.target.source) &&
+    citation.sourceSpan.matches origin citation.firstToken citation.tokenCount
+
 /-- Verification is for this recorded date and scope only. No decision about
 current-case applicability or interpretation selection is made here. -/
 def AuthoritativeTermCitation.verified? (citation : AuthoritativeTermCitation) :
     Option VerifiedInterpretiveCitation := do
-  let origin := citation.instrument.reading.source
   let authority := citation.instrument.expected
-  guard (origin.provision.registeredKey?.isSome && citation.tokenCount != 0 &&
-    decide (origin ≠ citation.target.source))
+  guard citation.originMatches
   guard (bindingForConclusion citation.policy authority citation.checkedOn)
   return ⟨authority.basis, authority.publication.effectiveOn, citation.checkedOn⟩
 

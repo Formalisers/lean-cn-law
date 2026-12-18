@@ -18,9 +18,7 @@ def AuthoritativeTermCitation.assessFor (citation : AuthoritativeTermCitation)
     (day : Nat) (context : Context)
     (coverage : Coverage (covers citation.instrument.expected day context)) :
     SourceAssessment (ApplicableSource policy covers day context ReadingValue) ReadingValue :=
-  let origin := citation.instrument.reading.source
-  if origin.provision.registeredKey?.isSome && citation.tokenCount != 0 &&
-      decide (origin ≠ citation.target.source) &&
+  if citation.originMatches &&
       citation.target.matches target.source target.firstToken target.tokenCount then
     (SourceReadings.mk citation.instrument.expected readings).assess policy covers day context coverage
   else .outsideOrNonbinding

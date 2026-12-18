@@ -374,7 +374,7 @@ def matchingAuthorityCitations (index : List Entry) (term : TermId)
     (citations : List (Lean.Name × InterpretiveAuthority.AuthoritativeTermCitation)) :
     List (Lean.Name × InterpretiveAuthority.AuthoritativeTermCitation) :=
   citations.filter fun (_, citation) =>
-    (resolveExactTerm? citation.target index).any (fun entry => entry.term == term)
+    citation.originMatches && (resolveExactTerm? citation.target index).any (fun entry => entry.term == term)
 
 /-- Index the verified instrument at its own source, separately from textual readings. -/
 def projectAuthorityCitation? (citation : InterpretiveAuthority.AuthoritativeTermCitation)
@@ -1203,6 +1203,12 @@ structure ArticleSentence where
   tree : ReadingTree
   generatedSyntaxModels : (Instant : Type) → List (Nat × GeneratedNodeModel)
   fieldUses : List ArticleFieldUse
+
+/-- AI: Get origin token coordinates from the compiled instrument sentence;
+an unrelated quotation or moved span fails `InterpretiveSourceSpan.matches`. -/
+def ArticleSentence.interpretiveSourceSpan (sentence : ArticleSentence) (excerpt : String) :
+    InterpretiveAuthority.InterpretiveSourceSpan :=
+  ⟨sentence.reviewTokens, excerpt⟩
 
 abbrev Article (Edition : Type) := Edition → List ArticleSentence
 

@@ -72,6 +72,7 @@ private def mkCitation (target : ExactInterpretiveTarget) (auth : InterpretiveAu
     target
     firstToken := 2
     tokenCount := 1
+    sourceSpan := ⟨["Instrument ", "cites ", "X"], "X"⟩
     policy := competence
     checkedOn
     cited := ⟨support, by simp [reading], rfl, rfl⟩ }
@@ -83,6 +84,13 @@ def official : AuthoritativeTermCitation := mkCitation target authority 20200301
 def pendingOfficial : AuthoritativeTermCitation :=
   mkCitation target {authority with issuerVerified := .undetermined} 20200301
 
+def outOfBoundsOfficial : AuthoritativeTermCitation := { official with firstToken := 999999 }
+
+#guard outOfBoundsOfficial.verified?.isNone
+#guard ({official with firstToken := 1} : AuthoritativeTermCitation).verified?.isNone
+#guard ({official with sourceSpan := ⟨["Another ", "instrument ", "X"], "X"⟩}
+  : AuthoritativeTermCitation).verified?.isNone
+
 def wrongTargetOfficial : AuthoritativeTermCitation :=
   mkCitation {target with source := {original with quotation := "wrong quotation"}} authority 20200301
 
@@ -91,7 +99,7 @@ private def exactCitations : List (Lean.Name × AuthoritativeTermCitation) :=
 
 #guard exactCitations.length == 2
 #guard exactCitations.any (fun (name, citation) => name == ``pendingOfficial && citation.verified?.isNone)
-#guard !exactCitations.any (fun (name, _) => name == ``wrongTargetOfficial)
+#guard !exactCitations.any (fun (name, _) => name == ``wrongTargetOfficial || name == ``outOfBoundsOfficial)
 
 
 #guard ((projectAuthorityCitation? official `fixture [owner, otherLaw]).map (·.term)) == some term
@@ -100,6 +108,7 @@ private def exactCitations : List (Lean.Name × AuthoritativeTermCitation) :=
   !e.declaresTerm && e.models.isEmpty && e.firstToken == 2 &&
   e.officialInterpretation.any (fun src => src.2.checkedOn == 20200301))
 #guard (projectAuthorityCitation? official `fixture [otherLaw]).isNone
+#guard (projectAuthorityCitation? outOfBoundsOfficial `fixture [owner]).isNone
 #guard (projectAuthorityCitation? official `fixture [{ owner with source := { original with quotation := "X Y Z" } }]).isNone
 #guard (projectAuthorityCitation? official `fixture [{ owner with source :=
   { original with provision := { original.provision with edition := "v2" } } }]).isNone
@@ -140,6 +149,8 @@ private def readResult : DefaultSelection Bool
   | .unresolvedSources .. => "choose official source"
   | .pendingAuthorityOrCoverage .. => "pending"
 
+#guard readResult (selectDefault false [outOfBoundsOfficial.assessFor target [fun _ _ => some true]
+  competence covers 20200301 true (.established rfl)]) == "local"
 #guard readResult (selectDefault false [official.assessFor target authorityBranches competence covers
   20200301 true (.established rfl)]) == "choose official branch"
 #guard readResult (selectDefault false [official.assessFor target [fun _ _ => some true] competence covers
