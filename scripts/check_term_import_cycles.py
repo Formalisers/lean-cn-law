@@ -32,10 +32,13 @@ def pinned_owners(index: dict, revision: str) -> dict[str, str]:
     return out
 
 
+def term_references(source: str) -> set[str]:
+    return {m[1] for m in _TERM_REF.finditer(mask_lean_source(source))}
+
+
 def proposed_imports(source: str, owners: dict[str, str]) -> set[str]:
     result = set()
-    for m in _TERM_REF.finditer(mask_lean_source(source)):
-        key = m[1]
+    for key in sorted(term_references(source)):
         if key in owners:
             result.add(owners[key])
             continue
@@ -71,7 +74,7 @@ def check_edges(existing: dict[str, set[str]], proposed: dict[str, set[str]]) ->
         for owner in sorted(owners - {consumer}):
             if owner not in graph:
                 raise ValueError(f"Indexed module no longer exists in checkout: {owner}")
-            if owner not in graph[consumer]:
+            if not path_between(existing, consumer, owner):
                 added.setdefault(consumer, []).append(owner)
             graph[consumer].add(owner)
     for consumer, owners in sorted(proposed.items()):
@@ -93,12 +96,13 @@ def check_worktree(root: Path, files: set[str], index_path: Path, revision: str)
     source_paths = [p for p in sorted(files) if p in mods]
     proposed = {mods[p]: proposed_imports((root / p).read_text(encoding="utf-8"), owners)
                 for p in source_paths}
-    if not any(proposed.values()):
+    external = {owner for module, deps in proposed.items() for owner in deps if owner != module}
+    if not external:
         return {}
     # The base may predate edited consumers but it cannot certify a changed or
     # moved owner. Refuse rather than importing something from a stale location.
     present = set(mods.values())
-    for owner in sorted(set().union(*proposed.values())):
+    for owner in sorted(external):
         if owner not in present:
             raise ValueError(f"Indexed module no longer exists in checkout: {owner}")
         rel = source_path_for_module(owner).as_posix()

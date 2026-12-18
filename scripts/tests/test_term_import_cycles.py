@@ -1,11 +1,14 @@
 """Pre-build term dependency checks must fail closed and report full cycles."""
 from pathlib import Path
 import sys
+import tempfile
+from unittest.mock import patch
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import author_preflight
 from check_term_import_cycles import check_edges, pinned_owners, proposed_imports
 
 
@@ -14,6 +17,23 @@ class TermImportCycleTests(unittest.TestCase):
         graph = {"Chap.Earlier": set(), "Chap.Later": {"Chap.Earlier"}}
         self.assertEqual(check_edges(graph, {"Chap.Later": {"Chap.Later", "Chap.Earlier"}}), {})
         self.assertEqual(check_edges({"A": set(), "B": set()}, {"B": {"A"}}), {"B": ["A"]})
+
+    def test_import_already_loaded_through_a_real_bridge(self):
+        existing = {"A": {"Bridge"}, "Bridge": {"B"}, "B": set()}
+        self.assertEqual(check_edges(existing, {"A": {"B"}}), {})
+
+    def test_author_preflight_rejects_references_before_build_without_locked_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = "CnLaw/Semantics/Consumer.lean"
+            file = root / path
+            file.parent.mkdir(parents=True)
+            with patch.object(author_preflight, "ROOT", root):
+                file.write_text('-- use_term noReference\n', encoding="utf-8")
+                author_preflight.check_term_dependencies({path}, None, None)
+                file.write_text('use_term Source.term => node\n', encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Term references require"):
+                    author_preflight.check_term_dependencies({path}, None, None)
 
     def test_indirect_and_simultaneously_proposed_cycles(self):
         with self.assertRaisesRegex(ValueError, "A → B → C → A"):

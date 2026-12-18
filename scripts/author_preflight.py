@@ -96,6 +96,30 @@ def terminology(base: str, artifact: Path | None) -> None:
             "--expected-base", base, "--check-new-against", str(artifact))
 
 
+def check_term_dependencies(paths: set[str], index: Path | None, revision: str | None) -> None:
+    """The author preflight must not skip references for lack of an index."""
+    from check_term_import_cycles import check_worktree, term_references
+
+    if bool(index) != bool(revision):
+        raise ValueError("Supply both the full terminology index and its exact commit.")
+    uses = any(
+        term_references((ROOT / path).read_text(encoding="utf-8"))
+        for path in sorted(paths)
+        if path.startswith("CnLaw/Semantics/") and path.endswith(".lean")
+    )
+    if not uses:
+        return
+    if index is None or revision is None:
+        raise ValueError("Term references require --base-index or --term-import-index with --term-index-commit.")
+    proposed = check_worktree(ROOT, paths, index, revision)
+    for module, owners in proposed.items():
+        for owner in owners:
+            print(f"{module} needs: import {owner}", flush=True)
+    if proposed:
+        raise ValueError("Missing term imports; no source files were changed.")
+    print("Term references and import dependencies passed.", flush=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="exact target-branch commit (default: local merge base with main)")
@@ -121,15 +145,11 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("No changed Lean module or test. Use --full for non-Lean changes.")
         if bool(args.term_import_index) != bool(args.term_index_commit):
             raise ValueError("--term-import-index and --term-index-commit must be supplied together.")
-        if args.term_import_index:
-            from check_term_import_cycles import check_worktree
-
-            proposed = check_worktree(ROOT, paths, args.term_import_index, args.term_index_commit)
-            for module, owners in proposed.items():
-                for owner in owners:
-                    print(f"{module} needs: import {owner}", flush=True)
-            if proposed:
-                raise ValueError("Missing term imports; no source files were changed.")
+        check_term_dependencies(
+            paths,
+            args.term_import_index or args.base_index,
+            args.term_index_commit or (base if args.base_index else None),
+        )
         for command in quick_commands(modules, tests):
             run(*command)
         if args.terminology or args.base_index:
