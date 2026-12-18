@@ -349,6 +349,20 @@ example : inheritedMarkerAgrees .amended2018 `coordination "、" orderedCoordina
     | VERB [coordination]
       | PUNCT "、" [] , { explanation := "没有直接的并列成员。" })
 
+-- A direct unnamed conjunct must not disappear when the two ends are named.
+/-- error: a paired parent requires exactly two direct named relations -/
+#guard_msgs in
+#check
+  (| VERB
+    | VERB [coordination]
+      | VERB .conj (first := ())
+        | VERB "领导"
+      | PUNCT "、" []
+      | VERB .conj
+        | VERB "未具名成员"
+      | VERB .conj (last := ())
+        | VERB "支持")
+
 example : firstClauseValueType `leadership = some
     (TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId) := rfl
 

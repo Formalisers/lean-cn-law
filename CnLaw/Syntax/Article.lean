@@ -2317,8 +2317,12 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
         Macro.throwErrorAt anchor "a parent must select exactly one relation for its inherited markers"
       | some name, none => pure (some (.projected name) : Option IndentedParentRelation)
       | none, some anchor =>
-        let #[first, second] := children.filterMap directPhraseRelation |
+        let members := children.filter fun child =>
+          (directPhraseRelation child).isSome || directConjunct child
+        let #[left, right] := members |
           Macro.throwErrorAt anchor "a paired parent requires exactly two direct named relations"
+        let (some first, some second) := (directPhraseRelation left, directPhraseRelation right) |
+          Macro.throwErrorAt anchor "both members of a paired parent must name their relations"
         pure (some (.pair first second anchor))
       | none, none =>
         if marks.any (·.getId == `adjunction) || children.any directConjunct then
