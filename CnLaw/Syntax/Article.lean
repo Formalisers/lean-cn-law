@@ -1769,10 +1769,10 @@ abbrev composedFieldAt {Field : Type → Type} (_ : (Instant : Type) → Field I
 declare_syntax_cat articleNodeRole
 syntax "root_field" : articleNodeRole
 syntax "root_time_field" : articleNodeRole
-syntax (name := articleModelWord) "model_word " (articleNodeRole)? ident " : " term:max " := " term:max
+syntax (name := articleModelWord) "model_word " (articleNodeRole)? ident " : " term " := " term:max
   (" at_slot " term:max (" exposes " ident)?)? (" as_value " ident)? " => " term : term
 
-syntax (name := articleModelPhrase) "model_phrase " (articleNodeRole)? ident (" : " term:max)?
+syntax (name := articleModelPhrase) "model_phrase " (articleNodeRole)? ident (" : " term)?
   " := " term:max ("," term:max)? " => " term : term
 
 private structure OwnedOrganizationWord where

@@ -46,31 +46,26 @@
 
 ## 让条件真正参与模型
 
-人工例句只测试两个条件怎样约束同一次受理。句法树保存原文和范围；`conditions` 把两项事实接进一个真正在查询中使用的判断，不为每个词建一个不相连的标识。
+人工例句「凭证齐备且在有效期内，机关受理申请。」里，分别声明两个东西：**条件判断**和**主体、行为、对象组成的关系**。只登记三个标识，还不能回答「哪一个机关、以什么关系、对应哪一类事项」。
+
+执行版的原文树只写一次。在两个范围对应的节点上，使用已有写法：
 
 ```lean
-formalized_article exampleArticle retained_from .enacted2020 where
-  | S acceptApplication source 1 "1"
-    | VERB
-      | S
-        | NOUN "凭证"
-        | ADJ "齐备"
-        | CCONJ "且"
-        | ADP "在"
-        | NOUN "有效期"
-        | NOUN "内"
-      | PUNCT "，"
-      | VERB
-        | VERB "受理"
-        | NOUN "申请"
-      , { description := "把齐备和在有效期内都作为受理条件。"
-          formalization := fun node =>
-            model_phrase root_field conditions : (FactStatus → FactStatus → FactStatus) :=
-              FactStatus.and => node }
-    | PUNCT "。"
+-- 条件节点：缺证不会被判成否定。
+model_phrase root_field conditions : FactStatus → FactStatus → FactStatus :=
+  FactStatus.and => node
+
+-- 受理子句：机关、受理、申请已在各自词节点命名。
+model_phrase scope : (Instant : Type) → EditionClock Instant →
+    TemporalRelation Instant ObjectId ObjectId ObjectId :=
+  (fun _ clock => ⟨office, process, application,
+    ⟨fun instant => exampleArticle.retainedWindow.statusAtInstant
+      clock instant == .inForce⟩, .interpreted acceptApplication.reading, true⟩) => node
 ```
 
-「齐备」和「有效期」要分别核对：两项均已证实才返回已满足；任一项明确不满足则返回不满足；另一项已满足而这一项缺证时保留待核。返回的是条件判断，不是对某一次申请作决定。[完整可运行夹具](../../../Tests/AuthorRelationExample.lean)检查两项都成立、分别被否定、分别缺证以及逐字原文；用 `lake env lean Tests/AuthorRelationExample.lean` 复验。实条文再按法源绑定分别有据的条件，不把人工例句当成法律。
+同句模型中，短名 `office`、`process`、`application` 取现有词节点；其他句子才用 `acceptApplication.scope` 之类的句名限定。不另生成一批别名。父层只需给已有对象赋一个局部关系时，用普通 `model_phrase`；只有整句要导出的字段才写 `root_field`。复合类型可直接写，已有括号写法仍可用。
+
+[完整可运行夹具](../../../Tests/AuthorRelationExample.lean)（`lake env lean Tests/AuthorRelationExample.lean`）在相同输入上逐个改变条件和三个关系端点，并查生效前的未知结果。这只演示怎样发出有法源、版次的查询，不给真实机关授权，也不认定一次受理已发生。
 
 ## 冷工作区先查术语
 
