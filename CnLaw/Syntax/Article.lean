@@ -894,6 +894,20 @@ private def validateSyntaxReferences (key : Lean.Name) (tree : ClauseTree Review
   unless problems.isEmpty do
     throwError "{key}: {String.intercalate "; " problems}"
 
+/-- AI: Check reference endpoints after selecting each retained tree, but
+before layout can hide an unresolvable candidate. Source coverage independently
+rejects missing or ambiguous edition branches. -/
+private def validateRetainedSyntaxReferences {Edition : Type} [DecidableEq Edition]
+    (key : Lean.Name) (family : CnLaw.Edition.Family Edition) (editions : List Edition)
+    (syntaxAt : RetainedNode Edition ReviewTypeBinding) : Lean.Elab.Command.CommandElabM Unit := do
+  let issues := editions.flatMap fun edition =>
+    match family.reference? edition, (syntaxAt edition).join with
+    | some ref, some tree =>
+        tree.syntaxReferenceProblems.map fun problem => s!"{ref.key}: {problem}"
+    | _, _ => []
+  unless issues.isEmpty do
+    throwError "{key}: {String.intercalate "; " issues}"
+
 def ClauseTree.layout (node : ClauseTree Component) : Layout :=
   let resolve := fun (name : Lean.Name) =>
     match node.syntaxReferenceMatches name with
@@ -2910,6 +2924,9 @@ macro_rules
           let view := mkIdentFrom mapping (mapping.getId.str "retainedView")
           let modelAt := mkIdentFrom mapping (mapping.getId.str "modelAt")
           let key := quote mapping.getId
+          clauseCommands := clauseCommands.push (← `(
+            set_option maxRecDepth 4096 in
+            run_cmd validateRetainedSyntaxReferences $key $family $editions $retainedSyntax))
           let coverage := mkIdentFrom mapping (mapping.getId.str "retainedCoverageProof")
           -- This bound is local to elaborating a single closed equality.
           -- It does not change the tested property, axioms, or audit budget.

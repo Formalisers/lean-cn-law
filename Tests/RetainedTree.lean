@@ -209,3 +209,24 @@ private def corpusSource := CnLaw.Generated.Constitution.RetainedParagraphs.sour
 #guard (corpusSource ⟨"different-instrument", "2018-03-11"⟩ 3 3).isNone
 #guard (corpusSource ⟨"cn_01_001", "1978-03-05"⟩ 3 3).isNone
 #guard (corpusSource ⟨"cn_01_001", "2018-03-11"⟩ 3 4).isNone
+
+-- Synthetic: a target that only exists in the later retained branch must
+-- not silently disappear in an earlier review of a common parent.
+private def candidateSource : RetainedSource Edition ReviewTypeBinding Unit :=
+  ⟨fun e => (editionFamily.reference? e).map fun ref =>
+    let text := if e == .amended2018 then "和谐关系。" else "关系。"
+    { source := LawSource.SourceText.inEdition ref 4 "1" text
+      methods := [.literal], conclusion := text, scopeNote := "仅检查句法引用。" },
+    fun _ _ => some ()⟩
+
+/-- error: candidateSentence: 2004-03-14: missing syntax candidate reference `harmony` -/
+#guard_msgs in
+formalized_article invalidCandidate retained_from .amended2004 where
+  | S candidateSentence source candidateSource
+    | NOUN
+      | ([node_version retained_from .amended2004 through .amended2004 absent,
+          node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+      | (fixtureTerm `relation "关系")
+      , { description := "错误：两版共用的说明引用晚版节点。"
+          syntaxCandidates := [{ target := `harmony, reason := "测试" }] }
+    | PUNCT "。"
