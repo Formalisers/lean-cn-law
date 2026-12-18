@@ -1,4 +1,5 @@
 """AI: A historical review must not conflate an unavailable reading with a negative answer."""
+from copy import deepcopy
 from pathlib import Path
 import sys
 import unittest
@@ -67,3 +68,32 @@ class ReviewEditionEvidence(unittest.TestCase):
         row["tree"] = {"children": [row["tree"]]}
         self.assertEqual(project(workbench, catalogue), 0)
         self.assertNotIn("interpretationEditionEvidence", row["tree"])
+
+
+    def test_reprojection_replaces_both_derived_fields(self):
+        workbench, catalogue, row = self.fixture()
+        self.assertEqual(project(workbench, catalogue), 1)
+        fresh, _, fresh_row = self.fixture()
+        row["source"]["edition"] = fresh_row["source"]["edition"] = "2004"
+        self.assertEqual(project(workbench, catalogue), 0)
+        self.assertEqual(project(fresh, catalogue), 0)
+        self.assertEqual(workbench, fresh)
+        self.assertNotIn("interpretationEvidence", row["tree"])
+        catalogue["entries"] = []
+        self.assertEqual(project(workbench, catalogue), 0)
+        self.assertEqual(row["tree"], {"text": "制度"})
+
+    def test_candidate_title_is_keyed_by_proof_node_and_id(self):
+        workbench, catalogue, row = self.fixture()
+        original = catalogue["entries"][0]["models"]
+        duplicate_node = [{**model, "node": "other", "proposal": "other " + model["proposal"]}
+                          for model in deepcopy(original)]
+        original.extend(duplicate_node)
+        proof = catalogue["nodeCompetitionProofs"][0]
+        catalogue["nodeCompetitionProofs"].append({**proof, "node": "other"})
+        self.assertEqual(project(workbench, catalogue), 1)
+        evidence = row["tree"]["interpretationEvidence"]
+        titles = {(model["node"], model["id"]): model["title"] for model in evidence["competing"]}
+        self.assertEqual(titles["review", "general"], "wide")
+        self.assertEqual(titles["other", "general"], "other wide")
+        self.assertEqual({edge["proof"]["node"] for edge in evidence["pairs"]}, {"review", "other"})

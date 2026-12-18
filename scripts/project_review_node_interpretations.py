@@ -37,6 +37,10 @@ def _node_spans(tree):
     spans = defaultdict(list)
 
     def visit(node, start):
+        # These fields are owned by this projection. A different selected
+        # edition or an empty index must not leave previously derived evidence.
+        node.pop("interpretationEvidence", None)
+        node.pop("interpretationEditionEvidence", None)
         end = start
         if "text" in node:
             end += 1
@@ -69,6 +73,7 @@ def project(workbench, index):
     attached = 0
     for group in workbench["groups"]:
         for row in group.get("syntaxRows", []):
+            spans = _node_spans(row["tree"])
             source = row["source"]
             article_key = source.get("articleKey")
             if article_key is None and source.get("suffix", 0) == 0:
@@ -78,7 +83,6 @@ def project(workbench, index):
             key = source["law"], article_key, source["paragraph"], source["quotation"]
             if not models_by_source[key]:
                 continue
-            spans = _node_spans(row["tree"])
             by_span = defaultdict(list)
             for model in models_by_source[key]:
                 by_span[(model["firstToken"], model["tokenCount"])].append(model)
@@ -107,7 +111,7 @@ def project(workbench, index):
                         parallel[name] = {**entry, "role": model["parallelRole"],
                                           "sourceNodes": model["sourceNodes"]}
                     elif model.get("node"):
-                        competing[name] = entry
+                        competing[(model["node"], name)] = {**entry, "node": model["node"]}
                         matches[model["node"]].add(name)
                 edges = []
                 for proof_node, candidate_ids in matches.items():
