@@ -807,7 +807,6 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ProfessionalTalent
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
-import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicService
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ScienceAndTechnology
 import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
@@ -871,6 +870,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEcon
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits

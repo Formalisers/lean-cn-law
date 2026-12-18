@@ -8,7 +8,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEcon
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicDevelopment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder

@@ -24,6 +24,13 @@ private def isSeparator (tree : Tree) : Bool :=
   | .terminal cat word => cat.linguistic == some (.lex .PUNCT) && ["，", "、", ","].contains word
   | _ => false
 
+-- A coordinated bare verb is a predicate occurrence, but it is not a
+-- predicate group and cannot itself be searched for eligible siblings.
+private def lexicalPredicate (tree : Tree) : Bool :=
+  match tree.value with
+  | .terminal cat _ => cat.linguistic == some (.lex .VERB)
+  | _ => false
+
 private def predicateMembers (tree : Tree) : Option (List Nat) := do
   if !predicateProjection tree then none else
   let members := tree.children.zipIdx.filter fun (part, _) =>
@@ -32,9 +39,10 @@ private def predicateMembers (tree : Tree) : Option (List Nat) := do
       | _ => true)
   match members with
   | (first, i) :: second :: rest =>
-    if predicateProjection first && first.value.cat.dependency.isNone &&
+    let checkMember := if predicateProjection first then predicateProjection else lexicalPredicate
+    if checkMember first && first.value.cat.dependency.isNone &&
         (second :: rest).all (fun (part, _) =>
-          predicateProjection part && part.value.cat.dependency == some .conj) then
+          checkMember part && part.value.cat.dependency == some .conj) then
       some (i :: (second :: rest).map Prod.snd)
     else none
   | _ => none
