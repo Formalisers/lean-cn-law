@@ -512,22 +512,38 @@ def toJson (index : List Entry)
     ("documentNumber", Lean.toJson origin.basis.documentNumber),
     ("effectiveOn", Lean.toJson origin.effectiveOn), ("checkedOn", Lean.toJson origin.checkedOn),
     ("endDate", Lean.toJson origin.basis.endDate), ("scopeNote", Lean.toJson origin.basis.scopeNote)]
+  -- Build the buckets once. Preserve authored order even when a lexical
+  -- definition and a term declaration point to the same occurrence.
+  let (terms, lexemes) := Id.run do
+    let mut terms : Std.HashMap Lean.Name (Array (Nat × Entry)) := {}
+    let mut lexemes : Std.HashMap Lean.Name (Array (Nat × Entry)) := {}
+    for (origin, ordinal) in index.zipIdx do
+      let key := origin.term.declaration
+      terms := terms.insert key ((terms.getD key #[]).push (ordinal, origin))
+      if let some lexical := origin.lexicalDefinition then
+        let key := lexical.declaration
+        lexemes := lexemes.insert key ((lexemes.getD key #[]).push (ordinal, origin))
+    return (terms, lexemes)
   Lean.Json.arr <| ((declarations index).map fun entry =>
-    let official := (officialInterpretations index entry.term).map fun (origin, declaration, verified) =>
-      officialJson origin declaration verified
-    let occurrences := index.filter fun occurrence =>
-      if occurrence.officialInterpretation.isSome then false
-      else if let some lexical := entry.lexicalDefinition then
-        occurrence.term == entry.term ||
-          occurrence.lexicalDefinition.any (fun used => used.declaration == lexical.declaration)
-      else occurrence.term == entry.term
+    let sameTerm := (terms.getD entry.term.declaration #[]).toList
+    let official := sameTerm.filterMap fun (_, origin) =>
+      origin.officialInterpretation.map fun (declaration, verified) =>
+        officialJson origin declaration verified
+    let sameLexeme := entry.lexicalDefinition.toList.flatMap fun lexical =>
+      (lexemes.getD lexical.declaration #[]).toList.filter
+        (fun (_, occurrence) => occurrence.term != entry.term)
+    let occurrences := (sameTerm ++ sameLexeme).filterMap fun (ordinal, occurrence) =>
+      if occurrence.officialInterpretation.isSome then none else some (ordinal, occurrence)
+    let occurrences := (if sameLexeme.isEmpty then occurrences
+      else occurrences.mergeSort (fun a b => a.1 ≤ b.1)).map Prod.snd
+    let offers := sameTerm.flatMap fun (_, origin) => origin.models.map (·, origin)
     Lean.Json.mkObj ([
     ("id", Lean.toJson (toString entry.term.declaration)), ("term", Lean.toJson entry.spelling),
     ("source", Lean.toJson (formatLocation entry.source)),
     ("recordedWindows", .arr (entry.recordedWindows.map windowJson).toArray),
     ("quotation", Lean.toJson entry.source.quotation),
     ("firstToken", Lean.toJson entry.firstToken), ("tokenCount", Lean.toJson entry.tokenCount),
-    ("models", .arr ((candidates index entry.term).map fun (offer, origin) => offerJson offer origin).toArray)
+    ("models", .arr (offers.map fun (offer, origin) => offerJson offer origin).toArray)
   ] ++ sourceSegmentsJson entry.sourceSegments ++
     (entry.organizationDefinition.toList.map fun definition => ("definition", Lean.toJson (toString definition))) ++
     (entry.organizationKey.toList.map fun key => ("organizationKey", Lean.toJson key)) ++
@@ -2003,12 +2019,16 @@ elab "node_competition_inventory" : term => do
 /-- AI: Use the already checked node certificates, keyed by their generated node IDs. -/
 def terminologyJson (index : List Terminology.Entry) (reports : List NodeCompetition.Report) :
     Lean.Json :=
-  Terminology.toJson index fun node =>
-    (reports.filter (fun report => report.node == node)).flatMap fun report =>
-      report.pairs.certified.toList.filterMap fun (left, right) => do
+  let proofs := Id.run do
+    let mut proofs : Std.HashMap Lean.Name (Array (Lean.Name × Lean.Name)) := {}
+    for report in reports do
+      let checked := report.pairs.certified.toList.filterMap fun (left, right) => do
         let baseline ← report.pairs.candidates[left]?
         let proposed ← report.pairs.candidates[right]?
         pure (baseline, proposed)
+      proofs := proofs.insert report.node (proofs.getD report.node #[] ++ checked.toArray)
+    return proofs
+  Terminology.toJson index fun node => (proofs.getD node #[]).toList
 
 open Elab Term in
 /-- AI: Discover lexical definitions from their owning modules, even before a clause uses them. -/
