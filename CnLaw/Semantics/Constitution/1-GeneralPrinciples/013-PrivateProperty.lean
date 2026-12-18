@@ -1,5 +1,6 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
 /-!
 # 宪法总纲：私有财产与继承
@@ -9,9 +10,10 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 -/
 namespace CnLaw.Semantics.Constitution.PrivateProperty
 
-open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
+open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Generated.Constitution.RetainedParagraphs
+open CnLaw.Semantics.Constitution.Land
 
 formalized_article article13
   retained_from .enacted1982
@@ -28,7 +30,10 @@ formalized_article article13
         | NOUN .adjunction
           -- AI 层级原文：名词短语·修饰｜公民的
           | NOUN .adjunction
-            | NOUN "公民"
+            | NOUN "公民" export_term citizenTerm =>
+                model_word root_field citizen : ObjectId := ⟨"cn.constitution.citizen"⟩ =>
+                  { explanation := "本款使用公民身份作为适用条件，不在此另定国籍条件。"
+                    value := .term citizen }
             | PART "的"
           -- AI 层级原文：形容词短语·修饰｜合法的
           | ADJ .adjunction
@@ -67,7 +72,8 @@ formalized_article article13
     | NOUN
       -- AI 层级原文：名词短语·修饰｜公民的
       | NOUN .adjunction
-        | NOUN "公民"
+        | NOUN "公民" =>
+            use_term protectListedOwnership.citizenTerm => ClauseTree.writtenToken .NOUN spelling
         | PART "的"
       -- AI 层级原文：形容词短语·修饰｜合法的
       | ADJ .adjunction
@@ -109,9 +115,20 @@ formalized_article article13
               scopeNote := "具体保护请求的法定基础和权利状态须另核；不以本款决定继承人或份额。"
             },
          fun _ tree => do
-            let checkRights ← (protectionAtNode tree).join
-            let modern ← propertyRightsAtNode tree
-            return checkRights modern.isSome⟩)
+            let checkRights ← (tree.boundWordValueAt ⟨`protection, .predicate⟩ "保护" protection).join
+            let actor ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
+            let basis ← (tree.boundWordValueAt ⟨`law, .nominal⟩ "规定" law).join
+            let modern ← tree.boundWordValueAt ⟨`propertyRights, .nominal⟩ "权" propertyRights
+            let historical ← tree.boundWordValueAt ⟨`historicalInheritance, .nominal⟩ "权" historicalInheritance
+            let current ← tree.boundWordValueAt ⟨`currentInheritance, .nominal⟩ "权" currentInheritance
+            let [inheritance] := [historical, current].filterMap id | none
+            guard (modern.isSome == current.isSome)
+            return (checkRights modern.isSome, fun (inScope : FactStatus) (who : OrgId)
+                (classify legal : ObjectId → FactStatus) (claim : ObjectId → FactStatus) =>
+              checkRights modern.isSome
+                (if who == actor then inScope else .negated,
+                 classify protectListedOwnership.citizen, classify privatePropertyRight.property,
+                 legal basis, modern.elim .negated claim, claim inheritance))⟩)
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
           { explanation := "保护义务的主体，不指定受理个案的机关。", value := .term state }
@@ -123,7 +140,11 @@ formalized_article article13
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
           | NOUN "法律"
-          | NOUN "规定"
+          | NOUN "规定" =>
+              model_word law : ObjectId := ⟨"cn.constitution.art13.protectionLegalBasis"⟩
+                at_slot ⟨`law, .nominal⟩ =>
+                  { explanation := "两项保护共用法律依据，不能从存在一项权利推出另一项。"
+                    value := .term law }
       | VERB "保护" =>
           model_word protection :
             (Bool → FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus →
@@ -139,7 +160,8 @@ formalized_article article13
       | NOUN
         -- AI 层级原文：名词短语·修饰｜公民的
         | NOUN .adjunction
-          | NOUN "公民"
+          | NOUN "公民" =>
+              use_term protectListedOwnership.citizenTerm => ClauseTree.writtenToken .NOUN spelling
           | PART "的"
         | ([node_version retained_from .enacted1982 through .amended1999 =>
               -- AI 层级原文：名词短语｜私有财产的继承权
@@ -154,7 +176,11 @@ formalized_article article13
                 -- AI 层级原文：名词短语｜继承权
                 | NOUN
                   | VERB "继承"
-                  | NOUN "权"),
+                  | NOUN "权" =>
+                      model_word historicalInheritance : ObjectId := ⟨"cn.constitution.art13.inheritanceRight"⟩
+                        at_slot ⟨`historicalInheritance, .nominal⟩ =>
+                          { explanation := "旧版只单列此项；它的对象是私有财产。"
+                            value := .term historicalInheritance }),
             node_version retained_from .amended2004 =>
               -- AI 层级原文：名词短语｜私有财产权和继承权
               (| NOUN
@@ -163,7 +189,7 @@ formalized_article article13
                   | ADJ "私有"
                   | NOUN "财产"
                   | NOUN "权" =>
-                      model_word propertyRights : Bool := true
+                      model_word propertyRights : ObjectId := ⟨"cn.constitution.art13.privatePropertyRight"⟩
                         at_slot ⟨`propertyRights, .nominal⟩ =>
                           { explanation := "新版独立列为受保护的权利，不充当「继承权」的修饰语。",
                             value := .term propertyRights }
@@ -171,12 +197,18 @@ formalized_article article13
                 -- AI 层级原文：名词短语｜继承权
                 | NOUN .conj
                   | VERB "继承"
-                  | NOUN "权")])
+                  | NOUN "权" =>
+                      model_word currentInheritance : ObjectId := protectInheritance.historicalInheritance
+                        at_slot ⟨`currentInheritance, .nominal⟩ =>
+                          { explanation := "继承权仍受保护；不把并列的财产权读成其前置条件。"
+                            value := .term currentInheritance })])
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家为了公共利益的需要，可以依照法律规定对公民的私有财产实行征收或者征用并给予补偿。
   | S acquirePrivateProperty source 13 "3" retained_from .amended2004
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "本款授予国家有条件的权力，不由此指定具体执行机关。", value := .term state }
     -- AI 层级原文：动词短语｜为了公共利益的需要，可以依照法律规定对公民的私有财产实行征收或者征用并给予补偿
     | VERB
       -- AI 层级原文：介词短语·修饰｜为了公共利益的需要
@@ -190,17 +222,24 @@ formalized_article article13
             | NOUN
               | ADJ "公共"
               | NOUN "利益"
+              , { formalization := fun node => use_term acquireLand.publicInterestTerm => node }
             | PART "的"
-          | NOUN "需要"
+          | NOUN "需要" =>
+              model_word need : ObjectId := ⟨"cn.constitution.art13.publicInterestNeed"⟩ =>
+                { explanation := "公共利益的实际需要；并不由某个行动名称证成。", value := .term need }
       | PUNCT "，"
-      | AUX "可以"
+      | AUX "可以" =>
+          model_word acquisitionModality : NKind := .power =>
+            { explanation := "条件成立才有权力；有权本身不是已行使。", value := .term acquisitionModality }
       -- AI 层级原文：介词短语·修饰｜依照法律规定
       | ADP .adjunction
         | ADP "依照"
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
           | NOUN "法律"
-          | NOUN "规定"
+          | NOUN "规定" =>
+              model_word basis : ObjectId := ⟨"cn.constitution.art13.acquisitionLegalBasis"⟩ =>
+                { explanation := "两种取得方式都须另有法律依据。", value := .term basis }
       -- AI 层级原文：介词短语·修饰｜对公民的私有财产
       | ADP .adjunction
         | ADP "对"
@@ -208,7 +247,8 @@ formalized_article article13
         | NOUN
           -- AI 层级原文：名词短语·修饰｜公民的
           | NOUN .adjunction
-            | NOUN "公民"
+            | NOUN "公民" =>
+                use_term protectListedOwnership.citizenTerm => ClauseTree.writtenToken .NOUN spelling
             | PART "的"
           -- AI 层级原文：名词短语｜私有财产
           | NOUN
@@ -222,14 +262,20 @@ formalized_article article13
         | VERB "实行"
         -- AI 层级原文：动词短语｜征收或者征用
         | VERB
-          | VERB "征收"
+          | VERB "征收" =>
+              model_word taking : ObjectId := ⟨"cn.constitution.art13.expropriation"⟩ =>
+                { explanation := "私有财产征收；不从土地征收的个案事实推断。", value := .term taking }
           | CCONJ "或者"
-          | VERB "征用" .conj
+          | VERB "征用" .conj =>
+              model_word requisition : ObjectId := ⟨"cn.constitution.art13.requisition"⟩ =>
+                { explanation := "私有财产征用；与征收分别核证。", value := .term requisition }
         | ADV "并"
         -- AI 层级原文：动词短语｜给予补偿
         | VERB
           | VERB "给予"
-          | NOUN "补偿"
+          | NOUN "补偿" =>
+              model_word compensation : ObjectId := ⟨"cn.constitution.art13.compensation"⟩ =>
+                { explanation := "补偿附随于实际依法实行的那一支，不限于征用。", value := .term compensation }
       , { description := "补偿附随于依法实行征收或征用，不限于后者；权力成立不表示措施已经实施。",
           formalization := fun node =>
             model_phrase root_field acquisition :
@@ -238,7 +284,29 @@ formalized_article article13
               (fun (inScope, citizen, privateAsset, publicNeed, legalBasis, takes, requisitions, occurred) =>
                 let power := inScope.and ((citizen.and privateAsset).and
                   (publicNeed.and (legalBasis.and (takes.or requisitions))))
-                (power, power.and occurred)) => node }
+                (power, power.and occurred)) =>
+            model_phrase root_field acquisitionFor :
+              (FactStatus → OrgId → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
+                (ObjectId → FactStatus) → (ObjectId → FactStatus) →
+                ((NKind × FactStatus) × (NKind × ObjectId × FactStatus))) :=
+              (fun inScope actor classify condition authorized exercised =>
+                let scope := if actor == acquirePrivateProperty.state then inScope else .negated
+                let citizen := classify protectListedOwnership.citizen
+                let asset := classify privatePropertyRight.property
+                let need := condition acquirePrivateProperty.need
+                let basis := condition acquirePrivateProperty.basis
+                let taking := authorized acquirePrivateProperty.taking
+                let requisition := authorized acquirePrivateProperty.requisition
+                let rule := acquirePrivateProperty.acquisition
+                let assess := fun taking requisition occurred =>
+                  rule (scope, citizen, asset, need, basis, taking, requisition, occurred)
+                let (power, _) := assess taking requisition .negated
+                let (_, takingCompensation) := assess taking .negated (exercised acquirePrivateProperty.taking)
+                let (_, requisitionCompensation) := assess .negated requisition
+                  (exercised acquirePrivateProperty.requisition)
+                ((acquirePrivateProperty.acquisitionModality, power),
+                  (.duty, acquirePrivateProperty.compensation, takingCompensation.or requisitionCompensation))) =>
+              node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.PrivateProperty
