@@ -28,6 +28,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
+import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
@@ -476,5 +477,24 @@ open CnLaw.Semantics.Constitution in
 #guard passes specialRegionEstablishmentRule specialRegionEstablishmentProjection
 open CnLaw.Semantics.Constitution in
 #guard passes specialRegionProcedure specialRegionProcedureProjection
+
+open CnLaw.Semantics.Constitution.ForeignPersons in
+private def article32Texts :=
+  (article32.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article32Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 32 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+-- The first native record covers the compound sentence, and its second record
+-- extracts the compliance subclause of that same sentence, not a new source.
+#guard article32Records.map (·.2.kind) == [.right, .duty, .permission]
+#guard article32Records.map (·.2.cond) == [[], [], ["因为政治原因要求避难"]]
+#guard article32Records.length == 3
+#guard article32Records[0]?.any (fun r => some (r.1, r.2.quote) == article32Texts[0]?)
+#guard article32Records[1]?.any (fun r =>
+  r.1 == "1" && (article32Texts[0]?.map (·.2.endsWith r.2.quote)).getD false)
+#guard article32Records[2]?.any (fun r => some (r.1, r.2.quote) == article32Texts[1]?)
 
 end CnLawNormVerify.ConstitutionProjectionTests
