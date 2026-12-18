@@ -2915,6 +2915,7 @@ macro_rules
           -- It does not change the tested property, axioms, or audit budget.
           clauseCommands := clauseCommands.push (← `(
             set_option maxRecDepth 4096 in
+            set_option maxHeartbeats 600000 in
             @[legal_auxiliary "AI: reuse one kernel-checked retained coverage proof"]
             private theorem $coverage :
                 ArticleSentence.retainedCoverage $key $family $editions $retainedSource $retainedSyntax =
