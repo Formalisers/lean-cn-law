@@ -1449,15 +1449,22 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [Decidab
       return selected.flatMap fun subject => modes.map fun relation =>
         ⟨fun isLeft => if isLeft then .inl subject else .inr endpoint, relation⟩⟩
 
+/-- Check that every claimed retained edition supplies an exact tree and its
+typed model. The checked sub-tree, not a source span count, is the witness. -/
+def ArticleSentence.retainedCoverage {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (editions : List Edition) (source : RetainedSource Edition Component Value)
+    (syntaxAt : RetainedNode Edition Component) : Bool :=
+  !editions.isEmpty && editions.all (fun edition =>
+    (atRetainedTreeWith? key family syntaxAt source.readingAt source.evaluate edition).isSome)
+
 /-- AI: An authored retained window may not silently shrink to the supplied
 history. Only a checked source quotation and typed value produce an edition view. -/
 def ArticleSentence.checkedRetainedSourceFor {Edition Value : Type} {Component : Type u}
     [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
     (editions : List Edition) (source : RetainedSource Edition Component Value)
     (syntaxAt : RetainedNode Edition Component)
-    (_covered : (!editions.isEmpty && editions.all (fun edition =>
-      (atRetainedTreeWith? key family syntaxAt source.readingAt source.evaluate edition).isSome)) =
-      true := by decide) :
+    (_covered : retainedCoverage key family editions source syntaxAt = true := by decide) :
     Edition → Option (RetainedSentenceBinding Value) :=
   fun edition => if editions.contains edition then
     retainedTreeBinding? key family syntaxAt source.readingAt source.evaluate edition
@@ -1489,11 +1496,10 @@ def ArticleSentence.checkedRetainedModelAt {Edition Value : Type} {Component : T
     [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
     (editions : List Edition) (source : RetainedSource Edition Component Value)
     (syntaxAt : RetainedNode Edition Component) (edition : CnLaw.Edition.Selection editions)
-    (covered : (!editions.isEmpty && editions.all (fun e =>
-      (atRetainedTreeWith? key family syntaxAt source.readingAt source.evaluate e).isSome)) =
-      true := by decide) : LegalModel Value :=
+    (covered : retainedCoverage key family editions source syntaxAt = true := by decide) : LegalModel Value :=
   let selected := checkedRetainedSourceFor key family editions source syntaxAt covered edition.val
   have ready : selected.isSome = true := by
+    unfold retainedCoverage at covered
     have present := List.all_eq_true.mp (Bool.and_eq_true_iff.mp covered).2 edition.val edition.property
     simpa [selected, checkedRetainedSourceFor, edition.property, atRetainedTreeWith?] using present
   (selected.get ready).model
@@ -2899,8 +2905,18 @@ macro_rules
           let view := mkIdentFrom mapping (mapping.getId.str "retainedView")
           let modelAt := mkIdentFrom mapping (mapping.getId.str "modelAt")
           let key := quote mapping.getId
+          let coverage := mkIdentFrom mapping (mapping.getId.str "retainedCoverageProof")
+          -- This bound is local to elaborating a single closed equality.
+          -- It does not change the tested property, axioms, or audit budget.
           clauseCommands := clauseCommands.push (← `(
-            def $binding := ArticleSentence.checkedRetainedSourceFor $key $family $editions $retainedSource $retainedSyntax))
+            set_option maxRecDepth 4096 in
+            @[legal_auxiliary "AI: reuse one kernel-checked retained coverage proof"]
+            private theorem $coverage :
+                ArticleSentence.retainedCoverage $key $family $editions $retainedSource $retainedSyntax =
+                  true := by decide))
+          clauseCommands := clauseCommands.push (← `(
+            def $binding :=
+              ArticleSentence.checkedRetainedSourceFor $key $family $editions $retainedSource $retainedSyntax $coverage))
           clauseCommands := clauseCommands.push (← `(
             def $view := fun edition => ($binding edition).map RetainedSentenceBinding.view))
           clauseCommands := clauseCommands.push (← `(
@@ -2908,7 +2924,7 @@ macro_rules
           let modelIn := mkIdentFrom mapping (mapping.getId.str "modelInEdition")
           clauseCommands := clauseCommands.push (← `(
             def $modelIn := fun edition =>
-              ArticleSentence.checkedRetainedModelAt $key $family $editions $retainedSource $retainedSyntax edition))
+              ArticleSentence.checkedRetainedModelAt $key $family $editions $retainedSource $retainedSyntax edition $coverage))
           let occurrences := mkIdentFrom mapping (mapping.getId.str "termOccurrencesAt")
           clauseCommands := clauseCommands.push (← `(
             def $occurrences := ArticleSentence.retainedTermEntries $family $windows $retainedSyntax $view))

@@ -18,7 +18,7 @@ def plain_sentences(text):
 
 def render(addresses, articles=()):
     """Keep one quotation per distinct body; all matching edition keys are explicit."""
-    blocks = []
+    by_address = defaultdict(list)
     complete = sorted(set(articles))
     grouped = defaultdict(list)
     for article, paragraph in sorted(set(addresses)):
@@ -42,7 +42,7 @@ def render(addresses, articles=()):
         keys = json.dumps(editions, ensure_ascii=False)
         quotation = json.dumps(text, ensure_ascii=False)
         sentences = json.dumps(plain_sentences(text), ensure_ascii=False)
-        blocks.append(f"  ({article}, {paragraph}, {keys}, {quotation}, {sentences})")
+        by_address[article, paragraph].append(f"({keys}, {quotation}, {sentences})")
     # Precompute unique sentence locations from full archived editions. The
     # Lean proof only checks the six (or fewer) sentence keys and matching
     # location rows, rather than traversing every archived paragraph per use.
@@ -63,15 +63,18 @@ def render(addresses, articles=()):
     for (article, phrase), locations in located.items():
         rows = ", ".join(f"({json.dumps(editions)}, {para})" for para, editions in locations.items())
         entries.append(f"  ({article}, {json.dumps(phrase, ensure_ascii=False)}, [{rows}])")
-    body = ",\n".join(blocks)
+    body = "\n".join(
+        f"  | {article}, {para} => [" + ",\n      ".join(cases) + "]"
+        for (article, para), cases in by_address.items())
     sentence_index = ",\n".join(entries)
     return f'''-- Generated from manifest-checked fixed texts and amendments.
 import CnLaw.Kernel.LawSource
 
 namespace CnLaw.Generated.Constitution.RetainedParagraphs
 
-private def rows : List (Nat × Nat × List String × String × List String) := [
-{body}]
+private def rowsAt : Nat → Nat → List (List String × String × List String)
+{body}
+  | _, _ => []
 
 private def sentenceRows : List (Nat × String × List (List String × Nat)) := [
 {sentence_index}]
@@ -81,9 +84,8 @@ Ambiguous, missing or foreign evidence does not supply a quotation. -/
 def sourceAt? (edition : CnLaw.Edition.Reference) (article paragraph : Nat) :
     Option CnLaw.LawSource.SourceText :=
   if edition.instrument != "cn_01_001" then none else
-    match rows.filter (fun (a, p, keys, _, _) => a == article && p == paragraph &&
-      keys.contains edition.key) with
-    | [(_, _, _, quote, _)] =>
+    match (rowsAt article paragraph).filter (fun (keys, _, _) => keys.contains edition.key) with
+    | [(_, quote, _)] =>
       some (CnLaw.LawSource.SourceText.inEdition edition (.ordinary article) (toString paragraph) quote)
     | _ => none
 
@@ -93,9 +95,8 @@ other sentence delimiters require independently registered source boundaries. -/
 def fullStopSentenceAt? (edition : CnLaw.Edition.Reference) (article paragraph sentence : Nat) :
     Option CnLaw.LawSource.SourceText := do
   if edition.instrument != "cn_01_001" then none else
-    match rows.filter (fun (a, p, keys, _, _) => a == article && p == paragraph &&
-      keys.contains edition.key) with
-    | [(_, _, _, _, sentences)] =>
+    match (rowsAt article paragraph).filter (fun (keys, _, _) => keys.contains edition.key) with
+    | [(_, _, sentences)] =>
       sentences[sentence]?.map (CnLaw.LawSource.SourceText.inEdition edition
         (.ordinary article) (toString paragraph))
     | _ => none

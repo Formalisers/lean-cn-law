@@ -4,6 +4,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOwnershipEconomy
+import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEconomy
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -105,5 +106,20 @@ private def article7National := source.items.filter fun row =>
 #guard (article7National.flatMap (·.rules)).map (·.quote) == article7Texts
 #guard (article7National.flatMap (·.rules)).map (·.kind) == [.definition, .duty]
 #guard (article7National.flatMap (·.rules)).map (·.who) == ["国有经济", "国家"]
+
+open CnLaw.Semantics.Constitution.CollectiveEconomy in
+private def article8Texts :=
+  (article8.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article8National := source.items.filter fun row =>
+  row.loc.sec.articleId == .ordinary 8 && row.read && row.loc.valid
+
+private def article8Records := article8National.flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article8Records.map (fun (p, rule) => (p, rule.quote)) == article8Texts
+#guard article8Records.map (·.2.kind) == [.definition, .definition, .right, .definition, .duty]
+#guard article8Records.map (·.2.cond) == [[], [], ["在法律规定的范围内"], [], []]
 
 end CnLawNormVerify.ConstitutionProjectionTests

@@ -543,6 +543,14 @@ private partial def listConstructorValues (cache : ConstructorCache) (e : Expr) 
   let args := e.getAppArgs
   return (← valueConstructorNames cache args[1]!) ++ (← listConstructorValues cache args[2]!)
 
+/-- Check the exact organization type or a model carrying it. Run the
+monadic reduction only after establishing that the model argument exists. -/
+private def organizationMeaningType (kind : Name) (type : Expr) : MetaM Bool := do
+  if type.isConstOf kind then return true
+  unless type.isAppOf ``LegalModel do return false
+  let some meaning := type.getAppArgs[0]? | return false
+  return (← Meta.whnf meaning).isConstOf kind
+
 /-- Follow genuine typed identity projections to their raw canonical definition.
 Do not identify independent raw keys just because their evaluated strings agree. -/
 private partial def organizationOrigins (kind n : Name) (visited : List Name := []) :
@@ -557,10 +565,7 @@ private partial def organizationOrigins (kind n : Name) (visited : List Name := 
   for d in refs.toList.eraseDups do
     if let some c := env.find? d then
       let ty ← Meta.whnf c.type
-      let related ← if ty.isAppOf ``LegalModel then
-          pure ((← Meta.whnf ty.getAppArgs[0]!).isConstOf kind)
-        else pure (ty.isConstOf kind)
-      if related then
+      if ← organizationMeaningType kind ty then
         result := result ++ (← organizationOrigins kind d (n :: visited))
   return result.eraseDups
 
@@ -579,14 +584,7 @@ private def temporalOrganizationOwners (env : Environment) : MetaM (Std.HashSet 
     for ref in id.getUsedConstants do
       if let some field := env.find? ref then
         let type ← Meta.whnf field.type
-        let isIdentity ← if type.isConstOf ``CnLaw.Organization.OrgId then
-            pure true
-          else if type.isAppOf ``LegalModel then
-            match type.getAppArgs[0]? with
-            | some arg => pure ((← Meta.whnf arg).isConstOf ``CnLaw.Organization.OrgId)
-            | none => pure false
-          else pure false
-        if isIdentity then
+        if ← organizationMeaningType ``CnLaw.Organization.OrgId type then
           owners := owners ++ (← organizationOrigins ``CnLaw.Organization.OrgId ref)
     if let [owner] := owners.eraseDups then
       result := result.insert owner
@@ -615,7 +613,7 @@ private unsafe def syntaxOrganizationWord? (component : Expr) :
   for n in id.getUsedConstants do
     if let some info := env.find? n then
       let ty ← Meta.whnf info.type
-      if ty.isConstOf kind || (ty.isAppOf ``LegalModel && (← Meta.whnf ty.getAppArgs[0]!).isConstOf kind) then
+      if ← organizationMeaningType kind ty then
         origins := origins ++ (← organizationOrigins kind n)
   let [owner] := origins.eraseDups | return none
   let word ← Meta.evalExpr String (mkConst ``String) (← Meta.mkAppM ``SourceComponent.text #[component])
