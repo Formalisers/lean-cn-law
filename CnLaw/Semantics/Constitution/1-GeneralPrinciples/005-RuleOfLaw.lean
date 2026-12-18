@@ -327,7 +327,10 @@ formalized_article article5
                 { explanation := "与宪法并列，针对各自适用规范核查违规事实，不要求同一行为同时违反两者。",
                   value := .term laws }
         | PART "的" []
-      | NOUN "行为"
+      | NOUN "行为" =>
+          model_word matchesConduct : (ObjectId → ObjectId → Bool) := (· == ·) =>
+            { explanation := "触发义务的违规证据必须属于本次判断的同一行为，不能用别的行为代替。",
+              value := .term matchesConduct }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜必须予以追究
     | VERB
@@ -336,12 +339,18 @@ formalized_article article5
             { explanation := "规定追究要求，不推定个案责任已经成立。", value := .term modality }
       -- AI 层级原文：动词短语｜予以追究
       | VERB
-        | VERB "予以"
-        | VERB "追究"
+        | VERB "予以" =>
+            model_word actOnEstablished : (FactStatus → NKind → ObjectId → Option (NKind × ObjectId)) :=
+              (fun found norm action => if found == .established then some (norm, action) else none) =>
+                { explanation := "把已证违规触发的要求落实到「追究」这个动作，不推定已经追究。",
+                  value := .term actOnEstablished }
+        | VERB "追究" =>
+            model_word pursuit : ObjectId := ⟨"cn.constitution.art5.pursueAccountability"⟩ =>
+              { explanation := "追究是规范所要求的动作，责任性质、程序和执行主体须另核。",
+                value := .term pursuit }
         , { description := "确立追究要求；本句不指定何种责任、处罚、程序或执行机关。"
             formalization := fun node =>
-              model_phrase root_field accountabilityAction : ObjectId :=
-                ⟨"cn.constitution.art5.pursueAccountability"⟩ => node }
+              model_phrase root_field accountabilityAction : ObjectId := accountability.pursuit => node }
       , { description := "在法源适用且同一行为的违规事实确立时触发追究义务。",
           formalization := fun node =>
             model_phrase root_field rule :
@@ -363,8 +372,17 @@ formalized_article article5
                 FactStatus × Option (NKind × ObjectId)) :=
               (fun force check =>
                 let status := accountabilityStatus force check
-                (status, if status == .established then
-                  some (accountability.modality, accountability.accountabilityAction) else none)) => node }
+                (status, accountability.actOnEstablished status accountability.modality
+                  accountability.accountabilityAction)) =>
+            model_phrase accountabilityOutcomeFor :
+              (FactStatus → ObjectId → (ObjectId → ObjectId → Option (ObjectId × FactStatus)) →
+                FactStatus × Option (NKind × ObjectId)) :=
+              (fun force conduct check =>
+                accountabilityOutcome force fun law relation =>
+                  match check law relation with
+                  | some (witness, value) =>
+                      if accountability.matchesConduct conduct witness then value else .undetermined
+                  | none => .undetermined) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何组织或者个人都不得有超越宪法和法律的特权。

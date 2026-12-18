@@ -145,6 +145,14 @@ private def exactAddresses (edition : String) :=
     (.established, some (.duty, accountability.accountabilityAction))
 #guard accountability.accountabilityOutcome .established (fun _ _ => .undetermined) ==
     (.undetermined, none)
+#guard accountability.accountabilityOutcomeFor .established ⟨"this-conduct"⟩ (fun law _ =>
+  if law == accountability.laws then some (⟨"this-conduct"⟩, .established)
+  else some (⟨"this-conduct"⟩, .negated)) ==
+  (.established, some (.duty, accountability.accountabilityAction))
+#guard accountability.accountabilityOutcomeFor .established ⟨"this-conduct"⟩ (fun law _ =>
+  if law == accountability.laws then some (⟨"different-conduct"⟩, .established)
+  else some (⟨"this-conduct"⟩, .negated)) == (.undetermined, none)
+
 
 #guard [noPrivilege.organization, noPrivilege.person].all fun actor =>
   noPrivilege.privilegeStatus .established
