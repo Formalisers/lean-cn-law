@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 /-! Verify Article 2's six editions, syntax scopes and the limits of its
 three-valued management conditions without assuming that they grant an office. -/
