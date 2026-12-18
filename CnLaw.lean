@@ -801,7 +801,6 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Education
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
-import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignInvestment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
 import CnLaw.Semantics.Constitution.GeneralPrinciples.HealthAndSports
@@ -871,6 +870,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionJudiciaryOrgani
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits

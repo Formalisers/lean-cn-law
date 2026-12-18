@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 
 open CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.EthnicRelations
@@ -88,11 +88,55 @@ private def constituentState := autonomousAreasInState.model.expected
 #guard !(constituentState.classifiedAreas.contains Unit.ethnicTownship)
 #guard autonomy.organRole == autonomousOrganRole.expected
 #guard autonomy.establish != autonomy.autonomyPower
+-- The territorial argument is a locus, not the organizational authority.
+#guard regionalAutonomy.autonomyAtPlace.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl autonomy.place, .inr (.inl autonomy.autonomy), autonomy.implement),
+   (.inl autonomy.place, .inr (.inr autonomy.organRole), autonomy.establish),
+   (.inl autonomy.place, .inr (.inl autonomy.autonomyPower), autonomy.exercise)]
+
+#guard minorityDevelopment.assistance.participants true == .inl minorityDevelopment.state
+#guard minorityDevelopment.assistance.participants false == .inr minorityDevelopment.beneficiaries
+#guard minorityDevelopment.assistance.property ==
+  (minorityDevelopment.assist, protectionAndRelations.minority,
+    [minorityDevelopment.features, minorityDevelopment.needs])
+#guard minorityDevelopment.developmentPurpose.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl minorityDevelopment.beneficiaries, .inr minorityDevelopment.economic,
+    (minorityDevelopment.speedUp, minorityDevelopment.development)),
+   (.inl minorityDevelopment.beneficiaries, .inr minorityDevelopment.cultural,
+    (minorityDevelopment.speedUp, minorityDevelopment.development))]
+
 
 private def freedoms := culturalFreedoms.model.expected
 #guard freedoms.languageOwner == freedoms.holders && freedoms.customsOwner == freedoms.holders
 #guard freedoms.languageFreedom != freedoms.customsFreedom
 #guard freedoms.useLanguage != freedoms.developLanguage
 #guard freedoms.retainCustoms != freedoms.reformCustoms
+
+private def terms (entries : List CnLaw.Syntax.Terminology.Entry) :=
+  (entries.filter (·.declaresTerm)).map (·.spelling)
+
+#guard (terms ethnicEquality.termEntries).contains "民族"
+#guard (terms (protectionAndRelations.termOccurrencesAt .enacted1982)).contains "少数民族"
+#guard ["区域自治", "自治机关", "自治权"].all (terms regionalAutonomy.termEntries).contains
+#guard !(terms regionalAutonomy.termEntries).contains "自治"
+#guard (terms autonomousAreasInState.termEntries).contains "民族自治地方"
+
+-- Same subject category, but separate holders and their own objects.
+private def freedomEndpoints (holder : CnLaw.Objects.ObjectId) :=
+  (culturalFreedoms.freedomsFor
+      (fun h category => if h == holder && category == freedoms.holders then .established else .undetermined) holder).map (·.map fun r =>
+    (r.participants true, r.participants false, r.property))
+
+#guard freedomEndpoints ⟨"test.groupA"⟩ == some [
+  (.inl ⟨"test.groupA"⟩, .inr (⟨"test.groupA"⟩, culturalFreedoms.languageScript),
+    (freedoms.languageFreedom, [freedoms.useLanguage, freedoms.developLanguage])),
+  (.inl ⟨"test.groupA"⟩, .inr (⟨"test.groupA"⟩, culturalFreedoms.customaryPractice),
+    (freedoms.customsFreedom, [freedoms.retainCustoms, freedoms.reformCustoms]))]
+#guard (freedomEndpoints ⟨"test.groupB"⟩).any (·.all fun (_, target, _) =>
+  target.getRight?.any (·.1 == ⟨"test.groupB"⟩))
+#guard (culturalFreedoms.freedomsFor (fun _ _ => .undetermined) ⟨"test.groupA"⟩).isNone
+#guard (culturalFreedoms.freedomsFor (fun _ _ => .negated) ⟨"test.groupA"⟩).any List.isEmpty
 
 end CnLaw.ConstitutionArticle4Checks

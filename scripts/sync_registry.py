@@ -237,7 +237,7 @@ def validate_semantics_reachability(
             continue
         if is_advisory_norm_module(path):
             continue
-        expected_mods.append(".".join(path.relative_to(root).with_suffix("").parts))
+        expected_mods.append(module_name_for_path(path.relative_to(root)))
 
     if invalid_paths:
         raise ValueError(
