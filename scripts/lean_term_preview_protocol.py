@@ -80,3 +80,66 @@ class CheckedVersion:
                 ]
             mapped.append(item)
         return {**params, "version": self.editor_version, "diagnostics": mapped}
+
+
+_POSITION_REQUESTS = frozenset({
+    "textDocument/hover", "textDocument/definition", "textDocument/declaration",
+    "textDocument/typeDefinition", "textDocument/implementation", "textDocument/references",
+})
+
+
+@dataclass(frozen=True)
+class NavigationRequest:
+    """Translate these request schemas only; other methods need their own mapping."""
+
+    method: str
+    uri: str
+    source: CheckedVersion
+
+    @classmethod
+    def prepare(cls, method: str, params: dict, checked: dict[str, CheckedVersion]
+                ) -> tuple[NavigationRequest | None, dict]:
+        if method not in _POSITION_REQUESTS:
+            return None, params
+        uri = params["textDocument"]["uri"]
+        source = checked.get(uri)
+        if source is None:
+            return None, params
+        return cls(method, uri, source), {
+            **params, "position": source.lean_position(params["position"]),
+        }
+
+    def restore(self, result: dict | list | None, submitted: dict[str, CheckedVersion],
+                current: dict[str, CheckedVersion]) -> dict | list | None:
+        """Never use the coordinates of a newer buffer for an older answer."""
+        if current.get(self.uri) != self.source or result is None:
+            return None
+        if self.method == "textDocument/hover":
+            if "range" not in result:
+                return result
+            span = self.source.editor_range(result["range"])
+            return {**result, "range": span} if span is not None else None
+
+        def location(item: dict) -> dict | None:
+            uri = item.get("targetUri", item.get("uri"))
+            state = submitted.get(uri)
+            if current.get(uri) != state:
+                return None
+            item = dict(item)
+            if state is not None:
+                for key in ("range", "targetRange", "targetSelectionRange"):
+                    if key in item:
+                        span = state.editor_range(item[key])
+                        if span is None:
+                            return None
+                        item[key] = span
+            if "originSelectionRange" in item:
+                origin = self.source.editor_range(item["originSelectionRange"])
+                if origin is None:
+                    return None
+                item["originSelectionRange"] = origin
+            return item
+
+        if isinstance(result, list):
+            return [value for item in result if (value := location(item)) is not None]
+        return location(result)

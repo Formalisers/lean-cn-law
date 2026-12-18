@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_term_import_cycles import PreviewBuffer
-from lean_term_preview_protocol import CheckedVersion, apply_editor_changes, offset_at_utf16
+from lean_term_preview_protocol import CheckedVersion, NavigationRequest, apply_editor_changes, offset_at_utf16
 
 
 def span(line):
@@ -48,3 +48,40 @@ class PreviewProtocolTests(unittest.TestCase):
         self.assertEqual(data["fullRange"], span(1))
         self.assertEqual(data["relatedInformation"][0]["location"]["range"], span(0))
         self.assertEqual(data["relatedInformation"][1]["location"]["range"], span(8))
+
+    def test_definition_maps_source_and_live_target_but_leaves_disk_target_alone(self):
+        uri = "file:///Consumer.lean"
+        live = "file:///OtherConsumer.lean"
+        disk = "file:///Provider.lean"
+        state = CheckedVersion(3, 8, PreviewBuffer("import A\nsource", 0, 1))
+        target = CheckedVersion(3, 8, PreviewBuffer("import A\nimport B\ntarget", 0, 2))
+        checked = {uri: state, live: target}
+        request, params = NavigationRequest.prepare("textDocument/definition", {
+            "textDocument": {"uri": uri}, "position": {"line": 0, "character": 6},
+        }, checked)
+        self.assertEqual(params["position"], {"line": 1, "character": 6})
+        evidence = [
+            {"targetUri": live, "targetRange": span(2), "targetSelectionRange": span(2),
+             "originSelectionRange": span(1)},
+            {"uri": disk, "range": span(9)},
+        ]
+        mapped = request.restore(evidence, checked, checked)
+        self.assertEqual(mapped[0]["targetRange"], span(0))
+        self.assertEqual(mapped[0]["targetSelectionRange"], span(0))
+        self.assertEqual(mapped[0]["originSelectionRange"], span(0))
+        self.assertEqual(mapped[1], evidence[1])
+        advanced = CheckedVersion(4, 9, target.overlay)
+        self.assertEqual(request.restore(evidence, checked, {uri: state, live: advanced}),
+                         evidence[1:])
+        self.assertIsNone(request.restore(evidence, checked, {uri: advanced, live: target}))
+
+    def test_hover_and_generated_location(self):
+        uri = "file:///Consumer.lean"
+        state = CheckedVersion(3, 8, PreviewBuffer("import A\nsource", 0, 1))
+        checked = {uri: state}
+        position = {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 0}}
+        request, _ = NavigationRequest.prepare("textDocument/hover", position, checked)
+        self.assertEqual(request.restore({"contents": "Nat", "range": span(1)}, checked, checked),
+                         {"contents": "Nat", "range": span(0)})
+        request, _ = NavigationRequest.prepare("textDocument/definition", position, checked)
+        self.assertEqual(request.restore([{"uri": uri, "range": span(0)}], checked, checked), [])
