@@ -109,3 +109,24 @@ private def childrenHave (row : SentenceProjection) (whole : String) (parts : Li
   childrenHave row "珍贵的动物和植物" ["珍贵的", "动物和植物"]
 #guard (rows.filter (·.source.quotation.startsWith "禁止")).all fun row =>
   childrenHave row "用任何手段侵占或者破坏自然资源" ["用任何手段", "侵占或者破坏", "自然资源"]
+
+private def forestEvidence (key : CnLaw.Objects.ObjectId) :=
+  if key == resourceOwnership.resources || key == resourceOwnership.forest
+  then FactStatus.established else .negated
+
+#guard resourceOwnership.ownershipForLegalBasis forestEvidence
+  (fun _ _ => .undetermined) (fun _ => .established) == (.undetermined, .undetermined)
+#guard resourceOwnership.ownershipForLegalBasis forestEvidence
+  (fun law relation =>
+    if law == resourceOwnership.collectiveLaw && relation == resourceOwnership.collectivePrescription
+    then .established else .negated)
+  (fun key => if key == resourceOwnership.collectiveOwnerMode then .established else .negated) ==
+  (.negated, .established)
+
+#guard protectResources.protectedResourceCharacter.property ==
+  resourceOwnership.resourceCharacter.property
+#guard prohibitEncroachment.prohibitedResourceCharacter.property ==
+  resourceOwnership.resourceCharacter.property
+#guard protectResources.reasonableUseTarget.subject == resourceOwnership.resources
+#guard prohibitEncroachment.prohibitedMeans.property ==
+  [prohibitEncroachment.encroach, prohibitEncroachment.damage]

@@ -64,12 +64,17 @@ formalized_article article9
           , { description := "具体资源是否属于本条范围，仍须有分类证据。" }
         -- AI 层级原文：名词短语｜自然资源
         | NOUN export_term naturalResourcesTerm
-          | ADJ "自然"
-          | NOUN "资源"
+          | ADJ "自然" =>
+              model_word root_field naturalCharacter : ObjectId := ⟨"cn.constitution.art9.naturalCharacter"⟩ =>
+                { explanation := "限定这里所指的资源类别，不把所有财产都并入。", value := .term naturalCharacter }
+          | NOUN "资源" =>
+              model_word resourceHead : ObjectId := ⟨"cn.constitution.art9.naturalResources"⟩ =>
+                { explanation := "中心词统摄原文开放列举，不直接认定资产权属。", value := .term resourceHead }
           , { description := "归属、利用和禁令所指的类别；不由此确认某项资产的权属。"
               formalization := fun node =>
-                model_phrase root_field resources : ObjectId :=
-                  ⟨"cn.constitution.art9.naturalResources"⟩ => node }
+                model_phrase root_field resources : ObjectId := resourceOwnership.resourceHead =>
+                model_phrase resourceCharacter : (PropertyAttribution ObjectId ObjectId) :=
+                  ⟨resources, resourceOwnership.naturalCharacter⟩ => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜都属于国家所有，即全民所有
       | VERB
@@ -77,26 +82,37 @@ formalized_article article9
             model_word root_field quantified : CnLaw.LegalModel.ScopeQuantifier := .universal =>
               { explanation := "逐一覆盖本句范围中的资源；同时保留后面的集体例外。"
                 value := .term quantified }
-        | VERB "属于"
+        | VERB "属于" =>
+            model_word defaultRelation : ObjectId := ⟨"cn.constitution.art9.belongsByDefault"⟩ =>
+              { explanation := "表达一般归属，仍受后面的法定例外限定。", value := .term defaultRelation }
         -- AI 层级原文：名词短语｜国家所有
         | NOUN
           | NOUN "国家" =>
               model_word root_field state : OrgId := stateNature.subject.id =>
                 { explanation := "国家所有在本句由「即全民所有」说明。", value := .term state }
-          | NOUN "所有"
+          | NOUN "所有" =>
+              model_word stateOwnerMode : ObjectId := ⟨"cn.constitution.art9.stateOwnership"⟩ =>
+                { explanation := "国家所有是本句的默认归属，由后面的全民所有说明。", value := .term stateOwnerMode }
         | PUNCT "，"
         | ADV "即"
         -- AI 层级原文：名词短语｜全民所有
         | NOUN
-          | NOUN "全民"
-          | NOUN "所有"
+          | NOUN "全民" =>
+              model_word allPeople : ObjectId := publicOwnershipFoundation.allPeopleOwner =>
+                { explanation := "归属在本句由国家所有说明，不等于另一个并列所有人。", value := .term allPeople }
+          | NOUN "所有" =>
+              model_word allOwnedMode : ObjectId := publicOwnershipFoundation.ownershipByAll =>
+                { explanation := "沿用第六条所有制概念，句中用来说明国家所有。", value := .term allOwnedMode }
           , { formalization := fun node => use_term publicOwnershipFoundation.ownershipByAllTerm =>
-                model_phrase root_field ownershipByAll : ObjectId :=
-                  publicOwnershipFoundation.ownershipByAll => node }
+                model_phrase root_field ownershipByAll : ObjectId := resourceOwnership.allOwnedMode => node }
         , { description := "「全民所有」同位说明本句中的国家所有，不增加并列所有人。"
             formalization := fun node =>
               model_phrase defaultOwner : (PropertyAttribution OrgId ObjectId) :=
-                ⟨resourceOwnership.state, resourceOwnership.ownershipByAll⟩ => node }
+                ⟨resourceOwnership.state, resourceOwnership.ownershipByAll⟩ =>
+              model_phrase defaultOwnershipCharacter :
+                (PropertyAttribution OrgId (ObjectId × ObjectId × ObjectId × ObjectId)) :=
+                ⟨resourceOwnership.state, (resourceOwnership.defaultRelation, resourceOwnership.stateOwnerMode,
+                  resourceOwnership.allPeople, resourceOwnership.ownershipByAll)⟩ => node }
     | PUNCT "；"
     -- AI 层级原文：从句｜由法律规定属于集体所有的森林和山岭、草原、荒地、滩涂除外
     | S
@@ -107,19 +123,32 @@ formalized_article article9
           -- AI 层级原文：介词短语·修饰｜由法律
           | ADP .adjunction
             | ADP "由"
-            | NOUN "法律"
-          | VERB "规定"
+            | NOUN "法律" =>
+                model_word collectiveLaw : ObjectId := ⟨"cn.constitution.art9.collectiveExceptionLaw"⟩ =>
+                  { explanation := "例外的法源须对本资源适用，不由一般性法律概念替代。", value := .term collectiveLaw }
+          | VERB "规定" =>
+              model_word collectivePrescription : ObjectId := ⟨"cn.constitution.art9.prescribesCollectiveException"⟩ =>
+                { explanation := "需要法律确实规定集体所有，非仅出现集体管理。", value := .term collectivePrescription }
           -- AI 层级原文：动词短语｜属于集体所有
           | VERB
-            | VERB "属于"
+            | VERB "属于" =>
+                model_word exceptionRelation : ObjectId := ⟨"cn.constitution.art9.belongsCollectively"⟩ =>
+                  { explanation := "例外仍是权属判断，不同于经营或使用。", value := .term exceptionRelation }
             -- AI 层级原文：名词短语｜集体所有
             | NOUN
-              | NOUN "集体"
-              | NOUN "所有"
+              | NOUN "集体" =>
+                  model_word collectiveHolder : ObjectId := publicOwnershipFoundation.collectiveOwner =>
+                    { explanation := "限定集体这一归属端，不由类别推定个案所有主体。", value := .term collectiveHolder }
+              | NOUN "所有" =>
+                  model_word collectiveModeHead : ObjectId := ⟨"cn.constitution.art9.legallyCollectiveOwnership"⟩ =>
+                    { explanation := "这里只表达法定集体所有，不能以承包或管理代替。", value := .term collectiveModeHead }
               , { description := "是依法认定的集体所有，不由资源名称或经营方式推定。"
                   formalization := fun node =>
-                    model_phrase root_field collectiveOwnerMode : ObjectId :=
-                      ⟨"cn.constitution.art9.legallyCollectiveOwnership"⟩ => node }
+                    model_phrase root_field collectiveOwnerMode : ObjectId := resourceOwnership.collectiveModeHead =>
+                    model_phrase collectiveOwnershipCharacter :
+                      (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                      ⟨collectiveOwnerMode, (resourceOwnership.exceptionRelation, resourceOwnership.collectiveHolder)⟩ =>
+                      node }
           | PART "的" []
         -- AI 层级原文：名词短语｜森林和山岭、草原、荒地、滩涂
         | NOUN
@@ -174,7 +203,14 @@ formalized_article article9
                 if resourceOwnership.quantified == .universal then
                   resourceOwnership.ownership
                     (scope, excepted, rights resourceOwnership.collectiveOwnerMode)
-                else (.undetermined, .undetermined)) => node }
+                else (.undetermined, .undetermined)) =>
+            model_phrase ownershipForLegalBasis :
+              ((ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → FactStatus) → FactStatus × FactStatus) :=
+              (fun classify proveLaw rights =>
+                ownershipFor classify fun mode =>
+                  (proveLaw resourceOwnership.collectiveLaw resourceOwnership.collectivePrescription).and
+                    (rights mode)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保障自然资源的合理利用，保护珍贵的动物和植物。
@@ -196,22 +232,34 @@ formalized_article article9
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜自然资源
             | NOUN
-              | ADJ "自然"
-              | NOUN "资源"
+              | ADJ "自然" =>
+                  model_word protectedNatural : ObjectId := resourceOwnership.naturalCharacter =>
+                    { explanation := "复用本条限定自然资源的性质，不将其他对象纳入。", value := .term protectedNatural }
+              | NOUN "资源" =>
+                  model_word protectedResourceHead : ObjectId := resourceOwnership.resources =>
+                    { explanation := "复用本条的自然资源类别。", value := .term protectedResourceHead }
               , { formalization := fun node => use_term resourceOwnership.naturalResourcesTerm =>
-                    model_phrase root_field resources : ObjectId := resourceOwnership.resources => node }
+                    model_phrase root_field resources : ObjectId := protectResources.protectedResourceHead =>
+                    model_phrase protectedResourceCharacter : (PropertyAttribution ObjectId ObjectId) :=
+                      ⟨resources, protectResources.protectedNatural⟩ => node }
             | PART "的" []
           -- AI 层级原文：动词短语｜合理利用
           | VERB
-            | ADJ "合理" .amod
-            | VERB "利用"
+            | ADJ "合理" .amod =>
+                model_word reasonableness : ObjectId := ⟨"cn.constitution.art9.reasonableUseQuality"⟩ =>
+                  { explanation := "限定利用的方式是否合理，不由此发放利用许可。", value := .term reasonableness }
+            | VERB "利用" =>
+                model_word useAction : ObjectId := ⟨"cn.constitution.art9.useNaturalResources"⟩ =>
+                  { explanation := "与合理性共同构成职责对象，个案行为仍须判断。", value := .term useAction }
             , { description := "把合理利用作为职责对象；本句不授权具体利用。"
                 formalization := fun node =>
                   model_phrase root_field reasonableUse :
                     (CnLaw.RulePair.Rule (FactStatus × FactStatus) NKind FactStatus) :=
                     { applies := fun (inScope, resource) => inScope.and resource
                       blocked := fun _ => .negated
-                      effect := .duty } => node }
+                      effect := .duty } =>
+                  model_phrase reasonableUseTarget : (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                    ⟨protectResources.resources, (protectResources.useAction, protectResources.reasonableness)⟩ => node }
         , { description := "用同一自然资源类别的证据判断保障义务。"
             formalization := fun node =>
               model_phrase reasonableUseFor : (FactStatus → (ObjectId → FactStatus) → FactStatus) :=
@@ -298,7 +346,9 @@ formalized_article article9
               | DET "任何" =>
                   model_word root_field anyMeans : CnLaw.LegalModel.ScopeQuantifier := .universal =>
                     { explanation := "不限定特定手段，同时覆盖侵占与破坏。", value := .term anyMeans }
-              | NOUN "手段"
+              | NOUN "手段" =>
+                  model_word meansScope : ObjectId := ⟨"cn.constitution.art9.anyMeansScope"⟩ =>
+                    { explanation := "与「任何」合用，不把侵占或破坏限缩为某类手段。", value := .term meansScope }
             , { description := "「任何手段」共辖侵占和破坏；不增加限于某种手段的条件。" }
           -- AI 层级原文：动词短语｜侵占或者破坏
           | VERB
@@ -313,10 +363,16 @@ formalized_article article9
                     value := .term damage }
           -- AI 层级原文：名词短语｜自然资源
           | NOUN
-            | ADJ "自然"
-            | NOUN "资源"
+            | ADJ "自然" =>
+                model_word prohibitedNatural : ObjectId := resourceOwnership.naturalCharacter =>
+                  { explanation := "复用本条限定自然资源的性质，不将其他对象纳入。", value := .term prohibitedNatural }
+            | NOUN "资源" =>
+                model_word prohibitedResourceHead : ObjectId := resourceOwnership.resources =>
+                  { explanation := "复用本条的自然资源类别。", value := .term prohibitedResourceHead }
             , { formalization := fun node => use_term resourceOwnership.naturalResourcesTerm =>
-                model_phrase root_field resources : ObjectId := resourceOwnership.resources => node }
+                model_phrase root_field resources : ObjectId := prohibitEncroachment.prohibitedResourceHead =>
+                    model_phrase prohibitedResourceCharacter : (PropertyAttribution ObjectId ObjectId) :=
+                      ⟨resources, prohibitEncroachment.prohibitedNatural⟩ => node }
       , { description := "主体与行为各为析取，资源和法源适用性仍须证据；不推出处罚或执行的授权。",
           formalization := fun node =>
             model_phrase root_field rule :
@@ -338,7 +394,10 @@ formalized_article article9
                      action prohibitEncroachment.encroach prohibitEncroachment.resources,
                      action prohibitEncroachment.damage prohibitEncroachment.resources,
                      resource prohibitEncroachment.resources)
-                else .undetermined) => node }
+                else .undetermined) =>
+            model_phrase prohibitedMeans : (PropertyAttribution ObjectId (List ObjectId)) :=
+              ⟨prohibitEncroachment.meansScope, [prohibitEncroachment.encroach, prohibitEncroachment.damage]⟩ =>
+              node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.NaturalResources
