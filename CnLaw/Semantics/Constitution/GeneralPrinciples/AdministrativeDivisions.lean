@@ -4,7 +4,7 @@ import CnLaw.Kernel.Norm
 import CnLaw.Syntax.Article
 
 /-!
-# 中华人民共和国宪法第30、31条及1975年第21条第二款：行政区划与特别行政区
+# 中华人民共和国宪法第30条及1975年第21条第二款：行政区划与特别行政区
 
 行政区划的法定类别来自具体宪法正文，不在内核中列举。
 第30条规定行政区划类型和若干直接划分关系，并不枚举实际的行政区划名称或证明现实隶属关系。
@@ -399,17 +399,6 @@ example (larger : FactStatus) : directSubdivision .city .county larger = larger 
   { relation := .composition,actor := "自治区、自治州、自治县",prerequisites := []
     decode := fun text => ethnicAutonomousAreasMapping.decode ("自治区、自治州、自治县" ++ text)
     auditModelOmissions := true }
-
-/-! ## 第31条：特别行政区与普通行政区划的区别 -/
-
-@[legal_model] def specialRegion : LegalModel (List Unit) :=
-  ⟨{ source := editionFamily.source .amended2018 31 "1" "国家在必要时得设立特别行政区。在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。"
-     methods := [.literal]
-     conclusion := "可在必要时设立特别行政区，区内制度由全国人大以法律规定。"
-     scopeNote := "不将普通行政区的层级和权限默认适用于特别行政区。" }, [.specialAdministrativeRegion]⟩
-
-@[legal_model] def specialRegionMapping : LegalModel.EnumerationMapping specialRegion :=
-  { entries := [("特别行政区",[.specialAdministrativeRegion])] }
 
 /-- 同为市，若未证实为较大的市，则本条的区县划分判断待定。 -/
 example : directSubdivision .city .municipalDistrict .undetermined = .undetermined := by decide

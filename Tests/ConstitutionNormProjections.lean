@@ -27,6 +27,8 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicService
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
+import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
+import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -458,5 +460,21 @@ open CnLaw.Semantics.Constitution.LocalOrgans in
 #guard passes secondParagraphEdges secondParagraphEdgesProjection
 open CnLaw.Semantics.Constitution.LocalOrgans in
 #guard passes ethnicAutonomousAreasBinding ethnicAutonomousAreasProjection
+
+open CnLaw.Semantics.Constitution.LocalOrgans in
+private def article31Text :=
+  String.join ((article31.reviewProjection.sentences.filter
+    (·.source.provision.edition == "2018-03-11")).map (·.source.quotation))
+
+private def article31Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 31 && row.read && row.loc.valid).flatMap (·.rules)
+
+#guard article31Records.map (·.quote) == [article31Text]
+#guard article31Records.map (·.kind) == [.power]
+#guard article31Records.map (·.cond) == [["必要时"]]
+open CnLaw.Semantics.Constitution in
+#guard passes specialRegionEstablishmentRule specialRegionEstablishmentProjection
+open CnLaw.Semantics.Constitution in
+#guard passes specialRegionProcedure specialRegionProcedureProjection
 
 end CnLawNormVerify.ConstitutionProjectionTests
