@@ -29,6 +29,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
+import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
@@ -496,5 +497,18 @@ private def article32Records := (source.items.filter fun row =>
 #guard article32Records[1]?.any (fun r =>
   r.1 == "1" && (article32Texts[0]?.map (·.2.endsWith r.2.quote)).getD false)
 #guard article32Records[2]?.any (fun r => some (r.1, r.2.quote) == article32Texts[1]?)
+
+open CnLaw.Semantics.Constitution.CitizenshipAndRights in
+private def article33Texts :=
+  (article33.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article33Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 33 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard (article33Records.map (fun (p, rule) => (p, rule.quote))).eraseDups == article33Texts
+#guard article33Records.map (·.2.kind) == [.definition, .right, .duty, .right, .duty]
+#guard article33Records.map (·.2.cond) == [["具有中华人民共和国国籍"], [], [], [], []]
 
 end CnLawNormVerify.ConstitutionProjectionTests
