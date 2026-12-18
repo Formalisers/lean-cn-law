@@ -4,7 +4,7 @@ import unittest
 
 from datetime import datetime, timedelta
 
-from reconstruct import EDITION_DATES, edition_at, editions, source
+from reconstruct import EDITION_DATES, article_evidence, article_number, article_paragraphs, edition_at, editions, source
 
 
 def article(text, number):
@@ -17,6 +17,35 @@ class HistoricalTexts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.texts = editions()
+
+    def test_author_preflight_same_address_only(self):
+        self.assertEqual([article_number(n) for n in [1, 11, 101, 110, 111, 143]],
+                         ["一", "十一", "一百零一", "一百一十", "一百一十一", "一百四十三"])
+        result = article_evidence(4)
+        self.assertTrue(result["addressOnly"])
+        rows = result["editions"]
+        self.assertEqual([len(r["paragraphs"]) for r in rows], [4] * 6)
+        self.assertTrue(all(r["paragraphs"] == rows[0]["paragraphs"] for r in rows[:5]))
+        self.assertEqual(rows[-1]["paragraphs"],
+                         [rows[0]["paragraphs"][0].replace("平等、团结、互助关系", "平等团结互助和谐关系"),
+                          *rows[0]["paragraphs"][1:]])
+        self.assertEqual([r["kind"] for r in rows], ["fixed", "reconstructed", "reconstructed",
+                                                     "reconstructed", "fixed", "fixed"])
+        self.assertEqual([item["edition"] for item in rows[3]["sources"]],
+                         ["1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15"])
+        end = article_evidence(143)["editions"]
+        self.assertTrue(all(r["paragraphs"] is None for r in end[:5]))
+        self.assertEqual(end[-1]["paragraphs"], ["中华人民共和国首都是北京。"])
+
+    def test_every_current_numbered_article_ends_before_the_next_heading(self):
+        text = source("edition", 2018)
+        for n in range(1, 144):
+            with self.subTest(article=n):
+                rows = article_paragraphs(text, n)
+                self.assertTrue(rows)
+                self.assertFalse(any(re.match(r"^第[一二三四五六七八九十百〇零]+[条章节]", p)
+                                     for p in rows))
+        self.assertIsNone(article_paragraphs(text, 144))
 
     def test_version_selection(self):
         previous = None
