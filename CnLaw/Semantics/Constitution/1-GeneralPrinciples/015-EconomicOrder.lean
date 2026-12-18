@@ -1,5 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 
 /-!
 # 宪法总纲：经济体制、宏观调控与经济秩序
@@ -13,6 +15,8 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Generated.Constitution.RetainedParagraphs
+open CnLaw.Semantics.Constitution.NonPublicEconomy (marketComponent)
+open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
 formalized_article article15
   retained_from .enacted1982
@@ -29,11 +33,13 @@ formalized_article article15
               conclusion := "国家实行当版规定的经济体制。"
               scopeNote := "旧版计划经济的制度基础不能自动套用于 1993 年的新句。"
             },
-         fun _ tree => do
-            let state ← (stateAtNode tree).join
-            let basis ← basisAtNode tree
-            let planned ← plannedAtNode tree
-            let market ← marketAtNode tree
+         fun edition tree => do
+            let state ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
+            let basis ← tree.boundWordValueAt ⟨`basis, .modifier⟩ "公有制" basis
+            let planned ← tree.boundWordValueAt ⟨`planned, .nominal⟩ "计划" planned
+            let market ← tree.boundWordValueAt ⟨`market, .nominal⟩ "市场" market
+            let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
+            guard (market.isSome == modern && planned.isSome != modern && basis.isSome != modern)
             let [system] := [planned, market].filterMap id | none
             return (state, system, basis)⟩)
     | NOUN "国家" =>
@@ -59,25 +65,26 @@ formalized_article article15
     -- AI 层级原文：动词短语｜实行计划经济
     | VERB
       | VERB "实行"
-      -- AI 层级原文：名词短语｜计划经济
-      | NOUN
-        | ([node_version retained_from .enacted1982 through .amended1988 =>
-              -- AI 层级原文：名词短语｜计划
+      | ([node_version retained_from .enacted1982 through .amended1988 =>
+              -- AI 层级原文：名词短语｜计划经济
               (| NOUN
                 | NOUN "计划" =>
                     model_word planned : ObjectId := ⟨"cn.constitution.art15.plannedEconomy"⟩
                       at_slot ⟨`planned, .nominal⟩ =>
-                        { explanation := "旧版所实行的经济体制。", value := .term planned }),
+                        { explanation := "整个计划经济是旧版实行的体制。", value := .term planned }
+                | NOUN "经济"
+                , { formalization := fun node => export_term plannedEconomyTerm => node }),
             node_version retained_from .amended1993 =>
-              -- AI 层级原文：名词短语｜社会主义市场
+              -- AI 层级原文：名词短语｜社会主义市场经济
               (| NOUN
                 | NOUN "社会主义"
                 | NOUN "市场" =>
-                    model_word market : ObjectId := ⟨"cn.constitution.art15.socialistMarketEconomy"⟩
+                    model_word market : ObjectId := marketComponent.marketEconomy
                       at_slot ⟨`market, .nominal⟩ =>
-                        { explanation := "新版所实行的经济体制，不保留旧版实行计划经济的谓词。",
-                          value := .term market })])
-        | NOUN "经济"
+                        { explanation := "与第十一条共用概念身份；本句的施行时间与制度判断只取本条法源。"
+                          value := .term market }
+                | NOUN "经济"
+                , { formalization := fun node => use_term marketComponent.marketEconomyTerm => node })])
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家通过经济计划的综合平衡和市场调节的辅助作用，保证国民经济按比例地协调发展。
@@ -130,6 +137,7 @@ formalized_article article15
         | NOUN
           | NOUN "国民"
           | NOUN "经济"
+          , { formalization := fun node => use_term economicRole.nationalEconomyTerm => node }
         -- AI 层级原文：动词短语｜按比例地协调发展
         | VERB
           -- AI 层级原文：介词短语·修饰｜按比例地
@@ -145,7 +153,9 @@ formalized_article article15
 
   -- AI 层级原文：句子｜国家加强经济立法，完善宏观调控。
   | S regulateEconomy source 15 "2" retained_from .amended1993
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "两项职责的国家主体，不是个案授权机关。", value := .term state }
     -- AI 层级原文：动词短语｜加强经济立法，完善宏观调控
     | VERB
       -- AI 层级原文：动词短语｜加强经济立法
@@ -155,7 +165,7 @@ formalized_article article15
         | NOUN
           | NOUN "经济"
           | NOUN "立法" =>
-              model_word root_field legislation : ObjectId := ⟨"cn.constitution.art15.economicLegislation"⟩ =>
+              model_word legislation : ObjectId := ⟨"cn.constitution.art15.economicLegislation"⟩ =>
                 { explanation := "加强经济立法是国家职责，未授权某一主体采取具体措施。",
                   value := .term legislation }
       | PUNCT "，"
@@ -166,13 +176,20 @@ formalized_article article15
         | NOUN
           | ADJ "宏观"
           | NOUN "调控" =>
-              model_word root_field coordination : ObjectId := ⟨"cn.constitution.art15.macroRegulation"⟩ =>
+              model_word coordination : ObjectId := ⟨"cn.constitution.art15.macroRegulation"⟩ =>
                 { explanation := "完善宏观调控与加强经济立法并列，不替代后者的法源依据。",
                   value := .term coordination }
       , { formalization := fun node =>
             model_phrase root_field duty :
               (CnLaw.RulePair.Rule FactStatus NKind FactStatus) :=
-              { applies := id, blocked := fun _ => .negated, effect := .duty } => node }
+              { applies := id, blocked := fun _ => .negated, effect := .duty } =>
+            model_phrase root_field duties :
+              (FactStatus → OrgId → List (NKind × ObjectId × FactStatus)) :=
+              (fun inScope who =>
+                let rule := regulateEconomy.duty
+                let applies := if who == regulateEconomy.state then rule.activeStatus inScope else .negated
+                [(rule.effect, regulateEconomy.legislation, applies),
+                 (rule.effect, regulateEconomy.coordination, applies)]) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜禁止任何组织或者个人扰乱社会经济秩序，破坏国家经济计划。
@@ -188,13 +205,34 @@ formalized_article article15
               conclusion := "禁止任一类主体扰乱社会经济秩序，旧版另列破坏国家经济计划。"
               scopeNote := "新版「依法」约束国家的禁止，不把法条写成针对行为人另加的动作条件。"
             },
-         fun _ tree => do
-            let rule ← (ruleAtNode tree).join
-            let legal ← legalBasisAtNode tree
-            let plan ← planHarmAtNode tree
-            return rule legal.isSome plan.isSome⟩)
+         fun edition tree => do
+            let rule ← (tree.boundWordValueAt ⟨`rule, .predicate⟩ "禁止" rule).join
+            let legal ← tree.boundWordValueAt ⟨`legalBasis, .modifier⟩ "法" legalBasis
+            let state ← tree.boundWordValueAt ⟨`prohibitingState, .sentence⟩ "国家" prohibitingState
+            let plan ← tree.boundWordValueAt ⟨`planHarm, .predicate⟩ "破坏" planHarm
+            let disruption ← (tree.boundWordValueAt ⟨`disruption, .predicate⟩ "扰乱" disruption).join
+            let organization ← (tree.boundWordValueAt ⟨`organization, .coordination⟩ "组织" organization).join
+            let person ← (tree.boundWordValueAt ⟨`person, .coordination⟩ "个人" person).join
+            let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
+            guard (legal.isSome == modern && state.isSome == modern && plan.isSome != modern)
+            let effective := rule modern plan.isSome
+            return (effective, fun (inScope : FactStatus) (authority : OrgId → ObjectId → FactStatus)
+                (actor actions : ObjectId → FactStatus) =>
+              let legalStatus := match state, legal with
+                | some issuer, some basis => authority issuer basis
+                | _, _ => .established
+              effective.activeStatus
+                (inScope, legalStatus, actor organization, actor person, actions disruption,
+                  plan.elim .negated actions))⟩)
     | ([node_version retained_from .enacted1982 through .amended1988 absent,
-        node_version retained_from .amended1993 => ClauseTree.writtenToken .NOUN "国家"])
+        node_version retained_from .amended1993 =>
+          (ClauseTree.writtenTokenUsing .NOUN "国家" fun spelling =>
+            model_word prohibitingState : OrgId := stateNature.subject.id
+              at_slot ⟨`prohibitingState, .sentence⟩ =>
+                (let text := spelling
+                 { text := text, category := ""
+                   explanation := "新版「国家依法禁止」的主体；不是下层的行为人。"
+                   value := .term prohibitingState }))])
     -- AI 层级原文：动词短语｜禁止任何组织或者个人扰乱社会经济秩序，破坏国家经济计划
     | VERB
       | ([node_version retained_from .enacted1982 through .amended1988 absent,
@@ -203,7 +241,8 @@ formalized_article article15
             (| ADP .adjunction
               | ADP "依"
               | NOUN "法" =>
-                  model_word legalBasis : Bool := true at_slot ⟨`legalBasis, .modifier⟩ =>
+                  model_word legalBasis : ObjectId := ⟨"cn.constitution.art15.prohibitionLegalBasis"⟩
+                    at_slot ⟨`legalBasis, .modifier⟩ =>
                     { explanation := "「依法」修饰国家禁止这一规范层的行为。",
                       value := .term legalBasis })])
       | VERB "禁止" =>
@@ -228,13 +267,22 @@ formalized_article article15
           -- AI 层级原文：名词短语｜组织或者个人
           | NOUN
             | NOUN "组织" =>
-                use_term prohibitUndermine.organizationTerm => ClauseTree.writtenToken .NOUN spelling
+                use_term prohibitUndermine.organizationTerm =>
+                  model_word organization : ObjectId := ⟨"cn.constitution.art15.organization"⟩
+                    at_slot ⟨`organization, .coordination⟩ =>
+                      { explanation := "与个人择一的行为主体。", value := .term organization }
             | CCONJ "或者"
             | NOUN "个人" .conj =>
-                use_term prohibitUndermine.personTerm => ClauseTree.writtenToken .NOUN spelling
+                use_term prohibitUndermine.personTerm =>
+                  model_word person : ObjectId := ⟨"cn.constitution.art15.person"⟩
+                    at_slot ⟨`person, .coordination⟩ =>
+                      { explanation := "与组织并列；不从此处判断国家机关身份。", value := .term person }
         -- AI 层级原文：动词短语｜扰乱社会经济秩序
         | VERB
-          | VERB "扰乱"
+          | VERB "扰乱" =>
+              model_word disruption : ObjectId := ⟨"cn.constitution.art15.economicDisruption"⟩
+                at_slot ⟨`disruption, .predicate⟩ =>
+                  { explanation := "各版保留的扰乱社会经济秩序行为。", value := .term disruption }
           -- AI 层级原文：名词短语｜社会经济秩序
           | NOUN
             | NOUN "社会"
@@ -245,7 +293,8 @@ formalized_article article15
               (| VERB .conj
                 | PUNCT "，"
                 | VERB "破坏" =>
-                    model_word planHarm : Bool := true at_slot ⟨`planHarm, .predicate⟩ =>
+                    model_word planHarm : ObjectId := ⟨"cn.constitution.art15.planDisruption"⟩
+                      at_slot ⟨`planHarm, .predicate⟩ =>
                       { explanation := "旧版另一项受禁止行为；逗号不把两项写成缺一不可。",
                         value := .term planHarm }
                 -- AI 层级原文：名词短语｜国家经济计划

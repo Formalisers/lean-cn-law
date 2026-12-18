@@ -1,6 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.EconomicOrder
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
@@ -19,20 +20,20 @@ private def prohibitions := sentences.filter (·.legacyDeclarationKey == `prohib
 #guard regulateEconomy.model.expected.duty.effect == .duty
 
 #guard (prohibitDisorder.modelAt .amended1988).any (fun m =>
-  m.expected.activeStatus (.established, .undetermined, .established, .negated, .negated, .established)
+  m.expected.1.activeStatus (.established, .undetermined, .established, .negated, .negated, .established)
     == .established)
 #guard (prohibitDisorder.modelAt .amended1988).any (fun m =>
-  m.expected.activeStatus (.established, .undetermined, .negated, .established, .established, .negated)
+  m.expected.1.activeStatus (.established, .undetermined, .negated, .established, .established, .negated)
     == .established)
 #guard (prohibitDisorder.modelAt .amended1993).any (fun m =>
-  m.expected.activeStatus (.established, .established, .established, .negated, .negated, .established)
+  m.expected.1.activeStatus (.established, .established, .established, .negated, .negated, .established)
     == .negated)
 #guard (prohibitDisorder.modelAt .amended2018).any (fun m =>
-  m.expected.activeStatus (.established, .undetermined, .negated, .established, .established, .negated)
+  m.expected.1.activeStatus (.established, .undetermined, .negated, .established, .established, .negated)
     == .undetermined)
 #guard (prohibitDisorder.modelAt .amended2018).any (fun m =>
-  m.expected.effect == .prohibition &&
-  m.expected.activeStatus (.established, .established, .negated, .established, .established, .negated)
+  m.expected.1.effect == .prohibition &&
+  m.expected.1.activeStatus (.established, .established, .negated, .established, .established, .negated)
     == .established)
 
 -- Retaining an alternative inside an embedded S must not flatten the clause
@@ -47,3 +48,60 @@ private def subordinateQuotes (edition : CnLaw.Semantics.Constitution.Edition) :
 #guard (subordinateQuotes .enacted1982).contains "任何组织或者个人扰乱社会经济秩序，破坏国家经济计划"
 #guard (subordinateQuotes .amended2018).contains "任何组织或者个人扰乱社会经济秩序"
 #guard !(subordinateQuotes .amended2018).contains "任何组织或者个人扰乱社会经济秩序，破坏国家经济计划"
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2, 3].all fun p =>
+      let rs := sentences.filter (fun r =>
+        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
+      match sourceAt? ref 15 p with
+      | none => rs.isEmpty
+      | some source => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
+
+#guard establishSystem.market == CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomy
+#guard (establishSystem.termOccurrencesAt .enacted1982).any (fun e =>
+  e.declaresTerm && e.spelling == "计划经济" && e.source.provision.edition == "1982-12-04")
+#guard !(establishSystem.termOccurrencesAt .amended1993).any (fun e => e.spelling == "计划经济")
+#guard (establishSystem.termOccurrencesAt .amended1993).any (fun e =>
+  !e.declaresTerm && e.spelling == "社会主义市场经济")
+#guard regulateEconomy.model.expected.duties .established regulateEconomy.state
+  == [(.duty, regulateEconomy.legislation, .established), (.duty, regulateEconomy.coordination, .established)]
+
+private def queriedDisorder (e : Edition) (s : FactStatus) (action : ObjectId) :=
+  (prohibitDisorder.modelAt e).map fun m =>
+    m.expected.2 .established
+      (fun who basis => if who == prohibitDisorder.prohibitingState && basis == prohibitDisorder.legalBasis
+        then s else .negated)
+      (fun who => if who == prohibitDisorder.person then .established else .negated)
+      (fun fact => if fact == action then .established else .negated)
+
+#guard queriedDisorder .amended1988 .negated prohibitDisorder.planHarm == some .established
+#guard queriedDisorder .amended1993 .established prohibitDisorder.planHarm == some .negated
+#guard queriedDisorder .amended2018 .undetermined prohibitDisorder.disruption == some .undetermined
+#guard queriedDisorder .amended2018 .established prohibitDisorder.disruption == some .established
+
+private def deleteBinding (field : Lean.Name) (tree : ClauseTree ReviewTypeBinding) :
+    ClauseTree ReviewTypeBinding :=
+  tree.fold fun label children =>
+    let edited := match label with
+      | .terminal category token =>
+        if category.anchor.any (·.slot == field) then
+          .terminal { category with tokenLayout := .token, anchor := none } token
+        else label
+      | _ => label
+    RoseTree.node edited children
+
+private def rejectsMissingBinding (edition : Edition) (slot : Lean.Name) : Bool :=
+  ((prohibitDisorder.retainedSyntax edition).join).any fun tree =>
+    let damaged := deleteBinding slot tree
+    (tree.components.map (·.text)) == (damaged.components.map (·.text)) &&
+    (prohibitDisorder.retainedSource.evaluate edition damaged).isNone
+
+#guard rejectsMissingBinding .amended1993 `prohibitingState
+#guard rejectsMissingBinding .amended1993 `legalBasis
+#guard rejectsMissingBinding .amended1988 `planHarm
+
+#guard ((establishSystem.retainedSyntax .enacted1982).join).any fun tree =>
+  let damaged := deleteBinding `basis tree
+  (damaged.components.map (·.text)) == (tree.components.map (·.text)) &&
+  (establishSystem.retainedSource.evaluate .enacted1982 damaged).isNone
