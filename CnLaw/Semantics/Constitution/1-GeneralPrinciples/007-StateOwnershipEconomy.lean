@@ -33,6 +33,15 @@ formalized_article article7
             let old ← stateRunAtNode tree
             let new ← stateOwnedAtNode tree
             let [subject] := [old, new].filterMap id | none
+            let oldHead ← stateRunEconomyHeadAtNode tree
+            let newHead ← stateOwnedEconomyHeadAtNode tree
+            let [head] := [oldHead, newHead].filterMap id | none
+            let explained ← (ownershipEconomyHeadAtNode tree).join
+            let holder ← (allPeopleHolderAtNode tree).join
+            let scope ← (nationalScopeAtNode tree).join
+            let character ← (leadingCharacterAtNode tree).join
+            unless head == explained && holder == publicOwnershipFoundation.allPeopleOwner &&
+                scope == stateNature.subject.id && character == leadingCharacter do none
             let copula ← equalityAtNode tree
             let apposition ← explanationAtNode tree
             let [mode] := [copula, apposition].filterMap id | none
@@ -50,7 +59,9 @@ formalized_article article7
                   at_slot ⟨`stateRun, .nominal⟩ =>
                   { explanation := "旧版表述。「营」是字面上的经营表述，不能直接推出具体经营者或资产归属。",
                     value := .term stateRun }
-            | NOUN "经济"),
+            | NOUN "经济" =>
+                model_word stateRunEconomyHead : ObjectId := publicOwnershipFoundation.economicDomain at_slot ⟨`stateRunEconomyHead, .nominal⟩ =>
+                  { explanation := "中心词指经济领域，经营或所有的限定仍以本版原文为准。", value := .term stateRunEconomyHead }),
         node_version retained_from .amended1993 =>
           -- AI 层级原文：名词短语｜国有经济
           export_term stateOwnedEconomyTerm =>
@@ -60,7 +71,11 @@ formalized_article article7
                   at_slot ⟨`stateOwned, .nominal⟩ =>
                   { explanation := "改文后使用所有关系的表述，不单凭本词推断具体运营方式。",
                     value := .term stateOwned }
-            | NOUN "经济")])
+            | NOUN "经济" =>
+                model_word stateOwnedEconomyHead : ObjectId := publicOwnershipFoundation.economicDomain
+                  at_slot ⟨`stateOwnedEconomyHead, .nominal⟩ =>
+                    { explanation := "沿用经济领域的范围，国有是本版所有制表述。",
+                      value := .term stateOwnedEconomyHead })])
     -- AI 层级原文：动词短语｜是社会主义全民所有制经济
     | VERB
       | ([node_version retained_from .enacted1982 through .amended1988 =>
@@ -89,14 +104,22 @@ formalized_article article7
                   value := .term socialist }
         -- AI 层级原文：名词短语·修饰｜全民所有制
         | NOUN .adjunction
-          | NOUN "全民"
+          | NOUN "全民" =>
+              model_word allPeopleHolder : ObjectId := publicOwnershipFoundation.allPeopleOwner
+                at_slot ⟨`allPeopleHolder, .modifier⟩ =>
+                  { explanation := "复用第六条对全民归属的表达，不确认个人持有份额。",
+                    value := .term allPeopleHolder }
           | NOUN "所有制" =>
               model_word ownership : ObjectId := publicOwnershipFoundation.ownershipByAll
                 at_slot ⟨`ownership, .modifier⟩ =>
                 { explanation := "沿用第六条全民所有制概念；此处限定所说明的经济。",
                   value := .term ownership }
           , { formalization := fun node => use_term publicOwnershipFoundation.ownershipByAllTerm => node }
-        | NOUN "经济"
+        | NOUN "经济" =>
+            model_word ownershipEconomyHead : ObjectId := publicOwnershipFoundation.economicDomain
+              at_slot ⟨`ownershipEconomyHead, .nominal⟩ =>
+                { explanation := "经济是被说明其所有制的对象，不替换前面的主体。",
+                  value := .term ownershipEconomyHead }
       , { formalization := fun node =>
           if (economicRole.explanationAtNode node).join.isSome then
             (ClauseTree.nativePhrase .NOUN .projection node.children).withDependency .appos
@@ -115,7 +138,11 @@ formalized_article article7
         | ADP .adjunction
           -- AI 层级原文：名词短语｜国民经济
           | NOUN export_term nationalEconomyTerm
-            | NOUN "国民"
+            | NOUN "国民" =>
+                model_word nationalScope : OrgId := stateNature.subject.id
+                  at_slot ⟨`nationalScope, .nominal⟩ =>
+                    { explanation := "限定为全国层面的经济范围，不取作一个行业或具名经济组织。",
+                      value := .term nationalScope }
             | NOUN "经济" =>
                 model_word context : ObjectId := ⟨"cn.constitution.art7.nationalEconomy"⟩
                   at_slot ⟨`context, .nominal⟩ =>
@@ -125,7 +152,11 @@ formalized_article article7
           | PART "的" []
         -- AI 层级原文：名词短语｜主导力量
         | NOUN
-          | ADJ "主导"
+          | ADJ "主导" =>
+              model_word leadingCharacter : ObjectId := ⟨"cn.constitution.art7.leadingCharacter"⟩
+                at_slot ⟨`leadingCharacter, .nominal⟩ =>
+                  { explanation := "「主导」限定地位，不是唯一或排他的力量。",
+                    value := .term leadingCharacter }
           | NOUN "力量" =>
               model_word leading : ObjectId := ⟨"cn.constitution.art7.leadingForce"⟩
                 at_slot ⟨`leading, .nominal⟩ =>
@@ -150,6 +181,10 @@ formalized_article article7
             let old ← stateRunAtNode tree
             let new ← stateOwnedAtNode tree
             let [subject] := [old, new].filterMap id | none
+            let oldHead ← securedRunEconomyHeadAtNode tree
+            let newHead ← securedOwnedEconomyHeadAtNode tree
+            let [head] := [oldHead, newHead].filterMap id | none
+            unless head == publicOwnershipFoundation.economicDomain do none
             let secure ← (secureAtNode tree).join
             let develop ← (developAtNode tree).join
             let guarantee ← (guaranteeAtNode tree).join
@@ -174,7 +209,9 @@ formalized_article article7
                   | NOUN "国营" =>
                       model_word stateRun : ObjectId := economicRole.stateRun at_slot ⟨`stateRun, .nominal⟩ =>
                         { explanation := "沿用前句旧版表述。", value := .term stateRun }
-                  | NOUN "经济"
+                  | NOUN "经济" =>
+                      model_word securedRunEconomyHead : ObjectId := economicRole.stateRunEconomyHead at_slot ⟨`securedRunEconomyHead, .nominal⟩ =>
+                        { explanation := "中心词指经济领域，经营或所有的限定仍以本版原文为准。", value := .term securedRunEconomyHead }
                   , { formalization := fun node => use_term economicRole.stateRunEconomyTerm => node }),
               node_version retained_from .amended1993 =>
                 -- AI 层级原文：名词短语｜国有经济
@@ -182,7 +219,9 @@ formalized_article article7
                   | NOUN "国有" =>
                       model_word stateOwned : ObjectId := economicRole.stateOwned at_slot ⟨`stateOwned, .nominal⟩ =>
                         { explanation := "沿用前句改文后的表述。", value := .term stateOwned }
-                  | NOUN "经济"
+                  | NOUN "经济" =>
+                      model_word securedOwnedEconomyHead : ObjectId := economicRole.stateOwnedEconomyHead at_slot ⟨`securedOwnedEconomyHead, .nominal⟩ =>
+                        { explanation := "中心词指经济领域，经营或所有的限定仍以本版原文为准。", value := .term securedOwnedEconomyHead }
                   , { formalization := fun node => use_term economicRole.stateOwnedEconomyTerm => node })])
           | PART "的"
         -- AI 层级原文：名词短语｜巩固和发展

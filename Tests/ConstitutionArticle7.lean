@@ -60,3 +60,17 @@ private def exportedAt (e : Edition) :=
   !e.declaresTerm && e.term == economicRole.stateRunEconomyTerm)
 #guard (protectEconomy.termOccurrencesAt .amended2018).any (fun e =>
   !e.declaresTerm && e.term == economicRole.stateOwnedEconomyTerm)
+
+-- The node that is active as the economic head must follow the printed version.
+private def economyHeads (edition : Edition) (isOld : Bool) : Bool :=
+  ((economicRole.retainedSyntax edition).join).any fun tree =>
+    ((economicRole.stateRunEconomyHeadAtNode tree).join.isSome == isOld) &&
+    ((economicRole.stateOwnedEconomyHeadAtNode tree).join.isSome == !isOld) &&
+    ((economicRole.nationalScopeAtNode tree).join == some economicRole.nationalScope) &&
+    ((economicRole.leadingCharacterAtNode tree).join == some economicRole.leadingCharacter) &&
+    ((economicRole.allPeopleHolderAtNode tree).join == some
+      CnLaw.Semantics.Constitution.EconomicSystem.publicOwnershipFoundation.allPeopleOwner)
+
+#guard [Edition.enacted1982, .amended1988].all fun edition => economyHeads edition true
+#guard [Edition.amended1993, .amended1999, .amended2004, .amended2018].all fun edition =>
+  economyHeads edition false
