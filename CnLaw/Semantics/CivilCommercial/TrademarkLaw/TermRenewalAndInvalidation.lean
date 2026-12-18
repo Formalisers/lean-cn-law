@@ -245,10 +245,93 @@ theorem art44_no_five_year_limit_even_after_ten_years (y : Nat) :
      let timePermitted := withinFiveYears.or wellKnownMaliciousExempt
      f.isPriorRightHolderOrInterested.and (f.assertsRelativeGround.and timePermitted)⟩
 
-/-- **非平凡五年除斥期间不对称反例定理（第 45 条第 1 款）**：
-商标于 2019-11-01 注册，请求人于 2025-01-10（已满 5 个自然年之后）针对恶意注册提出相对事由无效宣告：
-驰名商标所有人因豁免条款仍可受理（`.established`），但普通在先权利人（如第 15 条被代理人或第 32 条在先使用人）
-即便面对同等恶意注册仍因超五年而被第 45 条第 1 款阻却（`.negated`）。 -/
+@[legal_auxiliary "三值逻辑合取否定的等价展开，供第45条三态刻画复用"]
+private theorem art45_and_eq_negated_iff (a b : FactStatus) :
+    a.and b = .negated ↔ a = .negated ∨ b = .negated := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "三值逻辑析取成立的等价展开，供第45条三态刻画复用"]
+private theorem art45_or_eq_established_iff (a b : FactStatus) :
+    a.or b = .established ↔ a = .established ∨ b = .established := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "三值逻辑未定与非成立且非否定的等价刻画，供第45条三态刻画复用"]
+private theorem art45_eq_undetermined_iff (a : FactStatus) :
+    a = .undetermined ↔ a ≠ .established ∧ a ≠ .negated := by
+  cases a <;> decide
+
+/-- **第 45 条第 1 款完整三态全称入口定理**：
+对任意法定工作日历 `sched : DaySchedule` 与任意案件事实 `f : Art45RelativeInvalidationFacts`，
+独立锁定请求人主体资格、法定相对事由、五年公历除斥期间与“驰名商标所有人 ∧ 恶意注册”双条件豁免，
+精确刻画 `.established`、`.negated` 与 `.undetermined` 三种入口输出。 -/
+theorem art45_relative_invalidation_tristate_iff (sched : DaySchedule)
+    (f : Art45RelativeInvalidationFacts) :
+    let w5 := withinCalendarPeriod sched f.registrationDate f.petitionDate (.years 5) f.petitionClock
+    let estCond :=
+      f.isPriorRightHolderOrInterested = .established ∧
+      f.assertsRelativeGround = .established ∧
+      (w5 = .established ∨
+        (f.isWellKnownMarkOwner = .established ∧ f.isMaliciousRegistration = .established))
+    let negCond :=
+      f.isPriorRightHolderOrInterested = .negated ∨
+      f.assertsRelativeGround = .negated ∨
+      (w5 = .negated ∧
+        (f.isWellKnownMarkOwner = .negated ∨ f.isMaliciousRegistration = .negated))
+    (art45RelativeInvalidationAdmissible.expected sched f = .established ↔ estCond) ∧
+    (art45RelativeInvalidationAdmissible.expected sched f = .negated ↔ negCond) ∧
+    (art45RelativeInvalidationAdmissible.expected sched f = .undetermined ↔
+      ¬ estCond ∧ ¬ negCond) := by
+  dsimp only
+  have hEst :
+      art45RelativeInvalidationAdmissible.expected sched f = .established ↔
+        f.isPriorRightHolderOrInterested = .established ∧
+        f.assertsRelativeGround = .established ∧
+        (withinCalendarPeriod sched f.registrationDate f.petitionDate (.years 5) f.petitionClock = .established ∨
+          (f.isWellKnownMarkOwner = .established ∧ f.isMaliciousRegistration = .established)) := by
+    simp only [art45RelativeInvalidationAdmissible, FactStatus.and_eq_established_iff,
+      art45_or_eq_established_iff]
+  have hNeg :
+      art45RelativeInvalidationAdmissible.expected sched f = .negated ↔
+        f.isPriorRightHolderOrInterested = .negated ∨
+        f.assertsRelativeGround = .negated ∨
+        (withinCalendarPeriod sched f.registrationDate f.petitionDate (.years 5) f.petitionClock = .negated ∧
+          (f.isWellKnownMarkOwner = .negated ∨ f.isMaliciousRegistration = .negated)) := by
+    simp only [art45RelativeInvalidationAdmissible, art45_and_eq_negated_iff,
+      FactStatus.or_eq_negated_iff]
+  refine ⟨hEst, hNeg, ?_⟩
+  rw [art45_eq_undetermined_iff, ← hEst, ← hNeg]
+
+/-- **第 45 条第 1 款期内无需恶意全称定理**：
+对任意工作日历与案件，只要主体适格、具备相对事由且在五年公历期间内提出，
+无论是否为驰名商标所有人、无论是否存在恶意注册（否定或待查），均满足入口受理条件。 -/
+theorem art45_within_five_years_no_malice_needed (sched : DaySchedule)
+    (f : Art45RelativeInvalidationFacts)
+    (hStanding : f.isPriorRightHolderOrInterested = .established)
+    (hGround : f.assertsRelativeGround = .established)
+    (hTimely : withinCalendarPeriod sched f.registrationDate f.petitionDate (.years 5) f.petitionClock = .established) :
+    art45RelativeInvalidationAdmissible.expected sched f = .established := by
+  exact (art45_relative_invalidation_tristate_iff sched f).1.mpr ⟨hStanding, hGround, Or.inl hTimely⟩
+
+/-- **第 45 条第 1 款逾期驰名商标双条件豁免全称定理**：
+对任意工作日历与案件，若主体适格、具备相对事由、已逾五年期间且请求人为驰名商标所有人，
+则入口结果精确等于 `f.isMaliciousRegistration`（恶意成立→成立、恶意否定→否定、恶意待查→未定）。 -/
+theorem art45_overdue_wellKnown_tracks_malice (sched : DaySchedule)
+    (f : Art45RelativeInvalidationFacts)
+    (hStanding : f.isPriorRightHolderOrInterested = .established)
+    (hGround : f.assertsRelativeGround = .established)
+    (hOverdue : withinCalendarPeriod sched f.registrationDate f.petitionDate (.years 5) f.petitionClock = .negated)
+    (hWellKnown : f.isWellKnownMarkOwner = .established) :
+    art45RelativeInvalidationAdmissible.expected sched f = f.isMaliciousRegistration := by
+  simp only [art45RelativeInvalidationAdmissible, hStanding, hGround, hOverdue, hWellKnown]
+  cases f.isMaliciousRegistration <;> rfl
+
+/-- **非平凡五年除斥期间不对称与双条件豁免复验定理（第 45 条第 1 款）**：
+在全工作日历、2019-11-01 注册、主体适格且相对事由成立的对照下：
+1. 2025-01-10（逾期）：驰名商标所有人 + 恶意注册 → `.established`；
+2. 2025-01-10（逾期）：普通在先权利人 + 恶意注册 → `.negated`；
+3. 2025-01-10（逾期）：驰名商标所有人 + 恶意否定 → `.negated`；
+4. 2025-01-10（逾期）：驰名商标所有人 + 恶意待查 → `.undetermined`；
+5. 2024-10-15（五年期内）：普通在先权利人且恶意否定或待查 → 均 `.established`（期内无需恶意）。 -/
 theorem art45_five_year_bar_asymmetry_for_malicious_registration :
     let allWork : DaySchedule := fun _ => .workday
     let wellKnownCase : Art45RelativeInvalidationFacts :=
@@ -261,8 +344,23 @@ theorem art45_five_year_bar_asymmetry_for_malicious_registration :
         isMaliciousRegistration := .established }
     let ordinaryVictimCase : Art45RelativeInvalidationFacts :=
       { wellKnownCase with isWellKnownMarkOwner := .negated }
+    let wellKnownNoMaliceCase : Art45RelativeInvalidationFacts :=
+      { wellKnownCase with isMaliciousRegistration := .negated }
+    let wellKnownUnknownMaliceCase : Art45RelativeInvalidationFacts :=
+      { wellKnownCase with isMaliciousRegistration := .undetermined }
+    let timelyNoMaliceCase : Art45RelativeInvalidationFacts :=
+      { wellKnownCase with
+        petitionDate := ⟨2024, 10, 15⟩
+        isWellKnownMarkOwner := .negated
+        isMaliciousRegistration := .negated }
+    let timelyUnknownMaliceCase : Art45RelativeInvalidationFacts :=
+      { timelyNoMaliceCase with isMaliciousRegistration := .undetermined }
     art45RelativeInvalidationAdmissible.expected allWork wellKnownCase = .established ∧
-    art45RelativeInvalidationAdmissible.expected allWork ordinaryVictimCase = .negated := by
+    art45RelativeInvalidationAdmissible.expected allWork ordinaryVictimCase = .negated ∧
+    art45RelativeInvalidationAdmissible.expected allWork wellKnownNoMaliceCase = .negated ∧
+    art45RelativeInvalidationAdmissible.expected allWork wellKnownUnknownMaliceCase = .undetermined ∧
+    art45RelativeInvalidationAdmissible.expected allWork timelyNoMaliceCase = .established ∧
+    art45RelativeInvalidationAdmissible.expected allWork timelyUnknownMaliceCase = .established := by
   decide
 
 /-- 第 46 条：法定期限届满，当事人对商标局无效决定不申请复审或对商评委复审决定/裁定不起诉的，决定或裁定生效。 -/
