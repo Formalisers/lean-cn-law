@@ -36,9 +36,9 @@ the same database, for example
 
 A verified CI job publishes the SQLite catalogue. Convert an existing verified
 JSON exchange file with `python3 scripts/term_binding_index.py --index INDEX.json --output terminology-catalogue.sqlite --commit SHA`.
-The import streams individual catalogue records rather than decoding the whole
-JSON at once, and explanation records are compressed separately from lookup
-rows. Bulk comparisons still accept JSON for compatibility. Ambiguous
+Lean hands off one JSON record at a time and the database importer streams
+them rather than decoding a full catalogue at once. Explanation records are
+compressed separately from lookup rows. Bulk comparisons still accept JSON for compatibility. Ambiguous
 or stale references fail; the catalogue does not choose among legal readings.
 
 A repeatable synthetic scale probe is

@@ -23,11 +23,10 @@ class TerminologyRefresh(unittest.TestCase):
         self.assertEqual(["lake", "env", "lean"], argv[:3])
         self.assertIs(sys.stderr, kwargs["stdout"])
         kwargs["stdout"].write("warning: deprecated compatibility declaration\n")
-        Path(kwargs["env"]["CNLAW_TERMINOLOGY_EXPORT_FILE"]).write_text(json.dumps({
-            "contents": {"entries": [], "lexicalDefinitions": [], "fieldReferences": [],
-                         "nodeCompetitionProofs": []},
-            "termModules": {},
-        }), encoding="utf-8")
+        Path(kwargs["env"]["CNLAW_TERMINOLOGY_EXPORT_FILE"]).write_text(
+            "".join(json.dumps({"section": section}) + "\n" for section in (
+                "entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs")),
+            encoding="utf-8")
 
     def test_diagnostics_do_not_corrupt_export(self):
         with TemporaryDirectory() as directory:
@@ -53,6 +52,21 @@ class TerminologyRefresh(unittest.TestCase):
                     with self.assertRaises(error):
                         MODULE.refresh(path, ["CnLaw"], from_compiled=True)
                 self.assertEqual("previous index", path.read_text(encoding="utf-8"))
+
+
+    def test_reject_truncated_stream_instead_of_replacing_last_export(self):
+        def truncated(argv, **kwargs):
+            Path(kwargs["env"]["CNLAW_TERMINOLOGY_EXPORT_FILE"]).write_text(
+                '{"section":"entries"}\n', encoding="utf-8")
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "index.json"
+            path.write_text("previous index", encoding="utf-8")
+            with patch.object(MODULE, "git", side_effect=["revision", ""]), \
+                    patch.object(MODULE.subprocess, "run", side_effect=truncated):
+                with self.assertRaisesRegex(ValueError, "incomplete"):
+                    MODULE.refresh(path, ["CnLaw"], from_compiled=True)
+            self.assertEqual(path.read_text(encoding="utf-8"), "previous index")
 
 
 class TerminologyLookup(unittest.TestCase):

@@ -43,22 +43,36 @@ open Lean CnLaw.Syntax
 run_cmd do
   let env ← getEnv
   let index := terminology_index
-  let names := (index.filter (·.declaresTerm) |>.map (·.term.declaration)).eraseDups
-  let termModules := names.filterMap fun name => do
-    let declaration ← env.find? name
-    if !declaration.type.isConstOf ``Terminology.TermId then none else
-      let idx ← env.getModuleIdxFor? name
-      pure (name.toString, toJson env.header.moduleNames[idx]!.toString)
+  let mut seen : Std.HashSet Name := {}
+  let mut owners : Std.HashMap String String := {}
+  for entry in index do
+    let name := entry.term.declaration
+    if !entry.declaresTerm || seen.contains name then continue
+    seen := seen.insert name
+    let some declaration := env.find? name | continue
+    if !declaration.type.isConstOf ``Terminology.TermId then continue
+    let some idx := env.getModuleIdxFor? name | continue
+    owners := owners.insert name.toString env.header.moduleNames[idx]!.toString
   let contents := terminologySearchJson index node_competition_reports lexical_catalogue article_review_projections
   let some output ← IO.getEnv "CNLAW_TERMINOLOGY_EXPORT_FILE"
     | throwError "missing terminology export path"
-  IO.FS.writeFile output
-    (Json.mkObj [("contents", contents), ("termModules", Json.mkObj termModules)]).compress
+  let handle ← IO.FS.Handle.mk output .write
+  for key in ["entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs"] do
+    let .ok results := (contents.getObjVal? key >>= (·.getArr?))
+      | throwError "missing terminology export collection {key}"
+    handle.putStrLn (Json.mkObj [("section", toJson key)]).compress
+    for row in results do
+      let owner := if key == "entries" then
+        (row.getObjValAs? String "id").toOption.bind owners.get?
+        else none
+      handle.putStrLn (Json.mkObj (("record", row) :: owner.toList.map
+        (fun name => ("owner", toJson name)))).compress
+  handle.flush
 """
     )
     # Lean diagnostics and the index are different outputs. Keep diagnostics visible.
     with tempfile.TemporaryDirectory(prefix="cnlaw-terminology-") as staging:
-        data_file = Path(staging) / "export.json"
+        data_file = Path(staging) / "export.jsonl"
         subprocess.run(
             ["lake", "env", "lean", "-Dlinter.deprecated.module=false", "--stdin"],
             input=source, encoding="utf-8", stdout=sys.stderr, check=True,
@@ -66,37 +80,61 @@ run_cmd do
         )
         if not data_file.is_file():
             raise ValueError("Lean finished without producing a terminology export")
-        compiled = json.loads(data_file.read_text(encoding="utf-8"))
-    payload = compiled["contents"]
-    entries = attach_term_references(payload["entries"], compiled["termModules"])
-    definitions = payload["lexicalDefinitions"]
-    definition_ids = [row["definition"] for row in definitions]
-    if len(definition_ids) != len(set(definition_ids)):
-        raise ValueError("duplicate lexical definition identity")
-    if not isinstance(entries, list):
-        raise ValueError("Lean returned an invalid terminology index")
-    ids = [entry["id"] for entry in entries]
-    if len(ids) != len(set(ids)):
-        raise ValueError("duplicate terminology identity")
-    for entry in entries:
-        names = [model["model"] for model in entry["models"]]
-        if len(names) != len(set(names)):
-            raise ValueError(f"{entry['id']}: duplicate candidate identity")
-        if any(not model["proposal"].strip() for model in entry["models"]):
-            raise ValueError(f"{entry['id']}: candidate without a proposal")
-    if git("rev-parse", "HEAD") != revision:
-        raise ValueError("HEAD changed while exporting")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(
-        json.dumps({"commit": revision, "dirty": dirty, "modules": modules, "entries": entries,
-                    "lexicalDefinitions": definitions,
-                    "fieldReferences": payload["fieldReferences"],
-                    "nodeCompetitionProofs": payload["nodeCompetitionProofs"]},
-                   ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    tmp.replace(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".terminology-exchange-", dir=path.parent) as output:
+            candidate = Path(output) / "catalogue.json"
+            with data_file.open(encoding="utf-8") as raw, candidate.open("w", encoding="utf-8") as sink:
+                write_terminology_exchange(raw, sink, revision, dirty, modules)
+            if git("rev-parse", "HEAD") != revision:
+                raise ValueError("HEAD changed while exporting")
+            candidate.replace(path)
+
+
+def write_terminology_exchange(raw, sink, revision: str, dirty: bool, modules: list[str]) -> None:
+    """Validate the Lean stream, keeping only identity sets and one rich row in memory."""
+    required = ("entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs")
+    sink.write(json.dumps({"commit": revision, "dirty": dirty, "modules": modules})[:-1])
+    count = 0
+    seen = set()
+    first = True
+    for line in raw:
+        event = json.loads(line)
+        if "section" in event:
+            if set(event) != {"section"} or count >= len(required) or event["section"] != required[count]:
+                raise ValueError("Invalid terminology export section order")
+            if count:
+                sink.write("]")
+            sink.write(",\n" + json.dumps(event["section"]) + ":[")
+            count += 1
+            seen.clear()
+            first = True
+            continue
+        if not count or "record" not in event or set(event) - {"record", "owner"}:
+            raise ValueError("Invalid terminology export record")
+        section = required[count - 1]
+        row = event["record"]
+        if section in {"entries", "lexicalDefinitions"}:
+            key = row["id" if section == "entries" else "definition"]
+            if key in seen:
+                raise ValueError(f"Duplicate terminology export identity: {key}")
+            seen.add(key)
+        if section == "entries":
+            names = [model["model"] for model in row["models"]]
+            if len(names) != len(set(names)):
+                raise ValueError(f"{row['id']}: duplicate candidate identity")
+            if any(not model["proposal"].strip() for model in row["models"]):
+                raise ValueError(f"{row['id']}: candidate without a proposal")
+            if (owner := event.get("owner")) is not None:
+                if not valid_module_name(owner):
+                    raise ValueError(f"{row['id']}: invalid compiled owner module")
+                row = attach_term_references([row], {row["id"]: owner})[0]
+        elif "owner" in event:
+            raise ValueError("Only terminology entries can declare a reusable module")
+        sink.write(("" if first else ",") + "\n" + json.dumps(row, ensure_ascii=False))
+        first = False
+    if count != len(required):
+        raise ValueError("Lean returned an incomplete terminology export")
+    sink.write("]}\n")
 
 
 def date_key(value: str) -> int:
