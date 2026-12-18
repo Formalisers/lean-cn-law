@@ -1,6 +1,8 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.Education
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw.Generated.Constitution.RetainedParagraphs
+open CnLaw.Semantics.Constitution.CollectiveEnterprise
 open CnLaw.Semantics.Constitution.Education
 
 private def sentences := article19.reviewProjection.sentences
@@ -11,9 +13,12 @@ private def sentences := article19.reviewProjection.sentences
 #guard educationalStages.model.expected.modality == .duty
 
 private def stages := educationalStages.model.expected
-#guard [stages.compulsoryPrimary, stages.secondary, stages.vocational, stages.higher, stages.preschool].eraseDups.length == 5
+#guard (stages.priorities.map (·.2)).eraseDups.length == 6
+#guard (stages.priorities.filterMap (fun (action, goal) =>
+  if action == educationalStages.universalize then some goal else none))
+  == [educationalStages.compulsoryPrimary]
 
-private def participants := widerEducation.model.expected.participants
+private def participants := widerEducation.participants
 #guard participants (.negated, .negated, .established, .negated) == .established
 #guard participants (.negated, .negated, .negated, .undetermined) == .undetermined
 #guard participants (.negated, .negated, .negated, .negated) == .negated
@@ -24,3 +29,41 @@ private def support := encourageSocialEducation.model.expected.support
 #guard support.activeStatus (.established, .negated, .negated, .established, .undetermined) == .undetermined
 #guard support.activeStatus (.established, .established, .negated, .negated, .negated) == .negated
 #guard promotePutonghua.model.expected.promotion == .duty
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => (editionFamily.reference? e).any fun ref =>
+    [1, 2, 3, 4, 5].all fun p =>
+      let rs := sentences.filter (fun r =>
+        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
+      (sourceAt? ref 19 p).any fun source =>
+        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
+
+private def educationFor (eligible : ObjectId) (status : FactStatus) :=
+  widerEducation.model.expected.programs .established
+    (fun id => if id == eligible then status else .negated)
+
+#guard [widerEducation.workers, widerEducation.farmers,
+  widerEducation.stateStaff, widerEducation.otherWorkers].all fun eligible =>
+  let results := educationFor eligible .established
+  results.1.all (·.2 == .established) && results.2.length == 5 &&
+  results.2.all (·.2 == .established)
+#guard (educationFor widerEducation.farmers .undetermined).2.all (·.2 == .undetermined)
+#guard (educationFor widerEducation.farmers .negated).1.all (·.2 == .established)
+#guard (educationFor widerEducation.farmers .negated).2.all (·.2 == .negated)
+
+#guard encourageSocialEducation.model.expected.encourageFor .established
+   (fun id => if id == economicAutonomy.organization then .established else .negated)
+   (fun id => if id == encourageSocialEducation.schoolLegalBasis then .undetermined else .negated)
+  == .undetermined
+#guard encourageSocialEducation.model.expected.encourageFor .established
+   (fun id => if id == encourageSocialEducation.otherSocial then .established else .negated)
+   (fun id => if id == encourageSocialEducation.schoolLegalBasis then .established else .negated)
+  == .established
+#guard promotePutonghua.termEntries.any (fun e => e.declaresTerm && e.spelling == "普通话")
+
+#guard developEducation.model.expected.duties developEducation.state ==
+  [(.duty, developEducation.expansion, developEducation.education),
+   (.duty, developEducation.advanceLiteracy, developEducation.literacy)]
+#guard promotePutonghua.model.expected.policy promotePutonghua.state ==
+  some (.duty, promotePutonghua.promote, promotePutonghua.putonghua)
+#guard (promotePutonghua.model.expected.policy ⟨"other"⟩).isNone
