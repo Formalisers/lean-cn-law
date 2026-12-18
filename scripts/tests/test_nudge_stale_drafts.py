@@ -103,6 +103,9 @@ class OptOutGuardTests(unittest.TestCase):
             ("normal title", "", ["negative control"]),
             ("normal title", "", ["keep-draft"]),
             ("WIP草稿：等待法学复核", "", []),
+            ("test: 负控验证门禁行为", "", []),
+            ("normal title", "正在修改中，请勿接管。", []),
+            ("normal title", "本 PR 保留草稿用于对照测试。", []),
         ]
         for title, body, labels in cases:
             with self.subTest(title=title, body=body, labels=labels):
@@ -156,7 +159,7 @@ class TriggerAndDedupTests(unittest.TestCase):
 
         # Head SHA mismatch between PR and last commit node fails closed on Trigger A
         mismatched = _make_pr(
-            hours_ago=6.0,
+            hours_ago=5.0,
             ci_state="SUCCESS",
             head_oid="11111111" + "a" * 32,
             commit_oid="22222222" + "b" * 32,
@@ -167,11 +170,11 @@ class TriggerAndDedupTests(unittest.TestCase):
     def test_trigger_b_stale_silent_threshold_boundaries(self) -> None:
         for ci_state in ("FAILURE", "ERROR", "PENDING", None):
             with self.subTest(ci_state=ci_state):
-                under = _make_pr(hours_ago=23.9, ci_state=ci_state)
+                under = _make_pr(hours_ago=5.9, ci_state=ci_state)
                 d_under = nudge.evaluate_draft_pr(under, now=NOW)
                 self.assertEqual((d_under.action, d_under.reason), ("skip", "active_draft"))
 
-                at_edge = _make_pr(hours_ago=24.0, ci_state=ci_state)
+                at_edge = _make_pr(hours_ago=6.0, ci_state=ci_state)
                 d_edge = nudge.evaluate_draft_pr(at_edge, now=NOW)
                 self.assertEqual((d_edge.action, d_edge.reason, d_edge.trigger), ("nudge", "stale_silent", "stale"))
 
@@ -310,6 +313,7 @@ class CapAndCommentHygieneTests(unittest.TestCase):
                         self.assertIn("gh pr ready 2684", body)
                         self.assertIn("Ready for review", body)
                         self.assertIn("AGENTS.md", body)
+                        self.assertIn("maintainer-finish.md", body)
                         self.assertIn("WIP", body)
                         self.assertIn("DO NOT MERGE", body)
                         if mergeable == "CONFLICTING":

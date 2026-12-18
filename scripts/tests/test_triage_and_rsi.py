@@ -1558,6 +1558,15 @@ class RSIBacklogTriageTests(unittest.TestCase):
         metrics = rsi.compute_rsi_metrics(snap, now=now)
         self.assertEqual(metrics.backlog_triage["stale_blocked_ready_for_relay"], [401, 403, 412])
         self.assertEqual(metrics.backlog_triage["stale_unreserved_draft_for_relay"], [405])
+        template_body = (Path(__file__).resolve().parents[2] / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertFalse(
+            rsi._is_reserved_draft({"number": 413, "title": "feat: normal topic PR", "body": template_body}, set()),
+            "PULL_REQUEST_TEMPLATE.md must not trigger _is_reserved_draft via visible keywords",
+        )
+        self.assertTrue(
+            rsi._is_reserved_draft({"number": 414, "title": "feat: normal topic PR", "body": "", "labels": ["keep-draft"]}, set()),
+            "Label-marked keep-draft PRs must be treated as reserved drafts",
+        )
 
     def test_invalid_pr_triage_timestamps_fail_closed(self) -> None:
         for field in ("head_revised_at", "latest_changes_requested_at", "earliest_unanswered_cr_at", "updated_at", "created_at"):

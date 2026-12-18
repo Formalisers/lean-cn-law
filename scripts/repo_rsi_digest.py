@@ -73,8 +73,11 @@ REREVIEW_WAIT_HOURS = 12
 STALE_CONFLICT_HOURS = 24
 STALE_RELAY_HOURS = 6
 TRANSITION_EXPIRY_WARNING_DAYS = 7
+_HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?-->")
 _DRAFT_RESERVED_RE = re.compile(
-    r"负控|negative[\s_-]*control|请勿接管|勿接管|保留草稿|开发中勿|do\s+not\s+(?:take\s*over|merge|ready)|keep\s+draft|\bWIP\b",
+    r"负控|(?<![A-Za-z0-9])negative[\s_-]+control(?![A-Za-z0-9])|请勿接管|勿接管|保留草稿|开发中勿"
+    r"|(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|merge|ready)(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])keep[\s-]+draft(?![A-Za-z0-9])|(?<![A-Za-z0-9])wip(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 TRANSITION_WINDOW_FILES: tuple[tuple[str, str], ...] = (
@@ -878,7 +881,10 @@ def _is_reserved_draft(pr: dict[str, Any], excluded_negative_controls: set[int])
         return True
     if pr.get("draft_reserved") is True:
         return True
-    text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
+    labels = pr.get("labels") or []
+    label_text = "\n".join(str(lbl) for lbl in labels if isinstance(lbl, str))
+    visible_body = _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
+    text = f"{pr.get('title') or ''}\n{visible_body}\n{label_text}"
     return bool(_DRAFT_RESERVED_RE.search(text))
 
 
@@ -2493,7 +2499,9 @@ def fetch_live_snapshot(
                 rest_extras["is_cross_repository"] = cross_repo
         if "maintainer_can_modify" not in meta and isinstance(pr.get("maintainer_can_modify"), bool):
             rest_extras["maintainer_can_modify"] = pr["maintainer_can_modify"]
-        if bool(pr.get("draft", False)) and _DRAFT_RESERVED_RE.search(str(pr.get("body") or "")):
+        if bool(pr.get("draft", False)) and _DRAFT_RESERVED_RE.search(
+            _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
+        ):
             rest_extras["draft_reserved"] = True
         open_prs_out.append(
             {

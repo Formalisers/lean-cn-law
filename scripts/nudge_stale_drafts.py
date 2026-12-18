@@ -31,7 +31,7 @@ DEFAULT_REPO = "lean-cn-law/lean-cn-law"
 API_BASE = "https://api.github.com"
 
 DEFAULT_GREEN_HOURS = 4.0
-DEFAULT_STALE_HOURS = 24.0
+DEFAULT_STALE_HOURS = 6.0
 DEFAULT_RENUDGE_HOURS = 72.0
 DEFAULT_MAX_COMMENTS = 10
 
@@ -49,8 +49,12 @@ HEX_SHA_RE = re.compile(r"^[0-9a-fA-F]{8,40}$")
 OPT_OUT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("DO NOT MERGE", re.compile(r"(?<![A-Za-z0-9])do[\s-]+not[\s-]+merge(?![A-Za-z0-9])", re.IGNORECASE)),
     ("WIP", re.compile(r"(?<![A-Za-z0-9])wip(?![A-Za-z0-9])", re.IGNORECASE)),
-    ("negative control", re.compile(r"(?<![A-Za-z0-9])negative[\s-]+control(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("negative control", re.compile(r"(?<![A-Za-z0-9])negative[\s_-]+control(?![A-Za-z0-9])", re.IGNORECASE)),
     ("keep-draft", re.compile(r"(?<![A-Za-z0-9])keep[\s-]+draft(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("do-not-takeover", re.compile(r"(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|ready)(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("负控", re.compile(r"负控")),
+    ("请勿接管", re.compile(r"(?:请)?勿接管|开发中勿")),
+    ("保留草稿", re.compile(r"保留草稿")),
 )
 
 BOT_LOGINS: frozenset[str] = frozenset(
@@ -286,6 +290,7 @@ def build_nudge_comment(
     renudge_str = format_hours(renudge_hours)
     greeting = f"@{author} 您好" if VALID_LOGIN_RE.fullmatch(author or "") else "您好"
     agents_url = f"https://github.com/{repo}/blob/main/AGENTS.md"
+    relay_url = f"https://github.com/{repo}/blob/main/.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md"
 
     if trigger == "ci_green":
         reason_line = (
@@ -328,15 +333,16 @@ def build_nudge_comment(
         f"- **当前状态 / Current status**：{ci_text}；{merge_text}。",
         (
             f"- **下一步操作 / Next step**：依据 [`AGENTS.md`]({agents_url}) 第四条第 2 款，"
-            "维护者尊重草稿状态，**不会自动审查或合入仍处于 Draft 状态的 PR**。"
-            "如本次改动已完工、准备进入独立审查，请点击页面下方的 **Ready for review** 按钮，或在终端执行："
+            "维护者尊重明确标注保留或 6 小时内活跃的草稿；若未声明保留且静默超过 **6 小时**，"
+            f"维护者可按[维护者 6 小时接力代修规范]({relay_url})直接接力补齐、转为 Ready 并交由未参与代修的独立审查者复审合入（完整保留原作者署名）。"
+            "如本次改动已完工、准备自行送审，请点击页面下方的 **Ready for review** 按钮，或在终端执行："
         ),
         "  ```sh",
         f"  gh pr ready {number}",
         "  ```",
         (
-            "- **若仍在开发中 / Still in progress**：如果本 PR 尚未完工、暂不送审，"
-            "只需在标题或正文中注明 `WIP`、`DO NOT MERGE` 或 `keep-draft`（或添加同名标签），即可关闭后续提醒。"
+            "- **若刻意保留草稿 / Keep as reserved draft**：如果本 PR 仍在开发中或专作负控验证、暂不希望触发提醒或维护者接力，"
+            "只需在标题、正文或标签中注明 `WIP`、`DO NOT MERGE`、`keep-draft`、`负控`、`保留草稿` 或 `请勿接管` 即可。"
         ),
         "",
         f"<sub>自动化提醒：同一提交仅发送一次；仅当推送新提交且距上次提醒满 {renudge_str} 小时后才会再次检查。</sub>",
