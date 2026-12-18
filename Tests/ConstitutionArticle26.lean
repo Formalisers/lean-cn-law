@@ -39,10 +39,10 @@ private def forestry := forests.model.expected
         !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 private def eligibleRows (action target : ObjectId) (status : FactStatus) :=
-  (environment.inquiries .established protectEnvironment.state
+  let rows := environment.inquiries .established protectEnvironment.state
     (fun id => if id == target then .established else .negated)
-    (fun function object => if function == action && object == target then status else .negated))
-  .filter (fun row => row.2.2.2 != .negated)
+    (fun function object => if function == action && object == target then status else .negated)
+  rows.filter (fun row => row.2.2.2 != .negated)
 
 #guard [protectEnvironment.protect, protectEnvironment.improve].all fun action =>
   [protectEnvironment.livingEnvironment, protectEnvironment.ecologicalEnvironment].all fun target =>
