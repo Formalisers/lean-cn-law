@@ -147,8 +147,10 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         (category == `articleIndentedLine && (keyword == "|" ||
           namesSyntax `withPosition cmd)) ||
         (category == `articleNodeRole && ["root_field", "root_time_field"].contains keyword) ||
+        (category == `articlePhraseExport &&
+          (cmd[7][0][1].isStrLit? == some "export_term " || keyword == "export_term")) ||
         (category == `command && keyword == "formalized_article") ||
-        (category == `term && (namesSyntax `articleIndentedTerm cmd || ["model_word", "model_phrase", "node_version", "index_shared_organization%",
+        (category == `term && (namesSyntax `articleIndentedTerm cmd || ["model_word", "model_phrase", "node_version", "owned_organization_word%", "index_shared_organization%",
           "export_term", "register_term_models", "use_term"].contains keyword)))) ||
       (articleGrammar && category == `articleEditionScope && ["at", "retained_from"].contains keyword) ||
       (clauseGrammar && category == `command && keyword == "reviewed_clause") ||
@@ -160,7 +162,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
         (category == `editionDateGroup && keyword == "") ||
         (category == `command && ["edition_keys", "edition_family"].contains keyword))) then return #[]
   if kind == ``Parser.Command.syntaxCat &&
-      ((actionGrammar && cmd[2].getId == `actionNamingRow) || (articleGrammar && [`articleSentenceSpec, `articleEditionScope, `articleIndentedLine, `articleNodeRole].contains cmd[2].getId) ||
+      ((actionGrammar && cmd[2].getId == `actionNamingRow) || (articleGrammar && [`articleSentenceSpec, `articleEditionScope, `articleIndentedLine, `articleNodeRole, `articlePhraseExport].contains cmd[2].getId) ||
        (editionGrammar && #[`editionIdentityRow, `editionHistoryAlias, `editionDatePair, `editionDateGroup].contains cmd[2].getId)) then return #[]
   if kind == `Lean.Parser.Command.macro_rules then
     let alternatives := cmd[5][0].getArgs
@@ -182,7 +184,8 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
   -- AI: These named registrations produce lookup metadata or term notation.
   -- The compiled theorem inventory still checks every public proof in this module.
   if articleGrammar && kind == ``Parser.Command.initialize &&
-      [`articleProjectionTag, `indexTag, `formalizedNodePayloadTag, `reportTag].contains cmd[2][0].getId &&
+      [`articleProjectionTag, `indexTag, `formalizedNodePayloadTag, `reportTag,
+       `articleModelCoverageTag].contains cmd[2][0].getId &&
       cmd[2][1][1].getId == `Lean.TagAttribute && namesSyntax `Lean.registerTagAttribute cmd[3] then
     return #[]
   if articleGrammar && cmd.getArgs.size == 9 then
@@ -190,7 +193,8 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
     if kind == `Lean.Parser.Command.elab && cmd[8][1].getId == `term &&
         ["term_declaration_id%", "terminology_index", "formalized_node_id%",
          "node_competition_reports", "node_competition_inventory", "lexical_catalogue",
-         "article_review_projections"].contains keyword then return #[]
+         "article_review_projections", "terminology_authority_citations",
+         "article_projected_model_checks"].contains keyword then return #[]
     if kind == `Lean.Parser.Command.macro &&
         ((keyword == "node_competition%" && cmd[8][1].getId == `term) ||
          (keyword == "#lookup_terminology" && cmd[8][1].getId == `command &&
@@ -249,7 +253,7 @@ private partial def theoremSpans (cmd : Syntax) (replay : Bool := false) (attrib
       ``Parser.Command.end, ``Parser.Command.eoi, ``Parser.Command.open,
       ``Parser.Command.variable, ``Parser.Command.universe, ``Parser.Command.set_option,
       ``Parser.Command.attribute, ``Parser.Command.include, ``Parser.Command.omit].contains kind do
-    throw s!"Unsupported source command for theorem inventory: {kind}"
+    throw s!"Unsupported source command for theorem inventory: {kind} at byte {cmd.getPos?.map (·.byteIdx)}"
   return #[]
 
 /-- Replays may use anonymous assertions and private helpers. Public theorems must be audited. -/
