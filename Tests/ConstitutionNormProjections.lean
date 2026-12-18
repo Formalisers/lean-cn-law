@@ -1,7 +1,7 @@
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOwnershipEconomy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEconomy

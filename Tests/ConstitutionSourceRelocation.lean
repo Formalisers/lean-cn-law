@@ -1,7 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Syntax.Article
-import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 
 open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Generated.Constitution.RetainedParagraphs (uniqueSentenceSource? sentenceIndex)
@@ -94,6 +94,29 @@ private def exactAddresses (edition : String) :=
   (.established, .negated, .negated, .established) == .negated
 #guard complianceDuty.model.expected.constitution == constitutionalSupremacy.constitution
 #guard complianceDuty.model.expected.laws != constitutionalSupremacy.nationalLaw
+
+#guard ruleOfLawState.stateTasks.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl ruleOfLawState.state, .inr ruleOfLawState.governing, ruleOfLawState.implementation),
+   (.inl ruleOfLawState.state, .inr ruleOfLawState.target, ruleOfLawState.building)]
+#guard ((ruleOfLawState.termEntries.filter (·.declaresTerm)).map
+  (·.source.provision.edition)).eraseDups == ["1999-03-15", "2004-03-14", "2018-03-11"]
+#guard (constitutionalSupremacy.termEntries.filter (·.declaresTerm)).any
+  (fun r => r.spelling == "地方性法规" && r.source.provision.paragraph == "3")
+
+#guard [constitutionalSupremacy.nationalLaw, constitutionalSupremacy.administrativeRegulation,
+  constitutionalSupremacy.localRegulation].all fun kind =>
+    constitutionalSupremacy.conflictStatus .established
+      (fun id => if id == kind then .established else .negated)
+      (fun instrument relation =>
+        if instrument == constitutionalSupremacy.constitution &&
+           relation == constitutionalSupremacy.conflict then .established else .undetermined)
+      == .established
+#guard constitutionalSupremacy.conflictStatus .established
+  (fun id => if id == constitutionalSupremacy.localRegulation then .established else .negated)
+  (fun _ _ => .undetermined) == .undetermined
+#guard constitutionalSupremacy.conflictStatus .established
+  (fun _ => .negated) (fun _ _ => .established) == .negated
 
 -- This fixture checks the author entry and the index. The same export is
 -- selectable at the actual printed position, without an alias at the old address.
