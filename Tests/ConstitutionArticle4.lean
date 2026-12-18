@@ -184,4 +184,15 @@ private def freedomEndpoints (holder : CnLaw.Objects.ObjectId) :=
 #guard (culturalFreedoms.freedomsFor (fun _ _ => .undetermined) ⟨"test.groupA"⟩).isNone
 #guard (culturalFreedoms.freedomsFor (fun _ _ => .negated) ⟨"test.groupA"⟩).any List.isEmpty
 
+private def constituentQuery := culturalFreedoms.freedomForConstituent
+private def knownGroup : CnLaw.Objects.ObjectId := ⟨"test.groupC"⟩
+#guard [culturalFreedoms.languageFacet, culturalFreedoms.writingFacet].all (fun key =>
+  constituentQuery (fun _ _ => .established) knownGroup key ==
+    some [freedoms.useLanguage, freedoms.developLanguage])
+#guard [culturalFreedoms.customFacet, culturalFreedoms.practiceFacet].all (fun key =>
+  constituentQuery (fun _ _ => .established) knownGroup key ==
+    some [freedoms.retainCustoms, freedoms.reformCustoms])
+#guard constituentQuery (fun _ _ => .undetermined) knownGroup culturalFreedoms.writingFacet == none
+#guard constituentQuery (fun _ _ => .established) knownGroup ⟨"foreign-facet"⟩ == none
+
 end CnLaw.ConstitutionArticle4Checks

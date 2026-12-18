@@ -286,13 +286,17 @@ formalized_article article4
                     formalization := fun node =>
                       model_phrase root_field divisionTarget : ObjectId := ethnicConductBans.divisionHead => node }
           | PART "的" []
-        | NOUN "行为"
+        | NOUN "行为" =>
+            model_word prohibitedConduct : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+              { explanation := "承接两个行为分支，任一分支有证据即纳入；不把词语本身判为违法。",
+                value := .term prohibitedConduct }
       , { description := "同一待核行为构成破坏民族团结或制造民族分裂即落入此项；不认定制裁。",
           formalization := fun node =>
             model_phrase root_field divisionRule :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus)
                 NKind FactStatus) :=
-              { applies := fun (force, undermines, causes) => force.and (undermines.or causes)
+              { applies := fun (force, undermines, causes) =>
+                    force.and (ethnicConductBans.prohibitedConduct undermines causes)
                 blocked := fun _ => .negated
                 effect := .prohibition } =>
             model_phrase divisionStatus :
@@ -506,14 +510,24 @@ formalized_article article4
       | DET "各"
       -- AI 层级原文：名词短语｜民族自治地方
       | NOUN export_term autonomousAreasTerm
-        | NOUN "民族"
-        | NOUN "自治"
-        | NOUN "地方"
+        | NOUN "民族" =>
+            use_term ethnicEquality.communityTerm =>
+              model_word areaCommunity : ObjectId := ethnicEquality.community =>
+                { explanation := "民族限定本短语的自治类别，不直接认定某群体或其成员。", value := .term areaCommunity }
+        | NOUN "自治" =>
+            use_term regionalAutonomy.regionalAutonomyTerm =>
+              model_word areaSystem : ObjectId := regionalAutonomy.autonomy =>
+                { explanation := "在地域上适用的自治制度，不以聚居事实代替法定设立。", value := .term areaSystem }
+        | NOUN "地方" =>
+            model_word lawfulAreas : (List CnLaw.Semantics.Constitution.LocalOrgans.Unit) :=
+              CnLaw.Semantics.Constitution.LocalOrgans.ethnicAutonomousAreasBinding.expected =>
+                { explanation := "中心词指法定民族自治地方类别，不指自治机关或任何聚居地。",
+                  value := .term lawfulAreas }
         , { description := "复用第三十条第三款的法定类别；不以聚居事实代替设立认定。"
             formalization := fun node =>
               model_phrase root_field classifiedAreas :
                 (List CnLaw.Semantics.Constitution.LocalOrgans.Unit) :=
-                CnLaw.Semantics.Constitution.LocalOrgans.ethnicAutonomousAreasBinding.expected => node }
+                autonomousAreasInState.lawfulAreas => node }
     -- AI 层级原文：动词短语｜都是中华人民共和国不可分离的部分
     | VERB
       | ADV "都" =>
@@ -555,7 +569,9 @@ formalized_article article4
             model_phrase partOfState :
               (Option (ObjectRelation Bool (List CnLaw.Semantics.Constitution.LocalOrgans.Unit ⊕ OrgId)
                 (ObjectId × ObjectId × Bool))) :=
-              (if autonomousAreasInState.quantifier == .universal then
+              (if autonomousAreasInState.quantifier == .universal &&
+                   autonomousAreasInState.areaCommunity == ethnicEquality.community &&
+                   autonomousAreasInState.areaSystem == regionalAutonomy.autonomy then
                 some ⟨fun isPart => if isPart then .inl autonomousAreasInState.classifiedAreas
                   else .inr autonomousAreasInState.state,
                   (autonomousAreasInState.relation, autonomousAreasInState.separation,
@@ -611,8 +627,12 @@ formalized_article article4
                 | PART "的" []
               -- AI 层级原文：名词短语｜语言文字
               | NOUN
-                | NOUN "语言"
-                | NOUN "文字"
+                | NOUN "语言" =>
+                    model_word languageFacet : ObjectId := ⟨"cn.constitution.art4.language"⟩ =>
+                      { explanation := "语言是「语言文字」整体的一个对象，不由字形或方言名称判定归属。", value := .term languageFacet }
+                | NOUN "文字" =>
+                    model_word writingFacet : ObjectId := ⟨"cn.constitution.art4.writing"⟩ =>
+                      { explanation := "文字是同一自由的另一对象，不以同时存在对应口语为行使条件。", value := .term writingFacet }
                 , { description := "「语言文字」是使用和发展的共同对象；这里不判断属于哪一个群体。"
                     formalization := fun node =>
                       model_phrase root_field languageScript : ObjectId :=
@@ -659,8 +679,12 @@ formalized_article article4
                 | PART "的" []
               -- AI 层级原文：名词短语｜风俗习惯
               | NOUN
-                | NOUN "风俗"
-                | NOUN "习惯"
+                | NOUN "风俗" =>
+                    model_word customFacet : ObjectId := ⟨"cn.constitution.art4.custom"⟩ =>
+                      { explanation := "风俗是共同对象中的一类，保留或改革均不强制。", value := .term customFacet }
+                | NOUN "习惯" =>
+                    model_word practiceFacet : ObjectId := ⟨"cn.constitution.art4.practice"⟩ =>
+                      { explanation := "习惯也是共同对象的一类，不从其存在推定法律效力。", value := .term practiceFacet }
                 , { description := "「风俗习惯」是保持与改革的共同对象；这里不判定某一习惯的具体内容。"
                     formalization := fun node =>
                       model_phrase root_field customaryPractice : ObjectId :=
@@ -698,7 +722,21 @@ formalized_article article4
                          culturalFreedoms.customsOwner == culturalFreedoms.holders then
                       [grant culturalFreedoms.customaryPractice culturalFreedoms.customsFreedom
                         [culturalFreedoms.retainCustoms, culturalFreedoms.reformCustoms]]
-                     else []))) => node }
+                     else []))) =>
+            model_phrase freedomForConstituent :
+              ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → Option (List ObjectId)) :=
+              (fun membership holder constituent =>
+                let language := constituent == culturalFreedoms.languageFacet ||
+                  constituent == culturalFreedoms.writingFacet
+                let custom := constituent == culturalFreedoms.customFacet ||
+                  constituent == culturalFreedoms.practiceFacet
+                if !language && !custom then none else
+                  (culturalFreedoms.freedomsFor membership holder).map fun rights =>
+                    (rights.filterMap fun right =>
+                      let (property, actions) := right.property
+                      if (language && property == culturalFreedoms.languageFreedom) ||
+                          (custom && property == culturalFreedoms.customsFreedom)
+                      then some actions else none).flatten) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.EthnicRelations
