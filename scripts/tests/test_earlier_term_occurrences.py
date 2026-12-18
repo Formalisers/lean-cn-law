@@ -1,0 +1,84 @@
+import sys
+from pathlib import Path
+import unittest
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+
+from earlier_term_occurrences import address, search, search_many
+
+
+class EarlierTerms(unittest.TestCase):
+    law, edition = "cn_01_001", "2018-03-11"
+
+    def test_archived_text_without_exports(self):
+        result = search("地方各级", self.law, self.edition, "3")
+        self.assertEqual(result["matchCount"], 1)
+        row, = result["matches"]
+        self.assertEqual((row["article"], row["paragraph"]), ("2", "2"))
+        self.assertEqual(row["quotation"][row["start"]:row["end"]], "地方各级")
+        self.assertEqual((row["nodes"], row["exportStatus"]), ([], "unknown"))
+        self.assertEqual(search("地方各级", self.law, self.edition, "2")["matches"], [])
+        self.assertEqual(search("地方各级", self.law, "1982-12-04", "3")["matchCount"], 1)
+
+    def test_compiled_node_and_exact_export(self):
+        row, = search("地方各级", self.law, self.edition, "3")["matches"]
+        text = row["quotation"]
+        quote = dict(registration="registered", law=self.law, edition=self.edition,
+                     article="2", paragraph="2", quotation=text, key="powerOrgans", nodes=[
+                         dict(parent=None, word=None, syntaxCategory="S"),
+                         dict(parent=0, word=text[:row["start"]], syntaxCategory="NOUN"),
+                         dict(parent=0, word=None, syntaxCategory="NOUN"),
+                         dict(parent=2, word="地方", syntaxCategory="NOUN"),
+                         dict(parent=2, word="各级", syntaxCategory="NOUN"),
+                         dict(parent=0, word=text[row["end"]:], syntaxCategory="NOUN"),
+                     ])
+        entry = dict(id="powerOrgans.localLevelsTerm", term="地方各级",
+                     source=f"{self.law}:{self.edition}:2:2", quotation=text,
+                     firstToken=1, tokenCount=2)
+        other = {**entry, "source": f"{self.law}:1982-12-04:2:2", "id": "wrong"}
+        result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[entry, other])
+        match, = result["matches"]
+        node, = match["nodes"]
+        self.assertEqual((node["ordinal"], node["exports"], match["exportStatus"]),
+                         (2, [entry["id"]], "exported"))
+        result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[other])
+        self.assertEqual(result["matches"][0]["exportStatus"], "not-in-verified-index")
+        retained = {**other, "id": "retained", "recordedWindows": [{
+            "edition": self.edition, "window": {"from": 20180311, "until": None},
+        }]}
+        result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[retained])
+        self.assertEqual(result["matches"][0]["nodes"][0]["exports"], ["retained"])
+        result = search("地方各级", self.law, self.edition, "3", syntax=[quote],
+                        exports=[{**retained, "quotation": "异文"}])
+        self.assertEqual(result["matches"][0]["exportStatus"], "not-in-verified-index")
+        result = search("地方各级", self.law, self.edition, "3",
+                        syntax=[{**quote, "law": "wrong"}], exports=[entry])
+        self.assertEqual(result["matches"][0]["exportStatus"], "unknown")
+        with self.assertRaisesRegex(ValueError, "more than one"):
+            search("地方各级", self.law, self.edition, "3", syntax=[quote, quote])
+
+    def test_batch_uses_one_archive_and_keeps_each_terms_page(self):
+        from unittest.mock import patch
+        from earlier_term_occurrences import archive
+        with patch("earlier_term_occurrences.archive", wraps=archive) as reader:
+            result = search_many(["地方", "地方各级", "统一领导"], self.law, self.edition,
+                                 "3", before_paragraph=4, page=2, page_size=1)
+        reader.assert_called_once_with(self.law, self.edition)
+        self.assertIn("统一领导", result["currentQuotation"])
+        self.assertEqual([q["matchCount"] for q in result["queries"]], [2, 2, 0])
+        self.assertEqual([[(m["article"], m["paragraph"]) for m in q["matches"]]
+                          for q in result["queries"]], [[("3", "2")], [("3", "2")], []])
+
+    def test_fail_closed_on_unknown_archive_or_address(self):
+        with self.assertRaisesRegex(ValueError, "exact registered"):
+            search("地方", self.law, "2018-03-12", "3")
+        with self.assertRaisesRegex(ValueError, "not found"):
+            search("地方", self.law, self.edition, "999")
+        with self.assertRaisesRegex(ValueError, "no unique"):
+            search("地方", "unregistered", self.edition, "3")
+        self.assertLess(address("2"), address("2_1"))
+        self.assertLess(address("2_1"), address("3"))
+
+
+if __name__ == "__main__":
+    unittest.main()

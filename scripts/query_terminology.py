@@ -455,6 +455,16 @@ def main() -> None:
                         help="require a trusted clean full lookup artifact at the exact Git commit")
     parser.add_argument("--source-search", action="store_true",
                         help="find literal source hints without building Lean (not a uniqueness check)")
+    parser.add_argument("--before-article", metavar="KEY",
+                        help="search earlier articles in the exact registered law and edition")
+    parser.add_argument("--before-paragraph", type=int, metavar="N",
+                        help="also include earlier paragraphs of the current article")
+    parser.add_argument("--also", action="append", default=[], metavar="TERM",
+                        help="search an additional candidate in the same pass (repeatable)")
+    parser.add_argument("--edition", metavar="YYYY-MM-DD",
+                        help="exact archived edition for --before-article")
+    parser.add_argument("--compiled-syntax", type=Path, action="append", default=[],
+                        help="optional compiled sentence JSON for exact node locations")
     parser.add_argument("--refresh", action="store_true", help="rebuild and export an index")
     parser.add_argument("--module", action="append", help="limit the refresh to named modules")
     parser.add_argument("--from-compiled", action="store_true",
@@ -478,6 +488,46 @@ def main() -> None:
     args = parser.parse_args()
     if args.page < 1 or not 1 <= args.page_size <= 100:
         parser.error("page must be positive and page size must be between 1 and 100")
+    if args.before_article is not None:
+        if not (args.term and args.law and args.edition) or any((
+                args.source_search, args.refresh, args.module, args.from_compiled,
+                args.check_new_against, args.name_distinctions, args.expected_base,
+                args.at, args.country, args.department, args.article,
+                args.references_to_field, args.target_quotation)):
+            parser.error("--before-article requires TERM, --law and --edition; run separately")
+        try:
+            from earlier_term_occurrences import search, search_many
+            if date.fromisoformat(args.edition).isoformat() != args.edition:
+                raise ValueError("expected an ISO edition date")
+            syntax = []
+            for artifact in args.compiled_syntax:
+                rows = json.loads(artifact.read_text(encoding="utf-8"))
+                if not isinstance(rows, list):
+                    raise ValueError("compiled syntax must contain a list of sentence projections")
+                syntax.extend(rows)
+            exports = None
+            if args.require_full_at:
+                if args.index.suffix == ".sqlite":
+                    from term_binding_index import binding_reader
+                    with binding_reader(args.index, args.require_full_at) as catalog:
+                        exports = [entry for term in dict.fromkeys((args.term, *args.also))
+                                   for entry in catalog.matching_snapshot(
+                                       term, include_occurrences=False)["entries"]]
+                else:
+                    index = json.loads(args.index.read_text(encoding="utf-8"))
+                    require_full_snapshot(index, args.require_full_at)
+                    exports = index["entries"]
+            options = dict(page=args.page, page_size=args.page_size, syntax=syntax,
+                           exports=exports, before_paragraph=args.before_paragraph)
+            result = (search_many([args.term, *args.also], args.law, args.edition, args.before_article,
+                                  **options) if args.also else
+                      search(args.term, args.law, args.edition, args.before_article, **options))
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        except (OSError, AssertionError, ValueError, KeyError, TypeError) as error:
+            parser.error(str(error) or "registered archive failed verification")
+        return
+    if args.edition or args.compiled_syntax or args.also or args.before_paragraph is not None:
+        parser.error("--edition, --compiled-syntax, --also and --before-paragraph require --before-article")
     if args.source_search:
         if args.term is None or any((
                 args.require_full_at, args.refresh, args.module, args.from_compiled, args.check_new_against,
