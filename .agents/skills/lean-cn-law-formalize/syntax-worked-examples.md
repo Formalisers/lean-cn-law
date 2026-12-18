@@ -44,6 +44,34 @@
 
 [运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认条件链接挂在整句而没有另造一个法源节点。法律模型仍按实际法源另写；本例不代表现行法。
 
+## 让条件真正参与模型
+
+人工例句只测试两个条件怎样约束同一次受理。句法树保存原文和范围；`conditions` 把两项事实接进一个真正在查询中使用的判断，不为每个词建一个不相连的标识。
+
+```lean
+formalized_article exampleArticle retained_from .enacted2020 where
+  | S acceptApplication source 1 "1"
+    | VERB
+      | S
+        | NOUN "凭证"
+        | ADJ "齐备"
+        | CCONJ "且"
+        | ADP "在"
+        | NOUN "有效期"
+        | NOUN "内"
+      | PUNCT "，"
+      | VERB
+        | VERB "受理"
+        | NOUN "申请"
+      , { description := "把齐备和在有效期内都作为受理条件。"
+          formalization := fun node =>
+            model_phrase root_field conditions : (FactStatus → FactStatus → FactStatus) :=
+              FactStatus.and => node }
+    | PUNCT "。"
+```
+
+「齐备」和「有效期」要分别核对：两项均已证实才返回已满足；任一项明确不满足则返回不满足；另一项已满足而这一项缺证时保留待核。返回的是条件判断，不是对某一次申请作决定。[完整可运行夹具](../../../Tests/AuthorRelationExample.lean)检查两项都成立、分别被否定、分别缺证以及逐字原文；用 `lake env lean Tests/AuthorRelationExample.lean` 复验。实条文再按法源绑定分别有据的条件，不把人工例句当成法律。
+
 ## 冷工作区先查术语
 
 没有编译产物时，可以不启动 Lean，先定位可能已有的写法：

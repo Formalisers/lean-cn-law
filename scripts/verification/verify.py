@@ -660,6 +660,7 @@ def main(argv: list[str] | None = None) -> int:
     build_project_modules(modules)
     run_cmd(lean_cmd("lake env lean Tests/TerminologyCatalogue.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ArticleExactText.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/AuthorRelationExample.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
     run_cmd(lean_cmd("lake env lean Tests/NormSyntaxStructure.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle2.lean"))
