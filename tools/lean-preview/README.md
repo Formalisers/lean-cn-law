@@ -18,8 +18,10 @@ To try it in an isolated VS Code workspace on macOS or Linux:
 3. Remove that workspace setting and reload to revert. No global settings
    or Lean extension files are changed.
 
-Diagnostics, hover, definition locations, and built-in InfoView goals are mapped
-to source coordinates.
+Diagnostics, hover, definition locations, and InfoView's built-in goals,
+error details and go-to requests are mapped to source coordinates. The same
+preview applies to `use_term` inside `formalized_article`; it does not change the
+article's syntax, interpretation or exported model.
 When an index is stale, ambiguous or cyclic, imports are not injected; Lean
 checks the original text and the cause is logged in the Lean output. This
 prototype intentionally does not run unsupported position-sensitive features

@@ -85,3 +85,42 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.editor[-1]["result"], {
             "range": {"start": point, "end": point}, "term": remote_ref,
         })
+
+    def test_infoview_diagnostics_preserve_rich_content_and_filter_source_lines(self):
+        self.open(self.a, "use_term A")
+        doc = {"uri": self.a}
+        point = {"line": 0, "character": 3}
+        self.server.from_editor({"jsonrpc": "2.0", "id": 9, "method": "$/lean/rpc/call",
+                                 "params": {"textDocument": doc, "position": point, "sessionId": "3",
+                                            "method": "Lean.Widget.getInteractiveDiagnostics",
+                                            "params": {"lineRange": {"start": 0, "end": 1}}}})
+        self.assertEqual(self.lean[-1]["params"]["params"]["lineRange"], {"start": 1, "end": 2})
+        rich = {"tag": [{"expr": {"p": "lean-owned"}}, {"text": ""}]}
+        at = {"line": 1, "character": 3}
+        self.server.from_lean({"jsonrpc": "2.0", "id": 9, "result": [{
+            "range": {"start": at, "end": at}, "message": rich,
+        }]})
+        self.assertEqual(self.editor[-1]["result"], [{
+            "range": {"start": point, "end": point}, "message": rich,
+        }])
+
+    def test_infoview_click_does_not_shift_a_provider_file(self):
+        self.open(self.a, "use_term A")
+        point = {"line": 0, "character": 3}
+        provider = (self.root / "CnLaw/Provider.lean").as_uri()
+        request = {"kind": "definition", "info": {"p": "lean-owned"}}
+        self.server.from_editor({"jsonrpc": "2.0", "id": 10, "method": "$/lean/rpc/call",
+                                 "params": {"textDocument": {"uri": self.a}, "position": point,
+                                            "sessionId": "3", "method": "Lean.Widget.getGoToLocation",
+                                            "params": request}})
+        self.assertEqual(self.lean[-1]["params"]["params"], request)
+        lean_pos = self.lean[-1]["params"]["position"]
+        self.assertEqual(lean_pos["line"], 1)
+        target = {"start": {"line": 9, "character": 1}, "end": {"line": 9, "character": 6}}
+        self.server.from_lean({"jsonrpc": "2.0", "id": 10, "result": [{
+            "targetUri": provider, "targetRange": target, "targetSelectionRange": target,
+            "originSelectionRange": {"start": lean_pos, "end": lean_pos},
+        }]})
+        item = self.editor[-1]["result"][0]
+        self.assertEqual(item["targetRange"], target)
+        self.assertEqual(item["originSelectionRange"]["start"], point)

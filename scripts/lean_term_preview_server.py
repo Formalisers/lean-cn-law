@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 from check_term_import_cycles import PreviewBuffer, preview_buffers
 from lean_term_preview_protocol import (
-    CheckedVersion, InteractiveGoalRequest, NavigationRequest, apply_editor_changes,
+    CheckedVersion, InfoViewRequest, NavigationRequest, apply_editor_changes,
 )
 
 
@@ -130,9 +130,9 @@ class PreviewServer:
                 message = {**message, "params": {**params, "version": state.lean_version}}
             elif identifier is not None:
                 if method == "$/lean/rpc/call" and state.overlay.inserted_lines:
-                    request, mapped = InteractiveGoalRequest.prepare(params, state)
+                    request, mapped = InfoViewRequest.prepare(params, state)
                 elif method in ("$/lean/plainGoal", "$/lean/plainTermGoal"):
-                    request = InteractiveGoalRequest(method, uri, state)
+                    request = InfoViewRequest(method, uri, state)
                     mapped = {**params, "position": state.lean_position(params["position"])}
                 else:
                     request, mapped = NavigationRequest.prepare(method, params, self.checked)

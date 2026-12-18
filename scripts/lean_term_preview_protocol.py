@@ -61,25 +61,30 @@ class CheckedVersion:
         """Ignore obsolete versions, but never hide failures in generated imports."""
         if params.get("version") != self.lean_version:
             return None
+        return {**params, "version": self.editor_version,
+                "diagnostics": self.editor_diagnostics(params["diagnostics"], params.get("uri"))}
+
+    def editor_diagnostics(self, diagnostics: list[dict], uri: str | None) -> list[dict]:
+        """Keep InfoView's structured message and opaque RPC references intact."""
         at = {"line": self.overlay.insertion_line, "character": 0}
         anchor = {"start": at, "end": at}
         mapped = []
-        for diagnostic in params["diagnostics"]:
+        for diagnostic in diagnostics:
             item = dict(diagnostic)
             span = self.editor_range(item["range"])
             item["range"] = span if span is not None else anchor
-            if span is None:
+            if span is None and isinstance(item["message"], str):
                 item["message"] = "[术语导入] " + item["message"]
             if "fullRange" in item:
                 item["fullRange"] = self.editor_range(item["fullRange"]) or item["range"]
-            if "relatedInformation" in item and "uri" in params:
+            if "relatedInformation" in item and uri is not None:
                 item["relatedInformation"] = [
                     {**info, "location": {**loc, "range": self.editor_range(loc["range"]) or anchor}}
-                    if (loc := info["location"])["uri"] == params["uri"] else info
+                    if (loc := info["location"])["uri"] == uri else info
                     for info in item["relatedInformation"]
                 ]
             mapped.append(item)
-        return {**params, "version": self.editor_version, "diagnostics": mapped}
+        return mapped
 
 
 _POSITION_REQUESTS = frozenset({
@@ -146,8 +151,8 @@ class NavigationRequest:
 
 
 @dataclass(frozen=True)
-class InteractiveGoalRequest:
-    """The two built-in goal RPCs use both outer and inner source positions."""
+class InfoViewRequest:
+    """Map selected built-in InfoView RPCs by their exact Lean schemas."""
 
     method: str
     uri: str
@@ -155,23 +160,35 @@ class InteractiveGoalRequest:
 
     @classmethod
     def prepare(cls, params: dict, state: CheckedVersion
-                ) -> tuple[InteractiveGoalRequest | None, dict]:
+                ) -> tuple[InfoViewRequest | None, dict]:
         method = params["method"]
-        if method not in {"Lean.Widget.getInteractiveGoals", "Lean.Widget.getInteractiveTermGoal"}:
-            return None, params
         uri = params["textDocument"]["uri"]
         inner = params["params"]
-        if inner["textDocument"]["uri"] != uri:
+        if method in {"Lean.Widget.getInteractiveGoals", "Lean.Widget.getInteractiveTermGoal"}:
+            if inner["textDocument"]["uri"] != uri:
+                return None, params
+            inner = {**inner, "position": state.lean_position(inner["position"])}
+        elif method == "Lean.Widget.getInteractiveDiagnostics":
+            if (span := inner.get("lineRange")) is not None:
+                inner = {**inner, "lineRange": {
+                    "start": state.overlay.lean_line(span["start"]),
+                    "end": state.overlay.lean_line(span["end"]),
+                }}
+        elif method != "Lean.Widget.getGoToLocation":
             return None, params
         return cls(method, uri, state), {
-            **params, "position": state.lean_position(params["position"]),
-            "params": {**inner, "position": state.lean_position(inner["position"])},
+            **params, "position": state.lean_position(params["position"]), "params": inner,
         }
 
-    def restore(self, result: dict | None, _submitted: dict[str, CheckedVersion],
-                current: dict[str, CheckedVersion]) -> dict | None:
+    def restore(self, result: dict | list | None, submitted: dict[str, CheckedVersion],
+                current: dict[str, CheckedVersion]) -> dict | list | None:
         if current.get(self.uri) != self.source or result is None:
             return None
+        if self.method == "Lean.Widget.getInteractiveDiagnostics":
+            return self.source.editor_diagnostics(result, self.uri)
+        if self.method == "Lean.Widget.getGoToLocation":
+            return NavigationRequest("textDocument/definition", self.uri, self.source).restore(
+                result, submitted, current)
         if self.method in {"Lean.Widget.getInteractiveTermGoal", "$/lean/plainTermGoal"}:
             span = self.source.editor_range(result["range"])
             return {**result, "range": span} if span is not None else None
