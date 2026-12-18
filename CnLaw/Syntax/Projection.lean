@@ -184,40 +184,31 @@ def ClauseTree.retainedCitingClassification {Component : Type u}
 
 namespace NodeCompetition
 
-/-- Compare a pair of tree-node readings using caller-supplied scope observations.
-Missing evidence is not a negative judgment. No source, legal criterion,
-or fact is supplied by the tree interface. -/
-def Alternatives.binaryScopeCandidates {Model Facts Instant Requirement : Type}
-    (readings : Alternatives Model)
-    (observe : Model → Facts → Instant → ScopeCondition Requirement)
-    (domain : Facts → Instant → Prop) :
-    Array (Candidate Facts Instant Bool) :=
-  let answer read facts instant :=
-    match observe read facts instant with
+private def observingScope {Facts Instant Requirement : Type}
+    (observe : Facts → Instant → ScopeCondition Requirement) (domain : Facts → Instant → Prop) :
+    Candidate Facts Instant Bool :=
+  let answer facts instant :=
+    match observe facts instant with
     | .established => some true
     | .excluded => some false
     | .requires _ => none
-  let candidate (read : Model) : Candidate Facts Instant Bool :=
-    ⟨readings.key read, domain,
-      fun facts instant actual => answer read facts instant = some actual,
-      fun _ _ _ _ left right => Option.some.inj (left.symm.trans right)⟩
-  #[candidate readings.first, candidate readings.second]
-
+  ⟨.anonymous, domain,
+    fun facts instant actual => answer facts instant = some actual,
+    fun _ _ _ _ left right => Option.some.inj (left.symm.trans right)⟩
 
 open CnLaw.Semantics.Shared.LegalIdentityRelations in
-/-- Compare scope readings using recorded identity evidence in a hypothetical case.
-This adapter does not decide what counts as registration, recognize any authority,
-or introduce a legal restriction. The caller supplies the readings and proof domain.
-Use the sourced query path, not this witness adapter, for live facts. -/
-def Alternatives.recordedIdentityCandidates {Model Instant : Type}
+/-- Bind the recorded-identity witness adapter to the authored alternatives.
+The live query still validates legal sources and actual case facts separately. -/
+def Alternatives.withRecordedIdentity {Model Instant : Type}
     (readings : Alternatives Model) (scope : Model → ActorIdentityScope)
     (domain : (CnLaw.Organization.OrgId ⊕ CnLaw.Objects.PersonId) → Instant → Prop) :
-    Array (Candidate ((CnLaw.Organization.OrgId ⊕ CnLaw.Objects.PersonId) × IdentityHistory Instant CnLaw.LawSource.SourceText)
-      Instant Bool) :=
-  readings.binaryScopeCandidates
-    (fun model (actor, history) instant =>
-      (scope model).conditionAtInstant history (fun _ _ => false) instant actor)
-    (fun (actor, _) instant => domain actor instant)
+    Alternatives Model :=
+  readings.withObservation fun model =>
+    observingScope
+      (fun (facts : (CnLaw.Organization.OrgId ⊕ CnLaw.Objects.PersonId) ×
+            IdentityHistory Instant CnLaw.LawSource.SourceText) instant =>
+        (scope model).conditionAtInstant facts.2 (fun _ _ => false) instant facts.1)
+      (fun facts instant => domain facts.1 instant)
 
 /-- Compare the actual date-dependent classification, not a second evaluator.
 The interpretation supplies its own required context; missing evidence is not a negative result. -/

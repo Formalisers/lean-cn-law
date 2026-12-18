@@ -253,7 +253,8 @@ formalized_article article1
                   (DatedInterpretation (fun t =>
                   ObjectClassificationQuery t ObjectId ObjectId OrgId
                     ObjectId (ContextualClassification ObjectId))))) :=
-                { (CnLaw.Syntax.NodeCompetition.Alternatives.ofTerminology
+                (CnLaw.Syntax.NodeCompetition.Alternatives.withObservation
+                  { (CnLaw.Syntax.NodeCompetition.Alternatives.ofTerminology
                   ⟨stateNature.socialismTerm,
                     `article1SocialismGeneral, fun _ =>
                       ObjectClassificationQuery.interpretClassification (fun _ c => c.criterion)
@@ -270,6 +271,9 @@ formalized_article article1
                           query.classifiesAt (fun _ c => c.criterion)
                             ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩ actual true)⟩
                   #[socialismFromFirst]) with nonDefault := [`article1SocialismGeneral, `article1SocialismAtDate] }
+                  (@CnLaw.Syntax.NodeCompetition.Candidate.objectClassification
+                    Bool ObjectId ObjectId OrgId ObjectId (ContextualClassification ObjectId)
+                    fundamentalSystem.reading article1.retainedWindow))
                 , { firstProposal := "一般读法：以一般社会主义性质为准。"
                     secondProposal := "2018 年语境读法：将「社会主义」读为中国特色社会主义；用于制度归类时另核行为时点实际实行的制度。"
                     distinction := "在相同事实和时点下，另一个有据归类为社会主义的制度，一般解释判纳入，限缩解释判不纳入。"
@@ -341,14 +345,7 @@ formalized_article article1
                             (fun _ c => c.regimeCriterion stateNature.regime.id)
                             ⟨meaning, criteria none socialist meaning⟩ rfl rfl answer
 
-                        let compare := @CnLaw.Syntax.NodeCompetition.Candidate.objectClassification
-                          Bool ObjectId ObjectId OrgId ObjectId (ContextualClassification ObjectId)
-                          meaning article1.retainedWindow
-                        let alternatives :=
-                          #[compare fundamentalSystem.socialismInterpretations.first,
-                            compare fundamentalSystem.socialismInterpretations.second,
-                            compare fundamentalSystem.socialismFromFirst]
-                        exact node_competition% socialismInterpretations with alternatives using
+                        exact node_competition% socialismInterpretations using
                           #[CnLaw.Syntax.NodeCompetition.Certificate.opposite
                               ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)
                               (query none true) true true rfl ⟨rfl, rfl⟩ (general none) (atDate none),
@@ -553,7 +550,7 @@ formalized_article article1
                   model_phrase organizationInterpretations :
                     (CnLaw.Syntax.NodeCompetition.Alternatives
                       (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
-                    (CnLaw.Syntax.NodeCompetition.Alternatives.named
+                    ((CnLaw.Syntax.NodeCompetition.Alternatives.named
                       ("art1.2.organization.all",
                         { title := "所有组织"
                           explanation := "不以在中国注册为主体条件。" })
@@ -561,17 +558,16 @@ formalized_article article1
                         { scope := { registrationIn := some stateNature.subject.id }
                           title := "在中国注册的组织"
                           explanation := "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。" }))
+                    |>.withRecordedIdentity (·.2.scope) (fun actor (instant : Bool) =>
+                      actor.isLeft = true ∧ article1.retainedWindow.inForceAt
+                        ⟨fun _ => article1.retainedWindow.begins⟩ instant))
                     , { firstProposal :=
                       prohibitUndermine.organizationInterpretations.first.2.proposal
                         secondProposal :=
                           prohibitUndermine.organizationInterpretations.second.2.proposal
                         distinction := "一个有据查明但未在中国注册的组织落入一般解释，不落入限缩解释。"
                         competition := by
-                            exact node_competition% organizationInterpretations with
-                              (organizationInterpretations.recordedIdentityCandidates (·.2.scope)
-                                (fun actor (instant : Bool) => actor.isLeft = true ∧
-                                  article1.retainedWindow.inForceAt
-                                    ⟨fun _ => article1.retainedWindow.begins⟩ instant)) using
+                            exact node_competition% organizationInterpretations using
                               #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
                                 let identity := npcOrgId
                                 let witness := (Sum.inl identity : OrgId ⊕ PersonId)
@@ -579,7 +575,7 @@ formalized_article article1
                                   ⟨[], [⟨identity, (), stateNature.subject.id, ⟨id⟩,
                                     .recorded prohibitUndermine.model.reading.source, false⟩]⟩
                                 exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
-                                  rfl, rfl, by decide⟩)⟩] } =>
+                                  rfl, rfl, by intro h; cases h⟩)⟩] } =>
                   prohibitUndermine.actorWord spelling "一种主体类别，不是某个具名组织。"
                     (fun actor => actor.isLeft = true) organizationInterpretations
                     [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩]
@@ -593,7 +589,7 @@ formalized_article article1
                   model_phrase personInterpretations :
                     (CnLaw.Syntax.NodeCompetition.Alternatives
                       (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
-                    (CnLaw.Syntax.NodeCompetition.Alternatives.named
+                    ((CnLaw.Syntax.NodeCompetition.Alternatives.named
                       ("art1.2.person.all",
                         { title := "所有个人"
                           explanation := "不要求中国国籍；也不单凭本款判断个案管辖。" })
@@ -601,15 +597,14 @@ formalized_article article1
                         { scope := { nationalityOf := some stateNature.subject.id }
                           title := "具有中国国籍的个人"
                           explanation := "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。" }))
+                    |>.withRecordedIdentity (·.2.scope) (fun actor (instant : Bool) =>
+                      actor.isLeft = false ∧ article1.retainedWindow.inForceAt
+                        ⟨fun _ => article1.retainedWindow.begins⟩ instant))
                     , { firstProposal := prohibitUndermine.personInterpretations.first.2.proposal
                         secondProposal := prohibitUndermine.personInterpretations.second.2.proposal
                         distinction := "一个有据查明不具有中国国籍的个人落入一般解释，不落入限缩解释。"
                         competition := by
-                            exact node_competition% personInterpretations with
-                              (personInterpretations.recordedIdentityCandidates (·.2.scope)
-                                (fun actor (instant : Bool) => actor.isLeft = false ∧
-                                  article1.retainedWindow.inForceAt
-                                    ⟨fun _ => article1.retainedWindow.begins⟩ instant)) using
+                            exact node_competition% personInterpretations using
                               #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
                                 let identity : PersonId := ⟨"synthetic-person"⟩
                                 let witness := (Sum.inr identity : OrgId ⊕ PersonId)
@@ -617,7 +612,7 @@ formalized_article article1
                                   ⟨[⟨identity, (), stateNature.subject.id, ⟨id⟩,
                                     .recorded prohibitUndermine.model.reading.source, false⟩], []⟩
                                 exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
-                                  rfl, rfl, by decide⟩)⟩] } =>
+                                  rfl, rfl, by intro h; cases h⟩)⟩] } =>
                   prohibitUndermine.actorWord spelling "与组织并列的主体类别。"
                     (fun actor => actor.isRight = true) personInterpretations
                     [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]

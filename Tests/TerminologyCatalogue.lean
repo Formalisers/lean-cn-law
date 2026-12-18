@@ -504,6 +504,22 @@ private def inScope (facts : ActorCase) (instant : Bool) : Prop :=
 
 private def choices := prohibitUndermine.organizationInterpretations
 
+-- With affirmative registration the two real observations both hold. A
+-- certificate using the opposite answer cannot be proved for this same case.
+private def registeredWitness : ActorCase :=
+  ⟨.inl organization, ⟨[], [⟨organization, (), stateNature.subject.id,
+    ⟨id⟩, .recorded prohibitUndermine.model.reading.source, true⟩]⟩⟩
+
+private def observed := choices.observedCandidates
+#guard observed.map (·.key) == choices.keys
+
+example : observed[0].known registeredWitness true true := by rfl
+example : observed[1].known registeredWitness true true := by rfl
+example : ¬ observed[1].known registeredWitness true false := by
+  intro denied
+  have accepted : observed[1].known registeredWitness true true := by rfl
+  exact Bool.noConfusion (observed[1].knownUnique _ _ _ _ accepted denied)
+
 private def child : ApplicableDifferenceAt inScope
     (observe choices.first.2.scope) (observe choices.second.2.scope) witness true :=
   ⟨⟨rfl, rfl⟩, ⟨true, false, rfl, rfl, by decide⟩⟩
