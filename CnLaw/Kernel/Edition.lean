@@ -158,21 +158,27 @@ structure CatalogRow (instrument : String) where
   key : Key instrument
   commencement : Option Day := none
 
-/-- AI: Only an expressly successive catalog derives end dates from the next
-declared commencement. A date declaration is not independent source verification. -/
+/-- AI: An expressly successive catalog uses only the immediate successor to
+derive an end date. A successor with unknown commencement blocks the previous
+derived window: it is not proof that the earlier edition stays in force.
+The raw commencement stays in `CatalogRow`, and independently pinned windows
+remain separate. Known commencements must remain strictly ordered. -/
 def CatalogRow.compileSuccessive {instrument : String} (rows : List (CatalogRow instrument)) :
     Option (List (WindowEvidence (Key instrument))) := do
-  let active := rows.filterMap fun row => row.commencement.map fun start => (row.key, start)
-  let rec collect : List (Key instrument × Day) → Option (List (WindowEvidence (Key instrument)))
-    | [] => some []
-    | (key, start) :: rest => do
-      let stop := rest.head?.map fun next => (next.2, TemporalValidity.EndReason.superseded)
-      if !(stop.all fun (day, _) => start < day) then none else
-      let remaining ← collect rest
-      let window := (⟨.corpus (instrument ++ "@" ++ key.value), start, stop⟩ :
-        TemporalValidity.ProvisionWindow)
-      pure (⟨key, window, "declared commencement"⟩ :: remaining)
-  collect active
+  let known := rows.filterMap (·.commencement)
+  if !(known.zip (known.drop 1)).all (fun (earlier, later) => earlier < later) then none else
+    let rec collect : List (CatalogRow instrument) → List (WindowEvidence (Key instrument))
+      | [] => []
+      | row :: rest =>
+        let remaining := collect rest
+        match row.commencement, rest.head? with
+        | none, _ | _, some { commencement := none, .. } => remaining
+        | some start, next =>
+          let stop := (next.bind (·.commencement)).map (·, TemporalValidity.EndReason.superseded)
+          let window := (⟨.corpus (instrument ++ "@" ++ row.key.value), start, stop⟩ :
+            TemporalValidity.ProvisionWindow)
+          ⟨row.key, window, "declared commencement"⟩ :: remaining
+    pure (collect rows)
 
 /-- Look up a unique window for an exact edition reference. A pinned text, when present,
 must agree with any separately supplied window; duplicate or foreign evidence is not guessed. -/

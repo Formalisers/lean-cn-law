@@ -670,6 +670,7 @@ def main(argv: list[str] | None = None) -> int:
              "--article", "33", "--check"])
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
     run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/EditionCommencementGaps.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle3.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle4.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionSourceRelocation.lean"))
