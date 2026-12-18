@@ -291,7 +291,7 @@ formalized_article article19
             , { formalization := fun node => use_term economicAutonomy.collectiveOrganizationTerm => node }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜国家企业事业组织
-          | NOUN .conj
+          | NOUN .conj export_term stateEnterpriseInstitutionTerm
             | NOUN "国家"
             | NOUN "企业"
             | NOUN "事业"

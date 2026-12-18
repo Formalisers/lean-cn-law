@@ -796,7 +796,6 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.CivicEducation
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CultureAndHeritage
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Environment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
-import CnLaw.Semantics.Constitution.GeneralPrinciples.HealthAndSports
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NationalDefense
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PopulationPolicy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ProfessionalTalent
@@ -871,6 +870,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnte
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits
