@@ -788,6 +788,7 @@ import CnLaw.Semantics.CivilCommercial.Trust.TrustEnforcement
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEconomy
+import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicDevelopment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicSystem
