@@ -1,6 +1,7 @@
 """Render selected exact paragraph evidence from the pinned Constitution corpus."""
 import argparse
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -16,23 +17,39 @@ def plain_sentences(text):
     return [body + "。" for body in segments[:-1]] if plain else []
 
 
+_ITEM_HEADING = re.compile(r"^[（(][〇零一二三四五六七八九十百两0-9]+[）)]")
+
+
+def _addressable_editions(article):
+    rows = article_evidence(article)["editions"]
+    for row in rows:
+        if any(_ITEM_HEADING.match(text.lstrip()) for text in row["paragraphs"] or []):
+            raise ValueError(
+                f"article {article} has printed items in {row['edition']}; "
+                "the paragraph-only renderer cannot derive item addresses"
+            )
+    return rows
+
+
 def render(addresses, articles=()):
     """Keep one quotation per distinct body; all matching edition keys are explicit."""
     by_address = defaultdict(list)
     complete = sorted(set(articles))
     grouped = defaultdict(list)
-    for article, paragraph in sorted(set(addresses)):
+    addresses = sorted(set(addresses))
+    editions_by_article = {a: _addressable_editions(a) for a in sorted(set(complete) | {a for a, _ in addresses})}
+    for article, paragraph in addresses:
         if paragraph <= 0:
             raise ValueError("paragraph must be positive")
         if article in complete:
             continue
-        for row in article_evidence(article)["editions"]:
+        for row in editions_by_article[article]:
             paragraphs = row["paragraphs"] or []
             if len(paragraphs) < paragraph:
                 raise ValueError(f"article {article}, paragraph {paragraph} absent in {row['edition']}")
             grouped[article, paragraph, paragraphs[paragraph - 1]].append(row["edition"])
     for article in complete:
-        for row in article_evidence(article)["editions"]:
+        for row in editions_by_article[article]:
             if not row["paragraphs"]:
                 raise ValueError(f"article {article} absent in {row['edition']}")
             for paragraph, text in enumerate(row["paragraphs"], 1):
@@ -48,7 +65,7 @@ def render(addresses, articles=()):
     # location rows, rather than traversing every archived paragraph per use.
     located = defaultdict(lambda: defaultdict(list))
     for article in complete:
-        for row in article_evidence(article)["editions"]:
+        for row in editions_by_article[article]:
             sentences = [plain_sentences(body) for body in row["paragraphs"]]
             if not all(sentences):
                 continue

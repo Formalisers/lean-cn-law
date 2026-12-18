@@ -37,6 +37,15 @@ class HistoricalTexts(unittest.TestCase):
         self.assertTrue(all(r["paragraphs"] is None for r in end[:5]))
         self.assertEqual(end[-1]["paragraphs"], ["中华人民共和国首都是北京。"])
 
+    def test_paragraph_renderer_does_not_treat_printed_items_as_paragraphs(self):
+        from render_retained_paragraphs import render
+
+        with self.assertRaisesRegex(ValueError, "article 67 has printed items"):
+            render([(67, 5)])
+        with self.assertRaisesRegex(ValueError, "article 30 has printed items"):
+            render([], [30])
+        self.assertIn("国家在必要时得设立特别行政区。", render([(31, 1)]))
+
     def test_every_current_numbered_article_ends_before_the_next_heading(self):
         text = source("edition", 2018)
         for n in range(1, 144):
