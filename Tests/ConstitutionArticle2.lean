@@ -121,7 +121,9 @@ private def wrongManagementScope (tree : Tree) (both : Bool) : Option Tree :=
 #guard publicManagement.model.expected.actor == popularSovereignty.model.expected.holder
 
 -- Existing Norm consumers and the syntax entry see the same organ identities.
-example : powerOrgans.model.expected.organs = statePowerOrganRefs := rfl
+example : powerOrgans.organs = statePowerOrganRefs := rfl
+example : powerOrgans.organs =
+    [powerOrgans.model.expected.npc, powerOrgans.model.expected.localCongress] := rfl
 
 -- Export exactly the two terms. Both reuse the same head token from the original.
 private def declaredTerms := publicManagement.termEntries.filter (·.declaresTerm)

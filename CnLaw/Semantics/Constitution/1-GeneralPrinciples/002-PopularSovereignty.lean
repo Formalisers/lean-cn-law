@@ -125,7 +125,7 @@ formalized_article article2
     -- AI 层级原文：名词短语｜全国人民代表大会和地方各级人民代表大会
     | NOUN
       | PROPN "全国人民代表大会" export_term npcTerm =>
-          model_word npc : CnLaw.Organization.OrgRef := (CnLaw.Organization.OrgRef.organization npcOrgId) =>
+          model_word root_field npc : CnLaw.Organization.OrgRef := (.organization npcOrgId) =>
             { explanation := "全国人民代表大会是具名中央机关；「全国人民代表大会」沿用既有机关身份。"
               value := .term npc
               scopeFacets := [⟨"机关身份", "只引用既有机关标识，不在此核查某一届组成或现实记录。"⟩] }
@@ -145,10 +145,13 @@ formalized_article article2
         | NOUN "人民代表大会"
           , { explanation := "由地方各级限定；完整短语指机关类别，不是某个具体组织。"
               value := .fromSyntax }
+        , { formalization := fun node =>
+              model_phrase root_field localCongress : CnLaw.Organization.OrgRef :=
+                (.organizationType localCongressType) => node }
       , { description := "全国人大与地方各级人大在谓项并列；各机关的具体职权由有关条文另定。"
           formalization := fun node =>
-            model_phrase root_field organs : (List CnLaw.Organization.OrgRef) :=
-              [.organization npcOrgId, .organizationType localCongressType] => node }
+            model_phrase organs : (List CnLaw.Organization.OrgRef) :=
+              [powerOrgans.npc, powerOrgans.localCongress] => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
@@ -280,7 +283,7 @@ formalized_article article2
 
 /-- 区别全国人大这一具名机关和地方各级人大的机关类别。 -/
 @[legal_model] def statePowerOrganRefs : List OrgRef :=
-  powerOrgans.model.expected.organs
+  powerOrgans.organs
 
 @[legal_model] def statePowerOrganRefsBinding : LegalModel (List OrgRef) :=
   ⟨{ source := constitutionFamily.source .amended2018 2 "2" "人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。"

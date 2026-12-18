@@ -100,7 +100,7 @@ example : centralLocalDivision.leadershipScope ≠
   (⟨"cn.constitution.democraticCentralism"⟩ : CnLaw.Objects.ObjectId)
 
 #guard representativeOrigin.model.expected.quantifier == .universal
-#guard representativeOrigin.model.expected.representativeOrgans == powerOrgans.model.expected.organs
+#guard representativeOrigin.model.expected.representativeOrgans == powerOrgans.organs
 #guard representativeOrigin.model.expected.representativeOrgans ==
   [.organization npcOrgId, .organizationType localCongressType]
 #guard representativeOrigin.model.expected.people == popularSovereignty.holder
