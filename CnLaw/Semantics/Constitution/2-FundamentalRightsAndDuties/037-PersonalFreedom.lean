@@ -57,14 +57,16 @@ formalized_article article37
     | VERB
       | ADV "不"
       | AUX "受"
-      | VERB "侵犯"
+      | VERB "侵犯" =>
+          model_word inviolability : NKind := .right =>
+            { explanation := "「不受侵犯」确认权利，不预先认定个案构成侵犯。", value := .term inviolability }
       , { description := "公民的人身自由受宪法保护；本句不认定具体行为是否构成侵犯或引致何种责任。",
           formalization := fun node =>
             model_phrase root_field entitlement :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus) (NKind × ObjectId) FactStatus) :=
               { applies := fun (inScope, citizen) => inScope.and citizen
                 blocked := fun _ => .negated
-                effect := (.right, personalFreedomInviolable.personalFreedom) } => node }
+                effect := (personalFreedomInviolable.inviolability, personalFreedomInviolable.personalFreedom) } => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何公民，非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕。
@@ -177,7 +179,9 @@ formalized_article article37
       | VERB
         -- AI 层级原文：动词短语｜非法拘禁
         | VERB
-          | ADV "非法" .advmod
+          | ADV "非法" .advmod =>
+              model_word unlawfulDetention : ObjectId := ⟨"cn.constitution.art37.unlawfulDetention"⟩ =>
+                { explanation := "与拘禁证据独立；缺证不判为合法。", value := .term unlawfulDetention }
           | VERB "拘禁" condition_input detentionAction =>
               model_word root_field detentionAction : ObjectId := ⟨"cn.constitution.art37.detention"⟩ =>
                 { explanation := "拘禁行为；是否非法另由证据核定。", value := .term detentionAction }
@@ -190,10 +194,14 @@ formalized_article article37
             -- AI 层级原文：名词短语｜其他方法
             | NOUN
               | ADJ "其他"
-              | NOUN "方法"
+              | NOUN "方法" =>
+                  model_word otherMeans : ObjectId := ⟨"cn.constitution.art37.otherMeans"⟩ =>
+                    { explanation := "只限定备选句法树选定的动作范围；不取代非法性证据。", value := .term otherMeans }
             , { description := "「以其他方法」是方式修饰语，默认覆盖其后的「剥夺或者限制」。",
                 syntaxRef := some `otherMethodPhrase }
-          | ADV "非法" .advmod
+          | ADV "非法" .advmod =>
+              model_word unlawfulOther : ObjectId := ⟨"cn.constitution.art37.unlawfulOther"⟩ =>
+                { explanation := "与剥夺或者限制的行为类别独立。", value := .term unlawfulOther }
           -- AI 层级原文：动词短语｜剥夺或者限制
           | VERB
             -- AI 层级原文：动词短语｜剥夺
@@ -263,7 +271,9 @@ formalized_article article37
               value := .term searchModality }
       -- AI 层级原文：动词短语｜非法搜查公民的身体
       | VERB
-        | ADV "非法" .advmod
+        | ADV "非法" .advmod =>
+            model_word unlawfulSearch : ObjectId := ⟨"cn.constitution.art37.unlawfulSearch"⟩ =>
+              { explanation := "只限定身体搜查，不与拘禁的合法性混用。", value := .term unlawfulSearch }
         | VERB "搜查" condition_input searchAction =>
             model_word root_field searchAction : ObjectId := ⟨"cn.constitution.art37.search"⟩ =>
               { explanation := "搜查公民身体；是否非法另由证据核定。", value := .term searchAction }
@@ -393,5 +403,17 @@ def article37ConductStatus (facts : Article37ConductFacts) (choice : Option Lean
       facts.actionEvidence m.deprivationAction, facts.actionEvidence m.restrictionAction, facts.unlawfulOther),
     m.bodySearchBan.activeStatus (facts.inScope, facts.citizen,
       facts.actionEvidence m.searchAction, facts.unlawfulSearch))
+
+/-- Ask for evidence by the source-bound conduct, legality, and manner slots.
+The checked choice still controls the range of the manner requirement. -/
+def article37ConductStatusForEvidence (inScope citizen : FactStatus)
+    (evidence : ObjectId → FactStatus) (choice : Option Lean.Name := none) :
+    Except SyntaxSelectionError (FactStatus × FactStatus) :=
+  article37ConductStatus {
+    inScope, citizen, otherMethod := evidence prohibitDetentionAndSearch.otherMeans
+    unlawfulDetention := evidence prohibitDetentionAndSearch.unlawfulDetention
+    unlawfulOther := evidence prohibitDetentionAndSearch.unlawfulOther
+    unlawfulSearch := evidence prohibitDetentionAndSearch.unlawfulSearch
+    actionEvidence := evidence } choice
 
 end CnLaw.Semantics.Constitution.PersonalFreedom

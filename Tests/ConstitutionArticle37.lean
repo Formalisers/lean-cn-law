@@ -268,3 +268,17 @@ private def searchBan := thirdSentence.bodySearchBan
   .negated .negated .negated .negated).toOption == some .undetermined
 #guard (arrestStatusFromNationality .established .established .established .established
   .established .negated .negated .undetermined).toOption == some .undetermined
+
+-- Sibling legal inputs do not substitute for unknown legality of a concrete act.
+#guard (article37ConductStatusForEvidence .established .established
+  (fun key => if key == thirdSentence.searchAction then .established
+    else if key == prohibitDetentionAndSearch.unlawfulSearch then .undetermined
+    else .negated)).toOption == some (.negated, .undetermined)
+#guard (article37ConductStatusForEvidence .established .established
+  (fun key => if key == thirdSentence.restrictionAction ||
+    key == prohibitDetentionAndSearch.unlawfulOther then .established else .negated)).toOption ==
+    some (.negated, .negated)
+#guard (article37ConductStatusForEvidence .established .established
+  (fun key => if key == thirdSentence.restrictionAction ||
+    key == prohibitDetentionAndSearch.unlawfulOther then .established else .negated)
+  (some `onlyDeprivation)).toOption == some (.established, .negated)
