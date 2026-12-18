@@ -1,5 +1,5 @@
 import CnLaw.Semantics.Constitution.Editions
-import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Semantics.Constitutional.Legislation.InterpretiveCompetence
@@ -304,7 +304,8 @@ theorem art89OtherPower_established_iff (e : Option FactStatus) :
 
 /-- 必要性须针对具体设立事项核定；本模型不由一般设立权自动确认必要。 -/
 @[legal_model] def specialRegionEstablishment (necessary : FactStatus) : FactStatus :=
-  LocalOrgans.establishSpecialRegion.necessity necessary
+  LocalOrgans.establishSpecialRegion.establishment LocalOrgans.establishSpecialRegion.state
+    LocalOrgans.establishSpecialRegion.region (fun _ => necessary)
 
 @[legal_model] def specialRegionEstablishmentBinding : LegalModel (FactStatus → FactStatus) :=
   ⟨{ source := LocalOrgans.specialRegion.reading.source
@@ -315,9 +316,11 @@ theorem art89OtherPower_established_iff (e : Option FactStatus) :
 该法定路径不自动确认具体制度的内容。 -/
 @[legal_model] def specialRegionSystem (actor : OrgId) (form : CnLaw.Semantics.Legislation.Kind)
     (specificCircumstances : FactStatus) : FactStatus :=
-  LocalOrgans.prescribeSpecialRegionSystem.path
-    (.ofBool (.organization actor == LocalOrgans.prescribeSpecialRegionSystem.legislator),
-      .ofBool (form == .law), specificCircumstances)
+  if form == .law then
+    LocalOrgans.prescribeSpecialRegionSystem.legislativePath (.organization actor)
+      LocalOrgans.prescribeSpecialRegionSystem.region LocalOrgans.prescribeSpecialRegionSystem.law
+      (fun _ => specificCircumstances)
+  else .negated
 
 @[legal_model] def specialRegionSystemBinding :
     LegalModel (OrgId → CnLaw.Semantics.Legislation.Kind → FactStatus → FactStatus) :=

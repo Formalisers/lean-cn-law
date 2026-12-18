@@ -1,7 +1,7 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 
-open CnLaw CnLaw.Organization
+open CnLaw CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLaw.Semantics.OrganizationAuthority (npcOrgId)
@@ -12,9 +12,9 @@ private def sentences := article31.reviewProjection.sentences
 #guard sentences.all (·.source.provision.paragraph == "1")
 
 #guard establishSpecialRegion.model.expected.modality == .power
-#guard establishSpecialRegion.model.expected.region == .specialAdministrativeRegion
-#guard prescribeSpecialRegionSystem.model.expected.region == establishSpecialRegion.model.expected.region
-#guard prescribeSpecialRegionSystem.model.expected.legislator == .organization npcOrgId
+#guard establishSpecialRegion.region == .specialAdministrativeRegion
+#guard prescribeSpecialRegionSystem.model.expected.region == establishSpecialRegion.region
+#guard prescribeSpecialRegionSystem.legislator == .organization npcOrgId
 
 #guard specialRegionEstablishment .undetermined == .undetermined
 #guard specialRegionEstablishment .negated == .negated
@@ -39,3 +39,23 @@ private def related31 (sources : List LawSource.SourceText) :=
         paragraph.quotation ==
           String.join ((sentences.filter (·.source.provision.edition == row.source.provision.edition)).map
             (·.source.quotation))))
+
+private def establishment := establishSpecialRegion.model.expected.establishment
+#guard establishment establishSpecialRegion.state .specialAdministrativeRegion
+  (fun basis => if basis == establishSpecialRegion.requirement then .undetermined else .negated)
+  == .undetermined
+#guard establishment establishSpecialRegion.state .province (fun _ => .established) == .negated
+#guard establishment ⟨"other"⟩ .specialAdministrativeRegion (fun _ => .established) == .negated
+
+private def regimePath := prescribeSpecialRegionSystem.model.expected.legislativePath
+#guard regimePath (.organization npcOrgId) .specialAdministrativeRegion prescribeSpecialRegionSystem.law
+  (fun key => if key == prescribeSpecialRegionSystem.circumstances then .established else .negated)
+  == .established
+#guard regimePath (.organization npcOrgId) .specialAdministrativeRegion prescribeSpecialRegionSystem.law
+  (fun key => if key == establishSpecialRegion.requirement then .established else .undetermined)
+  == .undetermined
+#guard regimePath (.organization npcOrgId) .county prescribeSpecialRegionSystem.law (fun _ => .established)
+  == .negated
+#guard establishSpecialRegion.termEntries.any (fun e => e.declaresTerm && e.spelling == "特别行政区")
+#guard prescribeSpecialRegionSystem.termEntries.any (fun e =>
+  !e.declaresTerm && e.spelling == "特别行政区")
