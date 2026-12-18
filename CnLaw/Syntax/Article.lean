@@ -1002,6 +1002,29 @@ def ClauseTree.checkedSyntaxCandidates (tree : ClauseTree Component) :
   return tree.subtrees.flatMap fun part =>
     part.value.cat.note.toList.flatMap (·.syntaxCandidates)
 
+/-- Verify the ordered, source-present endpoints used by a rule for a candidate.
+Reject duplicate occurrences of an expected quotation: spelling is only an
+assertion about an already resolved node, never a way to choose between nodes.
+Unary wrappers around one occurrence do not create a second source span. -/
+def ClauseTree.matchesSyntaxAttachment (tree : ClauseTree Component) (key : Lean.Name)
+    (modifiers : List (List String)) (current : List String) (target : String) : Bool := Id.run do
+  let .ok alternatives := tree.checkedSyntaxCandidates | return false
+  let [candidate] := alternatives.filter (·.key == some key) | return false
+  let locations := candidateLocations tree
+  let tokens := (PhraseStructure.Tree.yield tree).map SourceComponent.text
+  let spelling := fun (span : CandidateSpan) =>
+    String.join ((tokens.drop span.1).take (span.2 - span.1))
+  let matchesEndpoint := fun (ref : Lean.Name) (expected : String) =>
+    match locations.filter (fun (_, label) => hasSyntaxReference label ref) with
+    | [(span, _)] => spelling span == expected &&
+        ((locations.map Prod.fst).filter (fun other => spelling other == expected)).eraseDups == [span]
+    | _ => false
+  let matchesList := fun (refs : List Lean.Name) (expected : List String) =>
+    refs.length == expected.length && (refs.zip expected).all (fun (ref, text) => matchesEndpoint ref text)
+  return candidate.modifiers.length == modifiers.length &&
+    (candidate.modifiers.zip modifiers).all (fun (refs, texts) => matchesList refs texts) &&
+    matchesList candidate.fromTargets current && matchesEndpoint candidate.target target
+
 /-- Verify the structural candidate on this tree before looking up its typed
 model. A syntax-only candidate is visible but explicitly unavailable to reasoning.
 The caller supplies the tree for the selected edition. -/
@@ -1333,6 +1356,27 @@ structure ArticleSentence where
   generatedSyntaxModels : (Instant : Type) → List (Nat × GeneratedNodeModel)
   fieldUses : List ArticleFieldUse
 
+/-- Check all typed inheritance requested by this realized layout, independently
+of the list of successfully generated models. -/
+def ArticleSentence.projectedModelProblems (sentence : ArticleSentence)
+    (required : List (Nat × Anchor)) : List String :=
+  let tokens := (PhraseStructure.Tree.terminals sentence.tree.tree).zipIdx
+  let models := sentence.generatedSyntaxModels Unit
+  required.filterMap fun (index, anchor) =>
+    let locator := s!"{sentence.key} [{sentence.tree.reading.source.provision.edition}], token {index}, slot {anchor.slot}"
+    match tokens.filter (fun ((category, _), _) => category.slot == some anchor.slot) with
+    | [((_, word), actual)] =>
+      if actual != index || sentence.reviewTokens[index]? != some word then
+        some s!"{locator}: inherited model is attached to the wrong source occurrence"
+      else
+        match models.filter (fun (i, _) => i == index) with
+        | [(_, model)] =>
+          if model.model.reading.source.provision == sentence.tree.reading.source.provision then
+            none
+          else some s!"{locator}: inherited model has a different legal source or edition"
+        | _ => some s!"{locator}: expected one inherited model"
+    | _ => some s!"{locator}: expected one source occurrence"
+
 /-- AI: Get origin token coordinates from the compiled instrument sentence;
 an unrelated quotation or moved span fails `InterpretiveSourceSpan.matches`. -/
 def ArticleSentence.interpretiveSourceSpan (sentence : ArticleSentence) (excerpt : String) :
@@ -1404,6 +1448,19 @@ def Article.projectReadings (article : Article Edition) (family : CnLaw.Edition.
       if sentence.subreadings.isEmpty then none
       else some ⟨key, sentence.tree.reading.source, sentence.subreadings, sentence.key⟩
 
+def ArticleSentence.checkProjectedModels (editions : List Edition)
+    (layoutAt : Edition → Option Layout) (viewAt : Edition → Option ArticleSentence) :
+    List String :=
+  editions.flatMap fun edition =>
+    match layoutAt edition, viewAt edition with
+    | none, none => []
+    | some layout, some view =>
+      view.projectedModelProblems ((layout.indexedProjections 0).2.map (fun (n, p) => (n, p.anchor)))
+    | _, _ => ["inherited model: inconsistent realized layout and sentence"]
+
+initialize articleModelCoverageTag : Lean.TagAttribute ←
+  Lean.registerTagAttribute `article_projected_model_coverage "Check every requested projected model at its source occurrence"
+
 initialize articleProjectionTag : Lean.TagAttribute ←
   Lean.registerTagAttribute `article_review_projection "Compile a sentence's review syntax and typed references"
 
@@ -1470,7 +1527,8 @@ def ArticleSentence.atEdition? {Edition Value : Type} {Component : Type u} [Deci
         let selected := if generatedReview then selected.map fun (i, sub) =>
           (i, { sub with model := { sub.model with reading := generatedReadingFields sub.model.reading } })
           else selected
-        let generated := fun Instant => (layout.indexedProjections 0).2.filterMap fun (i, node) =>
+        let projections := (layout.indexedProjections 0).2
+        let generated := fun Instant => projections.filterMap fun (i, node) =>
           (node.generate bound Instant).map (fun value => (i, value))
         some ⟨key, Value, model, tokens, selected, bound, generated,
           fieldUses model.reading.source⟩
@@ -2050,6 +2108,16 @@ elab "article_review_projections" : term => do
   let refs := names.toArray.map mkIdent
   elabTerm (← `([$refs,*])) (some (mkApp (mkConst ``List [.zero]) (mkConst ``ArticleProjection)))
 
+open Elab Term in
+/-- Enumerate all typed model-coverage entries emitted by formalized_article. -/
+elab "article_projected_model_checks" : term => do
+  let env ← getEnv
+  let names := (env.constants.toList.filterMap fun (name, _) =>
+    if articleModelCoverageTag.hasTag env name then some name else none).mergeSort Name.quickLt
+  let refs := names.toArray.map mkIdent
+  elabTerm (← `([$refs,*])) (some (mkApp (mkConst ``List [.zero])
+    (mkApp (mkConst ``List [.zero]) (mkConst ``String))))
+
 private def FieldUseSource.toIndexJson (use : FieldUseSource) : Lean.Json :=
   let anchor (source : CnLaw.LawSource.SourceText) :=
     Lean.Json.mkObj [
@@ -2614,7 +2682,8 @@ private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]?) => dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? , $_note:term) =>
     dep.any (·.getId == `conj)
-  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $[export_term $_id:ident]? => $_val:term) =>
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $[export_term $_id:ident]?
+      $[condition_input $_input:ident]? => $_val:term) =>
     dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
     marks.any (·.getId == `conj)
@@ -2640,6 +2709,8 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
       `(articleIndentedLine| | $tag $text [$first, $second] at_slot $anchor , $review)
     | some (.grammatical quotation) =>
       if slot.isSome then Macro.throwErrorAt line "a grammatical relation has no model anchor"
+      if [`NOUN, `PROPN, `VERB, `ADJ, `NUM].contains tag.getId then
+        Macro.throwErrorAt line "a material token cannot inherit a grammar-only relation as its model"
       let owner := Syntax.mkStrLit quotation
       let explanation := Syntax.mkStrLit ("标记直接上层「" ++ quotation ++ "」的句法关系。")
       let review ← match note with
@@ -2985,6 +3056,7 @@ macro_rules
     let mut competitionCommands : Array (TSyntax `command) := #[]
     let mut reviewFamily : Option (TSyntax `ident) := none
     let mut views : Array (TSyntax `term) := #[]
+    let mut inheritedChecks : Array (TSyntax `term) := #[]
     for authoredItem in items do
       -- AI: Use the retained start as the candidate witness, not as proof
       -- of text identity. Explicit edition locators remain available.
@@ -3094,6 +3166,9 @@ macro_rules
           clauseCommands := clauseCommands.push (← `(
             def $occurrences := ArticleSentence.retainedTermEntries $family $windows $retainedSyntax $view))
           views := views.push ⟨view.raw⟩
+          inheritedChecks := inheritedChecks.push (← `(
+            ArticleSentence.checkProjectedModels $editions
+              (fun edition => (($retainedSyntax edition).join).map ClauseTree.layout) $view))
           continue
       let (mapping, reading, evidence, editionScope, tree) ← match authoredItem with
         | `(articleSentenceSpec| | S $mapping:ident source $edition:term $article:num $paragraph:str
@@ -3237,6 +3312,9 @@ macro_rules
             @[terminology_projection, legal_auxiliary "AI: exact edition-specific terminology occurrences"]
             def $name := ($editions).flatMap (ArticleSentence.retainedTermEntries $family $evidence $fixed $view)))
         views := views.push ⟨view.raw⟩
+        inheritedChecks := inheritedChecks.push (← `(
+          ArticleSentence.checkProjectedModels $editions
+            (fun edition => (($fixed edition).join).map ClauseTree.layout) $view))
         continue
       if !words.isEmpty || !termCommands.isEmpty || registersTermModels authoredTree.raw then
         let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
@@ -3267,10 +3345,14 @@ macro_rules
         private def $cached :=
           (ClauseTree.layout $authored).prepareForReview (($mapping).components.map CnLaw.LegalModel.SourceComponent.text)))
       let key := quote mapping.getId
-      views := views.push (← `(fun edition =>
+      let view ← `(fun edition =>
         ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapter edition
           (fun _ => []) (fun source => ClauseTree.references source $authored)
-          (ClauseTree.editionSubreadings $authored) (some $cached)))
+          (ClauseTree.editionSubreadings $authored) (some $cached))
+      views := views.push view
+      inheritedChecks := inheritedChecks.push (← `(
+        ArticleSentence.checkProjectedModels $editions
+          (fun _ => some (ClauseTree.layout $authored)) $view))
     let grouped ← `(@[legal_auxiliary "同一个条文的各版句法、类型化模型和定序复核字段"]
       def $name := fun edition =>
         ([$views,*]).filterMap fun clause => clause edition)
@@ -3282,7 +3364,10 @@ macro_rules
       let readings := mkIdentFrom name (name.getId.str "readingProjection")
       let typedEntry ← `(@[legal_auxiliary "AI: per-edition typed candidates with their word coordinates"]
         def $readings : List SentenceReadingProjection := Article.projectReadings $name $family)
-      return mkNullNode (compiled.push entry |>.push typedEntry)
+      let coverage := mkIdentFrom name (name.getId.str "projectedModelCoverage")
+      let checked ← `(@[article_projected_model_coverage, legal_auxiliary "AI: verify inherited models at each actual edition occurrence"]
+        def $coverage : List String := List.flatten [$inheritedChecks,*])
+      return mkNullNode (compiled.push entry |>.push typedEntry |>.push checked)
     else
       return mkNullNode compiled
 

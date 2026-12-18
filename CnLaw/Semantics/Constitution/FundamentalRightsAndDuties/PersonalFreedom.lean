@@ -1,4 +1,5 @@
 import CnLaw.Syntax.RuleConditions
+import CnLaw.Syntax.SemanticCompleteness
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
@@ -97,7 +98,7 @@ formalized_article article37
                     ⟨"cn.constitution.art37.procuratorateApproval"⟩ =>
                       { explanation := "人民检察院批准逮捕这一授权路径；具体批准行为另证。"
                         value := .term procuratorateApproval  }
-              | CCONJ "或者"
+              | CCONJ "或者" []
               | VERB "决定" .conj condition_input procuratorateDecision =>
                   model_word root_field procuratorateDecision : ObjectId :=
                     ⟨"cn.constitution.art37.procuratorateDecision"⟩ =>
@@ -169,7 +170,9 @@ formalized_article article37
         -- AI 层级原文：动词短语｜非法拘禁
         | VERB
           | ADV "非法" .advmod
-          | VERB "拘禁"
+          | VERB "拘禁" condition_input detentionAction =>
+              model_word root_field detentionAction : ObjectId := ⟨"cn.constitution.art37.detention"⟩ =>
+                { explanation := "拘禁行为；是否非法另由证据核定。", value := .term detentionAction }
         | CCONJ "和"
         -- AI 层级原文：动词短语｜以其他方法非法剥夺或者限制公民的人身自由
         | VERB .conj
@@ -187,13 +190,17 @@ formalized_article article37
           | VERB
             -- AI 层级原文：动词短语｜剥夺
             | VERB
-              | VERB "剥夺"
+              | VERB "剥夺" condition_input deprivationAction =>
+                  model_word root_field deprivationAction : ObjectId := ⟨"cn.constitution.art37.deprivation"⟩ =>
+                    { explanation := "剥夺公民的人身自由；其他方法与非法性另证。", value := .term deprivationAction }
               , { description := "「剥夺」是并列行为中的第一项，备选读法可只由此项承接「以其他方法」。",
                   syntaxRef := some `deprivationOnly }
             | CCONJ "或者"
             -- AI 层级原文：动词短语｜限制
             | VERB .conj
-              | VERB "限制"
+              | VERB "限制" condition_input restrictionAction =>
+                  model_word root_field restrictionAction : ObjectId := ⟨"cn.constitution.art37.restriction"⟩ =>
+                    { explanation := "限制公民的人身自由；所需方式随选定读法而定。", value := .term restrictionAction }
             , { description := "默认修饰对象是两个行为的并列组。", syntaxRef := some `deprivationOrRestriction }
           -- AI 层级原文：名词短语｜公民的人身自由
           | NOUN
@@ -243,7 +250,9 @@ formalized_article article37
       -- AI 层级原文：动词短语｜非法搜查公民的身体
       | VERB
         | ADV "非法" .advmod
-        | VERB "搜查"
+        | VERB "搜查" condition_input searchAction =>
+            model_word root_field searchAction : ObjectId := ⟨"cn.constitution.art37.search"⟩ =>
+              { explanation := "搜查公民身体；是否非法另由证据核定。", value := .term searchAction }
         -- AI 层级原文：名词短语｜公民的身体
         | NOUN
           | NOUN "公民" =>
@@ -319,10 +328,43 @@ private def methodAttachmentReading : SyntaxModelAlternative defaultFreedomRule 
       (.established, .established, .negated, .negated, .negated, .negated, .established, .established)
       (by decide) }
 
+-- 证明针对这个实际挂接方向，不仅针对候选名。
+private def methodAttachmentMatches :=
+  prohibitDetentionAndSearch.syntax.matchesSyntaxAttachment methodAttachmentReading.key
+    [["以其他方法"]] ["剥夺或者限制"] "剥夺"
+
+#guard methodAttachmentMatches
+
 /-- With no choice, use the main tree. An explicit unmatched choice is an
 error, not permission to run the default rule instead. -/
 def freedomRuleForSyntax (choice : Option Lean.Name := none) :
-    Except SyntaxSelectionError FreedomRule :=
+    Except SyntaxSelectionError FreedomRule := do
+  if choice == some methodAttachmentReading.key && !methodAttachmentMatches then
+    throw .invalidCandidateTree
   prohibitDetentionAndSearch.syntax.selectSyntaxModel choice defaultFreedomRule [methodAttachmentReading]
+
+/-- Facts are requested using the action identities defined at the four source
+leaves. No evidence for an action must be represented as undetermined. -/
+structure Article37ConductFacts where
+  inScope : FactStatus
+  citizen : FactStatus
+  otherMethod : FactStatus
+  unlawfulDetention : FactStatus
+  unlawfulOther : FactStatus
+  unlawfulSearch : FactStatus
+  actionEvidence : ObjectId → FactStatus
+
+def article37ConductStatus (facts : Article37ConductFacts) (choice : Option Lean.Name := none) :
+    Except SyntaxSelectionError (FactStatus × FactStatus) := do
+  unless [`detentionAction, `deprivationAction, `restrictionAction, `searchAction].all
+      (SemanticCompleteness.hasUniqueInputLeaf prohibitDetentionAndSearch.syntax) do
+    throw .invalidCandidateTree
+  let rule ← freedomRuleForSyntax choice
+  let m := prohibitDetentionAndSearch.model.expected
+  return (rule.activeStatus (facts.inScope, facts.citizen,
+      facts.actionEvidence m.detentionAction, facts.unlawfulDetention, facts.otherMethod,
+      facts.actionEvidence m.deprivationAction, facts.actionEvidence m.restrictionAction, facts.unlawfulOther),
+    m.bodySearchBan.activeStatus (facts.inScope, facts.citizen,
+      facts.actionEvidence m.searchAction, facts.unlawfulSearch))
 
 end CnLaw.Semantics.Constitution.PersonalFreedom

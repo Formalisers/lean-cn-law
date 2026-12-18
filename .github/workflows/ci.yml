@@ -336,6 +336,26 @@ jobs:
             IO.println s!"Verified interpretation proofs at {expected.length} declared syntax nodes"
           LEAN
 
+      - name: Check semantic completeness for audited rule inputs
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          lake build CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
+          lake env lean Tests/SemanticCompleteness.lean
+          lake env lean --stdin <<'LEAN'
+          import CnLaw
+          open CnLaw.Syntax
+          #eval do
+            let projections : List ArticleProjection := article_review_projections
+            let checks : List (List String) := article_projected_model_checks
+            unless !checks.isEmpty && checks.length == projections.length do
+              throw (IO.userError "The compiled inherited-model checks do not cover every registered article")
+            let problems := checks.flatten
+            unless problems.isEmpty do
+              throw (IO.userError (String.intercalate "\n" problems))
+            IO.println s!"Verified inherited model positions for {checks.length} registered article declarations"
+          LEAN
+          python3 tools/linglib-pilot/article_layer_advisory.py --require-coverage
+
       - name: Generate and verify the terminology catalogue
         id: terminology
         if: steps.changes.outputs.docs_only != 'true'

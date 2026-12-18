@@ -2,6 +2,7 @@ import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
+import CnLaw.Syntax.SemanticCompleteness
 import CnLaw.Kernel.Norm
 import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
@@ -174,7 +175,7 @@ formalized_article article2
           | NOUN "法律"
             , { explanation := "「法律」限定规定的来源，不把这里预设为任何具体法律名称、法规或任意规范性文件。"
                 value := .fromSyntax }
-          | NOUN "规定" =>
+          | NOUN "规定" condition_input legalBasis =>
               model_word root_field legalBasis : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.art2.legalBasis"⟩ =>
                   { explanation := "「法律规定」是管理活动的法定依据要求；具体依据与程序须另查实际适用法律。"
@@ -196,7 +197,7 @@ formalized_article article2
             , { explanation := "「途径」是达到管理目的的渠道，不自行授予任何主体或程序。"
                 value := .fromSyntax }
           | CCONJ "和" []
-          | NOUN "形式" .conj =>
+          | NOUN "形式" .conj condition_input channels =>
               model_word root_field channels : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.channelsAndForms"⟩ =>
                   { explanation := "「各种途径和形式」是开放的方式限定，不是一份穷尽清单，也不豁免「依照法律规定」。"
@@ -350,6 +351,16 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
 @[legal_model] def publicManagementRequirements (_ : PublicManagementMatter)
     (legalBasis meansAndForms : FactStatus) : FactStatus :=
   publicManagement.model.expected.managementConditions legalBasis meansAndForms
+
+/-- Read the two shared conditions from the fact context by their source-bound
+model identities. A missing syntax binding must not certify the management act. -/
+def publicManagementRequirementsFromEvidence (matter : PublicManagementMatter)
+    (evidence : CnLaw.Objects.ObjectId → FactStatus) : Option FactStatus := do
+  unless [`legalBasis, `channels].all
+      (CnLaw.Syntax.SemanticCompleteness.hasUniqueInputLeaf publicManagement.syntax) do
+    none
+  let m := publicManagement.model.expected
+  return publicManagementRequirements matter (evidence m.legalBasis) (evidence m.channels)
 
 @[legal_model] def publicManagementRequirementsBinding :
     LegalModel (PublicManagementMatter → FactStatus → FactStatus → FactStatus) :=

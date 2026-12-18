@@ -1,5 +1,5 @@
 import CnLaw.Syntax.Article
-open Lean Elab Command
+open Lean Elab Command CnLaw.Syntax
 private def leaves := [
   `CnLaw.Syntax.articleWrittenLeaf, `CnLaw.Syntax.articleWrittenReviewedLeaf,
   `CnLaw.Syntax.articleWrittenFieldsLeaf, `CnLaw.Syntax.articleWrittenLinkedLeaf,
@@ -46,20 +46,43 @@ private partial def layers (f : FileMap) (s : Syntax) : List Json :=
 -- An authored spelling and POS alone is not a semantic binding.
 -- This is a finding list, not a proof of coverage or of rule consumption.
 private partial def bareLeaves (f : FileMap) (s : Syntax)
-    (owner : Option (Nat × String) := none) : List Json :=
+    (owner : Option (Nat × String) := none) (windows : List (String × Option String) := [])
+    (directSourceTerm : Bool := false) : List Json :=
   let owner := if [`CnLaw.Syntax.articleIndentedPhrase, `CnLaw.Syntax.articleIndentedTerm,
       `CnLaw.Syntax.articleSourceAddressInForce, `CnLaw.Syntax.articleSourceAddressAtRoot,
       `CnLaw.Syntax.articleSourceAtRoot].contains s.getKind then
     some ((f.toPosition (s.getPos?.getD ⟨0⟩)).line, quotation s)
     else owner
-  if s.isOfKind `CnLaw.Syntax.articleWrittenLeaf then
-    let tag := s[1].getId.toString
-    let quote := s[2].isStrLit?.getD ""
+  let finding := fun (tag quote reason : String) =>
     let pos := f.toPosition (s.getPos?.getD ⟨0⟩)
     if quote.isEmpty then [] else
       [Json.mkObj [("line", toJson pos.line), ("role", toJson tag), ("quotation", toJson quote),
-        ("ownerLine", toJson (owner.map Prod.fst)), ("ownerText", toJson (owner.map Prod.snd))]]
-  else s.getArgs.toList.flatMap (fun child => bareLeaves f child owner)
+        ("reason", toJson reason), ("ownerLine", toJson (owner.map Prod.fst)), ("ownerText", toJson (owner.map Prod.snd)),
+        ("versionWindows", toJson (windows.reverse.map fun (first, last) =>
+          Json.mkObj [("from", toJson first), ("through", toJson last)]))]]
+  if s.isOfKind `CnLaw.Syntax.articleWrittenLeaf then
+    finding s[1].getId.toString (s[2].isStrLit?.getD "") "spelling-only"
+  else if s.isOfKind `CnLaw.Syntax.articleWrittenFieldsLeaf then
+    match (⟨s⟩ : TSyntax `articleIndentedLine) with
+    | `(articleIndentedLine| | $tag:ident $word:str $[. $_:ident]? , { $fields:structInstField,* }) =>
+      if fields.getElems.any (fun field =>
+        String.ofList ((field.raw.reprint.getD "").toList.filter (fun c => !c.isWhitespace)) == "value:=.fromSyntax") then
+        finding tag.getId.toString word.getString "unverified-inheritance"
+      else []
+    | _ => []
+  else
+    match (⟨s⟩ : TSyntax `articleIndentedLine) with
+    | `(articleIndentedLine| | ($body:term)) => bareLeaves f body.raw owner windows true
+    | _ => match (⟨s⟩ : TSyntax `term) with
+      | `(node_version retained_from $first:term $[through $last:term]? => $body:term) =>
+        let source := fun (term : TSyntax `term) => (term.raw.reprint.getD "").trimAscii.toString
+        bareLeaves f body.raw owner ((source first, last.map source) :: windows) true
+      | `(node_version retained_from $_:term $[through $_:term]? absent) => []
+      | `(ClauseTree.writtenToken $tag:term $word:str) =>
+        if directSourceTerm then
+          finding ((tag.raw.reprint.getD "").trimAscii.toString.splitOn "." |>.getLast!) word.getString "spelling-only"
+        else []
+      | _ => s.getArgs.toList.flatMap (fun child => bareLeaves f child owner windows)
 
 private def articleLayers (env : Environment) (path : String) : IO (List Json) := do
   let input ← IO.FS.readFile path
@@ -77,7 +100,8 @@ private def articleLayers (env : Environment) (path : String) : IO (List Json) :
       let lines := layers context.fileMap command
       let start := (context.fileMap.toPosition (command.getPos?.getD ⟨0⟩)).line
       let stop := (context.fileMap.toPosition (command.getTailPos?.getD ⟨0⟩)).line
-      result := Json.mkObj [("start", toJson start), ("end", toJson stop),
+      result := Json.mkObj [("article", toJson command[1].getId.toString),
+        ("start", toJson start), ("end", toJson stop),
         ("layers", toJson lines), ("bareLeaves", toJson (bareLeaves context.fileMap command))] :: result
   return result.reverse
 
