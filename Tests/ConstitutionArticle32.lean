@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»
 
 open CnLaw CnLaw.Organization
 open CnLaw.Semantics.Constitution.ForeignPersons
@@ -25,3 +25,35 @@ private def decision := asylum.model.expected
 #guard decision.conferred (.established, .undetermined) == .undetermined
 #guard decision.conferred (.established, .negated) == .negated
 #guard decision.conferred (.established, .established) == .established
+
+open CnLaw.Objects
+
+#guard sentences.all (fun row =>
+  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
+      (·.reference.key == row.source.provision.edition)) >>= fun version =>
+    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 32
+      (if row.source.provision.paragraph == "1" then 1 else 2)).any
+        (·.quotation == row.source.quotation))
+
+#guard protectAndComply.termEntries.any (fun row => row.declaresTerm && row.spelling == "外国人")
+#guard asylum.termEntries.any (fun row => !row.declaresTerm && row.spelling == "外国人")
+
+private def protection := territorial.protectionFor
+private def compliance := territorial.complianceFor
+#guard protection protectAndComply.state protectAndComply.protectedRight
+  (fun key => if key == protectAndComply.lawfulness then .undetermined else .established) == .undetermined
+#guard protection protectAndComply.state protectAndComply.protectedInterest
+  (fun key => if key == protectAndComply.territory then .negated else .established) == .negated
+#guard protection protectAndComply.state ⟨"unlisted"⟩ (fun _ => .established) == .negated
+#guard compliance protectAndComply.complianceLaw
+  (fun key => if key == protectAndComply.lawfulness then .negated else .established) == .established
+#guard compliance protectAndComply.complianceLaw
+  (fun key => if key == protectAndComply.complianceTerritory then .undetermined else .established) == .undetermined
+
+#guard decision.grantFor asylum.state .established (fun key =>
+  if key == asylum.politicalGround then .undetermined else .established) == .undetermined
+#guard decision.grantFor asylum.state .established (fun key =>
+  if key == protectAndComply.territory then .negated else .established) == .established
+#guard decision.grantFor ⟨"other"⟩ .established (fun _ => .established) == .negated
+#guard decision.conferredFor asylum.state .established (fun key =>
+  if key == asylum.decision then .undetermined else .established) == .undetermined
