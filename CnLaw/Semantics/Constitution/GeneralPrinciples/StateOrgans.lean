@@ -192,8 +192,10 @@ formalized_article article1
                         syntaxRef := some `foundationPhrase }
                 , { description := "前两项限定人民民主专政。"
                     syntaxCandidates := [{
+                      key := some `threeQualifiersOfState
                       modifiers := [[`leadershipPhrase], [`foundationPhrase],
                         [`peoplesDemocraticDictatorshipTerm, `politicalSystem]]
+                      fromTargets := [`peoplesDemocraticDictatorshipTerm,`peoplesDemocraticDictatorshipTerm,`socialismTerm]
                       target := `stateTerm
                       separator := some `coordination
                       reason := "第二、三项之间没有同样的分隔，故前两项成组更自然。" ++
@@ -212,7 +214,7 @@ formalized_article article1
                   { explanation := "把带有两项限定的人民民主专政接到「社会主义」。"
                     scopeFacets := [⟨"修饰范围", "直接修饰「社会主义」，不凭此节点单独认定国家的制度。"⟩] }
             , { description := "带有两项限定的人民民主专政，经「的」修饰社会主义。"
-                syntaxCandidates := [{ target := `stateTerm, reason := "本款采用与「的」相邻的「社会主义」为修饰对象。此候选不参与法律推理。" }] }
+                syntaxCandidates := [{ key := some `directStateQualifier, fromTargets := [`socialismTerm], target := `stateTerm, reason := "本款采用与「的」相邻的「社会主义」为修饰对象。此候选不参与法律推理。" }] }
           | NOUN "社会主义" export_term socialismTerm =>
                   (model_word root_field ideology : ObjectId := ⟨"cn.constitution.socialism"⟩ =>
                     { explanation := "引用同一个社会主义概念；本款用前面的制度短语限定它。"
@@ -975,16 +977,20 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
 
 /-- 第2条第三款的管理须依法律规定，通过各种法定途径和形式。
 不能从权力属于人民的原则直接推定某个事实上的管理行为已获授权。 -/
-@[legal_model] def publicManagementPermitted (_ : PublicManagementMatter) (legalBasis : FactStatus) := legalBasis
+@[legal_model] def publicManagementRequirements (_ : PublicManagementMatter)
+    (legalBasis meansAndForms : FactStatus) : FactStatus :=
+  publicManagement.model.expected.managementConditions legalBasis meansAndForms
 
-@[legal_model] def publicManagementPermittedBinding : LegalModel (PublicManagementMatter → FactStatus → FactStatus) :=
+@[legal_model] def publicManagementRequirementsBinding :
+    LegalModel (PublicManagementMatter → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := constitutionFamily.source .amended2018 2 "3" "人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。"
      methods := [.literal],conclusion := "人民通过依法规定的各种途径和形式管理国家、经济文化和社会事务。"
      scopeNote := "本款不闭合具体途径；实际适用法律和程序另核。"
-     externalFacts := ["具体法律依据、行为和适用程序。"] },publicManagementPermitted⟩
+     externalFacts := ["具体法律依据。", "实际采用的途径、形式及其适用程序。"] },
+    publicManagementRequirements⟩
 
 @[legal_model] def publicManagementMatters : LegalModel (List (Action × PublicManagementMatter)) :=
-  ⟨publicManagementPermittedBinding.reading,[(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)]⟩
+  ⟨publicManagementRequirementsBinding.reading,[(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)]⟩
 
 @[legal_model] def publicManagementMattersMapping : EnumerationMapping publicManagementMatters :=
   { entries := [("人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务",
@@ -1236,6 +1242,8 @@ formalized_article article3
             | NOUN "下"
             , { description := "默认直接限定「充分发挥」；不是独立的授权依据。"
                 syntaxCandidates := [{
+                  key := some `divisionBackground
+                  fromTargets := [`localExercisePhrase]
                   target := `divisionTopic
                   reason := "逗号容许读成划分的总体背景；语序与中国政府网英译更支持限定「充分发挥」。" }] }
           | PUNCT "，"
@@ -1265,6 +1273,7 @@ formalized_article article3
                         { explanation := "「积极性」与「主动性」并列，是同一原则下并列要求充分发挥的另一个面向。"
                           value := .term localEnthusiasm
                           scopeFacets := [⟨"关系范围", "不把两个并列词读成互相替代，也不当成具体职权清单。"⟩] }
+            , { description := "「充分发挥」是当前修饰对象。", syntaxRef := some `localExercisePhrase }
           , { description := "在中央统一领导下发挥地方主动性、积极性。"
               formalization := fun node =>
                 model_phrase leadershipScope : (PropertyAttribution ObjectId ObjectId) :=

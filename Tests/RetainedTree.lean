@@ -214,7 +214,7 @@ private def corpusSource := CnLaw.Generated.Constitution.RetainedParagraphs.sour
 -- not silently disappear in an earlier review of a common parent.
 private def candidateSource : RetainedSource Edition ReviewTypeBinding Unit :=
   ⟨fun e => (editionFamily.reference? e).map fun ref =>
-    let text := if e == .amended2018 then "和谐关系。" else "关系。"
+    let text := if e == .amended2018 then "和谐社会关系。" else "社会关系。"
     { source := LawSource.SourceText.inEdition ref 4 "1" text
       methods := [.literal], conclusion := text, scopeNote := "仅检查句法引用。" },
     fun _ _ => some ()⟩
@@ -226,7 +226,8 @@ formalized_article invalidCandidate retained_from .amended2004 where
     | NOUN
       | ([node_version retained_from .amended2004 through .amended2004 absent,
           node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+      | (fixtureTerm `society "社会")
       | (fixtureTerm `relation "关系")
       , { description := "错误：两版共用的说明引用晚版节点。"
-          syntaxCandidates := [{ target := `harmony, reason := "测试" }] }
+          syntaxCandidates := [{ key := some `lateAttachment, modifiers := [[`society]], fromTargets := [`relation], target := `harmony, reason := "测试" }] }
     | PUNCT "。"

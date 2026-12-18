@@ -46,7 +46,7 @@ formalized_article article22
               | VERB "服务"
             | PART "的"
             , { description := "本读法取两项目标共同限定后列文化事业；不以此直接推出经营许可条件。",
-                syntaxCandidates := [{ target := `literatureOnly, reason := "也可就近只修饰文学艺术事业。" }],
+                syntaxCandidates := [{ key := some `onlyLiterature, fromTargets := [`culturalServices], target := `literatureOnly, reason := "也可就近只修饰文学艺术事业。" }],
                 formalization := fun node =>
                   model_phrase root_field serviceGoals : (FactStatus → FactStatus → FactStatus) :=
                     FactStatus.and => node }
@@ -95,7 +95,8 @@ formalized_article article22
               | ADJ "其他"
               | NOUN "文化"
               | NOUN "事业"
-            , { description := "「其他」保留开放类别；不凭名称为未列项目认定法律资格。" }
+              , { description := "「其他」保留开放类别；不凭名称为未列项目认定法律资格。" }
+            , { description := "当前修饰对象是整个并列组。", syntaxRef := some `culturalServices }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜开展群众性的文化活动
       | VERB .conj

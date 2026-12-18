@@ -113,40 +113,80 @@ private def secondSentence := arrestProtection.model.expected
 #guard arrestProtection.authorizationRoutes ==
   [secondSentence.procuratorateApproval, secondSentence.procuratorateDecision,
     secondSentence.courtDecision]
-#guard secondSentence.arrestProhibition.effect ==
-  (.prohibition, secondSentence.arrest)
+#guard arrestRuleFromTree.toOption.any (fun rule => rule.effect == (.prohibition, secondSentence.arrest))
 
-private def arrestRule := secondSentence.arrestProhibition
-#guard arrestRule.activeStatus
+-- Each occurrence must resolve the Article 33 definition, not the spelling.
+#guard firstSentence.citizenForFreedom.effect == .definition
+#guard secondSentence.citizenForArrest.activeStatus
+  (.established, .established, .undetermined) == .undetermined
+#guard secondSentence.citizenForArrest.activeStatus
+  (.established, .established, .established) == .established
+#guard prohibitDetentionAndSearch.model.expected.citizenForDeprivation.effect == .definition
+#guard prohibitDetentionAndSearch.model.expected.citizenForSearch.effect == .definition
+
+private def arrestRule := arrestRuleFromTree.toOption.map (·.activeStatus)
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .negated, .negated, .negated, .negated)
   == .established
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .established, .negated, .negated, .established)
   == .negated
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .negated, .established, .negated, .established)
   == .negated
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .negated, .negated, .established, .established)
   == .negated
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .negated, .negated, .negated, .undetermined)
   == .established
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .established, .negated, .negated, .negated)
   == .established
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .established, .established, .negated, .negated, .undetermined)
   == .undetermined
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .negated, .established, .negated, .negated, .negated, .negated)
   == .negated
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.established, .established, .undetermined, .negated, .negated, .negated, .negated)
   == .undetermined
-#guard arrestRule.activeStatus
+#guard arrestRule.any fun active => active
   (.negated, .established, .established, .negated, .negated, .negated, .negated)
   == .negated
+
+-- The old explicit equation is an independent oracle only in the test.
+-- Compare all 81 procedural assignments, including contradictory and absent evidence.
+private def statuses : List FactStatus := [.established, .negated, .undetermined]
+#guard arrestRule.any fun active =>
+  statuses.all fun a => statuses.all fun b => statuses.all fun c => statuses.all fun execution =>
+    active (.established, .established, .established, a, b, c, execution) ==
+      ((a.or (b.or c)).and execution).not
+
+-- Remove the condition marker from the realized tree but keep every original word.
+private def removeConditionGrouping (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding)
+    (target : ConditionGrouping) : ClauseTree CnLaw.LegalModel.ReviewTypeBinding :=
+  tree.fold fun label changed =>
+    let update := fun cat : ClauseCategory CnLaw.LegalModel.ReviewTypeBinding =>
+      { cat with note := cat.note.map fun note =>
+        if note.conditionGrouping == some target then { note with conditionGrouping := none }
+        else note }
+    match label with
+    | .terminal cat word => RoseTree.node (.terminal (update cat) word) changed
+    | .phrase cat kind => RoseTree.node (.phrase (update cat) kind) changed
+    | .trace name cat => RoseTree.node (.trace name (update cat)) changed
+    | .bind name cat => RoseTree.node (.bind name (update cat)) changed
+
+private def probeFact (key : Lean.Name) : Option (Unit → FactStatus) :=
+  if [`procuratorateApproval, `procuratorateDecision, `courtDecision,
+      `publicSecurityExecution].contains key then some (fun _ => .established) else none
+
+private def missingArrestGrouping := removeConditionGrouping arrestProtection.syntax .unlessAll
+#guard (missingArrestGrouping.components.map (·.text)) == (arrestProtection.syntax.components.map (·.text))
+#guard match missingArrestGrouping.compileCondition probeFact with
+  | .error .ungroupedOperands => true
+  | _ => false
 
 private def thirdSentence := prohibitDetentionAndSearch.model.expected
 #guard thirdSentence.personalFreedom == firstSentence.personalFreedom
@@ -198,3 +238,16 @@ private def searchBan := thirdSentence.bodySearchBan
   == .undetermined
 #guard searchBan.activeStatus (.established, .negated, .established, .established)
   == .negated
+
+
+-- Given the same facts, the materialized reading changes the result. A failed
+-- choice cannot silently return the default rule.
+#guard (freedomRuleForSyntax none).toOption.any fun rule =>
+  rule.activeStatus
+    (.established, .established, .negated, .negated, .negated, .negated, .established, .established) == .negated
+#guard (freedomRuleForSyntax (some `onlyDeprivation)).toOption.any fun rule =>
+  rule.activeStatus
+    (.established, .established, .negated, .negated, .negated, .negated, .established, .established) == .established
+#guard match freedomRuleForSyntax (some `absent) with
+  | .error .unknownCandidate => true
+  | _ => false

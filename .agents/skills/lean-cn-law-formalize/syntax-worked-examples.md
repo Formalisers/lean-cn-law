@@ -110,3 +110,9 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 [可运行夹具的 `acceptance`](../../../Tests/AuthorRelationExample.lean) 用完整查询验证「齐备且在有效期内」。先固定主体、时点和其余事实，逐一改动原文限定：条件满足、明确不满足、缺证。再换主体或时点，确认不串用这条规则。预期从原文独立写；对象标识也不要从被测定义反取。未找到适用条文与找到条文但证据不足，是不同结果。
 
 在隔离副本中把夹具的 `FactStatus.and` 改成 `fun ready _ => ready`，重新运行该 Lean 文件。错误版本必须能编译到断言，且最终查询应因忽略有效期而失败；恢复后应通过。实际条文照此逐项检查关键主体、条件和例外。析取组逐项单独成立，其余明确不成立；若有彼此独立的析取组，交叉覆盖其有效的单项组合（例如三类主体、两种行为，至少六项）。全成立的正例不能查出漏项。否定检查作用域。若错误版本仍过，补测试，不提交变异或借前置编译失败算作捕获。
+
+## 非默认句法与可选推理
+
+`syntaxCandidates` 在分歧节点登记。以当前挂接为 `fromTargets`，备选挂接为 `target`；一个修饰组对应一个当前目标。检查在树与版别选定后运行：定位到原树的词段，无需复制正文，不允许重复、重叠、跨版缺失或只换名不换挂接。候选保持非默认。
+
+结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PersonalFreedom.lean)和[它的对照](../../../Tests/ConstitutionArticle37.lean)。

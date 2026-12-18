@@ -43,6 +43,24 @@ private partial def layers (f : FileMap) (s : Syntax) : List Json :=
     let pos := f.toPosition (s.getPos?.getD ⟨0⟩)
     Json.mkObj [("line",toJson pos.line),("role",toJson role),("quotation",toJson (quotation s))] :: nested
   else nested
+-- An authored spelling and POS alone is not a semantic binding.
+-- This is a finding list, not a proof of coverage or of rule consumption.
+private partial def bareLeaves (f : FileMap) (s : Syntax)
+    (owner : Option (Nat × String) := none) : List Json :=
+  let owner := if [`CnLaw.Syntax.articleIndentedPhrase, `CnLaw.Syntax.articleIndentedTerm,
+      `CnLaw.Syntax.articleSourceAddressInForce, `CnLaw.Syntax.articleSourceAddressAtRoot,
+      `CnLaw.Syntax.articleSourceAtRoot].contains s.getKind then
+    some ((f.toPosition (s.getPos?.getD ⟨0⟩)).line, quotation s)
+    else owner
+  if s.isOfKind `CnLaw.Syntax.articleWrittenLeaf then
+    let tag := s[1].getId.toString
+    let quote := s[2].isStrLit?.getD ""
+    let pos := f.toPosition (s.getPos?.getD ⟨0⟩)
+    if quote.isEmpty then [] else
+      [Json.mkObj [("line", toJson pos.line), ("role", toJson tag), ("quotation", toJson quote),
+        ("ownerLine", toJson (owner.map Prod.fst)), ("ownerText", toJson (owner.map Prod.snd))]]
+  else s.getArgs.toList.flatMap (fun child => bareLeaves f child owner)
+
 private def articleLayers (env : Environment) (path : String) : IO (List Json) := do
   let input ← IO.FS.readFile path
   let context := Parser.mkInputContext input path
@@ -60,7 +78,7 @@ private def articleLayers (env : Environment) (path : String) : IO (List Json) :
       let start := (context.fileMap.toPosition (command.getPos?.getD ⟨0⟩)).line
       let stop := (context.fileMap.toPosition (command.getTailPos?.getD ⟨0⟩)).line
       result := Json.mkObj [("start", toJson start), ("end", toJson stop),
-        ("layers", toJson lines)] :: result
+        ("layers", toJson lines), ("bareLeaves", toJson (bareLeaves context.fileMap command))] :: result
   return result.reverse
 
 elab "#articleLayers" : command => do

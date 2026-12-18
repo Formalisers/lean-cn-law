@@ -17,7 +17,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", type=Path, nargs="*", help="default: all tracked Lean sources")
     parser.add_argument("--fix", action="store_true", help="refresh generated comments only")
+    parser.add_argument("--bindings", action="store_true",
+                        help="list nodes with spelling/POS but no direct formal binding")
+    parser.add_argument("--reject-unbound-content", action="store_true",
+                        help="fail on unresolved content-word findings after review")
     args = parser.parse_args()
+    if args.fix and (args.bindings or args.reject_unbound_content):
+        parser.error("binding audits never edit source")
     paths = args.paths or [
         ROOT / os.fsdecode(p) for p in
         subprocess.check_output(["git", "ls-files", "-z", "--", "*.lean"], cwd=ROOT).split(b"\0")
@@ -37,6 +43,32 @@ def main():
         data = subprocess.check_output(
             ["lake", "env", "lean", str(HERE / "PrintArticleLayers.lean")],
             cwd=ROOT, text=True, env={**os.environ, "CNLAW_ARTICLE_LAYER_INPUT": str(manifest)})
+    if args.bindings or args.reject_unbound_content:
+        content = {"NOUN", "PROPN", "VERB", "ADJ", "NUM"}
+        structural = {"ADP", "ADV", "AUX", "CCONJ", "SCONJ", "DET", "PART"}
+        bare_content = bare_structure = 0
+        for file, commands in json.loads(data).items():
+            source = Path(file)
+            label = source.relative_to(ROOT) if source.is_relative_to(ROOT) else source
+            for command in commands:
+                for row in command["bareLeaves"]:
+                    role = row["role"]
+                    if role in content:
+                        bare_content += 1
+                        detail = "实质词叶：无直接模型绑定，核对是否由短语承载"
+                    elif role in structural:
+                        bare_structure += 1
+                        detail = "结构词叶：核对作用域及所属关系"
+                    else:
+                        continue
+                    owner = (f' ｜ 上层 {row["ownerLine"]}：{row["ownerText"]}'
+                             if row.get("ownerText") else "")
+                    print(f'{label}:{row["line"]}: {detail} [{role}] {row["quotation"]}{owner}')
+        print(f"Direct bindings not found: {bare_content} content and {bare_structure} structural leaves. "
+              "Review phrase coverage and rule consumption separately.")
+        if args.reject_unbound_content and bare_content:
+            raise SystemExit(1)
+        return
     articles = labels = 0
     for file, commands in json.loads(data).items():
         source = Path(file)

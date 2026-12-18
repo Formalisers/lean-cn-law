@@ -142,3 +142,27 @@ private def declaredTerms := publicManagement.termEntries.filter (·.declaresTer
 #guard publicManagement.model.expected.managementConditions .established .negated == .negated
 
 end CnLaw.ConstitutionArticle2Checks
+
+
+-- Checking attachment alone misses consumers that never read the shared means condition.
+namespace CnLaw.ConstitutionArticle2Checks
+
+open CnLaw.Organization
+open CnLaw.Semantics.Constitution.StateInstitutions
+
+private def readsBothManagementConditions
+    (query : PublicManagementMatter → FactStatus → FactStatus → FactStatus) : Bool :=
+  [PublicManagementMatter.stateAffairs, .economyCulture, .socialAffairs].all fun matter =>
+    query matter .established .established == .established &&
+    query matter .established .undetermined == .undetermined &&
+    query matter .established .negated == .negated &&
+    query matter .undetermined .established == .undetermined &&
+    query matter .negated .established == .negated
+
+#guard readsBothManagementConditions publicManagementRequirementsBinding.expected
+
+-- Both mutants still compile with the correct interface but ignore the indicated evidence.
+#guard !readsBothManagementConditions (fun _ law _ => law)
+#guard !readsBothManagementConditions (fun _ _ means => means)
+
+end CnLaw.ConstitutionArticle2Checks

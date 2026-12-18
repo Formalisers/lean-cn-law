@@ -671,6 +671,12 @@ private def annotate (update : ClauseCategory Component → ClauseCategory Compo
   | RoseTree.node (.trace n c) children => RoseTree.node (.trace n (update c)) children
   | RoseTree.node (.bind n c) children => RoseTree.node (.bind n (update c)) children
 
+/-- An input anchor is local to its source node. The query must resolve it
+to evidence; the marker itself does not assert that evidence. -/
+def withConditionInput (tree : ClauseTree Component) (name : Lean.Name) : ClauseTree Component :=
+  annotate (fun c =>
+    { c with note := some { (c.note.getD { description := "" }) with conditionInput := some name } }) tree
+
 /-- Attach a Linglib clause relation to the existing node without rebuilding its
 children or changing its original text, grammatical category, or review.
 If supplied, the endpoints are zero-based positions among its immediate children. -/
@@ -869,28 +875,131 @@ def ClauseTree.reviewPhraseKind
           | _ => none
     | _ => none
 
-/-- AI: An endpoint is local to this sentence. Count matching nodes rather
-than spellings or aliases, so two labels on one node do not create ambiguity. -/
+/-- An endpoint is local to this sentence. Count matching nodes rather than
+spellings or aliases, so two labels on one node do not create ambiguity. -/
+private def hasSyntaxReference
+    (label : PhraseStructure.Tree.Label (ClauseCategory Component) (SourceComponent Component))
+    (name : Lean.Name) : Bool :=
+  let c := label.cat
+  (c.note.any fun note => note.syntaxRef == some name) ||
+  (c.terms.any fun entry =>
+    match entry.1.declaration with | .str _ suffix => Lean.Name.mkSimple suffix == name | _ => false) ||
+  (match c.tokenLayout with | .projected p => p.anchor.slot == name | _ => false)
+
 private def ClauseTree.syntaxReferenceMatches (node : ClauseTree Component) (name : Lean.Name) :
     List (ClauseTree Component) :=
-  node.subtrees.filter fun part =>
-    let c := part.value.cat
-    (c.note.any fun note => note.syntaxRef == some name) ||
-    (c.terms.any fun entry =>
-      match entry.1.declaration with | .str _ suffix => Lean.Name.mkSimple suffix == name | _ => false) ||
-    (match c.tokenLayout with | .projected p => p.anchor.slot == name | _ => false)
+  node.subtrees.filter fun part => hasSyntaxReference part.value name
 
-/-- AI: Report whether a candidate's endpoint is missing or ambiguous before
-the review layout is rendered. Unused aliases do not affect candidates. -/
-def ClauseTree.syntaxReferenceProblems (node : ClauseTree Component) : List String :=
-  let refs := (node.subtrees.flatMap fun part =>
-    part.value.cat.note.toList.flatMap fun note =>
-      note.syntaxCandidates.flatMap fun candidate =>
-        candidate.modifiers.flatten ++ [candidate.target] ++ candidate.separator.toList).eraseDups
-  refs.filterMap fun name => match (node.syntaxReferenceMatches name).length with
+/-- Source-coordinate identity is independent of names and unary wrappers. -/
+private abbrev CandidateSpan := Nat × Nat
+
+private def spanOverlap (a b : CandidateSpan) : Bool :=
+  a.1 < b.2 && b.1 < a.2
+
+private def candidateLocations (node : ClauseTree Component) :
+    List (CandidateSpan × PhraseStructure.Tree.Label (ClauseCategory Component) (SourceComponent Component)) :=
+  let walk := node.fold fun label children => fun start : Nat =>
+    let (finish, entries) := children.foldl (fun (cursor, entries) child =>
+      let (next, found) := child cursor
+      (next, entries ++ found)) (start + (if label.terminal?.isSome then 1 else 0), [])
+    (finish, ((start, finish), label) :: entries)
+  (walk 0).2
+
+/-- Check this attachment delta against the same edition's tree, not against
+the displayed names. The delta retains the original word leaves. It does not
+prove that either analysis is preferable or has a different legal effect. -/
+def ClauseTree.syntaxReferenceProblems (node : ClauseTree Component) : List String := Id.run do
+  let located := candidateLocations node
+  let active := located.flatMap fun (span, part) =>
+    part.cat.note.toList.flatMap fun note =>
+      note.syntaxCandidates.map fun candidate => (span, candidate)
+  if active.isEmpty then return []
+  let resolve := fun name =>
+    match located.filter (fun (_, part) => hasSyntaxReference part name) with
+    | [(span, _)] => some span
+    | _ => none
+  let refs := (active.flatMap fun (_, candidate) =>
+    candidate.modifiers.flatten ++ candidate.fromTargets ++ [candidate.target] ++
+      candidate.separator.toList).eraseDups
+  let unavailable := refs.filterMap fun name => match (node.syntaxReferenceMatches name).length with
     | 0 => some s!"missing syntax candidate reference `{name}`"
     | 1 => none
     | n => some s!"ambiguous syntax candidate reference `{name}` ({n} matching nodes)"
+  if !unavailable.isEmpty then return unavailable
+  let keys := active.filterMap (fun (_, candidate) => candidate.key)
+  if keys.length != active.length then return ["syntax candidate needs a key"]
+  if keys.eraseDups.length != keys.length then return ["duplicate syntax candidate key"]
+  return active.flatMap fun (host, candidate) =>
+    let groups := if candidate.modifiers.isEmpty then [[host]]
+      else candidate.modifiers.map (·.filterMap resolve)
+    let pieces := groups.flatten
+    let sourceTargets := candidate.fromTargets.filterMap resolve
+    let target := resolve candidate.target |>.getD (0, 0)
+    let empty := fun span : CandidateSpan => span.1 == span.2
+    let paired := (groups.zip sourceTargets).any fun (parts, current) =>
+      parts.any (fun part => spanOverlap part current)
+    let hasDuplicates := (pieces.zipIdx).any fun (left, i) =>
+      (pieces.drop (i + 1)).any (spanOverlap left)
+    let continuous := groups.all fun group =>
+      (group.zip (group.drop 1)).all fun (left, right) => left.2 == right.1
+    let separatorFits := candidate.separator.all fun name =>
+      (located.find? (fun (_, label) => hasSyntaxReference label name)).any fun (span, label) =>
+        let isSeparator := label.terminal?.isSome &&
+          match label.cat.linguistic with
+          | some (.lex .CCONJ) | some (.lex .SCONJ) | some (.lex .PUNCT) => true
+          | _ => false
+        isSeparator && (pieces.any fun part => part.2 ≤ span.1) &&
+          (pieces.any fun part => span.2 ≤ part.1) &&
+          !pieces.any (spanOverlap span)
+    (if !separatorFits then ["syntax candidate separator must separate two source pieces"] else []) ++
+    (if sourceTargets.length != groups.length then ["syntax candidate needs one current target per modifier group"] else []) ++
+    (if candidate.reason.trimAscii.isEmpty then ["syntax candidate needs a stated reason"] else []) ++
+    (if groups.any (·.isEmpty) || (pieces ++ sourceTargets ++ [target]).any empty then
+      ["syntax candidate has an empty source span"] else []) ++
+    (if hasDuplicates || !continuous then ["syntax candidate modifier pieces must be disjoint and contiguous within each group"] else []) ++
+    (if paired || pieces.any (fun span => spanOverlap span target) then
+      ["syntax candidate attaches a source span to an overlapping target"] else []) ++
+    (if !sourceTargets.isEmpty && sourceTargets.all (· == target) then
+      ["syntax candidate changes no attachment"] else [])
+
+/-- Inference never falls back to the default after an explicit failed choice. -/
+inductive SyntaxSelectionError where
+  | invalidCandidateTree | unknownCandidate | noRuleForCandidate
+  deriving DecidableEq, Repr
+
+/-- Evidence distinguishes the chosen model on the same input, or proves that
+the selected observation is unchanged. The latter does not fabricate a counterexample. -/
+inductive SyntaxModelEvidence {Model Input Output : Type} (observe : Model → Input → Output) (defaultModel alternative : Model) where
+  | equivalent (proof : ∀ input, observe alternative input = observe defaultModel input)
+  | different (input : Input) (proof : observe alternative input ≠ observe defaultModel input)
+
+structure SyntaxModelAlternative {Model Input Output : Type} (defaultModel : Model) (observe : Model → Input → Output) where
+  key : Lean.Name
+  model : Model
+  evidence : SyntaxModelEvidence observe defaultModel model
+
+/-- Enumerate the checked syntax alternatives of this edition. Existence here
+does not claim that a typed rule has been supplied. -/
+def ClauseTree.checkedSyntaxCandidates (tree : ClauseTree Component) :
+    Except SyntaxSelectionError (List LocalSyntaxCandidate) := do
+  unless tree.syntaxReferenceProblems.isEmpty do throw .invalidCandidateTree
+  return tree.subtrees.flatMap fun part =>
+    part.value.cat.note.toList.flatMap (·.syntaxCandidates)
+
+/-- Verify the structural candidate on this tree before looking up its typed
+model. A syntax-only candidate is visible but explicitly unavailable to reasoning.
+The caller supplies the tree for the selected edition. -/
+def ClauseTree.selectSyntaxModel {Component : Type u} {Model Input Output : Type} (tree : ClauseTree Component) (key : Option Lean.Name)
+    (defaultModel : Model) {observe : Model → Input → Output}
+    (alternatives : List (SyntaxModelAlternative defaultModel observe)) :
+    Except SyntaxSelectionError Model := do
+  let some name := key | return defaultModel
+  let candidates ← tree.checkedSyntaxCandidates
+  unless candidates.any (fun candidate => candidate.key == some name) do throw .unknownCandidate
+  match alternatives.filter (·.key == name) with
+  | [alternative] => return alternative.model
+  | [] => throw .noRuleForCandidate
+  | _ => throw .invalidCandidateTree
 
 private def validateSyntaxReferences (key : Lean.Name) (tree : ClauseTree ReviewTypeBinding) :
     Lean.Elab.Command.CommandElabM Unit := do
@@ -2334,7 +2443,7 @@ declare_syntax_cat articleIndentedLine
 syntax "|" "(" term ")" : articleIndentedLine
 syntax (name := articleWrittenLeaf) "|" ident str ("." ident)? : articleIndentedLine
 syntax (name := articleWrittenReviewedLeaf) "|" ident str ("." ident)?
-  (&" export_term " ident)? " => " term : articleIndentedLine
+  (&" export_term " ident)? (&" condition_input " ident)? " => " term : articleIndentedLine
 -- A lexical node may point to one local relation (or the two members it separates).
 -- Only distinct, reused source anchors need an explicit slot.
 syntax (name := articleWrittenLinkedLeaf) "|" ident str "[" ident (", " ident)? "]"
@@ -2572,7 +2681,7 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
     let tree ← lowerDependency tree relation
     `(labelledTree| ($tree))
   | `(articleIndentedLine| | $tag:ident $text:str $[. $relation:ident]?
-        $[export_term $exported:ident]? => $render:term) =>
+        $[export_term $exported:ident]? $[condition_input $input:ident]? => $render:term) =>
     let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
     -- The node header supplies the quotation and, when present, the export.
     -- Lower it to the same stable term ID and interpretation collector.
@@ -2587,6 +2696,9 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
     let spelling := mkIdentFrom text `spelling
     let tree ← lowerDependency
       (← `(ClauseTree.writtenTokenUsing $pos $text (fun $spelling => $render))) relation
+    let tree ← match input with
+      | some key => `(ClauseTree.withConditionInput $tree $(quote key.getId))
+      | none => pure tree
     `(labelledTree| ($tree))
   | `(articleIndentedLine| | $tag:ident $text:str $[. $relation:ident]?) =>
     let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)

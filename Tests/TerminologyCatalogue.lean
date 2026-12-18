@@ -378,11 +378,19 @@ example : inheritedMarkerAgrees .amended2018 `coordination "、" orderedCoordina
       | VERB .conj (last := ())
         | VERB "支持")
 
-private def syntaxReferenceFixture (targets : List Lean.Name) : ClauseTree ReviewTypeBinding :=
-  PhraseStructure.Tree.node {
-    note := some {
-      description := "测试"
-      syntaxCandidates := [{ target := `destination, reason := "仅用于测试引用。" }] } }
+private def syntaxReferenceFixture (targets : List Lean.Name)
+    (target : Lean.Name := `destination) (modifiers : List (List Lean.Name) := []) :
+    ClauseTree ReviewTypeBinding :=
+  PhraseStructure.Tree.node {} <|
+    [PhraseStructure.Tree.node {
+      note := some {
+        description := "测试"
+        syntaxRef := some `modifier
+        syntaxCandidates := [{
+          key := some `alternative, modifiers, fromTargets := [`baseline], target
+          reason := "仅用于测试引用。" }] } } [ClauseTree.writtenToken .ADJ "限定"],
+     PhraseStructure.Tree.node { note := some { description := "", syntaxRef := some `sameBaseline } }
+      [ClauseTree.terminology (ClauseTree.writtenToken .NOUN "原项") ⟨`baseline⟩ true []]] ++
     (targets.map fun key =>
       ClauseTree.terminology (ClauseTree.writtenToken .NOUN "目标") ⟨key⟩ true [])
 
@@ -391,6 +399,41 @@ private def syntaxReferenceFixture (targets : List Lean.Name) : ClauseTree Revie
   ["missing syntax candidate reference `destination`"]
 #guard (syntaxReferenceFixture [`alpha.destination, `beta.destination]).syntaxReferenceProblems ==
   ["ambiguous syntax candidate reference `destination` (2 matching nodes)"]
+#guard (syntaxReferenceFixture [`destination] `sameBaseline).syntaxReferenceProblems ==
+  ["syntax candidate changes no attachment"]
+#guard (syntaxReferenceFixture [`destination] `modifier).syntaxReferenceProblems ==
+  ["syntax candidate attaches a source span to an overlapping target"]
+#guard (syntaxReferenceFixture [`destination] (modifiers := [[]])).syntaxReferenceProblems ==
+  ["syntax candidate has an empty source span"]
+#guard (syntaxReferenceFixture [`destination]
+    (modifiers := [[`modifier, `modifier]])).syntaxReferenceProblems ==
+  ["syntax candidate modifier pieces must be disjoint and contiguous within each group"]
+
+private def checkedChoice := syntaxReferenceFixture [`destination]
+private def twenty (key : Lean.Name) :
+    SyntaxModelAlternative 10 (fun (n : Nat) (_ : Unit) => n) :=
+  ⟨key, 20, .different () (by decide)⟩
+#guard (checkedChoice.selectSyntaxModel none 10 [twenty `alternative]).toOption == some 10
+#guard (checkedChoice.selectSyntaxModel (some `alternative) 10 [twenty `alternative]).toOption == some 20
+#guard match checkedChoice.selectSyntaxModel (some `alternative) 10
+    (observe := fun (n : Nat) (_ : Unit) => n) [] with
+  | .error .noRuleForCandidate => true
+  | _ => false
+#guard match checkedChoice.selectSyntaxModel (some `missing) 10 [twenty `missing] with
+  | .error .unknownCandidate => true
+  | _ => false
+#guard match (syntaxReferenceFixture [`destination] `sameBaseline).selectSyntaxModel
+    (some `alternative) 10 [twenty `alternative] with
+  | .error .invalidCandidateTree => true
+  | _ => false
+
+#guard stateNature.syntax.checkedSyntaxCandidates.toOption.any fun candidates =>
+  let keys := candidates.filterMap (·.key)
+  keys.length == 2 && keys.contains `directStateQualifier && keys.contains `threeQualifiersOfState
+#guard match stateNature.syntax.selectSyntaxModel (some `directStateQualifier) 10
+    (observe := fun (n : Nat) (_ : Unit) => n) [] with
+  | .error .noRuleForCandidate => true
+  | _ => false
 
 example : firstClauseValueType `leadership = some
     (TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId) := rfl

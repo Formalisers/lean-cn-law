@@ -26,7 +26,11 @@ def PhraseKind.reviewLabel : PhraseKind → String × String
 /-- A non-default attachment. An empty modifier list refers to the host
 constituent; a modifier with several references joins those source pieces. -/
 structure LocalSyntaxCandidate where
+  key : Option Lean.Name := none
   modifiers : List (List Lean.Name) := []
+  /-- One current attachment target for each modifier group, in the same order.
+  When modifiers is empty, supply one current target for the host. -/
+  fromTargets : List Lean.Name := []
   target : Lean.Name
   separator : Option Lean.Name := none
   reason : String
@@ -36,6 +40,11 @@ structure LocalSyntaxCandidate where
 Unresolved or collective attachment does not justify per-conjunct propagation. -/
 inductive AdjunctDistribution where
   | distributive | collective | unresolved
+  deriving DecidableEq, Repr
+
+/-- Logic attached explicitly to a constituent; never infer it from a token spelling. -/
+inductive ConditionGrouping where
+  | all | any | unlessAll
   deriving DecidableEq, Repr
 
 /-- AI: A phrase's own source note and optional typed Lean declaration.
@@ -49,6 +58,8 @@ structure PhraseReview where
   syntaxRef : Option Lean.Name := none
   syntaxCandidates : List LocalSyntaxCandidate := []
   adjunctDistribution : AdjunctDistribution := .unresolved
+  conditionGrouping : Option ConditionGrouping := none
+  conditionInput : Option Lean.Name := none
   deriving Repr
 
 /-- AI: Source display annotations belong to constituents, not to a second
