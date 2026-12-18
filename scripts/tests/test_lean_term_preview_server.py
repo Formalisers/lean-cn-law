@@ -1,0 +1,67 @@
+import io
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_term_import_cycles import PreviewBuffer
+from lean_term_preview_server import PreviewServer, notification, read_message, write_message
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path("/tmp/preview-test").resolve()
+        self.a = (self.root / "CnLaw/A.lean").as_uri()
+        self.b = (self.root / "CnLaw/B.lean").as_uri()
+        self.lean, self.editor = [], []
+
+        def plan(buffers):
+            if len(buffers) == 2 and all("use_term" in text for text in buffers.values()):
+                raise ValueError("Term import cycle")
+            return {
+                relative: PreviewBuffer("import Provider\n" + text, 0, 1)
+                if "use_term" in text else PreviewBuffer(text, 0, 0)
+                for relative, text in buffers.items()
+            }
+
+        self.server = PreviewServer(self.root, plan, self.lean.append, self.editor.append)
+
+    def open(self, uri, text):
+        self.server.from_editor(notification("textDocument/didOpen", {"textDocument": {
+            "uri": uri, "version": 1, "text": text, "languageId": "lean4",
+        }}))
+
+    def change(self, uri, text, version):
+        self.server.from_editor(notification("textDocument/didChange", {
+            "textDocument": {"uri": uri, "version": version}, "contentChanges": [{"text": text}],
+        }))
+
+    def test_mutual_unsaved_cycle_revokes_previous_overlay_and_can_recover(self):
+        self.open(self.a, "use_term A")
+        self.open(self.b, "second")
+        self.assertIn("import Provider", self.lean[0]["params"]["textDocument"]["text"])
+        self.change(self.b, "use_term B", 2)
+        self.assertIn("Term import cycle", self.editor[-1]["params"]["message"])
+        self.assertEqual(self.lean[-2]["params"]["contentChanges"], [{"text": "use_term A"}])
+        self.assertEqual(self.lean[-1]["params"]["contentChanges"], [{"text": "use_term B"}])
+        self.server.from_editor(notification("textDocument/didClose", {"textDocument": {"uri": self.b}}))
+        self.assertIn("import Provider", self.lean[-1]["params"]["contentChanges"][0]["text"])
+
+    def test_old_diagnostics_and_unsupported_workspace_edits_not_forwarded(self):
+        self.open(self.a, "use_term A")
+        self.change(self.a, "use_term Aa", 2)
+        self.server.from_lean(notification("textDocument/publishDiagnostics", {
+            "uri": self.a, "version": 1, "diagnostics": [],
+        }))
+        self.assertEqual(self.editor, [])
+        self.server.from_editor({"jsonrpc": "2.0", "id": 7, "method": "textDocument/codeAction",
+                                 "params": {"textDocument": {"uri": self.a}}})
+        self.assertEqual(self.editor[-1], {"jsonrpc": "2.0", "id": 7, "result": None})
+
+    def test_framing_counts_utf8_bytes(self):
+        stream = io.BytesIO()
+        message = notification("textDocument/test", {"text": "中𠀀"})
+        write_message(stream, message)
+        stream.seek(0)
+        self.assertEqual(read_message(stream), message)
+        self.assertIsNone(read_message(stream))
