@@ -66,10 +66,6 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 #guard CnLawNormVerify.snapshotMatchesSource NormSemanticsPilot.constitution CnLawNational.S.Constitution.S001.statute "2018-03-11"
 #guard CnLawNational.S.Constitution.S001.sha256 == "0808e92a746bfe0dd73db6df0ad9bb691cd2fd31aea01d2a0c9f974dfda70edf"
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",0,0,"10","社会主义的建设事业必须依靠工人、农民和知识分子，团结一切可以团结的力量。在长期的革命、建设、改革过程中，已经结成由中国共产党领导的，有各民主党派和各人民团体参加的，包括全体社会主义劳动者、社会主义事业的建设者、拥护社会主义的爱国者、拥护祖国统一和致力于中华民族伟大复兴的爱国者的广泛的爱国统一战线，这个统一战线将继续巩固和发展。中国人民政治协商会议是有广泛代表性的统一战线组织，过去发挥了重要的历史作用，今后在国家政治生活、社会生活和对外友好活动中，在进行社会主义现代化建设、维护国家的统一和团结的斗争中，将进一步发挥它的重要作用。中国共产党领导的多党合作和政治协商制度将长期存在和发展。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[164,174]],"unmappedClauses":[{"start":0,"end":35,"text":"社会主义的建设事业必须依靠工人、农民和知识分子，团结一切可以团结的力量","mapped":0,"total":33,"ambiguous":false},{"start":36,"end":163,"text":"在长期的革命、建设、改革过程中，已经结成由中国共产党领导的，有各民主党派和各人民团体参加的，包括全体社会主义劳动者、社会主义事业的建设者、拥护社会主义的爱国者、拥护祖国统一和致力于中华民族伟大复兴的爱国者的广泛的爱国统一战线，这个统一战线将继续巩固和发展","mapped":0,"total":118,"ambiguous":false},{"start":266,"end":293,"text":"中国共产党领导的多党合作和政治协商制度将长期存在和发展","mapped":0,"total":27,"ambiguous":false}]}
-
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",0,0,"6","中华人民共和国成立以后，我国社会逐步实现了由新民主主义到社会主义的过渡。生产资料私有制的社会主义改造已经完成，人剥削人的制度已经消灭，社会主义制度已经确立。工人阶级领导的、以工农联盟为基础的人民民主专政，实质上即无产阶级专政，得到巩固和发展。中国人民和中国人民解放军战胜了帝国主义、霸权主义的侵略、破坏和武装挑衅，维护了国家的独立和安全，增强了国防。经济建设取得了重大的成就，独立的、比较完整的社会主义工业体系已经基本形成，农业生产显著提高。教育、科学、文化等事业有了很大的发展，社会主义思想教育取得了明显的成效。广大人民的生活有了较大的改善。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[126,133]],"unmappedClauses":[{"start":0,"end":35,"text":"中华人民共和国成立以后，我国社会逐步实现了由新民主主义到社会主义的过渡","mapped":0,"total":34,"ambiguous":false},{"start":36,"end":77,"text":"生产资料私有制的社会主义改造已经完成，人剥削人的制度已经消灭，社会主义制度已经确立","mapped":0,"total":39,"ambiguous":false},{"start":78,"end":120,"text":"工人阶级领导的、以工农联盟为基础的人民民主专政，实质上即无产阶级专政，得到巩固和发展","mapped":0,"total":39,"ambiguous":false},{"start":175,"end":220,"text":"经济建设取得了重大的成就，独立的、比较完整的社会主义工业体系已经基本形成，农业生产显著提高","mapped":0,"total":42,"ambiguous":false},{"start":221,"end":256,"text":"教育、科学、文化等事业有了很大的发展，社会主义思想教育取得了明显的成效","mapped":0,"total":32,"ambiguous":false},{"start":257,"end":271,"text":"广大人民的生活有了较大的改善","mapped":0,"total":14,"ambiguous":false}]}
-
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","中国共产党领导是中国特色社会主义最本质的特征。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,5]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,16]],"unmappedClauses":[]}
@@ -102,7 +98,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"3","自治区、自治州、自治县都是民族自治地方。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions"],"spans":[[0,19]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",31,0,"1","国家在必要时得设立特别行政区。在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions","CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers"],"spans":[[0,14],[15,47]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",31,0,"1","国家在必要时得设立特别行政区。在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions","CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers"],"spans":[[0,14],[15,47]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",57,0,"1","中华人民共和国全国人民代表大会是最高国家权力机关。它的常设机关是全国人民代表大会常务委员会。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],"spans":[[0,24],[25,45]],"unmappedClauses":[]}
 
@@ -2089,7 +2085,7 @@ def currentTermBindingReview (model : CnLaw.LegalModel Nat)
        ⟨{termTemplate with what := "每届任期三年", when := "每届任期三年", amt := "三年"},3⟩]
       (.found [r])
     return comparison && (directDistricts ++ indirectDistricts).all fun d =>
-      termYears .amended2018 d == binding.expected
+      termYears (CnLaw.Edition.select .amended2018) d == binding.expected
   let edit (f : Norm → Norm) : Option Bool := do
     let rs ← input.decode some
     let r ← rs[0]?
@@ -2214,7 +2210,7 @@ def deputiesRegressions (constitution : CnLawNormVerify.Snapshot)
    [District.county,.undividedCity,.municipalDistrict].all (fun d => enactedTermBinding.expected d == 3 && amended1993TermBinding.expected d == 5),
    [District.township,.ethnicTownship,.town].all (fun d => enactedTermBinding.expected d == 3 && amended1993TermBinding.expected d == 3),
    [District.province,.municipality,.dividedCity,.county,.undividedCity,.municipalDistrict,.township,.ethnicTownship,.town].all
-     (fun d => amended2004TermBinding.expected d == 5 && termYears .amended2018 d == 5),
+     (fun d => amended2004TermBinding.expected d == 5 && termYears (CnLaw.Edition.select .amended2018) d == 5),
    decide (enactedTermScope.expected.Perm [.province,.municipality,.dividedCity]),
    decide (amended1993TermScope.expected.Perm [.province,.municipality,.dividedCity,.county,.undividedCity,.municipalDistrict]),
    decide (amended2004TermScope.expected.Perm [.province,.municipality,.dividedCity,.county,.undividedCity,.municipalDistrict,.township,.ethnicTownship,.town]),
@@ -2298,7 +2294,7 @@ def localLegislationRegressions (constitution : CnLawNormVerify.Snapshot)
    (lookup cityLegislationScope.provision {constitution with items := []}).decode (fun rs => do
      let [r] := rs | none
      compare .provincialApprovalBeforeEffect r) == none,
-   competence .amended2018 .dividedCity .congress (fun s => if s == .provincialRegulation then .negated else .established) .established == .negated,
+   competence (CnLaw.Edition.select .amended2018) .dividedCity .congress (fun s => if s == .provincialRegulation then .negated else .established) .established == .negated,
    ((lines edition_1982).head?).map (fun s => (s.drop "第一百条　".length).toString) == firstQuote,
    ((lines edition_2004).head?).map (fun s => (s.drop "第一百条 ".length).toString) == firstQuote,
    ((lines edition_2018)[1]?) == secondQuote,
@@ -2352,9 +2348,9 @@ def ordinaryLocalLawBridgeModelBindingReview
    !(binding.expected .dividedCity {facts with compatibleWithProvincialLegislation := false}),
    -- 已确定机关及全部兼容条件，并不能填补未知的依法权限。
    (combined id legislation == some true &&
-    competence .amended2018 .dividedCity .congress (fun _ => .established) .undetermined == .undetermined),
-   competence .amended2018 .dividedCity .congress (fun _ => .established) .negated == .negated,
-   competence .amended2018 .dividedCity .congress (fun _ => .established) .established == .established]
+    competence (CnLaw.Edition.select .amended2018) .dividedCity .congress (fun _ => .established) .undetermined == .undetermined),
+   competence (CnLaw.Edition.select .amended2018) .dividedCity .congress (fun _ => .established) .negated == .negated,
+   competence (CnLaw.Edition.select .amended2018) .dividedCity .congress (fun _ => .established) .established == .established]
 
 end CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation
 end
@@ -2434,7 +2430,7 @@ def councilAdministrationNormRegressions (constitution : CnLawNormVerify.Snapsho
    lines89 edition_2004 == current,
    lines89 edition_1982 == current.set 3 (old ++ "；"),
    amendment_2004.contains ("第十六项\"" ++ old ++ "\"修改为\"" ++ modern ++ "\""),
-   namedRegime .enacted1982 == .martialLaw && namedRegime .amended2004 == .emergency,
+   namedRegime (CnLaw.Edition.select .enacted1982) == .martialLaw && namedRegime (CnLaw.Edition.select .amended2004) == .emergency,
    oversight false id == some true && oversight true id == some true,
    oversight true (fun r => {r with what := r.what.replace "决定和命令" "命令和决定"}) == some true,
    oversight false (fun r => {r with what := r.what.replace "命令、指示和规章" "决定和命令"}) == some false,
@@ -2607,14 +2603,14 @@ def presidencyNormRegressions (constitution : CnLawNormVerify.Snapshot)
    termLine edition_2004 == some previous,
    termLine edition_2018 == some (term ++ "。"),
    amendment_2018.contains ("宪法第七十九条第三款“" ++ previous ++ "”修改为：“" ++ term ++ "。”"),
-   satisfiesExpressCeiling .enacted1982 2 == some true,
-   satisfiesExpressCeiling .amended2004 3 == some false,
-   satisfiesExpressCeiling .amended2018 3 == none,
+   satisfiesExpressCeiling (CnLaw.Edition.select .enacted1982) 2 == some true,
+   satisfiesExpressCeiling (CnLaw.Edition.select .amended2004) 3 == some false,
+   satisfiesExpressCeiling (CnLaw.Edition.select .amended2018) 3 == none,
    src "2004-03-14" 79 "3" == .unavailableEdition,
-   termAmendment satisfiesExpressCeiling .amended2004 edition_2004 3 == some true,
-   termAmendment satisfiesExpressCeiling .amended2018 edition_2018 3 == some true,
-   termAmendment (fun _ => satisfiesExpressCeiling .amended2004) .amended2018 edition_2018 3 == some false,
-   termAmendment satisfiesExpressCeiling .amended2018 "" 3 == none,
+   termAmendment satisfiesExpressCeiling (CnLaw.Edition.select .amended2004) edition_2004 3 == some true,
+   termAmendment satisfiesExpressCeiling (CnLaw.Edition.select .amended2018) edition_2018 3 == some true,
+   termAmendment (fun _ => satisfiesExpressCeiling (CnLaw.Edition.select .amended2004)) (CnLaw.Edition.select .amended2018) edition_2018 3 == some false,
+   termAmendment satisfiesExpressCeiling (CnLaw.Edition.select .amended2018) "" 3 == none,
    eligibility id == some true,
    eligibility (fun r => {r with cond := r.cond.reverse}) == some true,
    eligibility (fun r => {r with cond := r.cond.map (·.replace "权和被" "权或者被")}) == some false,
@@ -2797,8 +2793,8 @@ def incompatibilityBindingReview (binding : CnLaw.LegalModel (List OfficeClass))
    check (fun r => {r with kind := .power}) == none,
    compare (lookup binding.provision {constitution with edition := "missing-edition"}) id == none,
    compare (lookup binding.provision {constitution with items := []}) id == none,
-   expressIncompatibility .amended2018 (some .supervision) .established .undetermined == .undetermined,
-   expressIncompatibility .amended2004 (some .supervision) .established .established == .negated]
+   expressIncompatibility (CnLaw.Edition.select .amended2018) (some .supervision) .established .undetermined == .undetermined,
+   expressIncompatibility (CnLaw.Edition.select .amended2004) (some .supervision) .established .established == .negated]
 
 
 /-- 同一份第65条原文独立支持兼职清单及实际条件模型；共享出处不等于事实成立。 -/
@@ -2830,7 +2826,7 @@ def incompatibilityConditionsModelBindingReview
    historicIncompatibilityConditionsModelBinding.provision == historicIncompatibilityBinding.provision,
    lookup historicIncompatibilityConditionsModelBinding.provision constitution == .unavailableEdition,
    historicIncompatibilityConditionsModelBinding.expected (some .supervision) .established .established == .negated,
-   lookup ({model with reading := incompatibilityReading .amended2004}).provision constitution == .unavailableEdition]
+   lookup ({model with reading := incompatibilityReading (CnLaw.Edition.select .amended2004)}).provision constitution == .unavailableEdition]
 
 def oversightBindingReview (binding : CnLaw.LegalModel (List OversightTarget))
     (constitution : CnLawNormVerify.Snapshot) : List Bool :=
@@ -2851,7 +2847,7 @@ def oversightBindingReview (binding : CnLaw.LegalModel (List OversightTarget))
    check (fun r => {r with kind := .prohibition}) == none,
    compare (lookup binding.provision {constitution with items := []}) id == none,
    (input.decode fun rs => compare (.found (rs ++ rs)) id) == none,
-   hasListedOversight .amended2018 npcOrgId .supervisionCommission == false]
+   hasListedOversight (CnLaw.Edition.select .amended2018) npcOrgId .supervisionCommission == false]
 
 def committeeListsNormRegressions (constitution : CnLawNormVerify.Snapshot)
     (edition_2004 edition_2018 : String) : List Bool :=
@@ -2875,10 +2871,10 @@ def committeeListsNormRegressions (constitution : CnLawNormVerify.Snapshot)
   [termParagraphs oldText == termText,
    termParagraphs newText == termText,
    termParagraphs (oldText.replace "委员长、副委员长连续任职" "委员长连续任职") != termText,
-   historical .amended2004 oldText == some true,
-   historical .amended2018 newText == some true,
-   historical .amended2018 oldText == some false,
-   historical .amended2004 newText == some false,
+   historical (CnLaw.Edition.select .amended2004) oldText == some true,
+   historical (CnLaw.Edition.select .amended2018) newText == some true,
+   historical (CnLaw.Edition.select .amended2018) oldText == some false,
+   historical (CnLaw.Edition.select .amended2004) newText == some false,
    lookup ⟨.registered constitution.law, "2004-03-14", ⟨65,0⟩, "8"⟩ constitution == .unavailableEdition]
 end CnLaw.Semantics.Constitution.CommitteeLists
 end
@@ -2957,8 +2953,8 @@ def cabinetRouteBindingReview (binding : CnLaw.LegalModel (Office → Option Rou
    check input (fun r => {r with who := "全国人民代表大会"}) == none,
    check input (fun r => {r with what := r.what.replace "国务院总理的提名" "提名"}) == none,
    check (lookupRecordedParent binding.provision {constitution with items := []}) id == none,
-   supported .amended2018 npcscOrgId (.cabinet .minister) .decideCandidate .negated (fun _ => .established) == some .negated,
-   supported .amended2018 npcscOrgId (.cabinet .minister) .decideCandidate .established (fun _ => .undetermined) == some .undetermined]
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId (.cabinet .minister) .decideCandidate .negated (fun _ => .established) == some .negated,
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId (.cabinet .minister) .decideCandidate .established (fun _ => .undetermined) == some .undetermined]
 
 def committeePersonnelNormRegressions (constitution : CnLawNormVerify.Snapshot)
     (edition_2018 edition_2004 : String) : List Bool :=
@@ -2981,22 +2977,22 @@ def committeePersonnelNormRegressions (constitution : CnLawNormVerify.Snapshot)
     let rs ← (lookupRecordedParent cabinetRouteBinding.provision constitution).decode some
     let [n] := rs.filter (·.quote == quote) | none
     let r := edit n
-    comparePersonnelRoute i offices quote (route .amended2018) r
+    comparePersonnelRoute i offices quote (route (CnLaw.Edition.select .amended2018)) r
   [passage edition_2018 == numbered texts,
    passage edition_2004 == numbered ([recess ++ "，" ++ cabinetText,recess ++ "，" ++ chairText,court,prosecution,"决定驻外全权代表的任免"]),
-   route .amended2004 .supervisionDeputy == none,
-   ((route .amended2004 .judge).map Route.item, (route .amended2004 .procurator).map Route.item) == (some 11,some 12),
+   route (CnLaw.Edition.select .amended2004) .supervisionDeputy == none,
+   ((route (CnLaw.Edition.select .amended2004) .judge).map Route.item, (route (CnLaw.Edition.select .amended2004) .procurator).map Route.item) == (some 11,some 12),
    [1,2,3,4].all fun i => agrees i id == some true,
    agrees 3 (fun r => {r with what := r.what.replace "审判员、" ""}) == some false,
    agrees 2 (fun r => {r with cond := [recess]}) == some false,
    agrees 2 (fun r => {r with what := r.what.replace "任免" "决定"}) == some false,
    agrees 3 (fun r => {r with what := r.what.replace "最高人民法院院长的提请" "提请"}) == none,
    agrees 4 (fun r => {r with what := r.what.replace "并且批准" "并且任免"}) == none,
-   supported .amended2018 npcscOrgId .judge .appointOrRemove .negated (fun _ => .undetermined) == some .undetermined,
-   supported .amended2018 npcscOrgId .supervisionMember .appointOrRemove .negated (fun _ => .established) == some .established,
-   supported .amended2018 npcscOrgId .provincialProcuratorHead .appointOrRemove .established (fun _ => .established) == some .negated,
-   supported .amended2018 npcscOrgId .provincialProcuratorHead .approveAppointmentOrRemoval .negated (fun b => if b == .submission .procuratorGeneral then .established else .undetermined) == some .undetermined,
-   supported .amended2018 npcscOrgId .provincialProcuratorHead .approveAppointmentOrRemoval .negated (fun b => if b == .provincialAppointmentOrRemoval then .established else .undetermined) == some .established]
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId .judge .appointOrRemove .negated (fun _ => .undetermined) == some .undetermined,
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId .supervisionMember .appointOrRemove .negated (fun _ => .established) == some .established,
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId .provincialProcuratorHead .appointOrRemove .established (fun _ => .established) == some .negated,
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId .provincialProcuratorHead .approveAppointmentOrRemoval .negated (fun b => if b == .submission .procuratorGeneral then .established else .undetermined) == some .undetermined,
+   supported (CnLaw.Edition.select .amended2018) npcscOrgId .provincialProcuratorHead .approveAppointmentOrRemoval .negated (fun b => if b == .provincialAppointmentOrRemoval then .established else .undetermined) == some .established]
 end CnLaw.Semantics.Constitution.CommitteePersonnel
 end
 
@@ -3394,7 +3390,7 @@ def committeeWorkNormRegressions (constitution : CnLawNormVerify.Snapshot)
     let name := ((r.what.dropPrefix pre).dropSuffix post).toString
     let committee ← if name == "宪法和法律委员会" then some Specialty.constitutionAndLaw
       else if name == "法律委员会" then some .law else none
-    return establish .amended2018 npcOrgId committee .undetermined == .established
+    return establish (CnLaw.Edition.select .amended2018) npcOrgId committee .undetermined == .established
   let proposalWork (edit : Norm → Norm) : Option Bool := do
     let leader ← row 70 "1" 1 id
     let r ← row 70 "2" 0 edit
@@ -3440,8 +3436,8 @@ def committeeWorkNormRegressions (constitution : CnLawNormVerify.Snapshot)
    chairMeetingWork .undetermined .established == .undetermined,
    specialty id == some true,
    specialty (fun r => {r with what := r.what.replace "宪法和法律委员会" "法律委员会"}) == some false,
-   establish .amended2004 npcOrgId .law .undetermined == .established,
-   establish .amended2018 npcOrgId .other .undetermined == .undetermined,
+   establish (CnLaw.Edition.select .amended2004) npcOrgId .law .undetermined == .established,
+   establish (CnLaw.Edition.select .amended2018) npcOrgId .other .undetermined == .undetermined,
    proposalWork id == some true,
    proposalWork (fun r => {r with what := r.what.replace "有关" "所有"}) == some false,
    proposalWork (fun r => {r with cond := []}) == none,
@@ -3857,7 +3853,7 @@ end
     CnLaw.Semantics.Constitution.LocalOrgans.ordinaryEstablishmentProjection
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Establishment","key":["cn_01_001","2018-03-11",95,0,"3","自治区、自治州、自治县设立自治机关。自治机关的组织和工作根据宪法第三章第五节、第六节规定的基本原则由法律规定。","List Nat","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Establishment","key":["cn_01_001","2018-03-11",95,0,"3","自治区、自治州、自治县设立自治机关。自治机关的组织和工作根据宪法第三章第五节、第六节规定的基本原则由法律规定。","List ℕ","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
