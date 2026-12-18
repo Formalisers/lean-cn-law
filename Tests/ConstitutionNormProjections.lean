@@ -31,6 +31,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegio
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ElectoralRights
+import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ReligiousFreedom
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
@@ -558,5 +559,20 @@ private def article36Records := (source.items.filter fun row =>
 #guard article36Records.map (·.2.who) ==
   ["中华人民共和国公民", "任何国家机关、社会团体和个人", "国家", "任何人", "宗教团体和宗教事务"]
 #guard article36Records.all (·.2.cond.isEmpty)
+
+open CnLaw.Semantics.Constitution.PersonalFreedom in
+private def article37Texts :=
+  (article37.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun row => (row.source.provision.paragraph, row.source.quotation))
+
+private def article37Norms := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 37 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article37Norms.map (fun (p, rule) => (p, rule.quote)) == article37Texts
+#guard article37Norms.map (·.2.kind) == [.right, .prohibition, .prohibition]
+#guard article37Norms.map (·.2.who) == ["中华人民共和国公民", "任何公民", "任何组织或个人"]
+#guard article37Norms.map (·.2.cond) ==
+  [[], ["非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行"], []]
 
 end CnLawNormVerify.ConstitutionProjectionTests

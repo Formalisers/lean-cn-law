@@ -2,7 +2,7 @@
 
 ## 先运行一个完整条文
 
-[最小示例](../../../Tests/AuthorMinimalArticle.lean)：冷工作区先运行 `lake build CnLaw.Syntax.Article CnLaw.Syntax.EditionRegistry`，再运行 `lake env lean Tests/AuthorMinimalArticle.lean`。先看版本登记、原文树、词节点的有类型值和同一条文生成的法源，再按需求阅读下面的结构。示例法源为人工夹具，实际条文复用已登记的版次，不另造版次。
+[最小示例](../../../Tests/AuthorMinimalArticle.lean)：首次构建会装载固定版 Linglib 及其传递依赖；需要联网或同提交、同工具链的可信缓存。冷工作区先运行 `lake build CnLaw.Syntax.Article CnLaw.Syntax.EditionRegistry`，再运行 `lake env lean Tests/AuthorMinimalArticle.lean`。先看版本登记、原文树、词节点的有类型值和同一条文生成的法源，再按需求阅读下面的结构。示例法源为人工夹具，实际条文复用已登记的版次，不另造版次。
 
 ## 定稿前交叉核对
 
@@ -27,7 +27,7 @@
 
 ## 在一棵树里表达分句
 
-人工例句「材料齐全的，机关应当登记。」的条件是「材料齐全的」，主句是「机关应当登记」。逗号和句号保留在同一棵树，两个分句是不同子树而不是不同法源。正式条文在唯一的 `| S … source …` 下写这个结构。下面的独立 Lean 表达式用树上已有的 `formalization` 注记接入 Linglib 的分句关系：
+人工例句「材料齐全的，机关应当登记。」的条件是「材料齐全的」，主句是「机关应当登记」。逗号和句号保留在同一棵树，两个分句是不同子树而不是不同法源。正式条文在唯一的 `| S … source …` 下写这个结构；下面的注记挂在其内部的短语，不写在带 `source` 的句头。下面是可移入正式句内的独立 Lean 片段，用树上已有的 `formalization` 注记接入 Linglib 的分句关系：
 
 ```lean
 (| VERB
@@ -46,7 +46,7 @@
 
 `withClauseLink` 只标记原节点上的分句关系，不从文字推出法律规则。例中的 `0` 和 `2` 是从零起数的直接子节点，逗号也占一个位置；不要写成整句词序。非对称的关系才有支持与中心方向。必要时才写这两个位置，不因为有逗号就添加链接。底层需要从既有子树构造新节点时才使用 `ClauseTree.linked`；已经有作者树就别用它重新列子树。
 
-[运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认人工句法树上的条件链接；它不测试正式条文生成几个法源记录。法律模型仍按实际法源另写；本例不代表现行法。
+[运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认人工句法树上的条件链接；它不测试正式条文生成几个法源记录。法律模型仍按实际法源另写；本例不代表现行法。正式条文见[第三十七条第二款](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PersonalFreedom.lean)，其中的条件链接与法律模型分别接受测试。
 
 ## 让条件真正参与模型
 
@@ -67,7 +67,7 @@ model_phrase scope : (Instant : Type) → EditionClock Instant →
       clock instant == .inForce⟩, .interpreted acceptApplication.reading, true⟩) => node
 ```
 
-同句模型中，短名 `office`、`process`、`application` 取现有词节点；短名适用于例中的普通 `model_phrase`；同句另一个 `root_field` 如需读取已声明的根字段，先用 `句名.字段`，不要假定兄弟根字段已在短名作用域。字段不能互相循环依赖。不另生成一批别名。父层只需给已有对象赋一个局部关系时，用普通 `model_phrase`；只有整句要导出的字段才写 `root_field`。复合类型可直接写，已有括号写法仍可用。
+同句模型中，短名 `office`、`process`、`application` 取现有词节点；短名适用于例中的普通 `model_phrase`；同句另一个 `root_field` 如需读取已声明的根字段，先用 `句名.字段`，不要假定兄弟根字段已在短名作用域。父短语的根字段先登记，不能引用其下尚未声明为根字段的词叶。前序句用 `句名.字段`，其中句名是 `| S` 后的首个标识；有版本差异时按版核对。字段不能互相循环，不另生成别名。父层只需给已有对象赋一个局部关系时，用普通 `model_phrase`；只有整句要导出的字段才写 `root_field`。复合类型可直接写，已有括号写法仍可用。
 
 [完整可运行夹具](../../../Tests/AuthorRelationExample.lean)（`lake env lean Tests/AuthorRelationExample.lean`）在相同输入上逐个改变条件和三个关系端点，并查生效前的未知结果。这只演示怎样发出有法源、版次的查询，不给真实机关授权，也不认定一次受理已发生。
 
@@ -88,6 +88,15 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 
 此命令校验产物声明的提交、全量范围和清洁状态，不为来历不明的产物背书。新登记、改名和新增竞争解释仍按[术语准入](SKILL.md#术语先查再复用或导出)做全量对比；局部索引不能替代它。确实没有可复用的全量产物时再运行 `python scripts/query_terminology.py --refresh`。
 
+
+## 从一个相同结构的实条开始
+
+第三十六条适合对照多款、并列禁止与证据不足；[它的专项测试](../../../Tests/ConstitutionArticle36.lean) 展示
+`article36.reviewProjection.sentences` 的版别、款号和原文检查。要检查附着关系，导入后
+`open CnLaw.Syntax`，用[第三条夹具](../../../Tests/ConstitutionArticle3.lean)的 `constituentSpans`。
+登记只需在 `scripts/verification/verify.py` 的宪法测试组加一行，不抄整句到树外。
+有现成的法源绑定机关类别可直接用，例如第三条复用 `peopleCourtType`；若无已导出术语，
+不为了索引重建机关。复用身份不等于复用职权。词节点附加范围用 `scopeFacets`，短语用 `scope`。
 
 ## 隔离快照预检
 
