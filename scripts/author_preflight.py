@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+from lean_module_path import module_name_for_path
 from verification.verify_all import resolve_commit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,10 +46,7 @@ def check_scope(paths: set[str]) -> tuple[list[str], list[str]]:
         if name.suffix != ".lean":
             continue
         if path == "CnLaw.lean" or name.parts[0] in {"CnLaw", "CnLawNorm", "CnLawNormVerify"}:
-            module = ".".join(name.with_suffix("").parts)
-            if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*", module):
-                raise ValueError(f"Unsupported Lean module path: {path}")
-            modules.append(module)
+            modules.append(module_name_for_path(name))
         elif name.parts[0] == "Tests":
             tests.append(path)
     return modules, tests

@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 
 /-! Verify Article 3's six registered editions, the 2018 addition of the
 supervision commission, the shared-subject syntax and the typed values used by

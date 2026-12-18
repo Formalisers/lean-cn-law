@@ -1,0 +1,28 @@
+"""Encode and validate ordinary and numbered Lean module components."""
+from pathlib import PurePosixPath
+import re
+
+_PLAIN = r"[A-Za-z_][A-Za-z_0-9]*"
+_NUMBERED = r"[0-9]{1,3}-[A-Za-z][A-Za-z_0-9]*"
+_COMPONENT = rf"(?:{_PLAIN}|«{_NUMBERED}»)"
+_MODULE = re.compile(rf"{_COMPONENT}(?:\.{_COMPONENT})*")
+
+
+def valid_module_name(name: str) -> bool:
+    return _MODULE.fullmatch(name) is not None
+
+
+def module_name_for_path(path: PurePosixPath) -> str:
+    if path.suffix != ".lean" or path.is_absolute():
+        raise ValueError(f"Unsupported Lean module path: {path}")
+    parts = []
+    for part in path.with_suffix("").parts:
+        if re.fullmatch(_PLAIN, part):
+            parts.append(part)
+        elif re.fullmatch(_NUMBERED, part):
+            parts.append(f"«{part}»")
+        else:
+            raise ValueError(f"Unsupported Lean module path: {path}")
+    if not parts:
+        raise ValueError(f"Unsupported Lean module path: {path}")
+    return ".".join(parts)

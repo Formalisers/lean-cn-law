@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 from law_departments import DEPT_SPECS
+from lean_module_path import valid_module_name
 
 
 def git(*args: str) -> str:
@@ -30,7 +31,7 @@ def attach_term_references(entries: list[dict], term_modules: dict[str, str]) ->
 
 
 def refresh(path: Path, modules: list[str], *, from_compiled: bool = False) -> None:
-    if any(not re.fullmatch(r"CnLaw(?:\.[A-Za-z_][A-Za-z0-9_]*)*", m) for m in modules):
+    if any(not (m == "CnLaw" or m.startswith("CnLaw.")) or not valid_module_name(m) for m in modules):
         raise ValueError("expected a CnLaw module name")
     revision = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain", "--", "CnLaw", "CnLaw.lean", "lakefile.toml", "lake-manifest.json"))
