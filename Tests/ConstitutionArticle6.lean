@@ -102,3 +102,17 @@ private def stageRows := rows.filter (fun row =>
   some (publicOwnershipFoundation.collectiveOwner,
     some (publicOwnershipFoundation.workersAsGroup, publicOwnershipFoundation.workerQualifier))
 #guard publicOwnershipFoundation.ownershipBeneficiary ⟨"unlisted-ownership"⟩ == none
+
+#guard editions.all fun edition =>
+  ((publicOwnershipPrinciples.retainedSyntax edition).join).any fun tree =>
+    (publicOwnershipPrinciples.distributionLabourAtNode tree).join ==
+      some publicOwnershipPrinciples.distributionLabour &&
+    (publicOwnershipPrinciples.retainedIdeologyAtNode tree).join ==
+      some publicOwnershipPrinciples.retainedIdeology
+#guard primaryStageSystems.stageCharacter.subject == primaryStageSystems.primaryStage
+#guard primaryStageSystems.stageSystemCharacter primaryStageSystems.basicEconomicSystem ==
+  some (publicOwnershipFoundation.economicDomain,
+    [primaryStageSystems.basicCharacter, primaryStageSystems.ownershipDiversity])
+#guard primaryStageSystems.stageSystemCharacter primaryStageSystems.distributionSystem ==
+  some (primaryStageSystems.distributionDomain, [publicOwnershipPrinciples.distributionLabour])
+#guard primaryStageSystems.stageSystemCharacter ⟨"unknown-system"⟩ == none
