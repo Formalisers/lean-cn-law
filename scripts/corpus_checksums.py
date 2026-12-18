@@ -149,6 +149,35 @@ def verify_corpus_inventory(root: Path, manifest: dict) -> None:
         raise ValueError("Files under corpus/ missing from manifest.json: " + ", ".join(unregistered))
 
 
+def load_law_identity_links(root: Path) -> list[dict]:
+    """Read the consolidated catalogue, with a legacy path only for old archives."""
+    manifest = root / "corpus/manifest.json"
+    if manifest.is_file():
+        catalog = json.loads(manifest.read_text(encoding="utf-8")).get("statute_catalog")
+        if catalog is not None:
+            return catalog.get("law_identity_links", [])
+    legacy = root / "corpus/catalog/sources.json"
+    return json.loads(legacy.read_text(encoding="utf-8")).get("law_identity_links", []) if legacy.is_file() else []
+
+
+def read_registered_complete_archive(root: Path, source: dict) -> tuple[dict, bytes]:
+    """Return the unique, checksum-verified consolidated text of this law edition."""
+    locator = _relative_path(source.get("complete_text"), "complete_text")
+    if len(locator.parts) < 2 or locator.parts[0] != "corpus":
+        raise ValueError(f"Complete text must be under corpus/: {locator}")
+    key = locator.as_posix()
+    manifest = json.loads((root / "corpus/manifest.json").read_text(encoding="utf-8"))
+    rows = [row for row in manifest.get("archived_texts", []) if row.get("local_file") == key]
+    if len(rows) != 1:
+        raise ValueError(f"Missing or ambiguous archived complete text: {key}")
+    row = rows[0]
+    if (row.get("law_id"), row.get("edition"), row.get("kind")) != (
+        source["law"], source["edition"], "consolidated_edition"
+    ):
+        raise ValueError(f"Complete source does not attest the registered law edition: {key}")
+    return row, read_verified_corpus(root, row)[key]
+
+
 def render_archive_text_pins(manifest: dict) -> str:
     q = lambda value: json.dumps(value, ensure_ascii=False)
     rows = []

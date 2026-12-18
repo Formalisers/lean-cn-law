@@ -31,13 +31,8 @@ def complete_source_articles(source: dict):
     if text is None:
         return []
     from parsers import parse_single_markdown
-    from corpus_checksums import read_verified_corpus
-    manifest = json.loads((ROOT / "corpus/manifest.json").read_text(encoding="utf-8"))
-    [row] = [r for r in manifest.get("archived_texts", []) if r["local_file"] == text]
-    if (row.get("law_id"), row.get("edition"), row.get("kind")) != (
-            source["law"], source["edition"], "consolidated_edition"):
-        raise ValueError(f"Complete source does not attest the registered law edition: {text}")
-    raw = read_verified_corpus(ROOT, row)[text]
+    from corpus_checksums import read_registered_complete_archive
+    _, raw = read_registered_complete_archive(ROOT, source)
     file = ROOT / text
     return parse_single_markdown(source["law"], file, file.relative_to(ROOT).as_posix(), source_bytes=raw)
 

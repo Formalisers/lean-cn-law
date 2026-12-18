@@ -165,10 +165,7 @@ def _load_manifest_data(root: Path = ROOT) -> dict:
 
 
 def _load_identity_links(root: Path = ROOT) -> list[dict]:
-    catalog_sources = root / "corpus/catalog/sources.json"
-    if not catalog_sources.is_file():
-        return []
-    return json.loads(catalog_sources.read_text(encoding="utf-8")).get("law_identity_links", [])
+    return corpus_checksums.load_law_identity_links(root)
 
 
 def _attach_verified_law_aliases(
@@ -636,6 +633,13 @@ def verified_complete_articles(
             )
         except ValueError:
             return []
+
+    if isinstance(text, str):
+        _, raw = corpus_checksums.read_registered_complete_archive(root, source)
+        parsed = parse_single_markdown(source["law"], root / text, text, source_bytes=raw)
+        if meta is not None:
+            _verify_live_completeness(parsed, source, meta, root)
+        return parsed
 
     if not isinstance(text, dict) or not isinstance(text.get("manifest"), str):
         raise ValueError(f"Invalid complete_text registration on {source.get('law')}")
