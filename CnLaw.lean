@@ -793,6 +793,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.EthnicRelations
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NaturalResources
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
+import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
