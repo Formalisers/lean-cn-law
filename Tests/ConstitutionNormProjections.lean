@@ -12,7 +12,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignInvestment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.Education
