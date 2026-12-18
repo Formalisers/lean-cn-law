@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.CollectiveEconomy
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Syntax.SharedAdjunct
 
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
@@ -51,3 +51,74 @@ private def rule := boundedRuralRights.model.expected.rule
 #guard (ruralCooperatives.modelAt .enacted1982).any (fun m => m.expected.1.length == 2)
 #guard (ruralCooperatives.modelAt .amended1993).any (fun m => m.expected.1.length == 1)
 #guard (ruralCooperatives.modelAt .amended1999).any (fun m => m.expected.1.isEmpty)
+#guard (ruralCooperatives.modelAt .enacted1982).any fun m =>
+  let (_, _, _, _, _, scope) := m.expected
+  scope.isNone
+#guard [Edition.amended1993, .amended1999, .amended2004, .amended2018].all fun edition =>
+  (ruralCooperatives.modelAt edition).any fun m =>
+    let (_, _, _, _, _, scope) := m.expected
+    scope == some ruralCooperatives.ruralContext
+#guard ((paragraphOne "1993-03-29")[0]?).any fun row =>
+  row.tree.subtrees.any fun node =>
+    node.children.map (fun child => String.join ((PhraseStructure.Tree.terminals child).map (·.2))) ==
+      ["农村中的", "家庭联产承包为主的责任制和", "生产、供销、信用、消费等各种形式的合作经济"]
+#guard (ruralCooperatives.termOccurrencesAt .amended1993).any (fun e =>
+  e.declaresTerm && e.spelling == "家庭联产承包为主的责任制")
+#guard !(ruralCooperatives.termOccurrencesAt .amended2018).any (fun e =>
+  e.declaresTerm && e.spelling == "家庭联产承包为主的责任制")
+
+
+#guard ruralOperatingSystem.operatingSystem.participants true == .inl ruralOperatingSystem.actor
+#guard ruralOperatingSystem.operatingSystem.participants false == .inr ruralOperatingSystem.system
+#guard ruralOperatingSystem.operatingSystem.property ==
+  (ruralOperatingSystem.implement,
+    (ruralOperatingSystem.householdOperation, ruralOperatingSystem.basis), ruralOperatingSystem.integration)
+#guard boundedRuralRights.participatingOrganization == ruralOperatingSystem.actor
+#guard (boundedRuralRights.termEntries.filter (·.declaresTerm)).any (fun e =>
+  e.spelling == "农村集体经济组织" && e.source.provision.edition == "1982-12-04")
+
+#guard [(boundedRuralRights.operate, boundedRuralRights.land),
+        (boundedRuralRights.operate, boundedRuralRights.hill),
+        (boundedRuralRights.operate, boundedRuralRights.sideline),
+        (boundedRuralRights.raise, boundedRuralRights.livestock)].all fun (action, target) =>
+  boundedRuralRights.rightFor .established
+    (fun holder relation organization =>
+      if (holder, relation, organization) ==
+          (boundedRuralRights.holder, boundedRuralRights.participates, boundedRuralRights.participatingOrganization)
+      then .established else .undetermined)
+    (fun scope a t =>
+      if scope == boundedRuralRights.statutoryScope && a == action && t == target
+      then .established else .undetermined)
+    action target == .established
+#guard boundedRuralRights.rightFor .established (fun _ _ _ => .established) (fun _ _ _ => .established)
+  boundedRuralRights.raise boundedRuralRights.land == .negated
+#guard boundedRuralRights.rightFor .established (fun _ _ _ => .established) (fun _ _ _ => .undetermined)
+  boundedRuralRights.operate boundedRuralRights.land == .undetermined
+#guard boundedRuralRights.rightFor .established (fun _ _ _ => .established) (fun _ _ _ => .undetermined)
+  boundedRuralRights.raise boundedRuralRights.livestock == .undetermined
+#guard boundedRuralRights.rightFor .established (fun _ _ _ => .undetermined) (fun _ _ _ => .established)
+  boundedRuralRights.raise boundedRuralRights.livestock == .undetermined
+
+#guard editions.all fun e =>
+  (ruralCooperatives.modelAt e).any (fun m =>
+    let (_, _, _, category, openExamples, _) := m.expected
+    category == CnLaw.Semantics.Constitution.EconomicSystem.publicOwnershipFoundation.collectiveOwnership &&
+    openExamples)
+#guard (urbanCooperatives.ownershipFor false (fun key =>
+  if key == urbanCooperatives.form then .established else .undetermined)) ==
+    (.established, some urbanCooperatives.category)
+#guard urbanCooperatives.ownershipFor true (fun _ => .undetermined) == (.undetermined, none)
+#guard urbanCooperatives.ownershipFor false (fun _ => .negated) == (.negated, none)
+
+#guard protectAndSupport.protectionFor .established
+  (fun group => if group == protectAndSupport.organizations then .established else .undetermined)
+  (fun scope goods =>
+    if scope == protectAndSupport.lawful && goods == protectAndSupport.rights
+    then .established else .undetermined) ==
+    [(protectAndSupport.protect, protectAndSupport.rights, .established),
+     (protectAndSupport.protect, protectAndSupport.interests, .undetermined)]
+#guard protectAndSupport.developmentSupport.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+    [(Sum.inl protectAndSupport.state, Sum.inr protectAndSupport.development, protectAndSupport.encourage),
+     (Sum.inl protectAndSupport.state, Sum.inr protectAndSupport.development, protectAndSupport.guide),
+     (Sum.inl protectAndSupport.state, Sum.inr protectAndSupport.development, protectAndSupport.assist)]
