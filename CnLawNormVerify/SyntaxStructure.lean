@@ -90,11 +90,14 @@ def compareReviewedParts (snapshot : Snapshot) (source : SourceText)
     (projection : ArticleProjection) (whole : String) (parts : List String) : Result := Id.run do
   let some (_, spans) := findEvidence snapshot source projection | return .unavailable
   let some outer := uniqueSpan? source.quotation whole | return .unavailable
-  let some inner := parts.mapM (uniqueSpan? source.quotation) | return .unavailable
-  if inner.isEmpty || !(inner.all fun span =>
-      outer.1 ≤ span.1 && span.2 ≤ outer.2 && span != outer) then return .unavailable
+  -- A component can recur elsewhere in the same sentence. Resolve its span
+  -- inside the named constituent before requiring uniqueness.
+  let within := ((source.quotation.drop outer.1).take (outer.2 - outer.1)).toString
+  let some inner := parts.mapM (uniqueSpan? within) | return .unavailable
+  if inner.isEmpty || inner.any (· == (0, within.length)) then return .unavailable
   return if spans.any (fun row => row.phrase && row.span == outer) &&
-      inner.all (fun span => spans.any (·.span == span))
+      inner.all (fun span =>
+        spans.any (·.span == (outer.1 + span.1, outer.1 + span.2)))
     then .agrees else .differs
 
 end CnLawNormVerify.SyntaxStructure

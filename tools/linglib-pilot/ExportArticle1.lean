@@ -14,10 +14,10 @@ private def nativeWordCount (tree : ClauseTree ReviewTypeBinding) : Option Nat :
     | _ => false
   return words.length
 
-#guard [nativeWordCount constitutionalStateNatureComponents.syntax,
-  nativeWordCount fundamentalSystemComponents.syntax,
-  nativeWordCount partyLeadershipComponents.syntax,
-  nativeWordCount fundamentalSystemProhibitionComponents.syntax] ==
+#guard [nativeWordCount stateNature.syntax,
+  nativeWordCount fundamentalSystem.syntax,
+  nativeWordCount partyLeadership.syntax,
+  nativeWordCount prohibitUndermine.syntax] ==
   [some 20, some 8, some 9, some 9]
 
 private partial def nativeAdjunctions (tree : ClauseTree ReviewTypeBinding) : Nat :=
@@ -25,19 +25,19 @@ private partial def nativeAdjunctions (tree : ClauseTree ReviewTypeBinding) : Na
    | .phrase _ .adjunction => 1
    | _ => 0) + (tree.children.map nativeAdjunctions).sum
 
-#guard [nativeAdjunctions constitutionalStateNatureComponents.syntax,
-  nativeAdjunctions fundamentalSystemComponents.syntax,
-  nativeAdjunctions partyLeadershipComponents.syntax,
-  nativeAdjunctions fundamentalSystemProhibitionComponents.syntax] == [5, 1, 1, 0]
+#guard [nativeAdjunctions stateNature.syntax,
+  nativeAdjunctions fundamentalSystem.syntax,
+  nativeAdjunctions partyLeadership.syntax,
+  nativeAdjunctions prohibitUndermine.syntax] == [5, 1, 1, 0]
 
 private partial def nativeConjuncts (tree : ClauseTree ReviewTypeBinding) : Nat :=
   (if tree.value.cat.dependency == some .conj then 1 else 0) +
     (tree.children.map nativeConjuncts).sum
 
-#guard [nativeConjuncts constitutionalStateNatureComponents.syntax,
-  nativeConjuncts fundamentalSystemComponents.syntax,
-  nativeConjuncts partyLeadershipComponents.syntax,
-  nativeConjuncts fundamentalSystemProhibitionComponents.syntax] == [2, 0, 0, 1]
+#guard [nativeConjuncts stateNature.syntax,
+  nativeConjuncts fundamentalSystem.syntax,
+  nativeConjuncts partyLeadership.syntax,
+  nativeConjuncts prohibitUndermine.syntax] == [2, 0, 0, 1]
 
 #eval LinglibPilot.dumpCompiledSyntax
-  CnLaw.Semantics.Constitution.StateInstitutions.article1Formalization.reviewProjection
+  CnLaw.Semantics.Constitution.StateInstitutions.article1.reviewProjection

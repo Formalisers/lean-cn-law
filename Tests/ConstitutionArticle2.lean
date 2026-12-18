@@ -36,6 +36,9 @@ private def exactParts (row : SentenceProjection) : Bool :=
   !(row.tree.tokens.contains "地方各级人民代表大会")
 
 #guard (rows.filter (·.source.quotation == quotations[1]!)).all exactParts
+#guard (rows.filter (·.source.quotation == quotations[1]!)).all fun row =>
+  siblings row "机关" "人民行使国家权力的"
+
 
 private def managementGroup := "管理国家事务，管理经济和文化事业，管理社会事务"
 
@@ -78,6 +81,10 @@ private def derivedNames := publicManagement.termEntries.filter (fun row => row.
 #guard derivedNames.map (fun row => row.sourceSegments.map (·.text)) ==
   [["经济", "事业"], ["文化", "事业"]]
 #guard derivedNames.all (fun row => row.tokenCount == 0)
+#guard (publicManagement.termEntries.filter (·.term == publicManagement.managementTerm)).length == 3
+#guard (publicManagement.termEntries.filter
+  (fun row => row.term == publicManagement.managementTerm && row.declaresTerm)).length == 1
+
 
 -- This conjunction checks only the two conditions, never the grant of an authority.
 #guard publicManagement.model.expected.managementConditions .established .established == .established

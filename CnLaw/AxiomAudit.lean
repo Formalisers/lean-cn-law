@@ -11363,9 +11363,9 @@ DO NOT hand-edit; regenerate with:
 
 -- === CnLaw.Semantics.Constitution ===
 -- CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSystemProhibitionComponents.organizationInterpretationsCompetition
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSystemProhibitionComponents.personInterpretationsCompetition
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSystemComponents.socialismInterpretationsCompetition
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.prohibitUndermine.organizationInterpretationsCompetition
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.prohibitUndermine.personInterpretationsCompetition
+#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSystem.socialismInterpretationsCompetition
 -- CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 #print axioms CnLaw.Semantics.Constitution.art89Grant_missing
 #print axioms CnLaw.Semantics.Constitution.art89Grant_wrongActor

@@ -1,4 +1,3 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.Article1NameCompatibility
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
@@ -14,10 +13,10 @@ import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.ReviewVocabulary
 
 /-!
-# 宪法第1—3、29条：政治组织、国家机关的一般分类与武装力量
+# 宪法总纲：国家性质、权力来源与国家机构
 
-政治组织的身份不等于国家机关或具体国家职权。
-第2、3条的一般组织和监督关系复用各机关定义，个案产生、负责或监督事实另查。
+第1、2条先按原文逐句形式化。文件后半按条次保留仍由规范对照或授权链调用的
+接口，以及尚未迁移的第3、29条内容。机关身份、条文条件与个案授权分开核验。
 -/
 
 namespace CnLaw.Semantics.Constitution.StateInstitutions
@@ -28,61 +27,6 @@ open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
 open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
 
-/-! ## 第2条第2款：共同的国家权力机关指称 -/
-
-/-- 区别全国人大这一具名机关和地方各级人大的机关类别。 -/
-@[legal_model] def statePowerOrganRefs : List OrgRef :=
-  [.organization npcOrgId,.organizationType localCongressType]
-
-@[legal_model] def statePowerOrganRefsBinding : LegalModel (List OrgRef) :=
-  ⟨{ source := constitutionFamily.source .amended2018 2 "2" "人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。"
-     methods := [.literal,.systematic]
-     conclusion := "本款所称人民行使国家权力的机关是全国人大和地方各级人大。"
-     scopeNote := "机关相同与实际行权条件分开。"
-     supporting := [⟨npcIdentity.reading.source,.relatedProvision,"全国人大身份。 "⟩,
-      ⟨localCongressClass.reading.source,.relatedProvision,"地方人大类别。 "⟩] }, statePowerOrganRefs⟩
-
-@[legal_model] def statePowerOrganRefsMapping : LegalModel.EnumerationMapping statePowerOrganRefsBinding :=
-  { entries := [("全国人民代表大会",[.organization npcOrgId]),("地方各级人民代表大会",[.organizationType localCongressType])] }
-
-/-! ## 第3条第3款：由人大产生、负责和受监督的机关类别 -/
-
-@[legal_model] def congressAccountableClasses : List OrgType :=
-  [stateAdministrativeType,supervisionType,peopleCourtType,peopleProcuratorateType]
-
-@[legal_model] def congressAccountableClassesBinding : LegalModel (List OrgType) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "3" "国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。"
-     methods := [.literal,.systematic]
-     conclusion := "四类机关由相应人大产生、对其负责、受其监督。"
-     scopeNote := "不将负责、监督和具体任免权限混同；具体对应层级由有关条文及组织法律确定。" }, congressAccountableClasses⟩
-
-@[legal_model] def congressAccountableClassesMapping : LegalModel.EnumerationMapping congressAccountableClassesBinding :=
-  { entries := [("国家行政机关",[stateAdministrativeType]),("监察机关",[supervisionType]),
-    ("审判机关",[peopleCourtType]),("检察机关",[peopleProcuratorateType])] }
-
-/-! ## 第29条：国家的武装力量类别 -/
-
-/-- 不把武装力量这一宪法概念等同于某一个具名组织或具体行动指令。 -/
-@[legal_model] def armedForcesType : OrgType := ⟨"prc.armed_forces"⟩
-
-@[legal_model] def armedForcesIdentity : LegalModel OrgType :=
-  ⟨{ source := constitutionFamily.source .amended2018 29 "1" "中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"
-     methods := [.literal]
-     conclusion := "武装力量属于人民，是本条概括的组织类别。"
-     scopeNote := "不从此条推出某具体单位、具体行动或个人权限。" }, armedForcesType⟩
-
-@[legal_model, legal_organization] def armedForcesNames : IdentityNames armedForcesIdentity :=
-  ⟨["中华人民共和国的武装力量","武装力量"], by decide, by decide, by decide, false, []⟩
-
-example : statePowerOrganRefs.contains (.organization npcOrgId) = true := by decide
-example : statePowerOrganRefs.contains (.organization stateCouncilOrgId) = false := by decide
-
-
-/-! ## 第1、2、3条的基本原则
-这些是宪法对国家性质、权力来源和组织制度的规范性表述，不把政治原则
-变成自动裁判或直接的机关职权。具体组织权限和行使权利的法定程序须由
-相应条文、配套法律以及外部事实另行证明。 -/
-
 open CnLaw.LegalModel
 open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination)
 open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus)
@@ -90,14 +34,13 @@ open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
-/-- AI: Preserve the public lexical lookup key without importing the old political
-ontology. This metadata only applies to the term bound by Article 1. -/
-local instance : CnLaw.Lexical.Identity ObjectId :=
-  ⟨fun key => if key.key == "cn.constitution.socialism" then
-    some ⟨`CnLaw.Semantics.Shared.PoliticalConcepts.IdeologyId.socialism, "sheHuiZhuYi",
-      "socialism", "社会主义", "abstract-noun"⟩ else none⟩
+/-! ## 第1条：国家性质、根本制度与禁止破坏
 
-
+第一款说明中华人民共和国的国家性质，并区分工人阶级领导、工农联盟基础
+与人民民主专政之间的修饰关系。第二款分别说明社会主义制度的根本地位、
+中国共产党领导的特征和不得破坏社会主义制度。末句复用前文的制度解释；
+句法备选和解释分歧均留在各自节点，不从条文本身推出个案事实或处罚。
+-/
 
 /- AI：本条的形式化、解释说明和证明由 OpenAI Dot 改写；词节点上的引文仍为法条原文。 -/
 formalized_article article1
@@ -757,206 +700,6 @@ formalized_article article1
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }
     | PUNCT "。"
 
-/-! ### 第1条第2款：同一制度的根本地位、领导特征与禁止破坏 -/
-
-/-! AI: Legacy values still consumed by Articles 2 and 3. Article 1 does not
-construct these lists. Remove the type after migrating both remaining consumers. -/
-@[legal_model, legal_non_action] inductive StatePrinciple where
-  | allPowerToPeople | democraticCentralism
-  | centralUnifiedLeadership | localInitiative | localEnthusiasm
-  deriving DecidableEq
-
-def popularSovereigntySource : CnLaw.LawSource.SourceText :=
-  editionFamily.source .amended2018 2 "1" "中华人民共和国的一切权力属于人民。"
-
-@[legal_model] def popularSovereigntyPrinciple : LegalModel (List StatePrinciple) :=
-  ⟨{ source := popularSovereigntySource
-     methods := [.literal],conclusion := "中华人民共和国的一切权力属于人民。"
-     scopeNote := "权力来源原则，并未列举直接行权方式。" },[.allPowerToPeople]⟩
-
-@[legal_model] def popularSovereigntyMapping : EnumerationMapping popularSovereigntyPrinciple :=
-  { entries := [("中华人民共和国的一切权力属于人民",[.allPowerToPeople])] }
-
-@[norm_projection] def popularSovereigntyProjection : EnumerationProjection popularSovereigntyPrinciple :=
-  { relation := .purpose,actor := "中华人民共和国",prerequisites := []
-    decode := fun text => popularSovereigntyMapping.decode ("中华人民共和国的" ++ text) }
-
-@[norm_projection] def statePowerOrganRefsProjection : EnumerationProjection statePowerOrganRefsBinding :=
-  { relation := .authority,focus := .subject "行使国家权力",prerequisites := [],auditModelOmissions := true
-    decode := decodeCoveredClauses "和" statePowerOrganRefsMapping.decode }
-
-/-- 第2条第二款在同一权力来源下分别明确全国人大和地方各级人大。 -/
-@[legal_model] def statePowerExercise : LegalModel (List (OrgRef × Action)) :=
-  ⟨statePowerOrganRefsBinding.reading,statePowerOrganRefs.map (fun ref => (ref,.exerciseAuthority))⟩
-
-@[legal_model] def statePowerExerciseMapping : EnumerationMapping statePowerExercise :=
-  { entries := [("人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会",
-      [(.organization npcOrgId,.exerciseAuthority),(.organizationType localCongressType,.exerciseAuthority)])]
-    termsPresent := by simp }
-
-@[legal_model, legal_organization_use] def statePowerExerciseRefs : OrganizationReferences statePowerExerciseMapping :=
-  ⟨fun (ref,_) => some ref⟩
-
-@[norm_projection] def statePowerExerciseProjection : EnumerationProjection statePowerExercise :=
-  { relation := .authority,focus := .subject "行使国家权力",prerequisites := [],auditModelOmissions := true
-    decode := fun text => do
-      let actors ← statePowerOrganRefsProjection.decode text
-      return actors.map (fun ref => (ref,.exerciseAuthority)) }
-
-@[legal_model, legal_non_action] inductive PublicManagementMatter where
-  | stateAffairs | economyCulture | socialAffairs
-  deriving DecidableEq
-
-/-- 第2条第三款的管理须依法律规定，通过各种法定途径和形式。
-不能从权力属于人民的原则直接推定某个事实上的管理行为已获授权。 -/
-@[legal_model] def publicManagementPermitted (_ : PublicManagementMatter) (legalBasis : FactStatus) := legalBasis
-
-@[legal_model] def publicManagementPermittedBinding : LegalModel (PublicManagementMatter → FactStatus → FactStatus) :=
-  ⟨{ source := constitutionFamily.source .amended2018 2 "3" "人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。"
-     methods := [.literal],conclusion := "人民通过依法规定的各种途径和形式管理国家、经济文化和社会事务。"
-     scopeNote := "本款不闭合具体途径；实际适用法律和程序另核。"
-     externalFacts := ["具体法律依据、行为和适用程序。"] },publicManagementPermitted⟩
-
-@[legal_model] def publicManagementMatters : LegalModel (List (Action × PublicManagementMatter)) :=
-  ⟨publicManagementPermittedBinding.reading,[(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)]⟩
-
-@[legal_model] def publicManagementMattersMapping : EnumerationMapping publicManagementMatters :=
-  { entries := [("人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务",
-    [(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)])]
-    termsPresent := by simp }
-
-@[norm_projection] def publicManagementMattersProjection : EnumerationProjection publicManagementMatters :=
-  { relation := .right,actor := "人民",prerequisites := ["依照法律规定"],auditModelOmissions := true
-    decode := fun text => publicManagementMattersMapping.decode ("人民" ++ text) }
-
-@[legal_model] def democraticCentralismPrinciple : LegalModel (List StatePrinciple) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "1" "中华人民共和国的国家机构实行民主集中制的原则。"
-     methods := [.literal],conclusion := "国家机构实行民主集中制原则。"
-     scopeNote := "原则本身不推出具体表决或机构授权程序。" },[.democraticCentralism]⟩
-
-@[legal_model] def democraticCentralismMapping : EnumerationMapping democraticCentralismPrinciple :=
-  { entries := [("中华人民共和国的国家机构实行民主集中制的原则",[.democraticCentralism])] }
-
-@[norm_projection] def democraticCentralismProjection : EnumerationProjection democraticCentralismPrinciple :=
-  { relation := .purpose,actor := "中华人民共和国的国家机构",prerequisites := []
-    decode := fun text => democraticCentralismMapping.decode ("中华人民共和国的国家机构" ++ text) }
-
-@[legal_model, legal_non_action] inductive RepresentativeOrganRelation where
-  | democraticallyElected | accountableToPeople | supervisedByPeople
-  | formedByCongress | accountableToCongress | supervisedByCongress
-  deriving DecidableEq
-
-@[legal_model] def representativeOrganRelations : LegalModel (List RepresentativeOrganRelation) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "2" "全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。"
-     methods := [.literal],conclusion := "各级人大由民主选举产生，并对人民负责、受人民监督。"
-     scopeNote := "产生、负责和监督是三种关系；具体选举程序及监督方式另依法核验。" },
-    [.democraticallyElected,.accountableToPeople,.supervisedByPeople]⟩
-
-@[legal_model] def representativeOrganRelationsMapping : EnumerationMapping representativeOrganRelations :=
-  { entries := [("全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督",
-    [.democraticallyElected,.accountableToPeople,.supervisedByPeople])] }
-
-@[norm_projection] def representativeOrganRelationsProjection : EnumerationProjection representativeOrganRelations :=
-  { relation := .procedure,actor := "全国人民代表大会和地方各级人民代表大会",prerequisites := [],auditModelOmissions := true
-    decode := fun text => representativeOrganRelationsMapping.decode ("全国人民代表大会和地方各级人民代表大会都" ++ text) }
-
-@[legal_model] def representativeOrganActors : LegalModel (List OrgRef) :=
-  ⟨representativeOrganRelations.reading,statePowerOrganRefs⟩
-
-@[legal_model] def representativeOrganActorsMapping : EnumerationMapping representativeOrganActors :=
-  { entries := [("全国人民代表大会",[.organization npcOrgId]),("地方各级人民代表大会",[.organizationType localCongressType])] }
-
-@[norm_projection] def representativeOrganActorsProjection : EnumerationProjection representativeOrganActors :=
-  { relation := .procedure,focus := .subject "由民主选举产生，对人民负责，受人民监督",prerequisites := []
-    decode := decodeCoveredClauses "和" representativeOrganActorsMapping.decode }
-
-@[norm_projection] def congressAccountableClassesProjection : EnumerationProjection congressAccountableClassesBinding :=
-  { relation := .procedure,focus := .subject "都由人民代表大会产生，对它负责，受它监督"
-    prerequisites := [],decode := decodeCoveredClauses "、" congressAccountableClassesMapping.decode,auditModelOmissions := true }
-
-@[legal_model] def congressAccountabilityRelations : LegalModel (List RepresentativeOrganRelation) :=
-  ⟨congressAccountableClassesBinding.reading,[.formedByCongress,.accountableToCongress,.supervisedByCongress]⟩
-
-@[legal_model] def congressAccountabilityRelationsMapping : EnumerationMapping congressAccountabilityRelations :=
-  { entries := [("都由人民代表大会产生，对它负责，受它监督",[.formedByCongress,.accountableToCongress,.supervisedByCongress])] }
-
-@[norm_projection] def congressAccountabilityRelationsProjection : EnumerationProjection congressAccountabilityRelations :=
-  { relation := .procedure,actor := "国家行政机关、监察机关、审判机关、检察机关",prerequisites := []
-    decode := congressAccountabilityRelationsMapping.decode,auditModelOmissions := true }
-
-/-- 统一领导和地方的主动性、积极性同时构成职权划分原则，
-本款没有给出某个机关的具体权限清单。 -/
-@[legal_model] def centralLocalDivisionPrinciples : LegalModel (List StatePrinciple) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "4" "中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。"
-     methods := [.literal],conclusion := "在中央统一领导下发挥地方主动性、积极性。"
-     scopeNote := "划分原则不自动推出特定机关的权限；各项权限另依法源。" },
-    [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm]⟩
-
-@[legal_model] def centralLocalDivisionPrinciplesMapping : EnumerationMapping centralLocalDivisionPrinciples :=
-  { entries := [("中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则",
-    [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm])]
-    termsPresent := by simp }
-
-@[norm_projection] def centralLocalDivisionPrinciplesProjection : EnumerationProjection centralLocalDivisionPrinciples :=
-  { relation := .purpose,actor := "中央和地方的国家机构",prerequisites := []
-    decode := fun text => do
-      let clause ← text.dropPrefix? "职权的划分"
-      centralLocalDivisionPrinciplesMapping.decode ("中央和地方的国家机构职权的划分，" ++ clause.toString) }
-
-/-! ## 第29条：武装力量归属、宪法任务与国家建设职责
-下列只表示宪法的抽象组织性质和任务类别，不推断任何现实行动、
-部署、命令、执法权或具体机关的合法授权。 -/
-@[legal_model, legal_non_action] inductive ArmedForcesPurpose where
-  | belongsToPeople | consolidateDefense | resistAggression | protectCountry
-  | protectPeacefulLabor | nationalConstruction | servePeople
-  deriving DecidableEq
-
-@[legal_model] def armedForcesPurposes : LegalModel (List ArmedForcesPurpose) :=
-  ⟨{ source := armedForcesIdentity.reading.source
-     methods := [.literal],conclusion := "武装力量归属人民并承担六项明示宪法任务。"
-     scopeNote := "只表示条文明示任务类别，不把任务当作现实军事行动或具体权限。" },
-    [.belongsToPeople,.consolidateDefense,.resistAggression,.protectCountry,.protectPeacefulLabor,.nationalConstruction,.servePeople]⟩
-
-@[legal_model] def armedForcesPurposesMapping : EnumerationMapping armedForcesPurposes :=
-  { entries := [("中华人民共和国的武装力量属于人民",[.belongsToPeople]),
-      ("它的任务是巩固国防",[.consolidateDefense]),("抵抗侵略",[.resistAggression]),
-      ("保卫祖国",[.protectCountry]),("保卫人民的和平劳动",[.protectPeacefulLabor]),
-      ("参加国家建设事业",[.nationalConstruction]),("努力为人民服务",[.servePeople])] }
-
-@[norm_projection] def armedForcesPurposesProjection : EnumerationProjection armedForcesPurposes :=
-  { relation := .purpose,actor := "中华人民共和国的武装力量",prerequisites := [],auditModelOmissions := true
-    decode := fun text => do
-      let [ownership,tasks] := text.splitOn "。" | none
-      let owner ← armedForcesPurposesMapping.decode ("中华人民共和国的武装力量" ++ ownership)
-      let list ← decodeCoveredClauses "，" armedForcesPurposesMapping.decode tasks
-      return owner ++ list }
-
-@[legal_model, legal_non_action] inductive DefenseConstructionGoal where
-  | revolutionary | modern | regular | strengthenedDefense
-  deriving DecidableEq
-
-@[legal_model] def defenseConstructionGoals : LegalModel (List DefenseConstructionGoal) :=
-  ⟨{ source := constitutionFamily.source .amended2018 29 "2" "国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。"
-     methods := [.literal],conclusion := "国家加强武装力量三方面建设，增强国防力量。"
-     scopeNote := "宪法建设职责的抽象范围，不预设具体手段或现实现状。" },
-    [.revolutionary,.modern,.regular,.strengthenedDefense]⟩
-
-@[legal_model] def defenseConstructionGoalsMapping : EnumerationMapping defenseConstructionGoals :=
-  { entries := [("国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量",
-    [.revolutionary,.modern,.regular,.strengthenedDefense])] }
-
-@[norm_projection] def defenseConstructionGoalsProjection : EnumerationProjection defenseConstructionGoals :=
-  { relation := .duty,actor := "国家",prerequisites := [],auditModelOmissions := true
-    decode := fun text => defenseConstructionGoalsMapping.decode ("国家" ++ text) }
-
-example : publicManagementPermitted .stateAffairs .undetermined = .undetermined := rfl
-
-attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
-  StatePrinciple
-  popularSovereigntyPrinciple popularSovereigntyMapping popularSovereigntyProjection
-  democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
-  centralLocalDivisionPrinciples centralLocalDivisionPrinciplesMapping centralLocalDivisionPrinciplesProjection
-
 /-! ## 第2条：人民主权、国家权力机关与依法管理事务
 
 三款各保留原句及句法层级。第一款说明国家权力的来源；第二款列出人民行使
@@ -973,9 +716,9 @@ formalized_article article2
       -- AI 层级原文：名词短语·修饰｜中华人民共和国的
       | NOUN .adjunction
         | PROPN "中华人民共和国" =>
-            use_term constitutionalStateNatureComponents.prcTerm =>
+            use_term stateNature.prcTerm =>
               model_word root_field state : CnLaw.Organization.TemporalOrganization :=
-                constitutionalStateNatureComponents.subject =>
+                stateNature.subject =>
                   { explanation := "复用第一条对中华人民共和国的组织标识；这里只标识权力归属所系的国家。"
                     value := .term state
                     scopeFacets := [⟨"主体", "只标识同一国家，不另认定成立、存续或其具体职权。"⟩] }
@@ -1013,7 +756,7 @@ formalized_article article2
   | S powerOrgans source 2 "2"
     -- AI 层级原文：名词短语｜人民行使国家权力的机关
     | NOUN
-      -- AI 层级原文：名词短语·修饰｜人民行使国家权力的机关
+      -- AI 层级原文：名词短语·修饰｜人民行使国家权力的
       | NOUN .adjunction
         | NOUN "人民" =>
             use_term popularSovereignty.peopleTerm =>
@@ -1041,15 +784,15 @@ formalized_article article2
         | PART "的"
           , { explanation := "把「人民行使国家权力」接到中心词「机关」，说明是哪一类机关。"
               value := .fromSyntax }
-        | NOUN "机关" =>
-            model_word organKind : CnLaw.Objects.ObjectId :=
-              ⟨"cn.constitution.statePowerOrgan"⟩ =>
-                { explanation := "「机关」是中心词；本款以右侧的全国人大和地方各级人大限定其外延。"
-                  value := .term organKind
-                  scopeFacets := [⟨"类别限定", "本款只处理国家权力机关这一类别，不把其他国家机关或社会组织纳入。"⟩] }
+      | NOUN "机关" =>
+          model_word organKind : CnLaw.Objects.ObjectId :=
+            ⟨"cn.constitution.statePowerOrgan"⟩ =>
+              { explanation := "「机关」是中心词；本款以右侧的全国人大和地方各级人大限定其外延。"
+                value := .term organKind
+                scopeFacets := [⟨"类别限定", "本款只处理国家权力机关这一类别，不把其他国家机关或社会组织纳入。"⟩] }
       , { description := "「人民行使国家权力的」限定中心词「机关」；「人民」是行使的主语，「国家权力」是行使的对象。" }
     | VERB "是"
-      , { explanation := "系词把「人民行使国家权力的机关」与右侧两类机关等同；不是把人民等同于机关。"
+      , { explanation := "系词列明人民行使国家权力的两类机关，不是在本款确定个案权限。"
           value := .fromSyntax }
     -- AI 层级原文：名词短语｜全国人民代表大会和地方各级人民代表大会
     | NOUN
@@ -1076,10 +819,10 @@ formalized_article article2
         | NOUN "人民代表大会"
           , { explanation := "由地方各级限定；完整短语指机关类别，不是某个具体组织。"
               value := .fromSyntax }
-      , { description := "本句谓项并列全国人大和地方各级人大；「是」将左侧机关限定为该两类，未另列第三类。"
+      , { description := "全国人大与地方各级人大在谓项并列；各机关的具体职权由有关条文另定。"
           formalization := fun node =>
             model_phrase root_field organs : (List CnLaw.Organization.OrgRef) :=
-              statePowerOrganRefs => node }
+              [.organization npcOrgId, .organizationType localCongressType] => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
@@ -1158,9 +901,10 @@ formalized_article article2
         | PUNCT "，"
         -- AI 层级原文：动词短语｜管理经济和文化事业
         | VERB
-          | VERB "管理"
-            , { explanation := "与第一次出现的「管理」同义，同受前文的依法和方式限定。"
-                value := .term publicManagement.action }
+          | VERB "管理" =>
+              use_term publicManagement.managementTerm =>
+                model_word manageEconomy : ObjectId := publicManagement.action =>
+                  { explanation := "同受依法和方式限定。", value := .term manageEconomy }
           -- AI 层级原文：名词短语｜经济和文化事业
           | NOUN export_term economyCultureTerm
             | NOUN "经济"
@@ -1185,9 +929,10 @@ formalized_article article2
         | PUNCT "，"
         -- AI 层级原文：动词短语｜管理社会事务
         | VERB
-          | VERB "管理"
-            , { explanation := "与第一次出现的「管理」同义，同受前文的依法和方式限定。"
-                value := .term publicManagement.action }
+          | VERB "管理" =>
+              use_term publicManagement.managementTerm =>
+                model_word manageSociety : ObjectId := publicManagement.action =>
+                  { explanation := "同受依法和方式限定。", value := .term manageSociety }
           -- AI 层级原文：名词短语｜社会事务
           | NOUN export_term socialAffairsTerm
             | NOUN "社会"
@@ -1207,5 +952,252 @@ formalized_article article2
                 CnLaw.Organization.FactStatus) :=
               CnLaw.Organization.FactStatus.and => node }
     | PUNCT "。"
+
+/-! ## 第2条：规范原文对照与授权来源
+
+下列定型对照仍由 Norm 核验调用；不作为新的作者入口，也不代替上面句法树的
+行使机关和管理条件。第一款的 2018 年原文引用仍用于公布程序的授权来源。
+-/
+
+/-- 区别全国人大这一具名机关和地方各级人大的机关类别。 -/
+@[legal_model] def statePowerOrganRefs : List OrgRef :=
+  powerOrgans.model.expected.organs
+
+@[legal_model] def statePowerOrganRefsBinding : LegalModel (List OrgRef) :=
+  ⟨{ source := constitutionFamily.source .amended2018 2 "2" "人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。"
+     methods := [.literal,.systematic]
+     conclusion := "本款所称人民行使国家权力的机关是全国人大和地方各级人大。"
+     scopeNote := "机关相同与实际行权条件分开。"
+     supporting := [⟨npcIdentity.reading.source,.relatedProvision,"全国人大身份。 "⟩,
+      ⟨localCongressClass.reading.source,.relatedProvision,"地方人大类别。 "⟩] }, statePowerOrganRefs⟩
+
+@[legal_model] def statePowerOrganRefsMapping : LegalModel.EnumerationMapping statePowerOrganRefsBinding :=
+  { entries := [("全国人民代表大会",[.organization npcOrgId]),("地方各级人民代表大会",[.organizationType localCongressType])] }
+
+example : statePowerOrganRefs.contains (.organization npcOrgId) = true := by decide
+example : statePowerOrganRefs.contains (.organization stateCouncilOrgId) = false := by decide
+
+@[legal_model, legal_non_action] inductive StatePrinciple where
+  | allPowerToPeople | democraticCentralism
+  | centralUnifiedLeadership | localInitiative | localEnthusiasm
+  deriving DecidableEq
+
+def popularSovereigntySource : CnLaw.LawSource.SourceText :=
+  editionFamily.source .amended2018 2 "1" "中华人民共和国的一切权力属于人民。"
+
+@[legal_model] def popularSovereigntyPrinciple : LegalModel (List StatePrinciple) :=
+  ⟨{ source := popularSovereigntySource
+     methods := [.literal],conclusion := "中华人民共和国的一切权力属于人民。"
+     scopeNote := "权力来源原则，并未列举直接行权方式。" },[.allPowerToPeople]⟩
+
+@[legal_model] def popularSovereigntyMapping : EnumerationMapping popularSovereigntyPrinciple :=
+  { entries := [("中华人民共和国的一切权力属于人民",[.allPowerToPeople])] }
+
+@[norm_projection] def popularSovereigntyProjection : EnumerationProjection popularSovereigntyPrinciple :=
+  { relation := .purpose,actor := "中华人民共和国",prerequisites := []
+    decode := fun text => popularSovereigntyMapping.decode ("中华人民共和国的" ++ text) }
+
+@[norm_projection] def statePowerOrganRefsProjection : EnumerationProjection statePowerOrganRefsBinding :=
+  { relation := .authority,focus := .subject "行使国家权力",prerequisites := [],auditModelOmissions := true
+    decode := decodeCoveredClauses "和" statePowerOrganRefsMapping.decode }
+
+/-- 第2条第二款在同一权力来源下分别明确全国人大和地方各级人大。 -/
+@[legal_model] def statePowerExercise : LegalModel (List (OrgRef × Action)) :=
+  ⟨statePowerOrganRefsBinding.reading,statePowerOrganRefs.map (fun ref => (ref,.exerciseAuthority))⟩
+
+@[legal_model] def statePowerExerciseMapping : EnumerationMapping statePowerExercise :=
+  { entries := [("人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会",
+      [(.organization npcOrgId,.exerciseAuthority),(.organizationType localCongressType,.exerciseAuthority)])]
+    termsPresent := by simp }
+
+@[legal_model, legal_organization_use] def statePowerExerciseRefs : OrganizationReferences statePowerExerciseMapping :=
+  ⟨fun (ref,_) => some ref⟩
+
+@[norm_projection] def statePowerExerciseProjection : EnumerationProjection statePowerExercise :=
+  { relation := .authority,focus := .subject "行使国家权力",prerequisites := [],auditModelOmissions := true
+    decode := fun text => do
+      let actors ← statePowerOrganRefsProjection.decode text
+      return actors.map (fun ref => (ref,.exerciseAuthority)) }
+
+@[legal_model, legal_non_action] inductive PublicManagementMatter where
+  | stateAffairs | economyCulture | socialAffairs
+  deriving DecidableEq
+
+/-- 第2条第三款的管理须依法律规定，通过各种法定途径和形式。
+不能从权力属于人民的原则直接推定某个事实上的管理行为已获授权。 -/
+@[legal_model] def publicManagementPermitted (_ : PublicManagementMatter) (legalBasis : FactStatus) := legalBasis
+
+@[legal_model] def publicManagementPermittedBinding : LegalModel (PublicManagementMatter → FactStatus → FactStatus) :=
+  ⟨{ source := constitutionFamily.source .amended2018 2 "3" "人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。"
+     methods := [.literal],conclusion := "人民通过依法规定的各种途径和形式管理国家、经济文化和社会事务。"
+     scopeNote := "本款不闭合具体途径；实际适用法律和程序另核。"
+     externalFacts := ["具体法律依据、行为和适用程序。"] },publicManagementPermitted⟩
+
+@[legal_model] def publicManagementMatters : LegalModel (List (Action × PublicManagementMatter)) :=
+  ⟨publicManagementPermittedBinding.reading,[(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)]⟩
+
+@[legal_model] def publicManagementMattersMapping : EnumerationMapping publicManagementMatters :=
+  { entries := [("人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务",
+    [(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)])]
+    termsPresent := by simp }
+
+@[norm_projection] def publicManagementMattersProjection : EnumerationProjection publicManagementMatters :=
+  { relation := .right,actor := "人民",prerequisites := ["依照法律规定"],auditModelOmissions := true
+    decode := fun text => publicManagementMattersMapping.decode ("人民" ++ text) }
+
+/-! ## 第3条第3款：由人大产生、负责和受监督的机关类别 -/
+
+@[legal_model] def congressAccountableClasses : List OrgType :=
+  [stateAdministrativeType,supervisionType,peopleCourtType,peopleProcuratorateType]
+
+@[legal_model] def congressAccountableClassesBinding : LegalModel (List OrgType) :=
+  ⟨{ source := constitutionFamily.source .amended2018 3 "3" "国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。"
+     methods := [.literal,.systematic]
+     conclusion := "四类机关由相应人大产生、对其负责、受其监督。"
+     scopeNote := "不将负责、监督和具体任免权限混同；具体对应层级由有关条文及组织法律确定。" }, congressAccountableClasses⟩
+
+@[legal_model] def congressAccountableClassesMapping : LegalModel.EnumerationMapping congressAccountableClassesBinding :=
+  { entries := [("国家行政机关",[stateAdministrativeType]),("监察机关",[supervisionType]),
+    ("审判机关",[peopleCourtType]),("检察机关",[peopleProcuratorateType])] }
+
+@[legal_model] def democraticCentralismPrinciple : LegalModel (List StatePrinciple) :=
+  ⟨{ source := constitutionFamily.source .amended2018 3 "1" "中华人民共和国的国家机构实行民主集中制的原则。"
+     methods := [.literal],conclusion := "国家机构实行民主集中制原则。"
+     scopeNote := "原则本身不推出具体表决或机构授权程序。" },[.democraticCentralism]⟩
+
+@[legal_model] def democraticCentralismMapping : EnumerationMapping democraticCentralismPrinciple :=
+  { entries := [("中华人民共和国的国家机构实行民主集中制的原则",[.democraticCentralism])] }
+
+@[norm_projection] def democraticCentralismProjection : EnumerationProjection democraticCentralismPrinciple :=
+  { relation := .purpose,actor := "中华人民共和国的国家机构",prerequisites := []
+    decode := fun text => democraticCentralismMapping.decode ("中华人民共和国的国家机构" ++ text) }
+
+@[legal_model, legal_non_action] inductive RepresentativeOrganRelation where
+  | democraticallyElected | accountableToPeople | supervisedByPeople
+  | formedByCongress | accountableToCongress | supervisedByCongress
+  deriving DecidableEq
+
+@[legal_model] def representativeOrganRelations : LegalModel (List RepresentativeOrganRelation) :=
+  ⟨{ source := constitutionFamily.source .amended2018 3 "2" "全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。"
+     methods := [.literal],conclusion := "各级人大由民主选举产生，并对人民负责、受人民监督。"
+     scopeNote := "产生、负责和监督是三种关系；具体选举程序及监督方式另依法核验。" },
+    [.democraticallyElected,.accountableToPeople,.supervisedByPeople]⟩
+
+@[legal_model] def representativeOrganRelationsMapping : EnumerationMapping representativeOrganRelations :=
+  { entries := [("全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督",
+    [.democraticallyElected,.accountableToPeople,.supervisedByPeople])] }
+
+@[norm_projection] def representativeOrganRelationsProjection : EnumerationProjection representativeOrganRelations :=
+  { relation := .procedure,actor := "全国人民代表大会和地方各级人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := fun text => representativeOrganRelationsMapping.decode ("全国人民代表大会和地方各级人民代表大会都" ++ text) }
+
+@[legal_model] def representativeOrganActors : LegalModel (List OrgRef) :=
+  ⟨representativeOrganRelations.reading,statePowerOrganRefs⟩
+
+@[legal_model] def representativeOrganActorsMapping : EnumerationMapping representativeOrganActors :=
+  { entries := [("全国人民代表大会",[.organization npcOrgId]),("地方各级人民代表大会",[.organizationType localCongressType])] }
+
+@[norm_projection] def representativeOrganActorsProjection : EnumerationProjection representativeOrganActors :=
+  { relation := .procedure,focus := .subject "由民主选举产生，对人民负责，受人民监督",prerequisites := []
+    decode := decodeCoveredClauses "和" representativeOrganActorsMapping.decode }
+
+@[norm_projection] def congressAccountableClassesProjection : EnumerationProjection congressAccountableClassesBinding :=
+  { relation := .procedure,focus := .subject "都由人民代表大会产生，对它负责，受它监督"
+    prerequisites := [],decode := decodeCoveredClauses "、" congressAccountableClassesMapping.decode,auditModelOmissions := true }
+
+@[legal_model] def congressAccountabilityRelations : LegalModel (List RepresentativeOrganRelation) :=
+  ⟨congressAccountableClassesBinding.reading,[.formedByCongress,.accountableToCongress,.supervisedByCongress]⟩
+
+@[legal_model] def congressAccountabilityRelationsMapping : EnumerationMapping congressAccountabilityRelations :=
+  { entries := [("都由人民代表大会产生，对它负责，受它监督",[.formedByCongress,.accountableToCongress,.supervisedByCongress])] }
+
+@[norm_projection] def congressAccountabilityRelationsProjection : EnumerationProjection congressAccountabilityRelations :=
+  { relation := .procedure,actor := "国家行政机关、监察机关、审判机关、检察机关",prerequisites := []
+    decode := congressAccountabilityRelationsMapping.decode,auditModelOmissions := true }
+
+/-- 统一领导和地方的主动性、积极性同时构成职权划分原则，
+本款没有给出某个机关的具体权限清单。 -/
+@[legal_model] def centralLocalDivisionPrinciples : LegalModel (List StatePrinciple) :=
+  ⟨{ source := constitutionFamily.source .amended2018 3 "4" "中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。"
+     methods := [.literal],conclusion := "在中央统一领导下发挥地方主动性、积极性。"
+     scopeNote := "划分原则不自动推出特定机关的权限；各项权限另依法源。" },
+    [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm]⟩
+
+@[legal_model] def centralLocalDivisionPrinciplesMapping : EnumerationMapping centralLocalDivisionPrinciples :=
+  { entries := [("中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则",
+    [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm])]
+    termsPresent := by simp }
+
+@[norm_projection] def centralLocalDivisionPrinciplesProjection : EnumerationProjection centralLocalDivisionPrinciples :=
+  { relation := .purpose,actor := "中央和地方的国家机构",prerequisites := []
+    decode := fun text => do
+      let clause ← text.dropPrefix? "职权的划分"
+      centralLocalDivisionPrinciplesMapping.decode ("中央和地方的国家机构职权的划分，" ++ clause.toString) }
+
+attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
+  StatePrinciple
+  popularSovereigntyPrinciple popularSovereigntyMapping popularSovereigntyProjection
+  democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
+  centralLocalDivisionPrinciples centralLocalDivisionPrinciplesMapping centralLocalDivisionPrinciplesProjection
+
+/-! ## 第29条：国家的武装力量类别 -/
+
+/-- 不把武装力量这一宪法概念等同于某一个具名组织或具体行动指令。 -/
+@[legal_model] def armedForcesType : OrgType := ⟨"prc.armed_forces"⟩
+
+@[legal_model] def armedForcesIdentity : LegalModel OrgType :=
+  ⟨{ source := constitutionFamily.source .amended2018 29 "1" "中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"
+     methods := [.literal]
+     conclusion := "武装力量属于人民，是本条概括的组织类别。"
+     scopeNote := "不从此条推出某具体单位、具体行动或个人权限。" }, armedForcesType⟩
+
+@[legal_model, legal_organization] def armedForcesNames : IdentityNames armedForcesIdentity :=
+  ⟨["中华人民共和国的武装力量","武装力量"], by decide, by decide, by decide, false, []⟩
+
+/-! ## 第29条：武装力量归属、宪法任务与国家建设职责
+下列只表示宪法的抽象组织性质和任务类别，不推断任何现实行动、
+部署、命令、执法权或具体机关的合法授权。 -/
+@[legal_model, legal_non_action] inductive ArmedForcesPurpose where
+  | belongsToPeople | consolidateDefense | resistAggression | protectCountry
+  | protectPeacefulLabor | nationalConstruction | servePeople
+  deriving DecidableEq
+
+@[legal_model] def armedForcesPurposes : LegalModel (List ArmedForcesPurpose) :=
+  ⟨{ source := armedForcesIdentity.reading.source
+     methods := [.literal],conclusion := "武装力量归属人民并承担六项明示宪法任务。"
+     scopeNote := "只表示条文明示任务类别，不把任务当作现实军事行动或具体权限。" },
+    [.belongsToPeople,.consolidateDefense,.resistAggression,.protectCountry,.protectPeacefulLabor,.nationalConstruction,.servePeople]⟩
+
+@[legal_model] def armedForcesPurposesMapping : EnumerationMapping armedForcesPurposes :=
+  { entries := [("中华人民共和国的武装力量属于人民",[.belongsToPeople]),
+      ("它的任务是巩固国防",[.consolidateDefense]),("抵抗侵略",[.resistAggression]),
+      ("保卫祖国",[.protectCountry]),("保卫人民的和平劳动",[.protectPeacefulLabor]),
+      ("参加国家建设事业",[.nationalConstruction]),("努力为人民服务",[.servePeople])] }
+
+@[norm_projection] def armedForcesPurposesProjection : EnumerationProjection armedForcesPurposes :=
+  { relation := .purpose,actor := "中华人民共和国的武装力量",prerequisites := [],auditModelOmissions := true
+    decode := fun text => do
+      let [ownership,tasks] := text.splitOn "。" | none
+      let owner ← armedForcesPurposesMapping.decode ("中华人民共和国的武装力量" ++ ownership)
+      let list ← decodeCoveredClauses "，" armedForcesPurposesMapping.decode tasks
+      return owner ++ list }
+
+@[legal_model, legal_non_action] inductive DefenseConstructionGoal where
+  | revolutionary | modern | regular | strengthenedDefense
+  deriving DecidableEq
+
+@[legal_model] def defenseConstructionGoals : LegalModel (List DefenseConstructionGoal) :=
+  ⟨{ source := constitutionFamily.source .amended2018 29 "2" "国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。"
+     methods := [.literal],conclusion := "国家加强武装力量三方面建设，增强国防力量。"
+     scopeNote := "宪法建设职责的抽象范围，不预设具体手段或现实现状。" },
+    [.revolutionary,.modern,.regular,.strengthenedDefense]⟩
+
+@[legal_model] def defenseConstructionGoalsMapping : EnumerationMapping defenseConstructionGoals :=
+  { entries := [("国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量",
+    [.revolutionary,.modern,.regular,.strengthenedDefense])] }
+
+@[norm_projection] def defenseConstructionGoalsProjection : EnumerationProjection defenseConstructionGoals :=
+  { relation := .duty,actor := "国家",prerequisites := [],auditModelOmissions := true
+    decode := fun text => defenseConstructionGoalsMapping.decode ("国家" ++ text) }
 
 end CnLaw.Semantics.Constitution.StateInstitutions

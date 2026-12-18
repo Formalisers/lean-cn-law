@@ -786,7 +786,6 @@ import CnLaw.Semantics.CivilCommercial.Trust.Termination
 import CnLaw.Semantics.CivilCommercial.Trust.TrustEnforcement
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
-import CnLaw.Semantics.Constitution.GeneralPrinciples.Article1NameCompatibility
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions

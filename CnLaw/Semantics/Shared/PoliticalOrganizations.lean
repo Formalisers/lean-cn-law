@@ -9,11 +9,11 @@ open CnLaw.Semantics.Constitution.StateInstitutions
 @[legal_auxiliary "旧接口兼容；对象由宪法第一条相应节点定义",
   deprecated "Use the named organization at the Constitution Article 1 source node."
     (since := "2026-12-18")]
-abbrev CPC : TemporalOrganization := partyLeadershipComponents.party
+abbrev CPC : TemporalOrganization := partyLeadership.party
 
 @[legal_auxiliary "旧接口兼容；不另行声明组织标识",
   deprecated "Use the organization identifier from the Constitution Article 1 source node."
     (since := "2026-12-18")]
-abbrev cpcOrgId : OrgId := partyLeadershipComponents.party.id
+abbrev cpcOrgId : OrgId := partyLeadership.party.id
 
 end CnLaw.Semantics.Shared.PoliticalOrganizations

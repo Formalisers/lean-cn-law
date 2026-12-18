@@ -2324,53 +2324,11 @@ macro_rules
       | some last => `(some $last)
     `(RetainedNode.Branch.mk $first $ending (some $node))
 
-declare_syntax_cat articleStableName
-syntax ident " := " ident : articleStableName
-
-/-- Compatibility for Lean declarations published before the author syntax was shortened.
-This is deliberately separate from both source identity and article authoring. -/
-private initialize legacyArticleNames :
-    Lean.SimplePersistentEnvExtension (Name × List (Name × Name))
-      (List (Name × List (Name × Name))) ←
-  Lean.registerSimplePersistentEnvExtension {
-    addEntryFn := fun state entry => entry :: state
-    addImportedFn := fun states => states.toList.flatMap Array.toList }
-
-syntax "legacy_formalized_names " ident " [" articleStableName,* "]" : command
-
-elab_rules : command
-  | `(legacy_formalized_names $key:ident [$entries:articleStableName,*]) => do
-    let mut names := []
-    for entry in entries.getElems do
-      let `(articleStableName| $short:ident := $old:ident) := entry |
-        Lean.Elab.throwUnsupportedSyntax
-      names := (short.getId, old.getId) :: names
-    let env ← Lean.getEnv
-    if (legacyArticleNames.getState env).any (·.1 == key.getId) then
-      throwErrorAt key "legacy declaration names already registered"
-    Lean.setEnv (legacyArticleNames.addEntry env (key.getId, names.reverse))
-
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
   (" history_suffixes " term:max)?
-  (&" preserving_names " "[" articleStableName,* "]")? " where " articleSentenceSpec+ : command
+  " where " articleSentenceSpec+ : command
 
-/-- A migration-only spelling map. Preserve the generated namespace and all
-downstream keys when authors shorten names in an existing article. -/
-private def articlePublishedName (names : List (Name × Name)) (name : Name) : Name :=
-  match names.lookup name with
-  | some retained => retained
-  | none => match name with
-    | .anonymous => .anonymous
-    | .str parent component => .str (articlePublishedName names parent) component
-    | .num parent component => .num (articlePublishedName names parent) component
-
-private partial def retainArticleNames (names : List (Name × Name)) : Syntax → Syntax
-  | .ident info text name resolved => .ident info text (articlePublishedName names name) resolved
-  | .node info kind children => .node info kind (children.map (retainArticleNames names))
-  | other => other
-
-/-- AI: The same retained_from rule is used for an article and for a sentence override. -/
 private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
     (last : Option (TSyntax `term)) : MacroM (TSyntax `term) :=
   match last with
@@ -2438,42 +2396,11 @@ private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Arr
     `($model)
   return (result, model, shape, boundWords, commands)
 
--- The plain author command reads compatibility data by its qualified declaration.
--- The existing expansion receives that data, not authors of new articles.
-elab_rules : command
-  | `(formalized_article $name:ident
-      $[retained_from $first:term $[through $last:term]? $[in $family:ident with_windows $windows:term]?]?
-      $[history_suffixes $suffixes:term]? where $items:articleSentenceSpec*) => do
-    let qualified := (← Lean.getCurrNamespace) ++ name.getId
-    let names := ((legacyArticleNames.getState (← Lean.getEnv)).lookup qualified).getD []
-    let aliases ← names.toArray.mapM fun (short, old) =>
-      `(articleStableName| $(mkIdentFrom name short):ident := $(mkIdentFrom name old):ident)
-    Lean.Elab.Command.elabCommand (← `(formalized_article $name:ident
-      $[retained_from $first:term $[through $last:term]? $[in $family:ident with_windows $windows:term]?]?
-      $[history_suffixes $suffixes:term]? preserving_names [$aliases,*] where $items*))
-
-/-- AI: Keep published clause names while assembling one authored article. Generated ordered
-mappings and the grouped query share the same history, components, and version adapter. -/
+/-- Assemble one authored article; declaration names come directly from the tree. -/
 macro_rules
   | `(formalized_article $name:ident
       $[retained_from $first:term $[through $last:term]? $[in $retainedFamily:ident with_windows $windows:term]?]?
-      $[history_suffixes $suffixes:term]?
-      $[preserving_names [$stable:articleStableName,*]]? where $items:articleSentenceSpec*) => do
-    if stable.isNone then Macro.throwUnsupported
-    let mut publishedNames : List (Name × Name) := []
-    if let some stable := stable then
-      for entry in stable.getElems do
-        let `(articleStableName| $short:ident := $original:ident) := entry |
-          Macro.throwErrorAt entry "expected an authored name and its published name"
-        if (publishedNames.lookup short.getId).isSome then
-          Macro.throwErrorAt short "duplicate authored name"
-        if publishedNames.any (·.2 == original.getId) then
-          Macro.throwErrorAt original "duplicate published name"
-        publishedNames := (short.getId, original.getId) :: publishedNames
-    let authoredName := name
-    let name : TSyntax `ident := ⟨retainArticleNames publishedNames name.raw⟩
-    let items : Array (TSyntax `articleSentenceSpec) :=
-      items.map (fun item => ⟨retainArticleNames publishedNames item.raw⟩)
+      $[history_suffixes $suffixes:term]? where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
     -- AI: Without explicit compatibility inputs, resolve the single declaration
     -- from the authored namespace, not by searching or guessing an instrument.
@@ -2672,10 +2599,7 @@ macro_rules
     let grouped ← `(@[legal_auxiliary "同一个条文的各版句法、类型化模型和定序复核字段"]
       def $name := fun edition =>
         ([$views,*]).filterMap fun clause => clause edition)
-    let mut compiled := ((commands ++ clauseCommands).push grouped) ++ competitionCommands
-    if authoredName.getId != name.getId then
-      compiled := compiled.push (← `(@[legal_auxiliary "Source name for the existing article projection"]
-        abbrev $authoredName := $name))
+    let compiled := ((commands ++ clauseCommands).push grouped) ++ competitionCommands
     if let some family := reviewFamily then
       let published := mkIdentFrom name (name.getId.str "reviewProjection")
       let entry ← `(@[article_review_projection] def $published : ArticleProjection :=

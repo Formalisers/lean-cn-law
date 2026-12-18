@@ -41,6 +41,15 @@ private def fused := Tree.phrase .sentence (Tree.word "依法") [targets, Tree.w
 #guard compareReviewedParts audit sentence (derived exact) "依法" ["依", "法"] == .agrees
 #guard compareReviewedParts audit sentence (derived fused) "依法" ["依", "法"] == .differs
 #guard compareConstituents audit sentence (derived narrow) .condition == .agrees
+-- The component also occurs outside the reviewed constituent.
+private def repeatedSentence : SourceText := { sentence with quotation := "法应依法。" }
+private def repeatedAudit : Snapshot :=
+  { audit with items := [⟨⟨sec, "1", some 0⟩, [{ norm with quote := repeatedSentence.quotation }], true⟩] }
+private def repeatedProjection : ArticleProjection :=
+  ⟨[⟨`fixture, repeatedSentence, Tree.phrase .sentence (Tree.word "法")
+    [Tree.word "应", condition, Tree.word "。"], [], `oldFixture⟩]⟩
+#guard compareReviewedParts repeatedAudit repeatedSentence repeatedProjection "依法" ["依", "法"] == .agrees
+
 #guard compareAttachment audit sentence (derived exact) sharedScope == .agrees
 #guard compareAttachment audit sentence (derived flat) sharedScope == .differs
 #guard compareAttachment audit sentence (derived narrow) sharedScope == .differs
@@ -53,7 +62,7 @@ private def fused := Tree.phrase .sentence (Tree.word "依法") [targets, Tree.w
 
 -- The real author entry projects all six editions without another authored tree.
 private def article1Rows :=
-  CnLaw.Semantics.Constitution.StateInstitutions.article1Formalization.reviewProjection.sentences
+  CnLaw.Semantics.Constitution.StateInstitutions.article1.reviewProjection.sentences
 
 #guard article1Rows.length == 19
 #guard article1Rows.all fun row =>
