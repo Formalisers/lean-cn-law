@@ -1,4 +1,5 @@
 import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Kernel.Interpretation
 import CnLaw.Kernel.Organization
 
 /-!
@@ -15,7 +16,7 @@ import CnLaw.Kernel.Organization
 - 三类引渡强制措施明列范围（第 5 条）及法定三项术语定义（第 6 条）；
 - 向外交部提出引渡请求、请求书四项法定载明事项、分目的附送材料双轨要求、
   正式签署盖章与译本语言核验（第 10 至 13 条）；
-- 特定性原则（不追诉未准予犯罪、不再引渡第三国）及其三项法定例外（含三十日离境宽限期）
+- 特定性原则（不追诉未准予犯罪、不再引渡第三国）及其三项法定例外（含三十日离境宽限期两种计日候选口径及其边界分歧）
   与撤销/放弃/错误请求的损害赔偿保证（第 14 条）；
 - 无引渡条约情形下的互惠承诺触发边界（第 15 条）。
 
@@ -470,7 +471,7 @@ theorem art13_formal_authentication_iff (f : FormalAuthenticationFacts) :
        "（一）请求国不对被引渡人在引渡前实施的其他未准予引渡的犯罪追究刑事责任，也不将该人再引渡给第三国。但经中华人民共和国同意，或者被引渡人在其引渡罪行诉讼终结、服刑期满或者提前释放之日起三十日内没有离开请求国，或者离开后又自愿返回的除外；"
      methods := [.literal]
      conclusion := "特定性原则原则上禁止追诉引渡前未准予犯罪及向第三国再引渡，仅在三类法定例外之一成立时解除。"
-     scopeNote := "三十日自诉讼终结、服刑期满或者提前释放之日起算，超过三十日未离开才触发该项例外。" },
+     scopeNote := "三十日自诉讼终结、服刑期满或者提前释放之日起算；起算当日是否计入的两种计日候选口径及其边界分歧详见 specialtyProtectionActive 与 art14DayCountCandidates。" },
    [.prcConsent, .stayedOver30DaysAfterRelease, .voluntaryReturnAfterLeaving]⟩
 
 @[legal_model] def specialtyExceptionsMapping :
@@ -481,8 +482,9 @@ theorem art13_formal_authentication_iff (f : FormalAuthenticationFacts) :
     ("离开后又自愿返回", [.voluntaryReturnAfterLeaving])]
 
 /-- 第 14 条第（一）项特定性原则适用事实。
-`daysRemainingAfterEvent` 为自引渡罪行诉讼终结、服刑期满或提前释放之日起尚未离开请求国所经过的完整日数；
-大于 30 日（即 30 日内未离开）才触发滞留例外。 -/
+`daysWithoutLeaving` 为自引渡罪行诉讼终结、服刑期满或者提前释放之日（记为第 0 日）起至核查日止，
+被引渡人持续未离开请求国的相对整日差 `d = 核查日 - 事件日`（自然数；`d = 0` 表示事件当日，
+`d = 30` 表示事件后第 30 个相对日）。 -/
 @[legal_model] structure SpecialtyFacts where
   isPreExtraditionUngrantedOrReextradition : FactStatus
   prcConsented : FactStatus
@@ -490,9 +492,23 @@ theorem art13_formal_authentication_iff (f : FormalAuthenticationFacts) :
   daysWithoutLeaving : Option Nat
   voluntarilyReturned : FactStatus
 
-/-- 返回 `established` 表示受特定性原则保护（不得追诉未准予犯罪或再引渡第三国）；
-任一法定例外成立时保护解除（`negated`）。 -/
-@[legal_model] def specialtyProtectionActive : LegalModel (SpecialtyFacts → FactStatus) :=
+/-- 第 14 条第（一）项特定性保护状态的两种计日候选口径输出：
+- `includeStartDay`：计入首日（`d = 0` 计作第 1 日；等价于满 30 个完整日即届满），
+  `d ≤ 29` 仍在三十日宽限期内，`30 ≤ d`（即 `29 < d`）触发滞留例外并解除特定性保护；
+- `excludeStartDay`：不含首日的相对日序口径（`d = 0` 不计入），
+  `d ≤ 30` 仍在三十日宽限期内，`30 < d`（即 `31 ≤ d`）触发滞留例外并解除特定性保护。 -/
+@[legal_model] structure Art14SpecialtyReadings where
+  includeStartDay : FactStatus
+  excludeStartDay : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 14 条第（一）项特定性原则保护状态判定（并列两种计日候选口径）。
+在任一口径下，返回 `established` 表示受特定性原则保护（不得追诉未准予犯罪或再引渡第三国），
+任一法定例外成立时保护解除（`negated`）；因《引渡法》未明文规定起算当日是否计入，
+本模型同时输出计入首日（`includeStartDay`）与不含首日相对日序（`excludeStartDay`）两种读法，
+不自行判定法定计日。 -/
+@[legal_model] def specialtyProtectionActive :
+    LegalModel (SpecialtyFacts → Art14SpecialtyReadings) :=
   ⟨{ source := .inEdition ⟨"cn_09_006", "2000-12-28"⟩ 14 "1"
        "请求国请求引渡，应当作出如下保证："
      supporting := [
@@ -500,23 +516,79 @@ theorem art13_formal_authentication_iff (f : FormalAuthenticationFacts) :
        ⟨.inEdition ⟨"cn_09_006", "2000-12-28"⟩ 14 "1.2"
          "（二）请求国提出请求后撤销、放弃引渡请求，或者提出引渡请求错误的，由请求国承担因请求引渡对被请求引渡人造成损害的责任。", .relatedProvision,
          "第14条第2项损害赔偿责任保证。"⟩]
-     methods := [.literal]
-     conclusion := "对引渡前未准予犯罪或再引渡第三国，除经中国同意、诉讼终结/服刑期满/提前释放后满三十日未离开或离开后自愿返回外，特定性限制持续有效。"
-     scopeNote := "按相对完整日数核对三十日宽限期边界：满 30 日当日仍在三十日内，超过 30 日方丧失保护。"
-     externalFacts := ["是否属引渡前未准予犯罪或再引渡、中国是否同意、事件是否终结、未离境日数及是否自愿返回。"] },
+     methods := [.literal, .systematic]
+     conclusion := "对引渡前未准予犯罪或再引渡第三国，除经中国同意、诉讼终结/服刑期满/提前释放后在三十日离境宽限期外未离开或离开后自愿返回外，特定性限制持续有效；针对三十日起算当日是否计入，并列计入首日（30 ≤ d 触发例外并解除保护）与不含首日相对日序（30 < d 触发例外并解除保护）两种口径。"
+     scopeNote := "d 为相对整日差（d = 核查日 - 事件日）：includeStartDay 以 d ≤ 29 为期内、30 ≤ d（29 < d）触发滞留例外并解除保护；excludeStartDay 以 d ≤ 30 为期内、30 < d（31 ≤ d）触发滞留例外并解除保护。本函数不判定法定计日或节假日顺延。"
+     assumptions := ["相对整日差 d = 核查日 - 事件日；起算当日是否计入的两项计日候选均保持 unverified 并列登记，不推定法定计日规则。"]
+     externalFacts := ["是否属引渡前未准予犯罪或再引渡、中国是否同意、事件是否终结、相对未离境整日差 d 及是否自愿返回。"] },
    fun f =>
-     let stayedBeyond30 := match f.eventCompleted, f.daysWithoutLeaving with
-       | .established, some d => FactStatus.ofBool (decide (30 < d))
-       | .negated, _ => .negated
-       | _, _ => .undetermined
-     let lifted := f.prcConsented.or (stayedBeyond30.or f.voluntarilyReturned)
-     f.isPreExtraditionUngrantedOrReextradition.and lifted.not⟩
+     let eval (exceeded : Nat → Bool) : FactStatus :=
+       let stayedBeyond30 := match f.eventCompleted, f.daysWithoutLeaving with
+         | .established, some d => FactStatus.ofBool (exceeded d)
+         | .negated, _ => .negated
+         | _, _ => .undetermined
+       let lifted := f.prcConsented.or (stayedBeyond30.or f.voluntarilyReturned)
+       f.isPreExtraditionUngrantedOrReextradition.and lifted.not
+     { includeStartDay := eval (fun d => decide (29 < d))
+       excludeStartDay := eval (fun d => decide (30 < d)) }⟩
+
+@[legal_model] def art14IncludeStartDayCandidate :
+    Interpretation.Candidate SpecialtyFacts where
+  id := "extradition.art14.stay30.include-start-day"
+  provisionId := "cn_09_006:2000-12-28:14.1.1"
+  methods := [.literal]
+  basis := {
+    kind := .statutoryText
+    sourceTitle := "《中华人民共和国引渡法》第14条第1项（计入首日/满30日即触发滞留例外口径）"
+    effectiveDate := some 20001228
+    scopeNote := "候选解释：将触发事件当日（d = 0）计入三十日（等价于满 30 个完整日未离开即届满），d ≤ 29 仍在宽限期内、30 ≤ d 解除特定性保护；法定计日口径待法学复核。" }
+  status := .unverified
+  applies := fun f =>
+    f.isPreExtraditionUngrantedOrReextradition = .established ∧
+    f.eventCompleted = .established ∧
+    f.daysWithoutLeaving.isSome = true
+  holds := fun f => (specialtyProtectionActive.expected f).includeStartDay = .established
+
+@[legal_model] def art14ExcludeStartDayCandidate :
+    Interpretation.Candidate SpecialtyFacts where
+  id := "extradition.art14.stay30.exclude-start-day"
+  provisionId := "cn_09_006:2000-12-28:14.1.1"
+  methods := [.systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《中华人民共和国引渡法》第14条第1项（不含首日之相对日序口径）"
+    effectiveDate := some 20001228
+    scopeNote := "候选解释：参照不含首日的相对日序计期（d = 0 不计入），d ≤ 30 仍在宽限期内、30 < d（即 31 ≤ d）方解除特定性保护；法定计日口径待法学复核。" }
+  status := .unverified
+  applies := fun f =>
+    f.isPreExtraditionUngrantedOrReextradition = .established ∧
+    f.eventCompleted = .established ∧
+    f.daysWithoutLeaving.isSome = true
+  holds := fun f => (specialtyProtectionActive.expected f).excludeStartDay = .established
+
+@[legal_model] structure Art14DayCountCandidateSet where
+  candidates : List (Interpretation.Candidate SpecialtyFacts)
+
+@[legal_model] def art14DayCountCandidates : LegalModel Art14DayCountCandidateSet :=
+  ⟨{ source := specialtyExceptions.reading.source
+     supporting := [
+       ⟨specialtyProtectionActive.reading.source, .relatedProvision,
+         "第14条引导语要求请求国作出特定性保证。"⟩]
+     methods := [.literal, .systematic]
+     conclusion := "《引渡法》未明文规定第14条第（一）项三十日离境宽限期是否计入起算当日，并列计入首日（30 ≤ d 解除保护）与不含首日相对日序（30 < d 解除保护）两项未核验候选读法，二者在 d = 30 处直接分歧。"
+     scopeNote := "两项候选解释均保持 unverified，不判定法定计日或节假日顺延，交法学复核裁断。"
+     externalFacts := ["是否属引渡前未准予犯罪或再引渡、中国是否同意、事件是否终结、相对未离境整日差 d 及是否自愿返回。"] },
+   ⟨[art14IncludeStartDayCandidate, art14ExcludeStartDayCandidate]⟩⟩
 
 /-- 第 14 条请求国应作出的两项强制保证齐备核验。 -/
 @[legal_model] def art14AssurancesComplete :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
-  ⟨{ specialtyProtectionActive.reading with
-     conclusion := "请求国须同时作出第14条第（一）项特定性保证与第（二）项损害赔偿责任保证。" },
+  ⟨{ source := specialtyProtectionActive.reading.source
+     supporting := specialtyProtectionActive.reading.supporting
+     methods := [.literal]
+     conclusion := "请求国须同时作出第14条第（一）项特定性保证与第（二）项损害赔偿责任保证。"
+     scopeNote := "仅核验请求国是否齐备两项法定保证，不替代特定性例外或损害赔偿实体认定。"
+     externalFacts := ["请求国是否作出第14条第（一）项特定性保证及第（二）项损害赔偿责任保证。"] },
    fun specialtyAssurance damageLiabilityAssurance =>
      specialtyAssurance.and damageLiabilityAssurance⟩
 
@@ -525,6 +597,10 @@ theorem art14_assurances_iff (s d : FactStatus) :
       s = .established ∧ d = .established := by
   simp [art14AssurancesComplete, FactStatus.and_eq_established_iff]
 
+/-- 证成第 14 条第（一）项三十日离境宽限期两种计日候选口径的精确边界与 `d = 30` 处分歧：
+1. 计入首日口径（`includeStartDay`）：`d = 29` 保护存续、`d = 30` 保护解除，对任意 `d` 当且仅当 `d ≤ 29` 存续；
+2. 不含首日相对日序口径（`excludeStartDay`）：`d = 30` 保护存续、`d = 31` 保护解除，对任意 `d` 当且仅当 `d ≤ 30` 存续；
+3. 两项候选解释均保持 `isCurrent = false`（`unverified`），并在 `d = 30` 处构成非空真 `Interpretation.DisagreeOn`。 -/
 theorem art14_specialty_30day_boundary (d : Nat) :
     let mk := fun days =>
       ({ isPreExtraditionUngrantedOrReextradition := .established
@@ -532,17 +608,40 @@ theorem art14_specialty_30day_boundary (d : Nat) :
          eventCompleted := .established
          daysWithoutLeaving := some days
          voluntarilyReturned := .negated } : SpecialtyFacts)
-    specialtyProtectionActive.expected (mk 30) = .established ∧
-    specialtyProtectionActive.expected (mk 31) = .negated ∧
-    (specialtyProtectionActive.expected (mk d) = .established ↔ d ≤ 30) := by
-  refine ⟨by decide, by decide, ?_⟩
-  by_cases h : 30 < d
-  · have hle : ¬ d ≤ 30 := by omega
-    simp [specialtyProtectionActive, h, hle, FactStatus.ofBool, FactStatus.or, FactStatus.not,
-      FactStatus.and]
-  · have hle : d ≤ 30 := by omega
-    simp [specialtyProtectionActive, h, hle, FactStatus.ofBool, FactStatus.or, FactStatus.not,
-      FactStatus.and]
+    (specialtyProtectionActive.expected (mk 29)).includeStartDay = .established ∧
+    (specialtyProtectionActive.expected (mk 30)).includeStartDay = .negated ∧
+    ((specialtyProtectionActive.expected (mk d)).includeStartDay = .established ↔ d ≤ 29) ∧
+    (specialtyProtectionActive.expected (mk 30)).excludeStartDay = .established ∧
+    (specialtyProtectionActive.expected (mk 31)).excludeStartDay = .negated ∧
+    ((specialtyProtectionActive.expected (mk d)).excludeStartDay = .established ↔ d ≤ 30) ∧
+    art14IncludeStartDayCandidate.isCurrent = false ∧
+    art14ExcludeStartDayCandidate.isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun f : SpecialtyFacts =>
+        f.isPreExtraditionUngrantedOrReextradition = .established ∧
+        f.eventCompleted = .established ∧
+        f.daysWithoutLeaving.isSome = true)
+      art14IncludeStartDayCandidate.holds
+      art14ExcludeStartDayCandidate.holds := by
+  refine ⟨by decide, by decide, ?_, by decide, by decide, ?_, rfl, rfl, ?_⟩
+  · by_cases h : 29 < d
+    · have hle : ¬ d ≤ 29 := by omega
+      simp [specialtyProtectionActive, h, hle, FactStatus.ofBool, FactStatus.or, FactStatus.not,
+        FactStatus.and]
+    · have hle : d ≤ 29 := by omega
+      simp [specialtyProtectionActive, h, hle, FactStatus.ofBool, FactStatus.or, FactStatus.not,
+        FactStatus.and]
+  · by_cases h : 30 < d
+    · have hle : ¬ d ≤ 30 := by omega
+      simp [specialtyProtectionActive, h, hle, FactStatus.ofBool, FactStatus.or, FactStatus.not,
+        FactStatus.and]
+    · have hle : d ≤ 30 := by omega
+      simp [specialtyProtectionActive, h, hle, FactStatus.ofBool, FactStatus.or, FactStatus.not,
+        FactStatus.and]
+  · refine ⟨⟨.established, .negated, .established, some 30, .negated⟩, ⟨rfl, rfl, rfl⟩,
+      Or.inr ⟨rfl, ?_⟩⟩
+    simp [art14IncludeStartDayCandidate, specialtyProtectionActive, FactStatus.ofBool,
+      FactStatus.or, FactStatus.not, FactStatus.and]
 
 /-- 第 15 条：在没有引渡条约的情况下，请求国应当作出互惠的承诺。 -/
 @[legal_model] def reciprocityPromiseCompliance :

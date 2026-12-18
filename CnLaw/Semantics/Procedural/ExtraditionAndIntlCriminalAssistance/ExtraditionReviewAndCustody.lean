@@ -12,12 +12,15 @@ import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 
 本文件覆盖第二章第三节审查程序与第四节强制措施中尚未建模的全部 16 条规则，并依据反隐藏冲突原则
 显性证明三处结构性衔接问题（均以待法学复核的开放候选形式呈现，不越权定性立法漏洞）：
-1. **第 18 条终止案件与强制措施解除衔接空白（账本线索 `12bed7eb0cfe`）**：
+1. **第 18 条补充材料期限计日口径分歧与终止案件后强制措施解除衔接空白（账本线索 `12bed7eb0cfe`）**：
    正式请求到达外交部后，外交部依第 18 条第 1 款要求 30 日（可延 15 日）内补充材料，逾期未补时
-   依第 18 条第 2 款终止案件；但第 31 条第 2 款仅处理正式请求到达前的拘留撤销，第 28、29 条
-   仅处理最高法或国务院不引渡决定后的解除，第 37 条仅处理外国撤销或放弃请求后的解除。严格文义下
-   全部明示解除触发均不成立，而体系目的解释候选主张案件终止当然触发解除。模型以
-   `Interpretation.Candidate` 并列两种 `unverified` 读法，证出分歧与修法补丁定理。
+   依第 18 条第 2 款终止案件。关于“三十日内/延长十五日”是否计入起算当日，模型并列计入首日
+   （`30 ≤ d` / `45 ≤ d` 触发终止）与不含首日相对日序（`30 < d` / `45 < d` 触发终止）两项
+   `unverified` 候选解释，在未延 `d = 30` 与已延 `d = 45` 处分别证出分歧，不判定法定计日。
+   同时，第 31 条第 2 款仅处理正式请求到达前的拘留撤销，第 28、29 条仅处理最高法或国务院不引渡
+   决定后的解除，第 37 条仅处理外国撤销或放弃请求后的解除。严格文义下全部明示解除触发均不成立，
+   而体系目的解释候选主张案件终止当然触发解除。模型以 `Interpretation.Candidate` 并列两种
+   `unverified` 读法，证出分歧与修法补丁定理。
 2. **第 27 条法院审查中三十日补充材料逾期后果未明**：
    与第 18 条不同，第 27 条未写明能否延长、逾期是否终止或按现有材料裁定不引渡；模型以并列候选
    显性证出两种读法的分歧。
@@ -173,66 +176,178 @@ theorem art17_concurrent_requests_iff (f : ConcurrentRequestsFacts) :
 
 /-! ## 第 18 条：补充材料三十日（可延十五日）、终止案件与强制措施解除衔接空白 -/
 
+/-- 第 18 条补充材料审查与期限事实。
+`elapsedDaysWithoutSupplement` 为自外交部要求请求国提供补充材料之日（记为第 0 日）起至核查日止，
+请求国持续未提供补充材料的相对整日差 `d = 核查日 - 要求补正日`（自然数；`d = 0` 表示要求补正当日，
+`d = 30` 表示第 30 个相对日，`d = 45` 表示第 45 个相对日）。 -/
 @[legal_model] structure SupplementationFacts where
   nonCompliantWithSec2OrTreaty : FactStatus
   requestedExtension : FactStatus
   extensionGranted : FactStatus
   elapsedDaysWithoutSupplement : Option Nat
 
-/-- 第 18 条补充材料逾期与终止义务判定：
+/-- 第 18 条第 2 款外交部终止案件义务的两种计日候选口径输出：
+- `includeStartDay`：计入首日（`d = 0` 计作第 1 日；等价于满 30/45 个完整日即届满），
+  未延长时 `d ≤ 29` 仍在期内、`30 ≤ d`（即 `29 < d`）触发终止；
+  经请求并获准延长 15 日时 `d ≤ 44` 仍在期内、`45 ≤ d`（即 `44 < d`）触发终止；
+- `excludeStartDay`：不含首日的相对日序口径（`d = 0` 不计入），
+  未延长时 `d ≤ 30` 仍在期内、`30 < d`（即 `31 ≤ d`）触发终止；
+  经请求并获准延长 15 日时 `d ≤ 45` 仍在期内、`45 < d`（即 `46 ≤ d`）触发终止。 -/
+@[legal_model] structure Art18TerminationReadings where
+  includeStartDay : FactStatus
+  excludeStartDay : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 18 条补充材料逾期与外交部终止义务判定（并列两种计日候选口径）：
 - 不符合第二章第二节和引渡条约规定时，可要求 30 日内补充；
-- 经请求国请求且获准延长 15 日时，上限为 45 日；未请求却记为获延属于输入矛盾，返回 `undetermined`；
-- 超过有效期限仍未补充的，外交部应当终止该引渡案件（`shouldTerminate`），且请求国可对同一犯罪再次提出请求。 -/
+- 经请求国请求且获准延长 15 日时，上限为 45 日；未请求却记为获延属于输入矛盾，两口径均返回 `undetermined`；
+- 逾有效期限仍未补充的，外交部应当终止该引渡案件（依同款后句不禁止请求国就同一犯罪再次提出请求）。
+因《引渡法》未明文规定起算当日是否计入，本模型同时输出计入首日（`includeStartDay`）与不含首日相对日序
+（`excludeStartDay`）两种读法，不自行判定法定计日。 -/
 @[legal_model] def art18TerminationDuty :
-    LegalModel (SupplementationFacts → FactStatus × FactStatus) :=
+    LegalModel (SupplementationFacts → Art18TerminationReadings) :=
   ⟨{ source := .inEdition ⟨"cn_09_006", "2000-12-28"⟩ 18 "2"
        "请求国未在上述期限内提供补充材料的，外交部应当终止该引渡案件。请求国可以对同一犯罪再次提出引渡该人的请求。"
      supporting := [
        ⟨.inEdition ⟨"cn_09_006", "2000-12-28"⟩ 18 "1"
          "外交部对请求国提出的引渡请求进行审查，认为不符合本法第二章第二节和引渡条约的规定的，可以要求请求国在三十日内提供补充材料。经请求国请求，上述期限可以延长十五日。",
          .relatedProvision, "第1款规定三十日补正期及经请求可延长十五日。"⟩]
-     methods := [.literal]
-     conclusion := "基础补正期为三十日，经请求国请求并获准延长十五日时为四十五日；逾期未补充的，外交部应当终止该引渡案件，但不禁止请求国就同一犯罪再次请求。"
-     scopeNote := "仅数完整未补正经过的计期日数；满 30 日（未延）或满 45 日（已延）仍未补正即触发终止义务。本函数不替代强制措施解除判断。"
-     externalFacts := ["是否不符形式或条约要求、请求国是否申请延长、是否获准延长及连续未补正经过日数。"] },
+     methods := [.literal, .systematic]
+     conclusion := "基础补正期为三十日，经请求国请求并获准延长十五日时为四十五日；逾有效期限未补充的，外交部应当终止该引渡案件，但不禁止请求国就同一犯罪再次请求。针对“三十日内/延长十五日”是否计入起算当日，并列计入首日（30 ≤ d / 45 ≤ d 触发终止）与不含首日相对日序（30 < d / 45 < d 触发终止）两种口径。"
+     scopeNote := "d 为相对整日差（d = 核查日 - 要求补正日）：includeStartDay 以未延 d ≤ 29、已延 d ≤ 44 为期内，30 ≤ d / 45 ≤ d 触发终止；excludeStartDay 以未延 d ≤ 30、已延 d ≤ 45 为期内，30 < d / 45 < d 触发终止。本函数不判定法定计日或节假日顺延，亦不替代强制措施解除判断（另见 art18ReleaseGapModel）。"
+     assumptions := ["相对整日差 d = 核查日 - 要求补正日；起算当日是否计入的两项计日候选均保持 unverified 并列登记，不推定法定计日规则。"]
+     externalFacts := ["是否不符形式或条约要求、请求国是否申请延长、是否获准延长及连续未补正相对整日差 d。"] },
    fun f =>
-     if f.requestedExtension = .negated ∧ f.extensionGranted = .established then
-       (.undetermined, .undetermined)
-     else
-       let limitStatus :=
-         match f.elapsedDaysWithoutSupplement with
-         | none => .undetermined
-         | some d =>
-           let over30 := FactStatus.ofBool (decide (30 < d))
-           let over45 := FactStatus.ofBool (decide (45 < d))
-           match f.requestedExtension.and f.extensionGranted with
-           | .established => over45
-           | .negated => over30
-           | .undetermined => if over30 = over45 then over30 else .undetermined
-       let term := f.nonCompliantWithSec2OrTreaty.and limitStatus
-       (term, term)⟩
+     let eval (over30Pred over45Pred : Nat → Bool) : FactStatus :=
+       if f.requestedExtension = .negated ∧ f.extensionGranted = .established then
+         .undetermined
+       else
+         let limitStatus :=
+           match f.elapsedDaysWithoutSupplement with
+           | none => .undetermined
+           | some d =>
+             let over30 := FactStatus.ofBool (over30Pred d)
+             let over45 := FactStatus.ofBool (over45Pred d)
+             match f.requestedExtension.and f.extensionGranted with
+             | .established => over45
+             | .negated => over30
+             | .undetermined => if over30 = over45 then over30 else .undetermined
+         f.nonCompliantWithSec2OrTreaty.and limitStatus
+     { includeStartDay := eval (fun d => decide (29 < d)) (fun d => decide (44 < d))
+       excludeStartDay := eval (fun d => decide (30 < d)) (fun d => decide (45 < d)) }⟩
 
+@[legal_model] def art18DayCountIncludeStartCandidate :
+    Interpretation.Candidate SupplementationFacts where
+  id := "extradition.art18.supplement.include-start-day"
+  provisionId := "cn_09_006:2000-12-28:18.2"
+  methods := [.literal]
+  basis := {
+    kind := .statutoryText
+    sourceTitle := "《中华人民共和国引渡法》第18条（计入首日/满30日或满45日即触发终止口径）"
+    effectiveDate := some 20001228
+    scopeNote := "候选解释：将要求补正当日（d = 0）计入期间（等价于满 30/45 个完整日仍未补正即逾期），未延 30 ≤ d、已延 45 ≤ d 触发外交部终止义务；法定计日口径待法学复核。" }
+  status := .unverified
+  applies := fun f =>
+    f.nonCompliantWithSec2OrTreaty = .established ∧
+    ¬ (f.requestedExtension = .negated ∧ f.extensionGranted = .established) ∧
+    f.elapsedDaysWithoutSupplement.isSome = true
+  holds := fun f => (art18TerminationDuty.expected f).includeStartDay = .established
+
+@[legal_model] def art18DayCountExcludeStartCandidate :
+    Interpretation.Candidate SupplementationFacts where
+  id := "extradition.art18.supplement.exclude-start-day"
+  provisionId := "cn_09_006:2000-12-28:18.2"
+  methods := [.systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《中华人民共和国引渡法》第18条（不含首日之相对日序口径）"
+    effectiveDate := some 20001228
+    scopeNote := "候选解释：参照不含首日的相对日序计期（d = 0 不计入），未延 d ≤ 30、已延 d ≤ 45 仍在期内，30 < d / 45 < d 方触发外交部终止义务；法定计日口径待法学复核。" }
+  status := .unverified
+  applies := fun f =>
+    f.nonCompliantWithSec2OrTreaty = .established ∧
+    ¬ (f.requestedExtension = .negated ∧ f.extensionGranted = .established) ∧
+    f.elapsedDaysWithoutSupplement.isSome = true
+  holds := fun f => (art18TerminationDuty.expected f).excludeStartDay = .established
+
+@[legal_model] structure Art18DayCountCandidateSet where
+  candidates : List (Interpretation.Candidate SupplementationFacts)
+
+@[legal_model] def art18DayCountCandidates : LegalModel Art18DayCountCandidateSet :=
+  ⟨{ source := art18TerminationDuty.reading.source
+     supporting := art18TerminationDuty.reading.supporting
+     methods := [.literal, .systematic]
+     conclusion := "《引渡法》未明文规定第18条三十日（可延十五日）补充材料期限是否计入起算当日，并列计入首日（30 ≤ d / 45 ≤ d 触发）与不含首日相对日序（30 < d / 45 < d 触发）两项未核验候选读法，二者在未延 d = 30 与已延 d = 45 处直接分歧。"
+     scopeNote := "两项候选解释均保持 unverified，不判定法定计日或节假日顺延，交法学复核裁断。"
+     externalFacts := ["是否不符形式或条约要求、请求国是否申请延长、是否获准延长及连续未补正相对整日差 d。"] },
+   ⟨[art18DayCountIncludeStartCandidate, art18DayCountExcludeStartCandidate]⟩⟩
+
+/-- 证成第 18 条三十日（可延十五日）补正期两种计日候选口径的精确边界及未延 `d = 30`、已延 `d = 45` 两处分歧：
+1. 计入首日口径（`includeStartDay`）：未延 `d = 29` 不触发、`d = 30` 触发（`↔ 30 ≤ d`）；已延 `d = 44` 不触发、`d = 45` 触发（`↔ 45 ≤ d`）；
+2. 不含首日相对日序口径（`excludeStartDay`）：未延 `d = 30` 不触发、`d = 31` 触发（`↔ 30 < d`）；已延 `d = 45` 不触发、`d = 46` 触发（`↔ 45 < d`）；
+3. 两项候选解释均保持 `isCurrent = false`（`unverified`），并在未延子域（见证 `d = 30`）与已延子域（见证 `d = 45`）分别构成非空真 `Interpretation.DisagreeOn`。 -/
 theorem art18_termination_boundaries (d : Nat) :
     let mk := fun ext days =>
       ({ nonCompliantWithSec2OrTreaty := .established
          requestedExtension := ext
          extensionGranted := ext
          elapsedDaysWithoutSupplement := some days } : SupplementationFacts)
-    (art18TerminationDuty.expected (mk .negated 30)).1 = .negated ∧
-    (art18TerminationDuty.expected (mk .negated 31)).1 = .established ∧
-    (art18TerminationDuty.expected (mk .established 45)).1 = .negated ∧
-    (art18TerminationDuty.expected (mk .established 46)).1 = .established ∧
-    ((art18TerminationDuty.expected (mk .negated d)).1 = .established ↔ 30 < d) ∧
-    ((art18TerminationDuty.expected (mk .established d)).1 = .established ↔ 45 < d) := by
-  refine ⟨by decide, by decide, by decide, by decide, ?_, ?_⟩
+    (art18TerminationDuty.expected (mk .negated 29)).includeStartDay = .negated ∧
+    (art18TerminationDuty.expected (mk .negated 30)).includeStartDay = .established ∧
+    ((art18TerminationDuty.expected (mk .negated d)).includeStartDay = .established ↔ 30 ≤ d) ∧
+    (art18TerminationDuty.expected (mk .established 44)).includeStartDay = .negated ∧
+    (art18TerminationDuty.expected (mk .established 45)).includeStartDay = .established ∧
+    ((art18TerminationDuty.expected (mk .established d)).includeStartDay = .established ↔ 45 ≤ d) ∧
+    (art18TerminationDuty.expected (mk .negated 30)).excludeStartDay = .negated ∧
+    (art18TerminationDuty.expected (mk .negated 31)).excludeStartDay = .established ∧
+    ((art18TerminationDuty.expected (mk .negated d)).excludeStartDay = .established ↔ 30 < d) ∧
+    (art18TerminationDuty.expected (mk .established 45)).excludeStartDay = .negated ∧
+    (art18TerminationDuty.expected (mk .established 46)).excludeStartDay = .established ∧
+    ((art18TerminationDuty.expected (mk .established d)).excludeStartDay = .established ↔ 45 < d) ∧
+    art18DayCountIncludeStartCandidate.isCurrent = false ∧
+    art18DayCountExcludeStartCandidate.isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun f : SupplementationFacts =>
+        art18DayCountIncludeStartCandidate.applies f ∧
+        f.requestedExtension = .negated ∧
+        f.extensionGranted = .negated)
+      art18DayCountIncludeStartCandidate.holds
+      art18DayCountExcludeStartCandidate.holds ∧
+    Interpretation.DisagreeOn
+      (fun f : SupplementationFacts =>
+        art18DayCountIncludeStartCandidate.applies f ∧
+        f.requestedExtension = .established ∧
+        f.extensionGranted = .established)
+      art18DayCountIncludeStartCandidate.holds
+      art18DayCountExcludeStartCandidate.holds := by
+  refine ⟨by decide, by decide, ?_, by decide, by decide, ?_,
+    by decide, by decide, ?_, by decide, by decide, ?_, rfl, rfl, ?_, ?_⟩
+  · by_cases h : 29 < d
+    · have hle : 30 ≤ d := by omega
+      simp [art18TerminationDuty, h, hle, FactStatus.ofBool, FactStatus.and]
+    · have hle : ¬ 30 ≤ d := by omega
+      simp [art18TerminationDuty, h, hle, FactStatus.ofBool, FactStatus.and]
+  · by_cases h : 44 < d
+    · have hle : 45 ≤ d := by omega
+      simp [art18TerminationDuty, h, hle, FactStatus.ofBool, FactStatus.and]
+    · have hle : ¬ 45 ≤ d := by omega
+      simp [art18TerminationDuty, h, hle, FactStatus.ofBool, FactStatus.and]
   · by_cases h : 30 < d <;>
       simp [art18TerminationDuty, h, FactStatus.ofBool, FactStatus.and]
   · by_cases h : 45 < d <;>
       simp [art18TerminationDuty, h, FactStatus.ofBool, FactStatus.and]
+  · refine ⟨⟨.established, .negated, .negated, some 30⟩,
+      ⟨⟨rfl, by decide, rfl⟩, rfl, rfl⟩, Or.inl ⟨rfl, ?_⟩⟩
+    simp [art18DayCountExcludeStartCandidate, art18TerminationDuty, FactStatus.ofBool,
+      FactStatus.and]
+  · refine ⟨⟨.established, .established, .established, some 45⟩,
+      ⟨⟨rfl, by decide, rfl⟩, rfl, rfl⟩, Or.inl ⟨rfl, ?_⟩⟩
+    simp [art18DayCountExcludeStartCandidate, art18TerminationDuty, FactStatus.ofBool,
+      FactStatus.and]
 
 theorem art18_unrequested_extension_conflict (f : SupplementationFacts)
     (hno : f.requestedExtension = .negated) (hgr : f.extensionGranted = .established) :
-    art18TerminationDuty.expected f = (.undetermined, .undetermined) := by
+    art18TerminationDuty.expected f = ⟨.undetermined, .undetermined⟩ := by
   simp [art18TerminationDuty, hno, hgr]
 
 /-- 第 18 条终止案件后强制措施解除衔接检验状态（对应统一账本待复核线索 `12bed7eb0cfe`）。 -/
