@@ -223,7 +223,7 @@ formalized_article article5
                 model_phrase root_field stateOrgans : ObjectId :=
                   ⟨"cn.constitution.art5.stateOrgans"⟩ => node }
         | CCONJ "和" []
-        | NOUN "武装力量" .conj =>
+        | NOUN "武装力量" .conj export_term armedForcesTerm =>
             model_word root_field armedForces : ObjectId := ⟨"cn.constitution.art5.armedForces"⟩ =>
               { explanation := "与国家机关并列，服从遵守义务的联系不等于机构身份相同。",
                 value := .term armedForces }
