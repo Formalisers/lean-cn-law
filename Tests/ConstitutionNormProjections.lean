@@ -10,6 +10,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.Land
 import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
+import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicDevelopment
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -200,5 +201,18 @@ private def article13Records := (source.items.filter fun row =>
 -- The raw extraction retains the legal-basis words in the quoted duties/power,
 -- but lists only public need as a separate condition. The model checks both.
 #guard article13Records.map (·.2.cond) == [[], [], ["为了公共利益的需要"]]
+
+open CnLaw.Semantics.Constitution.EconomicDevelopment in
+private def article14Texts :=
+  (article14.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article14Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 14 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article14Records.map (fun (p, rule) => (p, rule.quote)) == article14Texts
+#guard article14Records.map (·.2.kind) == [.purpose, .purpose, .purpose, .duty]
+#guard article14Records.all (·.2.cond.isEmpty)
 
 end CnLawNormVerify.ConstitutionProjectionTests
