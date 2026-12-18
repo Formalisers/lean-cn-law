@@ -101,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", help="exact target-branch commit (default: local merge base with main)")
     parser.add_argument("--terminology", action="store_true", help="also run the full CI terminology comparison")
     parser.add_argument("--base-index", type=Path, help="downloaded terminology-index JSON for the exact target commit")
+    parser.add_argument("--term-import-index", type=Path, help="check proposed term imports against a pinned full index")
+    parser.add_argument("--term-index-commit", help="40-character commit that produced --term-import-index")
     parser.add_argument("--full", action="store_true", help="also run the repository's full local PR suite")
     parser.add_argument("paths", nargs="*", help="optionally check only these repository-relative Lean paths")
     args = parser.parse_args(argv)
@@ -117,6 +119,17 @@ def main(argv: list[str] | None = None) -> int:
         modules, tests = check_scope(paths)
         if not modules and not tests and not (args.full or args.terminology or args.base_index):
             raise ValueError("No changed Lean module or test. Use --full for non-Lean changes.")
+        if bool(args.term_import_index) != bool(args.term_index_commit):
+            raise ValueError("--term-import-index and --term-index-commit must be supplied together.")
+        if args.term_import_index:
+            from check_term_import_cycles import check_worktree
+
+            proposed = check_worktree(ROOT, paths, args.term_import_index, args.term_index_commit)
+            for module, owners in proposed.items():
+                for owner in owners:
+                    print(f"{module} needs: import {owner}", flush=True)
+            if proposed:
+                raise ValueError("Missing term imports; no source files were changed.")
         for command in quick_commands(modules, tests):
             run(*command)
         if args.terminology or args.base_index:

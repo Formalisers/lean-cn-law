@@ -1,0 +1,123 @@
+"""Check proposed use_term dependencies before Lean starts compiling modules."""
+from __future__ import annotations
+
+from collections import deque
+import json
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+
+from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
+from semantic_mutation_check import mask_lean_source
+
+_TERM_REF = re.compile(r"(?<![\w.])use_term[ \t\r\n]+([\w'.]+)")
+_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def pinned_owners(index: dict, revision: str) -> dict[str, str]:
+    """A discovered owner is usable only from the exact clean, full index."""
+    if (not _SHA.fullmatch(revision) or index.get("commit") != revision
+            or index.get("dirty") is not False or index.get("modules") != ["CnLaw"]):
+        raise ValueError("Use a clean full terminology index locked to the exact requested SHA.")
+    out: dict[str, str] = {}
+    for entry in index["entries"]:
+        name = entry["id"]
+        label = entry.get("reuse", {}).get("import")
+        if label is None:
+            continue  # Discoverable explanation does not imply a reusable declaration.
+        owner = label.removeprefix("import ")
+        if not label.startswith("import ") or not valid_module_name(owner) or name in out:
+            raise ValueError(f"Invalid or duplicate indexed owner for {name}")
+        out[name] = owner
+    return out
+
+
+def proposed_imports(source: str, owners: dict[str, str]) -> set[str]:
+    result = set()
+    for m in _TERM_REF.finditer(mask_lean_source(source)):
+        key = m[1]
+        if key in owners:
+            result.add(owners[key])
+            continue
+        candidates = sorted(name for name in owners if name.endswith("." + key))
+        if len(candidates) != 1:
+            listed = ", ".join(candidates) or "no reusable indexed declaration"
+            raise ValueError(f"use_term {key}: {listed}; qualify the reference or refresh the index")
+        result.add(owners[candidates[0]])
+    return result
+
+
+def path_between(graph: dict[str, set[str]], start: str, goal: str) -> list[str] | None:
+    queue = deque([[start]])
+    seen = {start}
+    while queue:
+        path = queue.popleft()
+        if path[-1] == goal:
+            return path
+        for child in sorted(graph.get(path[-1], ())):
+            if child not in seen:
+                seen.add(child)
+                queue.append(path + [child])
+    return None
+
+
+def check_edges(existing: dict[str, set[str]], proposed: dict[str, set[str]]) -> dict[str, list[str]]:
+    """Check all requests together; checking each against the old graph misses mutual uses."""
+    graph = {name: set(deps) for name, deps in existing.items()}
+    added: dict[str, list[str]] = {}
+    for consumer, owners in sorted(proposed.items()):
+        if consumer not in graph:
+            raise ValueError(f"Source module is missing: {consumer}")
+        for owner in sorted(owners - {consumer}):
+            if owner not in graph:
+                raise ValueError(f"Indexed module no longer exists in checkout: {owner}")
+            if owner not in graph[consumer]:
+                added.setdefault(consumer, []).append(owner)
+            graph[consumer].add(owner)
+    for consumer, owners in sorted(proposed.items()):
+        for owner in sorted(owners - {consumer}):
+            back = path_between(graph, owner, consumer)
+            if back:
+                raise ValueError("Term import cycle: " + " → ".join([consumer] + back))
+    return added
+
+
+def check_worktree(root: Path, files: set[str], index_path: Path, revision: str) -> dict[str, list[str]]:
+    owners = pinned_owners(json.loads(index_path.read_text(encoding="utf-8")), revision)
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean"],
+        cwd=root, text=True, encoding="utf-8",
+    )
+    paths = sorted({p for p in tracked.split("\0") if p.endswith(".lean") and (root / p).is_file()})
+    mods = {p: module_name_for_path(PurePosixPath(p)) for p in paths}
+    source_paths = [p for p in sorted(files) if p in mods]
+    proposed = {mods[p]: proposed_imports((root / p).read_text(encoding="utf-8"), owners)
+                for p in source_paths}
+    if not any(proposed.values()):
+        return {}
+    # The base may predate edited consumers but it cannot certify a changed or
+    # moved owner. Refuse rather than importing something from a stale location.
+    present = set(mods.values())
+    for owner in sorted(set().union(*proposed.values())):
+        if owner not in present:
+            raise ValueError(f"Indexed module no longer exists in checkout: {owner}")
+        rel = source_path_for_module(owner).as_posix()
+        previous = subprocess.run(
+            ["git", "show", f"{revision}:{rel}"], cwd=root, capture_output=True,
+        )
+        if previous.returncode or previous.stdout.replace(b"\r\n", b"\n") != (
+                root / rel).read_bytes().replace(b"\r\n", b"\n"):
+            raise ValueError(f"Indexed term source changed: {rel}; refresh the locked index")
+    # Use Lean's header parser, not an approximation of its import grammar.
+    result = json.loads(subprocess.check_output(
+        ["lake", "env", "lean", "--deps-json", "--stdin"], cwd=root,
+        input="\n".join(paths) + "\n", text=True, encoding="utf-8",
+    ))["imports"]
+    if len(paths) != len(result):
+        raise ValueError("Incomplete Lean dependency scan")
+    graph = {}
+    for p, entry in zip(paths, result, strict=True):
+        if entry["errors"]:
+            raise ValueError(f"Cannot parse imports in {p}: {entry['errors']}")
+        graph[mods[p]] = {item["module"] for item in entry["result"]["imports"]}
+    return check_edges(graph, proposed)

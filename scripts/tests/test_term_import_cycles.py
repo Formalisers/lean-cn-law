@@ -1,0 +1,49 @@
+"""Pre-build term dependency checks must fail closed and report full cycles."""
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from check_term_import_cycles import check_edges, pinned_owners, proposed_imports
+
+
+class TermImportCycleTests(unittest.TestCase):
+    def test_same_file_and_already_available_are_not_added(self):
+        graph = {"Chap.Earlier": set(), "Chap.Later": {"Chap.Earlier"}}
+        self.assertEqual(check_edges(graph, {"Chap.Later": {"Chap.Later", "Chap.Earlier"}}), {})
+        self.assertEqual(check_edges({"A": set(), "B": set()}, {"B": {"A"}}), {"B": ["A"]})
+
+    def test_indirect_and_simultaneously_proposed_cycles(self):
+        with self.assertRaisesRegex(ValueError, "A → B → C → A"):
+            check_edges({"A": set(), "B": {"C"}, "C": {"A"}}, {"A": {"B"}})
+        with self.assertRaisesRegex(ValueError, "A → B → A"):
+            check_edges({"A": set(), "B": set()}, {"A": {"B"}, "B": {"A"}})
+
+    def test_missing_indexed_owner_is_not_silently_ignored(self):
+        with self.assertRaisesRegex(ValueError, "Indexed module no longer exists"):
+            check_edges({"A": set()}, {"A": {"OldPlace"}})
+
+    def test_reads_citations_not_comment_or_string(self):
+        owners = {"CnLaw.First.origin": "CnLaw.First", "CnLaw.Other.origin": "CnLaw.Other"}
+        source = '-- use_term notAReference\ndef text := "use_term notAReference"\nuse_term First.origin => result'
+        self.assertEqual(proposed_imports(source, owners), {"CnLaw.First"})
+        with self.assertRaisesRegex(ValueError, "qualify"):
+            proposed_imports("use_term origin => result", owners)
+
+    def test_rejects_wrong_revision_dirty_and_partial_indexes(self):
+        sha = "a" * 40
+        sample = {"commit": sha, "dirty": False, "modules": ["CnLaw"], "entries": [
+            {"id": "CnLaw.First.origin", "reuse": {"import": "import CnLaw.«1-Chapter».«001-First»"}},
+            {"id": "CnLaw.ExplanationOnly"},
+        ]}
+        self.assertEqual(pinned_owners(sample, sha),
+                         {"CnLaw.First.origin": "CnLaw.«1-Chapter».«001-First»"})
+        for changes in ({"commit": "b" * 40}, {"dirty": True}, {"modules": ["CnLaw.First"]}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                pinned_owners({**sample, **changes}, sha)
+
+
+if __name__ == "__main__":
+    unittest.main()
