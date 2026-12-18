@@ -68,6 +68,35 @@ private def managementScopeMatches (row : SentenceProjection) : Bool :=
 
 #guard (rows.filter (·.source.quotation == quotations[2]!)).all managementScopeMatches
 
+-- The selected edition yields six links, keyed by predicate occurrence, not
+-- by the shared lexeme or the common action ID. The middle predicate stays one.
+private def managementPredicates :=
+  ["管理国家事务", "管理经济和文化事业", "管理社会事务"]
+
+private def attachmentText (tree : Tree) (path : List Nat) : Option String :=
+  (tree.atPath? path).map (String.join ∘ Tree.tokens)
+
+#guard (rows.filter (·.source.quotation == quotations[2]!)).all fun row =>
+  row.sharedAdjunctAttachments.map (fun edge =>
+    (attachmentText row.tree edge.source, attachmentText row.tree edge.target, edge.distribution)) ==
+  ["依照法律规定", "通过各种途径和形式"].flatMap fun modifier =>
+    managementPredicates.map fun predicate => (some modifier, some predicate, .distributive)
+
+#guard (rows.filter (·.source.quotation != quotations[2]!)).all
+  (·.sharedAdjunctAttachments.isEmpty)
+
+-- A separate complement of 禁止 groups the actor with 破坏, not with 禁止.
+private def prohibitionRows :=
+  article1.reviewProjection.sentences.filter
+    (·.source.quotation == "禁止任何组织或者个人破坏社会主义制度。")
+
+#guard prohibitionRows.length == 6
+#guard prohibitionRows.all fun row =>
+  String.join row.tree.tokens == row.source.quotation &&
+  siblings row "任何组织或者个人" "破坏社会主义制度" &&
+  siblings row "禁止" "任何组织或者个人破坏社会主义制度" &&
+  !siblings row "禁止" "任何组织或者个人"
+
 -- Change the compiled tree, not its source words. In the first mutant only the way
 -- qualifier is narrowed; the second puts both qualifiers inside the first predicate.
 private def wrongManagementScope (tree : Tree) (both : Bool) : Option Tree :=
@@ -83,7 +112,8 @@ private def wrongManagementScope (tree : Tree) (both : Bool) : Option Tree :=
   [false, true].all fun both =>
     (wrongManagementScope row.tree both).any fun wrong =>
       String.join wrong.tokens == row.source.quotation &&
-      !managementScopeMatches { row with tree := wrong }
+      !managementScopeMatches { row with tree := wrong } &&
+      wrong.sharedAdjunctAttachments.length == (if both then 0 else 3)
 
 #guard popularSovereignty.model.expected.quantifier == .universal
 #guard popularSovereignty.model.expected.holder == ⟨"cn.constitution.people"⟩

@@ -1702,6 +1702,7 @@ import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.EditionRegistry
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Sentence
+import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Syntax.Temporal
 
 /-!

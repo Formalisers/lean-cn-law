@@ -1,3 +1,4 @@
+import Linglib.Data.UD.DepRel
 import Linglib.Syntax.Tree.Cat
 import Linglib.Syntax.Tree.Basic
 import CnLaw.Kernel.LegalModel
@@ -31,6 +32,12 @@ structure LocalSyntaxCandidate where
   reason : String
   deriving Repr
 
+/-- Whether a modifier of a whole coordination also applies to each conjunct.
+Unresolved or collective attachment does not justify per-conjunct propagation. -/
+inductive AdjunctDistribution where
+  | distributive | collective | unresolved
+  deriving DecidableEq, Repr
+
 /-- AI: A phrase's own source note and optional typed Lean declaration.
 No child model or reading is inherited by this annotation. -/
 structure PhraseReview where
@@ -41,6 +48,7 @@ structure PhraseReview where
   termStartsAt : Option Lean.Name := none
   syntaxRef : Option Lean.Name := none
   syntaxCandidates : List LocalSyntaxCandidate := []
+  adjunctDistribution : AdjunctDistribution := .unresolved
   deriving Repr
 
 /-- AI: Source display annotations belong to constituents, not to a second
@@ -50,6 +58,7 @@ structure ReviewCategory where
   slot : Option Lean.Name := none
   review : Option PhraseReview := none
   linguistic : Option PhraseStructure.Cat := none
+  dependency : Option UD.DepRel := none
   deriving Repr
 
 abbrev Tree := PhraseStructure.Tree ReviewCategory String

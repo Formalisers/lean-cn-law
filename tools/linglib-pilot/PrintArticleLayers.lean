@@ -4,7 +4,7 @@ private def leaves := [
   `CnLaw.Syntax.articleWrittenLeaf, `CnLaw.Syntax.articleWrittenReviewedLeaf,
   `CnLaw.Syntax.articleWrittenFieldsLeaf, `CnLaw.Syntax.articleWrittenLinkedLeaf,
   `CnLaw.Syntax.articleWrittenBoundLeaf,
-  `CnLaw.Syntax.articleWrittenReferenceLeaf]
+  `CnLaw.Syntax.articleWrittenReferenceLeaf, `CnLaw.Syntax.articleParentRelationLeaf]
 private partial def quotation (s : Syntax) : String :=
   if leaves.contains s.getKind then s[2].isStrLit?.getD ""
   else String.join (s.getArgs.toList.map quotation)
@@ -16,6 +16,8 @@ private partial def layers (f : FileMap) (s : Syntax) : List Json :=
   if sentence || [`CnLaw.Syntax.articleIndentedPhrase, `CnLaw.Syntax.articleIndentedTerm].contains kind then
     let role := if sentence then "句子" else
       match s[1].getId.toString with
+      | "S" => "从句"
+      | "ADP" => "介词短语"
       | "NOUN" => "名词短语"
       | "VERB" => "动词短语"
       | "PROPN" => "专名短语"

@@ -5,6 +5,7 @@ import CnLaw.Kernel.Norm
 import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
+import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -540,130 +541,133 @@ formalized_article article1
               value := (.term modality)
               scopeFacets := [
                 ⟨"规范后果", "只判断行为是否受该禁令约束，不在此判定处罚。"⟩] })
-      -- AI 层级原文：名词短语｜任何组织或者个人
-      | NOUN
-        | DET "任何" =>
-            model_word root_field subjectQuantifier : ScopeQuantifier := .universal =>
-                { explanation := "禁令逐一适用于符合所选主体解释的组织或个人；「任何」不决定禁令所指的制度。"
-                  value := (.term (subjectQuantifier.holds (α := (OrgId ⊕ PersonId))))
-                  scopeFacets := [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
-                    ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩] }
-        -- AI 层级原文：名词短语｜组织或者个人
+      -- AI 层级原文：从句｜任何组织或者个人破坏社会主义制度
+      | S
+        -- AI 层级原文：名词短语｜任何组织或者个人
         | NOUN
-          | NOUN "组织" export_term organizationTerm =>
-                model_phrase organizationInterpretations :
-                  (CnLaw.Syntax.NodeCompetition.Alternatives
-                    (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
-                  (CnLaw.Syntax.NodeCompetition.Alternatives.named
-                    ("art1.2.organization.all",
-                      { title := "所有组织"
-                        explanation := "不以在中国注册为主体条件。" })
-                    ("art1.2.organization.china-registered",
-                      { scope := { registrationIn := some stateNature.subject.id }
-                        title := "在中国注册的组织"
-                        explanation := "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。" }))
-                  , { firstProposal :=
-                    prohibitUndermine.organizationInterpretations.first.2.proposal
-                      secondProposal :=
-                        prohibitUndermine.organizationInterpretations.second.2.proposal
-                      distinction := "一个有据查明但未在中国注册的组织落入一般解释，不落入限缩解释。"
-                      competition := by
-                          exact node_competition% organizationInterpretations with
-                            (organizationInterpretations.recordedIdentityCandidates (·.2.scope)
-                              (fun actor (instant : Bool) => actor.isLeft = true ∧
-                                article1.retainedWindow.inForceAt
-                                  ⟨fun _ => article1.retainedWindow.begins⟩ instant)) using
-                            #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
-                              let identity := npcOrgId
-                              let witness := (Sum.inl identity : OrgId ⊕ PersonId)
-                              let history : IdentityHistory Bool CnLaw.LawSource.SourceText :=
-                                ⟨[], [⟨identity, (), stateNature.subject.id, ⟨id⟩,
-                                  .recorded prohibitUndermine.model.reading.source, false⟩]⟩
-                              exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
-                                rfl, rfl, by decide⟩)⟩] } =>
-                prohibitUndermine.actorWord spelling "一种主体类别，不是某个具名组织。"
-                  (fun actor => actor.isLeft = true) organizationInterpretations
-                  [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩]
-          | CCONJ "或者"
-            , { explanation := "连接「组织」与「个人」两个主体分支。"
-                value :=
-                  (.term ((fun actor : OrgId ⊕ PersonId => actor.isLeft = true),
-                    (fun actor : OrgId ⊕ PersonId => actor.isRight = true)))
-                scopeFacets := [⟨"并列范围", "满足所选解释下的任一分支即可，不要求同时具备两类身份。"⟩] }
-          | NOUN "个人" .conj export_term personTerm =>
-                model_phrase personInterpretations :
-                  (CnLaw.Syntax.NodeCompetition.Alternatives
-                    (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
-                  (CnLaw.Syntax.NodeCompetition.Alternatives.named
-                    ("art1.2.person.all",
-                      { title := "所有个人"
-                        explanation := "不要求中国国籍；也不单凭本款判断个案管辖。" })
-                    ("art1.2.person.chinese-nationality",
-                      { scope := { nationalityOf := some stateNature.subject.id }
-                        title := "具有中国国籍的个人"
-                        explanation := "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。" }))
-                  , { firstProposal := prohibitUndermine.personInterpretations.first.2.proposal
-                      secondProposal := prohibitUndermine.personInterpretations.second.2.proposal
-                      distinction := "一个有据查明不具有中国国籍的个人落入一般解释，不落入限缩解释。"
-                      competition := by
-                          exact node_competition% personInterpretations with
-                            (personInterpretations.recordedIdentityCandidates (·.2.scope)
-                              (fun actor (instant : Bool) => actor.isLeft = false ∧
-                                article1.retainedWindow.inForceAt
-                                  ⟨fun _ => article1.retainedWindow.begins⟩ instant)) using
-                            #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
-                              let identity : PersonId := ⟨"synthetic-person"⟩
-                              let witness := (Sum.inr identity : OrgId ⊕ PersonId)
-                              let history : IdentityHistory Bool CnLaw.LawSource.SourceText :=
-                                ⟨[⟨identity, (), stateNature.subject.id, ⟨id⟩,
-                                  .recorded prohibitUndermine.model.reading.source, false⟩], []⟩
-                              exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
-                                rfl, rfl, by decide⟩)⟩] } =>
-                prohibitUndermine.actorWord spelling "与组织并列的主体类别。"
-                  (fun actor => actor.isRight = true) personInterpretations
-                  [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]
-          , { description := "「组织或者个人」是「破坏」的主体范围。"
-              formalization := fun node =>
-                model_phrase actorWord :=
-                  (CnLaw.Semantics.Shared.actorScopeWord (Instant := Int)
-                     prohibitUndermine.model.reading
-                     { kind := .statutoryText
-                       sourceTitle := "中华人民共和国宪法第1条第2款"
-                       scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
-                     (fun source facts =>
-                       article1.sourceInForceAt facts.clock facts.instant source = true)
-                     (fun facts =>
-                       article1.retainedWindow.inForceAt facts.clock facts.instant ∧
-                       facts.event = (fundamentalSystem.model.expected.owner.id,
-                         prohibitUndermine.model.expected.action.id,
-                         fundamentalSystem.model.expected.classification))) =>
-                model_phrase subjectDisjunction := CnLaw.Interpretation.NodeObservation.orKnown => node }
-      -- AI 层级原文：动词短语｜破坏社会主义制度
-      | VERB
-        | VERB "破坏" export_term damageTerm =>
-            model_word root_field action : (TemporalConcept ObjectId) :=
-              ⟨⟨"cn.constitution.art1.damage"⟩, prohibitUndermine.reading.retained⟩ =>
-              { explanation := "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。"
-                value := .term action
-                scopeFacets := [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩] }
-        -- AI 层级原文：名词短语｜社会主义制度
-        | NOUN
-          | NOUN "社会主义" =>
-              use_term stateNature.socialismTerm =>
-                  ClauseTree.word
-                    ⟨spelling, "classificationCriterion",
-                      "复用本款首句的社会主义读法，不在末句另立标准。",
-                      (.temporalConcept stateNature.ideology),
-                        [⟨"概念范围", "未另选时沿用第一款的限定；客体仍须按本款的制度归类核对。"⟩], []⟩
-          | NOUN "制度"
-          , { description := "「社会主义制度」直接复用款首术语及其解释；本句只确定它是「破坏」的宾语。"
-              model := some ``prohibitUndermine.systemReading
-              formalization := fun node => use_term fundamentalSystem.socialistSystemTerm =>
-                model_phrase systemReading := (fun (requested : Option Lean.Name) =>
-                  (CnLaw.Syntax.NodeCompetition.Alternatives.selected?
-                    fundamentalSystem.socialismInterpretations requested).map fun candidate =>
-                      candidate.interpret fundamentalSystem.model.reading) => node }
-        , { description := "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" }
+          | DET "任何" =>
+              model_word root_field subjectQuantifier : ScopeQuantifier := .universal =>
+                  { explanation := "禁令逐一适用于符合所选主体解释的组织或个人；「任何」不决定禁令所指的制度。"
+                    value := (.term (subjectQuantifier.holds (α := (OrgId ⊕ PersonId))))
+                    scopeFacets := [⟨"量化", "逐一覆盖该解释下的具体组织或个人，而不是只比较两个主体类别。"⟩,
+                      ⟨"条件", "限缩时核对行为时点的组织登记或个人国籍；未核事实保留为具体条件。"⟩] }
+          -- AI 层级原文：名词短语｜组织或者个人
+          | NOUN
+            | NOUN "组织" export_term organizationTerm =>
+                  model_phrase organizationInterpretations :
+                    (CnLaw.Syntax.NodeCompetition.Alternatives
+                      (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
+                    (CnLaw.Syntax.NodeCompetition.Alternatives.named
+                      ("art1.2.organization.all",
+                        { title := "所有组织"
+                          explanation := "不以在中国注册为主体条件。" })
+                      ("art1.2.organization.china-registered",
+                        { scope := { registrationIn := some stateNature.subject.id }
+                          title := "在中国注册的组织"
+                          explanation := "按行为时点核对在中国的登记。找不到该时点的依据不等于未注册；登记不直接决定管辖权。" }))
+                    , { firstProposal :=
+                      prohibitUndermine.organizationInterpretations.first.2.proposal
+                        secondProposal :=
+                          prohibitUndermine.organizationInterpretations.second.2.proposal
+                        distinction := "一个有据查明但未在中国注册的组织落入一般解释，不落入限缩解释。"
+                        competition := by
+                            exact node_competition% organizationInterpretations with
+                              (organizationInterpretations.recordedIdentityCandidates (·.2.scope)
+                                (fun actor (instant : Bool) => actor.isLeft = true ∧
+                                  article1.retainedWindow.inForceAt
+                                    ⟨fun _ => article1.retainedWindow.begins⟩ instant)) using
+                              #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
+                                let identity := npcOrgId
+                                let witness := (Sum.inl identity : OrgId ⊕ PersonId)
+                                let history : IdentityHistory Bool CnLaw.LawSource.SourceText :=
+                                  ⟨[], [⟨identity, (), stateNature.subject.id, ⟨id⟩,
+                                    .recorded prohibitUndermine.model.reading.source, false⟩]⟩
+                                exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
+                                  rfl, rfl, by decide⟩)⟩] } =>
+                  prohibitUndermine.actorWord spelling "一种主体类别，不是某个具名组织。"
+                    (fun actor => actor.isLeft = true) organizationInterpretations
+                    [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩]
+            | CCONJ "或者"
+              , { explanation := "连接「组织」与「个人」两个主体分支。"
+                  value :=
+                    (.term ((fun actor : OrgId ⊕ PersonId => actor.isLeft = true),
+                      (fun actor : OrgId ⊕ PersonId => actor.isRight = true)))
+                  scopeFacets := [⟨"并列范围", "满足所选解释下的任一分支即可，不要求同时具备两类身份。"⟩] }
+            | NOUN "个人" .conj export_term personTerm =>
+                  model_phrase personInterpretations :
+                    (CnLaw.Syntax.NodeCompetition.Alternatives
+                      (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
+                    (CnLaw.Syntax.NodeCompetition.Alternatives.named
+                      ("art1.2.person.all",
+                        { title := "所有个人"
+                          explanation := "不要求中国国籍；也不单凭本款判断个案管辖。" })
+                      ("art1.2.person.chinese-nationality",
+                        { scope := { nationalityOf := some stateNature.subject.id }
+                          title := "具有中国国籍的个人"
+                          explanation := "按行为时点核对中国国籍。没有该时点的依据时保留条件，不按无国籍处理；候选未采纳。" }))
+                    , { firstProposal := prohibitUndermine.personInterpretations.first.2.proposal
+                        secondProposal := prohibitUndermine.personInterpretations.second.2.proposal
+                        distinction := "一个有据查明不具有中国国籍的个人落入一般解释，不落入限缩解释。"
+                        competition := by
+                            exact node_competition% personInterpretations with
+                              (personInterpretations.recordedIdentityCandidates (·.2.scope)
+                                (fun actor (instant : Bool) => actor.isLeft = false ∧
+                                  article1.retainedWindow.inForceAt
+                                    ⟨fun _ => article1.retainedWindow.begins⟩ instant)) using
+                              #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
+                                let identity : PersonId := ⟨"synthetic-person"⟩
+                                let witness := (Sum.inr identity : OrgId ⊕ PersonId)
+                                let history : IdentityHistory Bool CnLaw.LawSource.SourceText :=
+                                  ⟨[⟨identity, (), stateNature.subject.id, ⟨id⟩,
+                                    .recorded prohibitUndermine.model.reading.source, false⟩], []⟩
+                                exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
+                                  rfl, rfl, by decide⟩)⟩] } =>
+                  prohibitUndermine.actorWord spelling "与组织并列的主体类别。"
+                    (fun actor => actor.isRight = true) personInterpretations
+                    [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]
+            , { description := "「组织或者个人」是「破坏」的主体范围。"
+                formalization := fun node =>
+                  model_phrase actorWord :=
+                    (CnLaw.Semantics.Shared.actorScopeWord (Instant := Int)
+                       prohibitUndermine.model.reading
+                       { kind := .statutoryText
+                         sourceTitle := "中华人民共和国宪法第1条第2款"
+                         scopeNote := "此处仅据条文提出竞争读法，不作为有权解释。" }
+                       (fun source facts =>
+                         article1.sourceInForceAt facts.clock facts.instant source = true)
+                       (fun facts =>
+                         article1.retainedWindow.inForceAt facts.clock facts.instant ∧
+                         facts.event = (fundamentalSystem.model.expected.owner.id,
+                           prohibitUndermine.model.expected.action.id,
+                           fundamentalSystem.model.expected.classification))) =>
+                  model_phrase subjectDisjunction := CnLaw.Interpretation.NodeObservation.orKnown => node }
+        -- AI 层级原文：动词短语｜破坏社会主义制度
+        | VERB
+          | VERB "破坏" export_term damageTerm =>
+              model_word root_field action : (TemporalConcept ObjectId) :=
+                ⟨⟨"cn.constitution.art1.damage"⟩, prohibitUndermine.reading.retained⟩ =>
+                { explanation := "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。"
+                  value := .term action
+                  scopeFacets := [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩] }
+          -- AI 层级原文：名词短语｜社会主义制度
+          | NOUN
+            | NOUN "社会主义" =>
+                use_term stateNature.socialismTerm =>
+                    ClauseTree.word
+                      ⟨spelling, "classificationCriterion",
+                        "复用本款首句的社会主义读法，不在末句另立标准。",
+                        (.temporalConcept stateNature.ideology),
+                          [⟨"概念范围", "未另选时沿用第一款的限定；客体仍须按本款的制度归类核对。"⟩], []⟩
+            | NOUN "制度"
+            , { description := "「社会主义制度」直接复用款首术语及其解释；本句只确定它是「破坏」的宾语。"
+                model := some ``prohibitUndermine.systemReading
+                formalization := fun node => use_term fundamentalSystem.socialistSystemTerm =>
+                  model_phrase systemReading := (fun (requested : Option Lean.Name) =>
+                    (CnLaw.Syntax.NodeCompetition.Alternatives.selected?
+                      fundamentalSystem.socialismInterpretations requested).map fun candidate =>
+                        candidate.interpret fundamentalSystem.model.reading) => node }
+          , { description := "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" }
+        , { description := "「任何组织或者个人」是「破坏」的主语；整个从句是「禁止」的内容。" }
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }
     | PUNCT "。"
 
@@ -796,8 +800,8 @@ formalized_article article2
               scopeFacets := [⟨"主体范围", "与第一款同一人民；本款不把它缩减为任何单一机关或个人。"⟩] }
     -- AI 层级原文：动词短语｜依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务
     | VERB
-      -- AI 层级原文：动词短语·修饰｜依照法律规定
-      | VERB .adjunction
+      -- AI 层级原文：介词短语·修饰｜依照法律规定
+      | ADP .adjunction
         | ADP "依照"
           , { explanation := "「依照」引出管理活动必须遵循的法律依据，是条件而非独立的目的。"
               value := .fromSyntax }
@@ -812,9 +816,10 @@ formalized_article article2
                   { explanation := "「法律规定」是管理活动的法定依据要求；具体依据与程序须另查实际适用法律。"
                     value := .term legalBasis
                     scopeFacets := [⟨"适用条件", "人民管理事务须依照法律规定，不能由本句直接推出无法律依据的授权或权利。"⟩] }
+        , { description := "以法律规定为依据。", adjunctDistribution := .distributive }
       | PUNCT "，"
-      -- AI 层级原文：动词短语·修饰｜通过各种途径和形式
-      | VERB .adjunction
+      -- AI 层级原文：介词短语·修饰｜通过各种途径和形式
+      | ADP .adjunction
         | ADP "通过"
           , { explanation := "「通过」引出管理活动可以采用的途径和形式，不是仅限一种单一方式。"
               value := .fromSyntax }
@@ -834,6 +839,7 @@ formalized_article article2
                     value := .term channels
                     scopeFacets := [⟨"开放范围", "没有在宪法本款中固定渠道、组织或程序的名单；具体形式由法律规定及个案事实另核。"⟩] }
           , { description := "「各种」限定并列的「途径和形式」；该短语整体是「通过」的宾语。" }
+        , { description := "说明管理采用的途径和形式。", adjunctDistribution := .distributive }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜管理国家事务，管理经济和文化事业，管理社会事务
       | VERB
@@ -844,7 +850,7 @@ formalized_article article2
                 ⟨"cn.constitution.art2.managePublicAffairs"⟩ =>
                   { explanation := "「管理」在本款是一般公共事务参与和管理，不等同于第二款通过国家权力机关行使国家权力。"
                     value := .term action
-                    scopeFacets := [⟨"动作范围", "须与依法、通过各种途径和形式的限定合并理解；本词本身不授予具体职权。"⟩] }
+                    scopeFacets := [⟨"动作范围", "本词本身不授予具体职权。"⟩] }
           -- AI 层级原文：名词短语｜国家事务
           | NOUN
             | NOUN "国家"
@@ -862,7 +868,7 @@ formalized_article article2
         | VERB .conj
           | VERB "管理" =>
               model_word manageEconomy : ObjectId := publicManagement.action =>
-                { explanation := "同受依法和方式限定。", value := .term manageEconomy }
+                { explanation := "", value := .term manageEconomy }
           -- AI 层级原文：名词短语｜经济和文化事业
           | NOUN export_term economyAffairs ["经济", "事业"] export_term culturalAffairs ["文化", "事业"]
             | NOUN "经济"
@@ -884,7 +890,7 @@ formalized_article article2
         | VERB .conj
           | VERB "管理" =>
               model_word manageSociety : ObjectId := publicManagement.action =>
-                { explanation := "同受依法和方式限定。", value := .term manageSociety }
+                { explanation := "", value := .term manageSociety }
           -- AI 层级原文：名词短语｜社会事务
           | NOUN
             | NOUN "社会"

@@ -30,7 +30,7 @@ inductive Layout where
   | projected (projection : LeafProjection)
   | span (count : Nat)
   | native (category : PhraseStructure.Cat) (kind : Option PhraseStructure.Tree.PhraseKind)
-      (layout : Layout) (review : Option PhraseReview := none)
+      (layout : Layout) (review : Option PhraseReview := none) (dependency : Option UD.DepRel := none)
   | phrase (kind : PhraseKind) (children : List Layout) (review : Option PhraseReview := none)
   deriving Inhabited
 
@@ -43,11 +43,11 @@ mutual
     | .anchored _, [] => none
     | .projected projection, text :: rest => some ([.word text (some projection.anchor.slot)], rest)
     | .projected _, [] => none
-    | .native category kind layout note, xs => do
+    | .native category kind layout note dependency, xs => do
       let ([RoseTree.node label children], tail) ← layout.fill xs | none
       let label : PhraseStructure.Tree.Label ReviewCategory String := match label with
-        | .terminal c word => .terminal { c with linguistic := some category, review := note.orElse fun _ => c.review } word
-        | .phrase c old => .phrase { c with linguistic := some category } (kind.getD old)
+        | .terminal c word => .terminal { c with linguistic := some category, dependency, review := note.orElse fun _ => c.review } word
+        | .phrase c old => .phrase { c with linguistic := some category, dependency } (kind.getD old)
         | .trace n c => .trace n { c with linguistic := some category }
         | .bind n c => .bind n { c with linguistic := some category }
       return ([RoseTree.node label children], tail)
@@ -72,7 +72,7 @@ mutual
   def Layout.requiredAnchors : Layout → List Anchor
     | .anchored expected => [expected]
     | .projected projection => [projection.anchor]
-    | .native _ _ layout _ => layout.requiredAnchors
+    | .native _ _ layout _ _ => layout.requiredAnchors
     | .phrase _ children _ => Layout.requiredAnchorsList children
     | _ => []
   def Layout.requiredAnchorsList : List Layout → List Anchor
@@ -91,7 +91,7 @@ mutual
     match layout with
     | .projected projection => (n + 1, [(n, projection)])
     | .token _ | .anchored _ => (n + 1, [])
-    | .native _ _ layout _ => layout.indexedProjections n
+    | .native _ _ layout _ _ => layout.indexedProjections n
     | .span count => (n + count, [])
     | .phrase _ children _ => Layout.indexedProjectionsList children n
   def Layout.indexedProjectionsList (layouts : List Layout) (n : Nat) :
@@ -887,8 +887,8 @@ def ClauseTree.layout (node : ClauseTree Component) : Layout :=
       | some kind => .phrase kind (children.map Prod.fst) note
       | none => label.cat.tokenLayout
     let layout := match label, label.cat.linguistic with
-      | .phrase _ kind, some category => Layout.native category (some kind) layout
-      | .terminal _ _, some category => Layout.native category none layout note
+      | .phrase _ kind, some category => Layout.native category (some kind) layout (dependency := label.cat.dependency)
+      | .terminal _ _, some category => Layout.native category none layout note label.cat.dependency
       | _, _ => layout
     (layout, label.cat.dependency == some .conj, tokens)).1
 
