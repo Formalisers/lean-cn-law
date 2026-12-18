@@ -68,6 +68,21 @@ private def second := coercionAndDiscrimination.model.expected
   (.negated, .established, .established, .established, .established, .established, .established)
   == .negated
 
+-- Hold scope and citizenship fixed. Every listed actor and each protected branch
+-- must work alone; an all-positive example cannot detect a dropped disjunct.
+private def listedActors : List (FactStatus × FactStatus × FactStatus) :=
+  [(.established, .negated, .negated), (.negated, .established, .negated),
+    (.negated, .negated, .established)]
+private def separateBranches : List (FactStatus × FactStatus) :=
+  [(.established, .negated), (.negated, .established)]
+
+#guard listedActors.all fun (organ, group, person) =>
+  separateBranches.all fun (believing, nonbelieving) =>
+    second.coercionRule.activeStatus
+      (.established, organ, group, person, .established, believing, nonbelieving) == .established &&
+    second.discriminationRule.activeStatus
+      (.established, organ, group, person, .established, believing, nonbelieving) == .established
+
 private def thirdProtection := protectNormalReligiousActivities.model.expected
 #guard thirdProtection.state ==
   CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id
