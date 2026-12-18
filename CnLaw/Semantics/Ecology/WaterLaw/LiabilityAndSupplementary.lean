@@ -63,7 +63,8 @@ private theorem not_est (a : FactStatus) :
                 ("发现违法行为不予查处", [.failToInvestigateViolation]),
                 ("利用职务上的便利收取他人财物、其他好处或者玩忽职守", [.corruptOrNegligentAbuse])] }
 
-/-- 返回 `(刑事责任触发, 尚不够刑事处罚之行政处分触发)`。 -/
+/-- 依次接收法定主体、违法渎职行为、造成严重后果、是否构成犯罪四项事实状态，
+返回 `(刑事责任触发, 尚不够刑事处罚之行政处分触发)`。 -/
 @[legal_model] def art64Liability :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   ⟨{ source := art64Misconducts.reading.source
@@ -71,17 +72,20 @@ private theorem not_est (a : FactStatus) :
      conclusion := "须具备法定主体、违法渎职行为及严重后果三项前提；构成犯罪追究刑责，尚不够刑事处罚给予行政处分。"
      scopeNote := "仅判定第64条两项责任通道触发条件，不替代具体刑法罪名构成核验。"
      externalFacts := ["法定主体身份、实施第64条行为、造成严重后果及是否构成犯罪。"] },
-   fun qualifiedSubject misconductSerious crimeEstablished =>
-     fun _ =>
-       let basis := qualifiedSubject.and misconductSerious
-       (basis.and crimeEstablished, basis.and crimeEstablished.not)⟩
+   fun qualifiedSubject misconduct seriousConsequence crimeEstablished =>
+     let basis := (qualifiedSubject.and misconduct).and seriousConsequence
+     (basis.and crimeEstablished, basis.and crimeEstablished.not)⟩
 
-theorem art64_criminal_vs_disciplinary_iff (s m c x : FactStatus) :
-    ((art64Liability.expected s m c x).1 = .established ↔
-      s = .established ∧ m = .established ∧ c = .established) ∧
-    ((art64Liability.expected s m c x).2 = .established ↔
-      s = .established ∧ m = .established ∧ c = .negated) := by
-  simp [art64Liability, FactStatus.and_eq_established_iff, not_est, and_assoc]
+theorem art64_criminal_vs_disciplinary_iff (s m r c : FactStatus) :
+    ((art64Liability.expected s m r c).1 = .established ↔
+      s = .established ∧ m = .established ∧ r = .established ∧ c = .established) ∧
+    ((art64Liability.expected s m r c).2 = .established ↔
+      s = .established ∧ m = .established ∧ r = .established ∧ c = .negated) ∧
+    (art64Liability.expected .established .established .negated .established = (.negated, .negated) ∧
+     art64Liability.expected .established .established .established .undetermined =
+       (.undetermined, .undetermined)) := by
+  refine ⟨?_, ?_, by decide⟩ <;>
+    simp [art64Liability, FactStatus.and_eq_established_iff, not_est, and_assoc]
 
 /-! ## 第65条：河道违建与擅自修建水工程三款责任及第2款/第3款轻重倒挂证明 -/
 
@@ -627,26 +631,31 @@ theorem art77_delegation_iff (v s : FactStatus) :
   { entries := [("国际条约、协定", [.internationalTreaty]),
                 ("中华人民共和国法律", [.prcDomesticLaw])] }
 
+/-- 依次接收 `intlBorderTreaty`（涉国际或国境边界河湖之我国缔结/参加条约）、
+`differsFromPrcLaw`（与中华人民共和国法律有不同规定）、`prcReserved`（属我国声明保留条款）三项事实状态，
+返回适用国际条约或中国国内法，关键事实未查明时返回 `none`。 -/
 @[legal_model] def art78TreatyPrimacy :
     LegalModel (FactStatus → FactStatus → FactStatus → Option Art78GoverningLaw) :=
   ⟨{ source := art78GoverningLaws.reading.source
      methods := [.literal]
-     conclusion := "具备涉国际/边界河湖且条约与中国法律有不同规定且非保留条款时适用国际条约；不存在不同规定或属中国声明保留条款时适用中国国内法；关键事实未查明时返回 none。"
+     conclusion := "具备涉国际/边界河湖且条约与中国法律有不同规定且非保留条款时适用国际条约；不涉该类条约、不存在不同规定或属中国声明保留条款时适用中国国内法；关键事实未查明时返回 none。"
      scopeNote := "未决事实不强行选法。"
      externalFacts := ["涉国际边界河湖条约、与国内法不同规定、中国声明保留状态。"] },
-   fun bindingTreatyDiffers prcReserved =>
-     fun _ =>
-       match bindingTreatyDiffers, prcReserved with
-       | .established, .negated => some .internationalTreaty
-       | .established, .established => some .prcDomesticLaw
-       | .negated, _ => some .prcDomesticLaw
-       | _, _ => none⟩
+   fun intlBorderTreaty differsFromPrcLaw prcReserved =>
+     match (intlBorderTreaty.and differsFromPrcLaw).and prcReserved.not with
+     | .established => some .internationalTreaty
+     | .negated => some .prcDomesticLaw
+     | .undetermined => none⟩
 
-theorem art78_treaty_reservation_spec (x : FactStatus) :
-    art78TreatyPrimacy.expected .established .negated x = some .internationalTreaty ∧
-    art78TreatyPrimacy.expected .established .established x = some .prcDomesticLaw ∧
-    art78TreatyPrimacy.expected .established .undetermined x = none := by
-  exact ⟨rfl, rfl, rfl⟩
+theorem art78_treaty_reservation_spec (t d r : FactStatus) :
+    (art78TreatyPrimacy.expected t d r = some .internationalTreaty ↔
+      t = .established ∧ d = .established ∧ r = .negated) ∧
+    (art78TreatyPrimacy.expected t d r = some .prcDomesticLaw ↔
+      t = .negated ∨ d = .negated ∨ r = .established) ∧
+    (art78TreatyPrimacy.expected .established .established .undetermined = none ∧
+     art78TreatyPrimacy.expected .established .undetermined .negated = none ∧
+     art78TreatyPrimacy.expected .undetermined .established .negated = none) := by
+  cases t <;> cases d <;> cases r <;> decide
 
 /-- 第79条明列的水工程三类依托水源。 -/
 @[legal_model, legal_non_action] inductive Art79ProjectWaterBody where
@@ -707,9 +716,9 @@ theorem art80_seawater_referral_eq (s : FactStatus) :
 @[legal_auxiliary "生态环境法典第1242条废止水污染防治法的公历日期常量"]
 def waterPollutionRepealDate : Ymd := ⟨2026, 8, 15⟩
 
-/-- 返回 `(第1款转致防洪法, 第2款所指水污染防治法尚处于现行有效期内)`。
-当 `queryDate` 非法日期时保持 `.undetermined`；自 `2026-08-15` 起《水污染防治法》已被废止，
-`stillInForce` 返回 `.negated`，显性暴露跨法过时引用（账本 `a43cb5861e3d`）。 -/
+/-- 返回 `(第1款转致防洪法, 第2款所指水污染防治法尚处于现行有效期内)`（类型为 `FactStatus × FactStatus`，第二分量由 `p2Active` 计算）。
+当 `f.queryDate` 为非法日期时第二分量 `p2Active` 保持 `.undetermined`；自 `2026-08-15` 起《水污染防治法》已被废止，
+第二分量 `p2Active` 返回 `.negated`，显性暴露跨法过时引用（账本 `a43cb5861e3d`）。 -/
 @[legal_model] def art81Referrals :
     LegalModel (Art81ReferralFacts → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 81) "2"

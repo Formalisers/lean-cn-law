@@ -7,7 +7,7 @@ import CnLaw.Kernel.Organization
 法源与版本：采用 2018 年 10 月 26 日修正施行文本（全国法律目录 `cn_07_012`）。
 注：第10、15–17、20–22、24–29、34–35、37–44条已由既有模块 `Desertification.{Treatment,Project,Remedies}` 覆盖，
 本模块不重复或修改既有模块，专责补齐第一至三章其余全部 15 条：
-- 第1、2条：立法目的、适用范围、**第2条第2款（广义自然+人为土地沙化）与第3款（本法所称主要因人类不合理活动之土地沙化）双重定义外延分离证明**及第4款沙化土地界定；
+- 第1、2条：立法目的、第2条四款完整输出（第1款适用、第2款广义输入对应、第3款主要因人类不合理活动之法定限缩及第4款含独立趋势地与全国规划范围之沙化土地）全称等式与肯定/未定对照证明；
 - 第3条：防沙治沙七项法定原则枚举；
 - 第4–9条：政府纳入计划/生态质量/任期目标考核与人大报告、中央与地方部门分工、土地使用者预防与治理义务、科研与国际合作、表彰与重奖分档、宣传教育；
 - 第11–13条：全国/省级/市县三级防沙治沙规划编制审批与原批准机关修改锁、分类保护及**封禁保护区须由全国或省级规划确定（市县无权单设）之权限边界定理**、与土地利用总体规划衔接；
@@ -101,9 +101,9 @@ theorem art1_purpose_iff (f : Art1Goal → FactStatus) :
           "本法所称沙化土地，包括已经沙化的土地和具有明显沙化趋势的土地。具体范围，由国务院批准的全国防沙治沙规划确定。",
         .relatedProvision, "第2条第4款界定沙化土地两类情形及国务院批准全国规划确定具体范围。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "第2款一般定义涵摄气候变化与人类活动，而第3款「本法所称土地沙化」收窄至主要因人类不合理活动并形成流沙及沙土裸露；第4款沙化土地须已沙化或具明显沙化趋势并由全国防沙治沙规划确定具体范围。"
-     scopeNote := "显性区分第2款广义科学定义与第3款法定规范外延，不混同二者。"
-     externalFacts := ["领域位置、活动类别、成因是否主要系人类不合理活动、流沙形成及全国规划范围认定。"] },
+     conclusion := "第1款判定境内防沙治沙与开发利用适用范围；第2款输出直接对应外部认定的广义土地沙化过程输入（`naturalOrHumanProcess`）；第3款「本法所称土地沙化」收窄至主要因人类不合理活动并形成流沙及沙土裸露；第4款沙化土地须已沙化或具明显沙化趋势（二者独立）并由全国防沙治沙规划确定具体范围。"
+     scopeNote := "显性区分第2款广义输入与第3款法定限缩及第4款规划地块范围，不混同各分量；第2款「气候变化和人类活动」如何涵摄纯气候情形属外部法学/事实认定前提，模型给定 `naturalOrHumanProcess` 输入后仅证成第3款相对第2款输入的严格限缩，不以输入赋值反推第2款语义解释。"
+     externalFacts := ["领域位置、活动类别、广义土地沙化过程认定、成因是否主要系人类不合理活动、流沙及沙土裸露形成、已沙化状态、明显沙化趋势及全国规划范围认定。"] },
    fun f =>
      let p1 := f.inPrcTerritory.and f.preventionTreatmentOrDevActivity
      let p2General := f.naturalOrHumanProcess
@@ -112,14 +112,54 @@ theorem art1_purpose_iff (f : Art1Goal → FactStatus) :
      let p4Land := (f.alreadyDesertified.or f.obviousDesertificationTrend).and f.inNationalPlanScope
      (p1, p2General, p3Statutory, p4Land)⟩
 
-/-- 第2条第2款与第3款双重定义外延分离定理：
-纯粹因自然气候变化引起的沙漠扩张（非主要因人类不合理活动）落入第2款广义土地沙化，但明确排除出第3款「本法所称土地沙化」。 -/
+/-- 第2条第1款全称等式：本法适用分量恒等于领域位置与防沙治沙开发利用活动的合取。 -/
+theorem art2_p1_applicability_eq (f : Art2DefinitionFacts) :
+    (art2ScopeAndDefinitions.expected f).1 =
+      f.inPrcTerritory.and f.preventionTreatmentOrDevActivity := rfl
+
+/-- 第2条第2款全称等式：广义土地沙化分量直接对应外部输入 `naturalOrHumanProcess`。 -/
+theorem art2_p2_general_input_eq (f : Art2DefinitionFacts) :
+    (art2ScopeAndDefinitions.expected f).2.1 = f.naturalOrHumanProcess := rfl
+
+/-- 第2条第3款全称等式：法定「土地沙化」分量恒等于广义过程、主要因人类不合理活动与形成流沙及沙土裸露三者合取。 -/
+theorem art2_p3_statutory_narrowing_eq (f : Art2DefinitionFacts) :
+    (art2ScopeAndDefinitions.expected f).2.2.1 =
+      (f.naturalOrHumanProcess.and f.primarilyUnreasonableHumanActivity).and
+        f.shiftingSandAndBareSand := rfl
+
+/-- 第2条第4款全称等式：沙化土地分量恒等于「已沙化或具明显沙化趋势」（趋势地独立于已沙化地）与全国规划范围之合取。 -/
+theorem art2_p4_planned_land_scope_eq (f : Art2DefinitionFacts) :
+    (art2ScopeAndDefinitions.expected f).2.2.2 =
+      (f.alreadyDesertified.or f.obviousDesertificationTrend).and f.inNationalPlanScope := rfl
+
+/-- 第2条四项输出对照与防退化定理：
+1. 在外部给定广义过程成立（`naturalOrHumanProcess = .established`）且非主要因人类不合理活动时，第2款分量为成立而第3款法定限缩分量为否定；
+2. 主要因人类不合理活动且形成流沙及沙土裸露、广义过程为真时，第2、3款分量均为成立（拒绝将第3项恒置否的退化）；
+3. 仅具明显沙化趋势（尚未沙化）之地块在获批全国规划范围内与范围外时，第4款分量由成立切换为否定（拒绝删去趋势项的退化）；
+4. 仅具明显沙化趋势且全国规划范围未明（`.undetermined`）时，第4款分量保持 `.undetermined`（不折合为否定）。 -/
 theorem art2_general_vs_statutory_desertification_separation :
-    let climateOnly : Art2DefinitionFacts :=
+    let nonHumanDriven : Art2DefinitionFacts :=
       ⟨.established, .established, .established, .negated, .established,
        .established, .negated, .established⟩
-    (art2ScopeAndDefinitions.expected climateOnly).2.1 = .established ∧
-    (art2ScopeAndDefinitions.expected climateOnly).2.2.1 = .negated := by
+    let humanDrivenShifting : Art2DefinitionFacts :=
+      ⟨.established, .established, .established, .established, .established,
+       .established, .negated, .established⟩
+    let trendOnlyInPlan : Art2DefinitionFacts :=
+      ⟨.established, .established, .negated, .negated, .negated,
+       .negated, .established, .established⟩
+    let trendOnlyOutOfPlan : Art2DefinitionFacts :=
+      ⟨.established, .established, .negated, .negated, .negated,
+       .negated, .established, .negated⟩
+    let trendOnlyUnknownPlan : Art2DefinitionFacts :=
+      ⟨.established, .established, .negated, .negated, .negated,
+       .negated, .established, .undetermined⟩
+    ((art2ScopeAndDefinitions.expected nonHumanDriven).2.1 = .established ∧
+     (art2ScopeAndDefinitions.expected nonHumanDriven).2.2.1 = .negated) ∧
+    ((art2ScopeAndDefinitions.expected humanDrivenShifting).2.1 = .established ∧
+     (art2ScopeAndDefinitions.expected humanDrivenShifting).2.2.1 = .established) ∧
+    ((art2ScopeAndDefinitions.expected trendOnlyInPlan).2.2.2 = .established ∧
+     (art2ScopeAndDefinitions.expected trendOnlyOutOfPlan).2.2.2 = .negated) ∧
+    (art2ScopeAndDefinitions.expected trendOnlyUnknownPlan).2.2.2 = .undetermined := by
   decide
 
 /-! ## 第3至9条：七项原则、政府考核报告、部门分工、使用人义务、科研奖励与宣传 -/

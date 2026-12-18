@@ -3,7 +3,7 @@
 本专题补齐两部生态环境领域基础法律尚未覆盖的全部条文，并与既有模型严格隔离、不重复改写既有文件：
 
 - [《中华人民共和国水法》](https://www.mee.gov.cn/ywgz/fgbz/fl/201610/t20161008_365107.shtml)（`cn_07_007`）：采用 2016-07-02 修正施行文本（共 82 条）。既有专题已覆盖第 53、67、71 条，本次新增覆盖其余全部 79 条（第 1–52、54–66、68–70、72–82 条），共 7 个模块、86 条公开定理。
-- [《中华人民共和国防沙治沙法》](https://www.mee.gov.cn/ywgz/fgbz/fl/201811/t20181114_673626.shtml)（`cn_07_012`）：采用 2018-10-26 修正施行文本（共 47 条）。既有专题已覆盖第 10、15–17、20–22、24–29、34–35、37–44 条，本次新增覆盖其余全部 24 条（第 1–9、11–14、18–19、23、30–33、36、45–47 条），共 2 个模块、24 条公开定理。
+- [《中华人民共和国防沙治沙法》](https://www.mee.gov.cn/ywgz/fgbz/fl/201811/t20181114_673626.shtml)（`cn_07_012`）：采用 2018-10-26 修正施行文本（共 47 条）。既有专题已覆盖第 10、15–17、20–22、24–29、34–35、37–44 条，本次新增覆盖其余全部 24 条（第 1–9、11–14、18–19、23、30–33、36、45–47 条），共 2 个模块、28 条公开定理。
 
 所有法条引文均逐字核对自仓库固定官方镜像（`lexifina/china-law@8cfb75cfc5`）。事实条件统一采用 `FactStatus` 三值语义，未查明或存在冲突的事实保留未定，不推定为合规或否定；金额统一以非负整数「分」表示，比例与滞纳金采用整数交叉相乘精确计算；跨法废止临界日期与留存施行日采用公历 `Ymd` 精确比较，杜绝固定天数近似。
 
@@ -23,7 +23,7 @@
 
 | 模块 | 覆盖条款 | 核心规则与关键边界 | 代表定理 |
 | --- | --- | --- | --- |
-| `CnLaw.Semantics.Ecology.DesertificationControl.GovernanceAndPlanning` | 第 1–9、11–14、18–19 条 | 立法目的与第 2 条第 2 款（广义气候+人为土地沙化）及第 3 款（本法所称主要因人类不合理活动之土地沙化）双重定义外延分离；七项工作原则；政府纳入计划与人大报告；土地使用人防沙与治沙双层义务；表彰与重奖两档；三级规划及原批准机关修改锁；封禁保护区仅得由全国或省级规划确定（市县无权单设）；双线监测报告；草原以产草量确定载畜量精确上限；流域水资源规划兼顾植被保护用水 | `art2_general_vs_statutory_desertification_separation`, `art3_all_principles_iff`, `art11_modification_lock_iff`, `art12_municipal_county_cannot_set_closed_zone`, `art18_carrying_capacity_edges`, `art19_water_vegetation_iff` |
+| `CnLaw.Semantics.Ecology.DesertificationControl.GovernanceAndPlanning` | 第 1–9、11–14、18–19 条 | 立法目的与第 2 条四项输出（第 1 款适用、第 2 款广义输入对应、第 3 款主要因人类不合理活动且形成流沙之法定限缩、第 4 款含独立趋势地与全国规划范围之沙化土地）的全称等式及肯定/否定/未定对照（注：第 2 款广义标记属外部输入，不反推纯气候情形之法理涵摄）；七项工作原则；政府纳入计划与人大报告；土地使用人防沙与治沙双层义务；表彰与重奖两档；三级规划及原批准机关修改锁；封禁保护区仅得由全国或省级规划确定（市县无权单设）；双线监测报告；草原以产草量确定载畜量精确上限；流域水资源规划兼顾植被保护用水 | `art2_p1_applicability_eq`, `art2_p2_general_input_eq`, `art2_p3_statutory_narrowing_eq`, `art2_p4_planned_land_scope_eq`, `art2_general_vs_statutory_desertification_separation`, `art3_all_principles_iff`, `art11_modification_lock_iff`, `art12_municipal_county_cannot_set_closed_zone`, `art18_carrying_capacity_edges`, `art19_water_vegetation_iff` |
 | `CnLaw.Semantics.Ecology.DesertificationControl.MeasuresAndLiability` | 第 23、30–33、36、45–47 条 | 四类植被恢复开放措施；已沙化土地八类沿线周边区域单位治理责任制；农村集体集中治理自愿前提；财政项目预算与七类项目子项目；投资防沙治沙两阶段税收优惠不对称（投资阶段强制免征各种税收 vs 取得一定收益后裁量免征或减征）；六大科研优惠领域；第 45 条监督管理人员非罪渎职字面空白与候选解释分歧；第 46 条六部有关法律闭合枚举与 2026-08-15《环境保护法》废止临界日；第 47 条原施行日留存区分 | `art23_restoration_iff`, `art30_requires_desertified_land`, `art31_voluntary_prerequisite`, `art33_mandatory_vs_discretionary_tax_split`, `art45_non_criminal_gap_and_candidate_disagreement`, `art46_environmental_law_repeal_boundary` |
 
 ### 三、显性证明的规范张力、待复核分歧与跨法线索

@@ -219,25 +219,35 @@ theorem art34_outlet_rules_spec (f : Art34OutletFacts) :
 
 /-! ## 第35、36条：农田灌排影响补偿与地下水超采管控 -/
 
+/-- 依次接收 `construction`（从事工程建设）、`occupiesIrrigation`（占用农业灌溉水源或灌排工程设施）、
+`harmsExistingWater`（对原有灌溉用水、供水水源有不利影响）、`causesLoss`（造成损失）四项事实状态，
+返回 `(应当采取相应补救措施, 应当依法给予补偿)`。 -/
 @[legal_model] def art35IrrigationInterference :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 35) "1"
         "从事工程建设，占用农业灌溉水源、灌排工程设施，或者对原有灌溉用水、供水水源有不利影响的，建设单位应当采取相应的补救措施；造成损失的，依法给予补偿。"
      methods := [.literal]
-     conclusion := "工程建设占用农业灌溉水源/灌排设施或对原有灌溉、供水水源有不利影响的，建设单位须采取补救措施；造成损失的另须依法补偿。"
-     scopeNote := "采取补救措施不以已经发生可计量损失为前提。"
-     externalFacts := ["工程建设事实、占用灌排设施或产生不利影响事实及损失事实。"] },
-   fun construction occupiesOrHarms causesLoss =>
-     fun _ =>
-       let remedy := construction.and occupiesOrHarms
-       (remedy, remedy.and causesLoss)⟩
+     conclusion := "从事工程建设且占用农业灌溉水源/灌排设施，或者对原有灌溉、供水水源有不利影响的，建设单位须采取补救措施；造成损失的另须依法补偿。"
+     scopeNote := "采取补救措施不以已经发生可计量损失为前提；占用与不利影响两类情形择一成立即可触发补救义务。"
+     externalFacts := ["工程建设事实、占用农业灌溉水源或灌排工程设施事实、对原有灌溉用水或供水水源有不利影响事实及造成损失事实。"] },
+   fun construction occupiesIrrigation harmsExistingWater causesLoss =>
+     let remedy := construction.and (occupiesIrrigation.or harmsExistingWater)
+     (remedy, remedy.and causesLoss)⟩
 
-theorem art35_remedy_and_compensation_iff (c o l x : FactStatus) :
-    ((art35IrrigationInterference.expected c o l x).1 = .established ↔
-      c = .established ∧ o = .established) ∧
-    ((art35IrrigationInterference.expected c o l x).2 = .established ↔
-      c = .established ∧ o = .established ∧ l = .established) := by
-  simp [art35IrrigationInterference, FactStatus.and_eq_established_iff, and_assoc]
+theorem art35_remedy_and_compensation_iff (c o h l : FactStatus) :
+    ((art35IrrigationInterference.expected c o h l).1 = .established ↔
+      c = .established ∧ (o = .established ∨ h = .established)) ∧
+    ((art35IrrigationInterference.expected c o h l).2 = .established ↔
+      c = .established ∧ (o = .established ∨ h = .established) ∧ l = .established) ∧
+    (art35IrrigationInterference.expected .established .established .negated .negated =
+       (.established, .negated) ∧
+     art35IrrigationInterference.expected .established .negated .established .established =
+       (.established, .established) ∧
+     art35IrrigationInterference.expected .established .negated .negated .established =
+       (.negated, .negated)) := by
+  refine ⟨?_, ?_, by decide⟩
+  · simp [art35IrrigationInterference, FactStatus.and_eq_established_iff, or_est]
+  · simp [art35IrrigationInterference, FactStatus.and_eq_established_iff, or_est, and_assoc]
 
 @[legal_model] structure Art36GroundwaterFacts where
   isOverdraftArea : FactStatus

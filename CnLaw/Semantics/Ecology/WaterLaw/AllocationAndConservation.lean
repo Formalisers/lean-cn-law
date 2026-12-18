@@ -343,22 +343,29 @@ theorem art51_phaseout_violation_iff (f : Art51IndustrialFacts) :
       f.stillProducingSellingOrUsingInBusiness = .established := by
   simp [art51IndustrialAndPhaseOut, FactStatus.all, FactStatus.and_eq_established_iff]
 
+/-- 依次接收 `isCityGov`（是否属城市人民政府）及推广节水型生活用水器具、降低城市供水管网漏失率、
+加强城市污水集中处理、鼓励使用再生水四项措施履行状态。 -/
 @[legal_model] def art52UrbanSaving :
-    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
+    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 52) "1"
         "城市人民政府应当因地制宜采取有效措施，推广节水型生活用水器具，降低城市供水管网漏失率，提高生活用水效率；加强城市污水集中处理，鼓励使用再生水，提高污水再生利用率。"
      methods := [.literal]
      conclusion := "城市人民政府负有推广节水器具、降低管网漏失率、加强污水集中处理及鼓励再生水利用四项义务。"
-     scopeNote := "仅限城市人民政府。"
-     externalFacts := ["是否属城市人民政府及四项节水与再生水措施履行状态。"] },
-   fun isCityGov promotesAppliances reducesLeakage promotesReclaimedWater =>
+     scopeNote := "仅限城市人民政府；非城市人民政府或主体未明时不适用本条义务评价，返回未定。"
+     externalFacts := ["是否属城市人民政府，以及推广节水器具、降低管网漏失率、加强城市污水集中处理、鼓励使用再生水四项措施履行状态。"] },
+   fun isCityGov promotesAppliances reducesLeakage strengthensSewageTreatment promotesReclaimedWater =>
      if isCityGov = .established then
-       FactStatus.all [promotesAppliances, reducesLeakage, promotesReclaimedWater]
+       FactStatus.all
+         [promotesAppliances, reducesLeakage, strengthensSewageTreatment, promotesReclaimedWater]
      else .undetermined⟩
 
-theorem art52_urban_saving_iff (c a l r : FactStatus) :
-    art52UrbanSaving.expected c a l r = .established ↔
-      c = .established ∧ a = .established ∧ l = .established ∧ r = .established := by
+theorem art52_urban_saving_iff (c a l s r : FactStatus) :
+    (art52UrbanSaving.expected c a l s r = .established ↔
+      c = .established ∧ a = .established ∧ l = .established ∧
+      s = .established ∧ r = .established) ∧
+    art52UrbanSaving.expected .established .established .established .negated .established =
+      .negated := by
+  refine ⟨?_, by decide⟩
   cases c <;> simp [art52UrbanSaving, FactStatus.all, FactStatus.and_eq_established_iff]
 
 @[legal_model] def art54DrinkingWaterImprovement :
