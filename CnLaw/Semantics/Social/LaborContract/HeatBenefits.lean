@@ -67,18 +67,39 @@ open CnLaw CnLaw.Organization
      scopeNote := "仅核本款依据，不计算金额。"
      externalFacts := ["第三条第一款的高温作业认定"] }, fun hot => hot⟩
 
-/-- 两种读法的输出均表示发放高温津贴并纳入工资总额这一组义务。
+/-- 第十七条第二款中气温前提的作用范围与“以及”的连接方式。 -/
+@[legal_model, legal_non_action] inductive Reading where
+  | separate
+  | sharedWeather
+  | cumulative
+  deriving DecidableEq, Repr
+
+@[legal_model] def readings : LegalModel (List Reading) :=
+  ⟨{ source := art17p2
+     methods := [.literal, .systematic]
+     conclusion := "对照并列、共用高温天气前提、条件累积三种解释。"
+     scopeNote := "同一句的待核解释，未声称穷尽所有读法。" },
+   [.separate, .sharedWeather, .cumulative]⟩
+
+@[legal_model] def readingTerms : LegalModel.EnumerationMapping readings :=
+  { entries := [("在35℃以上高温天气从事室外露天作业以及",
+      [.separate, .sharedWeather, .cumulative])] }
+
+/-- 三种读法的输出均表示发放高温津贴并纳入工资总额这一组义务。
 canCool 指单位能采取有效措施将该劳动者工作场所温度降至严格低于33℃。 -/
 @[legal_model] def allowance :
-    LegalModel (Bool → Option Int → FactStatus → FactStatus → FactStatus) :=
+    LegalModel (Reading → Option Int → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := art17p2
      methods := [.systematic, .literal]
-     conclusion := "并列读法下两项满足其一即可。累积读法下两项须同时满足。"
-     scopeNote := "true 为并列，false 为累积。场所路径不附加室内条件。省级标准和适用范围另核。"
+     conclusion := "并列读法允许两条路径独立成立。共用天气前提时，先核高温天气，再核露天安排或降温能力。累积读法要求两项同时满足。"
+     scopeNote := "三种读法均待复核。场所路径不附加室内条件。省级标准和适用范围另核。"
      externalFacts := ["公告气温", "单位安排室外露天作业", "单位有效降温能力"] },
-   fun alternatives t outdoor canCool =>
-     let exposed := (weather.expected t).and outdoor
-     if alternatives then exposed.or canCool.not else exposed.and canCool.not⟩
+   fun reading t outdoor canCool =>
+     let hot := weather.expected t
+     match reading with
+     | .separate => (hot.and outdoor).or canCool.not
+     | .sharedWeather => hot.and (outdoor.or canCool.not)
+     | .cumulative => (hot.and outdoor).and canCool.not⟩
 
 /-- 适用范围由外部核实。气象、露天安排与降温能力均可保留未知。 -/
 @[legal_model] structure WorkFacts where
@@ -88,26 +109,33 @@ canCool 指单位能采取有效措施将该劳动者工作场所温度降至严
   canCool : FactStatus
 
 /-- 候选只记录能否肯定该款义务。未能肯定时仍须回看三值结果。 -/
-@[legal_model] def payCandidate (alternatives : Bool) : Interpretation.Candidate WorkFacts where
-  id := if alternatives then "heat.art17.alternatives" else "heat.art17.cumulative"
+@[legal_model] def payCandidate (reading : Reading) : Interpretation.Candidate WorkFacts where
+  id := match reading with
+    | .separate => "heat.art17.alternatives"
+    | .sharedWeather => "heat.art17.sharedWeather"
+    | .cumulative => "heat.art17.cumulative"
   provisionId := "heat_prevention_measures#17.2"
-  methods := if alternatives then [.systematic] else [.literal]
+  methods := match reading with
+    | .cumulative => [.literal]
+    | _ => [.systematic, .literal]
   basis := {
     kind := .adminNormative
     sourceTitle := "防暑降温措施管理办法"
     documentNumber := "安监总安健〔2012〕89号"
     effectiveDate := some 20120629
-    scopeNote := if alternatives then "将以及理解为并列列举。"
-                 else "将以及理解为条件累积，限于文义对照，不据此拒付。"
+    scopeNote := match reading with
+      | .separate => "两项并列，只有露天作业路径以高温天气为前提。"
+      | .sharedWeather => "高温天气是共同前提，露天作业或不能有效降温满足其一。"
+      | .cumulative => "将以及理解为条件累积，限于文义对照，不据此拒付。"
   }
   status := .unverified
   applies := fun f => f.covered = .established
-  holds := fun f => allowance.expected alternatives f.published f.outdoor f.canCool = .established
+  holds := fun f => allowance.expected reading f.published f.outdoor f.canCool = .established
 
-@[legal_model] def candidateRule : LegalModel (Bool → Interpretation.Candidate WorkFacts) :=
+@[legal_model] def candidateRule : LegalModel (Reading → Interpretation.Candidate WorkFacts) :=
   ⟨{ source := art17p2
      methods := [.systematic, .literal]
-     conclusion := "并列和累积两种候选都保留待核状态。"
+     conclusion := "并列、共用天气前提和累积三种候选均待核。"
      scopeNote := "候选状态未表示任何读法已获有权确认。" }, payCandidate⟩
 
 @[legal_model] def supplyDue : LegalModel (FactStatus → Option Int → FactStatus → FactStatus) :=
@@ -167,43 +195,72 @@ theorem post_iff (abnormal exceeded : FactStatus) :
   FactStatus.and_eq_established_iff _ _
 
 theorem separate_iff (t : Option Int) (outdoor canCool : FactStatus) :
-    allowance.expected true t outdoor canCool = .established ↔
+    allowance.expected .separate t outdoor canCool = .established ↔
       ((∃ x, t = some x ∧ 350 ≤ x) ∧ outdoor = .established) ∨ canCool = .negated := by
-  simp only [allowance, ite_true, either, FactStatus.and_eq_established_iff, (published_iff t).1, denied]
+  simp only [allowance, either, FactStatus.and_eq_established_iff, (published_iff t).1, denied]
+
+theorem shared_weather_iff (t : Option Int) (outdoor canCool : FactStatus) :
+    allowance.expected .sharedWeather t outdoor canCool = .established ↔
+      (∃ x, t = some x ∧ 350 ≤ x) ∧ (outdoor = .established ∨ canCool = .negated) := by
+  simp only [allowance, either, FactStatus.and_eq_established_iff, (published_iff t).1, denied]
+
+/-- 分别保留明确未达天气门槛和气温待核时的差别。 -/
+theorem weather_scope_difference (t : Option Int) (outdoor canCool : FactStatus) :
+    allowance.expected .separate t outdoor canCool ≠
+      allowance.expected .sharedWeather t outdoor canCool ↔
+      (weather.expected t = .negated ∧ canCool ≠ .established) ∨
+      (weather.expected t = .undetermined ∧ canCool = .negated) := by
+  simp only [allowance]
+  cases weather.expected t <;> cases outdoor <;> cases canCool <;> decide
 
 theorem cooling_boundary (t : Option Int) (best : Int) :
-    allowance.expected true t .negated (canCoolAtBest.expected best) = .established ↔
+    allowance.expected .separate t .negated (canCoolAtBest.expected best) = .established ↔
       330 ≤ best := by
   rw [separate_iff]
   by_cases h : best < 330 <;> simp [canCoolAtBest, h] <;> omega
 
 /-- 无论气象资料是否齐全，只要露天路径已排除，能力待查就不能拒付或认定应付。 -/
 theorem pending_cooling (t : Option Int) :
-    allowance.expected true t .negated .undetermined = .undetermined := by
+    allowance.expected .separate t .negated .undetermined = .undetermined := by
   change ((weather.expected t).and .negated).or .undetermined = _
   cases weather.expected t <;> rfl
 
 theorem readings_differ_iff (t : Option Int) (outdoor canCool : FactStatus) :
-    allowance.expected true t outdoor canCool ≠ allowance.expected false t outdoor canCool ↔
+    allowance.expected .separate t outdoor canCool ≠ allowance.expected .cumulative t outdoor canCool ↔
       (weather.expected t).and outdoor ≠ canCool.not := by
-  simp only [allowance, ite_true, Bool.false_eq_true, ite_false]
+  simp only [allowance]
   cases (weather.expected t).and outdoor <;> cases canCool <;> decide
 
 theorem opposite_results_iff (t : Option Int) (outdoor canCool : FactStatus) :
     let exposed := (weather.expected t).and outdoor
-    allowance.expected true t outdoor canCool = .established ∧
-      allowance.expected false t outdoor canCool = .negated ↔
+    allowance.expected .separate t outdoor canCool = .established ∧
+      allowance.expected .cumulative t outdoor canCool = .negated ↔
       (exposed = .established ∧ canCool = .established) ∨
       (exposed = .negated ∧ canCool = .negated) := by
-  simp only [allowance, ite_true, Bool.false_eq_true, ite_false]
+  simp only [allowance]
   cases (weather.expected t).and outdoor <;> cases canCool <;> decide
 
 /-- 对同一适用对象，累积读法肯定的义务在并列读法下也成立，反向并不总成立。 -/
 theorem cumulative_implies_separate (f : WorkFacts)
-    (h : (payCandidate false).holds f) : (payCandidate true).holds f := by
+    (h : (payCandidate .cumulative).holds f) : (payCandidate .separate).holds f := by
   change ((weather.expected f.published).and f.outdoor).and f.canCool.not = .established at h
   change ((weather.expected f.published).and f.outdoor).or f.canCool.not = .established
   exact (either _ _).mpr (.inl ((FactStatus.and_eq_established_iff _ _).mp h).1)
+
+theorem candidate_chain (f : WorkFacts) :
+    ((payCandidate .cumulative).holds f → (payCandidate .sharedWeather).holds f) ∧
+    ((payCandidate .sharedWeather).holds f → (payCandidate .separate).holds f) := by
+  simp only [payCandidate, allowance, either, FactStatus.and_eq_established_iff, denied]
+  constructor
+  · rintro ⟨⟨hw, ho⟩, _⟩
+    exact ⟨hw, .inl ho⟩
+  · rintro ⟨hw, ho | hc⟩
+    · exact .inl ⟨hw, ho⟩
+    · exact .inr hc
+
+theorem all_candidates_unverified (r : Reading) :
+    r ∈ readings.expected ∧ (candidateRule.expected r).status = .unverified := by
+  cases r <;> decide
 
 theorem supplies_iff (abnormal exceeded natural : FactStatus) (t : Option Int) :
     supplyDue.expected (hotWork.expected abnormal exceeded) t natural = .established ↔
@@ -233,17 +290,21 @@ theorem unresolved_shortage (hot natural q h m : FactStatus) (t : Option Int)
 
 example : supplyBreach.expected .established none .negated .established .established .negated =
     .established ∧ prohibitions.expected .negated .negated = (.negated, .negated) := by decide
-example : (candidateRule.expected true).status = .unverified ∧
-    (candidateRule.expected false).status = .unverified ∧
-    allowance.expected true (some 350) .established .established = .established ∧
-    allowance.expected false (some 350) .established .established = .negated := by decide
-example : allowance.expected true (some 349) .negated (canCoolAtBest.expected 330) = .established ∧
-    allowance.expected true (some 349) .negated (canCoolAtBest.expected 329) = .negated := by decide
-example : allowance.expected true none .established .established = .undetermined ∧
-    allowance.expected true none .established .negated = .established := by decide
+example : (candidateRule.expected .sharedWeather).status = .unverified ∧
+    allowance.expected .sharedWeather (some 349) .negated .negated = .negated ∧
+    allowance.expected .sharedWeather none .negated .negated = .undetermined ∧
+    allowance.expected .sharedWeather (some 350) .negated .negated = .established := by decide
+example : (candidateRule.expected .separate).status = .unverified ∧
+    (candidateRule.expected .cumulative).status = .unverified ∧
+    allowance.expected .separate (some 350) .established .established = .established ∧
+    allowance.expected .cumulative (some 350) .established .established = .negated := by decide
+example : allowance.expected .separate (some 349) .negated (canCoolAtBest.expected 330) = .established ∧
+    allowance.expected .separate (some 349) .negated (canCoolAtBest.expected 329) = .negated := by decide
+example : allowance.expected .separate none .established .established = .undetermined ∧
+    allowance.expected .separate none .established .negated = .established := by decide
 example : supplyDue.expected .negated (some 350) .established = .established ∧
     postAllowance.expected .negated = .negated ∧
-    allowance.expected true (some 350) .negated .established = .negated := by decide
+    allowance.expected .separate (some 350) .negated .established = .negated := by decide
 example : missingSupplies.expected .established .established .undetermined = .undetermined ∧
     missingSupplies.expected .established .negated .undetermined = .established ∧
     prohibitions.expected .negated .established = (.negated, .established) := by decide
