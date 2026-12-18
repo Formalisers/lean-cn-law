@@ -817,7 +817,6 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.ScienceAndTechnology
 import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOwnershipEconomy
 import CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
 import CnLaw.Semantics.Constitution.StateInstitutions.IndependentPowers
@@ -871,6 +870,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganizat
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits

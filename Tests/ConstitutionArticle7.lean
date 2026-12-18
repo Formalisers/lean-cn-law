@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOwnershipEconomy
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
@@ -17,12 +17,13 @@ private def rows := article7.reviewProjection.sentences
 
 private def matchingModels (e : Edition) (subject linkage : CnLaw.Objects.ObjectId) : Bool :=
   (economicRole.modelAt e).any (fun m =>
-    let (current, mode, ownership, (_, leading)) := m.expected
+    let (current, mode, ownership, (context, leading, leadershipLink)) := m.expected
     current == subject && mode == linkage &&
       ownership == CnLaw.Semantics.Constitution.EconomicSystem.publicOwnershipFoundation.ownershipByAll &&
-      leading == economicRole.leading) &&
+      context == economicRole.context && leading == economicRole.leading &&
+      leadershipLink == economicRole.leadershipLink) &&
   (protectEconomy.modelAt e).any (fun m => m.expected.2.1 == subject &&
-    m.expected.2.2 == [protectEconomy.secure, protectEconomy.develop])
+    m.expected.2.2 == ([protectEconomy.secure, protectEconomy.develop], .duty))
 
 #guard [Edition.enacted1982,.amended1988].all fun e =>
   matchingModels e economicRole.stateRun economicRole.equality
@@ -44,3 +45,18 @@ private def newSyntax := rows.find? (fun row =>
   !(row.tree.children.any (·.value.cat.dependency == some .appos))
 #guard newSyntax.any fun row =>
   (row.tree.children.filter (·.value.cat.dependency == some .appos)).length == 1
+
+private def exportedAt (e : Edition) :=
+  (economicRole.termOccurrencesAt e).filter (·.declaresTerm) |>.map (·.spelling)
+#guard [Edition.enacted1982, .amended1988].all (fun e =>
+  (exportedAt e).contains "国营经济" && !(exportedAt e).contains "国有经济")
+#guard [Edition.amended1993, .amended1999, .amended2004, .amended2018].all (fun e =>
+  (exportedAt e).contains "国有经济" && !(exportedAt e).contains "国营经济")
+#guard editions.all (fun e => (exportedAt e).contains "国民经济")
+#guard (economicRole.termOccurrencesAt .amended2018).any (fun e =>
+  !e.declaresTerm && e.spelling == "全民所有制" &&
+   e.term == CnLaw.Semantics.Constitution.EconomicSystem.publicOwnershipFoundation.ownershipByAllTerm)
+#guard (protectEconomy.termOccurrencesAt .enacted1982).any (fun e =>
+  !e.declaresTerm && e.term == economicRole.stateRunEconomyTerm)
+#guard (protectEconomy.termOccurrencesAt .amended2018).any (fun e =>
+  !e.declaresTerm && e.term == economicRole.stateOwnedEconomyTerm)

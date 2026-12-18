@@ -39,9 +39,11 @@ formalized_article article7
             let ownership ← (ownershipAtNode tree).join
             let context ← (contextAtNode tree).join
             let leading ← (leadingAtNode tree).join
-            return (subject, mode, ownership, (context, leading))⟩)
+            let leadershipLink ← (leadershipLinkAtNode tree).join
+            return (subject, mode, ownership, (context, leading, leadershipLink))⟩)
     | ([node_version retained_from .enacted1982 through .amended1988 =>
           -- AI 层级原文：名词短语｜国营经济
+          export_term stateRunEconomyTerm =>
           (| NOUN
             | NOUN "国营" =>
                 model_word stateRun : ObjectId := ⟨"cn.constitution.art7.stateRunEconomy"⟩
@@ -51,6 +53,7 @@ formalized_article article7
             | NOUN "经济"),
         node_version retained_from .amended1993 =>
           -- AI 层级原文：名词短语｜国有经济
+          export_term stateOwnedEconomyTerm =>
           (| NOUN
             | NOUN "国有" =>
                 model_word stateOwned : ObjectId := ⟨"cn.constitution.art7.stateOwnedEconomy"⟩
@@ -79,7 +82,11 @@ formalized_article article7
                       value := .term explanation })])
       -- AI 层级原文：名词短语｜社会主义全民所有制经济
       | NOUN
-        | NOUN "社会主义"
+        | NOUN "社会主义" =>
+            use_term stateNature.socialismTerm =>
+              model_word socialist : ObjectId := stateNature.ideology =>
+                { explanation := "限定版内所说的全民所有制经济，不推断存量资产的归属。"
+                  value := .term socialist }
         -- AI 层级原文：名词短语·修饰｜全民所有制
         | NOUN .adjunction
           | NOUN "全民"
@@ -88,6 +95,7 @@ formalized_article article7
                 at_slot ⟨`ownership, .modifier⟩ =>
                 { explanation := "沿用第六条全民所有制概念；此处限定所说明的经济。",
                   value := .term ownership }
+          , { formalization := fun node => use_term publicOwnershipFoundation.ownershipByAllTerm => node }
         | NOUN "经济"
       , { formalization := fun node =>
           if (economicRole.explanationAtNode node).join.isSome then
@@ -96,13 +104,17 @@ formalized_article article7
     | PUNCT "，"
     -- AI 层级原文：动词短语｜是国民经济中的主导力量
     | VERB
-      | AUX "是"
+      | AUX "是" =>
+          model_word leadershipLink : ObjectId := ⟨"cn.constitution.art7.hasLeadingRole"⟩
+            at_slot ⟨`leadershipLink, .predicate⟩ =>
+              { explanation := "第二个「是」表达在国民经济中的主导地位，不是前面的所有制说明。"
+                value := .term leadershipLink }
       -- AI 层级原文：名词短语｜国民经济中的主导力量
       | NOUN
         -- AI 层级原文：介词短语·修饰｜国民经济中的
         | ADP .adjunction
           -- AI 层级原文：名词短语｜国民经济
-          | NOUN
+          | NOUN export_term nationalEconomyTerm
             | NOUN "国民"
             | NOUN "经济" =>
                 model_word context : ObjectId := ⟨"cn.constitution.art7.nationalEconomy"⟩
@@ -140,13 +152,18 @@ formalized_article article7
             let [subject] := [old, new].filterMap id | none
             let secure ← (secureAtNode tree).join
             let develop ← (developAtNode tree).join
-            return (state, subject, [secure, develop])⟩)
+            let guarantee ← (guaranteeAtNode tree).join
+            return (state, subject, ([secure, develop], guarantee))⟩)
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
           { explanation := "国家承担保障义务，不指定个案承担机构。", value := .term state }
     -- AI 层级原文：动词短语｜保障国营经济的巩固和发展
     | VERB
-      | VERB "保障"
+      | VERB "保障" =>
+          model_word guarantee : NKind := .duty
+            at_slot ⟨`guarantee, .predicate⟩ =>
+              { explanation := "国家的保障义务，覆盖巩固和发展；不指定具体机关或措施。"
+                value := .term guarantee }
       -- AI 层级原文：名词短语｜国营经济的巩固和发展
       | NOUN
         -- AI 层级原文：名词短语·修饰｜国营经济的
@@ -157,14 +174,16 @@ formalized_article article7
                   | NOUN "国营" =>
                       model_word stateRun : ObjectId := economicRole.stateRun at_slot ⟨`stateRun, .nominal⟩ =>
                         { explanation := "沿用前句旧版表述。", value := .term stateRun }
-                  | NOUN "经济"),
+                  | NOUN "经济"
+                  , { formalization := fun node => use_term economicRole.stateRunEconomyTerm => node }),
               node_version retained_from .amended1993 =>
                 -- AI 层级原文：名词短语｜国有经济
                 (| NOUN
                   | NOUN "国有" =>
                       model_word stateOwned : ObjectId := economicRole.stateOwned at_slot ⟨`stateOwned, .nominal⟩ =>
                         { explanation := "沿用前句改文后的表述。", value := .term stateOwned }
-                  | NOUN "经济")])
+                  | NOUN "经济"
+                  , { formalization := fun node => use_term economicRole.stateOwnedEconomyTerm => node })])
           | PART "的"
         -- AI 层级原文：名词短语｜巩固和发展
         | NOUN
