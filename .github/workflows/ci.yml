@@ -339,7 +339,7 @@ jobs:
       - name: Check semantic completeness for audited rule inputs
         if: steps.changes.outputs.docs_only != 'true'
         run: |
-          lake build CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
+          lake build CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean
           lake env lean Tests/SemanticCompleteness.lean
           lake env lean --stdin <<'LEAN'
           import CnLaw

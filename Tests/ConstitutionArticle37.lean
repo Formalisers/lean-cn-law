@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution.PersonalFreedom
@@ -42,8 +42,8 @@ private def firstRows := sentences.filter (·.source.quotation == firstQuotation
 #guard firstRows.all fun row =>
   hasSpan row "中华人民共和国公民" &&
   hasSpan row "人身自由" &&
-  siblings row "中华人民共和国公民" "人身自由" &&
-  siblings row "人身自由" "不受侵犯" &&
+  siblings row "中华人民共和国公民的" "人身自由" &&
+  siblings row "中华人民共和国公民的人身自由" "不受侵犯" &&
   siblings row "人身" "自由"
 
 private def secondRows := sentences.filter (·.source.quotation == secondQuotation)
@@ -251,3 +251,20 @@ private def searchBan := thirdSentence.bodySearchBan
 #guard match freedomRuleForSyntax (some `absent) with
   | .error .unknownCandidate => true
   | _ => false
+
+#guard sentences.all (fun row =>
+  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
+      (·.reference.key == row.source.provision.edition)) >>= fun version =>
+    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 37
+      row.source.provision.paragraph.toNat!).any (·.quotation == row.source.quotation))
+
+#guard personalFreedomInviolable.termEntries.any (fun row => row.declaresTerm && row.spelling == "人身自由")
+#guard prohibitDetentionAndSearch.termEntries.any (fun row => !row.declaresTerm && row.spelling == "人身自由")
+#guard arrestProtection.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")
+
+#guard (arrestStatusFromNationality .established .established .established .established
+  .negated .negated .negated .negated).toOption == some .established
+#guard (arrestStatusFromNationality .established .established .undetermined .established
+  .negated .negated .negated .negated).toOption == some .undetermined
+#guard (arrestStatusFromNationality .established .established .established .established
+  .established .negated .negated .undetermined).toOption == some .undetermined

@@ -1,4 +1,4 @@
-import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PersonalFreedom
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax

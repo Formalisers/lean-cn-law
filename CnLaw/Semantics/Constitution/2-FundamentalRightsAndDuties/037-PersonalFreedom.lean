@@ -1,7 +1,8 @@
 import CnLaw.Syntax.RuleConditions
 import CnLaw.Syntax.SemanticCompleteness
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 
 /-!
@@ -21,31 +22,37 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
+open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 
 formalized_article article37
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜中华人民共和国公民的人身自由不受侵犯。
   | S personalFreedomInviolable source 37 "1"
-    -- AI 层级原文：名词短语｜中华人民共和国公民
+    -- AI 层级原文：名词短语｜中华人民共和国公民的人身自由
     | NOUN
-      | PROPN "中华人民共和国" =>
-          use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
-      | NOUN "公民" =>
-          model_word root_field citizenForFreedom :
-            (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
-            defineCitizenship.model.expected.recognition =>
-            { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
-              value := .term citizenForFreedom }
-    | PART "的"
-    -- AI 层级原文：名词短语｜人身自由
-    | NOUN
-      | NOUN "人身"
-      | NOUN "自由" =>
-          model_word root_field personalFreedom : ObjectId :=
-            ⟨"cn.constitution.art37.personalFreedom"⟩ =>
-            { explanation := "人身自由是本条保护的权利客体；具体范围和限制另依法源与事实核对。",
-              value := .term personalFreedom }
+      -- AI 层级原文：名词短语·修饰｜中华人民共和国公民的
+      | NOUN .adjunction
+        -- AI 层级原文：名词短语｜中华人民共和国公民
+        | NOUN
+          | PROPN "中华人民共和国" =>
+              use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+          | NOUN "公民" =>
+              use_term protectListedOwnership.citizenTerm =>
+                model_word root_field citizenForFreedom :
+                  (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+                  defineCitizenship.model.expected.recognition =>
+                  { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
+                    value := .term citizenForFreedom }
+        | PART "的" []
+      -- AI 层级原文：名词短语｜人身自由
+      | NOUN export_term personalFreedomTerm
+        | NOUN "人身"
+        | NOUN "自由" =>
+            model_word root_field personalFreedom : ObjectId :=
+              ⟨"cn.constitution.art37.personalFreedom"⟩ =>
+              { explanation := "人身自由是本条保护的权利客体；具体范围和限制另依法源与事实核对。",
+                value := .term personalFreedom }
     -- AI 层级原文：动词短语｜不受侵犯
     | VERB
       | ADV "不"
@@ -69,11 +76,12 @@ formalized_article article37
             { explanation := "逐一覆盖任何公民；不把某一公民的经历当作全称规则。",
               value := .term quantified }
       | NOUN "公民" =>
-          model_word root_field citizenForArrest :
-            (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
-            defineCitizenship.model.expected.recognition =>
-            { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
-              value := .term citizenForArrest }
+          use_term protectListedOwnership.citizenTerm =>
+            model_word root_field citizenForArrest :
+              (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+              defineCitizenship.model.expected.recognition =>
+              { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
+                value := .term citizenForArrest }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕
     | VERB
@@ -204,21 +212,25 @@ formalized_article article37
             , { description := "默认修饰对象是两个行为的并列组。", syntaxRef := some `deprivationOrRestriction }
           -- AI 层级原文：名词短语｜公民的人身自由
           | NOUN
-            | NOUN "公民" =>
-                model_word root_field citizenForDeprivation :
-                  (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
-                  defineCitizenship.model.expected.recognition =>
-                  { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
-                    value := .term citizenForDeprivation }
-            | PART "的"
+            -- AI 层级原文：名词短语·修饰｜公民的
+            | NOUN .adjunction
+              | NOUN "公民" =>
+                  use_term protectListedOwnership.citizenTerm =>
+                    model_word root_field citizenForDeprivation :
+                      (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+                      defineCitizenship.model.expected.recognition =>
+                      { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
+                        value := .term citizenForDeprivation }
+              | PART "的" []
             -- AI 层级原文：名词短语｜人身自由
             | NOUN
               | NOUN "人身"
               | NOUN "自由" =>
-                  model_word root_field personalFreedom : ObjectId :=
+                  model_word libertyObject : ObjectId :=
                     personalFreedomInviolable.personalFreedom =>
                     { explanation := "复用第一款的人身自由概念；本款禁止对其非法剥夺或限制。",
-                      value := .term personalFreedom }
+                      value := .term libertyObject }
+              , { formalization := fun node => use_term personalFreedomInviolable.personalFreedomTerm => node }
           , { description := "「非法拘禁」单列，不以已证公民身份为前提；「公民的人身自由」限定以其他方法剥夺或限制的一项。",
               syntaxCandidates := [{
                 key := some `onlyDeprivation
@@ -227,6 +239,8 @@ formalized_article article37
                 target := `deprivationOnly
                 reason := "「以其他方法」也可只就近限定「剥夺」，不及于「限制」。只有明确选中这项才按该限定范围推理。" }],
               formalization := fun node =>
+                model_phrase root_field personalFreedom : ObjectId :=
+                  prohibitDetentionAndSearch.libertyObject =>
                 model_phrase root_field freedomDeprivationBan :
                   (CnLaw.RulePair.Rule
                     (FactStatus × FactStatus × FactStatus × FactStatus ×
@@ -239,7 +253,7 @@ formalized_article article37
                           (deprivation.or restriction)))))
                     blocked := fun _ => .negated
                     effect := (prohibitDetentionAndSearch.detentionModality,
-                      personalFreedomInviolable.personalFreedom) } => node }
+                      prohibitDetentionAndSearch.personalFreedom) } => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜禁止非法搜查公民的身体
     | VERB .conj
@@ -255,20 +269,24 @@ formalized_article article37
               { explanation := "搜查公民身体；是否非法另由证据核定。", value := .term searchAction }
         -- AI 层级原文：名词短语｜公民的身体
         | NOUN
-          | NOUN "公民" =>
-              model_word root_field citizenForSearch :
-                (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
-                defineCitizenship.model.expected.recognition =>
-                { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
-                  value := .term citizenForSearch }
-          | PART "的"
+          -- AI 层级原文：名词短语·修饰｜公民的
+          | NOUN .adjunction
+            | NOUN "公民" =>
+                use_term protectListedOwnership.citizenTerm =>
+                  model_word root_field citizenForSearch :
+                    (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
+                    defineCitizenship.model.expected.recognition =>
+                    { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
+                      value := .term citizenForSearch }
+            | PART "的" []
           | NOUN "身体" =>
-              model_word root_field body : ObjectId :=
+              model_word searchObject : ObjectId :=
                 ⟨"cn.constitution.art37.body"⟩ =>
                 { explanation := "身体是搜查行为的对象；不由此认定任何具体检查程序。",
-                  value := .term body }
+                  value := .term searchObject }
         , { description := "非法搜查公民身体的行为受禁止；合法性判断和个案证据仍须另核。",
             formalization := fun node =>
+              model_phrase root_field body : ObjectId := prohibitDetentionAndSearch.searchObject =>
               model_phrase root_field bodySearchBan :
                 (CnLaw.RulePair.Rule
                   (FactStatus × FactStatus × FactStatus × FactStatus)
@@ -277,7 +295,7 @@ formalized_article article37
                     inScope.and (citizen.and (search.and unlawfulSearch))
                   blocked := fun _ => .negated
                   effect := (prohibitDetentionAndSearch.searchModality,
-                    ⟨"cn.constitution.art37.body"⟩) } => node }
+                    prohibitDetentionAndSearch.body) } => node }
     | PUNCT "。"
 
 /-- Inputs from the case. The procedural formula and scope come from the selected
@@ -303,6 +321,15 @@ def arrestRuleFromTree :
       inScope.and (citizen.and (arrest.and (procedure.evaluate facts)))
     blocked := fun _ => .negated
     effect := (arrestProtection.arrestModality, arrestProtection.arrest) }
+
+/-- Route qualifying nationality evidence through the citizen model bound at
+the arrest clause, rather than reimplementing Article 33 at the query site. -/
+def arrestStatusFromNationality (inScope person prcNationality arrest approval decision
+    court execution : FactStatus) : Except ConditionError FactStatus := do
+  let rule ← arrestRuleFromTree
+  let citizenship := arrestProtection.model.expected.citizenForArrest.activeStatus
+    (.established, person, prcNationality)
+  return rule.activeStatus (inScope, citizenship, arrest, approval, decision, court, execution)
 
 /-! 「以其他方法」的备选挂接只改变「限制」是否需要该条件。
 「非法」、公民身份和有效范围仍须分别核定。 -/
