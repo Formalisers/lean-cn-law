@@ -38,12 +38,18 @@ formalized_article article6
                 model_word root_field systemDescription : ObjectId := stateNature.ideology =>
                   { explanation := "这里限定经济制度，不把它代替本句具体的经济制度概念。",
                     value := .term systemDescription }
-          | NOUN "经济"
-          | NOUN "制度"
+          | NOUN "经济" =>
+              model_word economicDomain : ObjectId := ⟨"cn.constitution.art6.economicDomain"⟩ =>
+                { explanation := "限定制度属于经济，区别于法律或政治制度。", value := .term economicDomain }
+          | NOUN "制度" =>
+              model_word economicSystemHead : ObjectId := ⟨"cn.constitution.art6.socialistEconomicSystem"⟩ =>
+                { explanation := "制度为整个经济制度，不是其基础中的一种所有制。", value := .term economicSystemHead }
           , { description := "被说明其基础的是整个社会主义经济制度，不等同于某一个所有制形式。"
               formalization := fun node =>
-                model_phrase root_field economicSystem : ObjectId :=
-                  ⟨"cn.constitution.art6.socialistEconomicSystem"⟩ => node }
+                model_phrase root_field economicSystem : ObjectId := publicOwnershipFoundation.economicSystemHead =>
+                model_phrase economicSystemCharacter : (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                  ⟨economicSystem, (publicOwnershipFoundation.economicDomain,
+                    publicOwnershipFoundation.systemDescription)⟩ => node }
         | PART "的" []
       | NOUN "基础" =>
           model_word root_field basisRelation : ObjectId := ⟨"cn.constitution.art6.economicBasis"⟩ =>
@@ -56,12 +62,17 @@ formalized_article article6
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜生产资料
         | NOUN export_term productionMeansTerm
-          | NOUN "生产"
-          | NOUN "资料"
+          | NOUN "生产" =>
+              model_word productiveUse : ObjectId := ⟨"cn.constitution.art6.productionUse"⟩ =>
+                { explanation := "限定资料用于生产，范围不等同于一切资料或财产。", value := .term productiveUse }
+          | NOUN "资料" =>
+              model_word meansHead : ObjectId := ⟨"cn.constitution.art6.meansOfProduction"⟩ =>
+                { explanation := "中心词是资料；生产用途限定其在本句中的对象范围。", value := .term meansHead }
           , { description := "限定公有制所指的财产对象范围，不指认个案资产归属。"
               formalization := fun node =>
-                model_phrase root_field productionMeans : ObjectId :=
-                  ⟨"cn.constitution.art6.meansOfProduction"⟩ => node }
+                model_phrase root_field productionMeans : ObjectId := publicOwnershipFoundation.meansHead =>
+                model_phrase productionPurpose : (PropertyAttribution ObjectId ObjectId) :=
+                  ⟨productionMeans, publicOwnershipFoundation.productiveUse⟩ => node }
         | PART "的" []
       -- AI 层级原文：名词短语｜社会主义公有制
       | NOUN export_term publicOwnershipTerm
@@ -70,11 +81,12 @@ formalized_article article6
               model_word publicOwnershipQualifier : ObjectId := stateNature.ideology =>
                 { explanation := "此处限定公有制，不把社会主义等同于任一具体所有制形式。"
                   value := .term publicOwnershipQualifier }
-        | NOUN "公有制"
+        | NOUN "公有制" =>
+            model_word publicOwnershipHead : ObjectId := ⟨"cn.constitution.art6.socialistPublicOwnership"⟩ =>
+              { explanation := "指本句的社会主义公有制，不等同于个案财产权。", value := .term publicOwnershipHead }
         , { description := "本句把生产资料的社会主义公有制设为制度基础，后面再说明两种形式。"
             formalization := fun node =>
-              model_phrase root_field publicOwnership : ObjectId :=
-                ⟨"cn.constitution.art6.socialistPublicOwnership"⟩ => node }
+              model_phrase root_field publicOwnership : ObjectId := publicOwnershipFoundation.publicOwnershipHead => node }
       , { description := "生产资料限定公有制的宾域；公有制构成经济制度的基础，不等同于全部制度。"
           formalization := fun node =>
             model_phrase foundation :
@@ -91,25 +103,35 @@ formalized_article article6
     | NOUN
       -- AI 层级原文：名词短语｜全民所有制
       | NOUN export_term ownershipByAllTerm
-        | NOUN "全民"
-        | NOUN "所有制"
+        | NOUN "全民" =>
+            model_word allPeopleOwner : ObjectId := ⟨"cn.constitution.art6.allPeopleOwner"⟩ =>
+              { explanation := "归属表述为全民，不等同于各个人各自持有资产份额。", value := .term allPeopleOwner }
+        | NOUN "所有制" =>
+            model_word allOwnershipHead : ObjectId := ⟨"cn.constitution.art6.ownershipByAllPeople"⟩ =>
+              { explanation := "在全民限定下的所有制形式，不推定个人份额。", value := .term allOwnershipHead }
         , { description := "公有制形式之一，不推出每个人对具体资产有同一份额。"
             formalization := fun node =>
-              model_phrase root_field ownershipByAll : ObjectId :=
-                ⟨"cn.constitution.art6.ownershipByAllPeople"⟩ => node }
+              model_phrase root_field ownershipByAll : ObjectId := publicOwnershipFoundation.allOwnershipHead => node }
       | CCONJ "和" []
       -- AI 层级原文：名词短语｜劳动群众集体所有制
       | NOUN .conj export_term collectiveOwnershipTerm
         -- AI 层级原文：名词短语·修饰｜劳动群众
         | NOUN .adjunction
-          | NOUN "劳动"
-          | NOUN "群众"
-        | NOUN "集体"
-        | NOUN "所有制"
+          | NOUN "劳动" =>
+              model_word workerQualifier : ObjectId := ⟨"cn.constitution.art6.labourQualifier"⟩ =>
+                { explanation := "限定群众的语义范围，不用此句认定个人身份。", value := .term workerQualifier }
+          | NOUN "群众" =>
+              model_word workersAsGroup : ObjectId := ⟨"cn.constitution.art6.workingPeople"⟩ =>
+                { explanation := "劳动群众是集体的来源，不能反推某人或某单位的成员。", value := .term workersAsGroup }
+        | NOUN "集体" =>
+            model_word collectiveOwner : ObjectId := ⟨"cn.constitution.art6.collectiveOwner"⟩ =>
+              { explanation := "所有制的归属单位是劳动群众集体，区别于每个人。", value := .term collectiveOwner }
+        | NOUN "所有制" =>
+            model_word collectiveOwnershipHead : ObjectId := ⟨"cn.constitution.art6.collectiveOwnershipByWorkers"⟩ =>
+              { explanation := "劳动群众集体的所有制形式，不等同于全民所有制。", value := .term collectiveOwnershipHead }
         , { description := "公有制的另一种形式，不确认具体集体或资产权利。"
             formalization := fun node =>
-              model_phrase root_field collectiveOwnership : ObjectId :=
-                ⟨"cn.constitution.art6.collectiveOwnershipByWorkers"⟩ => node }
+              model_phrase root_field collectiveOwnership : ObjectId := publicOwnershipFoundation.collectiveOwnershipHead => node }
       , { description := "「即」说明社会主义公有制在本句中的两种构成形式。"
           formalization := fun node =>
             model_phrase ownershipForms :
@@ -117,7 +139,16 @@ formalized_article article6
               ([publicOwnershipFoundation.ownershipByAll, publicOwnershipFoundation.collectiveOwnership].map
                 (fun form => ⟨fun isCategory =>
                   if isCategory then .inl publicOwnershipFoundation.publicOwnership else .inr form,
-                  publicOwnershipFoundation.formsLink⟩)) => node }
+                  publicOwnershipFoundation.formsLink⟩)) =>
+            model_phrase ownershipBeneficiary :
+              (ObjectId → Option (ObjectId × Option (ObjectId × ObjectId))) :=
+              (fun form =>
+                if form == publicOwnershipFoundation.ownershipByAll then
+                  some (publicOwnershipFoundation.allPeopleOwner, none)
+                else if form == publicOwnershipFoundation.collectiveOwnership then
+                  some (publicOwnershipFoundation.collectiveOwner,
+                    some (publicOwnershipFoundation.workersAsGroup, publicOwnershipFoundation.workerQualifier))
+                else none) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜社会主义公有制消灭人剥削人的制度，实行各尽所能，按劳分配的原则。

@@ -91,3 +91,14 @@ private def stageRows := rows.filter (fun row =>
 #guard (primaryStageSystems.stagePolicies .established (fun _ => .undetermined)).isNone
 #guard (primaryStageSystems.stagePolicies .established (fun _ => .negated)).any List.isEmpty
 #guard (primaryStageSystems.stagePolicies .negated (fun _ => .established)).any List.isEmpty
+
+#guard publicOwnershipFoundation.economicSystemCharacter.subject ==
+  publicOwnershipFoundation.economicSystem
+#guard publicOwnershipFoundation.productionPurpose.subject == publicOwnershipFoundation.productionMeans
+#guard publicOwnershipFoundation.productionPurpose.property == publicOwnershipFoundation.productiveUse
+#guard publicOwnershipFoundation.ownershipBeneficiary publicOwnershipFoundation.ownershipByAll ==
+  some (publicOwnershipFoundation.allPeopleOwner, none)
+#guard publicOwnershipFoundation.ownershipBeneficiary publicOwnershipFoundation.collectiveOwnership ==
+  some (publicOwnershipFoundation.collectiveOwner,
+    some (publicOwnershipFoundation.workersAsGroup, publicOwnershipFoundation.workerQualifier))
+#guard publicOwnershipFoundation.ownershipBeneficiary ⟨"unlisted-ownership"⟩ == none
