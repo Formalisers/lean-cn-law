@@ -31,6 +31,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.SpecialAdministrativeRegio
 import CnLaw.Semantics.Constitution.GeneralPrinciples.ForeignPersons
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.CitizenshipAndRights
 import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.ElectoralRights
+import CnLaw.Semantics.Constitution.FundamentalRightsAndDuties.PoliticalFreedoms
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
@@ -525,5 +526,18 @@ private def article34Records := (source.items.filter fun row =>
 #guard article34Records.map (·.2.kind) == [.right]
 #guard article34Records.map (·.2.cond) ==
   [["年满十八周岁", "不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限"]]
+
+open CnLaw.Semantics.Constitution.PoliticalFreedoms in
+private def article35Texts :=
+  (article35.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article35Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 35 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article35Records.map (fun (p, rule) => (p, rule.quote)) == article35Texts
+#guard article35Records.map (·.2.kind) == [.right]
+#guard article35Records.all (·.2.cond.isEmpty)
 
 end CnLawNormVerify.ConstitutionProjectionTests

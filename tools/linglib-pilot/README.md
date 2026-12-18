@@ -41,6 +41,6 @@ independent check of the corpus or a decision between alternative attachments.
 To check the generated comments beside the sentence and phrase lines of every
 `formalized_article` command in tracked Lean sources,
 run `python3 tools/linglib-pilot/article_layer_advisory.py` after building
-`CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans`. Use `--fix` to
+`CnLaw.Syntax.Article`. Use `--fix` to
 refresh those comments, or pass source paths to check a subset. Missing or stale labels are advisory only and never
 supply evidence for the independent corpus check.

@@ -1,5 +1,9 @@
 # 句法、拆词和复句：作者示例
 
+## 先运行一个完整条文
+
+[最小示例](../../../Tests/AuthorMinimalArticle.lean)：`lake env lean Tests/AuthorMinimalArticle.lean`。先看版本登记、原文树、词节点的有类型值和同一条文生成的法源，再按需求阅读下面的结构。示例法源为人工夹具，实际条文复用已登记的版次，不另造版次。
+
 ## 定稿前交叉核对
 
 - **对照法源核句界。** 逐句核对原文和版次。一个原句只登记一个 `| S … source …`；逗号、分号先在原句里分析，不为编译方便另登记为一句。
@@ -42,7 +46,7 @@
 
 `withClauseLink` 只标记原节点上的分句关系，不从文字推出法律规则。例中的 `0` 和 `2` 是从零起数的直接子节点，逗号也占一个位置；不要写成整句词序。非对称的关系才有支持与中心方向。必要时才写这两个位置，不因为有逗号就添加链接。底层需要从既有子树构造新节点时才使用 `ClauseTree.linked`；已经有作者树就别用它重新列子树。
 
-[运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认条件链接挂在整句而没有另造一个法源节点。法律模型仍按实际法源另写；本例不代表现行法。
+[运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认人工句法树上的条件链接；它不测试正式条文生成几个法源记录。法律模型仍按实际法源另写；本例不代表现行法。
 
 ## 让条件真正参与模型
 
@@ -63,7 +67,7 @@ model_phrase scope : (Instant : Type) → EditionClock Instant →
       clock instant == .inForce⟩, .interpreted acceptApplication.reading, true⟩) => node
 ```
 
-同句模型中，短名 `office`、`process`、`application` 取现有词节点；其他句子才用 `acceptApplication.scope` 之类的句名限定。不另生成一批别名。父层只需给已有对象赋一个局部关系时，用普通 `model_phrase`；只有整句要导出的字段才写 `root_field`。复合类型可直接写，已有括号写法仍可用。
+同句模型中，短名 `office`、`process`、`application` 取现有词节点；短名适用于例中的普通 `model_phrase`；同句另一个 `root_field` 如需读取已声明的根字段，先用 `句名.字段`，不要假定兄弟根字段已在短名作用域。字段不能互相循环依赖。不另生成一批别名。父层只需给已有对象赋一个局部关系时，用普通 `model_phrase`；只有整句要导出的字段才写 `root_field`。复合类型可直接写，已有括号写法仍可用。
 
 [完整可运行夹具](../../../Tests/AuthorRelationExample.lean)（`lake env lean Tests/AuthorRelationExample.lean`）在相同输入上逐个改变条件和三个关系端点，并查生效前的未知结果。这只演示怎样发出有法源、版次的查询，不给真实机关授权，也不认定一次受理已发生。
 

@@ -60,7 +60,7 @@ def main():
                 print(f"ADVISORY {label}:{i + 1}: "
                       f"原文标注缺失或过时：{expected.strip()[len(TAG):]}")
         for i in sorted(existing - {i - 1 for i in wanted}):
-            print(f"ADVISORY {label}:{i + 1}: 孤立的生成标注")
+            print(f"ADVISORY {label}:{i + 1}: 孤立的层级原文标注：只标句子和短语，词叶不需此注释")
         labels += len(wanted)
         if args.fix and wanted:
             # Keep prose outside macro commands, including the first sentence's label.

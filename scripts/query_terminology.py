@@ -485,7 +485,8 @@ def main() -> None:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.term is not None:
         if not args.index.is_file():
-            parser.error("index not found; run once with --refresh")
+            parser.error("index not found; use --source-search TERM for unverified source hints, "
+                         "or --refresh to build a compiled index")
         print(json.dumps(lookup(snapshot or json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at,
                                 country=args.country, department=args.department, law=args.law,
                                 article=args.article, page=args.page, page_size=args.page_size),
