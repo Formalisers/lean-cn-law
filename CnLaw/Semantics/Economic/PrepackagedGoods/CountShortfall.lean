@@ -251,4 +251,28 @@ example :
       ([.below, .within], .samplingRules) ∧
     average.expected .whole 101 [100, 101] = .below := by decide
 
+theorem each_position (s : Standard) (e : Evidence) (q : Nat) (xs : List Nat) (i : Nat) :
+    (assess.expected ⟨true, false, false, true, s, e⟩ q xs).1[i]? =
+      xs[i]?.map (single.expected s q) := by
+  simp [assess]
+
+theorem whole_below_iff (s : Standard) (q : Nat) (xs : List Nat) :
+    (assess.expected ⟨true, false, false, true, s, .whole⟩ q xs).2 = .below ↔
+      xs ≠ [] ∧ xs.sum < q * xs.length := by
+  cases xs with
+  | nil => simp [assess, average]
+  | cons x xs =>
+    by_cases h : q * (xs.length + 1) ≤ x + xs.sum
+    · simp [assess, average, h, Nat.not_lt_of_ge h]
+    · simp [assess, average, h, Nat.lt_of_not_ge h]
+
+theorem report_boundaries (s : Standard) (q : Nat) (xs : List Nat) :
+    (assess.expected ⟨true, false, false, true, s, .whole⟩ q []).2 = .noData ∧
+    (assess.expected ⟨true, false, false, true, s, .sample⟩ q xs).2 = .samplingRules ∧
+    (assess.expected ⟨true, false, false, true, s, .unknown⟩ q xs).2 = .unresolved :=
+  ⟨rfl, rfl, rfl⟩
+
+example : assess.expected ⟨true, false, false, true, .absent, .whole⟩ 101 [98, 104, 101] =
+    ([.below, .within, .within], .within) := by decide
+
 end CnLaw.Semantics.PrepackagedGoods.CountShortfall
