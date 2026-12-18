@@ -45,7 +45,8 @@ formalized_article article22
                 | NOUN "社会主义"
               | VERB "服务"
             | PART "的"
-            , { description := "本读法取两项目标共同限定后列文化事业；也可就近只连文学艺术事业，不以此直接推出经营许可条件。",
+            , { description := "本读法取两项目标共同限定后列文化事业；不以此直接推出经营许可条件。",
+                syntaxCandidates := [{ target := `literatureOnly, reason := "也可就近只修饰文学艺术事业。" }],
                 formalization := fun node =>
                   model_phrase root_field serviceGoals : (FactStatus → FactStatus → FactStatus) :=
                     FactStatus.and => node }
@@ -58,6 +59,7 @@ formalized_article article22
               | NOUN "事业" =>
                   model_word root_field literatureArts : ObjectId := ⟨"cn.constitution.art22.literatureArts"⟩ =>
                     { explanation := "文化事业列表中的文学艺术事业。", value := .term literatureArts }
+              , { description := "就近读法的修饰对象。", syntaxRef := some `literatureOnly }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜新闻广播电视事业
             | NOUN .conj

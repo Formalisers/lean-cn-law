@@ -85,7 +85,7 @@ formalized_article article24
           | NOUN "守则"
           | PUNCT "、"
           | NOUN "公约" .conj
-      , { description := "城乡群众限定这组制定、执行守则和公约的途径，不倒挂到前一组普及教育。",
+      , { description := "城乡群众只限定本组途径。此处查询制定、执行中任一项是否命中，不证明两项均已完成。",
           formalization := fun node =>
             model_phrase root_field communityMeasures :
               (FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
