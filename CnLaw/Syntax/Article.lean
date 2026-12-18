@@ -2060,7 +2060,7 @@ syntax (name := articleWrittenLinkedLeaf) "|" ident str "[" ident (", " ident)? 
 -- An empty reference is an explicit request for the direct parent's relation.
 -- It is never inferred from the POS or spelling of the leaf.
 syntax (name := articleParentRelationLeaf) "|" ident str "[" "]"
-  (&" at_slot " ident)? colGt "," term:max : articleIndentedLine
+  (&" at_slot " ident)? (colGt "," term:max)? : articleIndentedLine
 syntax (name := articleWrittenFieldsLeaf) "|" ident str ("." ident)?
   colGt "," term:max : articleIndentedLine
 syntax (name := articleWrittenBoundLeaf) "|" ident str "(" ident " := " term ")"
@@ -2186,6 +2186,7 @@ private partial def writtenQuotation (stx : Syntax) : String :=
 private inductive IndentedParentRelation where
   | projected (name : TSyntax `ident)
   | pair (first second slot : TSyntax `ident)
+  | grammatical (quotation : String)
 
 /-- Only named relations on immediate child phrases are coordination members.
 Review wrappers, ordinary terminals and nested descendants do not supply a
@@ -2197,17 +2198,51 @@ private def directPhraseRelation (line : TSyntax `articleIndentedLine) : Option 
     some _name
   | _ => none
 
+private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
+  match line with
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]?) => dep.any (·.getId == `conj)
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? , $_note:term) =>
+    dep.any (·.getId == `conj)
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $[export_term $_id:ident]? => $_val:term) =>
+    dep.any (·.getId == `conj)
+  | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
+    marks.any (·.getId == `conj)
+  | _ => false
+
 /-- Compile an inherited marker to the same typed projection as an explicitly
 named reference, preserving its existing anchor and its own source token. -/
 private def inheritParentRelation (parent : Option IndentedParentRelation)
     (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `articleIndentedLine) := do
   match line with
-  | `(articleIndentedLine| | $tag:ident $text:str [] $[at_slot $slot:ident]? , $review:term) =>
+  | `(articleIndentedLine| | $tag:ident $text:str [] $[at_slot $slot:ident]? $[, $note:term]?) =>
     match parent with
-    | some (.projected name) => `(articleIndentedLine| | $tag $text [$name] $[at_slot $slot]? , $review)
+    | some (.projected name) =>
+      let review ← match note with
+        | some review => pure review
+        | none => `({ explanation := "" })
+      `(articleIndentedLine| | $tag $text [$name] $[at_slot $slot]? , $review)
     | some (.pair first second anchor) =>
       if slot.isSome then Macro.throwErrorAt line "the parent declares the coordination anchor"
+      let review ← match note with
+        | some review => pure review
+        | none => `({ explanation := "" })
       `(articleIndentedLine| | $tag $text [$first, $second] at_slot $anchor , $review)
+    | some (.grammatical quotation) =>
+      if slot.isSome then Macro.throwErrorAt line "a grammatical relation has no model anchor"
+      let owner := Syntax.mkStrLit quotation
+      let explanation := Syntax.mkStrLit ("标记直接上层「" ++ quotation ++ "」的句法关系。")
+      let review ← match note with
+        | none => `({ explanation := $explanation })
+        | some review => pure review
+      let `({ $fields:structInstField,* }) := review |
+        Macro.throwErrorAt review "expected named review fields"
+      let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
+      let node ← `(ClauseTree.writtenTokenUsing $pos $text (fun spelling =>
+        let marker : CnLaw.LegalModel.SourceComponent CnLaw.LegalModel.ReviewTypeBinding :=
+          { text := spelling, category := "", value := .fromSyntax, $fields,* }
+        ClauseTree.word { marker with
+          scopeFacets := ⟨"所属句法层级", $owner⟩ :: marker.scopeFacets }))
+      `(articleIndentedLine| | ($node))
     | none => Macro.throwErrorAt line "an inherited relation requires one relation on the direct parent"
   | _ => pure line
 
@@ -2285,7 +2320,10 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
         let #[first, second] := children.filterMap directPhraseRelation |
           Macro.throwErrorAt anchor "a paired parent requires exactly two direct named relations"
         pure (some (.pair first second anchor))
-      | none, none => pure none
+      | none, none =>
+        if marks.any (·.getId == `adjunction) || children.any directConjunct then
+          pure (some (.grammatical (String.join (children.toList.map (writtenQuotation ·.raw)))))
+        else pure none
     let native ← children.mapM fun child => do
       lowerIndentedLine (← inheritParentRelation parent child)
     let tree ← lowerPhraseTags tag marks native

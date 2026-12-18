@@ -42,6 +42,24 @@ private def exactParts (row : SentenceProjection) : Bool :=
 
 private def managementGroup := "管理国家事务，管理经济和文化事业，管理社会事务"
 
+-- The selected leaves expose their direct grammatical owner, not a legal model
+-- or the text of an unrelated sibling. The two outer commas remain unmarked.
+private def inheritedSyntaxMarkers (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) :
+    List (String × String) :=
+  tree.components.flatMap fun leaf =>
+    match leaf.value with
+    | .fromSyntax =>
+      (leaf.scopeFacets.filter (·.1 == "所属句法层级")).map (fun facet => (leaf.text, facet.2))
+    | _ => []
+
+#guard inheritedSyntaxMarkers popularSovereignty.syntax == [("的", "中华人民共和国的")]
+#guard inheritedSyntaxMarkers powerOrgans.syntax ==
+  [("的", "人民行使国家权力的"), ("和", "全国人民代表大会和地方各级人民代表大会")]
+#guard inheritedSyntaxMarkers publicManagement.syntax ==
+  [("和", "各种途径和形式"), ("，", managementGroup), ("和", "经济和文化事业"),
+    ("，", managementGroup)]
+
+
 private def managementScopeMatches (row : SentenceProjection) : Bool :=
   siblings row "依照法律规定" managementGroup &&
   siblings row "通过各种途径和形式" managementGroup &&

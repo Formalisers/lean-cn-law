@@ -689,9 +689,7 @@ formalized_article article2
                   { explanation := "复用第一条对中华人民共和国的组织标识；这里只标识权力归属所系的国家。"
                     value := .term state
                     scopeFacets := [⟨"主体", "只标识同一国家，不另认定成立、存续或其具体职权。"⟩] }
-        | PART "的"
-          , { explanation := "把中华人民共和国接到「一切权力」，限定权力所属。"
-              value := .fromSyntax }
+        | PART "的" []
       -- AI 层级原文：名词短语｜一切权力
       | NOUN export_term allPowerTerm
         | DET "一切" =>
@@ -748,9 +746,7 @@ formalized_article article2
                   { explanation := "「国家权力」是本款行使关系的对象，区别于前款概括的「一切权力」。"
                     value := .term statePower
                     scopeFacets := [⟨"对象范围", "本款说明其行使机关，不另列举权力的具体内容或配置。"⟩] }
-        | PART "的"
-          , { explanation := "把「人民行使国家权力」接到中心词「机关」，说明是哪一类机关。"
-              value := .fromSyntax }
+        | PART "的" []
       | NOUN "机关" =>
           model_word organKind : CnLaw.Objects.ObjectId :=
             ⟨"cn.constitution.statePowerOrgan"⟩ =>
@@ -768,11 +764,9 @@ formalized_article article2
             { explanation := "全国人民代表大会是具名中央机关；「全国人民代表大会」沿用既有机关身份。"
               value := .term npc
               scopeFacets := [⟨"机关身份", "只引用既有机关标识，不在此核查某一届组成或现实记录。"⟩] }
-      | CCONJ "和"
-        , { explanation := "连接全国人大与地方各级人大两类机关，本款将两者都列为其所是。"
-            value := .fromSyntax }
+      | CCONJ "和" []
       -- AI 层级原文：名词短语｜地方各级人民代表大会
-      | NOUN export_term localCongressTerm
+      | NOUN .conj export_term localCongressTerm
         -- AI 层级原文：名词短语·修饰｜地方各级
         | NOUN .adjunction
           | NOUN "地方"
@@ -832,10 +826,8 @@ formalized_article article2
           | NOUN "途径"
             , { explanation := "「途径」是达到管理目的的渠道，不自行授予任何主体或程序。"
                 value := .fromSyntax }
-          | CCONJ "和"
-            , { explanation := "把「途径」与「形式」并列为可采用的渠道与方式。"
-                value := .fromSyntax }
-          | NOUN "形式" =>
+          | CCONJ "和" []
+          | NOUN "形式" .conj =>
               model_word root_field channels : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.channelsAndForms"⟩ =>
                   { explanation := "「各种途径和形式」是开放的方式限定，不是一份穷尽清单，也不豁免「依照法律规定」。"
@@ -865,9 +857,9 @@ formalized_article article2
                       value := .term stateAffairs
                       scopeFacets := [⟨"事项范围", "具体哪些事项属于国家事务，须依相应法律和实际职权另核。"⟩] }
             , { description := "「国家」限定「事务」；本短语是第一次「管理」的宾语。" }
-        | PUNCT "，"
+        | PUNCT "，" []
         -- AI 层级原文：动词短语｜管理经济和文化事业
-        | VERB
+        | VERB .conj
           | VERB "管理" =>
               model_word manageEconomy : ObjectId := publicManagement.action =>
                 { explanation := "同受依法和方式限定。", value := .term manageEconomy }
@@ -876,10 +868,8 @@ formalized_article article2
             | NOUN "经济"
               , { explanation := "「经济」与「文化」并列，共同限定成为管理对象的事业。"
                   value := .fromSyntax }
-            | CCONJ "和"
-              , { explanation := "把经济事业与文化事业并列，不表示二者可以互相替代。"
-                  value := .fromSyntax }
-            | NOUN "文化"
+            | CCONJ "和" []
+            | NOUN "文化" .conj
               , { explanation := "「文化」与「经济」并列，限定本项事业的范围。"
                   value := .fromSyntax }
             | NOUN "事业" =>
@@ -888,10 +878,10 @@ formalized_article article2
                     { explanation := "「经济和文化事业」是本款第二项管理对象类别，不能读成经济权或文化权已获直接授权。"
                       value := .term economyCulture
                       scopeFacets := [⟨"事项范围", "包含经济事业和文化事业两类；具体边界和法定程序另核。"⟩] }
-            , { description := "「经济」和「文化」共用「事业」；两条术语共用一个原文词叶。" }
-        | PUNCT "，"
+            , { description := "「经济」和「文化」并列，不互相替代，共用「事业」这一词叶。" }
+        | PUNCT "，" []
         -- AI 层级原文：动词短语｜管理社会事务
-        | VERB
+        | VERB .conj
           | VERB "管理" =>
               model_word manageSociety : ObjectId := publicManagement.action =>
                 { explanation := "同受依法和方式限定。", value := .term manageSociety }
