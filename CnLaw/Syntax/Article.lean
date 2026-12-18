@@ -2695,13 +2695,18 @@ private partial def lowerRetainedLine (defaults : TSyntax `term)
     let (kinds, relations) := marks.partition fun mark => [`adjunction, `projection].contains mark.getId
     unless kinds.size ≤ 1 && relations.size ≤ 1 do
       Macro.throwErrorAt tag "expected at most one attachment and one dependency"
-    unless kinds.size == 1 || [`NOUN, `VERB, `ADJ, `PROPN].contains tag.getId do
-      Macro.throwErrorAt tag "prototype requires a native category on the varied parent"
-    let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
-    let attachment := kinds[0]?.getD (mkIdentFrom tag `projection)
-    let attachment := mkIdentFrom attachment (`PhraseStructure.Tree.PhraseKind ++ attachment.getId)
     let selected := mkIdentFrom tag `selectedChildren
-    let built ← lowerDependency (← `(ClauseTree.nativePhrase $pos $attachment $selected)) relations[0]?
+    let native ← if tag.getId == `S && kinds.isEmpty then
+        -- An embedded clause uses the same sentence label as the fixed tree.
+        `(PhraseStructure.Tree.node ClauseCategory.S $selected)
+      else do
+        unless kinds.size == 1 || [`NOUN, `VERB, `ADJ, `PROPN].contains tag.getId do
+          Macro.throwErrorAt tag "the varied parent requires S or a native phrase category"
+        let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
+        let attachment := kinds[0]?.getD (mkIdentFrom tag `projection)
+        let attachment := mkIdentFrom attachment (`PhraseStructure.Tree.PhraseKind ++ attachment.getId)
+        `(ClauseTree.nativePhrase $pos $attachment $selected)
+    let built ← lowerDependency native relations[0]?
     let built ← attachPhraseReview built review
     let retained ← children.mapM (lowerRetainedLine defaults)
     `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
