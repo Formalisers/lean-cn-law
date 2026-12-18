@@ -160,6 +160,17 @@ private def revisedAccountability := accountabilityEdges .amended2018
 #guard centralLocalDivision.model.expected.divisionPrinciple ==
   (⟨"cn.constitution.art3.centralLocalDivisionPrinciple"⟩ : CnLaw.Objects.ObjectId)
 
+-- The expected identifiers are independent of the slots being checked.
+private def accountabilityRolesStable (edition : CnLaw.Semantics.Constitution.Edition) : Bool :=
+  (stateOrganAccountability.modelAt edition).any fun row =>
+    (row.expected.map (·.property.key)).eraseDups ==
+      ["cn.constitution.art3.formedByCongress",
+       "cn.constitution.art3.accountableToCongress",
+       "cn.constitution.art3.supervisedByCongress"]
+
+#guard [CnLaw.Semantics.Constitution.Edition.enacted1982, .amended1988, .amended1993, .amended1999,
+  .amended2004, .amended2018].all accountabilityRolesStable
+
 -- The current article 3(3) relationship roles cannot collapse into the
 -- second paragraph's distinct relations to the people.
 #guard (stateOrganAccountability.modelAt .amended2018).any (fun row =>
