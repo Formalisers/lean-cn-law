@@ -668,6 +668,10 @@ def main(argv: list[str] | None = None) -> int:
              "3:3", "4:1", "--check"])
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
     run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle3.lean"))
+    run_cmd(lean_cmd("lake build CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
+                     "CnLawNational.S.Constitution.S001"))
+    run_cmd(lean_cmd("lake env lean Tests/ConstitutionNormProjections.lean"))
     run_cmd(lean_cmd("lake env lean Tests/SharedAdjunct.lean"))
     run_cmd(lean_cmd("lake env lean tests/DerivedTerminology.lean"))
     run_cmd(lean_cmd("lake build CnLaw.Kernel.InterpretiveAuthority.CitedSelection "
