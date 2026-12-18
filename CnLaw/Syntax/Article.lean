@@ -856,7 +856,7 @@ def ClauseTree.reviewPhraseKind
         | .projection =>
           match pos with
           | .NOUN | .PROPN => some .nominal
-          | .VERB | .AUX => some .predicate
+          | .VERB | .AUX | .ADJ => some .predicate
           | _ => none
     | _ => none
 
