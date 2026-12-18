@@ -798,6 +798,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.NonPublicEconomy
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.RuleOfLaw
+import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOwnershipEconomy
 import CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission

@@ -12,6 +12,7 @@ import CnLaw.Semantics.Constitution.GeneralPrinciples.PublicProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.PrivateProperty
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicDevelopment
 import CnLaw.Semantics.Constitution.GeneralPrinciples.EconomicOrder
+import CnLaw.Semantics.Constitution.GeneralPrinciples.StateEnterprise
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -229,5 +230,19 @@ private def article15Records := (source.items.filter fun row =>
 #guard article15Records.map (·.2.kind) == [.purpose, .duty, .prohibition]
 #guard article15Records.all (·.2.cond.isEmpty)
 #guard (article15Records.find? (·.2.kind == .prohibition)).any (·.2.who == "任何组织或者个人")
+
+open CnLaw.Semantics.Constitution.StateEnterprise in
+private def article16Texts :=
+  (article16.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
+    (fun r => (r.source.provision.paragraph, r.source.quotation))
+
+private def article16Records := (source.items.filter fun row =>
+    row.loc.sec.articleId == .ordinary 16 && row.read && row.loc.valid).flatMap fun row =>
+  row.rules.map (fun rule => (row.loc.path, rule))
+
+#guard article16Records.map (fun (p, rule) => (p, rule.quote)) == article16Texts
+#guard article16Records.map (·.2.kind) == [.right, .duty]
+#guard article16Records.map (·.2.cond) == [["在法律规定的范围内"], ["依照法律规定"]]
+#guard article16Records.all (·.2.who == "国有企业")
 
 end CnLawNormVerify.ConstitutionProjectionTests
