@@ -157,3 +157,15 @@ private def ruralHistoricalSlots (edition : Edition) (isCommune isLinkedContract
 #guard ruralHistoricalSlots .amended1993 false true
 #guard [Edition.amended1999, .amended2004, .amended2018].all fun e =>
   ruralHistoricalSlots e false false
+
+#guard urbanCooperatives.classifiedFormCharacter.subject == urbanCooperatives.form
+#guard urbanCooperatives.classifiedOwnershipCharacter.subject == urbanCooperatives.category
+#guard urbanCooperatives.ownershipForIndustryScope false (fun _ => .established)
+  (fun _ _ => .established) == (.established, some urbanCooperatives.category)
+#guard urbanCooperatives.ownershipForIndustryScope false (fun _ => .established)
+  (fun aspect _ => if aspect == urbanCooperatives.urbanCooperation then .undetermined else .established) ==
+  (.undetermined, none)
+#guard protectAndSupport.protectedOrganizationCharacter.subject == protectAndSupport.organizations
+#guard protectAndSupport.developmentCharacter.subject == protectAndSupport.development
+#guard protectAndSupport.developmentCharacter.property.1 ==
+  protectAndSupport.protectedOrganizationCharacter.property.2.1

@@ -489,16 +489,22 @@ formalized_article article8
               model_word root_field openIndustries : Bool := true =>
                 { explanation := "行业列举开放，不因一个行业未列名而直接排除其合作经济。"
                   value := .term openIndustries }
-          | NOUN "行业"
+          | NOUN "行业" =>
+              model_word industryDomain : ObjectId := ⟨"cn.constitution.art8.industryDomain"⟩ =>
+                { explanation := "行业限定合作经济的活动领域，列举仍开放。", value := .term industryDomain }
         | PART "的" []
       -- AI 层级原文：名词短语｜各种形式的合作经济
       | NOUN
         -- AI 层级原文：名词短语·修饰｜各种形式的
         | NOUN .adjunction
           | DET "各种"
-          | NOUN "形式"
+          | NOUN "形式" =>
+              model_word urbanWays : ObjectId := ruralCooperatives.ways =>
+                { explanation := "各种形式是同一分类下的方式，不限制为前款列出的四种。", value := .term urbanWays }
           | PART "的" []
-        | NOUN "合作"
+        | NOUN "合作" =>
+            model_word urbanCooperation : ObjectId := ruralCooperatives.cooperationCharacter =>
+              { explanation := "只分类有合作性质的经营体，不把所有城镇企业都归入。", value := .term urbanCooperation }
         | NOUN "经济" =>
             model_word root_field form : ObjectId := ⟨"cn.constitution.art8.urbanCooperativeEconomy"⟩ =>
               { explanation := "分类的是这些行业中的合作经济形式，不是相关行业的全部经营体。",
@@ -513,19 +519,35 @@ formalized_article article8
       | AUX "是"
       -- AI 层级原文：名词短语｜社会主义劳动群众集体所有制经济
       | NOUN
-        | NOUN "社会主义"
+        | NOUN "社会主义" =>
+            model_word urbanIdeology : ObjectId := stateNature.ideology =>
+              { explanation := "修饰分类结果所指的所有制经济，不等同于资产权属认定。", value := .term urbanIdeology }
         -- AI 层级原文：名词短语·修饰｜劳动群众集体所有制
         | NOUN .adjunction
-          | NOUN "劳动群众"
-          | NOUN "集体"
+          | NOUN "劳动群众" =>
+              model_word urbanWorkers : ObjectId := publicOwnershipFoundation.workersAsGroup =>
+                { explanation := "复用第六条的劳动群众概念，不认定个案成员。", value := .term urbanWorkers }
+          | NOUN "集体" =>
+              model_word urbanCollective : ObjectId := publicOwnershipFoundation.collectiveOwner =>
+                { explanation := "群体归属不是个人产权证明。", value := .term urbanCollective }
           | NOUN "所有制" =>
               model_word root_field category : ObjectId := publicOwnershipFoundation.collectiveOwnership =>
                 { explanation := "复用第六条的同一所有制性质，不据此认定单个企业的法律登记。"
                   value := .term category }
           , { formalization := fun node => use_term publicOwnershipFoundation.collectiveOwnershipTerm => node }
-        | NOUN "经济"
+        | NOUN "经济" =>
+            model_word urbanClassHead : ObjectId := publicOwnershipFoundation.economicDomain =>
+              { explanation := "分类结果是经济领域的所有制类别。", value := .term urbanClassHead }
       , { description := "未列名行业不能仅凭不在清单中而排除；仍须核实是城镇合作经济。"
           formalization := fun node =>
+            model_phrase classifiedFormCharacter :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+              ⟨urbanCooperatives.form, (urbanCooperatives.industryDomain,
+                urbanCooperatives.urbanWays, urbanCooperatives.urbanCooperation)⟩ =>
+            model_phrase classifiedOwnershipCharacter :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId × ObjectId)) :=
+              ⟨urbanCooperatives.category, (urbanCooperatives.urbanIdeology, urbanCooperatives.urbanWorkers,
+                urbanCooperatives.urbanCollective, urbanCooperatives.urbanClassHead)⟩ =>
             model_phrase ownershipFor :
               (Bool → (ObjectId → FactStatus) → FactStatus × Option ObjectId) :=
               (fun isListed verify =>
@@ -533,7 +555,16 @@ formalized_article article8
                   if urbanCooperatives.quantified != .universal then .undetermined
                   else if !isListed && !urbanCooperatives.openIndustries then .negated
                   else verify urbanCooperatives.form
-                (status, if status == .established then some urbanCooperatives.category else none)) => node }
+                (status, if status == .established then some urbanCooperatives.category else none)) =>
+            model_phrase ownershipForIndustryScope :
+              (Bool → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
+                FactStatus × Option ObjectId) :=
+              (fun listed known verify =>
+                ownershipFor listed fun form =>
+                  FactStatus.all [known urbanCooperatives.urban,
+                    verify urbanCooperatives.industryDomain form,
+                    verify urbanCooperatives.urbanWays form,
+                    verify urbanCooperatives.urbanCooperation form]) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。
@@ -556,14 +587,25 @@ formalized_article article8
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜城乡集体经济组织
             | NOUN
-              | NOUN "城乡"
-              | NOUN "集体"
-              | NOUN "经济"
-              | NOUN "组织"
+              | NOUN "城乡" =>
+                  model_word territorialScope : ObjectId := ⟨"cn.constitution.art8.urbanAndRuralScope"⟩ =>
+                    { explanation := "城乡都纳入，不能以农村范围排除城镇。", value := .term territorialScope }
+              | NOUN "集体" =>
+                  model_word protectedCollective : ObjectId := publicOwnershipFoundation.collectiveOwnership =>
+                    { explanation := "此处限定组织类型，而不推定某个组织的权利。", value := .term protectedCollective }
+              | NOUN "经济" =>
+                  model_word protectedEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                    { explanation := "组织必须属于这里所说的集体经济领域。", value := .term protectedEconomicDomain }
+              | NOUN "组织" =>
+                  model_word protectionHead : ObjectId := ⟨"cn.constitution.art8.urbanAndRuralCollectiveOrganizations"⟩ =>
+                    { explanation := "中心词指应保护的组织类别，不是国有经济。", value := .term protectionHead }
               , { description := "城乡均在保护范围，不等同为某个具名集体组织。"
                   formalization := fun node =>
-                    model_phrase root_field organizations : ObjectId :=
-                      ⟨"cn.constitution.art8.urbanAndRuralCollectiveOrganizations"⟩ => node }
+                    model_phrase root_field organizations : ObjectId := protectAndSupport.protectionHead =>
+                    model_phrase protectedOrganizationCharacter :
+                      (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+                      ⟨organizations, (protectAndSupport.territorialScope,
+                        protectAndSupport.protectedCollective, protectAndSupport.protectedEconomicDomain)⟩ => node }
             | PART "的" []
           -- AI 层级原文：形容词短语·修饰｜合法的
           | ADJ .adjunction
@@ -611,14 +653,22 @@ formalized_article article8
         | NOUN
           -- AI 层级原文：名词短语·修饰｜集体经济的
           | NOUN .adjunction
-            | NOUN "集体"
-            | NOUN "经济"
+            | NOUN "集体" =>
+                model_word promotedCollective : ObjectId := publicOwnershipFoundation.collectiveOwnership =>
+                  { explanation := "限定扶持对象是集体经济，不把具体组织的合法性条件套过来。", value := .term promotedCollective }
+            | NOUN "经济" =>
+                model_word promotionDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                  { explanation := "被促进的是集体经济，不是任一户的个案权益。", value := .term promotionDomain }
             | PART "的" []
-          | NOUN "发展"
+          | NOUN "发展" =>
+              model_word developmentHead : ObjectId := ⟨"cn.constitution.art8.collectiveEconomicDevelopment"⟩ =>
+                { explanation := "发展是鼓励、指导和帮助三个谓语的共同对象。", value := .term developmentHead }
           , { description := "后三项谓语共享集体经济发展这个对象，而不是前一分句的权利和利益。"
               formalization := fun node =>
-                model_phrase root_field development : ObjectId :=
-                  ⟨"cn.constitution.art8.collectiveEconomicDevelopment"⟩ => node }
+                model_phrase root_field development : ObjectId := protectAndSupport.developmentHead =>
+                model_phrase developmentCharacter :
+                  (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                  ⟨development, (protectAndSupport.promotedCollective, protectAndSupport.promotionDomain)⟩ => node }
         , { description := "鼓励、指导、帮助都指向集体经济的发展，不是保护组织权利利益的同一谓语。"
             formalization := fun node =>
               model_phrase developmentSupport :
