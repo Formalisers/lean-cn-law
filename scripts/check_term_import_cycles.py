@@ -76,7 +76,8 @@ def check_edges(existing: dict[str, set[str]], proposed: dict[str, set[str]]) ->
 
 
 def check_worktree(root: Path, files: set[str], index_path: Path, revision: str, *,
-                   buffers: dict[str, str] | None = None) -> dict[str, list[str]]:
+                   buffers: dict[str, str] | None = None,
+                   header_cache: HeaderCache | None = None) -> dict[str, list[str]]:
     buffers = buffers or {}
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean"],
@@ -96,16 +97,8 @@ def check_worktree(root: Path, files: set[str], index_path: Path, revision: str,
         return {}
 
     # Parse the authors' current headers, not merely their last saved files.
-    with tempfile.TemporaryDirectory(prefix="cnlaw-preview-headers-") if buffers else nullcontext() as temp:
-        headers = []
-        for i, path in enumerate(paths):
-            if path in buffers:
-                candidate = Path(temp) / f"Buffer{i}.lean"
-                candidate.write_bytes(buffers[path].encode("utf-8"))
-                headers.append(str(candidate))
-            else:
-                headers.append(path)
-        deps = header_imports(root, headers)
+    deps = (header_cache.read(root, paths, buffers) if header_cache is not None
+            else _read_snapshot_headers(root, paths, buffers))
     graph = {mods[p]: imports for p, imports in zip(paths, deps, strict=True)}
     result = check_edges(graph, proposed)
 
@@ -120,10 +113,97 @@ def check_worktree(root: Path, files: set[str], index_path: Path, revision: str,
     return result
 
 
-def header_imports(root: Path, paths: list[str]) -> list[set[str]]:
+
+def _read_snapshot_headers(root: Path, paths: list[str], buffers: dict[str, str],
+                           *, native: bool = False) -> list[set[str]]:
+    with tempfile.TemporaryDirectory(prefix="cnlaw-preview-headers-") if buffers else nullcontext() as temp:
+        headers = []
+        for i, path in enumerate(paths):
+            if path in buffers:
+                candidate = Path(temp) / f"Buffer{i}.lean"
+                candidate.write_bytes(buffers[path].encode("utf-8"))
+                headers.append(str(candidate))
+            else:
+                headers.append(path)
+        return header_imports(root, headers, native=True) if native else header_imports(root, headers)
+
+
+def _fingerprint(path: Path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+class HeaderCache:
+    """A session-local graph cache; Lean still parses all changed headers exactly."""
+
+    def __init__(self, *, prefer_native: bool = False):
+        self.prefer_native = prefer_native
+        self.native = False
+        self.environment = None
+        self.saved = {}
+        self.live = {}
+
+    def read(self, root: Path, paths: list[str], buffers: dict[str, str]) -> list[set[str]]:
+        def environment():
+            return (root, *(_fingerprint(root / name) for name in
+                            ("lean-toolchain", "lakefile.toml", "lakefile.lean", "lake-manifest.json")))
+
+        settings = environment()
+        if self.environment != settings:
+            self.environment = settings
+            self.saved.clear()
+            self.live.clear()
+            self.native = False
+            if self.prefer_native:
+                # --deps-json only parses headers. Skip Lake startup once we have
+                # confirmed the directly invoked parser is the one Lake uses.
+                try:
+                    direct = subprocess.check_output(["lean", "--version"], cwd=root)
+                    lake = subprocess.check_output(["lake", "env", "lean", "--version"], cwd=root)
+                    self.native = direct == lake
+                except (OSError, subprocess.SubprocessError):
+                    pass
+
+        stamps = {path: _fingerprint(root / path) for path in paths if path not in buffers}
+        all_paths = set(paths)
+        self.saved = {path: row for path, row in self.saved.items() if path in all_paths}
+        self.live = {path: row for path, row in self.live.items()
+                     if path in all_paths and path in buffers}
+        current = {}
+        changed = []
+        for path in paths:
+            if path in buffers:
+                value, cache = buffers[path], self.live
+            else:
+                value, cache = stamps[path], self.saved
+            old = cache.get(path)
+            if old is not None and old[0] == value:
+                current[path] = old[1]
+            else:
+                changed.append(path)
+        if changed:
+            parsed = _read_snapshot_headers(root, changed, {key: buffers[key]
+                                            for key in changed if key in buffers}, native=self.native)
+            current.update(zip(changed, parsed, strict=True))
+        if environment() != settings or any(_fingerprint(root / path) != old
+                                              for path, old in stamps.items()):
+            self.environment = None
+            raise ValueError("Lean source or toolchain changed while reading imports; retry")
+        for path in changed:
+            if path in buffers:
+                self.live[path] = (buffers[path], current[path])
+            else:
+                self.saved[path] = (stamps[path], current[path])
+        return [current[path] for path in paths]
+
+def header_imports(root: Path, paths: list[str], *, native: bool = False) -> list[set[str]]:
     """Read real Lean module headers without compiling a module."""
+    cmd = ["lean"] if native else ["lake", "env", "lean"]
     data = json.loads(subprocess.check_output(
-        ["lake", "env", "lean", "--deps-json", "--stdin"], cwd=root,
+        [*cmd, "--deps-json", "--stdin"], cwd=root,
         input="\n".join(paths) + "\n", text=True, encoding="utf-8",
     ))["imports"]
     if len(paths) != len(data):
@@ -186,9 +266,10 @@ class PreviewBuffer:
 
 
 def preview_buffers(root: Path, buffers: dict[str, str], index_path: Path,
-                    revision: str) -> dict[str, PreviewBuffer]:
+                    revision: str, *, header_cache: HeaderCache | None = None) -> dict[str, PreviewBuffer]:
     """Prepare all editor buffers together without writing their source files."""
-    additions = check_worktree(root, set(buffers), index_path, revision, buffers=buffers)
+    additions = check_worktree(root, set(buffers), index_path, revision, buffers=buffers,
+                               header_cache=header_cache)
     output = {}
     for relative, source in buffers.items():
         imports = additions.get(module_name_for_path(PurePosixPath(relative)), [])

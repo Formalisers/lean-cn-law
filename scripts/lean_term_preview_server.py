@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from check_term_import_cycles import PreviewBuffer, preview_buffers
+from check_term_import_cycles import HeaderCache, PreviewBuffer, preview_buffers
 from lean_term_preview_protocol import (
     CheckedVersion, CodeActionRequest, InfoViewRequest, NavigationRequest, SemanticTokensRequest,
     apply_editor_changes,
@@ -203,8 +203,9 @@ def main():
     root = Path.cwd()
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     lock = threading.RLock()
+    header_cache = HeaderCache(prefer_native=True)
     server = PreviewServer(root, lambda buffers: preview_buffers(
-        root, buffers, args.index, args.revision),
+        root, buffers, args.index, args.revision, header_cache=header_cache),
         lambda msg: write_message(process.stdin, msg),
         lambda msg: write_message(sys.stdout.buffer, msg))
 
