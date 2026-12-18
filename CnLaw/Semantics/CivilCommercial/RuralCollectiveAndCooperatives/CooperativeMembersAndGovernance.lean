@@ -16,7 +16,8 @@ import CnLaw.Kernel.Interpretation
 - 第 21、23 条：五项成员法定权利与五项成员法定义务；
 - 第 29 条：成员大会九项法定职权；
 - 第 32 条：成员代表大会设立门槛（超过 150 人，即 `≥ 151`）与代表人数规则（一般为总人数 10%，最低 51 人）；
-  **精确算术证出 `151 ≤ n ≤ 509` 整个区间内 51 人下限严格覆盖 10% 指导比例（在 `n = 151` 时下限达 33.77%，超指导比例三倍），
+  区分法定无例外最低人数下限（恒为 51 人）与按总人数 10% 向下取整的一般比例参考人数，并列展示“文字 51 人底线读法”与“10% 与 51 人取大值之严格参考口径”；
+  **精确算术证出 `151 ≤ n ≤ 509` 整个区间内 51 人下限严格高于 10% 指导比例（在 `n = 151` 时下限达 33.77%，超指导比例三倍），并对任意可设立人数全称证明两类人数输出（含 `n = 600`、`n = 609` 复验），
   且第 32 条第 1 款允许代表大会行使“全部职权”却未规定代表大会独立表决门槛与附加表决权处理规则**；
 - 第 33–35、37–38 条：理事长法定代表人、理事会/监事会一人一票、会议记录签名、理事长/理事可兼任经理但不得兼任监事、
   同业竞业兼职禁令（并显性证出第 37 条未将现任“监事”列入同业禁任主体的不对称空白）以及执行相关公务人员全面禁任规则。
@@ -315,16 +316,19 @@ theorem art29_assembly_powers_complete (p : CoopAssemblyPower) :
 
 /-! ### 第 32 条：成员代表大会设立门槛与 10% / 51 人下限算术区间分析 -/
 
-/-- 第 32 条：成员代表大会设立资格（严格超过 150 人，即 `150 < totalMembers`）与代表人数计算结果。
-- `eligible`：是否达到超过 150 人的法定设立门槛；
-- `tenPercentCount`：按总人数 10% 向下取整的参考人数；
-- `statutoryMinCount`：强制 51 人下限与 10% 取大值（`max (totalMembers / 10) 51`）；
-- `floorOverridesTenPercent`：在已达设立门槛时，51 人下限是否严格高于 10% 指导比例。 -/
+/-- 第 32 条：成员代表大会设立资格（严格超过 150 人，即 `150 < totalMembers`）与两类代表人数口径输出：
+- `eligible`：是否达到超过 150 人的法定设立门槛（`150 < totalMembers`）；
+- `statutoryMinFloor`：第 32 条第 2 款明文无例外法定最低人数底线（恒为 `51`，不因成员总数超过 510 人而抬高；例如 600 人选 59 名代表未低于 51 人法定底线，是否具备偏离“一般为 10%”之正当理由须结合章程与实务另核）；
+- `generalTenPercentFloorEstimate`：按第 32 条第 2 款“一般为成员总人数的百分之十”向下取整计算口径（`totalMembers / 10`）得到的一般比例参考人数；
+- `strictMaxGuidelineEstimate`：将“一般 10%（向下取整）”与“最低 51 人”取大值（`max (totalMembers / 10) 51`）的严格并列参考口径（仅作与文字 51 人底线并列对照的测算口径，不替代无例外的法定最低人数 `51`）；
+- `floorOverridesTenPercent`：在已达设立门槛时，法定 51 人底线是否严格高于 10% 向下取整一般比例。 -/
 @[legal_model] structure DelegateAssemblySpec where
   eligible : Bool
-  tenPercentCount : Nat
-  statutoryMinCount : Nat
+  statutoryMinFloor : Nat
+  generalTenPercentFloorEstimate : Nat
+  strictMaxGuidelineEstimate : Nat
   floorOverridesTenPercent : Bool
+  deriving DecidableEq, Repr
 
 @[legal_model] def delegateAssemblySpec : LegalModel (Nat → DelegateAssemblySpec) :=
   ⟨{ source := .inEdition ⟨"cn_03_021", "2018-07-01"⟩ 32 "1"
@@ -333,17 +337,84 @@ theorem art29_assembly_powers_complete (p : CoopAssemblyPower) :
      supporting := [
        ⟨.inEdition ⟨"cn_03_021", "2018-07-01"⟩ 32 "2"
           "依法设立成员代表大会的，成员代表人数一般为成员总人数的百分之十，最低人数为五十一人。",
-        .relatedProvision, "第32条第2款同时给出10%一般比例与51人最低下限。"⟩]
-     conclusion := "成员总数超过150人（不含150人）方可依章程设立成员代表大会；在151至509人区间内，51人最低下限恒严格高于10%一般比例，直到成员数达到510人以上10%比例才不再低于51人。"
-     scopeNote := "第32条第1款允许成员代表大会依章程行使成员大会“全部职权”（对比《农村集体经济组织法》第28条保留五项核心职权），且未规定代表大会的独立表决门槛及附加表决权处理规则，属待复核解释空白。"
+        .relatedProvision, "第32条第2款同时给出“一般为百分之十”的原则比例与“最低人数为五十一人”的无例外底线。"⟩]
+     conclusion := "成员总数超过150人（不含150人）方可依章程设立成员代表大会；第32条第2款无例外法定最低人数恒为51人，按总人数10%向下取整所得参考人数与取大值口径分别输出；在151至509人区间内，法定51人底线恒严格高于10%向下取整一般比例，至510人及以上10%一般比例才不低于51人。"
+     scopeNote := "明确区分无例外法定最低人数（statutoryMinFloor = 51）与10%向下取整一般参考人数（totalMembers / 10）及取大值严格参考口径（max (totalMembers / 10) 51），不把“一般为10%”直接抬升为强制底线；第32条第1款允许成员代表大会依章程行使成员大会“全部职权”（对比《农村集体经济组织法》第28条保留五项核心职权），且未规定代表大会的独立表决门槛及附加表决权处理规则，属待复核解释空白。"
+     assumptions := ["“一般为成员总人数的百分之十”在算术测算字段中采用整数向下取整口径（totalMembers / 10）；取大值口径 max (totalMembers / 10) 51 仅作与文字51人底线并列的严格解释参考，二者分歧留交法学复核。"]
      externalFacts := ["合作社在册成员总人数。"] },
    fun totalMembers =>
      let elig := decide (150 < totalMembers)
      let tenPct := totalMembers / 10
      { eligible := elig
-       tenPercentCount := tenPct
-       statutoryMinCount := max tenPct 51
+       statutoryMinFloor := 51
+       generalTenPercentFloorEstimate := tenPct
+       strictMaxGuidelineEstimate := max tenPct 51
        floorOverridesTenPercent := elig && decide (tenPct < 51) }⟩
+
+/-- 第 32 条第 2 款代表人数合规判定的两种并列候选口径输出（输入为 `(totalMembers, delegateCount)`）：
+- `literalStatutoryFloorMet`：文字底线读法（超过 150 人且代表数不低于法定无例外最低 51 人，是否具备偏离一般 10% 比例的正当理由另行核查）；
+- `strictMaxGuidelineMet`：严格比例底线并列口径（超过 150 人且代表数不低于 `max (totalMembers / 10) 51`）。 -/
+@[legal_model] structure Art32DelegateCountReadings where
+  literalStatutoryFloorMet : Bool
+  strictMaxGuidelineMet : Bool
+  deriving DecidableEq, Repr
+
+@[legal_model] def art32DelegateCountAssessment :
+    LegalModel (Nat × Nat → Art32DelegateCountReadings) :=
+  ⟨{ source := .inEdition ⟨"cn_03_021", "2018-07-01"⟩ 32 "2"
+       "依法设立成员代表大会的，成员代表人数一般为成员总人数的百分之十，最低人数为五十一人。"
+     methods := [.literal, .systematic]
+     supporting := [
+       ⟨delegateAssemblySpec.reading.source, .relatedProvision,
+         "第32条第1款规定成员超过150人方可按章程设立成员代表大会。"⟩]
+     conclusion := "将第32条第2款“最低人数为五十一人”的文字硬性底线与“按10%向下取整与51人取大值”的严格参照口径并列输出，二者在成员数 ≥ 520 且代表数介于 51 与 floor(n/10)-1 之间（如 600 人选 59 人、609 人选 59 人）时严格分歧。"
+     scopeNote := "仅在未另行查明偏离一般10%比例的正当章程/实务理由前并列呈现两种口径，不直接按一般10%比例替代法定51人底线否定代表配置。"
+     externalFacts := ["合作社在册成员总人数、拟配置或实选成员代表人数，以及章程是否存在偏离一般10%比例的正当安排。"] },
+   fun input =>
+     let spec := delegateAssemblySpec.expected input.1
+     { literalStatutoryFloorMet := spec.eligible && decide (spec.statutoryMinFloor ≤ input.2)
+       strictMaxGuidelineMet := spec.eligible && decide (spec.strictMaxGuidelineEstimate ≤ input.2) }⟩
+
+@[legal_model] def art32LiteralFloorCandidate :
+    Interpretation.Candidate (Nat × Nat) where
+  id := "coop.art32.delegates.literal-floor-51"
+  provisionId := "cn_03_021:2018-07-01:32.2"
+  methods := [.literal]
+  basis := {
+    kind := .statutoryText
+    sourceTitle := "《中华人民共和国农民专业合作社法》第32条第2款（文字底线 51 人读法）"
+    effectiveDate := some 20180701
+    scopeNote := "仅以条文明文“最低人数为五十一人”作为无例外硬性下限；“一般为百分之十”属原则性指导比例，偏离时是否具正当理由须另核。" }
+  status := .unverified
+  applies := fun input => 150 < input.1
+  holds := fun input => (art32DelegateCountAssessment.expected input).literalStatutoryFloorMet = true
+
+@[legal_model] def art32StrictMaxGuidelineCandidate :
+    Interpretation.Candidate (Nat × Nat) where
+  id := "coop.art32.delegates.strict-max-ten-percent-or-51"
+  provisionId := "cn_03_021:2018-07-01:32.2"
+  methods := [.systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《中华人民共和国农民专业合作社法》第32条第2款（无正当偏离理由时按 10% 向下取整与 51 人取大值之严格参考口径）"
+    effectiveDate := some 20180701
+    scopeNote := "在无充分理由偏离“一般为百分之十”假设下，以 max (n / 10) 51 作为严格下限参考，与文字 51 人底线并列留交法学复核。" }
+  status := .unverified
+  applies := fun input => 150 < input.1
+  holds := fun input => (art32DelegateCountAssessment.expected input).strictMaxGuidelineMet = true
+
+@[legal_model] structure Art32DelegateCountCandidateSet where
+  candidates : List (Interpretation.Candidate (Nat × Nat))
+
+@[legal_model] def art32DelegateCountCandidates :
+    LegalModel Art32DelegateCountCandidateSet :=
+  ⟨{ source := art32DelegateCountAssessment.reading.source
+     supporting := art32DelegateCountAssessment.reading.supporting
+     methods := [.literal, .systematic]
+     conclusion := "并列第32条第2款文字51人底线读法与10%向下取整取大值严格参考口径（均保持 unverified），二者在 (600, 59)、(609, 59) 等情形分歧。"
+     scopeNote := "两项候选解释均保持 unverified，交由法学复核评估一般比例的规范约束力。"
+     externalFacts := ["成员总人数、代表人数及是否存在偏离一般10%比例的正当理由。"] },
+   ⟨[art32LiteralFloorCandidate, art32StrictMaxGuidelineCandidate]⟩⟩
 
 /-- 第 32 条临界边界：150 人不可设，151 人可设。 -/
 theorem art32_eligibility_boundary :
@@ -351,12 +422,21 @@ theorem art32_eligibility_boundary :
     (delegateAssemblySpec.expected 151).eligible = true := by
   decide
 
-/-- **精确算术区间定理（第 32 条第 1–2 款 10% 与 51 人下限覆盖区间）**：
-对任意成员总数 `n`，当且仅当 `151 ≤ n ≤ 509` 时，合作社具备设立成员代表大会资格但“最低 51 人”下限严格覆盖“总人数 10%”一般比例；
-在 `n = 151` 临界点，51 名代表占总成员比例超过三分之一（`3 * 51 > 151`），超过 10% 指导比例三倍以上。 -/
+/-- **精确算术区间与全称输出定理（第 32 条第 1–2 款）**：
+对任意成员总数 `n`（涵盖全部可设立人数 `150 < n`）：
+1. `eligible = decide (150 < n)`；
+2. 法定无例外最低人数 `statutoryMinFloor` 恒等于 `51`；
+3. 按 10% 向下取整一般比例估计 `generalTenPercentFloorEstimate` 恒等于 `n / 10`；
+4. 取大值严格参考口径 `strictMaxGuidelineEstimate` 恒等于 `max (n / 10) 51`；
+5. 当且仅当 `151 ≤ n ≤ 509` 时，`floorOverridesTenPercent = true`（法定 51 人底线严格高于 10% 向下取整一般比例）。 -/
 theorem art32_floor_overrides_ten_percent_band (n : Nat) :
-    (delegateAssemblySpec.expected n).floorOverridesTenPercent = true ↔
-      151 ≤ n ∧ n ≤ 509 := by
+    (delegateAssemblySpec.expected n).eligible = decide (150 < n) ∧
+    (delegateAssemblySpec.expected n).statutoryMinFloor = 51 ∧
+    (delegateAssemblySpec.expected n).generalTenPercentFloorEstimate = n / 10 ∧
+    (delegateAssemblySpec.expected n).strictMaxGuidelineEstimate = max (n / 10) 51 ∧
+    ((delegateAssemblySpec.expected n).floorOverridesTenPercent = true ↔
+      151 ≤ n ∧ n ≤ 509) := by
+  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
   unfold delegateAssemblySpec
   dsimp only
   simp only [Bool.and_eq_true, decide_eq_true_eq]
@@ -364,9 +444,37 @@ theorem art32_floor_overrides_ten_percent_band (n : Nat) :
 
 theorem art32_151_member_exceeds_one_third :
     let spec := delegateAssemblySpec.expected 151
-    spec.eligible = true ∧ spec.tenPercentCount = 15 ∧ spec.statutoryMinCount = 51 ∧
-    3 * spec.statutoryMinCount > 151 := by
+    spec.eligible = true ∧
+    spec.statutoryMinFloor = 51 ∧
+    spec.generalTenPercentFloorEstimate = 15 ∧
+    spec.strictMaxGuidelineEstimate = 51 ∧
+    3 * spec.statutoryMinFloor > 151 := by
   decide
+
+/-- 第 32 条第 2 款 600 人与 609 人复验及双口径分歧定理：
+- `n = 600` 与 `n = 609` 均可设立代表大会，无例外法定最低人数均为 `51`，10% 向下取整参考人数均为 `60`，
+  取大值严格参考口径均为 `60`，且 `floorOverridesTenPercent = false`；
+- 600 人选 59 名代表（及 609 人选 59 名代表）均满足法定 51 人底线（`literalStatutoryFloorMet = true`），
+  但不满足 `max (n / 10) 51` 严格参考口径（`strictMaxGuidelineMet = false`），两项 `unverified` 候选读法构成非空真 `Interpretation.DisagreeOn`。 -/
+theorem art32_600_and_609_floor_vs_guideline_verification :
+    let s600 := delegateAssemblySpec.expected 600
+    let s609 := delegateAssemblySpec.expected 609
+    s600.eligible = true ∧ s600.statutoryMinFloor = 51 ∧
+    s600.generalTenPercentFloorEstimate = 60 ∧ s600.strictMaxGuidelineEstimate = 60 ∧
+    s600.floorOverridesTenPercent = false ∧
+    s609.eligible = true ∧ s609.statutoryMinFloor = 51 ∧
+    s609.generalTenPercentFloorEstimate = 60 ∧ s609.strictMaxGuidelineEstimate = 60 ∧
+    s609.floorOverridesTenPercent = false ∧
+    art32DelegateCountAssessment.expected (600, 59) = ⟨true, false⟩ ∧
+    art32DelegateCountAssessment.expected (609, 59) = ⟨true, false⟩ ∧
+    art32LiteralFloorCandidate.isCurrent = false ∧
+    art32StrictMaxGuidelineCandidate.isCurrent = false ∧
+    Interpretation.DisagreeOn (fun input : Nat × Nat => 150 < input.1)
+      art32LiteralFloorCandidate.holds
+      art32StrictMaxGuidelineCandidate.holds := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨(600, 59), by omega, Or.inl ⟨rfl, ?_⟩⟩
+  simp [art32StrictMaxGuidelineCandidate, art32DelegateCountAssessment, delegateAssemblySpec]
 
 /-! ### 第 33–35、37–38 条：组织机构、会议记录签名、兼职规则与竞业/公务禁任矩阵 -/
 
@@ -532,8 +640,12 @@ theorem art38_disqualifies_all_five_roles (r : CoopOfficeRole) :
 example :
     (delegateAssemblySpec.expected 509).floorOverridesTenPercent = true ∧
     (delegateAssemblySpec.expected 510).floorOverridesTenPercent = false ∧
-    (delegateAssemblySpec.expected 510).statutoryMinCount = 51 ∧
-    (delegateAssemblySpec.expected 600).statutoryMinCount = 60 ∧
+    (delegateAssemblySpec.expected 510).statutoryMinFloor = 51 ∧
+    (delegateAssemblySpec.expected 510).generalTenPercentFloorEstimate = 51 ∧
+    (delegateAssemblySpec.expected 600).statutoryMinFloor = 51 ∧
+    (delegateAssemblySpec.expected 600).generalTenPercentFloorEstimate = 60 ∧
+    (delegateAssemblySpec.expected 609).statutoryMinFloor = 51 ∧
+    (delegateAssemblySpec.expected 609).generalTenPercentFloorEstimate = 60 ∧
     coopMinutesValid.expected .established .negated = .negated := by
   decide
 

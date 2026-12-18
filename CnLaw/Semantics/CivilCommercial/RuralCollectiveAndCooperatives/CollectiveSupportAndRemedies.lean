@@ -16,7 +16,7 @@ import CnLaw.Kernel.Interpretation
   政策性/商业性金融与集体股权质押贷款及担保保险、村庄规划建设用地与耕地指标交易收益保障、人才培养与公共基础设施支持；
 - 第 56 条：内部争议“调解—农村土地承包仲裁/直接诉讼”多轨救济，以及第 56 条第 2 款检察建议/公益诉讼触发条件；
   同时显性证明第 56 条第 2 款仅限“确认成员身份时”与第 8 条第 3 款保护妇女“各项权益”之间的救济范围不对称（待法学复核）；
-- 第 59、60 条（覆盖总账线索 `ca75a9afa105`）：组织直接诉权、成员派生诉讼三阶段状态机与 15 日等待边界，
+- 第 59、60 条（覆盖总账线索 `ca75a9afa105`）：组织直接诉权、成员派生诉讼三阶段状态机与 15 日等待期两种计日候选口径及其边界分歧，
   严格证明两个实质问题：（1）完全民事行为能力成员总数不足 10 人时绝对门槛形成结构性无法启动死锁（附 `min 10 total` 补丁定理）；
   （2）当唯一致损被告为监事本身时，第 60 条第 2 款字面仅允许向“监事会或者监事”提交前置书面请求而未设向理事会请求分流或紧急免除 15 日等待路径；
 - 第 62–63 条：地方政府非法干预或监管失职的上级政府责令改正机制，以及组织行政复议与行政诉讼救济权；
@@ -276,7 +276,7 @@ theorem art59_standing_iff (x : FactStatus) :
 
 /-! ### 第 60 条：职务侵权赔偿与成员派生诉讼（总账线索 `ca75a9afa105` + 监事自审分流空白） -/
 
-/-- 第 60 条第 1 款所列四类可能致损的职务人员身份。 -/
+/-- 第 60 条第 1 款所列三类可能致损的职务人员身份。 -/
 @[legal_model, legal_non_action] inductive Art60DefendantRole where
   | councilMember
   | supervisor
@@ -301,9 +301,9 @@ theorem art59_standing_iff (x : FactStatus) :
 /-- 第 60 条第 1–3 款成员派生诉讼三阶段输入：
 - `totalCapableMembers`：本组织具有完全民事行为能力的成员总数；
 - `requestingCapableMembers`：联名提出书面请求的具有完全民事行为能力的成员人数（须 `≤ totalCapableMembers`）；
-- `daysSinceRequest`：自监事会或者监事收到书面请求之日起经过的自然日数；
+- `daysSinceRequest`：自监事会或者监事收到书面请求之日起的相对整日差（`d = 核查日 - 收到请求日`）；
 - `supervisoryRefused`：监事会或者监事是否已明确拒绝提起诉讼；
-- `supervisoryFailedToSue`：截至当前，监事会或者监事是否未提起诉讼。 -/
+- `supervisoryStillNotSued`：截至当前，监事会或者监事是否仍未提起诉讼。 -/
 @[legal_model] structure DerivativeSuitFacts where
   defendantRole : Art60DefendantRole
   dutyBreachCausingLoss : FactStatus
@@ -315,18 +315,30 @@ theorem art59_standing_iff (x : FactStatus) :
   daysSinceRequest : Option Nat
   supervisoryStillNotSued : FactStatus
 
-/-- 第 60 条派生诉讼判定输出：赔偿责任成立、前置书面请求合格、成员以自己名义提起派生诉讼合格。 -/
+/-- 第 60 条第 3 款十五日等待期的两种计日候选口径输出（以 `daysSinceRequest = some d` 为相对整日差 `d = 核查日 - 收到请求日`）：
+- `includeStartDay`：计入首日（`d = 0` 计作第 1 日；等价于满 15 个完整日即届满），
+  未明确拒绝时 `d ≤ 14` 仍在十五日等待期内，`15 ≤ d`（即 `14 < d`）仍未起诉即满足等待期要件；
+- `excludeStartDay`：不含首日的相对日序口径（`d = 0` 不计入，参照民法典期间起算惯例），
+  未明确拒绝时 `d ≤ 15` 仍在十五日等待期内，`15 < d`（即 `16 ≤ d`）仍未起诉方满足等待期要件。 -/
+@[legal_model] structure Art60WaitingDayReadings where
+  includeStartDay : FactStatus
+  excludeStartDay : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 60 条派生诉讼判定输出：赔偿责任成立、前置书面请求合格，以及成员以自己名义提起派生诉讼的两种计日候选口径判定。 -/
 @[legal_model] structure DerivativeSuitOutcome where
   compensationLiability : FactStatus
   preSuitDemandValid : FactStatus
-  memberDerivativeStanding : FactStatus
+  memberDerivativeStanding : Art60WaitingDayReadings
+  deriving DecidableEq, Repr
 
-/-- 第 60 条第 1–3 款字面规则：
+/-- 第 60 条第 1–3 款字面规则（并列十五日等待期两种计日候选口径）：
 - 第 1 款：职务违法违章造成损失即触发赔偿责任；
 - 第 2 款：组织未及时起诉时，须 `requestingCapableMembers ≤ totalCapableMembers` 且 `10 ≤ requestingCapableMembers`，
   并向监事会或监事提出书面请求；计数矛盾（总人数为 0 或请求人数大于总人数）返回未定；
-- 第 3 款：监事会或监事明确拒绝起诉，或自收到书面请求之日起十五日届满（`15 < d`）仍未起诉的，
-  提出书面请求的成员可以为组织利益以自己名义起诉。 -/
+- 第 3 款：监事会或监事明确拒绝起诉，或自收到书面请求之日起十五日等待期届满仍未起诉的，
+  提出书面请求的成员可以为组织利益以自己名义起诉；因本法未明文规定收到请求当日是否计入，
+  `memberDerivativeStanding` 并列输出计入首日（`includeStartDay`：`15 ≤ d`）与不含首日相对日序（`excludeStartDay`：`15 < d`）两种候选读法，不自行判定法定计日。 -/
 @[legal_model] def derivativeSuitAssessment :
     LegalModel (DerivativeSuitFacts → DerivativeSuitOutcome) :=
   ⟨{ source := .inEdition ⟨"cn_03_024", "2025-05-01"⟩ 60 "2"
@@ -337,9 +349,10 @@ theorem art59_standing_iff (x : FactStatus) :
        ⟨.inEdition ⟨"cn_03_024", "2025-05-01"⟩ 60 "3"
           "监事会或者监事收到书面请求后拒绝提起诉讼或者自收到请求之日起十五日内未提起诉讼的，前款规定的提出书面请求的农村集体经济组织成员可以为农村集体经济组织的利益，以自己的名义向人民法院提起诉讼。",
         .relatedProvision, "第60条第3款规定拒绝起诉或十五日内未起诉为成员自行起诉的前置条件。"⟩]
-     conclusion := "第60条以绝对人数“十名以上”完全民事行为能力成员和“向监事会或者监事书面请求”作为派生诉讼强制前置，且需待拒绝起诉或满十五日未起诉。"
-     scopeNote := "忠实保留绝对人数10人门槛与单一监事受理路径，不自行添加不足10人替代规则或紧急免等待例外。"
-     externalFacts := ["致损事实、组织未及时起诉事实、完全民事行为能力成员总数与联名人数、书面请求对象、拒绝与否及收到请求后经过日数。"] },
+     conclusion := "第60条以绝对人数“十名以上”完全民事行为能力成员和“向监事会或者监事书面请求”作为派生诉讼强制前置，且需待拒绝起诉或十五日等待期届满仍未起诉；针对收到请求当日是否计入，并列计入首日（15 ≤ d 满足等待期）与不含首日相对日序（15 < d 满足等待期）两种未核验候选口径。"
+     scopeNote := "忠实保留绝对人数10人门槛与单一监事受理路径，不自行添加不足10人替代规则或紧急免等待例外；d 为相对整日差（d = 核查日 - 收到请求日），includeStartDay 以 d ≤ 14 为等待期内、15 ≤ d（14 < d）届满，excludeStartDay 以 d ≤ 15 为等待期内、15 < d（16 ≤ d）届满，本函数不判定法定计日或节假日顺延。"
+     assumptions := ["相对整日差 d = 核查日 - 收到请求日；收到请求当日是否计入的两项计日候选均保持 unverified 并列登记，不推定法定计日规则。"]
+     externalFacts := ["致损事实、组织未及时起诉事实、完全民事行为能力成员总数与联名人数、书面请求对象、拒绝与否、收到请求后的相对整日差 d 及截至当前监事会或者监事是否仍未起诉。"] },
    fun f =>
      let countStatus :=
        if f.totalCapableMembers = 0 ∨ f.requestingCapableMembers > f.totalCapableMembers then
@@ -348,23 +361,81 @@ theorem art59_standing_iff (x : FactStatus) :
          FactStatus.ofBool (decide (10 ≤ f.requestingCapableMembers))
      let demand := FactStatus.all
        [f.dutyBreachCausingLoss, f.orgFailedToSueTimely, countStatus, f.writtenRequestToSupervisors]
-     let waitExpired : FactStatus := match f.daysSinceRequest with
-       | none => .undetermined
-       | some d => FactStatus.ofBool (decide (15 < d))
-     let trigger := f.supervisoryRefused.or (waitExpired.and f.supervisoryStillNotSued)
+     let evalStanding (expired : Nat → Bool) : FactStatus :=
+       let waitExpired : FactStatus := match f.daysSinceRequest with
+         | none => .undetermined
+         | some d => FactStatus.ofBool (expired d)
+       let trigger := f.supervisoryRefused.or (waitExpired.and f.supervisoryStillNotSued)
+       demand.and trigger
      { compensationLiability := f.dutyBreachCausingLoss
        preSuitDemandValid := demand
-       memberDerivativeStanding := demand.and trigger }⟩
+       memberDerivativeStanding :=
+         { includeStartDay := evalStanding (fun d => decide (14 < d))
+           excludeStartDay := evalStanding (fun d => decide (15 < d)) } }⟩
+
+@[legal_model] def art60IncludeStartDayCandidate :
+    Interpretation.Candidate DerivativeSuitFacts where
+  id := "rural-collective.art60.wait15.include-start-day"
+  provisionId := "cn_03_024:2025-05-01:60.3"
+  methods := [.literal]
+  basis := {
+    kind := .statutoryText
+    sourceTitle := "《中华人民共和国农村集体经济组织法》第60条第3款（计入首日/满15个完整日即届满口径）"
+    effectiveDate := some 20250501
+    scopeNote := "候选解释：将收到书面请求当日（d = 0）计入十五日（等价于满 15 个完整日未起诉即届满），d ≤ 14 仍在等待期内、15 ≤ d 触发派生诉权；法定计日口径待法学复核。" }
+  status := .unverified
+  applies := fun f =>
+    (derivativeSuitAssessment.expected f).preSuitDemandValid = .established ∧
+    f.supervisoryRefused = .negated ∧
+    f.supervisoryStillNotSued = .established ∧
+    f.daysSinceRequest.isSome = true
+  holds := fun f =>
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.includeStartDay = .established
+
+@[legal_model] def art60ExcludeStartDayCandidate :
+    Interpretation.Candidate DerivativeSuitFacts where
+  id := "rural-collective.art60.wait15.exclude-start-day"
+  provisionId := "cn_03_024:2025-05-01:60.3"
+  methods := [.systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《中华人民共和国农村集体经济组织法》第60条第3款（不含首日之相对日序口径）"
+    effectiveDate := some 20250501
+    scopeNote := "候选解释：参照民法典不含首日的相对日序计期（d = 0 不计入），d ≤ 15 仍在等待期内、15 < d（即 16 ≤ d）方触发派生诉权；法定计日口径待法学复核。" }
+  status := .unverified
+  applies := fun f =>
+    (derivativeSuitAssessment.expected f).preSuitDemandValid = .established ∧
+    f.supervisoryRefused = .negated ∧
+    f.supervisoryStillNotSued = .established ∧
+    f.daysSinceRequest.isSome = true
+  holds := fun f =>
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.excludeStartDay = .established
+
+@[legal_model] structure Art60DayCountCandidateSet where
+  candidates : List (Interpretation.Candidate DerivativeSuitFacts)
+
+@[legal_model] def art60DayCountCandidates : LegalModel Art60DayCountCandidateSet :=
+  ⟨{ source := .inEdition ⟨"cn_03_024", "2025-05-01"⟩ 60 "3"
+       "监事会或者监事收到书面请求后拒绝提起诉讼或者自收到请求之日起十五日内未提起诉讼的，前款规定的提出书面请求的农村集体经济组织成员可以为农村集体经济组织的利益，以自己的名义向人民法院提起诉讼。"
+     supporting := [
+       ⟨derivativeSuitAssessment.reading.source, .relatedProvision,
+         "第60条第2款规定十名以上完全民事行为能力成员前置书面请求。"⟩]
+     methods := [.literal, .systematic]
+     conclusion := "《农村集体经济组织法》未明文规定第60条第3款十五日等待期是否计入收到请求当日，并列计入首日（15 ≤ d 满足等待期）与不含首日相对日序（15 < d 满足等待期）两项未核验候选读法，二者在 d = 15 处直接分歧。"
+     scopeNote := "两项候选解释均保持 unverified，不判定法定计日或节假日顺延，交法学复核裁断。"
+     externalFacts := ["前置书面请求是否成立、监事会或监事是否明确拒绝、截至当前是否仍未起诉及相对整日差 d。"] },
+   ⟨[art60IncludeStartDayCandidate, art60ExcludeStartDayCandidate]⟩⟩
 
 /-- **反隐藏冲突核心缺陷定理一（总账线索 `ca75a9afa105`）**：
 对任意具有完全民事行为能力的成员总数严格少于 10 人（`0 < totalCapableMembers < 10`）的小规模农村集体经济组织，
-无论有多少成员联名（任意 `requestingCapableMembers ≤ totalCapableMembers`），第 60 条第 2 款前置书面请求与第 3 款成员派生诉讼恒为 `.negated`（结构性无法启动）。 -/
+无论有多少成员联名（任意 `requestingCapableMembers ≤ totalCapableMembers`），第 60 条第 2 款前置书面请求与第 3 款成员派生诉讼（在全部两种计日候选口径下）恒为 `.negated`（结构性无法启动）。 -/
 theorem art60_small_org_deadlock (f : DerivativeSuitFacts)
     (hPos : 0 < f.totalCapableMembers)
     (hSmall : f.totalCapableMembers < 10)
     (hSub : f.requestingCapableMembers ≤ f.totalCapableMembers) :
     (derivativeSuitAssessment.expected f).preSuitDemandValid = .negated ∧
-    (derivativeSuitAssessment.expected f).memberDerivativeStanding = .negated := by
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.includeStartDay = .negated ∧
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.excludeStartDay = .negated := by
   have hNotBad : ¬ (f.totalCapableMembers = 0 ∨ f.requestingCapableMembers > f.totalCapableMembers) := by omega
   have hNotTen : ¬ (10 ≤ f.requestingCapableMembers) := by omega
   unfold derivativeSuitAssessment
@@ -375,26 +446,68 @@ theorem art60_small_org_deadlock (f : DerivativeSuitFacts)
     cases f.dutyBreachCausingLoss <;> cases f.orgFailedToSueTimely <;>
       cases f.writtenRequestToSupervisors <;> rfl
   rw [hDem]
-  exact ⟨rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl⟩
 
-/-- 第 60 条第 3 款 15 日等待期精确边界：未明确拒绝时，第 15 日仍在监事起诉期内不可自诉，第 16 日起方可起诉。 -/
-theorem art60_fifteen_day_boundary :
-    let base : DerivativeSuitFacts :=
-      ⟨.councilMember, .established, .established, 20, 10, .established, .negated, some 15, .established⟩
-    (derivativeSuitAssessment.expected base).memberDerivativeStanding = .negated ∧
-    (derivativeSuitAssessment.expected { base with daysSinceRequest := some 16 }).memberDerivativeStanding = .established ∧
-    (derivativeSuitAssessment.expected { base with supervisoryRefused := .established, daysSinceRequest := some 1 }).memberDerivativeStanding = .established := by
-  decide
+/-- 第 60 条第 3 款十五日等待期两种计日候选口径的精确边界与 `d = 15` 处分歧：
+1. 计入首日口径（`includeStartDay`）：`d = 14` 仍不可自诉、`d = 15` 可自诉，对任意 `d` 当且仅当 `15 ≤ d` 满足；
+2. 不含首日相对日序口径（`excludeStartDay`）：`d = 15` 仍不可自诉、`d = 16` 可自诉，对任意 `d` 当且仅当 `16 ≤ d` 满足；
+3. 明确拒绝起诉时，两种口径均无需等待十五日即可自诉；
+4. 两项候选解释均保持 `isCurrent = false`（`unverified`），并在 `d = 15` 处构成非空真 `Interpretation.DisagreeOn`。 -/
+theorem art60_fifteen_day_boundary (d : Nat) :
+    let mk := fun days =>
+      ({ defendantRole := .councilMember
+         dutyBreachCausingLoss := .established
+         orgFailedToSueTimely := .established
+         totalCapableMembers := 20
+         requestingCapableMembers := 10
+         writtenRequestToSupervisors := .established
+         supervisoryRefused := .negated
+         daysSinceRequest := some days
+         supervisoryStillNotSued := .established } : DerivativeSuitFacts)
+    (derivativeSuitAssessment.expected (mk 14)).memberDerivativeStanding.includeStartDay = .negated ∧
+    (derivativeSuitAssessment.expected (mk 15)).memberDerivativeStanding.includeStartDay = .established ∧
+    ((derivativeSuitAssessment.expected (mk d)).memberDerivativeStanding.includeStartDay = .established ↔ 15 ≤ d) ∧
+    (derivativeSuitAssessment.expected (mk 15)).memberDerivativeStanding.excludeStartDay = .negated ∧
+    (derivativeSuitAssessment.expected (mk 16)).memberDerivativeStanding.excludeStartDay = .established ∧
+    ((derivativeSuitAssessment.expected (mk d)).memberDerivativeStanding.excludeStartDay = .established ↔ 16 ≤ d) ∧
+    (derivativeSuitAssessment.expected { mk 1 with supervisoryRefused := .established }).memberDerivativeStanding.includeStartDay = .established ∧
+    (derivativeSuitAssessment.expected { mk 1 with supervisoryRefused := .established }).memberDerivativeStanding.excludeStartDay = .established ∧
+    art60IncludeStartDayCandidate.isCurrent = false ∧
+    art60ExcludeStartDayCandidate.isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun f : DerivativeSuitFacts =>
+        (derivativeSuitAssessment.expected f).preSuitDemandValid = .established ∧
+        f.supervisoryRefused = .negated ∧
+        f.supervisoryStillNotSued = .established ∧
+        f.daysSinceRequest.isSome = true)
+      art60IncludeStartDayCandidate.holds
+      art60ExcludeStartDayCandidate.holds := by
+  refine ⟨by decide, by decide, ?_, by decide, by decide, ?_, by decide, by decide, rfl, rfl, ?_⟩
+  · by_cases h : 14 < d
+    · have hle : 15 ≤ d := by omega
+      simp [derivativeSuitAssessment, h, hle, FactStatus.all, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+    · have hle : ¬ 15 ≤ d := by omega
+      simp [derivativeSuitAssessment, h, hle, FactStatus.all, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+  · by_cases h : 15 < d
+    · have hle : 16 ≤ d := by omega
+      simp [derivativeSuitAssessment, h, hle, FactStatus.all, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+    · have hle : ¬ 16 ≤ d := by omega
+      simp [derivativeSuitAssessment, h, hle, FactStatus.all, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+  · refine ⟨⟨.councilMember, .established, .established, 20, 10, .established, .negated, some 15, .established⟩,
+      ⟨by decide, rfl, rfl, rfl⟩, Or.inl ⟨rfl, ?_⟩⟩
+    simp [art60ExcludeStartDayCandidate, derivativeSuitAssessment, FactStatus.all, FactStatus.ofBool,
+      FactStatus.or, FactStatus.and]
 
 /-- **反隐藏冲突发现二（第 60 条第 1–2 款监事自审分流空白，待法学复核）**：
 当致损被告本身就是监事（`defendantRole = .supervisor`）且成员向理事会（而非向被告监事本人）提出书面请求时
 （`writtenRequestToSupervisors = .negated`），第 60 条第 2 款字面仅接受向“监事会或者监事”提出书面请求，
-从而否决成员前置请求与派生诉权——与《公司法》第 189 条区分“对董事向监事会请求、对监事向董事会请求”的双向交叉监督机制形成鲜明空白。 -/
+从而在全部两种计日候选口径下均否决成员前置请求与派生诉权——与《公司法》第 189 条区分“对董事向监事会请求、对监事向董事会请求”的双向交叉监督机制形成鲜明空白。 -/
 theorem art60_supervisor_defendant_self_petition_gap (f : DerivativeSuitFacts)
     (_hSup : f.defendantRole = .supervisor)
     (hToCouncilInstead : f.writtenRequestToSupervisors = .negated) :
     (derivativeSuitAssessment.expected f).preSuitDemandValid = .negated ∧
-    (derivativeSuitAssessment.expected f).memberDerivativeStanding = .negated := by
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.includeStartDay = .negated ∧
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.excludeStartDay = .negated := by
   unfold derivativeSuitAssessment
   dsimp only
   rw [hToCouncilInstead]
@@ -406,7 +519,7 @@ theorem art60_supervisor_defendant_self_petition_gap (f : DerivativeSuitFacts)
       cases (if f.totalCapableMembers = 0 ∨ f.requestingCapableMembers > f.totalCapableMembers then
         .undetermined else FactStatus.ofBool (decide (10 ≤ f.requestingCapableMembers))) <;> rfl
   rw [hDem]
-  exact ⟨rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- 候选修法补丁（小规模组织门槛）：将绝对人数门槛修正为 `min 10 totalCapableMembers`，保证任何有至少 1 名完全民事行为能力成员的组织均有可达子集。 -/
 @[legal_auxiliary "第60条小规模组织派生诉讼门槛修法补丁对照，不代表现行法条明文"]

@@ -13,7 +13,7 @@ import CnLaw.Kernel.Interpretation
 - 第 39–43、45 条：国务院财政部门财务会计制度、会前十五日置备四类年度文件供查阅（精确 14/15 日边界）、
   成员交易与非成员交易分别核算（联动第 44 条总账线索 `8c6028280338` 零成员交易盈余分母为零断裂）、
   公积金提取与三类法定用途及量化、成员账户三项必备记载、内部监事审计与外部中介审计双轨机制；
-- 第 48–50 条：四类解散事由（排除合并分立情形）、十五日内组建清算组及逾期申请法院指定、清算组六项职权、
+- 第 48–50 条：四类解散事由（排除合并分立情形）、十五日内组建清算组及逾期申请法院指定、清算组五项法定职责、
   十日通知/六十日公告及全员债权人已收通知免除公告例外、三十日/四十五日债权申报期限与申报期间严禁清偿禁令；
 - 第 52–55 条：清算方案四级清偿顺序与资不抵债强制申请破产、**国家财政直接补助形成财产在解散破产清算时严禁分配给成员的锁定规则**、
   清算组成员故意或重大过失赔偿责任，以及**破产财产在清偿破产费用和共益债务后优先清偿农民成员未结清交易款项的精确瀑布分配引擎（单位：分）**。
@@ -307,7 +307,7 @@ theorem art48_merger_exempt_and_fifteen_day_boundary :
     (dissolutionLiquidationTrigger.expected .assemblyResolution (some 16) .negated).courtDesignationAvailable = .established := by
   decide
 
-/-- 第 49 条：清算组自成立之日起接管合作社并履行的六项法定职责。 -/
+/-- 第 49 条：清算组自成立之日起接管合作社并履行的五项法定职责。 -/
 @[legal_model, legal_non_action] inductive LiquidationGroupDuty where
   | handleUnfinishedBusiness
   | cleanUpPropertyAndClaimsDebts
