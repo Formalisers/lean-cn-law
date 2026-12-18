@@ -126,6 +126,23 @@ def article_paragraphs(text, n):
     return [line.strip() for line in body.splitlines() if line.strip()]
 
 
+def article_location(text, n):
+    """Find the chapter and section of this address in this edition's body."""
+    number = article_number(n)
+    chapter = section = None
+    for heading in re.finditer(
+        rf"^第([{_NUMBER_CHARACTERS}]+)([章节条])([^\r\n]*)", text, re.M
+    ):
+        label = heading[0].strip()
+        if heading[2] == "章":
+            chapter, section = label, None
+        elif heading[2] == "节":
+            section = label
+        elif heading[1] == number:
+            return {"chapter": chapter, "section": section}
+    return None
+
+
 def article_evidence(n, selected_years=(1982, 1988, 1993, 1999, 2004, 2018)):
     """Read fixed files or replay the pinned inputs. Do not infer continuity."""
     reconstructed = editions()
@@ -143,6 +160,7 @@ def article_evidence(n, selected_years=(1982, 1988, 1993, 1999, 2004, 2018)):
         rows.append({
             "edition": SOURCES[f"{evidence[-1]}.txt"]["edition"],
             "kind": "reconstructed" if year in reconstructed else "fixed",
+            "location": article_location(text, n),
             "paragraphs": article_paragraphs(text, n),
             "sources": [
                 {key: row[key] for key in ("edition", "source_url", "sha256")}

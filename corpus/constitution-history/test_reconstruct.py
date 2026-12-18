@@ -4,7 +4,7 @@ import unittest
 
 from datetime import datetime, timedelta
 
-from reconstruct import EDITION_DATES, article_evidence, article_number, article_paragraphs, edition_at, editions, source
+from reconstruct import EDITION_DATES, article_evidence, article_location, article_number, article_paragraphs, edition_at, editions, source
 
 
 def article(text, number):
@@ -46,6 +46,33 @@ class HistoricalTexts(unittest.TestCase):
                 self.assertFalse(any(re.match(r"^第[一二三四五六七八九十百〇零]+[条章节]", p)
                                      for p in rows))
         self.assertIsNone(article_paragraphs(text, 144))
+
+    def test_author_chapter_and_section_follow_each_edition(self):
+        current = source("edition", 2018)
+        for n, chapter, section in [
+            (3, "第一章　总纲", None),
+            (32, "第一章　总纲", None),
+            (33, "第二章　公民的基本权利和义务", None),
+            (56, "第二章　公民的基本权利和义务", None),
+            (57, "第三章　国家机构", "第一节　全国人民代表大会"),
+            (124, "第三章　国家机构", "第七节　监察委员会"),
+            (129, "第三章　国家机构", "第八节　人民法院和人民检察院"),
+            (143, "第四章　国旗、国歌、国徽、首都", None),
+        ]:
+            with self.subTest(article=n):
+                self.assertEqual(article_location(current, n), {"chapter": chapter, "section": section})
+        for end, start, chapter in [
+            (32, 1, "第一章　总纲"),
+            (56, 33, "第二章　公民的基本权利和义务"),
+            (140, 57, "第三章　国家机构"),
+            (143, 141, "第四章　国旗、国歌、国徽、首都"),
+        ]:
+            self.assertEqual({article_location(current, n)["chapter"] for n in range(start, end + 1)},
+                             {chapter})
+        rows = article_evidence(124, (2004, 2018))["editions"]
+        self.assertIn("人民法院", rows[0]["location"]["section"])
+        self.assertEqual(rows[1]["location"]["section"], "第七节　监察委员会")
+        self.assertIsNone(article_location(current, 144))
 
     def test_version_selection(self):
         previous = None
