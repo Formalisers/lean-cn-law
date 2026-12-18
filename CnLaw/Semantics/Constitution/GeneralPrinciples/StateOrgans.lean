@@ -68,7 +68,7 @@ formalized_article article1
             -- AI 层级原文：名词短语｜工人阶级领导的、以工农联盟为基础的人民民主专政
             | NOUN
               -- AI 层级原文：动词短语｜工人阶级领导的、以工农联盟为基础的
-              | VERB
+              | VERB [coordination]
                   -- AI 层级原文：动词短语·修饰｜工人阶级领导的
                   | VERB .adjunction
                       (leadershipRef := NodeProjection.field stateNature.subjectBinding
@@ -130,20 +130,19 @@ formalized_article article1
                           { explanation := "在本款定义工人阶级领导这一动作；具体关系和适用时点按本款核对。"
                             value := .term leading
                             scopeFacets := [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] }
-                    -- 「的」只引用本句声明的领导关系。
-                    | PART "的" [leadershipRef]
+                    | PART "的" []
                         , { explanation := "把工人阶级领导接到人民民主专政。"
                             scopeFacets := [⟨"修饰范围", "直接限定「人民民主专政」；整个制度短语再修饰「社会主义」。"⟩] }
                     , { description := "由「工人」限定「阶级」，「领导」及其后的「的」把领导关系接到人民民主专政。"
                         syntaxRef := some `leadershipPhrase }
-                  | PUNCT "、" [leadershipRef, foundationRef] at_slot coordination
+                  | PUNCT "、" []
                       , { explanation := "标记同一并列组；此处已识别的成员是领导性质和基础性质。"
                           scopeFacets := [⟨"并列范围", "顿号标记分隔，不表示两项互为条件。"⟩] }
                   -- AI 层级原文：动词短语·修饰｜以工农联盟为基础的
                   | VERB .adjunction .conj
                       (foundationRef := NodeProjection.field stateNature.subjectBinding
                         `foundation .modifier (fun shape => Prod.mk shape.regime.id shape.alliance))
-                    | ADP "以" [foundationRef] at_slot foundationIntro
+                    | ADP "以" [] at_slot foundationIntro
                         , { explanation := "引出「以……为基础」的关系，后接作为基础的对象。"
                             scopeFacets := [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩] }
                     -- AI 层级原文：名词短语｜工农联盟
@@ -175,7 +174,7 @@ formalized_article article1
                                 (fun _ => ⟨⟨"cn.constitution.workerPeasantAlliance"⟩,
                                   stateNature.reading.retained⟩) =>
                                 node }
-                    | VERB "为" [foundationRef] at_slot foundationLink
+                    | VERB "为" [] at_slot foundationLink
                         , { explanation := "与「以」配对，连接工农联盟和基础限定。"
                             scopeFacets := [⟨"关系连接", "把工农联盟接到基础限定，不是独立的等同判断。"⟩] }
                     | NOUN "基础" =>
@@ -184,7 +183,7 @@ formalized_article article1
                             value := (.term
                               (⟨.foundation, stateNature.reading.retained⟩ : TemporalQualifier))
                             scopeFacets := [⟨"限定范围", "记录工农联盟是该政治制度的基础，不等于第二款所说的根本制度地位。"⟩] }
-                    | PART "的" [foundationRef]
+                    | PART "的" []
                         , { explanation := "把工农联盟为基础接到人民民主专政。"
                             scopeFacets := [⟨"修饰范围", "直接限定人民民主专政，不凭此确定任何人的参与。"⟩] }
                     , { description := "「以……为基础」以工农联盟为宾语，整个短语限定人民民主专政。"

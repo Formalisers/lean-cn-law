@@ -294,17 +294,60 @@ run_cmd do
 
 open CnLaw.Objects (ObjectId)
 
-private def firstClauseValueType (slot : Lean.Name) : Option Type :=
-  match (article1 .enacted1982).head? with
+private def firstClauseProjection (edition : CnLaw.Semantics.Constitution.Edition) (slot : Lean.Name) :
+    Option (String × GeneratedNodeModel) :=
+  match (article1 edition).head? with
   | none => none
   | some row =>
     match (PhraseStructure.Tree.terminals row.tree.tree).zipIdx.find?
       (fun entry => entry.1.1.slot == some slot) with
     | none => none
-    | some (_, pos) =>
-      match (row.generatedSyntaxModels Unit).find? (fun entry => entry.1 == pos) with
-      | none => none
-      | some (_, model) => some model.Value
+    | some ((_, word), pos) =>
+      ((row.generatedSyntaxModels Unit).find? (fun entry => entry.1 == pos)).map
+        (fun (_, model) => (word, model))
+
+private def firstClauseValueType (slot : Lean.Name) : Option Type :=
+  (firstClauseProjection .enacted1982 slot).map (·.2.Value)
+
+private def inheritedMarkerAgrees {Value : Type} (edition : CnLaw.Semantics.Constitution.Edition)
+    (slot : Lean.Name) (word : String) (expected : Value) : Prop :=
+  match firstClauseProjection edition slot with
+  | some (text, model) =>
+    text = word ∧ HEq model.model.expected expected ∧
+      model.model.reading.source.provision.edition = edition.value
+  | none => False
+
+-- Compare the actual generated marker model, not just a type or the unchanged quotation.
+-- In particular the punctuation keeps its own slot and its two different members, in order.
+private def orderedCoordination :=
+  CnLaw.Objects.PropertyCoordinationGroup.mk (Rest := [])
+    (stateNature.model Unit).expected.subject.id
+    (stateNature.leadershipRef.project Unit) (stateNature.foundationRef.project Unit) ()
+
+example : inheritedMarkerAgrees .enacted1982 `leadership "的"
+    (stateNature.leadershipRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+
+example : inheritedMarkerAgrees .amended2018 `leadership "的"
+    (stateNature.leadershipRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+
+example : inheritedMarkerAgrees .enacted1982 `coordination "、" orderedCoordination :=
+  ⟨rfl, HEq.rfl, rfl⟩
+
+example : inheritedMarkerAgrees .amended2018 `coordination "、" orderedCoordination :=
+  ⟨rfl, HEq.rfl, rfl⟩
+
+/-- error: an inherited relation requires one relation on the direct parent -/
+#guard_msgs in
+#check
+  (| VERB
+    | PART "的" [] , { explanation := "没有父关系。" })
+
+/-- error: a paired parent requires exactly two direct named relations -/
+#guard_msgs in
+#check
+  (| VERB
+    | VERB [coordination]
+      | PUNCT "、" [] , { explanation := "没有直接的并列成员。" })
 
 example : firstClauseValueType `leadership = some
     (TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId × TemporalConcept CnLaw.Objects.ObjectId) := rfl
