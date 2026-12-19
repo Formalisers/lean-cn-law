@@ -180,13 +180,19 @@ theorem art41_cooperation_duty_iff (o : AssistingOrgan) (d r : FactStatus) :
       gated auditing (isAuditee.and refusedOrFalse),
       gated auditing refusedOrFalse⟩⟩
 
-/-- 线索 `07b254a5983e` 形式化证明：第三方（`isAuditee = .negated`）拒绝配合时，
+/-- 线索 `07b254a5983e` 形式化证明：对任意三态输入全称锁定三项输出，并复验第三方（`isAuditee = .negated`）拒绝配合时，
 第 37 条协助义务成立、第 47 条直接审计处罚不成立（`.negated`），而第 41 条跨机关协助通道开启。 -/
 theorem art37_art47_third_party_asymmetry_theorem :
     art37vs47ThirdPartyAsymmetry.expected .established .negated .established =
       ⟨.established, .negated, .established⟩ ∧
     art37vs47ThirdPartyAsymmetry.expected .established .established .established =
-      ⟨.established, .established, .established⟩ := ⟨rfl, rfl⟩
+      ⟨.established, .established, .established⟩ ∧
+    (∀ (auditing isAuditee refused : FactStatus),
+      art37vs47ThirdPartyAsymmetry.expected auditing isAuditee refused =
+        ⟨gated auditing .established,
+         gated auditing (isAuditee.and refused),
+         gated auditing refused⟩) := by
+  exact ⟨rfl, rfl, fun _ _ _ => rfl⟩
 
 /-! ## 第 46 条：上级审计机关对下级违法审计决定的变更与撤销监督 -/
 

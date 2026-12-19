@@ -164,28 +164,53 @@ theorem art44_shared_one_year_boundary_no_inversion (v : ProfessionalViolation) 
        criminalReferral := crime
        lifetimePracticeBan := crime }⟩
 
-/-- 线索 `796e6523041f` 形式化核验：
-1. 恰好 5 年（60 个公历月）同时位于一般档 `[24, 60]` 与严重档 `[60, 120]` 的交集（共享边界而非完全重叠）；
-2. 严重档上限严格高于一般档（`60 < 120`）。 -/
+/-- 线索 `796e6523041f` 与第 45 条全称边界证明：
+1. 恰好 5 年（60 个公历月）同时位于一般档 `[24, 60]` 与严重档 `[60, 120]` 的交集（共享边界而非完全重叠），严重档上限严格高于一般档；
+2. 对任意情节、违法所得与犯罪事实，全称锁定停止从业区间、违法所得没收、刑事移送与本条终身禁业四项输出，证明本条终身禁业与刑事移送均恰在构罪时触发（未构罪者不触发本条终身禁业；本条不判断其他独立禁业事由）。 -/
 theorem art45_shared_five_year_boundary (g : Nat) :
     let ord := art45FalseReportSanction.expected false g false
     let sev := art45FalseReportSanction.expected true g false
     ord.suspensionMonthsRange = (24, 60) ∧
     sev.suspensionMonthsRange = (60, 120) ∧
     (24 ≤ 60 ∧ 60 ≤ 60) ∧ (60 ≤ 60 ∧ 60 ≤ 120) ∧
-    ord.suspensionMonthsRange.2 < sev.suspensionMonthsRange.2 := by
-  exact ⟨rfl, rfl, by omega, by omega, by simp [art45FalseReportSanction]⟩
+    ord.suspensionMonthsRange.2 < sev.suspensionMonthsRange.2 ∧
+    (∀ (s : Bool) (gains : Nat) (crime : Bool),
+      (art45FalseReportSanction.expected s gains crime).suspensionMonthsRange =
+        (if s then (60, 120) else (24, 60)) ∧
+      (art45FalseReportSanction.expected s gains crime).confiscateGainsFen = gains ∧
+      ((art45FalseReportSanction.expected s gains crime).criminalReferral = true ↔ crime = true) ∧
+      ((art45FalseReportSanction.expected s gains crime).lifetimePracticeBan = true ↔ crime = true)) := by
+  refine ⟨rfl, rfl, by omega, by omega, by simp [art45FalseReportSanction], ?_⟩
+  intro s gains crime
+  cases s <;> cases crime <;> simp [art45FalseReportSanction]
 
 /-- 跨条文严格证明（第 11 条 vs 第 45 条）：
-即便刑罚执行完毕已满五年（第 11 条一般五年从业禁止已解除，返回 `.negated`），
-若该罪系因签署虚假评估报告构成犯罪，第 45 条的终身不得从事评估业务仍持续成立。 -/
+1. 对任意情节、违法所得与犯罪事实，第 45 条的终身禁业与刑事移送均充要等价于构罪，且一般/严重停止从业区间不因构罪与否而混淆（附一般情节零所得未构罪 vs 构罪正反对照）；
+2. 即便刑罚执行完毕已满五年（第 11 条一般五年从业禁止已解除，返回 `.negated`），若该罪系因签署虚假评估报告构成犯罪，第 45 条的终身不得从事评估业务仍持续成立（此处仅判定第 45 条自身触发的终身禁业，不判断其他独立禁业事由）。 -/
 theorem art45_lifetime_ban_overrides_art11_five_year_expiry (s : Bool) (g : Nat) :
     let startDay : Ymd := { year := 2020, month := 1, day := 1 }
     let afterFiveYears : Ymd := { year := 2025, month := 1, day := 1 }
     criminalPracticeBar.expected
       ⟨.established, .established, .negated, none, some startDay, afterFiveYears⟩ = .negated ∧
-    (art45FalseReportSanction.expected s g true).lifetimePracticeBan = true := by
-  cases s <;> exact ⟨by decide, rfl⟩
+    (art45FalseReportSanction.expected s g true).lifetimePracticeBan = true ∧
+    (art45FalseReportSanction.expected false 0 false =
+      { suspensionMonthsRange := (24, 60)
+        confiscateGainsFen := 0
+        criminalReferral := false
+        lifetimePracticeBan := false }) ∧
+    (art45FalseReportSanction.expected false 0 true =
+      { suspensionMonthsRange := (24, 60)
+        confiscateGainsFen := 0
+        criminalReferral := true
+        lifetimePracticeBan := true }) ∧
+    (∀ (sev : Bool) (gains : Nat) (crime : Bool),
+      (art45FalseReportSanction.expected sev gains crime).lifetimePracticeBan = crime ∧
+      (art45FalseReportSanction.expected sev gains crime).criminalReferral = crime ∧
+      (art45FalseReportSanction.expected sev gains crime).suspensionMonthsRange =
+        (if sev then (60, 120) else (24, 60))) := by
+  refine ⟨by decide, by cases s <;> rfl, rfl, rfl, ?_⟩
+  intro sev gains crime
+  cases sev <;> cases crime <;> simp [art45FalseReportSanction]
 
 /-! ## 第 46 条：未经登记以评估机构名义执业、零违法所得罚款真空与旧称承接 -/
 
@@ -207,12 +232,21 @@ theorem art45_lifetime_ban_overrides_art11_five_year_expiry (s : Bool) (g : Nat)
        confiscateGainsFen := gainsFen
        fineRangeFen := gainsMultipleFineRange gainsFen }⟩
 
-/-- 第 46 条零违法所得罚款真空定理：无违法所得（0 分）时依法无罚款区间，而 1 分违法所得即触发 `[1, 5]` 分罚款。 -/
+/-- 第 46 条零违法所得罚款真空与全称金额定理：无违法所得（0 分）时依法无罚款区间，任意正数违法所得 `g > 0` 精确对应 `[g, 5*g]` 分罚款。 -/
 theorem art46_zero_gains_no_statutory_fine :
     (art46UnregisteredSanction.expected 0).fineRangeFen = none ∧
     (art46UnregisteredSanction.expected 1).fineRangeFen = some (1, 5) ∧
-    (art46UnregisteredSanction.expected 1000000).fineRangeFen = some (1000000, 5000000) := by
-  decide
+    (art46UnregisteredSanction.expected 1000000).fineRangeFen = some (1000000, 5000000) ∧
+    (∀ g : Nat,
+      (art46UnregisteredSanction.expected g).orderCeaseIllegalActivity = true ∧
+      (art46UnregisteredSanction.expected g).confiscateGainsFen = g ∧
+      (art46UnregisteredSanction.expected g).fineRangeFen =
+        if g = 0 then none else some (g, 5 * g)) := by
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  intro g
+  cases g with
+  | zero => simp [art46UnregisteredSanction, gainsMultipleFineRange]
+  | succ n => simp [art46UnregisteredSanction, gainsMultipleFineRange]
 
 /-! ## 第 47 条：评估机构九项一般违法（第 1 款）与未备案/不符第 15 条（第 2 款） -/
 
@@ -440,18 +474,43 @@ theorem arts46_48_stale_agency_divergence :
            windowStart.le r.penaltyDate && r.penaltyDate.le windowEnd
          if 3 ≤ qualifying.length then some (12, 60) else none⟩
 
+/-- 第 49 条精确公历一年窗口、排除停业及全称充要定理：
+1. 在起算日有效且精确算得公历一年届满日的前提下，对任意历史处罚列表 `records`，返回裁量停业/停止从业区间 `some (12, 60)`（表示“可以责令”，属可裁量区间而非自动停业）当且仅当闭区间 `[windowStart, windowEnd]` 内符合有效日期、违反本法且非停业类的记录不少于 3 条；无效起算日一律返回 `none`；
+2. 保留跨闰年满一年当日（2025-02-01，第 366 日）进入裁量区间、次日（2025-02-02）越窗不计入及三次中含一次停业处罚被排除的正反见证。 -/
 theorem art49_suspension_excluded_and_leap_year_window :
     let d1 : Ymd := { year := 2024, month := 2, day := 1 }
     let d2 : Ymd := { year := 2024, month := 8, day := 1 }
     let d3Leap : Ymd := { year := 2025, month := 2, day := 1 }
+    let d3Out : Ymd := { year := 2025, month := 2, day := 2 }
     d3Leap.toOrdinal - d1.toOrdinal = 366 ∧
     -- 2 次警告 + 1 次停业处罚不满足“停业以外累计三次”
     art49CumulativeSuspension.expected d1
       [⟨d1, true, false⟩, ⟨d2, true, false⟩, ⟨d3Leap, true, true⟩] = none ∧
-    -- 跨闰年满 1 公历年当日（第 366 日）的第 3 次非停业处罚仍落入一年窗口
+    -- 跨闰年满 1 公历年当日（第 366 日）的第 3 次非停业处罚仍落入一年窗口（可裁量区间）
     art49CumulativeSuspension.expected d1
-      [⟨d1, true, false⟩, ⟨d2, true, false⟩, ⟨d3Leap, true, false⟩] = some (12, 60) := by
-  decide
+      [⟨d1, true, false⟩, ⟨d2, true, false⟩, ⟨d3Leap, true, false⟩] = some (12, 60) ∧
+    -- 届满次日（2025-02-02）越出一年闭区间，不足三次，返回 none
+    art49CumulativeSuspension.expected d1
+      [⟨d1, true, false⟩, ⟨d2, true, false⟩, ⟨d3Out, true, false⟩] = none ∧
+    -- 全称充要判定：锁定任意有效起算日、届满日与历史记录列表
+    (∀ (windowStart windowEnd : Ymd) (records : List PriorPenaltyRecord),
+      windowStart.valid = true →
+      computePeriodEnd windowStart (.years 1) .excludeStartDay .noRollover
+        (fun _ => .workday) = .determined windowEnd →
+      (art49CumulativeSuspension.expected windowStart records = some (12, 60) ↔
+        3 ≤ (records.filter fun r =>
+          r.penaltyDate.valid && r.violatedThisLaw && !r.isSuspensionPenalty &&
+          windowStart.le r.penaltyDate && r.penaltyDate.le windowEnd).length)) ∧
+    (∀ (windowStart : Ymd) (records : List PriorPenaltyRecord),
+      windowStart.valid = false →
+      art49CumulativeSuspension.expected windowStart records = none) := by
+  refine ⟨by decide, by decide, by decide, by decide, ?_, ?_⟩
+  · intro windowStart windowEnd records hValid hEnd
+    simp only [art49CumulativeSuspension, hValid, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      hEnd]
+    split <;> simp_all
+  · intro windowStart records hInvalid
+    simp [art49CumulativeSuspension, hInvalid]
 
 /-! ## 第 50 条：评估机构对外替代赔偿与向故意/重大过失人员的追偿权 -/
 
@@ -639,12 +698,28 @@ theorem art52_non_statutory_client_no_admin_fine (v : StatutoryClientViolation)
        f.isStatutoryAppraisal && (f.targetIsInstitution || f.targetIsAppraiser)
      (breachesArt27, literalArt52)⟩
 
+/-- 第 8、27(3)、52(1)(3) 条完整判定与非评估师字面分歧证明：
+1. 对任意 `f : CollusionTargetFacts`，全称独立锁定两项输出：首项（第 27 条第 3 款禁令）当且仅当串通对象涵盖机构、评估师或其他评估从业人员任一；次项（第 52 条第 1 款第 3 项字面罚则）当且仅当属法定评估且串通对象涵盖机构或评估师；
+2. 给出具体正反对照（法定评估中仅串通非评估师为 `(true, false)`、仅串通评估师为 `(true, true)`、非法定评估中串通评估师为 `(true, false)`）并保留存在性分歧见证；此处仅刻画字面口径差异，不由此推定体系性免责或立法错误。 -/
 theorem art52_narrowing_vs_art27_counterexample :
-    ∃ f : CollusionTargetFacts,
+    (∃ f : CollusionTargetFacts,
       f.isStatutoryAppraisal = true ∧
       (art27vs52CollusionGap.expected f).1 = true ∧
-      (art27vs52CollusionGap.expected f).2 = false := by
-  exact ⟨⟨true, false, false, true⟩, rfl, rfl, rfl⟩
+      (art27vs52CollusionGap.expected f).2 = false) ∧
+    art27vs52CollusionGap.expected ⟨true, false, false, true⟩ = (true, false) ∧
+    art27vs52CollusionGap.expected ⟨true, false, true, false⟩ = (true, true) ∧
+    art27vs52CollusionGap.expected ⟨false, false, true, false⟩ = (true, false) ∧
+    (∀ f : CollusionTargetFacts,
+      ((art27vs52CollusionGap.expected f).1 = true ↔
+        f.targetIsInstitution = true ∨ f.targetIsAppraiser = true ∨
+        f.targetIsNonAppraiserProfessional = true) ∧
+      ((art27vs52CollusionGap.expected f).2 = true ↔
+        f.isStatutoryAppraisal = true ∧
+        (f.targetIsInstitution = true ∨ f.targetIsAppraiser = true))) := by
+  refine ⟨⟨⟨true, false, false, true⟩, rfl, rfl, rfl⟩, rfl, rfl, rfl, ?_⟩
+  intro f
+  rcases f with ⟨isStat, isInst, isApp, isNonApp⟩
+  cases isStat <;> cases isInst <;> cases isApp <;> cases isNonApp <;> decide
 
 /-! ## 第 53–55 条：协会违法、公职人员失职责任与施行日 -/
 

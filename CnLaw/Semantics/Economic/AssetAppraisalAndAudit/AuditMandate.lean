@@ -399,8 +399,13 @@ inductive AuditMatterArticle where
       if nonDelegable then .negated else inSuperiorJurisdiction,
       isMajorLowerMatter.and avoidsDuplicate⟩⟩
 
-/-- 第 31 条第 3 款绝对禁止授权硬红线定理：第 18、19、20 条审计事项一律不得授权下级审计机关，
-其余第 21–27 条事项在上级管辖范围内方可授权。 -/
+/-- 第 31 条四项输出全称锁定定理（管辖依据、争议指定、禁止下授红线、直接提级审计）：
+1. 对任意管辖依据（`a, b`）、争议与指定状态（`c, d`）、事项类型（`matter`）、是否属上级管辖（`inSup`）、是否下级重大事项（`m`）与是否避免不必要重复审计（`dup`），分别独立锁定四项输出：
+   - `jurisdictionEstablished = a.or b`（财政财务隶属或国有资源资产监管关系）；
+   - `disputeResolvedByCommonSuperior = gated c d`（争议存在时以共同上级指定为准）；
+   - `delegationToLowerPermitted`：第 18、19、20 条不论是否属上级管辖均恒为 `.negated`，其余第 21–27 条事项精确等于 `inSup`（三态保真）；
+   - `directAuditBySuperiorPermitted = m.and dup`（须同时满足下级重大事项及避免不必要重复审计两条件）；
+2. 显式复验第 21 条事项在属上级/不属/待查三态下的下授结果、第 20 条绝对不得下授，以及直接提级在下级一般事项、重大事项已避免重复、避免重复待核三组情形下的精确取值。 -/
 theorem art31_non_delegation_hard_bar (a b c d m dup : FactStatus) :
     (assessArt31Jurisdiction.expected a b c d .art18BudgetExecution .established m dup).delegationToLowerPermitted =
       .negated ∧
@@ -409,8 +414,32 @@ theorem art31_non_delegation_hard_bar (a b c d m dup : FactStatus) :
     (assessArt31Jurisdiction.expected a b c d .art20CentralBank .established m dup).delegationToLowerPermitted =
       .negated ∧
     (assessArt31Jurisdiction.expected a b c d .art21To27OtherMandate .established m dup).delegationToLowerPermitted =
-      .established := by
-  exact ⟨rfl, rfl, rfl, rfl⟩
+      .established ∧
+    (assessArt31Jurisdiction.expected a b c d .art21To27OtherMandate .negated m dup).delegationToLowerPermitted =
+      .negated ∧
+    (assessArt31Jurisdiction.expected a b c d .art21To27OtherMandate .undetermined m dup).delegationToLowerPermitted =
+      .undetermined ∧
+    (assessArt31Jurisdiction.expected a b c d .art21To27OtherMandate .negated .negated .established).directAuditBySuperiorPermitted =
+      .negated ∧
+    (assessArt31Jurisdiction.expected a b c d .art21To27OtherMandate .negated .established .established).directAuditBySuperiorPermitted =
+      .established ∧
+    (assessArt31Jurisdiction.expected a b c d .art21To27OtherMandate .negated .established .undetermined).directAuditBySuperiorPermitted =
+      .undetermined ∧
+    (∀ (fs sa disp supDec : FactStatus) (matter : AuditMatterArticle)
+        (inSup majorLow noDup : FactStatus),
+      (assessArt31Jurisdiction.expected fs sa disp supDec matter inSup majorLow noDup).jurisdictionEstablished =
+        fs.or sa ∧
+      (assessArt31Jurisdiction.expected fs sa disp supDec matter inSup majorLow noDup).disputeResolvedByCommonSuperior =
+        gated disp supDec ∧
+      (assessArt31Jurisdiction.expected fs sa disp supDec matter inSup majorLow noDup).delegationToLowerPermitted =
+        (match matter with
+         | .art18BudgetExecution | .art19BudgetDraftReport | .art20CentralBank => .negated
+         | .art21To27OtherMandate => inSup) ∧
+      (assessArt31Jurisdiction.expected fs sa disp supDec matter inSup majorLow noDup).directAuditBySuperiorPermitted =
+        majorLow.and noDup) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro fs sa disp supDec matter inSup majorLow noDup
+  cases matter <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
 @[legal_model] structure Art32InternalAuditResult where
   auditeeInternalAuditDutyMet : FactStatus
