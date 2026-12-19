@@ -22,6 +22,7 @@ from lean_module_path import module_name_for_path, source_path_for_module, valid
 REGISTRATIONS = ROOT / "scripts/norm_verify_registrations.json"
 REQUIRED_REGRESSIONS = ROOT / "scripts/tests/fixtures/norm_verify_required_regressions.json"
 WITNESSES = ROOT / "scripts/norm_verify_witnesses.lean"
+CONSTITUTION_TEST = ROOT / "Tests/Constitution/NormWitnesses.lean"
 OUTPUT = ROOT / "CnLaw/Generated/NormVerify.lean"
 LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 HEADER = ["-- @norm-verify-advisory",
@@ -100,22 +101,40 @@ def render_argument(argument: dict[str, str], output: Path) -> str:
     raise ValueError(f"Unsupported argument registration: {argument}")
 
 
-def reviewed_sections() -> dict[str, str]:
-    text = WITNESSES.read_text(encoding="utf-8")
-    sections = {}
+def read_witness_file(text: str, sections: dict[str, str]) -> None:
+    remainder = text
     for block in re.findall(r"(?ms)^section\n.*?^end[ \t]*$", text):
         name, = re.findall(r"^namespace (\S+)$", block, re.MULTILINE)[:1]
         if name in sections:
             raise ValueError(f"Duplicate witness section: {name}")
         sections[name] = block
-    # Only the source header may sit outside reviewed sections.
-    remainder = text
-    for block in sections.values():
         remainder = remainder.replace(block, "", 1)
+    # Only the source header may sit outside reviewed sections.
     remainder = re.sub(r"^import \S+\n", "", remainder, flags=re.MULTILINE)
     remainder = re.sub(r"/-!.*?-/", "", remainder, flags=re.DOTALL)
     if remainder.strip():
         raise ValueError("Unregistered witness commands outside a reviewed section")
+
+
+def reviewed_sections() -> dict[str, str]:
+    sections = {}
+    read_witness_file(WITNESSES.read_text(encoding="utf-8"), sections)
+    test = CONSTITUTION_TEST.read_text(encoding="utf-8")
+    # The test compiles independently. Its private aliases must be the exact
+    # projections substituted by the generator, never a second source of facts.
+    registrations = json.loads(REGISTRATIONS.read_text(encoding="utf-8"))
+    for group in registrations["groups"]:
+        for owner, bindings in group.get("witness_source_projections", {}).items():
+            if owner in sections:
+                continue
+            for name, argument in bindings.items():
+                line = f"private abbrev {name} := {render_argument(argument, OUTPUT)}\n"
+                if test.count(line) != 1 or line not in test.partition("section\n")[0]:
+                    raise ValueError(f"Missing or changed standalone witness projection: {name}")
+                test = test.replace(line, "", 1)
+    if "include_str" in test:
+        raise ValueError("Standalone witnesses must use the registered source arguments")
+    read_witness_file(test, sections)
     return sections
 
 

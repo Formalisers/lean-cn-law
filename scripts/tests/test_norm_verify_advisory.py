@@ -773,6 +773,25 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not uniquely located"):
             historical_article(text + "\n第一条 重复。", 1)
 
+    def test_standalone_witnesses_share_registration_and_reject_drift(self):
+        from generation import build_norm_verify as build
+        text = build.CONSTITUTION_TEST.read_text(encoding="utf-8")
+        key = "CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation"
+        sections = build.reviewed_sections()
+        self.assertIn(sections[key], text)
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "witness.lean"
+            with patch.object(build, "CONSTITUTION_TEST", path):
+                for bad, diagnostic in [
+                    (text.replace("cityLegislationScope.reading.source",
+                                  "provincialLegislationScope.reading.source", 1), "standalone witness"),
+                    (text + sections[key] + "\n", "Duplicate witness"),
+                    (text + "def extra := true\n", "Unregistered witness"),
+                ]:
+                    path.write_text(bad, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        build.reviewed_sections()
+
     def test_reviewed_source_projections_do_not_require_raw_source_declarations(self):
         from generation.build_norm_verify import render_witness_sources, render_argument, OUTPUT
         primary = {"model_source": "Fixture.binding"}
