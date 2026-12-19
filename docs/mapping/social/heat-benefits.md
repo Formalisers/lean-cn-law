@@ -9,3 +9,13 @@
 - 第十一条。高温作业，或单位在高温天气期间安排在高温自然气象环境下作业，都触发供给义务。饮料不足、不符合卫生标准、缺少必需药品，任一项即可确认供给有缺（`supply_breach_iff`）。钱物替代饮料、饮料充抵高温津贴分别核查。这里仅处理本条两项禁令，[2016 年防暑降温通知](https://www.mem.gov.cn/gk/gwgg/201606/t20160608_241540.shtml)另提及药品。
 
 三种候选在 `Interpretation.Candidate` 中均标为 `unverified`。同一组事实下，累积读法确认的义务在共用天气前提的读法下也成立，后者确认的义务在独立并列读法下也成立（`candidate_chain`）。开头的 35℃ 和上文的 34.9℃ 分别说明两个逆命题不成立。候选只记录能否确认义务，事实待核时须对照 `allowance` 的三值结果。
+
+## 候选和供给义务的核对方法
+
+模块 `CnLaw.Semantics.Social.LaborContract.HeatBenefits`，命名空间 `CnLaw.Semantics.HeatBenefits`。
+
+| 依据 | 核对内容 | 定理 |
+| --- | --- | --- |
+| 第十七条第二款 | 逐一核对公开候选是否按所选读法判断原始事实。适用范围另核，三种读法的单向蕴含关系在公开入口同样成立 | `candidate_expected`、`public_candidate_chain` |
+| 第十一条第一款 | 先判断实物是否有缺，再结合供给义务判断是否违反。若已排除高温作业且已确认高温自然气象环境下的作业安排，缺少公告气温时，即便实物有缺，供给义务和违反判断仍待核 | `shortage_iff`、`supply_breach_iff`、`missing_report` |
+| 第十一条第二款 | 替代饮料和充抵津贴分别保留各自的核查结果 | `prohibitions_substitution`、`prohibitions_offset` |

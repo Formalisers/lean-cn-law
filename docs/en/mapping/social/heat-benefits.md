@@ -9,3 +9,13 @@ The published daily high is exactly 35°C. An employer assigns open-air work but
 - Article 11. High-temperature work or an assignment in naturally hot conditions during qualifying weather triggers the supply duty. Insufficient drinks, failure to meet hygiene standards or missing essential medicines each establish a shortfall (`supply_breach_iff`). Check separately for substituting money or goods for drinks and crediting drinks against the heat allowance. These prohibitions are scoped to this article. A [2016 notice](https://www.mem.gov.cn/gk/gwgg/201606/t20160608_241540.shtml) also mentions medicines.
 
 All three candidates are `unverified` in `Interpretation.Candidate`. On the same facts, a duty under the cumulative reading also holds under the shared weather reading. The latter implies the independent alternatives (`candidate_chain`). The 35°C and 34.9°C examples respectively refute the two converses. The candidates record positive findings only. Consult the three-valued result of `allowance` when evidence is incomplete.
+
+## Checking the candidates and the supply duty
+
+Module `CnLaw.Semantics.Social.LaborContract.HeatBenefits`, namespace `CnLaw.Semantics.HeatBenefits`.
+
+| Provision | What to check | Theorems |
+| --- | --- | --- |
+| Article 17, paragraph 2 | Each public candidate applies the selected reading to the original facts. Applicability is assessed separately. The same one-way implications hold for the public candidates. | `candidate_expected`, `public_candidate_chain` |
+| Article 11, paragraph 1 | A shortfall establishes a breach only if the supply duty applies. Suppose high-temperature work is ruled out and an assignment in naturally hot conditions is confirmed. Without a published temperature, both duty and breach remain unresolved even with a known shortfall. | `shortage_iff`, `supply_breach_iff`, `missing_report` |
+| Article 11, paragraph 2 | The result for substituting money or goods for drinks is independent of the result for crediting drinks against an allowance. | `prohibitions_substitution`, `prohibitions_offset` |

@@ -288,6 +288,18 @@ theorem unresolved_shortage (hot natural q h m : FactStatus) (t : Option Int)
     supplyBreach.expected hot t natural q h m = .undetermined := by
   simp only [supplyBreach, pending, short, FactStatus.and_established]
 
+theorem prohibitions_substitution (substitution offset : FactStatus) :
+    (prohibitions.expected substitution offset).1 = substitution := rfl
+
+theorem prohibitions_offset (substitution offset : FactStatus) :
+    (prohibitions.expected substitution offset).2 = offset := rfl
+
+-- 第十一条第二款。只替代、只充抵，以及另一项事实待核。
+example : prohibitions.expected .established .negated = (.established, .negated) := by decide
+example : prohibitions.expected .negated .established = (.negated, .established) := by decide
+example : prohibitions.expected .established .undetermined = (.established, .undetermined) := by decide
+example : prohibitions.expected .undetermined .established = (.undetermined, .established) := by decide
+
 example : supplyBreach.expected .established none .negated .established .established .negated =
     .established ∧ prohibitions.expected .negated .negated = (.negated, .negated) := by decide
 example : (candidateRule.expected .sharedWeather).status = .unverified ∧
@@ -306,7 +318,31 @@ example : supplyDue.expected .negated (some 350) .established = .established ∧
     postAllowance.expected .negated = .negated ∧
     allowance.expected .separate (some 350) .negated .established = .negated := by decide
 example : missingSupplies.expected .established .established .undetermined = .undetermined ∧
-    missingSupplies.expected .established .negated .undetermined = .established ∧
-    prohibitions.expected .negated .established = (.negated, .established) := by decide
+    missingSupplies.expected .established .negated .undetermined = .established := by decide
+
+/-- 第十七条第二款。公开候选须使用所选读法的原始事实，适用范围另核。 -/
+theorem candidate_expected (r : Reading) (f : WorkFacts) :
+    ((candidateRule.expected r).holds f ↔
+      allowance.expected r f.published f.outdoor f.canCool = .established) ∧
+    ((candidateRule.expected r).applies f ↔ f.covered = .established) :=
+  ⟨Iff.rfl, Iff.rfl⟩
+
+theorem public_candidate_chain (f : WorkFacts) :
+    ((candidateRule.expected .cumulative).holds f →
+      (candidateRule.expected .sharedWeather).holds f) ∧
+    ((candidateRule.expected .sharedWeather).holds f →
+      (candidateRule.expected .separate).holds f) :=
+  candidate_chain f
+
+/-- 第十一条第一款。已排除高温作业且确认自然环境作业安排时，缺少气象公告
+仍需核查供给义务。即便已知实物有缺，也不能据此直接确认或排除违反。 -/
+theorem missing_report (hot natural q h m : FactStatus)
+    (excluded : hot = .negated) (assigned : natural = .established) :
+    supplyDue.expected hot none natural = .undetermined ∧
+    (missingSupplies.expected q h m = .established →
+      supplyBreach.expected hot none natural q h m = .undetermined) := by
+  subst hot
+  subst natural
+  exact ⟨rfl, unresolved_shortage .negated .established q h m none rfl⟩
 
 end CnLaw.Semantics.HeatBenefits
