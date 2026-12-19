@@ -190,3 +190,28 @@ private def otherRightsAt (edition : Edition) (rightsStatus interestsStatus : Fa
     if subject == individualSupplement.individualEconomy && character == individualSupplement.individualCharacter
       then .established else .negated) == .negated
 #guard privateSupplement.supplementFromSource .undetermined (fun _ _ => .established) == .undetermined
+
+#guard protectAndAdministerPrivate.protectedObjects .established protectAndAdministerPrivate.state
+  (fun id nature => if id == permitPrivateEconomy.privateEconomy && nature == permitPrivateEconomy.privateCharacter
+    then .established else .negated)
+  (fun _ key => if key == protectAndAdministerPrivate.right then .negated else .undetermined)
+  == [(.duty, protectAndAdministerPrivate.right, .negated), (.duty, protectAndAdministerPrivate.interest, .undetermined)]
+#guard protectAndAdministerPrivate.regulation .established protectAndAdministerPrivate.state
+  (fun id _ => if id == permitPrivateEconomy.privateEconomy then .established else .negated)
+  (fun implementation key => if implementation != protectAndAdministerPrivate.implementation then .negated
+    else if key == protectAndAdministerPrivate.supervise then .undetermined else .established)
+  == [(protectAndAdministerPrivate.guide, .established), (protectAndAdministerPrivate.supervise, .undetermined),
+      (protectAndAdministerPrivate.manage, .established)]
+#guard (protectAndAdministerPrivate.regulation .established protectAndAdministerPrivate.state
+  (fun id _ => if id == individualSupplement.individualEconomy then .established else .negated)
+  (fun _ _ => .established)).all (·.2 == .negated)
+#guard (administerIndividualAndPrivate.regulation .established administerIndividualAndPrivate.state
+  (fun id nature => if id == individualSupplement.individualEconomy && nature == individualSupplement.individualCharacter
+    then .established else .negated)
+  (fun implementation key => if implementation == administerIndividualAndPrivate.implementation
+    then if key == protectAndAdministerPrivate.manage then .undetermined else .established else .negated))
+  == [(protectAndAdministerPrivate.guide, .established), (protectAndAdministerPrivate.supervise, .established),
+      (protectAndAdministerPrivate.manage, .undetermined)]
+#guard (administerIndividualAndPrivate.regulation .established administerIndividualAndPrivate.state
+  (fun id _ => if id == marketComponent.nonPublicEconomy then .established else .negated)
+  (fun _ _ => .established)).all (·.2 == .negated)
