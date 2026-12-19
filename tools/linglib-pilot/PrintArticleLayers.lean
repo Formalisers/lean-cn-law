@@ -43,6 +43,29 @@ private partial def layers (f : FileMap) (s : Syntax) : List Json :=
     let pos := f.toPosition (s.getPos?.getD ⟨0⟩)
     Json.mkObj [("line",toJson pos.line),("role",toJson role),("quotation",toJson (quotation s))] :: nested
   else nested
+private partial def requestsInheritance (rhs : TSyntax `term) : Bool :=
+  match rhs with
+  | `(($inner:term)) => requestsInheritance inner
+  | `(.fromSyntax) => true
+  | _ => false
+
+private def inheritedField (field : TSyntax `Lean.Parser.Term.structInstField) : Bool :=
+  match field with
+  | `(Lean.Parser.Term.structInstField| $name:ident := $rhs:term) =>
+    name.getId.eraseMacroScopes == `value && requestsInheritance rhs
+  | _ => false
+
+-- The advisory runs on raw syntax. Parentheses must not hide an explicit request
+-- for inheritance, and a different field or a bound value is not such a request.
+run_cmd do
+  let direct ← `(Lean.Parser.Term.structInstField| value := .fromSyntax)
+  let wrapped ← `(Lean.Parser.Term.structInstField| value := ((.fromSyntax)))
+  let other ← `(Lean.Parser.Term.structInstField| other := .fromSyntax)
+  let bound ← `(Lean.Parser.Term.structInstField| value := .term x)
+  unless inheritedField direct && inheritedField wrapped &&
+      !inheritedField other && !inheritedField bound do
+    throwError "unexpected classification of a source field"
+
 -- An authored spelling and POS alone is not a semantic binding.
 -- This is a finding list, not a proof of coverage or of rule consumption.
 private partial def bareLeaves (f : FileMap) (s : Syntax)
@@ -65,8 +88,7 @@ private partial def bareLeaves (f : FileMap) (s : Syntax)
   else if s.isOfKind `CnLaw.Syntax.articleWrittenFieldsLeaf then
     match (⟨s⟩ : TSyntax `articleIndentedLine) with
     | `(articleIndentedLine| | $tag:ident $word:str $[. $_:ident]? , { $fields:structInstField,* }) =>
-      if fields.getElems.any (fun field =>
-        String.ofList ((field.raw.reprint.getD "").toList.filter (fun c => !c.isWhitespace)) == "value:=.fromSyntax") then
+      if fields.getElems.any inheritedField then
         finding tag.getId.toString word.getString "unverified-inheritance"
       else []
     | _ => []
