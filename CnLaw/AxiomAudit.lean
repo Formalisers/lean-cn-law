@@ -1,4 +1,3 @@
-import CnLaw.Kernel.Interpretation.ParentTransport
 import CnLaw
 
 /-!
@@ -148,7 +147,6 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.articlesStrictlyIncreasing_of_numbering_ok
 -- CnLaw.Kernel.Interpretation
 #print axioms CnLaw.Interpretation.NodeObservation.ApplicableDifferenceAt.disagreeOn
-#print axioms CnLaw.Interpretation.NodeObservation.ComparisonEvidence.agrees
 #print axioms CnLaw.Interpretation.NodeObservation.DifferenceAt.comparison
 #print axioms CnLaw.Interpretation.NodeObservation.DifferenceAt.sameJudgmentHere
 #print axioms CnLaw.Interpretation.authority_activeOn_after_end_false
@@ -167,6 +165,8 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Interpretation.single_branch_failure_refutes_robustOn
 #print axioms CnLaw.Interpretation.superseded_not_in_current
 #print axioms CnLaw.Interpretation.unverified_not_in_current
+-- CnLaw.Kernel.Interpretation.ParentTransport
+#print axioms CnLaw.Interpretation.NodeObservation.ComparisonEvidence.agrees
 -- CnLaw.Kernel.InterpretiveAuthority
 #print axioms CnLaw.InterpretiveAuthority.draft_carrier_not_authorized
 #print axioms CnLaw.InterpretiveAuthority.eligible_requires_basis_binding
@@ -177,6 +177,7 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.InterpretiveAuthority.unauthorized_has_no_binding
 #print axioms CnLaw.InterpretiveAuthority.wrong_document_number_not_authorized
 -- CnLaw.Kernel.LegalModel
+#print axioms CnLaw.LegalModel.TemporalFactRelation.asProperty_toRelation
 #print axioms CnLaw.LegalModel.supportedEdition_hasRule
 -- CnLaw.Kernel.LegalModel.TemporalQuery
 #print axioms CnLaw.LegalModel.ClassificationEvidence.judgesObjectAt_unique
@@ -199,13 +200,41 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.OfficeHolding.lookup_unique_sound
 #print axioms CnLaw.OfficeHolding.missing_record_is_undetermined
 #print axioms CnLaw.OfficeHolding.unconfirmed_holder_is_undetermined
+-- CnLaw.Kernel.OfficeHolding.Temporal
+#print axioms CnLaw.OfficeHolding.Temporal.credential_of_confirmed_holder
+#print axioms CnLaw.OfficeHolding.Temporal.credential_of_conflict
 -- CnLaw.Kernel.Organization
 #print axioms CnLaw.Organization.FactStatus.all_eq_established_iff
+#print axioms CnLaw.Organization.FactStatus.all_eq_negated_iff
+#print axioms CnLaw.Organization.FactStatus.all_eq_undetermined_iff
 #print axioms CnLaw.Organization.FactStatus.and_eq_established_iff
+#print axioms CnLaw.Organization.FactStatus.and_eq_negated_iff
+#print axioms CnLaw.Organization.FactStatus.and_eq_undetermined_iff
 #print axioms CnLaw.Organization.FactStatus.and_established
+#print axioms CnLaw.Organization.FactStatus.and_negated
 #print axioms CnLaw.Organization.FactStatus.and_undetermined_not_established
+#print axioms CnLaw.Organization.FactStatus.any_eq_established_iff
+#print axioms CnLaw.Organization.FactStatus.any_eq_negated_iff
+#print axioms CnLaw.Organization.FactStatus.any_eq_undetermined_iff
+#print axioms CnLaw.Organization.FactStatus.eq_iff_established_and_negated
+#print axioms CnLaw.Organization.FactStatus.eq_undetermined_iff_not_established_and_not_negated
+#print axioms CnLaw.Organization.FactStatus.eq_undetermined_iff_of_established_negated
 #print axioms CnLaw.Organization.FactStatus.established_and
+#print axioms CnLaw.Organization.FactStatus.established_or
+#print axioms CnLaw.Organization.FactStatus.negated_and
+#print axioms CnLaw.Organization.FactStatus.negated_or
+#print axioms CnLaw.Organization.FactStatus.not_eq_established_iff
+#print axioms CnLaw.Organization.FactStatus.not_eq_negated_iff
+#print axioms CnLaw.Organization.FactStatus.not_eq_undetermined_iff
+#print axioms CnLaw.Organization.FactStatus.not_not
+#print axioms CnLaw.Organization.FactStatus.ofBool_eq_established_iff
+#print axioms CnLaw.Organization.FactStatus.ofBool_eq_negated_iff
+#print axioms CnLaw.Organization.FactStatus.ofBool_ne_undetermined
+#print axioms CnLaw.Organization.FactStatus.or_eq_established_iff
 #print axioms CnLaw.Organization.FactStatus.or_eq_negated_iff
+#print axioms CnLaw.Organization.FactStatus.or_eq_undetermined_iff
+#print axioms CnLaw.Organization.FactStatus.or_established
+#print axioms CnLaw.Organization.FactStatus.or_negated
 #print axioms CnLaw.Organization.distinct_actor_without_chain_never_authorized
 #print axioms CnLaw.Organization.dynamicDivision_ended_not_anchored
 #print axioms CnLaw.Organization.evaluateAdjustmentWithTerritories_territory_conflict
@@ -11741,10 +11770,6 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.TrustEnforcement.priority_only
 
 -- === CnLaw.Semantics.Constitution ===
--- CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.prohibitUndermine.organizationInterpretationsCompetition
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.prohibitUndermine.personInterpretationsCompetition
-#print axioms CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSystem.socialismInterpretationsCompetition
 -- CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 #print axioms CnLaw.Semantics.Constitution.art89Grant_missing
 #print axioms CnLaw.Semantics.Constitution.art89Grant_wrongActor
