@@ -78,7 +78,8 @@ attribute [legal_auxiliary "属于第2条内水范围但不在第30条第2款“
 - `directQuotaAuthority organ`：第30条第2款条内直接写明捕捞限额总量确定机关；
 - `delegatedToCompanionRules`：第30条第4款将特殊种类渔业资源限额管理转致国务院渔业渔政主管部门有关规定（存在条内管理转致路径，但总量确定主体须核配套规定，既不径认条内已直接写明确定主体，亦不得从转致推定无授权）；
 - `unlistedInArt30`：第30条第2、4款条内既未直接写明总量确定机关，亦未设置转致管理路径（仅反映本条条内未列，不直接断言全法体系无授权）。 -/
-@[legal_model, legal_non_action] inductive Art30ManagementPath where
+@[legal_auxiliary "第30条第2、4款限额管理路径三分结果类型（区分第2款直接确定机关、第4款转致配套规定及条内未列），各水域分类与第2款直接确定机关均已由 art30ListedQuotaClasses 与 art30Organs 绑定原文枚举"]
+inductive Art30ManagementPath where
   | directQuotaAuthority (organ : QuotaSettingOrgan)
   | delegatedToCompanionRules
   | unlistedInArt30
