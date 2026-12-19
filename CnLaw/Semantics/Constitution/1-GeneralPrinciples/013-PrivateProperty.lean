@@ -299,7 +299,14 @@ formalized_article article13
     | VERB
       -- AI 层级原文：介词短语·修饰｜为了公共利益的需要
       | ADP .adjunction
-        | ADP "为了"
+        | ADP "为了" =>
+            model_word forPublicNeed :
+              ((ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) :=
+              (fun evidence asset interest publicCharacter need =>
+                evidence asset interest publicCharacter need) =>
+              { explanation := "本次措施必须对应这一财产的公共利益需要，不能用另一财产的需要替代。",
+                value := .term forPublicNeed }
         -- AI 层级原文：名词短语｜公共利益的需要
         | NOUN
           -- AI 层级原文：名词短语·修饰｜公共利益的
@@ -323,7 +330,13 @@ formalized_article article13
             { explanation := "条件成立才有权力；有权本身不是已行使。", value := .term acquisitionModality }
       -- AI 层级原文：介词短语·修饰｜依照法律规定
       | ADP .adjunction
-        | ADP "依照"
+        | ADP "依照" =>
+            model_word inAccordance :
+              ((ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) :=
+              (fun evidence asset act statute provision => evidence asset act statute provision) =>
+              { explanation := "须核对同一财产、同一措施及具体适用规定；不能借用另一措施的依据。",
+                value := .term inAccordance }
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
           | NOUN "法律" =>
@@ -334,7 +347,14 @@ formalized_article article13
                 { explanation := "两种取得方式都须另有法律依据。", value := .term basis }
       -- AI 层级原文：介词短语·修饰｜对公民的私有财产
       | ADP .adjunction
-        | ADP "对"
+        | ADP "对" =>
+            model_word directedAt :
+              ((ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → ObjectId → FactStatus) →
+                ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) :=
+              (fun identity title owner asset citizen privateClass =>
+                (identity owner citizen).and (title owner asset privateClass)) =>
+              { explanation := "公民身份和私有权属必须指向这一权利人和这一财产。",
+                value := .term directedAt }
         -- AI 层级原文：名词短语｜公民的私有财产
         | NOUN
           -- AI 层级原文：名词短语·修饰｜公民的
@@ -428,13 +448,14 @@ formalized_article article13
                 ((NKind × FactStatus) × (NKind × ObjectId × FactStatus))) :=
               (fun inScope actor owner asset identity hasPrivateTitle purpose legal authorizes exercises =>
                 let scope := if actor == acquirePrivateProperty.state then inScope else .negated
-                let qualifyingTitle := (identity owner acquirePrivateProperty.citizenScope).and
-                  (hasPrivateTitle owner asset acquirePrivateProperty.privateCharacter)
-                let needed := purpose asset acquirePrivateProperty.interest acquirePrivateProperty.publicPurpose
-                  acquirePrivateProperty.need
+                let qualifyingTitle := acquirePrivateProperty.directedAt identity hasPrivateTitle owner asset
+                  acquirePrivateProperty.citizenScope acquirePrivateProperty.privateCharacter
+                let needed := acquirePrivateProperty.forPublicNeed purpose asset
+                  acquirePrivateProperty.interest acquirePrivateProperty.publicPurpose acquirePrivateProperty.need
                 let each := fun act =>
                   let allowed := (scope.and qualifyingTitle).and (needed.and
-                    ((legal asset act acquirePrivateProperty.statute acquirePrivateProperty.basis).and
+                    ((acquirePrivateProperty.inAccordance legal asset act
+                      acquirePrivateProperty.statute acquirePrivateProperty.basis).and
                       (authorizes owner asset act)))
                   (allowed, acquirePrivateProperty.compensationFollows allowed
                     (exercises asset acquirePrivateProperty.implementation act))
@@ -632,4 +653,22 @@ private def modernAcquisition (lawfulAction exercisedAction exercisedAsset : Obj
   == ((.power, .established), (.duty, acquirePrivateProperty.compensation, .negated))
 #guard modernAcquisition acquirePrivateProperty.taking acquirePrivateProperty.taking otherHome
   == ((.power, .established), (.duty, acquirePrivateProperty.compensation, .negated))
+open acquirePrivateProperty in
+private def assetSourceCheck (titleAsset purposeAsset basisAsset : ObjectId) :=
+  acquisitionForAsset .established state olderOwner olderHome
+    (fun owner kind => if owner == olderOwner && kind == citizenScope then .established else .negated)
+    (fun owner asset kind => if owner == olderOwner && asset == titleAsset && kind == privateCharacter
+      then .established else .negated)
+    (fun asset obj qual needId =>
+      if asset == purposeAsset && obj == interest && qual == publicPurpose && needId == need
+        then .established else .negated)
+    (fun asset act law rule => if asset == basisAsset && act == taking && law == statute && rule == basis
+      then .established else .negated)
+    (fun _ _ _ => .established)
+    (fun _ _ _ => .established)
+
+#guard (assetSourceCheck olderHome olderHome olderHome).1 == (.power, .established)
+#guard (assetSourceCheck otherHome olderHome olderHome).1 == (.power, .negated)
+#guard (assetSourceCheck olderHome otherHome olderHome).1 == (.power, .negated)
+#guard (assetSourceCheck olderHome olderHome otherHome).1 == (.power, .negated)
 CNLAW-END-TESTS -/
