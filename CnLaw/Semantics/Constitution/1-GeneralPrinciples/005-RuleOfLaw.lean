@@ -368,6 +368,8 @@ formalized_article article5
                   match evidence category with
                   | some (witness, status) => if witness == actor then status else .undetermined
                   | none => .undetermined) =>
+            -- 只问指定的企业或事业分支能否给出义务。空列表只排除该分支，
+            -- 不能代替同一主体的总体结论；总体查询用 complianceForSubject。
             model_phrase complianceForUnit :
               (FactStatus → ObjectId → FactStatus →
                 Option (List (PropertyAttribution ObjectId (ObjectId × NKind)))) :=
@@ -732,6 +734,22 @@ private def statuses : List Organization.FactStatus := [.established, .negated, 
         [key "constitution", key "complianceLaws"].map fun law =>
           (law, key "complyWithLaw", NKind.duty)
     else actual.isNone
+
+-- A rejected enterprise route says nothing about the institution route.
+-- The other four categories are explicitly negative in this example.
+#guard [complianceDuty.enterpriseKind, complianceDuty.institutionKind].all fun branch =>
+  statuses.all fun force => statuses.all fun proof =>
+    let actual := complianceDuty.complianceForUnit force branch proof
+    if force == .negated || proof == .negated then actual.any List.isEmpty
+    else if force == .established && proof == .established then
+      actual.any fun duties => duties.map (·.subject) == [key "constitution", key "complianceLaws"]
+    else actual.isNone
+
+#guard (statuses.map fun institution =>
+  (complianceDuty.complianceForSubject .established ⟨"actor"⟩ fun category =>
+    some (⟨"actor"⟩, if category == key "enterpriseAndInstitutionOrganizations"
+      then Organization.FactStatus.negated.or institution else .negated)).map List.length) ==
+  [some 2, some 0, none]
 
 end CnLaw.ConstitutionArticle5Checks
 CNLAW-END-TESTS -/
