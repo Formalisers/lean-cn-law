@@ -22,6 +22,7 @@ EARLY_ARTICLE_TESTS = (
     "2-FundamentalRightsAndDuties/054-Motherland.lean",
     "2-FundamentalRightsAndDuties/055-DefenseAndService.lean",
     "2-FundamentalRightsAndDuties/056-TaxDuty.lean",
+    "3-StateInstitutions/057-CongressStatus.lean",
 )
 
 RETAINED_ARTICLE_TESTS = (
@@ -69,6 +70,10 @@ ARTICLE_TESTS = EARLY_ARTICLE_TESTS + RETAINED_ARTICLE_TESTS + REMAINING_ARTICLE
 
 # These are imported only by the embedded test, never by the production target.
 EMBEDDED_TEST_DEPENDENCIES = {
+    "3-StateInstitutions/057-CongressStatus.lean": (
+        "CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers",
+        "CnLawNational.N.Constitution.S001.Part001",
+    ),
     "1-GeneralPrinciples/001-StateNature.lean": (
         "CnLawNormVerify.ConstitutionStateNature", "CnLawNational.N.Constitution.S001",
     ),
