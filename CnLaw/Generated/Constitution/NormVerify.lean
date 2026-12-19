@@ -94,11 +94,139 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"4","中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"],"spans":[[0,45]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"1","中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,16],[17,26],[27,31],[32,36],[37,46],[47,55],[56,63]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"2","国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans"],"spans":[[0,30]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14],[54,56],[57,61],[62,64],[65,67],[68,76],[77,83],[84,86]],"unmappedClauses":[{"start":15,"end":53,"text":"国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系","mapped":0,"total":37,"ambiguous":false}]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,2],[3,7],[8,10],[11,13],[14,22],[23,29],[30,32]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,2],[5,9],[10,12],[13,15],[16,18],[19,29],[30,32],[33,35]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各少数民族聚居的地方实行区域自治，设立自治机关，行使自治权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,7],[8,16],[17,23],[24,29]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各少数民族聚居的地方实行区域自治，设立自治机关，行使自治权。各民族自治地方都是中华人民共和国不可分离的部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,7],[8,16],[17,23],[24,29],[31,38],[39,47],[48,50],[51,53]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,8],[9,17],[18,20],[21,23]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,7],[8,12],[13,17],[18,20],[21,25],[27,31],[32,36],[37,39]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","中华人民共和国的社会主义经济制度的基础是生产资料的社会主义公有制，即全民所有制和劳动群众集体所有制。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,7],[8,16],[17,19],[20,24],[25,32],[33,39],[40,49]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","中华人民共和国的社会主义经济制度的基础是生产资料的社会主义公有制，即全民所有制和劳动群众集体所有制。社会主义公有制消灭人剥削人的制度，实行各尽所能、按劳分配的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,7],[8,16],[17,19],[20,24],[25,32],[33,39],[40,49]],"unmappedClauses":[{"start":50,"end":81,"text":"社会主义公有制消灭人剥削人的制度，实行各尽所能、按劳分配的原则","mapped":0,"total":29,"ambiguous":false}]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"2","国家在社会主义初级阶段，坚持公有制为主体、多种所有制经济共同发展的基本经济制度，坚持按劳分配为主体、多种分配方式并存的分配制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,2],[3,11],[12,17],[18,20],[23,28],[30,32],[33,39],[40,42],[43,46],[47,49],[52,58],[59,63]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村集体经济组织实行家庭承包经营为基础、统分结合的双层经营体制。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,16],[17,19],[20,24],[25,31]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村集体经济组织实行家庭承包经营为基础、统分结合的双层经营体制。农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,16],[17,19],[20,24],[25,31],[75,85],[86,89],[90,97],[98,106],[107,110],[111,115],[116,121]],"unmappedClauses":[{"start":32,"end":74,"text":"农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济","mapped":0,"total":38,"ambiguous":false}]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,10],[11,14],[15,22],[23,31],[32,35],[36,40],[41,46]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"2","城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,2],[4,7],[8,10],[11,14],[15,18],[19,21],[22,28],[31,33],[34,38],[39,40],[41,56]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,12],[13,15],[16,18],[19,21],[22,24],[25,27],[28,34],[35,37]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",9,0,"1","矿藏、水流、森林、山岭、草原、荒地、滩涂等自然资源，都属于国家所有，即全民所有；由法律规定属于集体所有的森林和山岭、草原、荒地、滩涂除外。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"],"spans":[[0,2],[3,5],[6,8],[9,11],[12,14],[15,17],[18,25],[26,33],[34,39],[40,51],[52,54],[55,57],[58,60],[61,63],[64,68]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",9,0,"2","国家保障自然资源的合理利用，保护珍贵的动物和植物。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"],"spans":[[0,8],[9,13],[14,18],[19,21],[22,24]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",9,0,"2","国家保障自然资源的合理利用，保护珍贵的动物和植物。禁止任何组织或者个人用任何手段侵占或者破坏自然资源。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"],"spans":[[0,8],[9,13],[14,18],[19,21],[22,24],[25,31],[33,42],[44,50]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",9,0,"2","禁止任何组织或者个人用任何手段侵占或者破坏自然资源。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"],"spans":[[0,6],[8,17],[19,25]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"1","城市的土地属于国家所有。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,2],[3,11]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"2","农村和城市郊区的土地，除由法律规定属于国家所有的以外，属于集体所有；宅基地和自留地、自留山，也属于集体所有。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,2],[3,7],[8,10],[13,23],[27,33],[34,37],[38,41],[42,45],[47,53]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","任何组织或者个人不得侵占、买卖或者以其他形式非法转让土地。土地的使用权可以依照法律的规定转让。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[29,31],[32,41],[42,46]],"unmappedClauses":[{"start":0,"end":28,"text":"任何组织或者个人不得侵占、买卖或者以其他形式非法转让土地","mapped":0,"total":27,"ambiguous":false}]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","土地的使用权可以依照法律的规定转让。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,2],[3,12],[13,17]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"5","一切使用土地的组织和个人必须合理地利用土地。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,6],[7,9],[10,16],[17,21]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"1","在法律规定范围内的个体经济、私营经济等非公有制经济，是社会主义市场经济的重要组成部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[1,7],[9,13],[14,18],[19,25],[27,35],[36,42]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家保护个体经济、私营经济等非公有制经济的合法的权利和利益。国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[30,34],[35,37],[38,46],[47,49],[51,64],[65,67]],"unmappedClauses":[{"start":0,"end":29,"text":"国家保护个体经济、私营经济等非公有制经济的合法的权利和利益","mapped":0,"total":28,"ambiguous":false}]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,4],[5,7],[8,16],[17,19],[21,34],[35,37]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",12,0,"1","社会主义的公共财产神圣不可侵犯。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»"],"spans":[[0,4],[5,11],[13,15]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",12,0,"2","国家保护社会主义的公共财产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»"],"spans":[[0,8],[9,13]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",12,0,"2","国家保护社会主义的公共财产。禁止任何组织或者个人用任何手段侵占或者破坏国家的和集体的财产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»"],"spans":[[0,8],[9,13],[14,37],[38,41],[42,44]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",12,0,"2","禁止任何组织或者个人用任何手段侵占或者破坏国家的和集体的财产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»"],"spans":[[0,23],[24,27],[28,30]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"1","公民的合法的私有财产不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,2],[3,5],[6,10],[12,14]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"3","国家为了公共利益的需要，可以依照法律规定对公民的私有财产实行征收或者征用并给予补偿。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,8],[9,11],[12,23],[24,41]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"1","国家通过提高劳动者的积极性和技术水平，推广先进的科学技术，完善经济管理体制和企业经营管理制度，实行各种形式的社会主义责任制，改进劳动组织，以不断提高劳动生产率和经济效益，发展社会生产力。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,9],[10,13],[14,18],[19,23],[24,28],[29,37],[38,46],[47,49],[51,53],[54,61],[62,68],[69,70],[72,79],[80,84],[85,92]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"2","国家厉行节约，反对浪费。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,6],[7,11]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"3","国家合理安排积累和消费，兼顾国家、集体和个人的利益，在发展生产的基础上，逐步改善人民的物质生活和文化生活。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,2],[4,8],[9,11],[12,16],[17,19],[20,22],[23,25],[27,31],[32,35],[36,40],[43,47],[48,52]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"4","国家建立健全同经济发展水平相适应的社会保障制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,13],[14,16],[17,23]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",15,0,"2","国家加强经济立法，完善宏观调控。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»"],"spans":[[0,8],[9,15]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"1","中华人民共和国允许外国的企业和其他经济组织或者个人依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,11],[12,14],[15,21],[23,25],[27,36],[37,39],[40,44],[46,48],[49,51],[53,61],[63,65],[66,70]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[1,5],[6,10],[11,19],[21,27],[28,30],[31,43],[44,46]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[1,5],[6,10],[11,19],[21,27],[28,30],[31,43],[44,46],[47,49],[50,52],[53,55],[56,58],[59,68],[69,71]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,2],[3,5],[6,8],[9,11],[12,21],[22,24]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"1","国家发展社会主义的教育事业，提高全国人民的科学文化水平。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,8],[9,13],[14,18],[21,27]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"2","国家举办各种学校，普及初等义务教育，发展中等教育、职业教育和高等教育，并且发展学前教育。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,4],[6,8],[9,17],[18,24],[25,29],[30,34],[37,43]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"3","国家发展各种教育设施，扫除文盲，对工人、农民、国家工作人员和其他劳动者进行政治、文化、科学、技术、业务的教育，鼓励自学成才。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,4],[6,10],[11,15],[16,19],[20,22],[23,29],[30,39],[40,42],[43,45],[46,48],[49,51],[52,54],[55,61]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"4","国家鼓励集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,10],[11,19],[20,26],[28,34],[36,40]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"5","国家推广全国通用的普通话。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,8],[9,12]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",20,0,"1","国家发展自然科学和社会科学事业，普及科学和技术知识，奖励科学研究成果和技术发明创造。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»"],"spans":[[0,8],[9,15],[16,20],[21,25],[26,34],[35,41]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",21,0,"1","国家发展医疗卫生事业，发展现代医药和我国传统医药，鼓励和支持农村集体经济组织、国家企业事业组织和街道组织举办各种医疗卫生设施，开展群众性的卫生活动，保护人民健康。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»"],"spans":[[0,10],[11,17],[18,24],[25,27],[28,38],[39,47],[48,54],[56,62],[63,68],[69,73],[74,76],[78,80]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",21,0,"2","国家发展体育事业，开展群众性的体育活动，增强人民体质。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»"],"spans":[[0,8],[9,14],[15,19],[20,22],[24,26]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",22,0,"1","国家发展为人民服务、为社会主义服务的文学艺术事业、新闻广播电视事业、出版发行事业、图书馆博物馆文化馆和其他文化事业，开展群众性的文化活动。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»"],"spans":[[0,4],[7,9],[11,17],[18,24],[25,33],[34,40],[41,50],[51,57],[58,63],[64,68]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",22,0,"2","国家保护名胜古迹、珍贵文物和其他重要历史文化遗产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»"],"spans":[[0,8],[9,13],[14,24]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",23,0,"1","国家培养为社会主义服务的各种专业人才，扩大知识分子的队伍，创造条件，充分发挥他们在社会主义现代化建设中的作用。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«023-ProfessionalTalent»"],"spans":[[0,4],[5,11],[14,18],[19,25],[26,28],[29,33],[36,40],[41,50],[52,54]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",24,0,"1","国家通过普及理想教育、道德教育、文化教育、纪律和法制教育，通过在城乡不同范围的群众中制定和执行各种守则、公约，加强社会主义精神文明的建设。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation»"],"spans":[[0,2],[4,10],[11,15],[16,20],[21,23],[24,28],[32,38],[39,44],[45,47],[49,51],[52,54],[55,65],[66,68]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",25,0,"1","国家推行计划生育，使人口的增长同经济和社会发展计划相适应。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»"],"spans":[[0,8],[9,12],[13,15],[16,18],[19,25],[26,28]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"1","国家保护和改善生活环境和生态环境，防治污染和其他公害。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,4],[5,11],[12,16],[17,21],[22,26]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"2","国家组织和鼓励植树造林，保护林木。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,4],[5,11],[12,16]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",27,0,"1","一切国家机关实行精简的原则，实行工作责任制，实行工作人员的培训和考核制度，不断提高工作质量和工作效率，反对官僚主义。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»"],"spans":[[0,10],[11,13],[14,21],[22,28],[29,31],[32,36],[39,45],[46,50],[51,57]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",27,0,"2","一切国家机关和国家工作人员必须依靠人民的支持，经常保持同人民的密切联系，倾听人民的意见和建议，接受人民的监督，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»"],"spans":[[0,6],[7,17],[20,22],[23,27],[31,35],[36,38],[41,43],[44,46],[47,49],[52,54],[55,57],[60,62]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",27,0,"3","国家工作人员就职时应当依照法律规定公开进行宪法宣誓。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»"],"spans":[[0,25]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"1","中华人民共和国的武装力量属于人民。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»"],"spans":[[0,7],[8,16]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"1","中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»"],"spans":[[0,16],[17,26],[27,31],[32,36],[37,46],[47,55],[56,63]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"1","它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»"],"spans":[[0,1],[2,4],[5,9],[10,14],[15,19],[20,22],[25,29],[30,38],[39,41],[44,46]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"2","国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。"],"owners":["CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»"],"spans":[[0,30]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1","中华人民共和国的行政区域划分如下：\n（一）全国分为省、自治区、直辖市；\n（二）省、自治区分为自治州、县、自治县、市；\n（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,34],[39,57],[62,76]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1","中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,7],[8,16],[18,19],[20,25],[26,29],[30,33],[35,36],[37,38],[39,47],[48,49],[50,53],[54,55],[57,58],[59,60],[61,67],[68,71],[72,73]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.1","（一）全国分为省、自治区、直辖市；"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[7,8],[9,12],[13,16]],"unmappedClauses":[]}
 
@@ -106,11 +234,121 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.3","（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[10,11],[12,15],[16,17]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,3],[5,6],[7,11],[12,13]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。自治州分为县、自治县、市。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,13],[14,26]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","自治州分为县、自治县、市。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,6],[7,10],[11,12]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"3","自治区、自治州、自治县都是民族自治地方。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,19]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",31,0,"1","国家在必要时得设立特别行政区。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»"],"spans":[[0,2],[3,14]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",31,0,"1","国家在必要时得设立特别行政区。在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»"],"spans":[[0,14],[15,47]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",31,0,"1","在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»"],"spans":[[1,6],[7,9],[10,32]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",32,0,"1","中华人民共和国保护在中国境内的外国人的合法权利和利益，在中国境内的外国人必须遵守中华人民共和国的法律。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»"],"spans":[[0,9],[10,14],[15,18],[19,23],[24,26],[28,32],[33,36],[38,40],[48,50]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",32,0,"2","中华人民共和国对于因为政治原因要求避难的外国人，可以给予受庇护的权利。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»"],"spans":[[0,7],[11,19],[20,23],[24,28],[29,31],[32,34]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",34,0,"1","中华人民共和国年满十八周岁的公民，不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限，都有选举权和被选举权；但是依照法律被剥夺政治权利的人除外。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«034-ElectoralRights»"],"spans":[[7,13],[14,16],[17,21],[22,24],[25,27],[28,30],[31,35],[36,40],[41,45],[46,50],[51,55],[56,61],[62,66],[69,80],[81,84]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",35,0,"1","中华人民共和国公民有言论、出版、集会、结社、游行、示威的自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»"],"spans":[[7,12],[13,15],[16,18],[19,21],[22,24],[25,27],[28,30]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"1","中华人民共和国公民有宗教信仰自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[7,16]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"2","任何国家机关、社会团体和个人不得强制公民信仰宗教或者不信仰宗教，不得歧视信仰宗教的公民和不信仰宗教的公民。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[0,6],[7,11],[12,14],[16,24],[27,31],[34,40],[41,43],[45,49],[50,52]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"3","任何人不得利用宗教进行破坏社会秩序、损害公民身体健康、妨碍国家教育制度的活动。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[0,3],[5,17],[18,26],[27,35],[36,38]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"3","国家保护正常的宗教活动。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[0,6],[7,11]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"3","国家保护正常的宗教活动。任何人不得利用宗教进行破坏社会秩序、损害公民身体健康、妨碍国家教育制度的活动。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[0,6],[7,11],[12,15],[17,29],[30,38],[39,47],[48,50]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"4","宗教团体和宗教事务不受外国势力的支配。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[0,4],[5,9],[11,15],[16,18]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"1","中华人民共和国公民的人身自由不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[7,9],[10,14],[16,18]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"2","任何公民，非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,4],[7,14],[16,18],[20,26],[29,35],[38,40]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"3","禁止非法拘禁和以其他方法非法剥夺或者限制公民的人身自由，禁止非法搜查公民的身体。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,6],[8,16],[18,22],[23,27],[28,36],[37,39]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[7,9],[10,14],[16,18]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[7,9],[10,14],[16,18],[19,21],[22,26],[27,33],[34,36],[37,41]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[0,2],[3,7],[8,14],[15,17],[18,22]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[7,9],[10,16]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。禁止非法搜查或者非法侵入公民的住宅。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[7,9],[10,16],[17,31],[32,34]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","禁止非法搜查或者非法侵入公民的住宅。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[0,14],[15,17]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",40,0,"1","中华人民共和国公民的通信自由和通信秘密受法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»"],"spans":[[7,9],[10,14],[15,19],[20,22],[23,25]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",40,0,"1","中华人民共和国公民的通信自由和通信秘密受法律的保护。除因国家安全或者追查刑事犯罪的需要，由公安机关或者检察机关依照法律规定的程序对通信进行检查外，任何组织或者个人不得以任何理由侵犯公民的通信自由和通信秘密。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»"],"spans":[[7,9],[10,14],[15,19],[20,22],[23,25],[28,40],[41,43],[45,55],[57,61],[62,64],[65,71],[75,77],[79,83],[86,92],[93,97],[98,102]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",40,0,"1","除因国家安全或者追查刑事犯罪的需要，由公安机关或者检察机关依照法律规定的程序对通信进行检查外，任何组织或者个人不得以任何理由侵犯公民的通信自由和通信秘密。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»"],"spans":[[2,14],[15,17],[19,29],[31,35],[36,38],[39,45],[49,51],[53,57],[60,66],[67,71],[72,76]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"1","中华人民共和国公民对于任何国家机关和国家工作人员，有提出批评和建议的权利；对于任何国家机关和国家工作人员的违法失职行为，有向有关国家机关提出申诉、控告或者检举的权利，但是不得捏造或者歪曲事实进行诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[7,9],[13,17],[18,24],[25,30],[31,33],[34,36],[41,45],[46,52],[53,59],[60,61],[62,72],[73,75],[77,79],[80,82],[85,89],[91,101]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","任何人不得压制和打击报复。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,7],[8,12]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","对于公民的申诉、控告或者检举，有关国家机关必须查清事实，负责处理。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,4],[5,7],[8,10],[12,14],[15,27],[28,32]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","对于公民的申诉、控告或者检举，有关国家机关必须查清事实，负责处理。任何人不得压制和打击报复。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,4],[5,7],[8,10],[12,14],[15,27],[28,32],[35,40],[41,45]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"3","由于国家机关和国家工作人员侵犯公民权利而受到损失的人，有依照法律规定取得赔偿的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,6],[7,19],[22,24],[25,26],[27,28],[30,38],[39,41]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"1","中华人民共和国公民有劳动的权利和义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[7,12],[13,15],[16,18]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"2","国家通过各种途径，创造劳动就业条件，加强劳动保护，改善劳动条件，并在发展生产的基础上，提高劳动报酬和福利待遇。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,2],[4,8],[9,17],[18,24],[25,31],[34,38],[39,41],[43,49],[50,54]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"3","劳动是一切有劳动能力的公民的光荣职责。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,3],[5,10],[11,13],[14,18]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"3","劳动是一切有劳动能力的公民的光荣职责。国有企业和城乡集体经济组织的劳动者都应当以国家主人翁的态度对待自己的劳动。国家提倡社会主义劳动竞赛，奖励劳动模范和先进工作者。国家提倡公民从事义务劳动。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,3],[5,10],[11,13],[14,18],[56,68],[69,75],[76,81],[82,94]],"unmappedClauses":[{"start":19,"end":55,"text":"国有企业和城乡集体经济组织的劳动者都应当以国家主人翁的态度对待自己的劳动","mapped":0,"total":36,"ambiguous":false}]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"3","国家提倡公民从事义务劳动。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,12]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"3","国家提倡社会主义劳动竞赛，奖励劳动模范和先进工作者。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,12],[13,19],[20,25]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"4","国家对就业前的公民进行必要的劳动就业训练。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,2],[3,6],[7,13],[14,20]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",43,0,"1","中华人民共和国劳动者有休息的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»"],"spans":[[7,13],[14,16]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",43,0,"2","国家发展劳动者休息和休养的设施，规定职工的工作时间和休假制度。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»"],"spans":[[0,9],[10,12],[13,15],[16,20],[21,25],[26,30]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",44,0,"1","国家依照法律规定实行企业事业组织的职工和国家机关工作人员的退休制度。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»"],"spans":[[0,16],[17,19],[20,28],[29,33]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",44,0,"1","国家依照法律规定实行企业事业组织的职工和国家机关工作人员的退休制度。退休人员的生活受到国家和社会的保障。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»"],"spans":[[0,16],[17,19],[20,28],[29,33],[34,38],[39,45],[46,48],[49,51]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",44,0,"1","退休人员的生活受到国家和社会的保障。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»"],"spans":[[0,4],[5,11],[12,14],[15,17]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","中华人民共和国公民在年老、疾病或者丧失劳动能力的情况下，有从国家和社会获得物质帮助的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[7,9],[10,12],[13,23],[24,26],[28,29],[30,32],[33,41],[42,44]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","中华人民共和国公民在年老、疾病或者丧失劳动能力的情况下，有从国家和社会获得物质帮助的权利。国家发展为公民享受这些权利所需要的社会保险、社会救济和医疗卫生事业。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[7,9],[10,12],[13,23],[24,26],[28,29],[30,32],[33,41],[42,44],[45,49],[50,54],[56,58],[59,61],[62,66],[67,71],[72,78]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","国家发展为公民享受这些权利所需要的社会保险、社会救济和医疗卫生事业。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,4],[5,9],[11,13],[14,16],[17,21],[22,26],[27,33]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"2","国家和社会保障残废军人的生活，抚恤烈士家属，优待军人家属。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,2],[3,11],[12,14],[15,21],[22,28]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"3","国家和社会帮助安排盲、聋、哑和其他有残疾的公民的劳动、生活和教育。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,2],[3,10],[11,12],[13,14],[17,20],[21,23],[24,26],[27,29],[30,32]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"1","中华人民共和国公民有受教育的权利和义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[7,13],[14,16],[17,19]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"2","国家培养青年、少年、儿童在品德、智力、体质等方面全面发展。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[0,6],[7,9],[10,15],[16,18],[19,28]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","中华人民共和国公民有进行科学研究、文学艺术创作和其他文化活动的自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[7,16],[17,23],[26,30],[31,33]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","中华人民共和国公民有进行科学研究、文学艺术创作和其他文化活动的自由。国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[7,16],[17,23],[26,30],[31,33],[34,36],[38,42],[43,45],[46,48],[49,51],[52,54],[57,61],[62,64],[65,67],[68,70],[71,76],[77,81],[82,84]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[0,2],[4,8],[9,11],[12,14],[15,17],[18,20],[23,27],[28,30],[31,33],[34,36],[37,42],[43,47],[48,50]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"1","中华人民共和国妇女在政治的、经济的、文化的、社会的和家庭的生活等各方面享有同男子平等的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[7,9],[10,12],[14,16],[18,20],[22,24],[26,28],[29,32],[33,37],[38,42],[43,45]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"2","国家保护妇女的权利和利益，实行男女同工同酬，培养和选拔妇女干部。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[0,6],[7,9],[10,12],[13,21],[22,24],[25,31]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",57,0,"1","中华人民共和国全国人民代表大会是最高国家权力机关。它的常设机关是全国人民代表大会常务委员会。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],"spans":[[0,24],[25,45]],"unmappedClauses":[]}
 

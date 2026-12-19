@@ -258,14 +258,17 @@ def scan_compiled_bindings(model_modules: tuple[str, ...]) -> str:
         driver = Path(tmp) / "Discovery.lean"
         output = Path(tmp) / "bindings.jsonl"
         scanner = f"""import CnLawNormVerify.Discovery
+set_option maxHeartbeats 4000000 in
 #eval show Lean.MetaM Unit from do
   let out ← IO.FS.Handle.mk {json.dumps(str(output), ensure_ascii=False)} .write
   IO.withStdout (IO.FS.Stream.ofHandle out) discoverNormVerify
   out.flush
 """
         driver.write_text("".join(f"import {m}\n" for m in model_modules) + scanner, encoding="utf-8")
-        result = subprocess.run(["lake", "env", "lean", str(driver)], cwd=ROOT, check=True,
-                                text=True, capture_output=True)
+        result = subprocess.run(["lake", "env", "lean", str(driver)], cwd=ROOT, text=True,
+                                capture_output=True)
+        if result.returncode:
+            raise ValueError(f"NormVerify discovery failed ({result.returncode}): {result.stdout} {result.stderr}")
         if result.stdout.strip():
             raise ValueError(f"Unexpected discovery diagnostics: {result.stdout}")
         return output.read_text(encoding="utf-8")
@@ -290,7 +293,8 @@ def discover_bindings(registrations: dict, all_models: bool = False,
     # imports list when introducing a new reviewed aspect.
     projection_candidates = {module_name_for_path(p.relative_to(ROOT))
                              for p in (ROOT / "CnLaw/Semantics").rglob("*.lean")
-                             if "norm_projection" in p.read_text(encoding="utf-8")}
+                             if "norm_projection" in (text := p.read_text(encoding="utf-8"))
+                             or "formalized_article" in text}
     model_modules = sorted(set(model_modules) | edition_owner_candidates(ROOT) | organization_owner_candidates(ROOT)
                            | projection_candidates | set(extra_modules or []))
     # Parse a fresh copy for each caller, even if both gates read the same imports.

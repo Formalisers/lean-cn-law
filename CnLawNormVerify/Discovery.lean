@@ -1,4 +1,4 @@
-import CnLaw.Kernel.LegalModel.OrderedCoverage
+import CnLaw.Kernel.LegalModel.Attributes
 import Lean.Meta.Eval
 import Lean.Meta.Reduce
 import Lean.Meta.PPGoal
@@ -181,7 +181,7 @@ private unsafe def discoverNormVerifyCore (targetModules? : Option (List String)
           ("declaration", toJson decl.toString), ("kind", toJson "versioned_lineage"),
           ("changes", toJson changes)]).compress
       if ty.isAppOf ``OrderedSourceMapping && ty.getAppArgs[2]!.isConstOf ``ReviewTypeBinding &&
-          info.value?.any (fun e => e.getUsedConstants.any (orderedCoverageTag.hasTag env)) then
+          info.value?.any (fun e => e.getUsedConstants.any (fun name => (versionedComponentsTag.getParam? env name).isSome)) then
         if let some target := ty.getAppArgs[1]!.constName? then
           mappedText := mappedText.push (target, Json.mkObj [("mapping",toJson decl.toString),
             ("kind",toJson "ordered"), ("terms", Json.arr #[]), ("pieces", ← orderedReviewPieces decl)])

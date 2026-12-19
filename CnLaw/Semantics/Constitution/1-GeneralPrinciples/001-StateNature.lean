@@ -1,6 +1,5 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.LegalModel.EditionBindings
-import CnLaw.Kernel.LegalModel.OrderedCoverage
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.Norm
@@ -674,8 +673,6 @@ formalized_article article1
         , { description := "「任何组织或者个人」是「破坏」的主语；整个从句是「禁止」的内容。" }
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }
     | PUNCT "。"
-
-attribute [legal_ordered_coverage] stateNature fundamentalSystem partyLeadership prohibitUndermine
 
 end CnLaw.Semantics.Constitution.StateInstitutions
 

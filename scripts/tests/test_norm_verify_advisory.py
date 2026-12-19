@@ -786,11 +786,14 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
             article = verifier.ROOT / "CnLaw/Semantics/Fixture/1-Chapter/003-Article.lean"
             article.parent.mkdir(parents=True)
             article.write_text("@[norm_projection] def fixture := 1", encoding="utf-8")
+            tree = article.with_name("004-Tree.lean")
+            tree.write_text("formalized_article tree", encoding="utf-8")
             imports = []
             def scan(modules):
                 imports.extend(modules)
                 return ""
             verifier.discover_bindings({"groups": []}, scan=scan)
+        self.assertIn(owner.replace("003-Article", "004-Tree"), imports)
         self.assertIn(owner, imports)
         self.assertNotIn(owner.replace("«", "").replace("»", ""), imports)
         self.assertEqual(verifier.module_import(owner), owner)
