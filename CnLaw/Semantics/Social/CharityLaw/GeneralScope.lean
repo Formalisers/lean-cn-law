@@ -121,6 +121,18 @@ theorem special_law_triggers_deference (a c : FactStatus) :
       if a = .established ∧ c = .established then .negated else (a.and c).and .negated := by
   cases a <;> cases c <;> decide
 
+theorem applicability_lex_specialis_complete_iff (x : ScopeInput) :
+    ((applicabilityAndLexSpecialis.expected x).withinGeneralScope = .established ↔
+      x.isStatutoryActor = .established ∧ x.isCharityOrRelatedActivity = .established) ∧
+    ((applicabilityAndLexSpecialis.expected x).applyCharityLawDirectly = .established ↔
+      x.isStatutoryActor = .established ∧ x.isCharityOrRelatedActivity = .established ∧
+      x.hasSpecialLawRule = .negated) ∧
+    ((applicabilityAndLexSpecialis.expected x).deferToSpecialLaw = .established ↔
+      x.isStatutoryActor = .established ∧ x.isCharityOrRelatedActivity = .established ∧
+      x.hasSpecialLawRule = .established) := by
+  refine ⟨FactStatus.and_eq_established_iff _ _, lex_specialis_overrides_general x, ?_⟩
+  simp only [applicabilityAndLexSpecialis, FactStatus.and_eq_established_iff, and_assoc]
+
 /-- 第 3 条六类法定慈善活动。 -/
 @[legal_model, legal_non_action] inductive CharityCategory where
   | povertyAlleviation
@@ -198,6 +210,21 @@ theorem charity_category_tier_split :
     (charityActivityCheck.expected ⟨.established, .established, .established, .established, .emergencyDisasterRelief⟩).qualifiesForArt93Land = false ∧
     (charityActivityCheck.expected ⟨.established, .established, .established, .established, .povertyAlleviation⟩).qualifiesForArt93Land = true := by
   decide
+
+theorem charity_activity_complete_iff (x : CharityActivityInput) :
+    ((charityActivityCheck.expected x).qualifiesAsCharityActivity = .established ↔
+      x.statutoryActor = .established ∧ x.byPropertyOrServiceOrOtherWay = .established ∧
+      x.voluntary = .established ∧ x.publicWelfare = .established) ∧
+    ((charityActivityCheck.expected x).qualifiesForArt41Item2 = true ↔
+      x.category = .povertyAlleviation ∨ x.category = .careForVulnerable ∨
+      x.category = .emergencyDisasterRelief) ∧
+    ((charityActivityCheck.expected x).qualifiesForArt93Land = true ↔
+      x.category = .povertyAlleviation ∨ x.category = .careForVulnerable) := by
+  refine ⟨charity_activity_iff x, ?_, ?_⟩
+  · rcases x with ⟨a, b, c, d, cat⟩
+    cases cat <;> simp [charityActivityCheck]
+  · rcases x with ⟨a, b, c, d, cat⟩
+    cases cat <;> simp [charityActivityCheck]
 
 /-- 第 4 条基本原则与四项禁止性红线。 -/
 @[legal_model] structure ConductPrinciplesInput where
@@ -297,6 +324,16 @@ theorem local_mca_requires_jurisdiction (x : AuthorityRoleInput) :
     (authorityCompetence.expected x).localSupervisionDuty = .established ↔
       x.isCountyOrAboveLocalMca = .established ∧ x.withinLocalJurisdiction = .established :=
   FactStatus.and_eq_established_iff x.isCountyOrAboveLocalMca x.withinLocalJurisdiction
+
+theorem authority_competence_complete_iff (x : AuthorityRoleInput) :
+    ((authorityCompetence.expected x).coordinationDuty = x.isCountyOrAboveGov) ∧
+    ((authorityCompetence.expected x).nationalSupervisionDuty = x.isStateCouncilMca) ∧
+    ((authorityCompetence.expected x).localSupervisionDuty = .established ↔
+      x.isCountyOrAboveLocalMca = .established ∧ x.withinLocalJurisdiction = .established) ∧
+    ((authorityCompetence.expected x).sectoralDuty = x.isRelevantDeptWithinScope) ∧
+    ((authorityCompetence.expected x).supervisingUnitGuidanceDuty = .established ↔
+      x.hasSupervisingUnit = .established ∧ x.isSupervisingUnit = .established) :=
+  ⟨rfl, rfl, local_mca_requires_jurisdiction x, rfl, authority_supervising_unit_conditional x⟩
 
 /-- 第 7 条中华慈善日（每年 9 月 5 日，采用 `TimePeriod.Ymd` 精确校验合法公历日）。 -/
 @[legal_model] def chinaCharityDay : LegalModel (Ymd → Option Bool) :=
@@ -413,6 +450,42 @@ theorem recognition_extension_iff (a b c : FactStatus) (d n : Nat) (h : 20 < d) 
     · intro ⟨_, _, _, hn, hd⟩; omega
   · simp [recognitionTimeLimit, hnot20, h80, FactStatus.and_eq_established_iff, and_assoc,
       show ∀ p : Bool, FactStatus.ofBool p = .established ↔ p = true by intro p; cases p <;> decide]
+
+theorem recognition_time_limit_complete_iff (elig : FactStatus) (ext : RecognitionExtension)
+    (elapsed : Option Nat) :
+    recognitionTimeLimit.expected elig ext elapsed = .established ↔
+      elig = .established ∧
+      ∃ d, elapsed = some d ∧
+        (d ≤ 20 ∨
+         (20 < d ∧ d ≤ 80 ∧ ext.specialNeed = .established ∧
+          ext.stateCouncilMcaApproval = .established ∧ ext.appropriate = .established ∧
+          ∃ n, ext.extraDays = some n ∧ n ≤ 60 ∧ d ≤ 20 + n)) := by
+  unfold recognitionTimeLimit
+  dsimp only
+  rw [FactStatus.and_eq_established_iff]
+  apply and_congr_right
+  intro _
+  cases elapsed with
+  | none => simp
+  | some d =>
+    by_cases h20 : d ≤ 20
+    · simp [h20]
+    · by_cases h80 : d > 80
+      · have hnotle80 : ¬ d ≤ 80 := by omega
+        simp [h20, h80, hnotle80]
+      · have hgt20 : 20 < d := by omega
+        have hle80 : d ≤ 80 := by omega
+        rcases ext with ⟨sn, ap, appr, ed⟩
+        cases ed with
+        | none =>
+          simp [h20, h80, FactStatus.and_eq_established_iff]
+        | some n =>
+          simp only [h20, h80, hgt20, hle80, ↓reduceIte, FactStatus.and_eq_established_iff,
+            Option.some.injEq, exists_eq_left', true_and, false_or]
+          have hofb : FactStatus.ofBool (decide (n ≤ 60 ∧ d ≤ 20 + n)) = .established ↔
+              n ≤ 60 ∧ d ≤ 20 + n := by
+            by_cases hn : n ≤ 60 ∧ d ≤ 20 + n <;> simp [hn, FactStatus.ofBool]
+          rw [hofb, and_assoc, and_assoc]
 
 /-- 第 11 条慈善组织章程十项必备事项。 -/
 @[legal_model, legal_non_action] inductive CharterItem where

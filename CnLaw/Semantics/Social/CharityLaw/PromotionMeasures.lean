@@ -265,6 +265,14 @@ theorem art91_direct_donation_not_fee_exempt (a : TransferFeeExemptAsset) :
     transferFeeExemptionCheck.expected .established (some a) = .established := by
   cases a <;> decide
 
+theorem art91_transfer_fee_exemption_complete_iff (toOrg : FactStatus)
+    (a : Option TransferFeeExemptAsset) :
+    (transferFeeExemptionCheck.expected toOrg a = .established ↔ a.isSome ∧ toOrg = .established) ∧
+    (transferFeeExemptionCheck.expected toOrg a = .negated ↔ a = none ∨ toOrg = .negated) := by
+  cases a with
+  | none => cases toOrg <;> decide
+  | some x => cases x <;> cases toOrg <;> decide
+
 @[legal_model, legal_non_action] inductive SpecialIncentiveDomain where
   | povertyAlleviation
   | majorEmergencyResponse
@@ -301,6 +309,13 @@ theorem art91_direct_donation_not_fee_exempt (a : TransferFeeExemptAsset) :
 theorem art92_special_incentive_iff (d : SpecialIncentiveDomain) (c : FactStatus) :
     specialPreferentialEligibility.expected (some d) c = c := by
   cases d <;> cases c <;> decide
+
+theorem art92_special_preferential_complete_iff (d : Option SpecialIncentiveDomain) (c : FactStatus) :
+    (specialPreferentialEligibility.expected d c = .established ↔ d.isSome ∧ c = .established) ∧
+    (specialPreferentialEligibility.expected d c = .negated ↔ d = none ∨ c = .negated) := by
+  cases d with
+  | none => cases c <;> decide
+  | some x => cases x <;> cases c <;> decide
 
 /-- 第 93 条慈善服务设施用地资格（严格限定第 3 条第 1–2 项）及禁止擅改用途。 -/
 @[legal_model] structure CharityLandUseInput where
@@ -344,6 +359,20 @@ theorem art93_land_strictly_limited_to_art3_items_1_and_2 :
     (charityFacilityLandUse.expected ⟨.established, .environmentalProtection, .established, .negated, .negated⟩).eligibleToApplyAllocatedOrCollectiveLand = .negated ∧
     (charityFacilityLandUse.expected ⟨.established, .otherPublicWelfare, .established, .negated, .negated⟩).eligibleToApplyAllocatedOrCollectiveLand = .negated := by
   decide
+
+theorem art93_charity_land_use_complete_iff (x : CharityLandUseInput) :
+    ((charityFacilityLandUse.expected x).eligibleToApplyAllocatedOrCollectiveLand = .established ↔
+      x.isCharityOrg = .established ∧
+      (x.activityCategory = .povertyAlleviation ∨ x.activityCategory = .careForVulnerable) ∧
+      x.needsCharityServiceFacilityLand = .established) ∧
+    ((charityFacilityLandUse.expected x).landUseChangeLawful = .established ↔
+      x.changingLandUse = .negated ∨
+      (x.changingLandUse = .established ∧ x.completedStatutoryChangeProcedure = .established)) := by
+  rcases x with ⟨org, cat, need, chg, proc⟩
+  refine ⟨?_, ?_⟩
+  · cases org <;> cases cat <;> cases need <;>
+      simp [charityFacilityLandUse, FactStatus.all, FactStatus.and]
+  · cases chg <;> cases proc <;> simp [charityFacilityLandUse]
 
 /-! ## 第 94–102 条：金融、政府购买服务、社区、文化、冠名、表彰信用与涉外合作 -/
 
@@ -389,6 +418,15 @@ theorem art95_gov_purchase_requires_procurement_disclosure (q d : FactStatus) :
     (supportEcosystemCompliance.expected ⟨.established, q, d, .established⟩).2.1 = .established ↔
       q = .established ∧ d = .established :=
   FactStatus.and_eq_established_iff q d
+
+theorem support_ecosystem_complete_iff (x : SupportEcosystemInput) :
+    ((supportEcosystemCompliance.expected x).1 = .established ↔
+      x.financialServiceForCharityOrTrust = .established) ∧
+    ((supportEcosystemCompliance.expected x).2.1 = .established ↔
+      x.govPurchasesFromQualifiedCharity = .established ∧ x.disclosedPerProcurementLaw = .established) ∧
+    ((supportEcosystemCompliance.expected x).2.2 = .established ↔
+      x.communityCharitySupported = .established) :=
+  ⟨Iff.rfl, FactStatus.and_eq_established_iff _ _, Iff.rfl⟩
 
 /-- 第 97–98 条学校慈善文化教育、媒体公益宣传与社会场所便利支持。 -/
 @[legal_model] structure CultureAndVenueInput where
@@ -448,6 +486,14 @@ theorem art99_naming_requires_beneficiary_consent_and_approval (req app : FactSt
     donorNamingRight.expected ⟨.established, .negated, app⟩ = .established := by
   cases req <;> cases app <;> decide
 
+theorem art99_donor_naming_complete_iff (x : DonorNamingInput) :
+    donorNamingRight.expected x = .established ↔
+      x.beneficiaryConsented = .established ∧
+      (x.lawRequiresApproval = .negated ∨
+       (x.lawRequiresApproval = .established ∧ x.approvalObtained = .established)) := by
+  rcases x with ⟨bc, req, app⟩
+  cases bc <;> cases req <;> cases app <;> decide
+
 /-- 第 100–102 条：慈善表彰、信用记录激励与慈善组织涉外捐赠合作批准备案。 -/
 @[legal_model] structure CommendationCreditOverseasInput where
   outstandingContribution : FactStatus
@@ -494,6 +540,14 @@ theorem art102_overseas_requires_approval_and_filing (a : FactStatus) :
     (commendationCreditAndOverseas.expected ⟨.established, .established, .established, .established, a⟩).2.2 = a ∧
     (commendationCreditAndOverseas.expected ⟨.established, .established, .established, .negated, a⟩).2.2 = .established := by
   cases a <;> decide
+
+theorem art102_overseas_complete_iff (x : CommendationCreditOverseasInput) :
+    (commendationCreditAndOverseas.expected x).2.2 = .established ↔
+      x.charityAcceptsOverseasDonationOrCooperates = .negated ∨
+      (x.charityAcceptsOverseasDonationOrCooperates = .established ∧
+       x.completedStateApprovalAndFiling = .established) := by
+  rcases x with ⟨oc, cg, cr, ov, comp⟩
+  cases ov <;> cases comp <;> simp [commendationCreditAndOverseas]
 
 -- 纯内核回归验证
 example : enterpriseDonationCarryforward.expected ⟨2025, 1000, 300, 200, 200, 100⟩ =

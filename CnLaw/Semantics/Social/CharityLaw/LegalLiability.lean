@@ -114,6 +114,15 @@ theorem art109_serious_triggers_revocation (v : Art109Violation) (s : FactStatus
     art109Sanction.expected .established (some v) s = ⟨.established, s⟩ := by
   cases v <;> cases s <;> decide
 
+theorem art109_sanction_complete_iff (mca : FactStatus) (v : Option Art109Violation) (s : FactStatus) :
+    ((art109Sanction.expected mca v s).orderCureAndWarnOrStopAndConfiscate = .established ↔
+      v.isSome ∧ mca = .established) ∧
+    ((art109Sanction.expected mca v s).revokeRegistrationAndAnnounce = .established ↔
+      v.isSome ∧ mca = .established ∧ s = .established) := by
+  cases v with
+  | none => cases mca <;> cases s <;> decide
+  | some x => cases x <;> cases mca <;> cases s <;> decide
+
 /-! ## 第 110 条：九项一般违法、涉密转致与第 3 款“前两款”vs“前款”累犯分歧定理 -/
 
 @[legal_model, legal_non_action] inductive Art110Item where
@@ -184,6 +193,21 @@ theorem art109_serious_triggers_revocation (v : Art109Violation) (s : FactStatus
        | none => FactStatus.negated
        | some it => if art110Items.expected.contains it then isCountyPlusMca else .negated
      ⟨p1Hit, p1Hit.and failedToCure, leakedStateOrTradeSecret, false⟩⟩
+
+theorem art110_base_sanction_complete_iff (mca : FactStatus) (item : Option Art110Item)
+    (failedToCure leaked : FactStatus) :
+    ((art110BaseSanction.expected mca item failedToCure leaked).orderCureWarnConfiscate = .established ↔
+      item.isSome ∧ mca = .established) ∧
+    ((art110BaseSanction.expected mca item failedToCure leaked).orderStopActivityAndRectify = .established ↔
+      item.isSome ∧ mca = .established ∧ failedToCure = .established) ∧
+    ((art110BaseSanction.expected mca item failedToCure leaked).referToSecretLawPenalty = leaked) ∧
+    ((art110BaseSanction.expected mca item failedToCure leaked).orgMonetaryFineAuthorized = false) := by
+  cases item with
+  | none =>
+    cases mca <;> cases failedToCure <;> simp [art110BaseSanction, FactStatus.and]
+  | some it =>
+    cases it <;> cases mca <;> cases failedToCure <;>
+      simp [art110BaseSanction, art110Items, FactStatus.and]
 
 /-- 第 110 条第 3 款累犯吊销案情输入（使用 `TimePeriod.Ymd` 精确公历一年窗口）。 -/
 @[legal_model] structure Art110RecidivismCase where
@@ -310,6 +334,16 @@ theorem art111_five_year_reapply_bar_calendar :
       ⟨true, false, some false⟩ := by
   decide
 
+theorem art111_fundraising_sanction_complete_iff (x : Art111ReapplyInput) :
+    (art111FundraisingSanction.expected x).warnStopAndRefundOrConfiscate = true ∧
+    ((art111FundraisingSanction.expected x).mcaConfiscatesUnrefundable = true ↔
+      x.fundsCanBeRefunded = false) ∧
+    ((art111FundraisingSanction.expected x).barredFromReapplyingPublicCert =
+      if x.seriousRevokedPublicCert then withinCalendarYears 5 x.revocationDay x.reapplyDay
+      else some false) := by
+  rcases x with ⟨v, rev, rday, aday, ref⟩
+  cases v <;> cases rev <;> cases ref <;> simp [art111FundraisingSanction, art111Violations]
+
 /-! ## 第 112 条：直接责任人员 2–20 万元罚款、1–5 年禁任与组织/个人首违不对称 -/
 
 @[legal_model] structure Art112PersonalInput where
@@ -352,6 +386,25 @@ theorem art112_fine_bounds_and_org_personal_asymmetry (fineFen : Nat) :
   refine ⟨?_, by decide, by decide, by decide⟩
   simp [art112PersonalLiability, in20kTo200kFineRangeFen]
 
+theorem art112_personal_liability_complete_iff (x : Art112PersonalInput) :
+    ((art112PersonalLiability.expected x).personalFineLawful = true ↔
+      x.triggeredByArt109Or110Or111 = true ∧
+      2_000_000 ≤ x.proposedFineFen ∧ x.proposedFineFen ≤ 20_000_000) ∧
+    ((art112PersonalLiability.expected x).managerBanLawful = true ↔
+      x.triggeredByArt109Or110Or111 = true ∧ x.serious = true ∧
+      1 ≤ x.proposedManagerBanYears ∧ x.proposedManagerBanYears ≤ 5) ∧
+    ((art112PersonalLiability.expected x).currentlyBarredFromManaging =
+      if (art112PersonalLiability.expected x).managerBanLawful then
+        withinCalendarYears x.proposedManagerBanYears x.banStartDay x.checkDay
+      else some false) := by
+  rcases x with ⟨trig, fine, ser, yrs, bday, cday⟩
+  refine ⟨?_, ?_, ?_⟩
+  · cases trig <;> simp [art112PersonalLiability, in20kTo200kFineRangeFen]
+  · cases trig <;> cases ser <;> simp [art112PersonalLiability]
+  · cases trig <;> cases ser <;>
+      by_cases hy : 1 ≤ yrs ∧ yrs ≤ 5 <;>
+      simp [art112PersonalLiability, hy] <;> omega
+
 /-! ## 第 113–117 条：擅自公募与假冒骗财、平台三级管辖、票据及骗税/危安吊销 -/
 
 /-- 第 113 条擅自公开募捐（情节严重处 2–20 万元罚款）与假借慈善骗财由公安机关查处。 -/
@@ -387,6 +440,16 @@ theorem art113_fine_requires_serious (fineFen : Nat) :
     ((art113UnauthorizedAndFraud.expected ⟨true, true, fineFen, false⟩).mcaFineLawful = true ↔
       2_000_000 ≤ fineFen ∧ fineFen ≤ 20_000_000) := by
   simp [art113UnauthorizedAndFraud, in20kTo200kFineRangeFen]
+
+theorem art113_unauthorized_and_fraud_complete_iff (x : Art113Input) :
+    ((art113UnauthorizedAndFraud.expected x).mcaWarnStopRefundOrConfiscate = x.unqualifiedPublicFundraising) ∧
+    ((art113UnauthorizedAndFraud.expected x).mcaFineLawful = true ↔
+      x.unqualifiedPublicFundraising = true ∧ x.serious = true ∧
+      2_000_000 ≤ x.proposedFineFen ∧ x.proposedFineFen ≤ 20_000_000) ∧
+    ((art113UnauthorizedAndFraud.expected x).publicSecurityInvestigationTriggered = x.fakeCharityFraud) := by
+  rcases x with ⟨unq, ser, fine, fr⟩
+  refine ⟨rfl, ?_, rfl⟩
+  cases unq <;> cases ser <;> simp [art113UnauthorizedAndFraud, in20kTo200kFineRangeFen]
 
 /-- 第 114 条三款平台及媒体责任（精确区分省级以上民政部门与国务院民政部门专属管辖）。 -/
 @[legal_model] structure Art114Input where
@@ -436,6 +499,20 @@ theorem art114_provincial_and_state_council_competence (prov sc : FactStatus) :
     (art114PlatformAndMediaSanction.expected ⟨.established, prov, sc, .established, .negated, .established, .negated, .negated, .negated⟩).p1CancelDesignationLawful = sc := by
   cases prov <;> cases sc <;> decide
 
+theorem art114_platform_and_media_complete_iff (x : Art114Input) :
+    ((art114PlatformAndMediaSanction.expected x).p1OrderCureLawful = .established ↔
+      x.designatedPlatformViolatesArt27 = .established ∧ x.isProvincialOrAboveMca = .established) ∧
+    ((art114PlatformAndMediaSanction.expected x).p1CancelDesignationLawful = .established ↔
+      x.designatedPlatformViolatesArt27 = .established ∧ x.overdueUncured = .established ∧
+      x.isStateCouncilMca = .established) ∧
+    ((art114PlatformAndMediaSanction.expected x).p2JointHandlingLawful = .established ↔
+      x.undesignatedIspProvidesPublicFundraising = .established ∧ x.overdueUncured = .established ∧
+      x.isCountyOrAboveMca = .established ∧ x.jointWithCacAndMiit = .established) ∧
+    ((art114PlatformAndMediaSanction.expected x).p3PublicCriticismLawful = .established ↔
+      x.mediaFailedVerification = .established ∧ x.overdueUncured = .established ∧
+      x.isMediaCompetentDept = .established) := by
+  simp [art114PlatformAndMediaSanction, FactStatus.all, FactStatus.and_eq_established_iff]
+
 /-- 第 115–117 条：票据/证明/反馈违约、骗税与危害国家安全/公共利益（对比第 116 与 117 条吊销门槛）。 -/
 @[legal_model] structure Art115To117Input where
   isCountyPlusMca : FactStatus
@@ -483,6 +560,12 @@ theorem art117_national_security_mandatory_revocation_iff (x : Art115To117Input)
     (art115To117Sanctions.expected x).art117RevokeRegistration = .established ↔
       x.isCountyPlusMca = .established ∧ x.endangersNationalSecurityOrPublicInterest = .established :=
   FactStatus.and_eq_established_iff x.isCountyPlusMca x.endangersNationalSecurityOrPublicInterest
+
+theorem art116_tax_fraud_revocation_iff (x : Art115To117Input) :
+    (art115To117Sanctions.expected x).art116RevokeRegistration = .established ↔
+      x.isCountyPlusMca = .established ∧ x.taxFraud = .established ∧
+      x.taxFraudSerious = .established := by
+  simp [art115To117Sanctions, FactStatus.all, FactStatus.and_eq_established_iff]
 
 theorem art116_vs_art117_revocation_threshold :
     (art115To117Sanctions.expected ⟨.established, .negated, .negated, .established, .negated, .negated⟩).art116RevokeRegistration = .negated ∧
@@ -545,6 +628,14 @@ theorem art118_closed_list_and_fine_bounds (v : Art118TrustViolation) (fineFen :
       2_000_000 ≤ fineFen ∧ fineFen ≤ 20_000_000) := by
   cases v <;> simp [art118TrustSanction, art118TrustViolations, in20kTo200kFineRangeFen]
 
+theorem art118_trust_sanction_complete_iff (v : Option Art118TrustViolation) (fineFen : Nat) :
+    ((art118TrustSanction.expected v fineFen).1 = true ↔ v.isSome) ∧
+    ((art118TrustSanction.expected v fineFen).2 = true ↔
+      v.isSome ∧ 2_000_000 ≤ fineFen ∧ fineFen ≤ 20_000_000) := by
+  cases v with
+  | none => simp [art118TrustSanction]
+  | some x => cases x <;> simp [art118TrustSanction, art118TrustViolations, in20kTo200kFineRangeFen]
+
 /-! ## 第 119–121 条：慈善服务民事赔偿追偿补偿、公职追责六项与治安刑事衔接 -/
 
 /-- 第 119 条慈善服务民事赔偿、志愿者故意/重大过失追偿及不可抗力适当补偿。 -/
@@ -595,6 +686,20 @@ theorem art119_ordinary_negligence_no_recourse_and_force_majeure :
     (art119ServiceCivilLiability.expected s2).charityLiableDamagesToVolunteer = .negated ∧
     (art119ServiceCivilLiability.expected s2).charityAppropriateCompToVolunteer = .established := by
   decide
+
+theorem art119_service_civil_liability_complete_iff (x : ServiceTortInput) :
+    ((art119ServiceCivilLiability.expected x).charityLiableToThirdParty = .established ↔
+      x.thirdPartyHarmed = .established ∧
+      (x.charityFault = .established ∨ x.volunteerOrdinaryNegligence = .established ∨
+       x.volunteerIntentOrGrossNegligence = .established)) ∧
+    ((art119ServiceCivilLiability.expected x).charityHasRecourseAgainstVolunteer = .established ↔
+      x.thirdPartyHarmed = .established ∧ x.volunteerIntentOrGrossNegligence = .established) ∧
+    ((art119ServiceCivilLiability.expected x).charityLiableDamagesToVolunteer = .established ↔
+      x.volunteerHarmed = .established ∧ x.volunteerHarmedByCharityFault = .established) ∧
+    ((art119ServiceCivilLiability.expected x).charityAppropriateCompToVolunteer = .established ↔
+      x.volunteerHarmed = .established ∧ x.volunteerHarmedByForceMajeure = .established) := by
+  simp [art119ServiceCivilLiability, FactStatus.and_eq_established_iff,
+    factStatus_or_established_iff]
 
 /-- 第 120 条政府民政等部门及其工作人员六项失职追责。 -/
 @[legal_model, legal_non_action] inductive Art120OfficialMisconduct where
@@ -650,6 +755,13 @@ theorem art119_ordinary_negligence_no_recourse_and_force_majeure :
 theorem art120_official_sanction_iff (m : Art120OfficialMisconduct) (d : FactStatus) :
     art120OfficialSanction.expected (some m) d = (.established, d) := by
   cases m <;> cases d <;> decide
+
+theorem art120_official_sanction_complete_iff (m : Option Art120OfficialMisconduct) (d : FactStatus) :
+    ((art120OfficialSanction.expected m d).1 = .established ↔ m.isSome) ∧
+    ((art120OfficialSanction.expected m d).2 = .established ↔ m.isSome ∧ d = .established) := by
+  cases m with
+  | none => cases d <;> decide
+  | some x => cases x <;> cases d <;> decide
 
 /-- 第 121 条违反本法与治安管理处罚及刑事责任的双向衔接。 -/
 @[legal_model] def art121SecurityAndCriminalBridge :

@@ -205,6 +205,17 @@ theorem art78_audit_only_for_public_fundraising_charities (aud : FactStatus) :
     orgAnnualDisclosureCompliance.expected ⟨.established, .negated, .negated, .established, .negated, aud⟩ = .established := by
   cases aud <;> decide
 
+theorem art78_org_annual_disclosure_complete_iff (x : OrgAnnualDisclosureInput) :
+    orgAnnualDisclosureCompliance.expected x = .established ↔
+      x.disclosedCharterAndMembersAndMcaRequired = .established ∧
+      (x.hadMaterialChange = .negated ∨
+       (x.hadMaterialChange = .established ∧ x.timelyDisclosedMaterialChange = .established)) ∧
+      x.disclosedAnnualWorkAndFinancialReports = .established ∧
+      (x.hasPublicFundraisingQualification = .negated ∨
+       (x.hasPublicFundraisingQualification = .established ∧ x.financialReportAudited = .established)) := by
+  rcases x with ⟨dc, hm, tm, da, pub, aud⟩
+  cases dc <;> cases hm <;> cases tm <;> cases da <;> cases pub <;> cases aud <;> decide
+
 /-! ## 第 79 条：公募与项目周期六个月/三个月精确公历规则及配套规章对照 -/
 
 @[legal_auxiliary "判断活动起止公历日期是否严格超过六个公历月（无效日期或时间倒挂返回 none）"]
@@ -325,6 +336,11 @@ theorem art80_targeted_notice_iff (f u : FactStatus) :
       f = .established ∧ u = .established :=
   FactStatus.and_eq_established_iff f u
 
+theorem art80_targeted_notice_complete_iff (t f u : FactStatus) :
+    targetedFundraisingDonorNotice.expected t f u = .established ↔
+      t = .negated ∨ (t = .established ∧ f = .established ∧ u = .established) := by
+  cases t <;> cases f <;> cases u <;> decide
+
 /-- 第 81 条慈善组织及慈善信托受托人向受益人的三项告知义务。 -/
 @[legal_model] def beneficiaryStandardsNotice :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -384,6 +400,24 @@ theorem art82_confidentiality_overrides_general_disclosure (x : ConfidentialityC
     dsimp only at h ⊢
     rw [h]
     cases x.generalDisclosureTriggered <;> decide
+
+theorem art82_confidentiality_complete_iff (x : ConfidentialityCheckInput) :
+    ((mandatoryConfidentialityBan.expected x).prohibitedToDisclose = .established ↔
+      x.involvesStateSecret = .established ∨ x.involvesTradeSecret = .established ∨
+      x.involvesPersonalPrivacy = .established ∨ x.donorWithheldIdentityOrContactConsent = .established ∨
+      x.settlorWithheldIdentityOrContactConsent = .established) ∧
+    ((mandatoryConfidentialityBan.expected x).permittedToDisclose = .established ↔
+      x.generalDisclosureTriggered = .established ∧
+      x.involvesStateSecret = .negated ∧ x.involvesTradeSecret = .negated ∧
+      x.involvesPersonalPrivacy = .negated ∧ x.donorWithheldIdentityOrContactConsent = .negated ∧
+      x.settlorWithheldIdentityOrContactConsent = .negated) ∧
+    ((mandatoryConfidentialityBan.expected x).permittedToDisclose = .negated ↔
+      x.generalDisclosureTriggered = .negated ∨
+      x.involvesStateSecret = .established ∨ x.involvesTradeSecret = .established ∨
+      x.involvesPersonalPrivacy = .established ∨ x.donorWithheldIdentityOrContactConsent = .established ∨
+      x.settlorWithheldIdentityOrContactConsent = .established) := by
+  rcases x with ⟨g, s, t, p, d, se⟩
+  cases g <;> cases s <;> cases t <;> cases p <;> cases d <;> cases se <;> decide
 
 -- 纯内核回归验证
 example : art79CalendarDisclosure.expected ⟨⟨2025, 8, 31⟩, ⟨2026, 2, 28⟩, none, some ⟨2026, 5, 28⟩⟩ =

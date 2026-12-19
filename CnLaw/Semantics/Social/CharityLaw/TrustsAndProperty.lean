@@ -110,6 +110,25 @@ theorem trust_tax_gate_requires_timely_filing (w : FactStatus) (d : Nat) :
     simp [trustWrittenAndTaxGate, hnot, FactStatus.ofBool]
     decide
 
+theorem trust_written_and_tax_gate_complete_iff (x : TrustFilingTaxInput) :
+    ((trustWrittenAndTaxGate.expected x).formalEstablishmentAndFilingMet = .established ↔
+      x.writtenForm = .established ∧ x.filedToTrusteeLocalMca = .established ∧
+      ∃ d, x.daysFromSigning = some d ∧ d ≤ 7) ∧
+    ((trustWrittenAndTaxGate.expected x).eligibleForTaxPreference = .established ↔
+      x.filedToTrusteeLocalMca = .established ∧ ∃ d, x.daysFromSigning = some d ∧ d ≤ 7) ∧
+    ((trustWrittenAndTaxGate.expected x).eligibleForTaxPreference = .negated ↔
+      x.filedToTrusteeLocalMca = .negated ∨ ∃ d, x.daysFromSigning = some d ∧ 7 < d) := by
+  rcases x with ⟨w, f, days⟩
+  cases days with
+  | none =>
+    cases w <;> cases f <;> simp [trustWrittenAndTaxGate, FactStatus.and]
+  | some d =>
+    by_cases h : d ≤ 7
+    · have hnotlt : ¬ 7 < d := by omega
+      cases w <;> cases f <;> simp [trustWrittenAndTaxGate, h, hnotlt, FactStatus.and, FactStatus.ofBool]
+    · have hlt : 7 < d := by omega
+      cases w <;> cases f <;> simp [trustWrittenAndTaxGate, h, hlt, FactStatus.and, FactStatus.ofBool]
+
 /-- 第 46 条慈善信托委托人与受托人确定受益人的关联回避与公开公平公正原则。 -/
 @[legal_model] structure TrustBeneficiarySelectionInput where
   settlorDesignatesRelated : FactStatus
@@ -176,6 +195,13 @@ theorem non_statutory_trustee_rejected (d : FactStatus) :
     trusteeQualificationCheck.expected (some .trustCompany) .established = .established := by
   cases d <;> decide
 
+theorem trustee_qualification_complete_iff (k : Option EligibleTrusteeKind) (d : FactStatus) :
+    (trusteeQualificationCheck.expected k d = .established ↔ k.isSome ∧ d = .established) ∧
+    (trusteeQualificationCheck.expected k d = .negated ↔ k = none ∨ d = .negated) := by
+  cases k with
+  | none => cases d <;> decide
+  | some tk => cases tk <;> cases d <;> decide
+
 /-- 第 49 条受托人信义管理义务与至少每年一次向原备案民政部门报告并公开。 -/
 @[legal_model] structure TrusteeDutyInput where
   actsPerPurposeDiligentHonestPrudent : FactStatus
@@ -201,6 +227,19 @@ theorem trustee_annual_report_at_least_once (n : Nat) :
     trusteeFiduciaryAndReporting.expected ⟨.established, .established, n, .established⟩ = .established ↔
       1 ≤ n := by
   by_cases h : 1 ≤ n <;> simp [trusteeFiduciaryAndReporting, h, FactStatus.all, FactStatus.ofBool] <;> decide
+
+theorem trustee_fiduciary_and_reporting_complete_iff (x : TrusteeDutyInput) :
+    trusteeFiduciaryAndReporting.expected x = .established ↔
+      x.actsPerPurposeDiligentHonestPrudent = .established ∧
+      x.timelyReportsToSettlor = .established ∧
+      1 ≤ x.annualMcaReportCount ∧
+      x.disclosedToPublic = .established := by
+  rcases x with ⟨a, t, n, d⟩
+  by_cases h : 1 ≤ n
+  · simp [trusteeFiduciaryAndReporting, h, FactStatus.all, FactStatus.ofBool,
+      FactStatus.and_eq_established_iff]
+  · simp [trusteeFiduciaryAndReporting, h, FactStatus.all, FactStatus.ofBool,
+      FactStatus.and_eq_established_iff]
 
 /-- 第 50 条信托监察人监督职责与以自己名义起诉权。 -/
 @[legal_model] structure TrustSupervisorInput where
@@ -233,6 +272,14 @@ theorem supervisor_independent_standing_iff (x : TrustSupervisorInput) :
       x.supervisorDesignated = .established ∧ x.trusteeBreachOrDifficulty = .established :=
   FactStatus.and_eq_established_iff x.supervisorDesignated x.trusteeBreachOrDifficulty
 
+theorem trust_supervisor_powers_complete_iff (x : TrustSupervisorInput) :
+    ((trustSupervisorPowers.expected x).mustReportToSettlor = .established ↔
+      x.supervisorDesignated = .established ∧ x.trusteeBreachOrDifficulty = .established) ∧
+    ((trustSupervisorPowers.expected x).maySueInOwnName = .established ↔
+      x.supervisorDesignated = .established ∧ x.trusteeBreachOrDifficulty = .established) ∧
+    ((trustSupervisorPowers.expected x).mustReportToSettlor = (trustSupervisorPowers.expected x).maySueInOwnName) := by
+  refine ⟨FactStatus.and_eq_established_iff _ _, FactStatus.and_eq_established_iff _ _, rfl⟩
+
 /-- 第 51 条慈善信托两级法律适用衔接（第五章 → 慈善法其他条款 → 信托法）。 -/
 @[legal_model] structure TrustLawCascadeInput where
   coveredByChapter5 : Bool
@@ -261,6 +308,14 @@ theorem trust_cascade_partition (x : TrustLawCascadeInput) :
     (r.applyChapter5 = true ∧ r.applyOtherCharityLaw = false ∧ r.applyTrustLaw = false) ∨
     (r.applyChapter5 = false ∧ r.applyOtherCharityLaw = true ∧ r.applyTrustLaw = false) ∨
     (r.applyChapter5 = false ∧ r.applyOtherCharityLaw = false ∧ r.applyTrustLaw = true) := by
+  cases x with | mk c5 co => cases c5 <;> cases co <;> decide
+
+theorem trust_cascade_complete_iff (x : TrustLawCascadeInput) :
+    ((trustGapFillingCascade.expected x).applyChapter5 = true ↔ x.coveredByChapter5 = true) ∧
+    ((trustGapFillingCascade.expected x).applyOtherCharityLaw = true ↔
+      x.coveredByChapter5 = false ∧ x.coveredByOtherCharityLaw = true) ∧
+    ((trustGapFillingCascade.expected x).applyTrustLaw = true ↔
+      x.coveredByChapter5 = false ∧ x.coveredByOtherCharityLaw = false) := by
   cases x with | mk c5 co => cases c5 <;> cases co <;> decide
 
 /-! ## 第六章 慈善财产（第 52–55、57–61 条及民发〔2024〕76 号） -/
@@ -363,6 +418,20 @@ theorem inkind_auction_net_proceeds_iff (gross exp alloc : Nat) (hle : exp ≤ g
   have hnotlt : ¬ gross < exp := by omega
   simp [inKindAuctionCompliance, hnotlt]
 
+theorem inkind_auction_complete_iff (x : InKindAuctionInput) :
+    (inKindAuctionCompliance.expected x = none ↔ x.grossProceedsFen < x.necessaryExpenseFen) ∧
+    (inKindAuctionCompliance.expected x = some true ↔
+      x.necessaryExpenseFen ≤ x.grossProceedsFen ∧
+      x.hardToStoreTransportOrDirectlyUse = true ∧
+      x.lawfulAuctionOrSale = true ∧
+      x.grossProceedsFen - x.necessaryExpenseFen ≤ x.allocatedToCharityFen) := by
+  rcases x with ⟨ht, law, g, e, a⟩
+  by_cases hlt : g < e
+  · have hnotle : ¬ e ≤ g := by omega
+    simp [inKindAuctionCompliance, hlt, hnotle]
+  · have hle : e ≤ g := by omega
+    cases ht <;> cases law <;> simp [inKindAuctionCompliance, hlt, hle]
+
 /-- 第 55 条慈善组织保值增值投资治理：三分之二表决门槛（复用 `VotingThreshold.atLeastTwoThirds`）、
 两类禁止投资财产及负责人/工作人员不得在被投企业兼职取酬。 -/
 @[legal_model] structure InvestmentGovernanceInput where
@@ -412,6 +481,33 @@ theorem art55_major_investment_two_thirds_iff (total votes : Nat)
   have hnotlt : ¬ total < votes := by omega
   simp [investmentGovernance, hne, hnotlt, atLeastTwoThirds, RatioThreshold.meets]
   by_cases hc : 2 * total ≤ 3 * votes <;> simp [hc]
+
+theorem art55_investment_governance_complete_iff (x : InvestmentGovernanceInput) :
+    (investmentGovernance.expected x = none ↔
+      x.isMajorInvestment = true ∧ (x.decisionBodyTotalMembers = 0 ∨ x.decisionBodyTotalMembers < x.votesFor)) ∧
+    (investmentGovernance.expected x = some true ↔
+      x.legalSafeEffective = true ∧ x.returnsAllForCharity = true ∧
+      x.includesGovFundedAssets = false ∧ x.includesAgreementRestrictedAssets = false ∧
+      x.officerOrStaffHoldsOfficeOrPayInInvestee = false ∧
+      (x.isMajorInvestment = true →
+        0 < x.decisionBodyTotalMembers ∧ x.votesFor ≤ x.decisionBodyTotalMembers ∧
+        2 * x.decisionBodyTotalMembers ≤ 3 * x.votesFor)) := by
+  rcases x with ⟨lse, ret, maj, tot, votes, gov, agr, off⟩
+  cases maj
+  · cases lse <;> cases ret <;> cases gov <;> cases agr <;> cases off <;>
+      simp [investmentGovernance]
+  · by_cases hbad : tot = 0 ∨ tot < votes
+    · rcases hbad with rfl | hlt
+      · simp [investmentGovernance]
+      · have hnotle : ¬ votes ≤ tot := by omega
+        simp [investmentGovernance, hlt, hnotle]
+    · have hne : tot ≠ 0 := fun h => hbad (Or.inl h)
+      have hpos : 0 < tot := by omega
+      have hnotlt : ¬ tot < votes := fun h => hbad (Or.inr h)
+      have hle : votes ≤ tot := by omega
+      cases lse <;> cases ret <;> cases gov <;> cases agr <;> cases off <;>
+        (simp [investmentGovernance, hne, hpos, hnotlt, hle, atLeastTwoThirds, RatioThreshold.meets];
+         try (by_cases hc : 2 * tot ≤ 3 * votes <;> simp [hc]))
 
 /-- 第 57 条慈善项目合理设计与全过程跟踪监督义务。 -/
 @[legal_model] structure ProjectManagementInput where
@@ -525,9 +621,29 @@ theorem beneficiary_remedy_two_stage_iff (x : BeneficiaryAgreementBreachInput) :
   simp only [beneficiaryAgreementRemedy, FactStatus.and_eq_established_iff,
     factStatus_or_established_iff, and_assoc]
 
+theorem beneficiary_remedy_complete_iff (x : BeneficiaryAgreementBreachInput) :
+    ((beneficiaryAgreementRemedy.expected x).1 = .established ↔
+      x.hasAgreement = .established ∧
+      (x.misusedProperty = .established ∨ x.otherSeriousBreach = .established)) ∧
+    ((beneficiaryAgreementRemedy.expected x).2 = .established ↔
+      x.hasAgreement = .established ∧
+      (x.misusedProperty = .established ∨ x.otherSeriousBreach = .established) ∧
+      x.refusedToCure = .established) := by
+  refine ⟨?_, beneficiary_remedy_two_stage_iff x⟩
+  simp only [beneficiaryAgreementRemedy, FactStatus.and_eq_established_iff,
+    factStatus_or_established_iff]
+
 /-! ## 第 61 条第 1–4 款 × 民发〔2024〕76 号：慈善信托年度支出与管理费用阶梯断崖精确证明 -/
 
-/-- 第 61 条第 1、3 款：特殊情况豁免程序（报告原登记民政部门并向社会公开说明）与单项捐赠协议优先覆盖规则。 -/
+/-- 第 61 条第 1、3 款：特殊情况报告并向社会公开说明的程序义务履职核验，以及第 3 款单项捐赠协议优先路径触发与遵循核验。
+- 输出分量 `.1` 刻画一般年度比例达标，或在特殊情况下难以符合前述规定时是否履行第 61 条第 1 款
+  “报告办理其登记的民政部门并向社会公开说明情况”的法定程序义务（该分量仅表征程序义务履行，
+  不推定报告公开即自动获得对法定比例要求的实体豁免）；
+- 输出分量 `.2` 刻画第 61 条第 3 款单项捐赠协议优先路径是否触发且依约履行：
+  当存在单项捐赠协议约定（`hasSingleDonationAgreementTerms = .established`）时，精确保留三态
+  `followsSingleDonationAgreement`（依约 `.established` / 违约 `.negated` / 待定 `.undetermined`）；
+  当不存在单项捐赠协议约定（`hasSingleDonationAgreementTerms = .negated`）时返回 `.negated`，
+  仅表示第 61 条第 3 款协议优先路径未触发，而非构成违约。 -/
 @[legal_model] structure Art61EscapeAndOverrideInput where
   meetsGeneralRatio : FactStatus
   specialCircumstanceDifficult : FactStatus
@@ -548,8 +664,8 @@ theorem beneficiary_remedy_two_stage_iff (x : BeneficiaryAgreementBreachInput) :
          "捐赠协议对单项捐赠财产的慈善活动支出和管理费用有约定的，按照其约定。"⟩,
         .relatedProvision, "第3款单项捐赠协议约定优先规则。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "依次输出一般年度比例/特殊情况报告公开豁免是否合规、以及单项捐赠协议约定优先路径是否合规。"
-     scopeNote := "公募基金会 70%/10% 精确算术细节已由 FoundationSpending 建模；此处补全特殊情况报告公开豁免与第3款单项协议约定。"
+     conclusion := "依次输出：（1）一般年度比例达标，或特殊情况下难以符合规定时已履行第61条第1款向原登记民政部门报告并向社会公开说明的程序义务（不直接等同于自动实体豁免）；（2）第61条第3款单项捐赠协议优先路径是否触发且依约履行（无单项协议约定时返回 negated 仅表示第3款路径未触发，不代表违约；存在单项协议约定时保留遵循/违约/待定三态）。"
+     scopeNote := "公募基金会 70%/10% 精确算术细节已由 FoundationSpending 建模；此处补全第1款特殊情况报告并公开说明程序义务核验（是否因此免予行政责任仍须结合监管审查，不作自动实体豁免推定）以及第3款单项协议约定路径（无协议时不触发第3款路径，有协议时完整保留三态遵循结果）。"
      externalFacts := ["一般比例达标状态、是否特殊情况难以符合、是否报告原登记民政部门并向社会公开说明、是否存在单项协议约定及遵循情况。"] },
    fun x =>
      let generalOrEscape := x.meetsGeneralRatio.or
@@ -560,6 +676,43 @@ theorem beneficiary_remedy_two_stage_iff (x : BeneficiaryAgreementBreachInput) :
 theorem art61_escape_requires_both_report_and_public_notice (r e : FactStatus) :
     (art61EscapeAndOverride.expected ⟨.negated, .established, r, e, .negated, .negated⟩).1 = r.and e := by
   cases r <;> cases e <;> decide
+
+/-- 第 61 条第 1、3 款全称双分量刻画定理：对任意六维三态输入 `x`，同时锁定 `.1`（一般比例达标或特殊情况报告公开程序义务）
+的成立与否定充要条件，以及 `.2`（第 3 款单项捐赠协议优先路径触发与遵循）的精确公式、成立与否定充要条件。 -/
+theorem art61_escape_and_override_complete_iff (x : Art61EscapeAndOverrideInput) :
+    ((art61EscapeAndOverride.expected x).1 = .established ↔
+      x.meetsGeneralRatio = .established ∨
+      (x.specialCircumstanceDifficult = .established ∧
+       x.reportedToRegisteringMca = .established ∧
+       x.explainedPublicly = .established)) ∧
+    ((art61EscapeAndOverride.expected x).1 = .negated ↔
+      x.meetsGeneralRatio = .negated ∧
+      (x.specialCircumstanceDifficult = .negated ∨
+       x.reportedToRegisteringMca = .negated ∨
+       x.explainedPublicly = .negated)) ∧
+    ((art61EscapeAndOverride.expected x).2 =
+      x.hasSingleDonationAgreementTerms.and x.followsSingleDonationAgreement) ∧
+    ((art61EscapeAndOverride.expected x).2 = .established ↔
+      x.hasSingleDonationAgreementTerms = .established ∧
+      x.followsSingleDonationAgreement = .established) ∧
+    ((art61EscapeAndOverride.expected x).2 = .negated ↔
+      x.hasSingleDonationAgreementTerms = .negated ∨
+      x.followsSingleDonationAgreement = .negated) := by
+  rcases x with ⟨g, s, r, e, h, f⟩
+  cases g <;> cases s <;> cases r <;> cases e <;> cases h <;> cases f <;> decide
+
+/-- 第 61 条第 3 款单项捐赠协议三态与无协议语义定理：
+1. 当存在单项协议约定（`hasSingleDonationAgreementTerms = .established`）时，输出 `.2` 精确等于 `followsSingleDonationAgreement`，
+   完整保留依约（`.established`）、违约（`.negated`）与待定（`.undetermined`）三态；
+2. 当不存在单项协议约定（`hasSingleDonationAgreementTerms = .negated`）时，输出 `.2` 恒为 `.negated`（表征第 3 款路径未触发而非违约），
+   且独立于其他输入字段。 -/
+theorem art61_single_agreement_three_states (g s r e f : FactStatus) :
+    (art61EscapeAndOverride.expected ⟨g, s, r, e, .established, f⟩).2 = f ∧
+    (art61EscapeAndOverride.expected ⟨g, s, r, e, .negated, f⟩).2 = .negated ∧
+    (art61EscapeAndOverride.expected ⟨.negated, .negated, .negated, .negated, .established, .established⟩).2 = .established ∧
+    (art61EscapeAndOverride.expected ⟨.negated, .negated, .negated, .negated, .established, .negated⟩).2 = .negated ∧
+    (art61EscapeAndOverride.expected ⟨.negated, .negated, .negated, .negated, .established, .undetermined⟩).2 = .undetermined := by
+  cases g <;> cases s <;> cases r <;> cases e <;> cases f <;> decide
 
 @[legal_model] structure CharityTrustCashThresholds where
   minSpendFen : Nat
@@ -633,6 +786,33 @@ theorem art61_trust_spending_and_fee_cliffs :
     (charityTrustManagementFeeCompliant.expected 20_000_000 999_999 = true ∧
      charityTrustManagementFeeCompliant.expected 20_000_000 1_000_000 = false) := by
   decide
+
+theorem art61_trust_cash_schedule_complete (netFen feeFen : Nat) :
+    (charityTrustManagementFeeCompliant.expected netFen feeFen = true ↔
+      feeFen < 1_000_000 ∨ feeFen ≤ (charityTrustCashSchedule.expected netFen).maxManagementFeeFen) ∧
+    (1_000_000_000 ≤ netFen →
+      charityTrustCashSchedule.expected netFen = ⟨(3 * netFen + 99) / 100, netFen / 100⟩) ∧
+    (500_000_000 ≤ netFen ∧ netFen < 1_000_000_000 →
+      charityTrustCashSchedule.expected netFen = ⟨(4 * netFen + 99) / 100, (3 * netFen) / 200⟩) ∧
+    (100_000_000 ≤ netFen ∧ netFen < 500_000_000 →
+      charityTrustCashSchedule.expected netFen = ⟨(5 * netFen + 99) / 100, netFen / 50⟩) ∧
+    (netFen < 100_000_000 →
+      charityTrustCashSchedule.expected netFen = ⟨(6 * netFen + 99) / 100, (3 * netFen) / 100⟩) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · simp [charityTrustManagementFeeCompliant]
+  · intro h; simp [charityTrustCashSchedule, h]
+  · intro ⟨h1, h2⟩
+    have hnot : ¬ 1_000_000_000 ≤ netFen := by omega
+    simp [charityTrustCashSchedule, hnot, h1]
+  · intro ⟨h1, h2⟩
+    have hnot1 : ¬ 1_000_000_000 ≤ netFen := by omega
+    have hnot2 : ¬ 500_000_000 ≤ netFen := by omega
+    simp [charityTrustCashSchedule, hnot1, hnot2, h1]
+  · intro h
+    have hnot1 : ¬ 1_000_000_000 ≤ netFen := by omega
+    have hnot2 : ¬ 500_000_000 ≤ netFen := by omega
+    have hnot3 : ¬ 100_000_000 ≤ netFen := by omega
+    simp [charityTrustCashSchedule, hnot1, hnot2, hnot3]
 
 -- 纯内核回归验证
 example : inKindAuctionCompliance.expected ⟨true, true, 10000, 1500, 8500⟩ = some true ∧

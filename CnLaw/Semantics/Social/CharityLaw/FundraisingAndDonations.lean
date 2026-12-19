@@ -166,6 +166,17 @@ theorem territorial_offline_vs_media (outside nec filed : FactStatus) :
     (territorialPublicFundraising.expected ⟨.publicCharityEvent, .negated, .negated, .negated⟩).donorUnrestrictedByRegion = true := by
   cases nec <;> cases filed <;> cases outside <;> decide
 
+theorem territorial_public_fundraising_complete_iff (x : TerritorialFundraisingInput) :
+    ((territorialPublicFundraising.expected x).territorialRuleSatisfied = .established ↔
+      match x.method with
+      | .publicDonationBox | .publicCharityEvent =>
+        x.withinRegisteringMcaJurisdiction = .established ∨
+        (x.trulyNecessaryOutside = .established ∧ x.filedWithActivityLocationMca = .established)
+      | .mediaPublication | .otherPublicMethod => True) ∧
+    ((territorialPublicFundraising.expected x).donorUnrestrictedByRegion = true) := by
+  rcases x with ⟨m, w, n, f⟩
+  cases m <;> cases w <;> cases n <;> cases f <;> decide
+
 /-- 第 24 条公开募捐方案九项必备要素及事前备案义务（应急例外见第 73 条）。 -/
 @[legal_model] structure FundraisingPlanInput where
   hasPurpose : FactStatus
@@ -217,6 +228,23 @@ theorem fundraising_plan_iff (p : FundraisingPlanInput) :
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hf⟩
   · intro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hf⟩
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, trivial, hf⟩
+
+theorem fundraising_plan_complete_iff (p : FundraisingPlanInput) :
+    ((fundraisingPlanCompliance.expected p).1 = .established ↔
+      p.hasPurpose = .established ∧ p.hasTimeAndRegion = .established ∧
+      p.hasLeaderAndOffice = .established ∧ p.hasDonationMethods = .established ∧
+      p.hasBankAccount = .established ∧ p.hasBeneficiary = .established ∧
+      p.hasUseOfFunds = .established ∧ p.hasFundraisingCost = .established ∧
+      p.hasRemainderHandling = .established) ∧
+    ((fundraisingPlanCompliance.expected p).2 = .established ↔
+      (p.hasPurpose = .established ∧ p.hasTimeAndRegion = .established ∧
+       p.hasLeaderAndOffice = .established ∧ p.hasDonationMethods = .established ∧
+       p.hasBankAccount = .established ∧ p.hasBeneficiary = .established ∧
+       p.hasUseOfFunds = .established ∧ p.hasFundraisingCost = .established ∧
+       p.hasRemainderHandling = .established) ∧
+      (p.filedBeforeLaunchWithRegisteringMca = .established ∨ p.emergencyPostFilingApplies = .established)) := by
+  refine ⟨?_, fundraising_plan_iff p⟩
+  simp [fundraisingPlanCompliance, FactStatus.all, FactStatus.and_eq_established_iff]
 
 /-- 第 25 条公开募捐现场或载体显著位置五项公示义务。 -/
 @[legal_model] structure OnSitePublicityInput where
@@ -287,6 +315,11 @@ theorem internet_platform_compliance_iff (x : InternetPlatformDutiesInput) :
 theorem media_verification_requires_both_certs (r p : FactStatus) :
     mediaVerificationDuty.expected .established r p = .established ↔
       r = .established ∧ p = .established := by
+  simp [mediaVerificationDuty, FactStatus.and_eq_established_iff]
+
+theorem media_verification_complete_iff (u r p : FactStatus) :
+    mediaVerificationDuty.expected u r p = .established ↔
+      u = .established ∧ r = .established ∧ p = .established := by
   simp [mediaVerificationDuty, FactStatus.and_eq_established_iff]
 
 /-- 第 31–33 条募捐活动诚信、反摊派与禁止假借慈善骗取财产。 -/
@@ -451,6 +484,16 @@ theorem physical_goods_require_standards (s : FactStatus) :
     (donatedPropertyCompliance.expected ⟨.currency, .established, s, .negated, .negated⟩).1 = .established := by
   cases s <;> decide
 
+theorem donated_property_complete_iff (x : DonatedPropertyInput) :
+    ((donatedPropertyCompliance.expected x).1 = .established ↔
+      x.lawfulAndDisposable = .established ∧
+      (x.kind = .physicalGoods → x.hasUseValueAndStandards = .established)) ∧
+    ((donatedPropertyCompliance.expected x).2 = .established ↔
+      x.isOwnEnterpriseProduct = .established ∧ x.productQualityCompliant = .established) := by
+  rcases x with ⟨k, ld, uv, own, pq⟩
+  refine ⟨?_, FactStatus.and_eq_established_iff own pq⟩
+  cases k <;> cases ld <;> cases uv <;> simp [donatedPropertyCompliance, FactStatus.and]
+
 /-- 第 37 条经营性活动公益承诺三步义务（事前协议、事后履约、向社会公开）。 -/
 @[legal_model] structure CommercialCharityPledgeInput where
   commercialActivityWithCharityPledge : FactStatus
@@ -501,6 +544,18 @@ theorem receipt_branch_iff (r k : FactStatus) :
     donationReceiptCompliance.expected ⟨.established, .negated, r, k⟩ = r ∧
     donationReceiptCompliance.expected ⟨.established, .established, r, k⟩ = k := by
   cases r <;> cases k <;> decide
+
+theorem donation_receipt_complete_iff (x : DonationReceiptInput) :
+    (donationReceiptCompliance.expected x = .established ↔
+      x.acceptedDonation = .established ∧
+      ((x.donorAnonymousOrWaived = .established ∧ x.keptProperRecords = .established) ∨
+       (x.donorAnonymousOrWaived = .negated ∧ x.issuedFiscalReceiptWithMandatoryFields = .established))) ∧
+    (donationReceiptCompliance.expected x = .negated ↔
+      x.acceptedDonation = .negated ∨
+      (x.donorAnonymousOrWaived = .established ∧ x.keptProperRecords = .negated) ∨
+      (x.donorAnonymousOrWaived = .negated ∧ x.issuedFiscalReceiptWithMandatoryFields = .negated)) := by
+  rcases x with ⟨a, anon, rec, kept⟩
+  cases a <;> cases anon <;> cases rec <;> cases kept <;> decide
 
 /-- 第 39 条第 2 款书面捐赠协议六项必备内容。 -/
 @[legal_model] structure WrittenAgreementContentInput where

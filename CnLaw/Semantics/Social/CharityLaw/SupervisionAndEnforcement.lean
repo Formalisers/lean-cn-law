@@ -154,6 +154,29 @@ theorem art104_account_query_approval_and_trustee_asymmetry (app : FactStatus) :
     (supervisoryActionAuthority.expected ⟨.established, .established, .negated, .established, .negated, .established, .negated, .queryCharityFinancialAccounts⟩).measureAuthorized = .negated := by
   cases app <;> decide
 
+theorem art104_supervisory_action_complete_iff (x : SupervisoryActionInput) :
+    ((supervisoryActionAuthority.expected x).measureAuthorized = .established ↔
+      match x.measure with
+      | .queryCharityFinancialAccounts =>
+        x.isCountyPlusMca = .established ∧ x.suspectedViolation = .established ∧
+        x.targetIsCharityOrg = .established ∧ x.sameLevelGovApproved = .established
+      | _ =>
+        x.isCountyPlusMca = .established ∧ x.suspectedViolation = .established ∧
+        (x.targetIsCharityOrg = .established ∨ x.targetIsTrustTrustee = .established)) ∧
+    ((supervisoryActionAuthority.expected x).interviewAuthorized = .established ↔
+      x.isCountyPlusMca = .established ∧ x.suspectedViolation = .established ∧
+      (x.targetIsCharityOrg = .established ∨ x.targetIsTrustTrustee = .established)) ∧
+    ((supervisoryActionAuthority.expected x).otherParticipantJointInvestigationAuthorized = .established ↔
+      x.isCountyPlusMca = .established ∧ x.suspectedViolation = .established ∧
+      x.targetIsOtherParticipant = .established ∧ x.jointWithRelevantDepts = .established) := by
+  rcases x with ⟨mca, susp, org, tr, oth, app, jt, m⟩
+  refine ⟨?_, ?_, ?_⟩
+  · cases m <;> simp [supervisoryActionAuthority, FactStatus.all, FactStatus.and_eq_established_iff,
+      factStatus_or_established_iff, and_assoc]
+  · simp [supervisoryActionAuthority, FactStatus.and_eq_established_iff,
+      factStatus_or_established_iff, and_assoc]
+  · simp [supervisoryActionAuthority, FactStatus.all, FactStatus.and_eq_established_iff]
+
 /-- 第 105 条检查调查人员不得少于二人及出示合法证件与检查调查通知书。 -/
 @[legal_model] structure InspectionProcedureInput where
   officerCount : Nat
@@ -258,6 +281,14 @@ theorem art108_complaint_channel_iff (x : ComplaintOversightInput) :
   simp only [complaintAndPublicOversight, FactStatus.and_eq_established_iff,
     factStatus_or_established_iff]
 
+theorem art108_complaint_and_oversight_complete_iff (x : ComplaintOversightInput) :
+    ((complaintAndPublicOversight.expected x).1 = .established ↔
+      (x.reportedToMca = .established ∨ x.reportedToOtherDept = .established ∨
+       x.reportedToIndustryOrg = .established) ∧
+      x.receiverInvestigatedAndHandledTimely = .established) ∧
+    ((complaintAndPublicOversight.expected x).2 = x.publicOrMediaExposesViolation) :=
+  ⟨art108_complaint_channel_iff x, rfl⟩
+
 /-! ## 第十三章 附则（第 122–125 条） -/
 
 /-- 第 122 条城乡社区组织、单位内部群众性互助互济边界（严禁越出本社区、本单位内部）。 -/
@@ -336,6 +367,20 @@ theorem art124_platform_duties_and_art114_separation (x : PersonalHelpSeekingInp
     (personalHelpSeekingCompliance.expected x).subjectToDelegatedJointRegulation = true := by
   simp [personalHelpSeekingCompliance, FactStatus.all, FactStatus.and_eq_established_iff]
 
+theorem art124_personal_help_seeking_complete_iff (x : PersonalHelpSeekingInput) :
+    ((personalHelpSeekingCompliance.expected x).seekerAndPublisherCompliant = .established ↔
+      x.familyEconomicHardshipFromIllnessEtc = .established ∧
+      x.seekerAndPublisherTruthful = .established ∧
+      x.fabricatesOrConcealsToDefraud = .negated) ∧
+    ((personalHelpSeekingCompliance.expected x).platformDutiesCompliant = .established ↔
+      x.platformDesignatedByStateCouncilMca = .established ∧
+      x.platformVerifiesTruthfulness = .established ∧
+      x.platformDisclosesTimelyAndComprehensively = .established) ∧
+    (personalHelpSeekingCompliance.expected x).directlyPenalizedByArt114PublicFundraisingClause = false ∧
+    (personalHelpSeekingCompliance.expected x).subjectToDelegatedJointRegulation = true := by
+  simp [personalHelpSeekingCompliance, FactStatus.all, FactStatus.and_eq_established_iff,
+    factStatus_not_established_iff]
+
 /-- 第 125 条施行日历史条文与 2023 修正版施行边界公历对照（使用 `TimePeriod.Ymd`，不构造冲突 `Directive`）。 -/
 @[legal_model] def charityLawTemporalPhase : LegalModel (Ymd → Option Nat) :=
   ⟨{ source := ⟨.fromFamily family .v2023 125 "1",
@@ -357,6 +402,16 @@ theorem art125_temporal_phases_boundary :
     charityLawTemporalPhase.expected ⟨2024, 9, 5⟩ = some 2 ∧
     charityLawTemporalPhase.expected ⟨2024, 2, 30⟩ = none := by
   decide
+
+theorem art125_temporal_phase_complete_iff (d : Ymd) :
+    (charityLawTemporalPhase.expected d = none ↔ d.valid = false) ∧
+    (charityLawTemporalPhase.expected d = some 0 ↔ d.valid = true ∧ d.lt ⟨2016, 9, 1⟩ = true) ∧
+    (charityLawTemporalPhase.expected d = some 1 ↔
+      d.valid = true ∧ d.lt ⟨2016, 9, 1⟩ = false ∧ d.lt ⟨2024, 9, 5⟩ = true) ∧
+    (charityLawTemporalPhase.expected d = some 2 ↔
+      d.valid = true ∧ d.lt ⟨2016, 9, 1⟩ = false ∧ d.lt ⟨2024, 9, 5⟩ = false) := by
+  cases hv : d.valid <;> cases h1 : d.lt ⟨2016, 9, 1⟩ <;> cases h2 : d.lt ⟨2024, 9, 5⟩ <;>
+    simp [charityLawTemporalPhase, hv, h1, h2]
 
 -- 纯内核回归验证
 example : inspectionProceduralSafeguard.expected ⟨2, .established, .negated⟩ = .negated ∧

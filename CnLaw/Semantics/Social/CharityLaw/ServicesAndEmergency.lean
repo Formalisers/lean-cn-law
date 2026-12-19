@@ -146,6 +146,17 @@ theorem specialized_skill_triggers_standards_and_training (std tr : FactStatus) 
     specializedSkillServiceCompliance.expected ⟨.negated, std, .established, tr⟩ = (.established, .established) := by
   cases std <;> cases tr <;> decide
 
+theorem specialized_skill_complete_iff (x : SpecializedSkillServiceInput) :
+    ((specializedSkillServiceCompliance.expected x).1 = .established ↔
+      x.requiresSpecializedSkill = .negated ∨
+      (x.requiresSpecializedSkill = .established ∧ x.followsNationalOrIndustryStandards = .established)) ∧
+    ((specializedSkillServiceCompliance.expected x).2 = .established ↔
+      x.requiresSpecializedSkill = .negated ∨ x.recruitsVolunteers = .negated ∨
+      (x.requiresSpecializedSkill = .established ∧ x.recruitsVolunteers = .established ∧
+       x.trainedVolunteers = .established)) := by
+  rcases x with ⟨req, std, rec, tr⟩
+  cases req <;> cases std <;> cases rec <;> cases tr <;> decide
+
 /-- 第 65 条志愿者招募信息全量公示与风险告知义务（服务协议按需签订）。 -/
 @[legal_model] structure VolunteerRecruitmentInput where
   disclosedAllServiceInfo : FactStatus
@@ -174,6 +185,13 @@ theorem volunteer_recruitment_mandatory_iff (x : VolunteerRecruitmentInput) :
       x.disclosedAllServiceInfo = .established ∧ x.informedPotentialRisks = .established :=
   FactStatus.and_eq_established_iff x.disclosedAllServiceInfo x.informedPotentialRisks
 
+theorem volunteer_recruitment_complete_iff (x : VolunteerRecruitmentInput) :
+    ((volunteerRecruitmentCompliance.expected x).1 = .established ↔
+      x.disclosedAllServiceInfo = .established ∧ x.informedPotentialRisks = .established) ∧
+    ((volunteerRecruitmentCompliance.expected x).2 = .established ↔
+      x.needsWrittenAgreement = .established ∧ x.signedAgreementWithTerms = .established) :=
+  ⟨FactStatus.and_eq_established_iff _ _, FactStatus.and_eq_established_iff _ _⟩
+
 /-- 第 66 条志愿者实名登记、服务记录与应要求无偿如实出具服务记录证明。 -/
 @[legal_model] structure VolunteerRecordInput where
   realNameRegistered : FactStatus
@@ -200,6 +218,14 @@ theorem volunteer_certificate_triggered_by_request (c : FactStatus) :
     volunteerRecordCompliance.expected ⟨.established, .established, .established, c⟩ = c ∧
     volunteerRecordCompliance.expected ⟨.established, .established, .negated, c⟩ = .established := by
   cases c <;> decide
+
+theorem volunteer_record_complete_iff (x : VolunteerRecordInput) :
+    volunteerRecordCompliance.expected x = .established ↔
+      x.realNameRegistered = .established ∧ x.recordedTimeContentEvaluation = .established ∧
+      (x.volunteerRequestedCertificate = .negated ∨
+       (x.volunteerRequestedCertificate = .established ∧ x.issuedFreeAndTruthfulCertificate = .established)) := by
+  rcases x with ⟨rn, rec, req, iss⟩
+  cases rn <;> cases rec <;> cases req <;> cases iss <;> decide
 
 /-- 第 67 条与第 68 条：慈善组织按年龄/文化/技能/身体适配安排与志愿者服从管理培训双向义务。 -/
 @[legal_model] structure VolunteerAssignmentInput where
@@ -267,6 +293,14 @@ theorem hazardous_service_requires_prior_insurance (ins : FactStatus) :
     volunteerSafetyProtection.expected ⟨.established, .established, ins⟩ = ins ∧
     volunteerSafetyProtection.expected ⟨.established, .negated, ins⟩ = .established := by
   cases ins <;> decide
+
+theorem volunteer_safety_protection_complete_iff (x : VolunteerProtectionInput) :
+    volunteerSafetyProtection.expected x = .established ↔
+      x.providesNecessaryConditionsAndRights = .established ∧
+      (x.potentialPersonalDanger = .negated ∨
+       (x.potentialPersonalDanger = .established ∧ x.boughtAccidentInsuranceBeforeService = .established)) := by
+  rcases x with ⟨prov, dang, ins⟩
+  cases prov <;> cases dang <;> cases ins <;> decide
 
 /-! ## 第八章 应急慈善（第 70–72、74 条；第 73 条已由 Charity.Governance 建模） -/
 
@@ -350,6 +384,27 @@ theorem art72_five_day_disclosure_iff (d : Nat) :
     (emergencyPublicDisclosure.expected ⟨.established, .established, .negated, some 10, .established⟩ = .established) := by
   refine ⟨?_, by decide, by decide⟩
   by_cases h : d ≤ 5 <;> simp [emergencyPublicDisclosure, h, FactStatus.all, FactStatus.ofBool] <;> decide
+
+theorem art72_emergency_disclosure_complete_iff (x : EmergencyDisclosureInput) :
+    emergencyPublicDisclosure.expected x = .established ↔
+      x.isEmergencyPublicFundraising = .negated ∨
+      (x.isEmergencyPublicFundraising = .established ∧
+       x.timelyAllocatedOrUsed = .established ∧
+       x.timelyDisclosedAllocationAndUse = .established ∧
+       (x.inEmergencyResponseAndRescueStage = .negated ∨
+        (x.inEmergencyResponseAndRescueStage = .established ∧
+         ∃ d, x.daysSinceLastReceiptDisclosure = some d ∧ d ≤ 5))) := by
+  rcases x with ⟨em, alloc, stage, days, disc⟩
+  cases days with
+  | none =>
+    cases em <;> cases alloc <;> cases stage <;> cases disc <;>
+      simp [emergencyPublicDisclosure, FactStatus.all, FactStatus.and]
+  | some d =>
+    by_cases h : d ≤ 5
+    · cases em <;> cases alloc <;> cases stage <;> cases disc <;>
+        simp [emergencyPublicDisclosure, h, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+    · cases em <;> cases alloc <;> cases stage <;> cases disc <;>
+        simp [emergencyPublicDisclosure, h, FactStatus.all, FactStatus.and, FactStatus.ofBool]
 
 /-- 第 74 条捐赠款物分配送达两级政府与基层组织协助义务。 -/
 @[legal_model] structure LogisticsFacilitationInput where
