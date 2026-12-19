@@ -91,9 +91,9 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 
 ## 从一个相同结构的实条开始
 
-第三十六条适合对照多款、并列禁止与证据不足；[它的专项测试](../../../Tests/ConstitutionArticle36.lean) 展示
+第三十六条适合对照多款、并列禁止与证据不足；[它的专项测试](../../../Tests/Constitution/2-FundamentalRightsAndDuties/036-ReligiousFreedom.lean) 展示
 `article36.reviewProjection.sentences` 的版别、款号和原文检查。要检查附着关系，导入后
-`open CnLaw.Syntax`，用[第三条夹具](../../../Tests/ConstitutionArticle3.lean)的 `constituentSpans`。
+`open CnLaw.Syntax`，用[第三条夹具](../../../Tests/Constitution/1-GeneralPrinciples/003-StateOrganization.lean)的 `constituentSpans`。
 登记只需在 `scripts/verification/verify.py` 的宪法测试组加一行，不抄整句到树外。
 有现成的法源绑定机关类别可直接用，例如第三条复用 `peopleCourtType`；若无已导出术语，
 不为了索引重建机关。复用身份不等于复用职权。词节点附加范围用 `scopeFacets`，短语用 `scope`。
@@ -115,4 +115,4 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 
 `syntaxCandidates` 在分歧节点登记。以当前挂接为 `fromTargets`，备选挂接为 `target`；一个修饰组对应一个当前目标。检查在树与版别选定后运行：定位到原树的词段，无需复制正文，不允许重复、重叠、跨版缺失或只换名不换挂接。候选保持非默认。
 
-结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PersonalFreedom.lean)和[它的对照](../../../Tests/ConstitutionArticle37.lean)。
+结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PersonalFreedom.lean)和[它的对照](../../../Tests/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)。
