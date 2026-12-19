@@ -62,7 +62,7 @@ private def rights := sentences.filter (·.legacyDeclarationKey == `protectRight
       | none => rs.isEmpty
       | some src => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
-private def competenceExamples (e : Edition) (supervise manage : FactStatus) :
+private def competenceExamples (e : Edition) (supervise manage : FactStatus) (development : FactStatus := .established) :
     List (List (NKind × ObjectId × FactStatus) × List (NKind × ObjectId × FactStatus)) :=
   if !(editionFamily.reference? e).any (fun ref => sentences.any (fun row =>
     row.legacyDeclarationKey == `promoteAndSupervise && row.source.provision.edition == ref.key)) then [] else
@@ -71,7 +71,10 @@ private def competenceExamples (e : Edition) (supervise manage : FactStatus) :
       promoteAndSupervise.model.expected.evaluate tree
       .established promoteAndSupervise.state
       (fun id => if id == marketComponent.nonPublicEconomy then .established else .negated)
-      (fun act basis => if basis != promoteAndSupervise.legalBasis then .negated
+      (fun id target => if id == marketComponent.nonPublicEconomy && target == promoteAndSupervise.development
+        then development else .negated)
+      (fun implementation act basis =>
+        if implementation != promoteAndSupervise.implementation || basis != promoteAndSupervise.legalBasis then .negated
         else if act == promoteAndSupervise.supervise then supervise else manage)
     result.toList
 
@@ -101,7 +104,7 @@ private def withoutLegalMarker (tree : ClauseTree ReviewTypeBinding) : ClauseTre
   (bad.components.map (·.text)) == (tree.components.map (·.text)) &&
   (bad.layout.tree? (bad.components.map (·.text))).any (fun shifted =>
     (promoteAndSupervise.model.expected.evaluate shifted .established promoteAndSupervise.state
-      (fun _ => .established) (fun _ _ => .established)).isNone)
+      (fun _ => .established) (fun _ _ => .established) (fun _ _ _ => .established)).isNone)
 
 #guard individualSupplement.termEntries.any (fun e => e.declaresTerm && e.spelling == "个体经济" &&
   e.source.provision.edition == "1982-12-04")
@@ -215,3 +218,8 @@ private def otherRightsAt (edition : Edition) (rightsStatus interestsStatus : Fa
 #guard (administerIndividualAndPrivate.regulation .established administerIndividualAndPrivate.state
   (fun id _ => if id == marketComponent.nonPublicEconomy then .established else .negated)
   (fun _ _ => .established)).all (·.2 == .negated)
+
+
+-- Unknown development scope affects every promotion duty, not either regulatory duty.
+#guard (competenceExamples .amended2018 .established .established .undetermined).any (fun (promotion, regulation) =>
+  promotion.all (·.2.2 == .undetermined) && regulation.all (·.2.2 == .established))

@@ -704,11 +704,19 @@ formalized_article article11
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜非公有制经济
             | NOUN
-              | ADJ "非公有制"
-              | NOUN "经济"
+              | ADJ "非公有制" =>
+                  model_word promotionCharacter : ObjectId := marketComponent.nonPublicCharacter =>
+                    { explanation := "限定经济类别，不由动作是否具有法律依据反推。", value := .term promotionCharacter }
+              | NOUN "经济" =>
+                  model_word promotionEconomy : ObjectId := marketComponent.nonPublicEconomy
+                    at_slot ⟨`promotionEconomy, .nominal⟩ =>
+                    { explanation := "本分支的经济对象，与另一分支分别由树定位。", value := .term promotionEconomy }
               , { formalization := fun node => use_term marketComponent.nonPublicEconomyTerm => node }
             | PART "的"
-          | NOUN "发展"
+          | NOUN "发展" =>
+              model_word development : ObjectId := ⟨"cn.constitution.art11.nonPublicDevelopment"⟩
+                at_slot ⟨`development, .nominal⟩ =>
+                  { explanation := "三项促进动作共同指向发展，不要求发展结果已经发生。", value := .term development }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜并对非公有制经济依法实行监督和管理
       | VERB .conj
@@ -718,8 +726,13 @@ formalized_article article11
           | ADP "对"
           -- AI 层级原文：名词短语｜非公有制经济
           | NOUN
-            | ADJ "非公有制"
-            | NOUN "经济"
+            | ADJ "非公有制" =>
+                model_word supervisionCharacter : ObjectId := marketComponent.nonPublicCharacter =>
+                  { explanation := "限定经济类别，不由动作是否具有法律依据反推。", value := .term supervisionCharacter }
+            | NOUN "经济" =>
+                model_word supervisionEconomy : ObjectId := marketComponent.nonPublicEconomy
+                  at_slot ⟨`supervisionEconomy, .nominal⟩ =>
+                  { explanation := "本分支的经济对象，与另一分支分别由树定位。", value := .term supervisionEconomy }
             , { formalization := fun node => use_term marketComponent.nonPublicEconomyTerm => node }
         -- AI 层级原文：介词短语·修饰｜依法
         | ADP .adjunction
@@ -728,7 +741,10 @@ formalized_article article11
               model_word legalBasis : ObjectId := ⟨"cn.constitution.art11.legalBasis"⟩
                 at_slot ⟨`legalBasis, .modifier⟩ =>
                   { explanation := "依法限定监督和管理；由实际法律依据取证。", value := .term legalBasis }
-        | VERB "实行"
+        | VERB "实行" =>
+            model_word implementation : ObjectId := ⟨"cn.constitution.art11.lawfulImplementation"⟩
+              at_slot ⟨`implementation, .predicate⟩ =>
+                { explanation := "两项监管行为的实行须有适用的法律依据。", value := .term implementation }
         -- AI 层级原文：动词短语｜监督和管理
         | VERB
           | VERB "监督" =>
@@ -744,9 +760,9 @@ formalized_article article11
           formalization := fun node =>
             model_phrase root_field evaluate :
               (Tree → FactStatus → OrgId → (ObjectId → FactStatus) →
-                (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → ObjectId → FactStatus) →
                 Option (List (NKind × ObjectId × FactStatus) × List (NKind × ObjectId × FactStatus))) :=
-              (fun tree inScope who nonPublic byLaw => do
+              (fun tree inScope who nonPublic promotes byLaw => do
                 let checked {V : Type} (scope : Tree) (anchor : Anchor) (spelling : String) (value : V) : Option V := do
                   guard (scope.anchors.filter (·.slot == anchor.slot) == [anchor])
                   let [(_, word)] := (PhraseStructure.Tree.terminals scope).filter
@@ -757,18 +773,25 @@ formalized_article article11
                 let encourageId ← (checked tree ⟨`encourage, .coordination⟩ "鼓励" promoteAndSupervise.encourage)
                 let supportId ← (checked tree ⟨`support, .coordination⟩ "支持" promoteAndSupervise.support)
                 let guideId ← (checked tree ⟨`guide, .coordination⟩ "引导" promoteAndSupervise.guide)
+                let promotesEconomy ← checked tree ⟨`promotionEconomy, .nominal⟩ "经济"
+                  promoteAndSupervise.promotionEconomy
+                let target ← checked tree ⟨`development, .nominal⟩ "发展" promoteAndSupervise.development
                 let actions := tree.subtrees.filter (fun branch =>
-                  String.join (Tree.tokens branch)
-                    == "并对非公有制经济依法实行监督和管理")
+                  String.join (Tree.tokens branch) == "并对非公有制经济依法实行监督和管理")
                 let [branch] := actions | none
+                let regulatesEconomy ← checked branch ⟨`supervisionEconomy, .nominal⟩ "经济"
+                  promoteAndSupervise.supervisionEconomy
+                let implementation ← checked branch ⟨`implementation, .predicate⟩ "实行"
+                  promoteAndSupervise.implementation
                 let basis ← (checked branch ⟨`legalBasis, .modifier⟩ "法" promoteAndSupervise.legalBasis)
                 let superviseId ← (checked branch ⟨`supervise, .coordination⟩ "监督" promoteAndSupervise.supervise)
                 let manageId ← (checked branch ⟨`manage, .coordination⟩ "管理" promoteAndSupervise.manage)
-                let covered := if who == stateId then
-                  inScope.and (nonPublic marketComponent.nonPublicEconomy) else .negated
-                return ([(.duty, encourageId, covered), (.duty, supportId, covered), (.duty, guideId, covered)],
-                   [(.duty, superviseId, covered.and (byLaw superviseId basis)),
-                    (.duty, manageId, covered.and (byLaw manageId basis))])
+                let inForce := if who == stateId then inScope else .negated
+                let promotion := (inForce.and (nonPublic promotesEconomy)).and (promotes promotesEconomy target)
+                let supervision := inForce.and (nonPublic regulatesEconomy)
+                return ([(.duty, encourageId, promotion), (.duty, supportId, promotion), (.duty, guideId, promotion)],
+                   [(.duty, superviseId, supervision.and (byLaw implementation superviseId basis)),
+                    (.duty, manageId, supervision.and (byLaw implementation manageId basis))])
               ) => node }
     | PUNCT "。"
 
