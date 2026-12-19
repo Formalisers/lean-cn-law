@@ -16,6 +16,12 @@ sys.path.insert(0, str(SCRIPTS))
 from lean_term_preview_server import read_message, write_message
 
 
+class RpcError(RuntimeError):
+    def __init__(self, method, error):
+        super().__init__(f"{method}: {error}")
+        self.code = error["code"]
+
+
 class LeanSession:
     def __init__(self, command, uri, text):
         self.count = 0
@@ -60,7 +66,7 @@ class LeanSession:
                 continue
             if message.get("id") == self.count:
                 if "error" in message:
-                    raise RuntimeError(f"{method}: {message['error']}")
+                    raise RpcError(method, message["error"])
                 return message["result"]
         raise TimeoutError(f"No Lean response to {method}")
 
@@ -165,14 +171,17 @@ class RealArticlePreviewTest(unittest.TestCase):
         source = old.decode("utf-8").replace(
             "import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»\n", "")
         tail = 'def previewIntentionalError : Nat := /-𠀀é-/ "not a natural number"'
-        good = source + "\n" + tail + "\n"
+        # Shift both the goal and the deliberate error after the initial check.
+        initial = source + "\n" + tail + "\n"
+        good = initial.replace("formalized_article article2", "\nformalized_article article2")
+        self.assertNotEqual(initial, good)
         without = good.replace("use_term stateNature.prcTerm =>", "")
         self.assertNotEqual(good, without)
         uri = file.resolve().as_uri()
         server = LeanSession([sys.executable, str(SCRIPTS / "lean_term_preview_server.py"),
             "--index", os.environ["CNLAW_REAL_PREVIEW_INDEX"],
             "--revision", os.environ["CNLAW_REAL_PREVIEW_REVISION"], "--", "lean", "--server"],
-            uri, good)
+            uri, initial)
         self.addCleanup(server.close)
         server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": 1})
         old_session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
@@ -188,10 +197,18 @@ class RealArticlePreviewTest(unittest.TestCase):
             "line": ix, "character": lines[ix].index("stateNature.subject") + len("stateNature."),
         }}
         goal_parameters = {**point, "method": "Lean.Widget.getInteractiveTermGoal", "params": point}
-        if old_session != new_session:
-            # A handle owned by a replaced worker must not return data from the old document.
-            with self.assertRaises(RuntimeError):
-                server.request("$/lean/rpc/call", {**goal_parameters, "sessionId": old_session})
+        # Lean 4.36 allocates a fresh ID on each connect. The previous session
+        # can survive an edit, but it must never expose the old document.
+        try:
+            old_result = server.request("$/lean/rpc/call", {**goal_parameters, "sessionId": old_session})
+        except RpcError as error:
+            self.assertEqual(error.code, -32900)  # rpcNeedsReconnect
+        else:
+            self.assertEqual(old_result["range"]["start"]["line"], ix)
+        unused = next(str(i) for i in range(3) if str(i) not in (old_session, new_session))
+        with self.assertRaises(RpcError) as rejected:
+            server.request("$/lean/rpc/call", {**goal_parameters, "sessionId": unused})
+        self.assertEqual(rejected.exception.code, -32900)
         result = server.request("$/lean/rpc/call", {**goal_parameters, "sessionId": new_session})
         self.assertEqual(result["range"]["start"]["line"], ix)
         diagnostics = server.request("$/lean/rpc/call", {
