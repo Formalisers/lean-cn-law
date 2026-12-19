@@ -171,7 +171,11 @@ formalized_article article2
               [powerOrgans.npc, powerOrgans.localCongress] =>
             model_phrase identificationOf :
               (NKind × OrgId × ObjectId × List OrgRef) :=
-              (powerOrgans.identification, powerOrgans.powerState.id, powerOrgans.statePower, organs) => node }
+              (powerOrgans.identification, powerOrgans.powerState.id, powerOrgans.statePower, organs) =>
+            model_phrase exerciseThrough : (ObjectId → ObjectId → ObjectId → OrgRef → Bool) :=
+              (fun actor action power organ =>
+                actor == powerOrgans.actor && action == powerOrgans.action &&
+                power == powerOrgans.statePower && organs.contains organ) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
@@ -304,6 +308,15 @@ formalized_article article2
                 managementConditions
                   (publicManagement.accordingTo statute publicManagement.statute publicManagement.legalBasis)
                   (publicManagement.throughMeans channels publicManagement.channel meansScope.subject)) =>
+            model_phrase managementInputsFor :
+              (ObjectId → ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) → Option FactStatus) :=
+              (fun actor action matter evidence =>
+                if actor == publicManagement.actor &&
+                    [(publicManagement.action, publicManagement.stateAffairs),
+                     (publicManagement.manageEconomy, publicManagement.economyCulture),
+                     (publicManagement.manageSociety, publicManagement.socialAffairs)].contains (action, matter)
+                then some (managementContext (fun _ => evidence matter) (fun _ => evidence matter))
+                else none) =>
             model_phrase affairsDomains : (List (ObjectId × List ObjectId)) :=
               [(publicManagement.economyCulture, [publicManagement.economyFacet, publicManagement.cultureFacet]),
                (publicManagement.socialAffairs, [publicManagement.socialFacet])] => node }
@@ -313,8 +326,11 @@ formalized_article article2
 
 下列定型对照仍由 Norm 核验调用；不作为新的作者入口，也不代替上面句法树的
 行使机关和管理条件。第一款的 2018 年原文引用仍用于公布程序的授权来源。
-独立抽取将第二款列为行权，树内的「是」表示机关身份界定。第三款抽取仅将
-「依照法律规定」单列为条件，模型还核查途径和形式。不能据旧投影推定完整语义相同。
+第二款「人民行使国家权力的」修饰「机关」，「是」列明两类机关。独立抽取以两类机关
+为行权主体。两者可对照行权对象和机关名单，本条不据此授予具体职权。
+第三款抽取把「通过各种途径和形式」留在行为描述中，仅将「依照法律规定」列为条件。
+树内逐事项核查两项输入。原文未明列个人请求权及救济，不从管理关系反推权利模态。
+两项查询只检查本款所列关系和证据，不能据旧投影推定完整语义相同。
 -/
 
 /-- 区别全国人大这一具名机关和地方各级人大的机关类别。 -/
@@ -811,6 +827,66 @@ private def altered (f : Norm → Norm) : Snapshot :=
       management.expected.channels.key == "cn.constitution.channelsAndForms" &&
       management.expected.managementConditions .established .undetermined == .undetermined
   | _ => false
+
+-- The second record describes the organs as actors of an exercise. The relative clause
+-- names the people. Check the shared roles without conflating the modalities.
+private def sharedExerciseFields (r : Norm) : Bool := Id.run do
+  let [s] := article2.reviewProjection.sentences.filter (·.source == organs.reading.source) | return false
+  let [subject, _, organsPhrase, _] := s.tree.children | return false
+  let [modifier, _] := subject.children | return false
+  let [_, action, power, _] := modifier.children | return false
+  let m := organs.expected
+  return r.who == String.join (Tree.tokens organsPhrase) &&
+    r.what == String.join (Tree.tokens action ++ Tree.tokens power) && r.cond.isEmpty &&
+    [m.npc, m.localCongress].all (powerOrgans.exerciseThrough principle.expected.holder m.action m.statePower)
+
+#guard match align snapshot [article2.reviewProjection] organs.reading.source with
+  | .aligned [r] => sharedExerciseFields r && !sharedExerciseFields { r with who := r.what } &&
+      !sharedExerciseFields { r with what := r.who }
+  | _ => false
+
+private def individual : CnLaw.Objects.ObjectId := ⟨"case.individual"⟩
+
+#guard results snapshot compiled (effects.map fun e =>
+    if e.sentence == `CnLaw.Semantics.Constitution.StateInstitutions.powerOrgans then
+      { e with effect := .power } else e) == [.agrees, .unavailable, .unavailable]
+
+#guard
+  let m := organs.expected
+  !powerOrgans.exerciseThrough individual m.action m.statePower m.npc &&
+  !powerOrgans.exerciseThrough m.actor management.expected.action m.statePower m.npc &&
+  !powerOrgans.exerciseThrough m.actor m.action principle.expected.power m.npc &&
+  !powerOrgans.exerciseThrough m.actor m.action m.statePower (.organization stateCouncilOrgId)
+
+-- The third record includes the means in what, not as an independent cond entry.
+private def sharedManagementFields (r : Norm) : Bool := Id.run do
+  let [s] := article2.reviewProjection.sentences.filter (·.source == management.reading.source) | return false
+  let [actor, predicate, _] := s.tree.children | return false
+  let [basis, _, means, _, _] := predicate.children | return false
+  return management.expected.actor == principle.expected.holder &&
+    r.who == String.join (Tree.tokens actor) && r.what == String.join (Tree.tokens predicate) &&
+    r.cond == [String.join (Tree.tokens basis)] && !(Tree.tokens means).isEmpty
+
+#guard match align snapshot [article2.reviewProjection] management.reading.source with
+  | .aligned [r] => sharedManagementFields r && !sharedManagementFields { r with who := r.what } &&
+      !sharedManagementFields { r with what := r.who } && !sharedManagementFields { r with cond := [] }
+  | _ => false
+
+#guard
+  let m := management.expected
+  let query := publicManagement.managementInputsFor
+  let full := fun _ _ => CnLaw.Organization.FactStatus.established
+  query individual m.action m.stateAffairs full == none &&
+  query m.actor organs.expected.action m.stateAffairs full == none &&
+  query m.actor m.action organs.expected.statePower full == none &&
+  [m.stateAffairs, m.economyCulture, m.socialAffairs].all fun matter =>
+    let check := query m.actor m.action matter
+    check full == some .established &&
+    [m.channels, m.legalBasis].all fun missing =>
+      check (fun domain input =>
+        if domain == matter && input == missing then .undetermined else .established) == some .undetermined &&
+      check (fun domain input =>
+        if domain == matter && input == missing then .negated else .established) == some .negated
 
 end CnLaw.ConstitutionArticle2NormChecks
 CNLAW-END-TESTS -/
