@@ -133,3 +133,20 @@ private def childrenHave (row : SentenceProjection) (whole : String) (parts : Li
 #guard privatePropertyRight.termEntries.any (fun e =>
   !e.declaresTerm && e.spelling == "公民" &&
   e.recordedWindows.any (fun w => w.1 == "2018-03-11"))
+
+private def olderOwner : ObjectId := ⟨"facts.citizen"⟩
+private def olderHome : ObjectId := ⟨"facts.home"⟩
+private def otherHome : ObjectId := ⟨"facts.otherHome"⟩
+
+private def listedProtection (owned : ObjectId) (evidence : FactStatus) :=
+  protectListedOwnership.protectionForAsset .established protectListedOwnership.state olderOwner olderHome
+    (fun id cls => if id == olderOwner && cls == protectListedOwnership.citizen then .established else .negated)
+    (fun obj cls => if obj == olderHome &&
+      (cls == protectListedOwnership.house || cls == protectListedOwnership.lawfulAsset)
+      then .established else .negated)
+    (fun id asset right => if id == olderOwner && asset == owned &&
+      right == protectListedOwnership.ownership then evidence else .negated)
+
+#guard listedProtection olderHome .established == (.established, .duty, protectListedOwnership.ownership)
+#guard listedProtection olderHome .undetermined == (.undetermined, .duty, protectListedOwnership.ownership)
+#guard listedProtection otherHome .established == (.negated, .duty, protectListedOwnership.ownership)

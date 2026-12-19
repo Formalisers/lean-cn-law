@@ -1,6 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»
 
 /-!
 # 宪法总纲：私有财产与继承
@@ -14,16 +15,21 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.Land
+open CnLaw.Semantics.Constitution.PublicProperty (inviolability)
 
 formalized_article article13
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜国家保护公民的合法的收入、储蓄、房屋和其他合法财产的所有权。
   | S protectListedOwnership source 13 "1" retained_from .enacted1982 through .amended1999
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "此句只规定国家保护职责。", value := .term state }
     -- AI 层级原文：动词短语｜保护公民的合法的收入、储蓄、房屋和其他合法财产的所有权
     | VERB
-      | VERB "保护"
+      | VERB "保护" =>
+          model_word protectionKind : NKind := .duty =>
+            { explanation := "保护的是所有权，不由此直接移转财产。", value := .term protectionKind }
       -- AI 层级原文：名词短语｜公民的合法的收入、储蓄、房屋和其他合法财产的所有权
       | NOUN
         -- AI 层级原文：名词短语·修饰｜公民的合法的收入、储蓄、房屋和其他合法财产的
@@ -37,23 +43,39 @@ formalized_article article13
             | PART "的"
           -- AI 层级原文：形容词短语·修饰｜合法的
           | ADJ .adjunction
-            | ADJ "合法"
+            | ADJ "合法" =>
+                model_word lawfulAsset : ObjectId := ⟨"cn.constitution.art13.historicalLawfulAsset"⟩ =>
+                  { explanation := "收入、储蓄、房屋和其他财产均须核对合法性。", value := .term lawfulAsset }
             | PART "的"
           -- AI 层级原文：名词短语｜收入、储蓄、房屋和其他合法财产
           | NOUN
-            | NOUN "收入"
+            | NOUN "收入" =>
+                model_word income : ObjectId := ⟨"cn.constitution.art13.historicalIncome"⟩ =>
+                  { explanation := "收入是列举的一项，不须同时是房屋。", value := .term income }
             | PUNCT "、"
-            | NOUN "储蓄" .conj
+            | NOUN "储蓄" .conj =>
+                model_word savings : ObjectId := ⟨"cn.constitution.art13.historicalSavings"⟩ =>
+                  { explanation := "储蓄有自己的分类证据。", value := .term savings }
             | PUNCT "、"
-            | NOUN "房屋" .conj
+            | NOUN "房屋" .conj =>
+                model_word house : ObjectId := ⟨"cn.constitution.art13.historicalHouse"⟩ =>
+                  { explanation := "房屋是并列分支，不与收入或储蓄累加。", value := .term house }
             | CCONJ "和"
             -- AI 层级原文：名词短语｜其他合法财产
             | NOUN .conj
-              | ADJ "其他"
-              | ADJ "合法"
-              | NOUN "财产"
+              | ADJ "其他" =>
+                  model_word openCategory : ObjectId := ⟨"cn.constitution.art13.historicalOtherAsset"⟩ =>
+                    { explanation := "原文保留列举外的财产分支，不以前三类穷尽。", value := .term openCategory }
+              | ADJ "合法" =>
+                  model_word otherLawfulAsset : ObjectId := protectListedOwnership.lawfulAsset =>
+                    { explanation := "对其他财产再次明示合法，指的是同一对象，不另外证明另一笔财产。", value := .term otherLawfulAsset }
+              | NOUN "财产" =>
+                  model_word assetDomain : ObjectId := inviolability.propertyDomain =>
+                    { explanation := "复用第十二条的财产中心概念，不把公共权属带入。", value := .term assetDomain }
           | PART "的"
-        | NOUN "所有权"
+        | NOUN "所有权" =>
+            model_word ownership : ObjectId := ⟨"cn.constitution.art13.historicalOwnership"⟩ =>
+              { explanation := "所有权是本句保护的权利，需要单独查明财产与权利人的关系。", value := .term ownership }
       , { description := "旧版保护列举财产及其他合法财产的所有权；四类不必同时成立，归属与合法性仍须查明。",
           formalization := fun node =>
             model_phrase root_field protection :
@@ -63,7 +85,23 @@ formalized_article article13
               { applies := fun (inScope, citizenOwner, lawful, income, savings, house, otherAsset) =>
                   inScope.and ((citizenOwner.and lawful).and (income.or (savings.or (house.or otherAsset))))
                 blocked := fun _ => .negated
-                effect := .duty } => node }
+                effect := protectListedOwnership.protectionKind } =>
+            model_phrase protectionForAsset :
+              (FactStatus → OrgId → ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus × NKind × ObjectId) :=
+              (fun inScope actor holder asset personClass assetClass claim =>
+                let status := if actor == protectListedOwnership.state then inScope else .negated
+                let lawful := assetClass asset protectListedOwnership.lawfulAsset
+                let other := (assetClass asset protectListedOwnership.assetDomain).and
+                  ((assetClass asset protectListedOwnership.openCategory).and
+                    (assetClass asset protectListedOwnership.otherLawfulAsset))
+                (protection.activeStatus
+                  (status, personClass holder protectListedOwnership.citizen, lawful,
+                   assetClass asset protectListedOwnership.income, assetClass asset protectListedOwnership.savings,
+                   assetClass asset protectListedOwnership.house, other) |>.and
+                    (claim holder asset protectListedOwnership.ownership),
+                 protection.effect, protectListedOwnership.ownership)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜公民的合法的私有财产不受侵犯。
