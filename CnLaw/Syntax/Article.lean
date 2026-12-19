@@ -2713,11 +2713,10 @@ syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 declare_syntax_cat articleIndentedLine
 syntax "|" "(" term ")" : articleIndentedLine
-declare_syntax_cat articleLeafWindow
-syntax " retained_from " term:max (&" through " term:max)? : articleLeafWindow
-syntax " through " term:max : articleLeafWindow
-syntax (name := articleWindowedLeaf) "|" ident str ("." ident)? articleLeafWindow
-  (" => " term)? : articleIndentedLine
+syntax (name := articleWindowedLeaf) "|" ident str ("." ident)?
+  " retained_from " term:max (&" through " term:max)? (" => " term)? : articleIndentedLine
+syntax (name := articleEndingLeaf) "|" ident str ("." ident)?
+  &" through " term:max (" => " term)? : articleIndentedLine
 syntax (name := articleWrittenLeaf) "|" ident str ("." ident)? : articleIndentedLine
 syntax (name := articleWrittenReviewedLeaf) "|" ident str ("." ident)?
   (&" export_term " ident)? (&" condition_input " ident)? " => " term : articleIndentedLine
@@ -3057,7 +3056,7 @@ private partial def lowerNestedIndentedTerms (tree : Syntax) : MacroM Syntax := 
     | other => pure other
 
 private partial def containsVersionedTerminal (stx : Syntax) : Bool :=
-  stx.isOfKind `CnLaw.Syntax.articleWindowedLeaf ||
+  stx.isOfKind `CnLaw.Syntax.articleWindowedLeaf || stx.isOfKind `CnLaw.Syntax.articleEndingLeaf ||
     stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedTerminal
 
 syntax (name := articleSourceAddressAtRoot) withPosition(
@@ -3203,19 +3202,22 @@ private partial def lowerRetainedLine (defaults editions : TSyntax `term)
   if !containsVersionedTerminal line.raw then
     let child ← lowerIndentedLine line
     return ← `(RetainedNode.fixed (ltree% $child))
-  match line with
-  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? $span:articleLeafWindow $[=> $review:term]?) => do
-    let (first, last) ← match span with
-      | `(articleLeafWindow| through $stop:term) => pure (← `(none), ← `(some $stop))
-      | `(articleLeafWindow| retained_from $start:term through $stop:term) =>
-        pure (← `(some $start), ← `(some $stop))
-      | `(articleLeafWindow| retained_from $start:term) => pure (← `(some $start), ← `(none))
-      | _ => Macro.throwErrorAt span "unsupported terminal window"
+  let terminal (tag : TSyntax `ident) (text : TSyntax `str) (dep : Option (TSyntax `ident))
+      (review : Option (TSyntax `term)) (first last : TSyntax `term) : MacroM (TSyntax `term) := do
     let plain ← match review with
       | some termValue => `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? => $termValue)
       | none => `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]?)
     let child ← lowerIndentedLine plain
     `(RetainedNode.during $defaults $editions $first $last (ltree% $child))
+  match line with
+  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? through $stop:term $[=> $review:term]?) =>
+    terminal tag text dep review (← `(none)) (← `(some $stop))
+  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? retained_from $start:term
+      $[through $stop:term]? $[=> $review:term]?) => do
+    let last ← match stop with
+      | some stop => `(some $stop)
+      | none => `(none)
+    terminal tag text dep review (← `(some $start)) last
   | `(articleIndentedLine| | ([$branches:term,*])) =>
     for branch in branches.getElems do
       unless containsVersionedTerminal branch.raw do

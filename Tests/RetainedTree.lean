@@ -351,3 +351,6 @@ example (neighbor : Nat) : Nat :=
   neighbor + selected_scope% [neighbor] (show Nat from by
     let neighbor := 2
     exact neighbor)
+
+-- A postfix edition bound must not reserve the identifier used by Article 15.
+example (through : Nat) : Nat := through
