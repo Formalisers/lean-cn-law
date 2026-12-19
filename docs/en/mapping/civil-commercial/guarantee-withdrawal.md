@@ -6,7 +6,7 @@ Articles 31, 33 and 34 of the [Supreme People’s Court interpretation on the se
 
 | Provision | Scope and boundary | Theorems |
 | --- | --- | --- |
-| 31(1) | For an ordinary guarantee, withdrawal of timely proceedings against the debtor supports the guarantor’s plea of discharge if there was no new filing before expiry. This conclusion cannot be reached before expiry. | `general_iff`, `still_open` |
+| 31(1) | For an ordinary guarantee, assume the creditor withdrew timely proceedings against the debtor and the guarantor seeks discharge. Before expiry, if no new filing has been found, whether the creditor will sue again or reapply for arbitration remains open. This ground for discharge fails for now (`.negated`), leaving ultimate liability undecided. After expiry, the ground remains unresolved (`.undetermined`) if the filing history is unclear and is established (`.established`) if no new filing was made before expiry. | `general_iff`, `still_open` |
 | 31(2) | For a joint and several guarantee, timely proceedings against the guarantor followed by withdrawal still establish exercise of rights if the copy was served on the guarantor. The two paragraphs address different defendants and conditions. | `joint_iff`, `withdrawal_boundaries` |
 | 33 | For an invalid guarantee the issue is compensation. The court must uphold the guarantor’s plea against compensation where rights were not lawfully exercised within the period. | `invalid_iff` |
 | 34(1)–(2) | Verify expiry and timely exercise separately. Discharge on this ground requires expiry without lawful exercise. An affirmative finding under Article 31(2) defeats this ground. | `extinction_iff`, `service_blocks_extinction` |

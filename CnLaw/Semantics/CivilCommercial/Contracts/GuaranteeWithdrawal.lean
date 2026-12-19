@@ -14,14 +14,14 @@ namespace CnLaw.Semantics.Contracts.GuaranteeWithdrawal
 
 open CnLaw CnLaw.Organization
 
-/-- 一般保证。只在届满前可再行起诉或仲裁的情况已经查清时，才确认未再行。 -/
+/-- 一般保证。保证期间届满后，才能确认债权人在届满前未再行起诉或申请仲裁。 -/
 @[legal_model] def general : LegalModel
     (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := { provision := ⟨.registered "civil_code_security_interp", "2020-12-25", .ordinary 31, "1"⟩
                  quotation := "一般保证的债权人在保证期间内对债务人提起诉讼或者申请仲裁后，又撤回起诉或者仲裁申请，债权人在保证期间届满前未再行提起诉讼或者申请仲裁，保证人主张不再承担保证责任的，人民法院应予支持。" }
      methods := [.literal]
      conclusion := "一般保证债权人期间内对债务人起诉或申请仲裁后撤回，届满前未再行起诉或仲裁，保证人主张不再担责的，法院应予支持。"
-     scopeNote := "限一般保证。期限尚未届满且未发现再行程序时保留待核，不能据此提前排除保证责任。"
+     scopeNote := "限一般保证。保证期间尚未届满且未发现再行程序时，债权人是否会在届满前再行起诉或申请仲裁仍待核。此时本项支持事由为否定，不能据此支持保证人免责，也不判断保证责任最终是否存续。"
      externalFacts := ["期间内对债务人起诉或仲裁、该程序撤回、保证期间届满、届满前再行起诉或仲裁、保证人主张。"] },
    fun filed withdrawn expired refiled claim => (filed.and (withdrawn.and (expired.and (refiled.not.and claim))))⟩
 
