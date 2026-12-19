@@ -410,7 +410,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"3","国家和社会帮助安排盲、聋、哑和其他有残疾的公民的劳动、生活和教育。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,10],[11,12],[13,26],[27,32]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"1","中华人民共和国公民有受教育的权利和义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[7,13],[14,16],[17,19]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"1","中华人民共和国公民有受教育的权利和义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[0,19]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"2","国家培养青年、少年、儿童在品德、智力、体质等方面全面发展。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[0,6],[7,9],[10,15],[16,18],[19,28]],"unmappedClauses":[]}
 
