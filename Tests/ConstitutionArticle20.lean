@@ -1,6 +1,6 @@
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»
 
-open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution CnLaw.Objects
 open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.ScienceAndTechnology
 
@@ -43,3 +43,21 @@ private def awardScope (research invention : FactStatus) :=
 #guard ["自然科学", "社会科学", "科学研究成果", "技术发明创造"].all fun spelling =>
   scienceAndTechnology.termEntries.any (fun e => e.declaresTerm && e.spelling == spelling &&
     e.source.provision.edition == "1982-12-04")
+
+#guard (scienceAndTechnology.detailedPolicy scienceAndTechnology.state (fun _ _ property =>
+    if property == scienceAndTechnology.knowledge then .undetermined else .established)).map (·.2.2.2)
+  == [.established, .established, .undetermined, .undetermined]
+
+private def documentedResult : ObjectId := ⟨"case.research-result"⟩
+private def otherResearch : ObjectId := ⟨"case.unrelated-result"⟩
+private def resultOn (corroborated : ObjectId) (research : FactStatus) :=
+  scienceAndTechnology.awardForObject .established scienceAndTechnology.state documentedResult
+    (fun id category => if id == documentedResult && category == scienceAndTechnology.researchResult
+      then .established else .negated)
+    (fun id category facet =>
+      if id != corroborated || category != scienceAndTechnology.researchResult then .negated
+      else if facet == scienceAndTechnology.research then research else .established)
+
+#guard resultOn documentedResult .established == (.established, .duty)
+#guard resultOn documentedResult .undetermined == (.undetermined, .duty)
+#guard resultOn otherResearch .established == (.negated, .duty)
