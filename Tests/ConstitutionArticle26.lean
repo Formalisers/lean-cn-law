@@ -1,6 +1,6 @@
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»
 
-open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution CnLaw.Objects
 open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.Environment
 
@@ -59,3 +59,20 @@ private def eligibleRows (action target : ObjectId) (status : FactStatus) :=
    (.duty, forests.protectTrees, forests.trees, .established)]
 #guard ["生活环境", "生态环境", "污染"].all fun word =>
   protectEnvironment.termEntries.any (fun e => e.declaresTerm && e.spelling == word)
+
+private def testedEnvironment : ObjectId := ⟨"case.environment"⟩
+private def inquiryOn (entity : ObjectId) (knownNature : FactStatus) :=
+  protectEnvironment.inquiryForObject .established protectEnvironment.state testedEnvironment
+    (fun id category => if id == entity && category == protectEnvironment.ecologicalEnvironment
+      then .established else .negated)
+    (fun id action category => if id == testedEnvironment && action == protectEnvironment.improve &&
+      category == protectEnvironment.ecologicalEnvironment then .established else .negated)
+    (fun id category facet => if id == entity && category == protectEnvironment.ecologicalEnvironment &&
+      facet == protectEnvironment.ecologicalScope then knownNature else .negated)
+
+#guard (inquiryOn testedEnvironment .established).filter (·.2.2.2 == .established)
+  == [(.duty, protectEnvironment.improve, protectEnvironment.ecologicalEnvironment, .established)]
+#guard (inquiryOn testedEnvironment .undetermined).filter (·.2.2.2 == .undetermined)
+  == [(.duty, protectEnvironment.improve, protectEnvironment.ecologicalEnvironment, .undetermined)]
+#guard (inquiryOn forests.plantedTree .established).all (·.2.2.2 == .negated)
+#guard forests.plantingStages.2.2.2 == forests.plantingTrees

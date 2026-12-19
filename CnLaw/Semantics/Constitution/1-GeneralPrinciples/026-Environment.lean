@@ -38,14 +38,18 @@ formalized_article article26
         | NOUN
           -- AI 层级原文：名词短语｜生活环境
           | NOUN export_term livingEnvironmentTerm
-            | NOUN "生活"
+            | NOUN "生活" =>
+                model_word livingScope : ObjectId := ⟨"cn.constitution.art26.livingScope"⟩ =>
+                  { explanation := "限定生活环境，不当作生态环境的同义词。", value := .term livingScope }
             | NOUN "环境" =>
                 model_word livingEnvironment : ObjectId := ⟨"cn.constitution.art26.livingEnvironment"⟩ =>
                   { explanation := "保护及改善的生活环境对象。", value := .term livingEnvironment }
           | CCONJ "和"
           -- AI 层级原文：名词短语｜生态环境
           | NOUN .conj export_term ecologicalEnvironmentTerm
-            | NOUN "生态"
+            | NOUN "生态" =>
+                model_word ecologicalScope : ObjectId := ⟨"cn.constitution.art26.ecologicalScope"⟩ =>
+                  { explanation := "生态环境的限定，与生活环境并列。", value := .term ecologicalScope }
             | NOUN "环境" =>
                 model_word ecologicalEnvironment : ObjectId := ⟨"cn.constitution.art26.ecologicalEnvironment"⟩ =>
                   { explanation := "保护及改善的生态环境对象。", value := .term ecologicalEnvironment }
@@ -77,7 +81,9 @@ formalized_article article26
           | CCONJ "和"
           -- AI 层级原文：名词短语｜其他公害
           | NOUN .conj
-            | ADJ "其他"
+            | ADJ "其他" =>
+                model_word openHazard : ObjectId := ⟨"cn.constitution.art26.openHazard"⟩ =>
+                  { explanation := "污染之外另列一个开放公害类。", value := .term openHazard }
             | NOUN "公害" =>
                 model_word otherHazard : ObjectId := ⟨"cn.constitution.art26.otherHazard"⟩ =>
                   { explanation := "其他公害的开放类别，须逐案核证。", value := .term otherHazard }
@@ -102,7 +108,23 @@ formalized_article article26
                 relate [protectEnvironment.protect, protectEnvironment.improve]
                   [protectEnvironment.livingEnvironment, protectEnvironment.ecologicalEnvironment] ++
                 relate [protectEnvironment.prevent, protectEnvironment.remedy]
-                  [protectEnvironment.pollution, protectEnvironment.otherHazard]) => node }
+                  [protectEnvironment.pollution, protectEnvironment.otherHazard]) =>
+            model_phrase inquiryForObject :
+              (FactStatus → OrgId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                List (NKind × ObjectId × ObjectId × FactStatus)) :=
+              (fun scope who target classify action qualifier =>
+                let qualifies := fun category =>
+                  let nature := if category == protectEnvironment.livingEnvironment then
+                      qualifier target category protectEnvironment.livingScope
+                    else if category == protectEnvironment.ecologicalEnvironment then
+                      qualifier target category protectEnvironment.ecologicalScope
+                    else if category == protectEnvironment.otherHazard then
+                      qualifier target category protectEnvironment.openHazard
+                    else .established
+                  (classify target category).and nature
+                inquiries scope who qualifies (fun a category => action target a category)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家组织和鼓励植树造林，保护林木。
@@ -125,9 +147,15 @@ formalized_article article26
                 { explanation := "鼓励不等于授予个案补贴。", value := .term encouragePlanting }
         -- AI 层级原文：动词短语｜植树造林
         | VERB
-          | VERB "植"
-          | NOUN "树"
-          | VERB "造"
+          | VERB "植" =>
+              model_word plant : ObjectId := ⟨"cn.constitution.art26.plant"⟩ =>
+                { explanation := "具体植树活动，不把树已经成林当成先决条件。", value := .term plant }
+          | NOUN "树" =>
+              model_word plantedTree : ObjectId := ⟨"cn.constitution.art26.plantedTree"⟩ =>
+                { explanation := "植的直接对象，和后项成林目标分开。", value := .term plantedTree }
+          | VERB "造" =>
+              model_word afforest : ObjectId := ⟨"cn.constitution.art26.afforest"⟩ =>
+                { explanation := "活动从植树推进到形成林地，不与保育现有林木等同。", value := .term afforest }
           | NOUN "林" =>
               model_word plantingTrees : ObjectId := ⟨"cn.constitution.art26.plantingTrees"⟩ =>
                 { explanation := "组织或鼓励的完整植树造林活动。", value := .term plantingTrees }
@@ -139,7 +167,9 @@ formalized_article article26
                 { applies := fun (inScope, organize, encourage, plantingTrees) =>
                     inScope.and ((organize.or encourage).and plantingTrees)
                   blocked := fun _ => .negated
-                  effect := .duty } => node }
+                  effect := .duty } =>
+              model_phrase plantingStages : (ObjectId × ObjectId × ObjectId × ObjectId) :=
+                (forests.plant, forests.plantedTree, forests.afforest, forests.plantingTrees) => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜保护林木
       | VERB .conj
