@@ -70,7 +70,7 @@ private theorem not_est (a : FactStatus) :
   ⟨{ source := art64Misconducts.reading.source
      methods := [.literal]
      conclusion := "须具备法定主体、违法渎职行为及严重后果三项前提；构成犯罪追究刑责，尚不够刑事处罚给予行政处分。"
-     scopeNote := "仅判定第64条两项责任通道触发条件，不替代具体刑法罪名构成核验。"
+     scopeNote := "仅判定第64条两项责任通道触发条件，不替代具体刑法罪名构成核验；严重后果按条文字面作为共同门槛建模，无严重后果时可否直接依本条或外部规范给予行政处分留待法学复核。"
      externalFacts := ["法定主体身份、实施第64条行为、造成严重后果及是否构成犯罪。"] },
    fun qualifiedSubject misconduct seriousConsequence crimeEstablished =>
      let basis := (qualifiedSubject.and misconduct).and seriousConsequence
@@ -185,6 +185,40 @@ theorem art65_p2_candidates_disagree :
   refine ⟨rfl, rfl, ⟨f, ⟨rfl, rfl, by decide, by decide⟩, Or.inr ⟨?_, ?_⟩⟩⟩
   · simp [art65P2FineCandidate, art65FineAssessment, f, FactStatus.and, FactStatus.ofBool]
   · simp [art65P2FineCandidate, art65FineAssessment, f, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+
+/-- 第65条三款全称等式与全区间内外边界定理（含第1款触发、上下限精确±1分边界及补办未准但按期拆除对照）：
+独立锁定第1、2、3款在两种读法及任意金额下的完整三态输出，排除放宽上限1分或将第1款恒置否等退化实现。 -/
+theorem art65_fine_assessment_eq (chainedFine : Bool) (f : Art65Facts) :
+    let inRange := FactStatus.ofBool (decide (1000000 ≤ f.fineFen ∧ f.fineFen ≤ 10000000))
+    let p1Trig := if chainedFine then
+      (f.competentOrgan.and f.p1FloodwayViolation).and f.p1OverdueDemolition
+    else f.competentOrgan.and f.p1FloodwayViolation
+    let p2Trig := if chainedFine then
+      FactStatus.all [f.competentOrgan, f.p2UnconsentedWorksNoFloodRule,
+        f.p2OverdueOrDeniedRemedial, f.p2OverdueDemolition]
+    else f.competentOrgan.and f.p2UnconsentedWorksNoFloodRule
+    let p3Trig := f.competentOrgan.and f.p3ConsentedButDeviated
+    art65FineAssessment.expected chainedFine f =
+      (p1Trig.and inRange, p2Trig.and inRange, p3Trig.and inRange) ∧
+    ((art65FineAssessment.expected true
+        ⟨.established, .established, .established, .negated, .negated, .negated, .negated, 1000000⟩).1 =
+        .established ∧
+     (art65FineAssessment.expected true
+        ⟨.established, .negated, .negated, .negated, .negated, .negated, .established, 999999⟩).2.2 =
+        .negated ∧
+     (art65FineAssessment.expected true
+        ⟨.established, .negated, .negated, .negated, .negated, .negated, .established, 10000000⟩).2.2 =
+        .established ∧
+     (art65FineAssessment.expected true
+        ⟨.established, .negated, .negated, .negated, .negated, .negated, .established, 10000001⟩).2.2 =
+        .negated ∧
+     (art65FineAssessment.expected true
+        ⟨.established, .negated, .negated, .established, .established, .negated, .negated, 1000000⟩).2.1 =
+        .negated ∧
+     (art65FineAssessment.expected false
+        ⟨.established, .negated, .negated, .established, .established, .negated, .negated, 1000000⟩).2.1 =
+        .established) := by
+  exact ⟨rfl, by decide⟩
 
 /-! ## 第66、68条：行洪障碍/围湖围河罚款与淘汰高耗水设备罚款 -/
 
@@ -323,7 +357,7 @@ theorem art68_eliminated_equipment_sanction_eq (d a : FactStatus) (n : Nat) :
      supporting := art69Offenses.reading.supporting
      methods := [.literal]
      conclusion := "两项违法取水均触发2万至10万元罚款；吊销取水许可证除须具备违法与情节严重外，现实执行以相对人持有取水许可证为前提。"
-     scopeNote := "区分条文字面加重档次触发与无证主体无可吊销标的之现实执行落空。"
+     scopeNote := "区分条文字面加重档次触发与无证主体无可吊销标的之现实执行落空；「未经批准擅自取水」本身并不在逻辑上推出主体未持有任何其他取水许可证，故持证状态作为独立输入核验。"
      externalFacts := ["机关职权、两项违法取水事实、情节严重认定、持证状态及拟罚金额。"] },
    fun f =>
      let trig := f.competentOrgan.and (f.unapprovedWithdrawal.or f.nonCompliantWithdrawal)
@@ -381,7 +415,7 @@ theorem art69_withdrawal_sanction_eq (f : Art69Facts) :
                        "加处罚款或者滞纳金的数额不得超出金钱给付义务的数额。",
                      .companionNorm, "《中华人民共和国行政强制法》第45条第2款确立滞纳金不得超过本金上限。"⟩]
      conclusion := "逾期不缴水资源费时，按日加收滞纳部分千分之二滞纳金并处应缴/补缴水资源费1倍至5倍罚款；第70条字面未设滞纳金上限（第501日起超本金），与行政强制法第45条第2款封顶规则存在明确交叉；同时部分滞纳时全额计罚与按滞纳部分计罚存在口径分歧。"
-     scopeNote := "所有金额以非负整数分计；滞纳金以无误差整数交叉相乘表达，不假设舍入规则。"
+     scopeNote := "所有金额以非负整数分计，滞纳金以无误差整数交叉相乘表达（如 m=1 分、d=501 日字面值 1.002 分无整分解，不引入舍入）。另须注意：《行政强制法》第45条第1款以行政决定及逾期不履行为前提，第2款上限对应金钱给付义务，而本条以滞纳部分为滞纳金基数，下述算术比较建立在假定二者基数相等前提下，不据此断言现实存在违法收费；且水资源费改税试点已自2024年12月1日起全面实施，旧水资源费与水资源税须分开适用。"
      externalFacts := ["机关职权、拖欠及责令限期后逾期事实、应缴总额、滞纳部分、滞纳天数及拟收金额。"] },
    fun applyCompulsionCap fineOnOverdueOnly f =>
      let trig := FactStatus.all [f.competentOrgan, f.refusedDelayedOrArrears, f.overdueAfterOrder]
@@ -396,6 +430,190 @@ theorem art69_withdrawal_sanction_eq (f : Art69Facts) :
      let fineOk := FactStatus.ofBool (decide (fineBase ≤ f.proposedFineFen ∧
        f.proposedFineFen ≤ 5 * fineBase))
      (trig.and lateFeeOk, trig.and fineOk)⟩
+
+@[legal_model] def art70LateFeeCandidate :
+    LegalModel (Bool → Interpretation.Candidate Art70FeeDefaultFacts) :=
+  ⟨{ source := art70FeeDefaultSanction.reading.source
+     supporting := art70FeeDefaultSanction.reading.supporting
+     methods := [.literal, .systematic]
+     conclusion := "对照第70条按日千分之二无封顶滞纳金（字面）与并入《行政强制法》第45条第2款本金封顶两项候选解释。"
+     scopeNote := "均标记 unverified，交由法学复核；以行政强制法第45条第1款程序前提具备且金钱给付义务基数与滞纳部分相等为外部假设，且须区分2024年12月1日全面费改税后的水资源税规则。" },
+   fun applyCompulsionCap => {
+     id := if applyCompulsionCap then "water-art70-late-fee-capped-by-acl45"
+           else "water-art70-late-fee-uncapped-literal"
+     provisionId := "cn_07_007#art70.late_fee"
+     methods := if applyCompulsionCap then [.systematic] else [.literal]
+     basis := {
+       kind := .statutoryText
+       sourceTitle := if applyCompulsionCap then "《行政强制法》第45条第2款与《水法》第70条体系并读"
+                      else "《中华人民共和国水法》第70条字面按日千分之二无封顶读法（2016-07-02修正文本）"
+       scopeNote := "滞纳天数达501日及以上且滞纳额为正时的本金封顶分歧"
+     }
+     status := .unverified
+     applies := fun f =>
+       f.competentOrgan = .established ∧ f.refusedDelayedOrArrears = .established ∧
+       f.overdueAfterOrder = .established ∧ 0 < f.overduePartFen
+     holds := fun f => (art70FeeDefaultSanction.expected applyCompulsionCap false f).1 = .established }⟩
+
+@[legal_model] def art70FineBaseCandidate :
+    LegalModel (Bool → Interpretation.Candidate Art70FeeDefaultFacts) :=
+  ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 70) "1"
+        "并处应缴或者补缴水资源费一倍以上五倍以下的罚款。"
+     methods := [.literal, .systematic]
+     conclusion := "对照第70条罚款按「应缴或者补缴水资源费」全额1至5倍（字面）与仅按「滞纳部分」1至5倍（比例限缩）两项候选解释。"
+     scopeNote := "均标记 unverified，交由法学复核；具体债务基数与部分补缴情形之适用口径待法学复核。" },
+   fun fineOnOverdueOnly => {
+     id := if fineOnOverdueOnly then "water-art70-fine-on-overdue-part"
+           else "water-art70-fine-on-full-payable"
+     provisionId := "cn_07_007#art70.fine_base"
+     methods := if fineOnOverdueOnly then [.systematic] else [.literal]
+     basis := {
+       kind := if fineOnOverdueOnly then .doctrinalOpinion else .statutoryText
+       sourceTitle := if fineOnOverdueOnly then "部分滞纳时按未缴滞纳部分计罚之比例限缩读法"
+                      else "《中华人民共和国水法》第70条「应缴或者补缴水资源费一倍以上五倍以下」字面读法"
+       scopeNote := "部分滞纳（0 < m ≤ T）时的罚款基数分歧"
+     }
+     status := .unverified
+     applies := fun f =>
+       f.competentOrgan = .established ∧ f.refusedDelayedOrArrears = .established ∧
+       f.overdueAfterOrder = .established ∧ 0 < f.overduePartFen ∧
+       f.overduePartFen ≤ f.payableOrBackpayFen
+     holds := fun f => (art70FeeDefaultSanction.expected true fineOnOverdueOnly f).2 = .established }⟩
+
+/-- 第70条双分量全称等式：对任意封顶开关、罚款基数开关及全部金额/天数输入锁定滞纳金与罚款两项三态结果。 -/
+theorem art70_fee_default_sanction_eq (applyCompulsionCap fineOnOverdueOnly : Bool)
+    (f : Art70FeeDefaultFacts) :
+    let trig := FactStatus.all [f.competentOrgan, f.refusedDelayedOrArrears, f.overdueAfterOrder]
+    let rawLateFeeNumerator := 2 * f.overduePartFen * f.overdueDays
+    let capNumerator := 1000 * f.overduePartFen
+    let lateFeeOk := if applyCompulsionCap then
+      FactStatus.ofBool (decide (1000 * f.proposedLateFeeFen =
+        Nat.min rawLateFeeNumerator capNumerator))
+    else
+      FactStatus.ofBool (decide (1000 * f.proposedLateFeeFen = rawLateFeeNumerator))
+    let fineBase := if fineOnOverdueOnly then f.overduePartFen else f.payableOrBackpayFen
+    let fineOk := FactStatus.ofBool (decide (fineBase ≤ f.proposedFineFen ∧
+      f.proposedFineFen ≤ 5 * fineBase))
+    art70FeeDefaultSanction.expected applyCompulsionCap fineOnOverdueOnly f =
+      (trig.and lateFeeOk, trig.and fineOk) := rfl
+
+/-- 第70条任意正欠费 `m > 0` 与任意滞纳天数 `d` 的分子交叉相乘临界定理：
+1. `2 * m * d ≤ 1000 * m ↔ d ≤ 500`、`2 * m * d = 1000 * m ↔ d = 500`、`1000 * m < 2 * m * d ↔ 501 ≤ d`；
+2. 封顶分子 `Nat.min (2 * m * d) (1000 * m)` 在 `d ≤ 500` 时等于 `2 * m * d`，在 `d ≥ 501` 时等于 `1000 * m`；
+3. 对任意 `m > 0`、`d ≥ 501` 及精确整分字面滞纳金 `1000 * p = 2 * m * d`（如 `m = 500, d = 502, p = 502`），
+   字面校验成立而封顶校验否定，且 `m < p`；同时 `m = 1, d = 501` 无整分解（不引入舍入）。 -/
+theorem art70_general_late_fee_crossing (m d : Nat) (hm : 0 < m) :
+    (2 * m * d ≤ 1000 * m ↔ d ≤ 500) ∧
+    (2 * m * d = 1000 * m ↔ d = 500) ∧
+    (1000 * m < 2 * m * d ↔ 501 ≤ d) ∧
+    (Nat.min (2 * m * d) (1000 * m) = if d ≤ 500 then 2 * m * d else 1000 * m) ∧
+    (∀ p : Nat, 501 ≤ d → 1000 * p = 2 * m * d →
+      let f : Art70FeeDefaultFacts :=
+        ⟨.established, .established, .established, m, m, d, p, m⟩
+      (art70FeeDefaultSanction.expected false false f).1 = .established ∧
+      (art70FeeDefaultSanction.expected true false f).1 = .negated ∧
+      m < p) ∧
+    ((art70FeeDefaultSanction.expected false false
+        ⟨.established, .established, .established, 500, 500, 502, 502, 500⟩).1 = .established ∧
+     (art70FeeDefaultSanction.expected true false
+        ⟨.established, .established, .established, 500, 500, 502, 502, 500⟩).1 = .negated ∧
+     (art70FeeDefaultSanction.expected true false
+        ⟨.established, .established, .established, 500, 500, 502, 500, 500⟩).1 = .established ∧
+     (¬ ∃ p : Nat, 1000 * p = 2 * 1 * 501)) := by
+  have hmul_le : 2 * m * d ≤ 1000 * m ↔ d ≤ 500 := by
+    have h1 : 2 * m * d = (2 * d) * m := by
+      rw [Nat.mul_assoc, Nat.mul_comm m d, ← Nat.mul_assoc]
+    rw [h1]
+    constructor
+    · intro h
+      have : 2 * d ≤ 1000 := Nat.le_of_mul_le_mul_right h hm
+      omega
+    · intro h
+      exact Nat.mul_le_mul_right m (by omega)
+  have hmul_eq : 2 * m * d = 1000 * m ↔ d = 500 := by
+    have h1 : 2 * m * d = (2 * d) * m := by
+      rw [Nat.mul_assoc, Nat.mul_comm m d, ← Nat.mul_assoc]
+    rw [h1]
+    constructor
+    · intro h
+      have : 2 * d = 1000 := Nat.eq_of_mul_eq_mul_right hm h
+      omega
+    · intro h
+      subst h; rfl
+  have hmul_lt : 1000 * m < 2 * m * d ↔ 501 ≤ d := by
+    constructor
+    · intro h
+      have hnot : ¬ (2 * m * d ≤ 1000 * m) := by omega
+      have hnotd : ¬ (d ≤ 500) := fun hd => hnot (hmul_le.mpr hd)
+      omega
+    · intro h
+      have hnotd : ¬ (d ≤ 500) := by omega
+      have hnot : ¬ (2 * m * d ≤ 1000 * m) := fun hle => hnotd (hmul_le.mp hle)
+      omega
+  refine ⟨hmul_le, hmul_eq, hmul_lt, ?_, ?_, ?_⟩
+  · by_cases hd : d ≤ 500
+    · simp only [hd, ↓reduceIte]
+      exact Nat.min_eq_left (hmul_le.mpr hd)
+    · simp only [hd, ↓reduceIte]
+      have hgt : 1000 * m < 2 * m * d := hmul_lt.mpr (by omega)
+      exact Nat.min_eq_right (Nat.le_of_lt hgt)
+  · intro p hd hexact
+    have hgt : 1000 * m < 2 * m * d := hmul_lt.mpr hd
+    have hmin : Nat.min (2 * m * d) (1000 * m) = 1000 * m := Nat.min_eq_right (Nat.le_of_lt hgt)
+    have hneq : ¬ (1000 * p = 1000 * m) := by omega
+    have hltp : m < p := by omega
+    refine ⟨?_, ?_, hltp⟩
+    · simp [art70FeeDefaultSanction, hexact, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+    · simp [art70FeeDefaultSanction, hmin, hneq, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+  · refine ⟨by decide, by decide, by decide, ?_⟩
+    intro ⟨p, hp⟩
+    omega
+
+/-- 第70条一般部分滞纳罚款区间相交与分离充要定理及双候选分歧：
+对任意 `0 < m ≤ T`，按滞纳部分 `[m, 5m]` 与按应缴全额 `[T, 5T]` 两罚款区间不相交当且仅当 `T > 5m`；
+当 `T = 5m` 时两区间恰于端点 `5m = T` 相接（共端点）；并证成滞纳金与罚款基数两组候选均存在同事实分歧。 -/
+theorem art70_fine_base_interval_and_candidates_spec (T m : Nat) (hm : 0 < m) (hle : m ≤ T) :
+    ((∀ p : Nat, ¬ ((m ≤ p ∧ p ≤ 5 * m) ∧ (T ≤ p ∧ p ≤ 5 * T))) ↔ 5 * m < T) ∧
+    (T = 5 * m →
+      (m ≤ 5 * m ∧ 5 * m ≤ 5 * m) ∧ (T ≤ 5 * m ∧ 5 * m ≤ 5 * T)) ∧
+    (art70LateFeeCandidate.expected false).isCurrent = false ∧
+    (art70LateFeeCandidate.expected true).isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun f : Art70FeeDefaultFacts =>
+        f.competentOrgan = .established ∧ f.refusedDelayedOrArrears = .established ∧
+        f.overdueAfterOrder = .established ∧ 0 < f.overduePartFen)
+      (art70LateFeeCandidate.expected false).holds
+      (art70LateFeeCandidate.expected true).holds ∧
+    (art70FineBaseCandidate.expected false).isCurrent = false ∧
+    (art70FineBaseCandidate.expected true).isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun f : Art70FeeDefaultFacts =>
+        f.competentOrgan = .established ∧ f.refusedDelayedOrArrears = .established ∧
+        f.overdueAfterOrder = .established ∧ 0 < f.overduePartFen ∧
+        f.overduePartFen ≤ f.payableOrBackpayFen)
+      (art70FineBaseCandidate.expected false).holds
+      (art70FineBaseCandidate.expected true).holds := by
+  refine ⟨?_, ?_, rfl, rfl, ?_, rfl, rfl, ?_⟩
+  · constructor
+    · intro hdisj
+      by_cases hgt : 5 * m < T
+      · exact hgt
+      · exfalso
+        exact hdisj T ⟨⟨hle, by omega⟩, ⟨Nat.le_refl T, by omega⟩⟩
+    · intro hgt p ⟨⟨_, h1⟩, ⟨h2, _⟩⟩
+      omega
+  · intro hEq
+    omega
+  · let w1 : Art70FeeDefaultFacts :=
+      ⟨.established, .established, .established, 500, 500, 502, 502, 500⟩
+    refine ⟨w1, ⟨rfl, rfl, rfl, by decide⟩, Or.inl ⟨?_, ?_⟩⟩
+    · simp [art70LateFeeCandidate, art70FeeDefaultSanction, w1, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+    · simp [art70LateFeeCandidate, art70FeeDefaultSanction, w1, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+  · let w2 : Art70FeeDefaultFacts :=
+      ⟨.established, .established, .established, 1000000, 10000, 10, 200, 1000000⟩
+    refine ⟨w2, ⟨rfl, rfl, rfl, by decide, by decide⟩, Or.inl ⟨?_, ?_⟩⟩
+    · simp [art70FineBaseCandidate, art70FeeDefaultSanction, w2, FactStatus.all, FactStatus.and, FactStatus.ofBool]
+    · simp [art70FineBaseCandidate, art70FeeDefaultSanction, w2, FactStatus.all, FactStatus.and, FactStatus.ofBool]
 
 /-- 第70条 500日临界点与 501日超越本金定理：
 对任意正滞纳额 `m > 0`（以 1000 分的倍数计以避免分以下余数）：
@@ -537,7 +755,7 @@ theorem art72_liability_eq (f : Art72Facts) :
         "侵占、盗窃或者抢夺防汛物资，防洪排涝、农田水利、水文监测和测量以及其他水工程设备和器材，贪污或者挪用国家救灾、抢险、防汛、移民安置和补偿及其他水利建设款物，构成犯罪的，依照刑法的有关规定追究刑事责任。"
      methods := [.literal, .systematic]
      conclusion := "侵占盗窃抢夺防汛水工物资器材或贪污挪用救灾抢险移民水利款物构成犯罪的，依法追究刑责；本条字面未设「尚不够刑事处罚」的行政处罚或行政处分分支。"
-     scopeNote := "对照第64、72、74条显式保留非罪分支，第73条对非罪情形保持沉默；实务须另循治安管理处罚法或公职人员政务处分法等外部规范，不认定为当然立法缺陷。"
+     scopeNote := "本模型仅刻画第73条字面沉默，不主张内置第二种候选解释；对照第64、72、74条显式保留非罪分支，实务中非罪情形须另循治安管理处罚法、刑法以外公职处分规范等外部法律核定，不以本条字面沉默推论外法免责，亦不认定为当然立法缺陷。"
      externalFacts := ["侵占盗窃抢夺或贪污挪用事实、犯罪构成认定。"] },
    fun unlawfulAct crimeEstablished =>
      ⟨unlawfulAct.and crimeEstablished, .negated, .negated⟩⟩
@@ -621,6 +839,37 @@ theorem art75_non_interregional_excluded (v : Art75InterRegionalViolation → Fa
     (r : FactStatus) :
     art75Sanction.expected .negated v r = .negated := by
   simp [art75Sanction, FactStatus.and]
+
+/-- 第75条全称等式与域内四类违法行为触发充要定理：
+不仅排除非跨行政区域纠纷，同时锁定域内全部四类违法行为对责任主管人员和直接责任人员触发行政处分的充要条件与完整三态输出。 -/
+theorem art75_sanction_eq (interRegional : FactStatus)
+    (v : Art75InterRegionalViolation → FactStatus) (r : FactStatus) :
+    art75Sanction.expected interRegional v r =
+      (interRegional.and ((art75Violations.expected.map v).foldr FactStatus.or .negated)).and r ∧
+    (art75Sanction.expected interRegional v r = .established ↔
+      interRegional = .established ∧
+      (v .refuseAllocationOrDispatchPlan = .established ∨
+       v .disobeyUnifiedDispatch = .established ∨
+       v .refuseSuperiorRuling = .established ∨
+       v .unilateralStatusQuoChange = .established) ∧
+      r = .established) := by
+  refine ⟨rfl, ?_⟩
+  simp only [art75Sanction, art75Violations, List.map, List.foldr,
+    FactStatus.and_eq_established_iff, or_est, and_assoc]
+  constructor
+  · intro ⟨hi, hv, hr⟩
+    rcases hv with h1 | h2 | h3 | h4 | h5
+    · exact ⟨hi, Or.inl h1, hr⟩
+    · exact ⟨hi, Or.inr (Or.inl h2), hr⟩
+    · exact ⟨hi, Or.inr (Or.inr (Or.inl h3)), hr⟩
+    · exact ⟨hi, Or.inr (Or.inr (Or.inr h4)), hr⟩
+    · cases h5
+  · intro ⟨hi, hv, hr⟩
+    rcases hv with h1 | h2 | h3 | h4
+    · exact ⟨hi, Or.inl h1, hr⟩
+    · exact ⟨hi, Or.inr (Or.inl h2), hr⟩
+    · exact ⟨hi, Or.inr (Or.inr (Or.inl h3)), hr⟩
+    · exact ⟨hi, Or.inr (Or.inr (Or.inr (Or.inl h4))), hr⟩
 
 @[legal_model] def art76CivilLiability :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -770,7 +1019,7 @@ def waterPollutionRepealDate : Ymd := ⟨2026, 8, 15⟩
                      .relatedProvision, "第81条第1款防洪活动转致防洪法。"⟩]
      methods := [.literal, .systematic]
      conclusion := "防洪活动转致防洪法；水污染防治字面转致水污染防治法，但自2026-08-15生态环境法典第1242条施行废止水污染防治法之日起，该字面援引指向已废止法。"
-     scopeNote := "日期校验基于公历 Ymd 精确比较；非法日期返回未定，不作推定。"
+     scopeNote := "日期校验基于公历 Ymd 精确比较；非法日期返回未定，不作推定。仅核查2026-08-15《生态环境法典》第1242条废止《水污染防治法》这一次临界切换，不据此确定任意历史日期的有效性或新法典具体承接结果。"
      externalFacts := ["活动属性与待核查的公历日期。"] },
    fun f =>
      let p2Active := if !f.queryDate.valid then .undetermined
@@ -785,6 +1034,14 @@ theorem art81_water_pollution_repeal_boundary :
     (art81Referrals.expected ⟨.negated, .established, ⟨2026, 8, 15⟩⟩).2 = .negated ∧
     (art81Referrals.expected ⟨.negated, .established, ⟨2026, 2, 30⟩⟩).2 = .undetermined := by
   decide
+
+/-- 第81条双分量全称等式：同时锁定第1款防洪活动转致与第2款水污染防治法 2026-08-15 废止切换。 -/
+theorem art81_referrals_eq (f : Art81ReferralFacts) :
+    art81Referrals.expected f =
+      (f.isFloodControlActivity,
+       if !f.queryDate.valid then .undetermined
+       else f.isWaterPollutionControlActivity.and
+         (FactStatus.ofBool (f.queryDate.lt waterPollutionRepealDate))) := rfl
 
 /-- 第82条历史留存施行日说明模型：2016-07-02 修正文本保留原 2002-10-01 施行句，
 区别 2002 年原法施行日与 2016 年修正施行日，避免以原施行日误判 2016 年修正条款生效时间。 -/
@@ -807,6 +1064,13 @@ theorem art82_retained_effective_date_split :
     art82EffectiveDateBoundary.expected ⟨2016, 7, 1⟩ = (.established, .negated) ∧
     art82EffectiveDateBoundary.expected ⟨2016, 7, 2⟩ = (.established, .established) := by
   decide
+
+/-- 第82条全称等式：对任意公历日期锁定非法日期未定以及原施行日（2002-10-01）与修正施行日（2016-07-02）双比较。 -/
+theorem art82_effective_date_boundary_eq (d : Ymd) :
+    art82EffectiveDateBoundary.expected d =
+      if !d.valid then (.undetermined, .undetermined)
+      else (FactStatus.ofBool (Ymd.le ⟨2002, 10, 1⟩ d),
+            FactStatus.ofBool (Ymd.le ⟨2016, 7, 2⟩ d)) := rfl
 
 /-! ## 匿名回归核验 -/
 

@@ -138,6 +138,25 @@ theorem art15_comprehensive_must_coordinate (cat : WaterPlanCategory)
     simp only [art15Compliance, FactStatus.not, FactStatus.or] <;>
     cases e <;> cases r <;> decide
 
+/-- 第15条双分量全称等式：对全部五种类别输入（含与土地利用关系密切的专业规划与类别未明）
+独立锁定第1款服从顺位与第2款多规协调精确三态输出。 -/
+theorem art15_compliance_eq (f : Art15HierarchyFacts) :
+    (art15Compliance.expected f).1 =
+      (match f.planCategory with
+       | some .basinComprehensive => .established
+       | some .basinSpecialized => f.conformsToComprehensivePlan
+       | some .regionalComprehensive => f.withinBasin.not.or f.conformsToBasinPlan
+       | some .regionalSpecialized =>
+           (f.withinBasin.not.or f.conformsToBasinPlan).and f.conformsToComprehensivePlan
+       | none => .undetermined) ∧
+    (art15Compliance.expected f).2 =
+      (match f.planCategory with
+       | some .basinComprehensive | some .regionalComprehensive => FactStatus.established
+       | some .basinSpecialized | some .regionalSpecialized => f.closelyRelatedToLandUse
+       | none => .undetermined).not.or
+        (f.coordinatedWithExternalPlans.and f.balancesRegionsAndSectors) :=
+  ⟨rfl, rfl⟩
+
 /-! ## 第16条：科学考察评价、动态监测与基本水文资料公开 -/
 
 @[legal_model] structure Art16SurveyFacts where
@@ -261,6 +280,24 @@ theorem art17_approval_routes_spec (f : Art17ProcedureFacts) :
         f.approvedByCompetentOrgan = .established)) := by
   constructor <;> intro h <;> simp [art17ApprovalCheck, h, FactStatus.all, FactStatus.and_eq_established_iff]
 
+/-- 第17条全六分支全称等式：对国家重要江河湖泊、跨省其他、地方其他、一般专业、防洪/水保转致及路径未明全部分支锁定三态结果。 -/
+theorem art17_approval_check_eq (f : Art17ProcedureFacts) :
+    art17ApprovalCheck.expected f =
+      match f.route with
+      | some .nationalImportantBasin =>
+          f.draftedByCompetentTeam.and f.approvedByCompetentOrgan
+      | some .crossProvincialOther =>
+          FactStatus.all [f.draftedByCompetentTeam, f.provincialReviewDone,
+            f.ministryReviewAndConsultationDone, f.approvedByCompetentOrgan]
+      | some .localOther =>
+          FactStatus.all [f.draftedByCompetentTeam, f.approvedByCompetentOrgan,
+            f.filedWithSuperiorWaterDept]
+      | some .specializedOrdinary =>
+          FactStatus.all [f.draftedByCompetentTeam, f.peerConsultationDone,
+            f.approvedByCompetentOrgan]
+      | some .specializedFloodOrSoilWater => f.specialLawProcedureFollowed
+      | none => .undetermined := rfl
+
 /-! ## 第18条：经批准规划的严格执行与修改锁 -/
 
 /-- 返回 `(须严格执行, 规划修改合法)`。 -/
@@ -289,12 +326,49 @@ theorem art18_modification_lock_iff (p o : FactStatus) :
       p = .established ∧ o = .established := by
   simp [art18BindingAndModification, FactStatus.and_eq_established_iff]
 
+/-- 第18条双分量全称等式：独立锁定第1款经批准须严格执行约束与第2款修改程序/原批准机关锁的全部三态分支。 -/
+theorem art18_binding_and_modification_eq (a c p o : FactStatus) :
+    (art18BindingAndModification.expected a c p o).1 = a ∧
+    (art18BindingAndModification.expected a c p o).2 =
+      (if (a.and c) = .established then p.and o
+       else if a = .negated ∨ c = .negated then .established
+       else .undetermined) :=
+  ⟨rfl, rfl⟩
+
 /-! ## 第19条：水工程建设规划同意书分管辖与开工禁令 -/
+
+/-- 第19条与第79条衔接下的三类水工程选址水体范围：
+1. 国家确定的重要江河、湖泊和跨省、自治区、直辖市的江河、湖泊；
+2. 其他江河、湖泊；
+3. 非江河湖泊水工程（如第79条涵盖的地下水源调配工程）。 -/
+@[legal_model, legal_non_action] inductive Art19ProjectLocation where
+  | importantOrCrossProvincialRiverLake
+  | otherRiverOrLake
+  | nonRiverOrLakeWaterProject
+  deriving DecidableEq, Repr
+
+@[legal_model] def art19Locations : LegalModel (List Art19ProjectLocation) :=
+  ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 19) "1"
+        "建设水工程，必须符合流域综合规划。在国家确定的重要江河、湖泊和跨省、自治区、直辖市的江河、湖泊上建设水工程，未取得有关流域管理机构签署的符合流域综合规划要求的规划同意书的，建设单位不得开工建设；在其他江河、湖泊上建设水工程，未取得县级以上地方人民政府水行政主管部门按照管理权限签署的符合流域综合规划要求的规划同意书的，建设单位不得开工建设。水工程建设涉及防洪的，依照防洪法的有关规定执行；涉及其他地区和行业的，建设单位应当事先征求有关地区和部门的意见。"
+     supporting := [⟨.inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 79) "1"
+                       "本法所称水工程，是指在江河、湖泊和地下水源上开发、利用、控制、调配和保护水资源的各类工程。",
+                     .relatedProvision, "第79条明确水工程除江河、湖泊外亦包含地下水源上的各类工程。"⟩]
+     methods := [.literal, .systematic]
+     conclusion := "第19条两类规划同意书均明指「江河、湖泊上」建设的水工程；第79条涵盖的地下水源等非江河湖泊水工程仍须符合流域综合规划，但不适用本条江河湖泊规划同意书禁开工条件。"
+     scopeNote := "区分重要/跨省江河湖泊、其他江河湖泊与非江河湖泊水工程三类选址，避免将地方规划同意书扩张适用至非江河湖泊地下水源工程。"
+     externalFacts := ["水工程选址属于重要/跨省江河湖泊、其他江河湖泊抑或地下水源等非江河湖泊工程。"] },
+   [.importantOrCrossProvincialRiverLake, .otherRiverOrLake, .nonRiverOrLakeWaterProject]⟩
+
+@[legal_model] def art19LocationTerms : LegalModel.EnumerationMapping art19Locations :=
+  { entries := [("国家确定的重要江河、湖泊和跨省、自治区、直辖市的江河、湖泊",
+                 [.importantOrCrossProvincialRiverLake]),
+                ("其他江河、湖泊", [.otherRiverOrLake]),
+                ("地下水源", [.nonRiverOrLakeWaterProject])] }
 
 @[legal_model] structure Art19ConsentFacts where
   isWaterProject : FactStatus
   conformsToBasinComprehensivePlan : FactStatus
-  onImportantOrCrossProvincialWater : FactStatus
+  projectLocation : Option Art19ProjectLocation
   basinAuthorityConsentSigned : FactStatus
   localWaterAuthorityConsentSigned : FactStatus
   involvesFloodControl : FactStatus
@@ -303,27 +377,32 @@ theorem art18_modification_lock_iff (p o : FactStatus) :
   priorConsultationDone : FactStatus
   deriving DecidableEq, Repr
 
-/-- 返回 `(允许开工建设, 涉防洪与跨区行业衔接合规)`。 -/
+/-- 返回 `(符合第19条流域综合规划及适用时之江河湖泊规划同意书准入条件, 涉防洪与跨区行业衔接合规)`。
+注：非江河湖泊水工程（如地下水源调配工程）仍须符合流域综合规划，但不适用第19条两类「江河、湖泊上」规划同意书禁开工门槛；首项成立仅表示不违反第19条本款禁开工条件，不得据此推定项目已取得地下水开采、立项或环评等整体开工许可。 -/
 @[legal_model] def art19ProjectCommencement :
     LegalModel (Art19ConsentFacts → FactStatus × FactStatus) :=
-  ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 19) "1"
-        "建设水工程，必须符合流域综合规划。在国家确定的重要江河、湖泊和跨省、自治区、直辖市的江河、湖泊上建设水工程，未取得有关流域管理机构签署的符合流域综合规划要求的规划同意书的，建设单位不得开工建设；在其他江河、湖泊上建设水工程，未取得县级以上地方人民政府水行政主管部门按照管理权限签署的符合流域综合规划要求的规划同意书的，建设单位不得开工建设。水工程建设涉及防洪的，依照防洪法的有关规定执行；涉及其他地区和行业的，建设单位应当事先征求有关地区和部门的意见。"
-     methods := [.literal]
-     conclusion := "建设水工程须符合流域综合规划，并按水体属性分别取得流域管理机构或县级以上地方水行政主管部门签署的规划同意书，未取得不得开工；涉防洪依防洪法执行，涉其他地区和行业须事先征求意见。"
-     scopeNote := "地方水行政部门的规划同意书不能替代重要或跨省江河湖泊上流域管理机构的规划同意书。"
-     externalFacts := ["是否属水工程、是否符合流域综合规划、水体是否属重要或跨省江河湖泊、规划同意书签署机关及防洪/跨区征求意见情况。"] },
+  ⟨{ source := art19Locations.reading.source
+     supporting := art19Locations.reading.supporting
+     methods := [.literal, .systematic]
+     conclusion := "建设水工程必须符合流域综合规划；在重要/跨省江河湖泊上须取得流域管理机构规划同意书，在其他江河湖泊上须取得县级以上地方水行政主管部门规划同意书；地下水源等非江河湖泊水工程仍须符合流域综合规划而不适用两类江河湖泊同意书禁开工门槛；涉防洪依防洪法执行，涉其他地区和行业须事先征求意见。"
+     scopeNote := "地方水行政部门的规划同意书不能替代重要或跨省江河湖泊上流域管理机构的规划同意书；首项对非江河湖泊水工程仅检验第19条流域综合规划符合性，不构成项目整体开工许可之推定。"
+     externalFacts := ["是否属水工程、是否符合流域综合规划、工程选址类别、规划同意书签署机关及防洪/跨区征求意见情况。"] },
    fun f =>
-     let consent := match f.onImportantOrCrossProvincialWater with
-       | .established => f.basinAuthorityConsentSigned
-       | .negated => f.localWaterAuthorityConsentSigned
-       | .undetermined => .undetermined
-     let mayStart := (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and consent
+     let planAndConsent := match f.projectLocation with
+       | some .importantOrCrossProvincialRiverLake =>
+           (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and f.basinAuthorityConsentSigned
+       | some .otherRiverOrLake =>
+           (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and f.localWaterAuthorityConsentSigned
+       | some .nonRiverOrLakeWaterProject =>
+           f.isWaterProject.and f.conformsToBasinComprehensivePlan
+       | none =>
+           (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and .undetermined
      let ancillary := (f.involvesFloodControl.not.or f.floodControlLawFollowed).and
        (f.involvesOtherRegionsOrSectors.not.or f.priorConsultationDone)
-     (mayStart, ancillary)⟩
+     (planAndConsent, ancillary)⟩
 
 theorem art19_important_river_requires_basin_consent (f : Art19ConsentFacts)
-    (himp : f.onImportantOrCrossProvincialWater = .established) :
+    (himp : f.projectLocation = some .importantOrCrossProvincialRiverLake) :
     (art19ProjectCommencement.expected f).1 = .established ↔
       f.isWaterProject = .established ∧
       f.conformsToBasinComprehensivePlan = .established ∧
@@ -333,9 +412,42 @@ theorem art19_important_river_requires_basin_consent (f : Art19ConsentFacts)
 /-- 跨省江河上仅取得地方水行政部门同意书而未取得流域管理机构规划同意书，不得开工。 -/
 theorem art19_local_consent_insufficient_on_cross_provincial :
     (art19ProjectCommencement.expected
-      ⟨.established, .established, .established, .negated, .established,
+      ⟨.established, .established, some .importantOrCrossProvincialRiverLake, .negated, .established,
        .negated, .undetermined, .negated, .undetermined⟩).1 = .negated := by
   decide
+
+/-- 第19条全选址与双分量全称等式及关键对照见证：
+1. 锁定重要/跨省江河湖泊、其他江河湖泊、非江河湖泊水工程（如地下水源调配工程）及选址未明四类分支的首项输出，以及涉防洪与跨区行业征询次项输出；
+2. 地下水源调配工程符合流域综合规划且未持地方江河湖泊同意书时，不因缺地方同意书违反第19条（首项为 `.established`），但若不符流域综合规划则首项为 `.negated`；
+3. 普通地方江河湖泊工程随地方水行政部门同意书签署状态由 `.negated` 切换为 `.established`；
+4. 涉及其他地区和行业未事先征求意见时，次项为 `.negated`。 -/
+theorem art19_project_commencement_eq (f : Art19ConsentFacts) :
+    (art19ProjectCommencement.expected f).1 =
+      (match f.projectLocation with
+       | some .importantOrCrossProvincialRiverLake =>
+           (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and f.basinAuthorityConsentSigned
+       | some .otherRiverOrLake =>
+           (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and f.localWaterAuthorityConsentSigned
+       | some .nonRiverOrLakeWaterProject =>
+           f.isWaterProject.and f.conformsToBasinComprehensivePlan
+       | none =>
+           (f.isWaterProject.and f.conformsToBasinComprehensivePlan).and .undetermined) ∧
+    (art19ProjectCommencement.expected f).2 =
+      ((f.involvesFloodControl.not.or f.floodControlLawFollowed).and
+       (f.involvesOtherRegionsOrSectors.not.or f.priorConsultationDone)) ∧
+    (art19ProjectCommencement.expected
+      ⟨.established, .established, some .nonRiverOrLakeWaterProject, .negated, .negated,
+       .negated, .undetermined, .negated, .undetermined⟩ = (.established, .established)) ∧
+    (art19ProjectCommencement.expected
+      ⟨.established, .negated, some .nonRiverOrLakeWaterProject, .negated, .negated,
+       .negated, .undetermined, .negated, .undetermined⟩).1 = .negated ∧
+    (art19ProjectCommencement.expected
+      ⟨.established, .established, some .otherRiverOrLake, .negated, .negated,
+       .negated, .undetermined, .established, .negated⟩ = (.negated, .negated)) ∧
+    (art19ProjectCommencement.expected
+      ⟨.established, .established, some .otherRiverOrLake, .negated, .established,
+       .negated, .undetermined, .established, .established⟩ = (.established, .established)) := by
+  exact ⟨rfl, rfl, by decide, by decide, by decide, by decide⟩
 
 /-! ## 匿名回归核验 -/
 

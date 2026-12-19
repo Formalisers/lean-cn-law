@@ -72,6 +72,12 @@ private theorem not_est (a : FactStatus) :
   provincialReviewDone : FactStatus
   approvedByCompetentOrgan : FactStatus
   filedWithSuperiorOrgans : FactStatus
+  /-- 第3款主体资格：县级以上人民政府水行政主管部门或者流域管理机构。 -/
+  competentForCapacityAssessment : FactStatus
+  /-- 第3款：按照水功能区对水质的要求和水体的自然净化能力核定水域纳污能力。 -/
+  assimilativeCapacityDetermined : FactStatus
+  /-- 第3款：向环境保护/生态环境主管部门提出该水域的限制排污总量意见。 -/
+  dischargeLimitOpinionSubmitted : FactStatus
   pollutantOverLimit : FactStatus
   qualityBelowFunctionStandard : FactStatus
   reportedToGovernment : FactStatus
@@ -79,9 +85,9 @@ private theorem not_est (a : FactStatus) :
   deriving DecidableEq, Repr
 
 /-- `acceptInstitutionalSuccessor = false` 仅认字面旧称；`true` 承认2018年机构改革承继。
-返回 `(水功能区划程序合规, 超标/不达标报告与通报合规)`。 -/
+返回 `(第1至2款水功能区划程序合规, 第3款纳污能力核定与限排总量意见合规, 第4款超标/不达标报告与通报合规)`。 -/
 @[legal_model] def art32ZoningAndMonitoring :
-    LegalModel (Bool → Art32ZoneAndMonitorFacts → FactStatus × FactStatus) :=
+    LegalModel (Bool → Art32ZoneAndMonitorFacts → FactStatus × FactStatus × FactStatus) :=
   ⟨{ source := art32ZoneTiers.reading.source
      supporting := art32ZoneTiers.reading.supporting ++
        [⟨.inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 32) "3"
@@ -91,9 +97,9 @@ private theorem not_est (a : FactStatus) :
            "县级以上地方人民政府水行政主管部门和流域管理机构应当对水功能区的水质状况进行监测，发现重点污染物排放总量超过控制指标的，或者水功能区的水质未达到水域使用功能对水质的要求的，应当及时报告有关人民政府采取治理措施，并向环境保护行政主管部门通报。",
          .relatedProvision, "第32条第4款规定超标或不达标时向有关政府报告并向环境保护行政主管部门通报。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "水功能区划须水行政部门与环保/生态环境部门共同拟定并按级别履行审核批准备案；监测发现重点污染物超标或水质不达标时须及时报告政府并通报对应环保/生态环境部门。"
-     scopeNote := "通过布尔参数对照机构名称字面读法与2018年机构改革职能承继读法，不在模型中擅自替换条文原文。"
-     externalFacts := ["水体级别、水行政与环保/生态环境部门参与事实、超标与不达标监测结果及报告通报状态。"] },
+     conclusion := "第1至2款水功能区划须水行政部门与环保/生态环境部门共同拟定并按级别履行审核批准备案；第3款法定机关须核定水域纳污能力并提出限制排污总量意见（独立于日常是否超标）；第4款监测发现超标或不达标时须及时报告政府并通报对应环保/生态环境部门。"
+     scopeNote := "2018年国务院机构改革方案同时整合了水功能区划编制与入河排污口设置管理职责，名称承继开关仅刻画条文旧称衔接，不能独自证明现行部委职权划分。"
+     externalFacts := ["水体级别、水行政与环保/生态环境部门参与事实、第3款核定纳污能力与提出限排意见事实、超标与不达标监测结果及报告通报状态。"] },
    fun acceptSuccessor f =>
      let envOk := if acceptSuccessor then
        f.literalEnvProtectionDeptParticipated.or f.ecologyEnvSuccessorParticipated
@@ -109,9 +115,11 @@ private theorem not_est (a : FactStatus) :
            FactStatus.all [f.waterAuthorityParticipated, envOk,
              f.approvedByCompetentOrgan, f.filedWithSuperiorOrgans]
        | none => .undetermined
+     let capacityOk := f.competentForCapacityAssessment.not.or
+       (f.assimilativeCapacityDetermined.and f.dischargeLimitOpinionSubmitted)
      let alertTrigger := f.pollutantOverLimit.or f.qualityBelowFunctionStandard
      let alertOk := alertTrigger.not.or (f.reportedToGovernment.and f.notifiedEnvAgency)
-     (zoneOk, alertOk)⟩
+     (zoneOk, capacityOk, alertOk)⟩
 
 @[legal_model] def art32AgencySuccessionCandidate :
     LegalModel (Bool → Interpretation.Candidate Art32ZoneAndMonitorFacts) :=
@@ -119,7 +127,7 @@ private theorem not_est (a : FactStatus) :
      supporting := art32ZoneTiers.reading.supporting
      methods := [.literal, .systematic]
      conclusion := "对照第32条「环境保护行政主管部门」按字面机构名称核验与按2018年机构改革职能承继由生态环境主管部门履职两种读法。"
-     scopeNote := "两组候选均标 unverified，供法学复核机构旧称沿用线索。" },
+     scopeNote := "两组候选均标 unverified，供法学复核；2018年机构改革同时整合水功能区划与排污口管理职责，本候选仅刻画名称承继分歧，不独自证成现行权限归属。" },
    fun acceptSuccessor => {
      id := if acceptSuccessor then "water-art32-successor-mee" else "water-art32-literal-mep"
      provisionId := "cn_07_007#art32"
@@ -135,12 +143,46 @@ private theorem not_est (a : FactStatus) :
      holds := fun f => (art32ZoningAndMonitoring.expected acceptSuccessor f).1 = .established }⟩
 
 theorem art32_monitoring_alert_iff (s : Bool) (f : Art32ZoneAndMonitorFacts) :
-    (art32ZoningAndMonitoring.expected s f).2 = .established ↔
+    (art32ZoningAndMonitoring.expected s f).2.2 = .established ↔
       (f.pollutantOverLimit = .negated ∧ f.qualityBelowFunctionStandard = .negated) ∨
       (f.reportedToGovernment = .established ∧ f.notifiedEnvAgency = .established) := by
   have horneg : ∀ a b : FactStatus, a.or b = .negated ↔ a = .negated ∧ b = .negated := by
     intro a b; cases a <;> cases b <;> decide
   simp only [art32ZoningAndMonitoring, or_est, not_est, horneg, FactStatus.and_eq_established_iff]
+
+/-- 第32条三分量全称等式与第3款纳污能力核定独立性对照：
+锁定第1至2款区划审批（含机构名称承继开关）、第3款纳污能力核定与限排意见、第4款超标报告通报三项输出；
+并在未超标且区划/通报均固定为合规时，证成已核定纳污并提限排意见与两项均未做在第二分量上分别返回 `.established` 与 `.negated`。 -/
+theorem art32_zoning_capacity_and_monitoring_eq (s : Bool) (f : Art32ZoneAndMonitorFacts) :
+    let envOk := if s then
+      f.literalEnvProtectionDeptParticipated.or f.ecologyEnvSuccessorParticipated
+    else f.literalEnvProtectionDeptParticipated
+    (art32ZoningAndMonitoring.expected s f).1 =
+      (match f.tier with
+       | some .nationalImportant =>
+           FactStatus.all [f.waterAuthorityParticipated, envOk, f.approvedByCompetentOrgan]
+       | some .crossProvincialOther =>
+           FactStatus.all [f.waterAuthorityParticipated, envOk,
+             f.provincialReviewDone, f.approvedByCompetentOrgan]
+       | some .localOther =>
+           FactStatus.all [f.waterAuthorityParticipated, envOk,
+             f.approvedByCompetentOrgan, f.filedWithSuperiorOrgans]
+       | none => .undetermined) ∧
+    (art32ZoningAndMonitoring.expected s f).2.1 =
+      f.competentForCapacityAssessment.not.or
+        (f.assimilativeCapacityDetermined.and f.dischargeLimitOpinionSubmitted) ∧
+    (art32ZoningAndMonitoring.expected s f).2.2 =
+      ((f.pollutantOverLimit.or f.qualityBelowFunctionStandard).not.or
+        (f.reportedToGovernment.and f.notifiedEnvAgency)) ∧
+    (art32ZoningAndMonitoring.expected true
+      ⟨some .nationalImportant, .established, .established, .established,
+       .established, .established, .established, .established,
+       .established, .established, .negated, .negated, .established, .established⟩).2.1 = .established ∧
+    (art32ZoningAndMonitoring.expected true
+      ⟨some .nationalImportant, .established, .established, .established,
+       .established, .established, .established, .established,
+       .negated, .negated, .negated, .negated, .established, .established⟩).2.1 = .negated := by
+  exact ⟨rfl, rfl, rfl, by decide, by decide⟩
 
 /-- 2018年机构改革后由生态环境主管部门会同水行政部门拟定水功能区划时，字面旧称读法与职能承继读法产生确定分歧。 -/
 theorem art32_agency_name_candidates_disagree :
@@ -152,7 +194,8 @@ theorem art32_agency_name_candidates_disagree :
       (art32AgencySuccessionCandidate.expected true).holds := by
   let f : Art32ZoneAndMonitorFacts :=
     ⟨some .nationalImportant, .established, .negated, .established,
-     .established, .established, .established, .negated, .negated, .negated, .negated⟩
+     .established, .established, .established, .established,
+     .established, .established, .negated, .negated, .negated, .negated⟩
   refine ⟨rfl, rfl, ⟨f, rfl, Or.inr ⟨?_, ?_⟩⟩⟩
   · simp [art32AgencySuccessionCandidate, art32ZoningAndMonitoring, f, FactStatus.all, FactStatus.and, FactStatus.or]
   · simp [art32AgencySuccessionCandidate, art32ZoningAndMonitoring, f, FactStatus.all, FactStatus.and]
@@ -197,7 +240,7 @@ theorem art33_zone_duty_iff (p d k q : FactStatus) :
                        "在江河、湖泊新建、改建或者扩大排污口，应当经过有管辖权的水行政主管部门或者流域管理机构同意，由环境保护行政主管部门负责对该建设项目的环境影响报告书进行审批。",
                      .relatedProvision, "第34条第2款规定江河湖泊新建改建扩大排污口须双部门同意与环评审批。"⟩]
      conclusion := "饮用水水源保护区内绝对禁止设置排污口；一般江河湖泊新建改建或扩大排污口须经水行政部门或流域机构同意并由环保/生态环境部门审批环评报告书。"
-     scopeNote := "第67条处罚已由既有模块覆盖；本模型聚焦第34条实体前置要件及机构改革后环评审批主体名称衔接。"
+     scopeNote := "第67条处罚已由既有模块覆盖；本模型聚焦第34条实体前置要件及机构改革后环评审批主体名称衔接。2018年机构改革方案同时整合入河排污口设置管理职责，名称承继开关不能独自证成现行权限配置。"
      externalFacts := ["是否位于饮用水水源保护区、是否设排污口、是否位于江河湖泊新改扩排污口、水行政/流域同意及环评审批主体。"] },
    fun acceptSuccessor f =>
      let p1Violation := f.inDrinkingWaterZone.and f.settingOutlet
@@ -208,6 +251,27 @@ theorem art33_zone_duty_iff (p d k q : FactStatus) :
        (f.waterOrBasinConsent.and eiaOk)
      (p1Violation, p2Ok)⟩
 
+@[legal_model] def art34OutletAgencyCandidate :
+    LegalModel (Bool → Interpretation.Candidate Art34OutletFacts) :=
+  ⟨{ source := art34OutletRules.reading.source
+     supporting := art34OutletRules.reading.supporting
+     methods := [.literal, .systematic]
+     conclusion := "对照第34条第2款环评审批机关按字面旧称「环境保护行政主管部门」与按2018年机构改革职能承继由生态环境主管部门履职两种读法。"
+     scopeNote := "两组候选均标 unverified，供法学复核；2018年机构改革同时整合入河排污口设置管理职责，本候选仅刻画环评审批机构名称承继分歧，不独自证成现行权限分工。" },
+   fun acceptSuccessor => {
+     id := if acceptSuccessor then "water-art34-successor-mee" else "water-art34-literal-mep"
+     provisionId := "cn_07_007#art34.2"
+     methods := if acceptSuccessor then [.systematic] else [.literal]
+     basis := {
+       kind := if acceptSuccessor then .adminNormative else .statutoryText
+       sourceTitle := if acceptSuccessor then "2018年国务院机构改革方案（组建生态环境部）"
+                      else "《中华人民共和国水法》第34条第2款（2016-07-02修正文本）"
+       scopeNote := "江河湖泊排污口环评审批中的环保机构名称承继"
+     }
+     status := .unverified
+     applies := fun f => f.onRiverOrLake = .established ∧ f.newAlterOrExpandOutlet = .established
+     holds := fun f => (art34OutletRules.expected acceptSuccessor f).2 = .established }⟩
+
 theorem art34_outlet_rules_spec (f : Art34OutletFacts) :
     ((art34OutletRules.expected true f).1 = .established ↔
       f.inDrinkingWaterZone = .established ∧ f.settingOutlet = .established) ∧
@@ -216,6 +280,28 @@ theorem art34_outlet_rules_spec (f : Art34OutletFacts) :
      (art34OutletRules.expected true ⟨.negated, .negated, .established, .established,
       .established, .negated, .established⟩).2 = .established) := by
   exact ⟨FactStatus.and_eq_established_iff _ _, by decide⟩
+
+/-- 第34条双分量全称等式与双候选解释分歧定理：
+独立锁定第1款禁令违法与第2款（含水行政/流域同意与环评审批双要件）完整三态输出，并证成两项候选解释同事实分歧。 -/
+theorem art34_outlet_rules_eq (s : Bool) (f : Art34OutletFacts) :
+    let eiaOk := if s then
+      f.literalEnvDeptEiaApproved.or f.ecologyEnvSuccessorEiaApproved
+    else f.literalEnvDeptEiaApproved
+    (art34OutletRules.expected s f).1 = f.inDrinkingWaterZone.and f.settingOutlet ∧
+    (art34OutletRules.expected s f).2 =
+      ((f.onRiverOrLake.and f.newAlterOrExpandOutlet).not.or
+        (f.waterOrBasinConsent.and eiaOk)) ∧
+    (art34OutletAgencyCandidate.expected false).isCurrent = false ∧
+    (art34OutletAgencyCandidate.expected true).isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun x : Art34OutletFacts => x.onRiverOrLake = .established ∧ x.newAlterOrExpandOutlet = .established)
+      (art34OutletAgencyCandidate.expected false).holds
+      (art34OutletAgencyCandidate.expected true).holds := by
+  let w : Art34OutletFacts :=
+    ⟨.negated, .negated, .established, .established, .established, .negated, .established⟩
+  refine ⟨rfl, rfl, rfl, rfl, ⟨w, ⟨rfl, rfl⟩, Or.inr ⟨?_, ?_⟩⟩⟩
+  · simp [art34OutletAgencyCandidate, art34OutletRules, w, FactStatus.and, FactStatus.or, FactStatus.not]
+  · simp [art34OutletAgencyCandidate, art34OutletRules, w, FactStatus.and, FactStatus.or, FactStatus.not]
 
 /-! ## 第35、36条：农田灌排影响补偿与地下水超采管控 -/
 
@@ -352,6 +438,16 @@ theorem art38_illegal_facility_carveout (f : Art38RiverWorksFacts) :
       f.existingFacilityIsIllegal = .negated := by
   simp only [art38RiverWorks, FactStatus.and_eq_established_iff, not_est, and_assoc]
 
+/-- 第38条双分量全称等式：独立锁定第1款涉河建设防洪标准与审查同意合规以及第2款补偿与违法工程但书除外。 -/
+theorem art38_river_works_eq (f : Art38RiverWorksFacts) :
+    (art38RiverWorks.expected f).1 =
+      f.buildingInRiverScope.not.or
+        (f.meetsFloodStandardAndTechReq.and f.waterAuthorityConsentPerFloodLaw) ∧
+    (art38RiverWorks.expected f).2 =
+      ((f.buildingInRiverScope.and f.impactsOrDamagesExistingFacility).and
+        f.existingFacilityIsIllegal.not) :=
+  ⟨rfl, rfl⟩
+
 @[legal_model] def art39SandMining :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 39) "1"
@@ -408,6 +504,15 @@ theorem art40_lake_vs_riverbed_asymmetry :
     (art40Reclamation.expected f).2.2 = .negated := by
   decide
 
+/-- 第40条三分量全称等式：同时锁定围湖造地违法、已围垦湖泊退地还湖义务与围垦河道附条件例外之全部三态输出。 -/
+theorem art40_reclamation_eq (f : Art40ReclamationFacts) :
+    let riverExemption := FactStatus.all
+      [f.genuinelyNecessary, f.scientificDemoDone,
+       f.provincialOrMinistryWaterConsent, f.sameLevelGovApproved]
+    art40Reclamation.expected f =
+      (f.reclaimingLake, f.alreadyReclaimedLake, f.reclaimingRiverbed.and riverExemption.not) :=
+  rfl
+
 /-! ## 第41至43条：水工程保护义务、安全除险与保护范围四类禁止活动 -/
 
 /-- 第43条第4款明列在水工程保护范围内禁止的四类危害活动。 -/
@@ -448,22 +553,39 @@ theorem art41_violation_iff (w e d : FactStatus) :
       w = .established ∧ (e = .established ∨ d = .established) := by
   simp only [art41ProjectProtectionViolation, FactStatus.and_eq_established_iff, or_est]
 
+/-- 第42条返回三元组：`(安全保障义务触发, 限期消除险情义务触发, 县级以上地方政府安全保障与除险义务履行状态)`。
+显式区分义务触发与履行合规；后句水行政主管部门之安全监督管理职责不并入本三元组，另标范围。 -/
 @[legal_model] def art42SafetyDuty :
-    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
+    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus →
+      FactStatus × FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 42) "1"
         "县级以上地方人民政府应当采取措施，保障本行政区域内水工程，特别是水坝和堤防的安全，限期消除险情。水行政主管部门应当加强对水工程安全的监督管理。"
      methods := [.literal]
-     conclusion := "县级以上地方政府对辖区内水工程负安全保障及险情限期消除义务，水行政部门负安全监督管理义务。"
-     scopeNote := "仅判断安全保障与除险义务是否触发，不界定具体除险期限长度。"
+     conclusion := "县级以上地方政府对辖区内水工程负安全保障义务，发现险情时另触发限期消除险情义务；第三项输出专门刻画该地方政府采取措施及除险之履行状态。"
+     scopeNote := "第一、二项分别判定安全保障与限期除险义务是否触发，第三项判定地方政府义务履行是否合规；后句水行政主管部门之安全监督管理职责不在本三元组输出范围内，且本模型不编码具体除险期限长度。"
      externalFacts := ["是否属县级以上地方政府管辖水工程、是否发现险情、是否采取保障措施与限期消除险情。"] },
    fun inCountyOrAboveRegion hazardExists safetyMeasuresTaken hazardEliminated =>
-     inCountyOrAboveRegion.and
-       (safetyMeasuresTaken.and (hazardExists.not.or hazardEliminated))⟩
+     let safetyDutyTriggered := inCountyOrAboveRegion
+     let hazardEliminationTriggered := inCountyOrAboveRegion.and hazardExists
+     let dutyFulfilled := inCountyOrAboveRegion.and
+       (safetyMeasuresTaken.and (hazardExists.not.or hazardEliminated))
+     (safetyDutyTriggered, hazardEliminationTriggered, dutyFulfilled)⟩
 
 theorem art42_safety_iff (r h m e : FactStatus) :
-    art42SafetyDuty.expected r h m e = .established ↔
+    (art42SafetyDuty.expected r h m e).2.2 = .established ↔
       r = .established ∧ m = .established ∧ (h = .negated ∨ e = .established) := by
   simp only [art42SafetyDuty, FactStatus.and_eq_established_iff, or_est, not_est]
+
+/-- 第42条三分量全称等式与触发/履行分离对照：
+辖区内工程有险时，采取措施并除险前后两项触发分量均为 `.established`，而第三项履行状态由 `.negated` 切换为 `.established`。 -/
+theorem art42_safety_duty_eq (r h m e : FactStatus) :
+    art42SafetyDuty.expected r h m e =
+      (r, r.and h, r.and (m.and (h.not.or e))) ∧
+    art42SafetyDuty.expected .established .established .negated .negated =
+      (.established, .established, .negated) ∧
+    art42SafetyDuty.expected .established .established .established .established =
+      (.established, .established, .established) := by
+  exact ⟨rfl, by decide, by decide⟩
 
 @[legal_model] structure Art43ProtectionFacts where
   stateOwnedProject : FactStatus
@@ -489,7 +611,7 @@ theorem art42_safety_iff (r h m e : FactStatus) :
                      .relatedProvision, "第43条第3款规定其他水工程按省级政府规定划定保护范围和职责。"⟩]
      methods := [.literal]
      conclusion := "水工程须按权属与管理归属依法划定保护范围；在水工程保护范围内从事影响运行和危害安全的爆破、打井、采石、取土等活动均属违法。"
-     scopeNote := "第4款法律责任衔接第72条第（二）项。"
+     scopeNote := "第4款法律责任衔接第72条第（二）项；条文「影响水工程运行和危害水工程安全」以 `affectsOperationOrSafety` 合并作为外部核定事实，仅影响运行或仅危害安全可否单独触发违法留待法学复核。"
      externalFacts := ["水工程权属与管理主体、保护范围划定、位置落入范围、影响运行安全及具体活动事实。"] },
    fun f =>
      let anyAct := (art43HazardActivities.expected.map f.hazardActivity).foldr FactStatus.or
@@ -508,6 +630,14 @@ theorem art43_protection_violation_iff (f : Art43ProtectionFacts) :
        f.otherHazardousActivity = .established) := by
   simp only [art43ProtectionRules, art43HazardActivities, List.map, List.foldr,
     FactStatus.and_eq_established_iff, or_est, and_assoc]
+
+/-- 第43条双分量全称等式：同时锁定第1至3款保护范围划定合规与第4款保护范围内危害活动违法。 -/
+theorem art43_protection_rules_eq (f : Art43ProtectionFacts) :
+    let anyAct := (art43HazardActivities.expected.map f.hazardActivity).foldr FactStatus.or
+      f.otherHazardousActivity
+    art43ProtectionRules.expected f =
+      (f.perimeterDelineatedPerCompetence,
+       (f.inProtectionPerimeter.and f.affectsOperationOrSafety).and anyAct) := rfl
 
 /-! ## 匿名回归核验 -/
 

@@ -268,7 +268,7 @@ theorem art47_total_and_quota_eq (f : Art47QuotaFacts) :
                      .relatedProvision, "第7条另设农村集体水塘水库用水除外，第48条未明文重复。"⟩]
      methods := [.literal, .systematic]
      conclusion := "直接从江河湖泊地下取水原则上须申领取水许可证并缴纳水资源费；家庭生活和零星散养圈养畜禽饮用等少量取水除外。体系解释尚须并计第7条农村集体水塘水库除外。"
-     scopeNote := "通过布尔参数对照孤立适用第48条与体系合并第7条两种口径，供衔接第69条处罚审查。"
+     scopeNote := "通过布尔参数与对应候选解释对照孤立适用第48条与体系合并第7条两种口径，供衔接第69条处罚审查；两读法产生分歧以农村集体河道拦蓄水库被认定属直接江河取水为外部前提（若属独立塘库且三类直接自然水源均否，两读法不分歧），相关认定待法学复核。"
      externalFacts := ["直接取水水源、是否属少量生活畜禽饮用、是否属第7条集体水塘水库用水、持证及缴费状态。"] },
    fun includeArt7 f =>
      let direct := ((f.directFromSource .river).or (f.directFromSource .lake)).or
@@ -280,8 +280,32 @@ theorem art47_total_and_quota_eq (f : Art47QuotaFacts) :
      let compliant := requiresPermit.not.or (f.hasWithdrawalPermit.and f.paidWaterResourceFee)
      (requiresPermit, compliant)⟩
 
-/-- 第7条与第48条但书未互引：农村集体成员从本集体河道拦蓄水库取水灌溉（非家庭生活少量用水）时，
-孤立读第48条与体系合并第7条得出相反的取水许可义务结论。 -/
+@[legal_model] def art48ExemptionCandidate :
+    LegalModel (Bool → Interpretation.Candidate Art48WithdrawalFacts) :=
+  ⟨{ source := art48DirectSources.reading.source
+     supporting := art48WithdrawalPermit.reading.supporting
+     methods := [.literal, .systematic]
+     conclusion := "对照仅按第48条第1款自身但书与体系并入第7条农村集体水塘水库但书两项候选解释。"
+     scopeNote := "均标记 unverified，交由法学复核；分歧见证以河道拦蓄水库被认定属直接江河取水为外部前提，且须结合《取水许可和水资源费征收管理条例》第4条第（一）项综合判断。" },
+   fun includeArt7 => {
+     id := if includeArt7 then "water-art48-with-art7-exemption" else "water-art48-isolated-literal"
+     provisionId := "cn_07_007#art48.1"
+     methods := if includeArt7 then [.systematic] else [.literal]
+     basis := {
+       kind := .statutoryText
+       sourceTitle := if includeArt7 then "《中华人民共和国水法》第7条、第48条第1款体系并读（2016-07-02修正文本）"
+                      else "《中华人民共和国水法》第48条第1款孤立字面读法（2016-07-02修正文本）"
+       scopeNote := "农村集体河道拦蓄水库取水在满足直接江河取水假设下的许可义务衔接"
+     }
+     status := .unverified
+     applies := fun f =>
+       f.directFromSource .river = .established ∨
+       f.directFromSource .lake = .established ∨
+       f.directFromSource .groundwater = .established
+     holds := fun f => (art48WithdrawalPermit.expected includeArt7 f).1 = .established }⟩
+
+/-- 第7条与第48条但书未互引：在外部认定农村集体河道拦蓄水库属直接江河取水前提下，
+农村集体成员从该水库取水灌溉（非家庭生活少量用水）时，孤立读第48条与体系合并第7条得出相反的取水许可义务结论。 -/
 theorem art48_art7_exemption_divergence :
     let f : Art48WithdrawalFacts :=
       ⟨fun s => if s = .river then .established else .negated,
@@ -289,6 +313,41 @@ theorem art48_art7_exemption_divergence :
     (art48WithdrawalPermit.expected false f).1 = .established ∧
     (art48WithdrawalPermit.expected true f).1 = .negated := by
   decide
+
+/-- 第48条双分量全称等式、候选分歧及普通独立塘库无分歧对照：
+1. 对任意布尔参数与输入事实锁定第1分量许可缴费义务与第2分量合规性（消除合规分量恒真退化）；
+2. 在河道拦蓄水库属直接江河取水前提下证成两项候选解释分歧；
+3. 当普通独立塘库三类直接自然水源均否时，两读法一致返回 `(.negated, .established)`，不产生分歧。 -/
+theorem art48_withdrawal_permit_eq (includeArt7 : Bool) (f : Art48WithdrawalFacts) :
+    let direct := ((f.directFromSource .river).or (f.directFromSource .lake)).or
+      (f.directFromSource .groundwater)
+    let exempt := if includeArt7 then
+      f.householdOrSmallLivestockMinorUse.or f.art7CollectivePondReservoirUse
+    else f.householdOrSmallLivestockMinorUse
+    let requiresPermit := direct.and exempt.not
+    art48WithdrawalPermit.expected includeArt7 f =
+      (requiresPermit, requiresPermit.not.or (f.hasWithdrawalPermit.and f.paidWaterResourceFee)) ∧
+    art48WithdrawalPermit.expected false
+      ⟨fun _ => .negated, .negated, .established, .negated, .negated⟩ =
+        (.negated, .established) ∧
+    art48WithdrawalPermit.expected true
+      ⟨fun _ => .negated, .negated, .established, .negated, .negated⟩ =
+        (.negated, .established) ∧
+    (art48ExemptionCandidate.expected false).isCurrent = false ∧
+    (art48ExemptionCandidate.expected true).isCurrent = false ∧
+    Interpretation.DisagreeOn
+      (fun x : Art48WithdrawalFacts =>
+        x.directFromSource .river = .established ∨
+        x.directFromSource .lake = .established ∨
+        x.directFromSource .groundwater = .established)
+      (art48ExemptionCandidate.expected false).holds
+      (art48ExemptionCandidate.expected true).holds := by
+  let w : Art48WithdrawalFacts :=
+    ⟨fun s => if s = .river then .established else .negated,
+     .negated, .established, .negated, .negated⟩
+  refine ⟨rfl, by decide, by decide, rfl, rfl, ⟨w, Or.inl rfl, Or.inl ⟨?_, ?_⟩⟩⟩
+  · simp [art48ExemptionCandidate, art48WithdrawalPermit, w, FactStatus.and, FactStatus.or, FactStatus.not]
+  · simp [art48ExemptionCandidate, art48WithdrawalPermit, w, FactStatus.and, FactStatus.or, FactStatus.not]
 
 /-! ## 第49至52、54、55条：计量与超定额累进加价、三产业节水、饮水改善与水工程水费 -/
 
@@ -347,9 +406,9 @@ theorem art49_metering_and_surcharge_eq (f : Art49MeteringFacts) :
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 50) "1"
         "各级人民政府应当推行节水灌溉方式和节水技术，对农业蓄水、输水工程采取必要的防渗漏措施，提高农业用水效率。"
      methods := [.literal]
-     conclusion := "各级人民政府须推行节水灌溉方式与技术，并对农业蓄水输水工程采取必要防渗漏措施。"
-     scopeNote := "必要防渗漏措施之技术尺度属外部核定事实。"
-     externalFacts := ["是否推行节水灌溉方式与技术、是否采取必要防渗漏措施、是否面向农业蓄水输水工程。"] },
+     conclusion := "各级人民政府须推行节水灌溉方式与技术，对农业蓄水输水工程采取必要防渗漏措施，并提高农业用水效率。"
+     scopeNote := "必要防渗漏措施及农业用水效率提升之技术尺度属外部核定事实。"
+     externalFacts := ["是否推行节水灌溉方式与技术、是否对农业蓄水输水工程采取必要防渗漏措施、是否提高农业用水效率。"] },
    fun promotesIrrigationTech adoptsSeepageControl improvesEfficiency =>
      FactStatus.all [promotesIrrigationTech, adoptsSeepageControl, improvesEfficiency]⟩
 

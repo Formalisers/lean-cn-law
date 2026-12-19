@@ -67,6 +67,14 @@ theorem art56_freeze_violation_iff (f : Art56InterRegionalDisputeFacts) :
       (f.inBoundaryZoneBuildingWorks = .established ∨ f.unilateralStatusQuoChange = .established) := by
   simp only [art56InterRegionalDispute, FactStatus.and_eq_established_iff, not_est, or_est, and_assoc]
 
+/-- 第56条双分量全称等式：独立锁定上一级政府裁决强制执行约束与纠纷解决前交界禁建/改现状违法。 -/
+theorem art56_inter_regional_dispute_eq (f : Art56InterRegionalDisputeFacts) :
+    art56InterRegionalDispute.expected f =
+      ((f.interRegionalDispute.and f.negotiationFailed).and f.superiorGovRulingIssued,
+       ((f.interRegionalDispute.and f.disputeUnresolved).and
+         f.agreementOrCommonSuperiorApproval.not).and
+         (f.inBoundaryZoneBuildingWorks.or f.unilateralStatusQuoChange)) := rfl
+
 @[legal_model] structure Art57PrivateDisputeFacts where
   unitOrIndividualDispute : FactStatus
   unwillingOrFailedNegotiation : FactStatus
@@ -100,6 +108,13 @@ theorem art57_direct_suit_without_mediation :
     (art57PrivateDispute.expected ⟨.established, .established, .negated, .established, .negated⟩).2.1 =
       .established := by
   decide
+
+/-- 第57条三分量全称等式：同时锁定可申请行政调解、可直接或调解不成起诉及第2款纠纷解决前禁止单方改变现状违法。 -/
+theorem art57_private_dispute_eq (f : Art57PrivateDisputeFacts) :
+    art57PrivateDispute.expected f =
+      (f.unitOrIndividualDispute.and f.unwillingOrFailedNegotiation,
+       f.unitOrIndividualDispute.and (f.unwillingOrFailedNegotiation.or f.mediationFailed),
+       (f.unitOrIndividualDispute.and f.disputeUnresolved).and f.unilateralStatusQuoChange) := rfl
 
 @[legal_model] def art58TemporaryMeasures :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -190,6 +205,12 @@ theorem art60_power_authorized_iff (c d : FactStatus) (p : InspectionPower) :
     art60PowerAuthorized.expected c d (some p) = .established ↔
       c = .established ∧ d = .established :=
   FactStatus.and_eq_established_iff c d
+
+/-- 第60条全称三态等式：四类明列措施精确等于主体资格与履职状态合取，措施未明（`none`）恒返回 `.undetermined`。 -/
+theorem art60_power_authorized_eq (c d : FactStatus) (p : InspectionPower) :
+    art60PowerAuthorized.expected c d (some p) = c.and d ∧
+    art60PowerAuthorized.expected c d none = .undetermined :=
+  ⟨rfl, rfl⟩
 
 @[legal_model] def art61CooperationViolation :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=

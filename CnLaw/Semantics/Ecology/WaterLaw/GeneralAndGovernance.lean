@@ -233,6 +233,15 @@ theorem art5_infrastructure_duty_iff (g s i : FactStatus) :
       g = .established ∧ s = .established ∧ i = .established := by
   cases g <;> simp [art5InfrastructureDuty, FactStatus.and_eq_established_iff]
 
+/-- 第5条全称三态等式：县级以上政府精确等于加强建设与纳入计划的三态合取（计划未查时保持 `.undetermined` 而非 `.negated`）；非县级以上或主体未明恒返回 `.undetermined`。 -/
+theorem art5_infrastructure_duty_eq (g s i : FactStatus) :
+    art5InfrastructureDuty.expected .established s i = s.and i ∧
+    (g ≠ .established → art5InfrastructureDuty.expected g s i = .undetermined) ∧
+    art5InfrastructureDuty.expected .established .established .undetermined = .undetermined := by
+  refine ⟨rfl, ?_, by decide⟩
+  intro hg
+  simp [art5InfrastructureDuty, hg]
+
 /-- 第6条：依次返回合法权益受保护状态与依法保护水资源义务触发状态。 -/
 @[legal_model] def art6RightsAndDuty :
     LegalModel (FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -432,6 +441,13 @@ theorem art12_competence_spec (j s a : FactStatus) :
     (art12Competence.expected .localCountyOrAboveWaterDept j s a = .established ↔
       j = .established ∧ a = .established) := by
   exact ⟨rfl, FactStatus.and_eq_established_iff j s, FactStatus.and_eq_established_iff j a⟩
+
+/-- 第12条全称三态等式：对三类水行政管理机关保留完整三态输出。 -/
+theorem art12_competence_eq (j s a : FactStatus) :
+    art12Competence.expected .stateCouncilWaterDept j s a = j ∧
+    art12Competence.expected .basinAuthority j s a = j.and s ∧
+    art12Competence.expected .localCountyOrAboveWaterDept j s a = j.and a :=
+  ⟨rfl, rfl, rfl⟩
 
 @[legal_model] def art13DepartmentDivision :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=

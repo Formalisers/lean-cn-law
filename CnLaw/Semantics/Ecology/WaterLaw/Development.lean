@@ -285,6 +285,25 @@ theorem art27_navigable_after_dam_iff (f : Art27DamFacts) :
       f.becomesNavigableAfterDam = .negated ∨ f.lockBuiltOrReserved = .established := by
   simp only [art27DamCompliance, or_est, not_est]
 
+/-- 第27条双分量全称等式及获准补救合规正例：
+锁定第1款永久性拦河闸坝通行设施/获准补救+施工蓄水安排+费用承担全部三态输入，以及第2款通航预留义务；
+并证成获准补救、费用已负担且补齐施工蓄水期安排时首项为 `.established`。 -/
+theorem art27_dam_compliance_eq (f : Art27DamFacts) :
+    let anyPassage := ((f.riverHasPassage .fishMigration).or (f.riverHasPassage .navigation)).or
+      (f.riverHasPassage .timberRafting)
+    let eachFacilityOk := FactStatus.all (art27PassageKinds.expected.map fun k =>
+      (f.riverHasPassage k).not.or (f.passageBuilt k))
+    (art27DamCompliance.expected f).1 =
+      ((f.permanentDam.and anyPassage).not.or
+        (((eachFacilityOk.or f.approvedRemedy).and f.constructionAndImpoundmentArranged).and
+          f.costsBorneByBuilder)) ∧
+    (art27DamCompliance.expected f).2 =
+      (f.becomesNavigableAfterDam.not.or f.lockBuiltOrReserved) ∧
+    (art27DamCompliance.expected
+      ⟨.established, fun _ => .established, fun _ => .negated,
+       .established, .established, .established, .negated, .negated⟩).1 = .established := by
+  exact ⟨rfl, rfl, by decide⟩
+
 /-! ## 第28至31条：无害用水、移民安置、合理流量水位与违规/疏干责任 -/
 
 @[legal_model] def art28NoHarmDuty :

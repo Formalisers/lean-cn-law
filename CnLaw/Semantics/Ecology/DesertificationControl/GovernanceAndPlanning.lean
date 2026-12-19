@@ -1,5 +1,8 @@
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.Organization
+import CnLaw.Kernel.OrganizationIdentity
+import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 
 /-!
 # 中华人民共和国防沙治沙法（2018-10-26 修正）——总则、规划与预防（第1至9、11至14、18、19条）
@@ -225,15 +228,57 @@ theorem art3_all_principles_iff (f : Art3Principle → FactStatus) :
       ∀ p ∈ art3Principles.expected, f p = .established := by
   simp [art3PrincipleCompliance, FactStatus.all_eq_established_iff]
 
+/-- 第4条第1至3款确立的三类政府主体层级：国务院、县级以上地方人民政府、乡级地方人民政府。 -/
+@[legal_model, legal_non_action] inductive Art4GovernmentTier where
+  | stateCouncil
+  | localCountyOrAbove
+  | localTownship
+  deriving DecidableEq, Repr
+
+@[legal_model] def art4GovernmentTiers : LegalModel (List Art4GovernmentTier) :=
+  ⟨{ source := .inEdition ⟨"cn_07_012", "2018-10-26"⟩ (.ordinary 4) "1"
+        "国务院和沙化土地所在地区的县级以上地方人民政府，应当将防沙治沙纳入国民经济和社会发展计划，保障和支持防沙治沙工作的开展。"
+     supporting := [
+       ⟨.inEdition ⟨"cn_07_012", "2018-10-26"⟩ (.ordinary 4) "2"
+          "沙化土地所在地区的地方各级人民政府，应当采取有效措施，预防土地沙化，治理沙化土地，保护和改善本行政区域的生态质量。",
+        .relatedProvision, "第4条第2款规定沙化土地所在地区地方各级人民政府（含乡级）采取有效措施的义务。"⟩,
+       ⟨.inEdition ⟨"cn_07_012", "2018-10-26"⟩ (.ordinary 4) "3"
+          "国家在沙化土地所在地区，建立政府行政领导防沙治沙任期目标责任考核奖惩制度。沙化土地所在地区的县级以上地方人民政府，应当向同级人民代表大会及其常务委员会报告防沙治沙工作情况。",
+        .relatedProvision, "第4条第3款规定沙化土地所在地区县级以上地方人民政府向同级人大及其常委会报告义务。"⟩]
+     methods := [.literal]
+     conclusion := "第4条分别确立国务院、沙化土地所在地区县级以上地方人民政府及乡级地方人民政府三类义务主体范围。"
+     scopeNote := "第1款涵盖国务院与沙化区县级以上地方政府；第2款涵盖沙化区地方各级政府（含乡级）；第3款报告义务仅涵盖沙化区县级以上地方政府。"
+     externalFacts := ["主体所属政府层级。"] },
+   [.stateCouncil, .localCountyOrAbove, .localTownship]⟩
+
+/-- `art4GovernmentTiers` 的互斥划分映射：县级以上地方政府已单独列为 `.localCountyOrAbove`，
+故第2款「地方各级人民政府」在本互斥划分中对应其余基层层级 `.localTownship`（逻辑函数仍同时对 `.localCountyOrAbove` 与 `.localTownship` 适用第2款措施义务）。 -/
+@[legal_model] def art4GovernmentTierTerms : LegalModel.EnumerationMapping art4GovernmentTiers :=
+  { entries := [("国务院", [.stateCouncil]),
+                ("县级以上地方人民政府", [.localCountyOrAbove]),
+                ("地方各级人民政府", [.localTownship])] }
+
+@[legal_model, legal_organization_use] def art4GovernmentTierRefs :
+    OrganizationReferences art4GovernmentTierTerms :=
+  ⟨fun
+    | .stateCouncil => some (.organization CnLaw.Semantics.OrganizationAuthority.stateCouncilOrgId)
+    | .localCountyOrAbove => some (.organizationType CnLaw.Semantics.Constitution.LocalOrgans.localGovernmentType)
+    | .localTownship => some (.organizationType CnLaw.Semantics.Constitution.LocalOrgans.localGovernmentType)⟩
+
 @[legal_model] structure Art4GovernmentFacts where
+  governmentTier : Option Art4GovernmentTier
   inDesertifiedRegion : FactStatus
-  countyOrAboveOrStateCouncil : FactStatus
   includedInDevPlan : FactStatus
   tookEffectiveMeasures : FactStatus
   reportedToPeoplesCongress : FactStatus
   deriving DecidableEq, Repr
 
-/-- 返回 `(纳入计划与保护措施合规, 向同级人大及其常委会报告义务合规)`。 -/
+/-- 返回 `(纳入计划与/或采取有效措施义务合规, 第3款向同级人大及其常委会报告义务合规)`。
+按主体层级精确区分适用范围：
+- `stateCouncil`（国务院）：负第1款纳入计划义务，不属第2款地方各级政府及第3款地方报告义务主体；
+- `localCountyOrAbove`（县级以上地方人民政府）：在沙化土地所在地区同时负第1款纳入计划、第2款采取措施与第3款向同级人大及其常委会报告义务；
+- `localTownship`（乡级地方人民政府）：不负第1款纳入计划与第3款报告义务，但在沙化土地所在地区仍负第2款采取有效措施义务；
+- `none`（层级未明）：两项均保持 `.undetermined`。 -/
 @[legal_model] def art4GovernmentDuties :
     LegalModel (Art4GovernmentFacts → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_012", "2018-10-26"⟩ (.ordinary 4) "3"
@@ -246,20 +291,48 @@ theorem art3_all_principles_iff (f : Art3Principle → FactStatus) :
           "沙化土地所在地区的地方各级人民政府，应当采取有效措施，预防土地沙化，治理沙化土地，保护和改善本行政区域的生态质量。",
         .relatedProvision, "第4条第2款地方各级政府生态质量保障措施义务。"⟩]
      methods := [.literal]
-     conclusion := "沙化土地所在地区县级以上地方政府须将防沙治沙纳入计划、采取有效预防治理措施，并向同级人大及其常委会报告工作情况。"
-     scopeNote := "乡级政府负第2款措施义务，但不负第1款县级以上纳入计划与第3款向人大常委会报告义务。"
-     externalFacts := ["是否属沙化土地所在地区、政府层级、纳入计划、有效措施及人大报告履行状态。"] },
+     conclusion := "国务院负纳入计划义务；沙化土地所在地区县级以上地方政府同时负纳入计划、采取有效措施及向同级人大及其常委会报告义务；沙化土地所在地区乡级地方政府不负纳入计划与报告义务，但仍负第2款采取有效措施义务。"
+     scopeNote := "按第1款国务院/沙化区县级以上地方政府、第2款当地各级地方政府、第3款当地县级以上地方政府分别判定；非对应义务主体在该项不适用时返回成立，层级未明时两项均保持未定。"
+     externalFacts := ["政府层级、是否属沙化土地所在地区、纳入计划、有效措施及人大报告履行状态。"] },
    fun f =>
-     let planAndMeasure := (f.inDesertifiedRegion.and f.countyOrAboveOrStateCouncil).not.or
-       (f.includedInDevPlan.and f.tookEffectiveMeasures)
-     let reportOk := (f.inDesertifiedRegion.and f.countyOrAboveOrStateCouncil).not.or
-       f.reportedToPeoplesCongress
-     (planAndMeasure, reportOk)⟩
+     match f.governmentTier with
+     | some .stateCouncil => (f.includedInDevPlan, .established)
+     | some .localCountyOrAbove =>
+         (f.inDesertifiedRegion.not.or (f.includedInDevPlan.and f.tookEffectiveMeasures),
+          f.inDesertifiedRegion.not.or f.reportedToPeoplesCongress)
+     | some .localTownship =>
+         (f.inDesertifiedRegion.not.or f.tookEffectiveMeasures, .established)
+     | none => (.undetermined, .undetermined)⟩
 
 theorem art4_county_report_duty_iff (i m r : FactStatus) :
-    (art4GovernmentDuties.expected ⟨.established, .established, i, m, r⟩).2 = .established ↔
+    (art4GovernmentDuties.expected ⟨some .localCountyOrAbove, .established, i, m, r⟩).2 = .established ↔
       r = .established := by
-  simp [art4GovernmentDuties, FactStatus.and, FactStatus.not, or_est]
+  simp [art4GovernmentDuties, FactStatus.not, or_est]
+
+/-- 第4条全主体与全三态双分量全称等式及关键对照见证：
+1. 锁定国务院、县级以上地方政府、乡级地方政府与层级未明四类主体的两个最终输出；
+2. 沙化区县级以上地方政府计划与措施均齐而未报告时返回 `(.established, .negated)`；
+3. 沙化区乡级政府不负计划与报告义务，但其措施取 `.negated`/`.undetermined`/`.established` 时，首项依次精确返回 `.negated`/`.undetermined`/`.established`（次项恒 `.established`）。 -/
+theorem art4_government_duties_eq (d i m r : FactStatus) :
+    art4GovernmentDuties.expected ⟨some .stateCouncil, d, i, m, r⟩ = (i, .established) ∧
+    art4GovernmentDuties.expected ⟨some .localCountyOrAbove, d, i, m, r⟩ =
+      (d.not.or (i.and m), d.not.or r) ∧
+    art4GovernmentDuties.expected ⟨some .localTownship, d, i, m, r⟩ =
+      (d.not.or m, .established) ∧
+    art4GovernmentDuties.expected ⟨none, d, i, m, r⟩ = (.undetermined, .undetermined) ∧
+    art4GovernmentDuties.expected
+      ⟨some .localCountyOrAbove, .established, .established, .established, .negated⟩ =
+        (.established, .negated) ∧
+    art4GovernmentDuties.expected
+      ⟨some .localTownship, .established, .negated, .negated, .negated⟩ =
+        (.negated, .established) ∧
+    art4GovernmentDuties.expected
+      ⟨some .localTownship, .established, .negated, .undetermined, .negated⟩ =
+        (.undetermined, .established) ∧
+    art4GovernmentDuties.expected
+      ⟨some .localTownship, .established, .negated, .established, .negated⟩ =
+        (.established, .established) := by
+  exact ⟨rfl, rfl, rfl, rfl, by decide, by decide, by decide, by decide⟩
 
 @[legal_model] def art5DepartmentCoordination :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -413,6 +486,18 @@ theorem art11_modification_lock_iff (t : Option DesertificationPlanTier) (d s a 
       m = .negated ∨ o = .established := by
   simp only [art11PlanningAndModification, or_est, not_est]
 
+/-- 第11条双分量全称等式：独立锁定全国、省级、市县及层级未明四类编制批准分支与第4款修改锁。 -/
+theorem art11_planning_and_modification_eq (d s a m o : FactStatus) :
+    art11PlanningAndModification.expected (some .national) d s a m o =
+      (d.and a, m.not.or o) ∧
+    art11PlanningAndModification.expected (some .provincial) d s a m o =
+      (FactStatus.all [d, s, a], m.not.or o) ∧
+    art11PlanningAndModification.expected (some .municipalOrCounty) d s a m o =
+      (FactStatus.all [d, s, a], m.not.or o) ∧
+    art11PlanningAndModification.expected none d s a m o =
+      (.undetermined, m.not.or o) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
 @[legal_model] structure Art12ClosedZoneFacts where
   contiguousDesertifiedLand : FactStatus
   lacksTreatmentConditionsInPlanPeriod : FactStatus
@@ -449,6 +534,18 @@ theorem art12_municipal_county_cannot_set_closed_zone (c l u : FactStatus) :
     (art12ClosedProtectionZone.expected ⟨c, l, u, some .provincial⟩).2 = .established ∧
     (art12ClosedProtectionZone.expected ⟨c, l, u, some .national⟩).2 = .established := by
   exact ⟨rfl, rfl, rfl⟩
+
+/-- 第12条双分量全称等式：同时锁定应当划为封禁保护区之触发条件及四类层级输入（含未明）的权限判定。 -/
+theorem art12_closed_protection_zone_eq (f : Art12ClosedZoneFacts) :
+    (art12ClosedProtectionZone.expected f).1 =
+      f.contiguousDesertifiedLand.and
+        (f.lacksTreatmentConditionsInPlanPeriod.or f.unsuitableForDevForEcology) ∧
+    (art12ClosedProtectionZone.expected f).2 =
+      (match f.determiningPlanTier with
+       | some .national | some .provincial => FactStatus.established
+       | some .municipalOrCounty => .negated
+       | none => .undetermined) :=
+  ⟨rfl, rfl⟩
 
 @[legal_model] def art13LandUseAlignment :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -496,6 +593,13 @@ theorem art14_dual_reporting_iff (t g s : FactStatus) :
       t = .established ∧ g = .established ∧ s = .established := by
   simp [art14LocalMonitoringDuty, FactStatus.all, FactStatus.and_eq_established_iff]
 
+/-- 第14条全称三态等式：县级以上地方主管部门精确等于三项合取，非该主体或主体未明均返回 `.undetermined`。 -/
+theorem art14_local_monitoring_eq (f : Art14MonitoringFacts) :
+    art14LocalMonitoringDuty.expected f =
+      if f.isCountyOrAboveLocalDept = .established then
+        FactStatus.all [f.followedTechnicalRules, f.reportedToSameLevelGov, f.reportedToSuperiorDept]
+      else .undetermined := rfl
+
 @[legal_model] structure Art18GrasslandFacts where
   inGrasslandArea : FactStatus
   jointStandardFormulated : FactStatus
@@ -526,6 +630,29 @@ theorem art18_carrying_capacity_edges (c : Nat) :
     art18CarryingCapacity.expected ⟨.established, .established, none⟩ = .undetermined := by
   have h2 : ¬ (c + 1 ≤ c) := by omega
   simp [art18CarryingCapacity, h2, FactStatus.ofBool, FactStatus.and, FactStatus.or, FactStatus.not]
+
+/-- 第18条全称载畜量等式与严格小于上限合规证明：
+对任意草原地区事实、联合定标状态及任意自然数实际载畜量与上限（含严格小于上限如 9 ≤ 10），精确刻画不超过上限即合规。 -/
+theorem art18_carrying_capacity_eq (f : Art18GrasslandFacts) :
+    art18CarryingCapacity.expected f =
+      f.inGrasslandArea.not.or
+        (f.jointStandardFormulated.and
+          (match f.stockingAndCapacity with
+           | some (actual, cap) => FactStatus.ofBool (decide (actual ≤ cap))
+           | none => .undetermined)) := rfl
+
+theorem art18_carrying_capacity_range_spec (actual cap : Nat) :
+    (actual ≤ cap →
+      art18CarryingCapacity.expected ⟨.established, .established, some (actual, cap)⟩ = .established) ∧
+    (cap < actual →
+      art18CarryingCapacity.expected ⟨.established, .established, some (actual, cap)⟩ = .negated) ∧
+    art18CarryingCapacity.expected ⟨.established, .established, some (9, 10)⟩ = .established := by
+  refine ⟨?_, ?_, by decide⟩
+  · intro h
+    simp [art18CarryingCapacity, h, FactStatus.ofBool, FactStatus.and, FactStatus.or, FactStatus.not]
+  · intro h
+    have hnot : ¬ (actual ≤ cap) := by omega
+    simp [art18CarryingCapacity, hnot, FactStatus.ofBool, FactStatus.and, FactStatus.or, FactStatus.not]
 
 @[legal_model] structure Art19WaterForVegetationFacts where
   inDesertifiedRegion : FactStatus

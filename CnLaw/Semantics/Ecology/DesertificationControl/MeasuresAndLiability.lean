@@ -230,7 +230,7 @@ theorem art32_budget_iff (g b s : FactStatus) :
      supporting := art33TaxStages.reading.supporting
      methods := [.literal]
      conclusion := "投资阶段触发强制免征各种税收；取得一定收益后不触发强制免税，而触发裁量性免征或减征有关税收。"
-     scopeNote := "阶段未明时两项均保持未定。"
+     scopeNote := "投资者所处阶段未明时两项均保持未定；非投资主体即便阶段未明，两项仍为否定。"
      externalFacts := ["是否投资进行防沙治沙及所处阶段。"] },
    fun investing stage =>
      match stage with
@@ -339,7 +339,7 @@ theorem art36_research_incentive_iff (r o : FactStatus) (d : Art36ResearchDomain
   ⟨{ source := art45OversightLiability.reading.source
      methods := [.literal, .systematic]
      conclusion := "对照第45条仅按本条字面（仅刑责）与体系结合其他公职处分法律（非罪亦可处分）两项候选解释。"
-     scopeNote := "均标记 unverified，交由法学复核，不预判定为立法缺陷。" },
+     scopeNote := "均标记 unverified，交由法学复核，不预判定为立法缺陷；外部处分候选以具体人员身份及外部处分法条依据（如公职人员政务处分法、公务员法）由外部核定为前提。" },
    fun includeExternalLaw => {
      id := if includeExternalLaw then "desertification-art45-with-external-discipline"
            else "desertification-art45-literal-criminal-only"
@@ -382,6 +382,12 @@ theorem art45_non_criminal_gap_and_candidate_disagreement :
     · simp [art45OversightLiability, f, FactStatus.and, FactStatus.or] at h1
     · cases h2
 
+/-- 第45条双分量全称等式：锁定第45条字面刑责触发与本条未明文列明非罪行政处分两项输出。 -/
+theorem art45_oversight_liability_eq (f : Art45Facts) :
+    let misconduct := f.isSupervisionStaff.and
+      ((f.abuseOfPower.or f.neglectOfDuty).or f.malpracticeForPersonalGain)
+    art45OversightLiability.expected f = ⟨misconduct.and f.crimeEstablished, .negated⟩ := rfl
+
 /-! ## 第46、47条：第5条第2款闭合六法列举、2026-08-15《环境保护法》废止边界与原施行日留存 -/
 
 /-- 第46条明文界定第5条第2款「有关法律」的六部法律。 -/
@@ -422,7 +428,7 @@ def envProtectionLawRepealDate : Ymd := ⟨2026, 8, 15⟩
   ⟨{ source := art46RelatedLaws.reading.source
      methods := [.literal, .systematic]
      conclusion := "除《中华人民共和国环境保护法》于2026-08-15被《生态环境法典》第1242条废止外，其余五部法律在有效公历日期下按本模型当前状态保持有效；非法日期返回未定。"
-     scopeNote := "仅刻画《环境保护法》2026-08-15废止事件对第46条闭合引用的影响，不假设其他五部法律未来永不修改或废止。"
+     scopeNote := "仅核查2026-08-15《生态环境法典》第1242条废止《环境保护法》这一次临界切换，不据此确定任意历史日期的有效性，亦不预断其余五法变动或新法典具体承接结果。"
      externalFacts := ["所查法律类别及合法公历查询日期。"] },
    fun law d =>
      if !d.valid then .undetermined
@@ -438,6 +444,14 @@ theorem art46_environmental_law_repeal_boundary :
     art46CitedStatuteInForceOn.expected .forestLaw ⟨2026, 8, 15⟩ = .established ∧
     art46CitedStatuteInForceOn.expected .environmentalProtectionLaw ⟨2026, 2, 30⟩ = .undetermined := by
   decide
+
+/-- 第46条全称等式：对六部援引法律及任意公历日期锁定非法日期未定与 2026-08-15 废止切换。 -/
+theorem art46_cited_statute_in_force_eq (law : Art46RelatedStatute) (d : Ymd) :
+    art46CitedStatuteInForceOn.expected law d =
+      if !d.valid then .undetermined
+      else match law with
+        | .environmentalProtectionLaw => FactStatus.ofBool (d.lt envProtectionLawRepealDate)
+        | _ => .established := rfl
 
 /-- 第47条历史留存施行日边界：2018-10-26 修正文本仍留存原 2002-01-01 施行句，
 显式区分原法施行日（2002-01-01）与 2018 年修正施行日（2018-10-26）。 -/
@@ -460,6 +474,13 @@ theorem art47_retained_effective_date_split :
     art47EffectiveDateBoundary.expected ⟨2018, 10, 25⟩ = (.established, .negated) ∧
     art47EffectiveDateBoundary.expected ⟨2018, 10, 26⟩ = (.established, .established) := by
   decide
+
+/-- 第47条全称等式：对任意公历日期锁定非法日期未定以及原施行日（2002-01-01）与修正施行日（2018-10-26）双比较。 -/
+theorem art47_effective_date_boundary_eq (d : Ymd) :
+    art47EffectiveDateBoundary.expected d =
+      if !d.valid then (.undetermined, .undetermined)
+      else (FactStatus.ofBool (Ymd.le ⟨2002, 1, 1⟩ d),
+            FactStatus.ofBool (Ymd.le ⟨2018, 10, 26⟩ d)) := rfl
 
 /-! ## 匿名回归核验 -/
 
