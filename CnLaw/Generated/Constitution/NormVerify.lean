@@ -188,13 +188,13 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"5","一切使用土地的组织和个人必须合理地利用土地。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,21]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"1","在法律规定范围内的个体经济、私营经济等非公有制经济，是社会主义市场经济的重要组成部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[1,7],[9,13],[14,18],[19,25],[27,35],[36,42]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"1","在法律规定范围内的个体经济、私营经济等非公有制经济，是社会主义市场经济的重要组成部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,13],[14,25],[26,42]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家保护个体经济、私营经济等非公有制经济的合法的权利和利益。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,4],[6,8],[11,13],[18,20],[21,23],[24,26],[27,29]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家保护个体经济、私营经济等非公有制经济的合法的权利和利益。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,8],[9,29]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家保护个体经济、私营经济等非公有制经济的合法的权利和利益。国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,4],[6,8],[11,13],[18,20],[21,23],[24,26],[27,29],[30,34],[35,37],[38,46],[47,49],[51,64],[65,67]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家保护个体经济、私营经济等非公有制经济的合法的权利和利益。国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,8],[9,29],[30,34],[35,49],[50,67]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,4],[5,7],[8,16],[17,19],[21,34],[35,37]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"2","国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[0,4],[5,19],[20,37]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",12,0,"1","社会主义的公共财产神圣不可侵犯。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»"],"spans":[[0,4],[5,11],[13,15]],"unmappedClauses":[]}
 

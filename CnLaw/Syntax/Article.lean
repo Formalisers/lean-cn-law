@@ -3402,7 +3402,7 @@ private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : 
     (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `term) := do
   if !containsVersionedNode line.raw then
     let child ← lowerIndentedLine line
-    return ← `(RetainedNode.fixed (ltree% $child))
+    return ← `(RetainedNode.fixedFor (CnLaw.Edition.ArticleDefaults.family $defaults) (ltree% $child))
   let terminal (tag : TSyntax `ident) (text : TSyntax `str) (dep : Option (TSyntax `ident))
       (review : Option (TSyntax `term)) (first last : TSyntax `term) : MacroM (TSyntax `term) := do
     let plain ← match review with
@@ -3648,7 +3648,12 @@ macro_rules
       -- source-address branch below continues to reject unchecked alternatives.
       if let `(articleSentenceSpec| | S $mapping:ident source $history:term
           $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) := authoredItem then
-        if children.any (fun node => containsVersionedNode node.raw) then
+        -- Inline tree models use the same checked readers even when only
+        -- the whole sentence has a retention window.
+        let inlineModel := match history with
+          | `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) => true
+          | _ => false
+        if inlineModel || children.any (fun node => containsVersionedNode node.raw) then
           if locator.isSome then
             Macro.throwErrorAt authoredItem "a whole-article printed source lookup currently requires fixed sentence wording"
           let some (family, windows) := articleWindows |
@@ -3665,9 +3670,6 @@ macro_rules
           let defaults ← `(({ family := $family, windows := $windows } : CnLaw.Edition.ArticleDefaults _))
           let mut selected := #[]
           let mut prepared := children
-          let inlineModel := match history with
-            | `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) => true
-            | _ => false
           let mut subjectGroup : Option SelectedPhrase := none
           if inlineModel then
             prepared := #[]
