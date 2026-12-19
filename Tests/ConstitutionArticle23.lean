@@ -37,3 +37,15 @@ private def onlyProfessional (id : ObjectId) : FactStatus :=
 
 #guard policy.enablingRole ==
   (developTalent.enable, developTalent.conditions, developTalent.exercise, developTalent.role)
+
+private def trainedPerson : ObjectId := ⟨"case.professional"⟩
+#guard developTalent.trainingOn .established developTalent.state trainedPerson
+  (fun candidate category facet =>
+    if candidate == trainedPerson && category == developTalent.professionals &&
+      facet == developTalent.professionalCharacter then .established else .negated)
+  (fun candidate action target =>
+    if candidate == trainedPerson && action == developTalent.service &&
+      target == developTalent.serviceObject then .undetermined else .negated)
+  == (.undetermined, developTalent.train)
+#guard developTalent.expansionRole.2.2 == developTalent.intellectuals
+#guard developTalent.modernizationScope.subject == developTalent.role
