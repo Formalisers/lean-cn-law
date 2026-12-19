@@ -74,3 +74,16 @@ private def economyHeads (edition : Edition) (isOld : Bool) : Bool :=
 #guard [Edition.enacted1982, .amended1988].all fun edition => economyHeads edition true
 #guard [Edition.amended1993, .amended1999, .amended2004, .amended2018].all fun edition =>
   economyHeads edition false
+
+-- The two role functions are bound in, and recovered from, the selected wording.
+#guard editions.all (fun edition =>
+  ((economicRole.retainedSyntax edition).join).any (fun tree =>
+    ((economicRole.withinEconomyAtNode tree).join).any fun scope =>
+      let role := scope economicRole.context economicRole.leading economicRole.leadershipLink
+      role.subject == economicRole.context && role.property == (economicRole.leading, economicRole.leadershipLink)) &&
+  ((protectEconomy.retainedSyntax edition).join).any (fun tree =>
+    ((protectEconomy.protectedAspectsAtNode tree).join).any fun link =>
+      let ownKind := if edition == .enacted1982 || edition == .amended1988
+        then economicRole.stateRun else economicRole.stateOwned
+      let relation := link ownKind protectEconomy.secure protectEconomy.develop
+      relation.subject == ownKind && relation.property == [protectEconomy.secure, protectEconomy.develop]))

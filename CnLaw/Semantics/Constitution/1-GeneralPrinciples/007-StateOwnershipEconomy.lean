@@ -49,7 +49,9 @@ formalized_article article7
             let context ← (contextAtNode tree).join
             let leading ← (leadingAtNode tree).join
             let leadershipLink ← (leadershipLinkAtNode tree).join
-            return (subject, mode, ownership, (context, leading, leadershipLink))⟩)
+            let within ← (withinEconomyAtNode tree).join
+            let relation := within context leading leadershipLink
+            return (subject, mode, ownership, (relation.subject, relation.property.1, relation.property.2))⟩)
     | ([node_version retained_from .enacted1982 through .amended1988 =>
           -- AI 层级原文：名词短语｜国营经济
           export_term stateRunEconomyTerm =>
@@ -148,7 +150,13 @@ formalized_article article7
                   at_slot ⟨`context, .nominal⟩ =>
                   { explanation := "主导地位的整体范围，不等同为某单个行业或单位。",
                     value := .term context }
-          | ADP "中"
+          | ADP "中" =>
+              model_word withinEconomy :
+                (ObjectId → ObjectId → ObjectId → PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                (fun scope character predicate => ⟨scope, (character, predicate)⟩)
+                at_slot ⟨`withinEconomy, .modifier⟩ =>
+                  { explanation := "主导地位在国民经济范围内成立，不改换为经济体自身或特定行业。",
+                    value := .term withinEconomy }
           | PART "的" []
         -- AI 层级原文：名词短语｜主导力量
         | NOUN
@@ -188,7 +196,9 @@ formalized_article article7
             let secure ← (secureAtNode tree).join
             let develop ← (developAtNode tree).join
             let guarantee ← (guaranteeAtNode tree).join
-            return (state, subject, ([secure, develop], guarantee))⟩)
+            let linked ← (protectedAspectsAtNode tree).join
+            let aspects := linked subject secure develop
+            return (state, aspects.subject, (aspects.property, guarantee))⟩)
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
           { explanation := "国家承担保障义务，不指定个案承担机构。", value := .term state }
@@ -223,7 +233,13 @@ formalized_article article7
                       model_word securedOwnedEconomyHead : ObjectId := economicRole.stateOwnedEconomyHead at_slot ⟨`securedOwnedEconomyHead, .nominal⟩ =>
                         { explanation := "中心词指经济领域，经营或所有的限定仍以本版原文为准。", value := .term securedOwnedEconomyHead }
                   , { formalization := fun node => use_term economicRole.stateOwnedEconomyTerm => node })])
-          | PART "的"
+          | PART "的" =>
+              model_word protectedAspects :
+                (ObjectId → ObjectId → ObjectId → PropertyAttribution ObjectId (List ObjectId)) :=
+                (fun economy consolidation development => ⟨economy, [consolidation, development]⟩)
+                at_slot ⟨`protectedAspects, .modifier⟩ =>
+                  { explanation := "巩固和发展都属于当版所指经济，不仅限定巩固。",
+                    value := .term protectedAspects }
         -- AI 层级原文：名词短语｜巩固和发展
         | NOUN
           | NOUN "巩固" =>
