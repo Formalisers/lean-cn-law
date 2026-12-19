@@ -91,24 +91,34 @@ theorem no_fallback (r g : Ymd) :
 
 /-! ## 第5条 撤销合同与撤销后的给付 -/
 
-/-- 第一项为除斥期间适用，第二项为对方提出的时效抗辩不获支持。 -/
-@[legal_model] def avoidance : LegalModel (FactStatus → FactStatus → FactStatus × FactStatus) :=
+/-- 两个字段均为肯定式法律后果。第二项成立表示应排除已提出的抗辩。 -/
+@[legal_model] structure AvoidanceEffects where
+  extinctionPeriodApplies : FactStatus
+  mustRejectLimitationDefence : FactStatus
+  deriving DecidableEq
+
+
+@[legal_model] def avoidance : LegalModel (FactStatus → FactStatus → AvoidanceEffects) :=
   ⟨{ source := { provision := ⟨.registered "civil_limitation_interp", "2020-12-23", .ordinary 5, "1"⟩
                  quotation := "享有撤销权的当事人一方请求撤销合同的，应适用民法典关于除斥期间的规定。对方当事人对撤销合同请求权提出诉讼时效抗辩的，人民法院不予支持。" }
      methods := [.literal]
      conclusion := "撤销权人请求撤销合同时适用除斥期间。对方提出诉讼时效抗辩时排除该抗辩。"
      scopeNote := "不处理除斥期间是否届满或合同是否已经撤销。"
      externalFacts := ["享有撤销权者请求撤销合同、对方针对该请求提出诉讼时效抗辩。"] },
-   fun request defence => (request, request.and defence)⟩
+   fun request defence => ⟨request, request.and defence⟩⟩
 
 theorem avoidance_components (q b : FactStatus) :
-    (avoidance.expected q b).1 = q ∧
-    ((avoidance.expected q b).2 = .established ↔ q = .established ∧ b = .established) ∧
-    ((avoidance.expected q b).2 = .negated ↔ q = .negated ∨ b = .negated) := by
+    (avoidance.expected q b).extinctionPeriodApplies = q ∧
+    ((avoidance.expected q b).mustRejectLimitationDefence = .established ↔ q = .established ∧ b = .established) ∧
+    ((avoidance.expected q b).mustRejectLimitationDefence = .negated ↔ q = .negated ∨ b = .negated) := by
   cases q <;> cases b <;> decide
 
+theorem raised_defence :
+    (avoidance.expected .established .established).mustRejectLimitationDefence =
+      .established := by decide
+
 theorem no_defence :
-    avoidance.expected .established .negated = (.established, .negated) := by decide
+    avoidance.expected .established .negated = ⟨.established, .negated⟩ := by decide
 
 @[legal_model] def afterAvoidance : LegalModel (Option Ymd → Option Ymd) :=
   ⟨{ source := { provision := ⟨.registered "civil_limitation_interp", "2020-12-23", .ordinary 5, "2"⟩
@@ -135,32 +145,64 @@ theorem after_avoidance_none (event : Option Ymd) :
   | some a, some b => Ymd.ofOrdinal? (max a.toOrdinal b.toOrdinal)
   | _, _ => none
 
-@[legal_model] def enrichment : LegalModel (Option Ymd → Option Ymd → Option Ymd) :=
+/-- 同一认知事实的两种日期。查明首日所需的证据不完整时，不采用任一候选日。
+完整时，某项为空表示已排除该项更早发生的可能。 -/
+@[legal_model] structure Knowledge where
+  actual : Option Ymd
+  constructive : Option Ymd
+  firstDaySettled : FactStatus
+
+@[legal_model] def firstDay (k : Knowledge) : Option Ymd :=
+  if k.firstDaySettled = .established then
+    match k.actual, k.constructive with
+    | some a, some b =>
+      if a.valid && b.valid then some (if a.toOrdinal ≤ b.toOrdinal then a else b) else none
+    | some a, none => checked (some a)
+    | none, some b => checked (some b)
+    | none, none => none
+  else none
+
+theorem first_unresolved (a c : Option Ymd) (s : FactStatus) (h : s ≠ .established) :
+    firstDay ⟨a, c, s⟩ = none := by
+  simp [firstDay, h]
+
+theorem first_single (a : Ymd) :
+    firstDay ⟨some a, none, .established⟩ = checked (some a) ∧
+    firstDay ⟨none, some a, .established⟩ = checked (some a) ∧
+    firstDay ⟨none, none, .established⟩ = none := by
+  simp [firstDay]
+
+theorem first_pair (a b : Ymd) :
+    firstDay ⟨some a, some b, .established⟩ =
+      if a.valid && b.valid then some (if a.toOrdinal ≤ b.toOrdinal then a else b) else none := by
+  simp [firstDay]
+
+@[legal_model] def enrichment : LegalModel (Knowledge → Knowledge → Option Ymd) :=
   ⟨{ source := { provision := ⟨.registered "civil_limitation_interp", "2020-12-23", .ordinary 6, "1"⟩
                  quotation := "返还不当得利请求权的诉讼时效期间，从当事人一方知道或者应当知道不当得利事实及对方当事人之日起计算。" }
      methods := [.literal]
      conclusion := "不当得利事实与对方当事人均须知道或应当知道，以两项认知俱备之日起算。"
      scopeNote := "只处理返还不当得利请求权。得利发生日不当然等于认知日。"
      externalFacts := ["对不当得利事实、对方当事人分别知道或应当知道的首日。"] },
-   bothDays⟩
+   fun x y => bothDays (firstDay x) (firstDay y)⟩
 
-@[legal_model] def manager : LegalModel (Option Ymd → Option Ymd → Option Ymd) :=
+@[legal_model] def manager : LegalModel (Option Ymd → Knowledge → Option Ymd) :=
   ⟨{ source := { provision := ⟨.registered "civil_limitation_interp", "2020-12-23", .ordinary 7, "1"⟩
                  quotation := "管理人因无因管理行为产生的给付必要管理费用、赔偿损失请求权的诉讼时效期间，从无因管理行为结束并且管理人知道或者应当知道本人之日起计算。" }
      methods := [.literal]
      conclusion := "无因管理结束且管理人知道或应知本人，两项俱备时管理人的必要管理费用和赔偿损失请求权开始计算时效。"
      scopeNote := "实际管理结束日是独立事实，不以管理人知道管理结束之日替代。"
      externalFacts := ["管理结束日、管理人知道或应当知道本人之日。"] },
-   bothDays⟩
+   fun x y => bothDays x (firstDay y)⟩
 
-@[legal_model] def principal : LegalModel (Option Ymd → Option Ymd → Option Ymd) :=
+@[legal_model] def principal : LegalModel (Knowledge → Knowledge → Option Ymd) :=
   ⟨{ source := { provision := ⟨.registered "civil_limitation_interp", "2020-12-23", .ordinary 7, "2"⟩
                  quotation := "本人因不当无因管理行为产生的赔偿损失请求权的诉讼时效期间，从其知道或者应当知道管理人及损害事实之日起计算。" }
      methods := [.literal]
      conclusion := "本人因不当无因管理请求赔偿，起点取其知道或应当知道管理人及损害事实之日。"
      scopeNote := "本款不另附管理行为已经结束的条件。"
      externalFacts := ["本人知道或应当知道管理人、损害事实的首日。"] },
-   bothDays⟩
+   fun x y => bothDays (firstDay x) (firstDay y)⟩
 
 theorem joint_none (x y : Option Ymd) :
     bothDays x y = none ↔ checked x = none ∨ checked y = none := by
@@ -190,16 +232,26 @@ theorem joint_later (a b : Ymd) (ha : a.valid = true) (hb : b.valid = true) :
       ofOrdinal?_toOrdinal_eq_some ha]
 
 /-- 三种请求共用同一日期运算，法律事实及其认知主体仍按条款分别认定。 -/
-theorem joint_models (x y : Option Ymd) :
-    enrichment.expected x y = bothDays x y ∧ manager.expected x y = bothDays x y ∧
-    principal.expected x y = bothDays x y := by
+theorem joint_models (x y : Knowledge) (ended : Option Ymd) :
+    enrichment.expected x y = bothDays (firstDay x) (firstDay y) ∧
+    manager.expected ended y = bothDays ended (firstDay y) ∧
+    principal.expected x y = bothDays (firstDay x) (firstDay y) := by
   exact ⟨rfl, rfl, rfl⟩
+
+/-- 实际知悉日已知，是否有更早的应知日仍待核。 -/
+theorem actual_alone_insufficient (a : Ymd) (other : Knowledge) (ended : Option Ymd) :
+    let k : Knowledge := ⟨some a, none, .undetermined⟩
+    enrichment.expected k other = none ∧ principal.expected other k = none ∧
+      manager.expected ended k = none := by
+  simp [enrichment, principal, manager, joint_none, firstDay, checked]
 
 /-- 管理结束日晚于本人知悉两项事实之日，双方的起点不同。 -/
 theorem different_starts :
-    manager.expected (some ⟨2024, 3, 1⟩) (some ⟨2024, 2, 28⟩) = some ⟨2024, 3, 1⟩ ∧
-    principal.expected (some ⟨2024, 2, 28⟩) (some ⟨2024, 2, 29⟩) = some ⟨2024, 2, 29⟩ ∧
-    enrichment.expected (some ⟨2023, 2, 29⟩) (some ⟨2023, 3, 1⟩) = none := by
+    let x : Knowledge := ⟨some ⟨2024, 2, 28⟩, none, .established⟩
+    let y : Knowledge := ⟨some ⟨2024, 3, 1⟩, some ⟨2024, 2, 29⟩, .established⟩
+    manager.expected (some ⟨2024, 3, 1⟩) x = some ⟨2024, 3, 1⟩ ∧
+    principal.expected x y = some ⟨2024, 2, 29⟩ ∧
+    enrichment.expected ⟨some ⟨2023, 2, 29⟩, none, .established⟩ x = none := by
   decide
 
 theorem provision_locations :
