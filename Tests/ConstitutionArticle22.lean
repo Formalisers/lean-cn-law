@@ -95,3 +95,22 @@ private def misattach (tree : ClauseTree ReviewTypeBinding) : ClauseTree ReviewT
   if kind == .duty && action == developCulture.conductCulture then some target else none)
   == [developCulture.publicCulture]
 #guard (protectHeritage.termEntries.any fun e => e.declaresTerm && e.spelling == "历史文化遗产")
+
+#guard (developCulture.dutyCoverage developCulture.state
+  (fun action obj feature =>
+    if action == developCulture.conductCulture && obj == developCulture.publicCulture &&
+      feature == developCulture.massScope then .undetermined else .established)).filter
+  (fun entry => entry.2.2.2 == .undetermined) ==
+  [(.duty, developCulture.conductCulture, developCulture.publicCulture, .undetermined)]
+
+private def testedRelic : ObjectId := ⟨"case.relic"⟩
+private def relicDuty (matching : Bool) (value : FactStatus) :=
+  protectHeritage.dutyForObject .established protectHeritage.state testedRelic
+    (fun id kind => if id == testedRelic && kind == protectHeritage.relic then .established else .negated)
+    (fun id kind facet =>
+      if matching && id == testedRelic && kind == protectHeritage.relic &&
+        facet == protectHeritage.precious then value else .negated)
+
+#guard relicDuty true .established == .established
+#guard relicDuty true .undetermined == .undetermined
+#guard relicDuty false .established == .negated

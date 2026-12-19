@@ -49,7 +49,9 @@ formalized_article article22
               -- AI 层级原文：介词短语·修饰｜为社会主义
               | ADP .adjunction
                 | ADP "为"
-                | NOUN "社会主义"
+                | NOUN "社会主义" =>
+                    model_word socialistGoal : ObjectId := stateNature.ideology =>
+                      { explanation := "此节点是第二项服务的对象，不能与国家或人民混用。", value := .term socialistGoal }
               | VERB "服务" =>
                   model_word socialismService : ObjectId := ⟨"cn.constitution.art22.socialismService"⟩ =>
                     { explanation := "面向社会主义的另一服务目标。", value := .term socialismService }
@@ -64,8 +66,14 @@ formalized_article article22
           | NOUN
             -- AI 层级原文：名词短语｜文学艺术事业
             | NOUN
-              | NOUN "文学"
-              | NOUN "艺术"
+              -- AI 层级原文：名词短语·修饰｜文学艺术
+              | NOUN .adjunction
+                | NOUN "文学" =>
+                    model_word literature : ObjectId := ⟨"cn.constitution.art22.literature"⟩ =>
+                      { explanation := "文学是文学艺术事业的一个方面，共享事业中心词。", value := .term literature }
+                | NOUN "艺术" =>
+                    model_word art : ObjectId := ⟨"cn.constitution.art22.art"⟩ =>
+                      { explanation := "艺术是并列的另一个方面。", value := .term art }
               | NOUN "事业" =>
                   model_word literatureArts : ObjectId := ⟨"cn.constitution.art22.literatureArts"⟩ =>
                     { explanation := "文化事业列表中的文学艺术事业。", value := .term literatureArts }
@@ -73,17 +81,31 @@ formalized_article article22
             | PUNCT "、"
             -- AI 层级原文：名词短语｜新闻广播电视事业
             | NOUN .conj
-              | NOUN "新闻"
-              | NOUN "广播"
-              | NOUN "电视"
+              -- AI 层级原文：名词短语·修饰｜新闻广播电视
+              | NOUN .adjunction
+                | NOUN "新闻" =>
+                    model_word news : ObjectId := ⟨"cn.constitution.art22.news"⟩ =>
+                      { explanation := "新闻、广播、电视共同限定事业。", value := .term news }
+                | NOUN "广播" =>
+                    model_word radio : ObjectId := ⟨"cn.constitution.art22.radio"⟩ =>
+                      { explanation := "广播不由新闻的证据替代。", value := .term radio }
+                | NOUN "电视" =>
+                    model_word television : ObjectId := ⟨"cn.constitution.art22.television"⟩ =>
+                      { explanation := "电视不和广播等同为同一种活动。", value := .term television }
               | NOUN "事业" =>
                   model_word newsAndBroadcast : ObjectId := ⟨"cn.constitution.art22.newsAndBroadcast"⟩ =>
                     { explanation := "新闻、广播与电视共同承接「事业」。", value := .term newsAndBroadcast }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜出版发行事业
             | NOUN .conj
-              | VERB "出版"
-              | VERB "发行"
+              -- AI 层级原文：名词短语·修饰｜出版发行
+              | NOUN .adjunction
+                | VERB "出版" =>
+                    model_word publish : ObjectId := ⟨"cn.constitution.art22.publishingAction"⟩ =>
+                      { explanation := "与发行共同限定事业类别。", value := .term publish }
+                | VERB "发行" =>
+                    model_word distribute : ObjectId := ⟨"cn.constitution.art22.distributionAction"⟩ =>
+                      { explanation := "发行和出版的事实可以分别查。", value := .term distribute }
               | NOUN "事业" =>
                   model_word publishing : ObjectId := ⟨"cn.constitution.art22.publishing"⟩ =>
                     { explanation := "出版发行事业亦属列明发展对象。", value := .term publishing }
@@ -102,8 +124,12 @@ formalized_article article22
             | CCONJ "和"
             -- AI 层级原文：名词短语｜其他文化事业
             | NOUN .conj
-              | ADJ "其他"
-              | NOUN "文化"
+              | ADJ "其他" =>
+                  model_word openCultural : ObjectId := ⟨"cn.constitution.art22.otherCulturalCategory"⟩ =>
+                    { explanation := "目录开放，并非凭名称一律接受。", value := .term openCultural }
+              | NOUN "文化" =>
+                  model_word culturalDomain : ObjectId := ⟨"cn.constitution.art22.culturalDomain"⟩ =>
+                    { explanation := "非列举事业仍须属于文化领域。", value := .term culturalDomain }
               | NOUN "事业" =>
                   model_word otherCulture : ObjectId := ⟨"cn.constitution.art22.otherCulture"⟩ =>
                     { explanation := "开放的其他文化事业类别。", value := .term otherCulture }
@@ -119,9 +145,13 @@ formalized_article article22
         | NOUN
           -- AI 层级原文：形容词短语·修饰｜群众性的
           | ADJ .adjunction
-            | ADJ "群众性"
+            | ADJ "群众性" =>
+                model_word massScope : ObjectId := ⟨"cn.constitution.art22.massCultureScope"⟩ =>
+                  { explanation := "只修饰文化活动，不移到前项文化机构。", value := .term massScope }
             | PART "的"
-          | NOUN "文化"
+          | NOUN "文化" =>
+              model_word activityCultureDomain : ObjectId := developCulture.culturalDomain =>
+                { explanation := "款内活动的文化领域，和事业是不同种类。", value := .term activityCultureDomain }
           | NOUN "活动" =>
               model_word publicCulture : ObjectId := ⟨"cn.constitution.art22.publicCulture"⟩ =>
                 { explanation := "群众性限制此项活动，不倒挂为前项各文化机构的设立条件。",
@@ -150,7 +180,19 @@ formalized_article article22
               (fun actor => if actor == developCulture.state then
                 (developCulture.services.map fun target => (.duty, developCulture.developServices, target)) ++
                   [(.duty, developCulture.conductCulture, developCulture.publicCulture)]
-                else []) => node }
+                else []) =>
+            model_phrase dutyCoverage :
+              (OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) → List (NKind × ObjectId × ObjectId × FactStatus)) :=
+              (fun who evidence => (duties who).map fun (kind, action, object) =>
+                let facets := if object == developCulture.literatureArts then [developCulture.literature, developCulture.art]
+                  else if object == developCulture.newsAndBroadcast then
+                    [developCulture.news, developCulture.radio, developCulture.television]
+                  else if object == developCulture.publishing then [developCulture.publish, developCulture.distribute]
+                  else if object == developCulture.otherCulture then [developCulture.openCultural, developCulture.culturalDomain]
+                  else if object == developCulture.publicCulture then [developCulture.massScope, developCulture.activityCultureDomain]
+                  else []
+                (kind, action, object, facets.foldl
+                  (fun status feature => status.and (evidence action object feature)) .established)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保护名胜古迹、珍贵文物和其他重要历史文化遗产。
@@ -160,12 +202,16 @@ formalized_article article22
           { explanation := "遗产保护职责的国家主体。", value := .term state }
     -- AI 层级原文：动词短语｜保护名胜古迹、珍贵文物和其他重要历史文化遗产
     | VERB
-      | VERB "保护"
+      | VERB "保护" =>
+          model_word protectionKind : NKind := .duty =>
+            { explanation := "规定保护职责，不确认个案登记或处罚。", value := .term protectionKind }
       -- AI 层级原文：名词短语｜名胜古迹、珍贵文物和其他重要历史文化遗产
       | NOUN
         -- AI 层级原文：名词短语｜名胜古迹
         | NOUN
-          | NOUN "名胜"
+          | NOUN "名胜" =>
+              model_word landmark : ObjectId := ⟨"cn.constitution.art22.landmark"⟩ =>
+                { explanation := "名胜古迹一支的对象范围，不由本句给出名录。", value := .term landmark }
           | NOUN "古迹" =>
               model_word historicSites : ObjectId := ⟨"cn.constitution.art22.historicSites"⟩ =>
                 { explanation := "名胜古迹属于独立保护类。", value := .term historicSites }
@@ -181,14 +227,20 @@ formalized_article article22
         | CCONJ "和"
         -- AI 层级原文：名词短语｜其他重要历史文化遗产
         | NOUN .conj
-          | ADJ "其他"
+          | ADJ "其他" =>
+              model_word other : ObjectId := ⟨"cn.constitution.art22.otherHeritage"⟩ =>
+                { explanation := "开放项仍须有重要历史文化遗产证据。", value := .term other }
           | ADJ "重要" =>
               model_word important : ObjectId := ⟨"cn.constitution.art22.important"⟩ =>
                 { explanation := "其他遗产须核对重要性，不由名目代替。", value := .term important }
           -- AI 层级原文：名词短语｜历史文化遗产
           | NOUN export_term heritageTerm
-            | NOUN "历史"
-            | NOUN "文化"
+            | NOUN "历史" =>
+                model_word historicalCharacter : ObjectId := ⟨"cn.constitution.art22.historicalCharacter"⟩ =>
+                  { explanation := "限定遗产的历史方面。", value := .term historicalCharacter }
+            | NOUN "文化" =>
+                model_word culturalCharacter : ObjectId := ⟨"cn.constitution.art22.heritageCulturalCharacter"⟩ =>
+                  { explanation := "限定遗产的文化方面。", value := .term culturalCharacter }
             | NOUN "遗产" =>
                 model_word heritage : ObjectId := ⟨"cn.constitution.art22.heritage"⟩ =>
                   { explanation := "历史文化遗产，作为其他重要遗产的上位类别。", value := .term heritage }
@@ -201,7 +253,7 @@ formalized_article article22
               { applies := fun (inScope, landmarks, preciousRelics, otherImportantHeritage) =>
                   inScope.and (landmarks.or (preciousRelics.or otherImportantHeritage))
                 blocked := fun _ => .negated
-                effect := .duty } =>
+                effect := protectHeritage.protectionKind } =>
             model_phrase root_field dutyFor :
               (FactStatus → OrgId → (ObjectId → FactStatus) → FactStatus) :=
               (fun scope actor evidence =>
@@ -209,7 +261,20 @@ formalized_article article22
                   (if actor == protectHeritage.state then scope else .negated,
                    evidence protectHeritage.historicSites,
                    (evidence protectHeritage.relic).and (evidence protectHeritage.precious),
-                   (evidence protectHeritage.heritage).and (evidence protectHeritage.important))) => node }
+                   (evidence protectHeritage.heritage).and (evidence protectHeritage.important))) =>
+            model_phrase dutyForObject :
+              (FactStatus → OrgId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun scope who object category facet =>
+                let characteristics := fun kind qualities => qualities.foldl
+                  (fun status key => status.and (facet object kind key)) (category object kind)
+                protectHeritage.protection.activeStatus
+                  (if who == protectHeritage.state then scope else .negated,
+                   category object protectHeritage.historicSites,
+                   characteristics protectHeritage.relic [protectHeritage.precious],
+                   characteristics protectHeritage.heritage
+                     [protectHeritage.historicalCharacter, protectHeritage.culturalCharacter, protectHeritage.important])) =>
+              node }
     | PUNCT "。"
 
 def selectCulturalScope (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding)
