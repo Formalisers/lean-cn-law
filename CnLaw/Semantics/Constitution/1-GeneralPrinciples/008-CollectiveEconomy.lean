@@ -118,156 +118,118 @@ formalized_article article8
 
   -- AI 层级原文：句子｜农村人民公社、农业生产合作社和其他生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。
   | S ruralCooperatives source
-      (open ruralCooperatives in
-        ⟨fun edition => do
-            let ref ← editionFamily.reference? edition
-            let newer := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1999).contains edition
-            let source ← CnLaw.Generated.Constitution.RetainedParagraphs.fullStopSentenceAt? ref 8 1
-              (if newer then 1 else 0)
-            return {
-              source := source
-              methods := [.literal]
-              conclusion := "按版列举的农村合作经济属于社会主义劳动群众集体所有制经济。"
-              scopeNote := "1993 年改写前置对象，1999 年分设经营体制条句；「等」不封闭合作形式。"
-            },
-         fun _ tree => do
-            let communes ← communesAtNode tree
-            let cooperatives ← cooperativesAtNode tree
-            let household ← responsibilityAtNode tree
-            let earlyScope ← communeScopeAtNode tree
-            let home ← historicHouseholdAtNode tree
-            let outputs ← outputLinkAtNode tree
-            let contract ← historicContractingAtNode tree
-            let main ← priorityAtNode tree
-            unless (communes.isSome == earlyScope.isSome) &&
-                [home, outputs, contract, main].all (fun v => v.isSome == household.isSome) do none
-            let [way, cooperative, ideology, workers, collective, economicDomain] ←
-              [waysAtNode, cooperationCharacterAtNode, socialistCharacterAtNode,
-                ownersAsGroupAtNode, collectiveCharacterAtNode, economicCategoryHeadAtNode].mapM
-                (fun read => (read tree).join) | none
-            unless way == ways && cooperative == cooperationCharacter && ideology == stateNature.ideology &&
-              workers == publicOwnershipFoundation.workersAsGroup &&
-              collective == publicOwnershipFoundation.collectiveOwner &&
-              economicDomain == publicOwnershipFoundation.economicDomain do none
-            let [production, supply, credit, consumption, forms, category] ←
-              [productionAtNode, supplyAtNode, creditAtNode, consumptionAtNode, formsAtNode, categoryAtNode].mapM
-                (fun read => (read tree).join) | none
-            let openExamples ← (openExamplesAtNode tree).join
-            let ruralContext ← ruralContextAtNode tree
-            return ([communes, cooperatives, household].filterMap id,
-              [production, supply, credit, consumption], forms, category, openExamples, ruralContext)⟩)
+      ({ conclusion := "按版列举的农村合作经济属于社会主义劳动群众集体所有制经济。",
+         scopeNote := "1993 年改写前置对象，1999 年分设经营体制条句；「等」不封闭合作形式。",
+         value := do
+           let named ← match earlyForms, householdForm, ruralRange with
+             | [scope, commune, cooperative], [], [] => do
+               guard (scope == ruralOperatingSystem.ruralScope)
+               pure [commune, cooperative]
+             | [], [family, link, contract, main, system], [_] => do
+               guard (family == ruralOperatingSystem.operationHousehold &&
+                 contract == ruralOperatingSystem.contracting && link == ruralCooperatives.outputLink &&
+                 main == ruralCooperatives.priority)
+               pure [system]
+             | [], [], [_] => pure []
+             | _, _, _ => none
+           guard (socialistCharacter == stateNature.ideology &&
+             ownersAsGroup == publicOwnershipFoundation.workersAsGroup &&
+             collectiveCharacter == publicOwnershipFoundation.collectiveOwner &&
+             economicCategoryHead == publicOwnershipFoundation.economicDomain &&
+             ways == ruralCooperatives.ways && cooperationCharacter == ruralCooperatives.cooperationCharacter)
+           return (named, [production, supply, credit, consumption], forms, category,
+             openExamples, ruralRange.head?) })
     -- AI 层级原文：名词短语｜农村人民公社、农业生产合作社和其他生产、供销、信用、消费等各种形式的合作经济
     | NOUN
-      | ([node_version retained_from .enacted1982 through .amended1988 absent,
-          node_version retained_from .amended1993 =>
-            -- AI 层级原文：介词短语｜农村中的
-            (| ADP .adjunction
-              | NOUN "农村" =>
-                  model_word ruralContext : ObjectId := ⟨"cn.constitution.art8.ruralContext"⟩
-                    at_slot ⟨`ruralContext, .modifier⟩ =>
-                      { explanation := "改文后前置的农村范围；1993 年默认覆盖两个并列成分。"
-                        value := .term ruralContext }
-              | ADP "中"
-              | PART "的"
-                , { explanation := "把「农村中」连到后面的共同对象范围。"
-                    value := .fromSyntax })])
-      | ([node_version retained_from .enacted1982 through .amended1988 =>
-            -- AI 层级原文：名词短语｜农村人民公社、农业生产合作社和其他
-            (| NOUN
-              -- AI 层级原文：名词短语｜农村人民公社
-              | NOUN export_term ruralCommunesTerm
-                | NOUN "农村" =>
-                    model_word communeScope : ObjectId := ruralOperatingSystem.ruralScope
-                      at_slot ⟨`communeScope, .nominal⟩ =>
-                        { explanation := "早期农村修饰人民公社；不把农村人民公社回填到其他版次。", value := .term communeScope }
-                | NOUN "人民公社" =>
-                    model_word communes : ObjectId := ⟨"cn.constitution.art8.ruralPeopleCommunes"⟩
-                      at_slot ⟨`communes, .nominal⟩ =>
-                      { explanation := "只在早期原文列入；不把它回填到改文后的经营体制。"
-                        value := .term communes }
-              | PUNCT "、"
-              | NOUN "农业生产合作社" export_term agriculturalCooperativeTerm =>
-                  model_word cooperatives : ObjectId := ⟨"cn.constitution.art8.agriculturalProductionCooperatives"⟩
-                    at_slot ⟨`cooperatives, .nominal⟩ =>
-                    { explanation := "早期原文明确列举的组织形态。", value := .term cooperatives }
-              | CCONJ "和"
-              | DET "其他"),
-          node_version retained_from .amended1993 through .amended1993 =>
-            -- AI 层级原文：名词短语｜家庭联产承包为主的责任制和
-            (| NOUN
-              -- AI 层级原文：名词短语｜家庭联产承包为主的责任制
-              | NOUN export_term contractedResponsibilityTerm
-                -- AI 层级原文：动词短语·修饰｜家庭联产承包为主的
-                | VERB .adjunction
-                  -- AI 层级原文：名词短语｜家庭联产承包
-                  | NOUN
-                    | NOUN "家庭" =>
-                        model_word historicHousehold : ObjectId := ruralOperatingSystem.operationHousehold
-                          at_slot ⟨`historicHousehold, .nominal⟩ =>
-                            { explanation := "指家庭单位；这个旧版责任制不等同于后来的双层体制。", value := .term historicHousehold }
-                    | VERB "联产" =>
-                        model_word outputLink : ObjectId := ⟨"cn.constitution.art8.linkedOutput"⟩
-                          at_slot ⟨`outputLink, .nominal⟩ =>
-                            { explanation := "联产限定旧版承包责任制，不由本条推定合同指标。", value := .term outputLink }
-                    | VERB "承包" =>
-                        model_word historicContracting : ObjectId := ruralOperatingSystem.contracting
-                          at_slot ⟨`historicContracting, .nominal⟩ =>
-                            { explanation := "承包是这一版的责任制中的环节，不推定具体合同。", value := .term historicContracting }
-                  | AUX "为"
-                  | NOUN "主" =>
-                      model_word priority : ObjectId := ⟨"cn.constitution.art8.historicPrimaryMethod"⟩
-                        at_slot ⟨`priority, .modifier⟩ =>
-                          { explanation := "1993 年的为主不等于排除其他合作形式。", value := .term priority }
-                  | PART "的" []
-                | NOUN "责任制" =>
-                    model_word responsibility : ObjectId := ⟨"cn.constitution.art8.householdContractResponsibility"⟩
-                      at_slot ⟨`responsibility, .nominal⟩ =>
-                      { explanation := "只在 1993 年原句作为并列成分，不替代 1999 年的双层体制。"
-                        value := .term responsibility }
-              | CCONJ "和"),
-          node_version retained_from .amended1999 absent])
-      -- AI 层级原文：名词短语｜生产、供销、信用、消费等各种形式的合作经济
+      -- AI 层级原文：介词短语｜农村中的
+      | ADP .adjunction retained_from .amended1993 collect_selected ruralRange
+        | NOUN "农村" =>
+            model_word ruralContext : ObjectId := ⟨"cn.constitution.art8.ruralContext"⟩ =>
+                { explanation := "改文后前置的农村范围；1993 年默认覆盖两个并列成分。"
+                  value := .term ruralContext }
+        | ADP "中"
+        | PART "的"
+          , { explanation := "把「农村中」连到后面的共同对象范围。"
+              value := .fromSyntax }
+      -- AI 层级原文：名词短语｜农村人民公社、农业生产合作社和
+      | NOUN through .amended1988 collect_selected earlyForms
+        -- AI 层级原文：名词短语｜农村人民公社
+        | NOUN export_term ruralCommunesTerm
+          | NOUN "农村" =>
+              model_word communeScope : ObjectId := ruralOperatingSystem.ruralScope =>
+                  { explanation := "早期农村修饰人民公社；不把农村人民公社回填到其他版次。", value := .term communeScope }
+          | NOUN "人民公社" =>
+              model_word communes : ObjectId := ⟨"cn.constitution.art8.ruralPeopleCommunes"⟩ =>
+                { explanation := "只在早期原文列入；不把它回填到改文后的经营体制。"
+                  value := .term communes }
+        | PUNCT "、"
+        | NOUN "农业生产合作社" export_term agriculturalCooperativeTerm =>
+            model_word cooperatives : ObjectId := ⟨"cn.constitution.art8.agriculturalProductionCooperatives"⟩ =>
+              { explanation := "早期原文明确列举的组织形态。", value := .term cooperatives }
+        | CCONJ "和"
+      -- AI 层级原文：名词短语｜家庭联产承包为主的责任制和
+      | NOUN retained_from .amended1993 through .amended1993 collect_selected householdForm
+        -- AI 层级原文：名词短语｜家庭联产承包为主的责任制
+        | NOUN export_term contractedResponsibilityTerm
+          -- AI 层级原文：动词短语·修饰｜家庭联产承包为主的
+          | VERB .adjunction
+            -- AI 层级原文：名词短语｜家庭联产承包
+            | NOUN
+              | NOUN "家庭" =>
+                  model_word historicHousehold : ObjectId := ruralOperatingSystem.operationHousehold =>
+                      { explanation := "指家庭单位；这个旧版责任制不等同于后来的双层体制。", value := .term historicHousehold }
+              | VERB "联产" =>
+                  model_word outputLink : ObjectId := ⟨"cn.constitution.art8.linkedOutput"⟩ =>
+                      { explanation := "联产限定旧版承包责任制，不由本条推定合同指标。", value := .term outputLink }
+              | VERB "承包" =>
+                  model_word historicContracting : ObjectId := ruralOperatingSystem.contracting =>
+                      { explanation := "承包是这一版的责任制中的环节，不推定具体合同。", value := .term historicContracting }
+            | AUX "为"
+            | NOUN "主" =>
+                model_word priority : ObjectId := ⟨"cn.constitution.art8.historicPrimaryMethod"⟩ =>
+                    { explanation := "1993 年的为主不等于排除其他合作形式。", value := .term priority }
+            | PART "的" []
+          | NOUN "责任制" =>
+              model_word responsibility : ObjectId := ⟨"cn.constitution.art8.householdContractResponsibility"⟩ =>
+                { explanation := "只在 1993 年原句作为并列成分，不替代 1999 年的双层体制。"
+                  value := .term responsibility }
+        | CCONJ "和"
+      -- AI 层级原文：名词短语｜其他生产、供销、信用、消费等各种形式的合作经济
       | NOUN
+        | DET "其他" through .amended1988
         -- AI 层级原文：名词短语·修饰｜生产、供销、信用、消费等各种形式的
         | NOUN .adjunction
           -- AI 层级原文：名词短语｜生产、供销、信用、消费等各种形式
           | NOUN
             | NOUN "生产" =>
-                model_word production : ObjectId := ⟨"cn.constitution.art8.productionCooperation"⟩
-                  at_slot ⟨`production, .coordination⟩ =>
+                model_word production : ObjectId := ⟨"cn.constitution.art8.productionCooperation"⟩ =>
                   { explanation := "列举的合作经济形式之一。", value := .term production }
             | PUNCT "、" []
             | NOUN "供销" .conj =>
-                model_word supply : ObjectId := ⟨"cn.constitution.art8.supplyCooperation"⟩
-                  at_slot ⟨`supply, .coordination⟩ =>
+                model_word supply : ObjectId := ⟨"cn.constitution.art8.supplyCooperation"⟩ =>
                   { explanation := "列举的合作经济形式之一。", value := .term supply }
             | PUNCT "、" []
             | NOUN "信用" .conj =>
-                model_word credit : ObjectId := ⟨"cn.constitution.art8.creditCooperation"⟩
-                  at_slot ⟨`credit, .coordination⟩ =>
+                model_word credit : ObjectId := ⟨"cn.constitution.art8.creditCooperation"⟩ =>
                   { explanation := "列举的合作经济形式之一。", value := .term credit }
             | PUNCT "、" []
             | NOUN "消费" .conj =>
-                model_word consumption : ObjectId := ⟨"cn.constitution.art8.consumerCooperation"⟩
-                  at_slot ⟨`consumption, .coordination⟩ =>
+                model_word consumption : ObjectId := ⟨"cn.constitution.art8.consumerCooperation"⟩ =>
                   { explanation := "列举的合作经济形式之一。", value := .term consumption }
             | PART "等" =>
-                model_word openExamples : Bool := true at_slot ⟨`openExamples, .coordination⟩ =>
+                model_word openExamples : Bool := true =>
                   { explanation := "这组合作经济形式是举例，并未封闭分类。"
                     value := .term openExamples }
             | DET "各种"
             | NOUN "形式" =>
-                model_word ways : ObjectId := ⟨"cn.constitution.art8.cooperativeForms"⟩
-                  at_slot ⟨`ways, .coordination⟩ =>
+                model_word ways : ObjectId := ⟨"cn.constitution.art8.cooperativeForms"⟩ =>
                     { explanation := "中心词承接开放的合作形式列举。", value := .term ways }
           | PART "的" []
         | NOUN "合作" =>
-            model_word cooperationCharacter : ObjectId := ⟨"cn.constitution.art8.cooperationCharacter"⟩
-              at_slot ⟨`cooperationCharacter, .nominal⟩ =>
+            model_word cooperationCharacter : ObjectId := ⟨"cn.constitution.art8.cooperationCharacter"⟩ =>
                 { explanation := "分类对象须为合作经济，不是所有农村经济。", value := .term cooperationCharacter }
         | NOUN "经济" =>
-            model_word forms : ObjectId := ⟨"cn.constitution.art8.ruralCooperativeEconomy"⟩
-              at_slot ⟨`forms, .nominal⟩ =>
+            model_word forms : ObjectId := ⟨"cn.constitution.art8.ruralCooperativeEconomy"⟩ =>
               { explanation := "「等」表明形式列举开放，未列明不等于不属于合作经济。",
                 value := .term forms }
     | PUNCT "，"
@@ -275,28 +237,23 @@ formalized_article article8
     -- AI 层级原文：名词短语｜社会主义劳动群众集体所有制经济
     | NOUN
       | NOUN "社会主义" =>
-          model_word socialistCharacter : ObjectId := stateNature.ideology
-            at_slot ⟨`socialistCharacter, .nominal⟩ =>
+          model_word socialistCharacter : ObjectId := stateNature.ideology =>
               { explanation := "限定所分类到的所有制经济，不推断单项产权。", value := .term socialistCharacter }
       -- AI 层级原文：名词短语·修饰｜劳动群众集体所有制
       | NOUN .adjunction
         | NOUN "劳动群众" =>
-            model_word ownersAsGroup : ObjectId := publicOwnershipFoundation.workersAsGroup
-              at_slot ⟨`ownersAsGroup, .modifier⟩ =>
+            model_word ownersAsGroup : ObjectId := publicOwnershipFoundation.workersAsGroup =>
                 { explanation := "复用第六条的集体来源，非事实上的个人成员。", value := .term ownersAsGroup }
         | NOUN "集体" =>
-            model_word collectiveCharacter : ObjectId := publicOwnershipFoundation.collectiveOwner
-              at_slot ⟨`collectiveCharacter, .modifier⟩ =>
+            model_word collectiveCharacter : ObjectId := publicOwnershipFoundation.collectiveOwner =>
                 { explanation := "复用第六条集体归属，不指认任一现实资产。", value := .term collectiveCharacter }
         | NOUN "所有制" =>
-            model_word category : ObjectId := publicOwnershipFoundation.collectiveOwnership
-              at_slot ⟨`category, .modifier⟩ =>
+            model_word category : ObjectId := publicOwnershipFoundation.collectiveOwnership =>
               { explanation := "引用第六条的劳动群众集体所有制；在本句作为被分类经济的所有制性质。",
                 value := .term category }
         , { formalization := fun node => use_term publicOwnershipFoundation.collectiveOwnershipTerm => node }
       | NOUN "经济" =>
-          model_word economicCategoryHead : ObjectId := publicOwnershipFoundation.economicDomain
-            at_slot ⟨`economicCategoryHead, .nominal⟩ =>
+          model_word economicCategoryHead : ObjectId := publicOwnershipFoundation.economicDomain =>
               { explanation := "所分类的是经济，不能把属性当作主体资格。", value := .term economicCategoryHead }
     | PUNCT "。"
 
@@ -877,10 +834,38 @@ private def onlyScopeFor (record request : CnLaw.Objects.ObjectId × CnLaw.Objec
       if scope == boundedRuralRights.scopeBasis.subject && (act, target) == record then scopeStatus
       else .undetermined)
     request.1 request.2
-#guard limitedActions.all (fun activity =>
-  onlyScopeFor activity activity .established .established == .established &&
-  onlyScopeFor activity activity .undetermined .established == .undetermined &&
-  onlyScopeFor activity activity .established .negated == .negated)
-#guard limitedActions.all (fun fact => limitedActions.all (fun requested =>
-  fact == requested || onlyScopeFor fact requested .established .established == .undetermined))
+-- 固定生效及主体条件。跨项记录没有证明力，明确否定仍优先于缺证。
+private def states8 : List Organization.FactStatus := [.established, .negated, .undetermined]
+#guard limitedActions.eraseDups.length == 4
+#guard limitedActions.all fun record => limitedActions.all fun request =>
+  states8.all fun law => states8.all fun member =>
+    onlyScopeFor record request law member ==
+      law.and (if record == request then member else .undetermined)
+
+private def ruralPrinting (e : Edition) : Nat :=
+  if [.enacted1982, .amended1988].contains e then 0 else if e == .amended1993 then 1 else 2
+
+#guard editions.all fun e =>
+  (ruralCooperatives.modelAt e).any fun m =>
+    let (named, examples, forms, category, isOpen, _) := m.expected
+    named == (match ruralPrinting e with
+      | 0 => [ruralCooperatives.communes, ruralCooperatives.cooperatives]
+      | 1 => [ruralCooperatives.responsibility]
+      | _ => []) &&
+    examples == [ruralCooperatives.production, ruralCooperatives.supply,
+      ruralCooperatives.credit, ruralCooperatives.consumption] &&
+    examples.eraseDups.length == 4 && isOpen && forms == ruralCooperatives.forms &&
+    category == EconomicSystem.publicOwnershipFoundation.collectiveOwnership
+
+-- 「其他」限定后面的合作经济，不能挂在公社、合作社一侧。
+#guard ["1982-12-04", "1988-04-12"].all fun date =>
+  ((paragraphOne date)[0]?).any fun row =>
+    row.tree.subtrees.any fun node =>
+      node.children.map (fun child => String.join ((PhraseStructure.Tree.terminals child).map (·.2))) ==
+        ["其他", "生产、供销、信用、消费等各种形式的", "合作", "经济"]
+
+#guard editions.all fun requested => editions.all fun supplied =>
+  ((ruralCooperatives.retainedSyntax supplied).join).any fun tree =>
+    (ruralCooperatives.retainedSource.evaluate requested tree).isSome ==
+      (ruralPrinting requested == ruralPrinting supplied)
 CNLAW-END-TESTS -/
