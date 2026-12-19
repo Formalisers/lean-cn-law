@@ -155,6 +155,12 @@ theorem correspondence_requires_procedure (x : CorrespondenceCheckInput)
     (correspondenceProtection.expected x).1 = .negated := by
   simp [correspondenceProtection, h, fs_and_negated]
 
+theorem correspondence_mail_detention_iff (x : CorrespondenceCheckInput) :
+    (correspondenceProtection.expected x).2 = .established ↔
+      (correspondenceProtection.expected x).1 = .established ∨
+      x.otherStatutoryBasis = .established := by
+  simp [correspondenceProtection, fs_or_established]
+
 /-- 第 4 条第 4 款邮政市场监管的五项法定原则。 -/
 @[legal_model, legal_non_action] inductive SupervisionPrinciple where
   | openness

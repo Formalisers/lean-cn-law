@@ -63,6 +63,23 @@ theorem parcel_single_edge_and_sum_independent :
     statutoryParcelCheck.expected ⟨true, 50001, 150, 75, 75⟩ = false := by
   decide
 
+/-- 对任意包裹输入，第 84 条第 8 款判定为真当且仅当独立封装名址条件、重量上限（≤ 50000 克）、
+三边各自上限（≤ 150 厘米）及三边合计上限（≤ 300 厘米）全部满足。 -/
+theorem statutoryParcelCheck_iff (p : ParcelSpec) :
+    statutoryParcelCheck.expected p = true ↔
+      p.independentlyPackagedAddressed = true ∧
+      p.weightGrams ≤ 50000 ∧
+      p.lengthCm ≤ 150 ∧ p.widthCm ≤ 150 ∧ p.heightCm ≤ 150 ∧
+      p.lengthCm + p.widthCm + p.heightCm ≤ 300 := by
+  simp [statutoryParcelCheck]
+
+/-- 核验独立封装名址条件单因素翻转与 10000 克以下正常包裹（如 9999 克）的法定包裹归属。 -/
+theorem statutoryParcelCheck_packaging_and_sub10kg_witnesses :
+    statutoryParcelCheck.expected ⟨true, 10000, 100, 100, 100⟩ = true ∧
+    statutoryParcelCheck.expected ⟨false, 10000, 100, 100, 100⟩ = false ∧
+    statutoryParcelCheck.expected ⟨true, 9999, 100, 100, 100⟩ = true := by
+  decide
+
 /-- 第 84 条第 9–10 款：平常邮件与给据邮件的严格原文划分。
 输出 `(是否属平常邮件, 是否属给据邮件)`。
 忠实呈现原文双条件合取，对“出具收据但无签收”或“无收据但有签收”两种非对角线混合情形
@@ -88,6 +105,14 @@ theorem art84_mail_classification_off_diagonal_gap :
     mailReceiptClassification.expected .negated .negated = (.established, .negated) ∧
     mailReceiptClassification.expected .established .established = (.negated, .established) := by
   decide
+
+/-- 对任意收据与签收三态，全称刻画平常邮件与给据邮件两个分量的肯定、否定与未定充要条件。 -/
+theorem art84_mail_classification_tri_state_iff (r s : FactStatus) :
+    ((mailReceiptClassification.expected r s).1 = .established ↔ r = .negated ∧ s = .negated) ∧
+    ((mailReceiptClassification.expected r s).1 = .negated ↔ r = .established ∨ s = .established) ∧
+    ((mailReceiptClassification.expected r s).2 = .established ↔ r = .established ∧ s = .established) ∧
+    ((mailReceiptClassification.expected r s).2 = .negated ↔ r = .negated ∨ s = .negated) := by
+  cases r <;> cases s <;> decide
 
 /-- 第 84 条第 14 款明列的六类“邮政专用品”。 -/
 @[legal_model, legal_non_action] inductive PostalExclusiveSupply where
@@ -167,6 +192,17 @@ theorem art84_books_excluded_from_letter_correspondence (p r : FactStatus) :
     (art84CoreDefinitions.expected ⟨p, .established, .negated, .negated, r⟩).2.1 = .established := by
   cases p <;> cases r <;> decide
 
+/-- 全称锁定第 84 条三项核心定义分量（邮政企业主体、法定信件与快递时限特征）。 -/
+theorem art84_core_definitions_iff (x : CoreDefinitionsInput) :
+    (art84CoreDefinitions.expected x).1 = x.isChinaPostGroupOrControlledPostal ∧
+    ((art84CoreDefinitions.expected x).2.1 = .established ↔
+      x.isPostcard = .established ∨
+      (x.sealedAddressedInfoCarrier = .established ∧ x.isBookNewspaperPeriodical = .negated)) ∧
+    (art84CoreDefinitions.expected x).2.2 = x.rapidWithinPromisedTime := by
+  cases x with
+  | mk p s b c r =>
+    cases p <;> cases s <;> cases b <;> cases c <;> cases r <;> decide
+
 /-! ## 第 85–87 条：过渡安排、地方配套与原施行日 -/
 
 /-- 第 85 条：本法公布前既有快递企业的两类过渡衔接规则输入。 -/
@@ -204,6 +240,15 @@ theorem art85_two_tracks_disjoint (x : TransitionalExpressInput)
     (art85TransitionalLicensing.expected x).2 = .negated := by
   simp only [art85TransitionalLicensing, fs_and_established] at h
   simp [art85TransitionalLicensing, h.2, FactStatus.all, fs_and_negated, fs_not_negated]
+
+/-- 全称锁定第 85 条国际货代直接换证与一般企业逾期禁营两个分量。 -/
+theorem art85_transitional_licensing_iff (x : TransitionalExpressInput) :
+    ((art85TransitionalLicensing.expected x).1 = .established ↔
+      x.prePromulgationRegistered = .established ∧ x.isIntlFreightForwarder = .established) ∧
+    ((art85TransitionalLicensing.expected x).2 = .established ↔
+      x.prePromulgationRegistered = .established ∧ x.isIntlFreightForwarder = .negated ∧
+      x.meetsStatutoryConditions = .negated ∧ x.cureDeadlineExpired = .established) := by
+  simp [art85TransitionalLicensing, FactStatus.all, fs_and_established, fs_not_established]
 
 /-- 第 86 条：省、自治区、直辖市根据本地区实际情况制定支持邮政普遍服务具体办法的职责。 -/
 @[legal_model] def art86ProvincialSupportDuty :

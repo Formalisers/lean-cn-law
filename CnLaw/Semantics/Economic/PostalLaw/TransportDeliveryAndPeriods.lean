@@ -694,4 +694,12 @@ theorem art44_flawed_but_legible_still_usable :
     postageVoucherUsableCheck.expected .negated .negated .established .established .negated = .negated := by
   decide
 
+/-- 对任意五项事实三态，全称刻画第 44 条邮资凭证可用性判定（含肯定与否定充要条件）。 -/
+theorem art44_voucher_usable_tri_state_iff (d c f i cut : FactStatus) :
+    (postageVoucherUsableCheck.expected d c f i cut = .established ↔
+      d = .negated ∧ c = .negated ∧ (f = .negated ∨ i = .negated) ∧ cut = .negated) ∧
+    (postageVoucherUsableCheck.expected d c f i cut = .negated ↔
+      d = .established ∨ c = .established ∨ (f = .established ∧ i = .established) ∨ cut = .established) := by
+  cases d <;> cases c <;> cases f <;> cases i <;> cases cut <;> decide
+
 end CnLaw.Semantics.Economic.PostalLaw.TransportDeliveryAndPeriods

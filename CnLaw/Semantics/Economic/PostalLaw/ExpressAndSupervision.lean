@@ -133,6 +133,16 @@ theorem art59_propagates_art22_and_excludes_postal_privileges :
     (expressMutatisMutandisScope.expected 33).appliesItemRule = false := by
   decide
 
+/-- 对任意条号全称刻画第 59 条四类准用清单。 -/
+theorem art59_mutatis_mutandis_iff (art : Nat) :
+    ((expressMutatisMutandisScope.expected art).appliesEnterpriseRule = true ↔
+      art ∈ [6, 21, 22, 24, 25, 26, 35, 36]) ∧
+    ((expressMutatisMutandisScope.expected art).appliesProcessingFacilityRule = true ↔ art = 11) ∧
+    ((expressMutatisMutandisScope.expected art).appliesItemRule = true ↔
+      art ∈ [3, 26, 35, 36, 37]) ∧
+    ((expressMutatisMutandisScope.expected art).appliesCivilCompensationRule = true ↔ art = 45) := by
+  simp [expressMutatisMutandisScope]
+
 /-- 第 60 条：快递行业协会自律服务职能与快递企业三项员工教育培训义务。 -/
 @[legal_model] def expressAssociationAndTraining :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -154,6 +164,12 @@ theorem art60_training_requires_all_three (a l e s : FactStatus) :
     (expressAssociationAndTraining.expected a .established l e s).2 = .established ↔
       l = .established ∧ e = .established ∧ s = .established := by
   simp [expressAssociationAndTraining, FactStatus.all, fs_and_established]
+
+theorem art60_association_and_training_iff (a op l e s : FactStatus) :
+    (expressAssociationAndTraining.expected a op l e s).1 = a ∧
+    ((expressAssociationAndTraining.expected a op l e s).2 = .established ↔
+      op = .established ∧ l = .established ∧ e = .established ∧ s = .established) := by
+  simp [expressAssociationAndTraining, fs_guarded_established, FactStatus.all, fs_and_established]
 
 /-! ## 第七章 监督检查（第 61–66 条） -/
 
@@ -224,6 +240,46 @@ theorem art61_seal_seize_require_head_approval (v l c : FactStatus) :
     supervisionMeasureAuthorized.expected ⟨.seizeTransportOrItems, .negated, v, l, c⟩ = .negated := by
   cases v <;> exact ⟨rfl, rfl⟩
 
+/-- 第 61 条第（四）项非信件开拆检查三态充要刻画：对任意负责人批准、对象是否信件、涉嫌夹带三态
+分别锁定肯定、否定与未定边界，严禁将未定并入否定。 -/
+theorem art61_openInspect_tri_state_iff (h v l c : FactStatus) :
+    (supervisionMeasureAuthorized.expected ⟨.openInspectNonLetterItem, h, v, l, c⟩ = .established ↔
+      h = .established ∧ l = .negated ∧ c = .established) ∧
+    (supervisionMeasureAuthorized.expected ⟨.openInspectNonLetterItem, h, v, l, c⟩ = .negated ↔
+      h = .negated ∨ l = .established ∨ c = .negated) ∧
+    (supervisionMeasureAuthorized.expected ⟨.openInspectNonLetterItem, h, v, l, c⟩ = .undetermined ↔
+      (h ≠ .negated ∧ l ≠ .established ∧ c ≠ .negated) ∧
+      (h = .undetermined ∨ l = .undetermined ∨ c = .undetermined)) := by
+  dsimp only [supervisionMeasureAuthorized]
+  cases h <;> cases l <;> cases c <;> decide
+
+/-- 第 61 条第（四）项开拆检查正例、信件排除与批准未知保持未定的显式复验见证。 -/
+theorem art61_openInspect_witnesses :
+    supervisionMeasureAuthorized.expected
+      ⟨.openInspectNonLetterItem, .established, .established, .negated, .established⟩ = .established ∧
+    supervisionMeasureAuthorized.expected
+      ⟨.openInspectNonLetterItem, .established, .established, .established, .established⟩ = .negated ∧
+    supervisionMeasureAuthorized.expected
+      ⟨.openInspectNonLetterItem, .undetermined, .established, .negated, .established⟩ = .undetermined ∧
+    supervisionMeasureAuthorized.expected
+      ⟨.openInspectNonLetterItem, .established, .established, .undetermined, .established⟩ = .undetermined ∧
+    supervisionMeasureAuthorized.expected
+      ⟨.openInspectNonLetterItem, .established, .established, .negated, .undetermined⟩ = .undetermined := by
+  decide
+
+/-- 第 61 条第（四）项查封场所与扣押运输工具/物品之三态充要刻画。 -/
+theorem art61_seal_seize_tri_state_iff (h v l c : FactStatus) :
+    (supervisionMeasureAuthorized.expected ⟨.sealPremises, h, v, l, c⟩ = .established ↔
+      h = .established ∧ v = .established) ∧
+    (supervisionMeasureAuthorized.expected ⟨.sealPremises, h, v, l, c⟩ = .negated ↔
+      h = .negated ∨ v = .negated) ∧
+    (supervisionMeasureAuthorized.expected ⟨.seizeTransportOrItems, h, v, l, c⟩ = .established ↔
+      h = .established ∧ v = .established) ∧
+    (supervisionMeasureAuthorized.expected ⟨.seizeTransportOrItems, h, v, l, c⟩ = .negated ↔
+      h = .negated ∨ v = .negated) := by
+  dsimp only [supervisionMeasureAuthorized]
+  cases h <;> cases v <;> decide
+
 /-- 第 62 条：邮政管理部门依履职需要要求邮政企业和快递企业报告有关经营情况。 -/
 @[legal_model] def operationalReportingDuty :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -269,6 +325,23 @@ theorem art63_obstruction_requires_lawful_inspection (r : FactStatus) :
     (inspectionProcedureCheck.expected (some 1) .established r).2 = .negated ∧
     (inspectionProcedureCheck.expected (some 2) .negated r).2 = .negated := by
   cases r <;> decide
+
+/-- 对任意执法人数、出示证件与拒绝阻碍三态，全称锁定第 63 条依法检查与阻碍认定两项输出。 -/
+theorem art63_inspection_procedure_iff (n : Nat) (cred obs : FactStatus) :
+    ((inspectionProcedureCheck.expected (some n) cred obs).1 = .established ↔
+      2 ≤ n ∧ cred = .established) ∧
+    ((inspectionProcedureCheck.expected (some n) cred obs).1 = .negated ↔
+      n < 2 ∨ cred = .negated) ∧
+    ((inspectionProcedureCheck.expected (some n) cred obs).2 = .established ↔
+      2 ≤ n ∧ cred = .established ∧ obs = .established) ∧
+    ((inspectionProcedureCheck.expected none cred obs).1 = .negated ↔ cred = .negated) ∧
+    ((inspectionProcedureCheck.expected none cred obs).1 = .undetermined ↔ cred ≠ .negated) := by
+  dsimp only [inspectionProcedureCheck, FactStatus.ofBool]
+  by_cases hn : 2 ≤ n
+  · have hlt : ¬ (n < 2) := by omega
+    cases cred <;> cases obs <;> simp [hn, hlt, FactStatus.and]
+  · have hlt : n < 2 := by omega
+    cases cred <;> cases obs <;> simp [hn, hlt, FactStatus.and]
 
 /-- 第 64 条：邮政管理部门工作人员对监督检查中知悉的商业秘密负保密义务。 -/
 @[legal_model] def regulatorTradeSecretConfidentiality :
@@ -321,6 +394,65 @@ theorem art65_thirty_day_reply_edges :
     (serviceAppealRule.expected (mkCase (some 30))).2 = .established ∧
     (serviceAppealRule.expected (mkCase (some 31))).2 = .negated ∧
     (serviceAppealRule.expected (mkCase none)).2 = .undetermined := by
+  decide
+
+/-- 第 65 条第一分量（用户申诉条件触发）对任意输入的全称三态充要刻画：
+企业已处理与用户不满意的合取。 -/
+theorem art65_appeal_available_tri_state_iff (x : AppealReplyInput) :
+    ((serviceAppealRule.expected x).1 = .established ↔
+      x.enterpriseHandled = .established ∧ x.userDissatisfied = .established) ∧
+    ((serviceAppealRule.expected x).1 = .negated ↔
+      x.enterpriseHandled = .negated ∨ x.userDissatisfied = .negated) ∧
+    ((serviceAppealRule.expected x).1 = .undetermined ↔
+      (x.enterpriseHandled ≠ .negated ∧ x.userDissatisfied ≠ .negated) ∧
+      (x.enterpriseHandled = .undetermined ∨ x.userDissatisfied = .undetermined)) := by
+  cases x with
+  | mk eh ud ua rd hl =>
+    dsimp only [serviceAppealRule]
+    cases eh <;> cases ud <;> decide
+
+/-- 第 65 条第二分量（答复合规）：未提起申诉或申诉事实未查明时保持未定。 -/
+theorem art65_reply_compliant_not_appealed (x : AppealReplyInput)
+    (hna : x.userAppealed ≠ .established) :
+    (serviceAppealRule.expected x).2 = .undetermined := by
+  simp [serviceAppealRule, hna]
+
+/-- 第 65 条第二分量（答复合规）：已申诉但答复计入日数缺失时的三态边界。 -/
+theorem art65_reply_compliant_none_days (eh ud hl : FactStatus) :
+    ((serviceAppealRule.expected ⟨eh, ud, .established, none, hl⟩).2 = .negated ↔
+      hl = .negated) ∧
+    ((serviceAppealRule.expected ⟨eh, ud, .established, none, hl⟩).2 = .undetermined ↔
+      hl ≠ .negated) := by
+  cases hl <;> simp [serviceAppealRule, FactStatus.and]
+
+/-- 第 65 条第二分量（答复合规）：已申诉且计入日数已知为任意自然数 `d` 时的完整三态充要刻画
+（依法处理且 `d ≤ 30` 肯定；未依法处理或 `d > 30` 否定；依法处理未查明且 `d ≤ 30` 保持未定）。 -/
+theorem art65_reply_compliant_some_days_iff (eh ud hl : FactStatus) (d : Nat) :
+    let out := (serviceAppealRule.expected ⟨eh, ud, .established, some d, hl⟩).2
+    (out = .established ↔ hl = .established ∧ d ≤ 30) ∧
+    (out = .negated ↔ hl = .negated ∨ 30 < d) ∧
+    (out = .undetermined ↔ hl = .undetermined ∧ d ≤ 30) := by
+  dsimp only [serviceAppealRule, FactStatus.ofBool]
+  by_cases hd : d ≤ 30
+  · have hnot : ¬ (30 < d) := by omega
+    cases hl <;> simp [hd, hnot, FactStatus.and]
+  · have hgt : 30 < d := by omega
+    cases hl <;> simp [hd, hgt, FactStatus.and]
+
+/-- 第 65 条双分量显式复验见证：28 日合规、31 日逾期、缺日数与未申诉/未查明边界。 -/
+theorem art65_service_appeal_witnesses :
+    serviceAppealRule.expected ⟨.established, .established, .established, some 28, .established⟩ =
+      (.established, .established) ∧
+    serviceAppealRule.expected ⟨.established, .established, .established, some 31, .established⟩ =
+      (.established, .negated) ∧
+    serviceAppealRule.expected ⟨.established, .established, .established, none, .established⟩ =
+      (.established, .undetermined) ∧
+    serviceAppealRule.expected ⟨.established, .established, .negated, some 28, .established⟩ =
+      (.established, .undetermined) ∧
+    serviceAppealRule.expected ⟨.established, .established, .undetermined, some 28, .established⟩ =
+      (.established, .undetermined) ∧
+    serviceAppealRule.expected ⟨.established, .established, .established, some 28, .undetermined⟩ =
+      (.established, .undetermined) := by
   decide
 
 /-- 第 66 条：任何单位和个人举报权与邮政管理部门及时依法处理义务。 -/

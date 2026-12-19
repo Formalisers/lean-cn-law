@@ -98,6 +98,11 @@ theorem art38_item2_unmapped_in_chapter8 :
     (art38ToChapter8PenaltyMap.expected .impersonatePostalNameOrMark = some 79) := by
   decide
 
+/-- 穷尽核验第 38 条全部五项禁止行为在第八章中的专门罚则映射（仅第 2 项阻碍投递为 `none`）。 -/
+theorem art38_chapter8_penalty_map_exhaustive (act : ProhibitedInterferenceAct) :
+    art38ToChapter8PenaltyMap.expected act = none ↔ act = .obstructEmployeeDelivery := by
+  cases act <;> decide
+
 /-- 第 41 条第 3 款两项独立禁令：仅实施擅自仿印邮票/邮资图案而未伪造或倒卖伪造邮资凭证时，
 触犯第 41 条第 3 款第二分量，却不触发第 41 条第 3 款第一分量（即第 80 条第 2 项治安处罚前提）。 -/
 theorem art41_imitation_outside_art80_item2_trigger :
@@ -115,6 +120,28 @@ theorem parcel_10kg_universal_vs_50kg_statutory_cliff (g : Nat)
   simp only [statutoryParcelCheck, universalServiceWeightCovered, FactStatus.ofBool]
   have hnot : ¬ (g ≤ 10000) := by omega
   simp [hle, hnot]
+
+/-- 对任意满足独立封装名址及尺寸条件的包裹，全称刻画 ≤ 10000 克同时落入第 84 条包裹与第 15 条普遍服务，
+而 `10000 < weightGrams ≤ 50000` 仍属第 84 条法定包裹但滑出第 15 条普遍服务。 -/
+theorem parcel_10kg_cliff_and_sub10kg_universal (p : ParcelSpec)
+    (hpkg : p.independentlyPackagedAddressed = true)
+    (hl : p.lengthCm ≤ 150) (hw : p.widthCm ≤ 150) (hh : p.heightCm ≤ 150)
+    (hsum : p.lengthCm + p.widthCm + p.heightCm ≤ 300) :
+    (p.weightGrams ≤ 10000 →
+      statutoryParcelCheck.expected p = true ∧
+      universalServiceWeightCovered.expected .parcel (some p.weightGrams) = .established) ∧
+    (10000 < p.weightGrams ∧ p.weightGrams ≤ 50000 →
+      statutoryParcelCheck.expected p = true ∧
+      universalServiceWeightCovered.expected .parcel (some p.weightGrams) = .negated) := by
+  constructor
+  · intro h10
+    have h50 : p.weightGrams ≤ 50000 := by omega
+    refine ⟨(statutoryParcelCheck_iff p).2 ⟨hpkg, h50, hl, hw, hh, hsum⟩, ?_⟩
+    simp [universalServiceWeightCovered, FactStatus.ofBool, h10]
+  · rintro ⟨hgt, h50⟩
+    have hnot : ¬ (p.weightGrams ≤ 10000) := by omega
+    refine ⟨(statutoryParcelCheck_iff p).2 ⟨hpkg, h50, hl, hw, hh, hsum⟩, ?_⟩
+    simp [universalServiceWeightCovered, FactStatus.ofBool, hnot]
 
 /-! ## 发现五：第 84 条平常邮件与给据邮件分类四象限空白 -/
 
