@@ -36,6 +36,7 @@ import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
 import CnLawNormVerify.ConstitutionCollective
 import CnLawNormVerify.ConstitutionResources
+import CnLawNormVerify.ConstitutionLand
 import CnLawNormVerify.ConstitutionRuleOfLaw
 import CnLawNormVerify.ConstitutionEconomy
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
@@ -67,6 +68,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalW
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
@@ -7592,6 +7594,14 @@ end
   (CnLawNormVerify.ConstitutionResources.regressions
     CnLaw.Semantics.Constitution.NaturalResources.prohibitEncroachmentHistory_v_50_48_49_56_45_48_51_45_49_49
     CnLawNormVerify.ConstitutionResources.ban
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»","key":["cn_01_001","2018-03-11",10,0,"1","城市的土地属于国家所有。","CnLawNormVerify.ConstitutionLand.current","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionLand.regressions
+    CnLaw.Semantics.Constitution.Land.urbanLandHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionLand.current
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","CnLawNormVerify.ConstitutionOrganization.classes","typedAspect"]}

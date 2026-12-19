@@ -868,7 +868,12 @@ COLLECTIVE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-C
 COLLECTIVE_CHECK = "CnLawNormVerify.ConstitutionCollective"
 RESOURCES_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"
 RESOURCES_CHECK = "CnLawNormVerify.ConstitutionResources"
+LAND_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"
+LAND_CHECK = "CnLawNormVerify.ConstitutionLand"
 SENTENCE_CHECKS = {
+    (LAND_OWNER, "cn_01_001", "2018-03-11", 10, 0): {
+        "CnLaw.Semantics.Constitution.Land.urbanLandHistory": LAND_CHECK + ".current",
+    },
     (RESOURCES_OWNER, "cn_01_001", "2018-03-11", 9, 0): {
         f"CnLaw.Semantics.Constitution.NaturalResources.{sentence}History": f"{RESOURCES_CHECK}.{review}"
         for sentence, review in (("resourceOwnership", "ownership"), ("protectResources", "duties"),

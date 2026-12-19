@@ -72,6 +72,6 @@ EMBEDDED_TEST_DEPENDENCIES = {
         "CnLawNormVerify.ConstitutionOrganization", "CnLawNational.N.Constitution.S001",
     ),
     "1-GeneralPrinciples/010-Land.lean": (
-        "CnLawNormVerify.ArticleAlignment", "CnLawNational.N.Constitution.S001",
+        "CnLawNormVerify.ConstitutionLand", "CnLawNational.N.Constitution.S001",
     ),
 }

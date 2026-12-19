@@ -655,7 +655,7 @@ formalized_article article10
 end CnLaw.Semantics.Constitution.Land
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLawNormVerify.ArticleAlignment
+import CnLawNormVerify.ConstitutionLand
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
@@ -1011,45 +1011,13 @@ example (force : FactStatus) (classify : ObjectId → FactStatus) :
     listedOwnershipFor force classify =
       force.and ((classify homestead).or ((classify reservedPlot).or (classify reservedHill))) := rfl
 
-private def current := urbanLandHistory.ruleAt ⟨.amended2018, by decide⟩
+open CnLawNormVerify.ConstitutionLand
 private def statute := CnLawNational.S.Constitution.S001.statute
 private def snapshot : Snapshot :=
   ⟨statute.id, statute.effectiveDate, CnLawNational.N.Constitution.S001.items, []⟩
 #guard snapshotMatchesSource snapshot statute current.provision.edition
 
-private def articles : List CompiledArticle := normverify_compiled_articles
 private def effects : List CompiledRelation := normverify_relational_effects
-
-private abbrev OwnershipQuery :=
-  FactStatus → (ObjectId → FactStatus) → FactStatus × Option OrgId
-
--- The independent record describes ownership. The three-valued evidence
--- policy is a separate check of the executable model, including missing facts.
-private def validOwnership (query : OwnershipQuery) : Bool :=
-  let m := current.expected
-  let holding := urbanLand.urbanHoldingCharacter
-  let statuses : List FactStatus := [.established, .negated, .undetermined]
-  m.city.key == "cn.constitution.art10.urbanArea" && m.land.key == "cn.constitution.art10.land" &&
-  m.state == stateNature.subject.id && holding.subject == m.state &&
-  holding.property == (m.holdingRelation, m.holdingMode) &&
-  m.holdingRelation.key == "cn.constitution.art10.urbanLandHolding" &&
-  m.holdingMode.key == "cn.constitution.art10.stateLandOwnership" &&
-  statuses.all fun force => statuses.all fun land => statuses.all fun city =>
-    let facts := fun key => if key == m.land then land else if key == m.city then city else .undetermined
-    let status := FactStatus.all [force, land, city]
-    m.applies force (land.and city) == status &&
-    query force facts == (status, if status == .established then some stateNature.subject.id else none)
-
--- Select by the model's versioned source and discovered declaration. The
--- snapshot supplies no input to the model or the subject/predicate split.
-private def compareOwnership (base : Snapshot) (bindings : List CompiledRelation)
-    (query : OwnershipQuery := urbanLand.ownershipFor) :=
-  let results := comparePayloads base articles bindings fun name sentence effect => do
-    guard (sentence.source == current.reading.source &&
-      name == (``urbanLand.ownershipFor).getPrefix && effect.distribution.isNone &&
-      validOwnership query)
-    simplePredication sentence effect.kind
-  results.filter fun (source, _) => source.provision.article == current.provision.article
 
 private def verdict (base : Snapshot) (bindings : List CompiledRelation)
     (query : OwnershipQuery := urbanLand.ownershipFor) :=
@@ -1057,6 +1025,9 @@ private def verdict (base : Snapshot) (bindings : List CompiledRelation)
     if source == current.reading.source then some result else none
 
 #guard verdict snapshot effects == [.agrees]
+#guard CnLawNormVerify.ConstitutionLand.results snapshot == compareOwnership snapshot effects
+#guard verdict snapshot (effects.map fun row =>
+  { row with declaration := ``urbanLand.ownershipFor }) == [.unavailable]
 #guard (compareOwnership snapshot effects) ==
   (rows.filter (·.source.provision.edition == snapshot.edition)).map fun row =>
     (row.source, if row.source == current.reading.source then .agrees else .unavailable)

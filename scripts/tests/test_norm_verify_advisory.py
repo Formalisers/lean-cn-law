@@ -964,6 +964,20 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             v.sentence_projection(dict(model, selectionIndex=4), "Fixture.snapshot")
 
+    def test_land_ownership_is_specific_to_one_reviewed_history(self):
+        from generation import build_norm_verify as v
+        ns = "CnLaw.Semantics.Constitution.Land."
+        binding = dict(module=v.LAND_OWNER, directModel=True, registration="registered",
+                       law="cn_01_001", edition="2018-03-11", article=10, suffix=0,
+                       paragraph="1", quotation="fixture", declaration="Fixture.rule",
+                       models=[ns + "urbanLandHistory"], mappedText=[{"kind": "ordered"}])
+        check = v.sentence_projection(binding, "Fixture.snapshot")
+        self.assertEqual(check["arguments"][1]["declaration"], v.LAND_CHECK + ".current")
+        self.assertIn(check["function"], v.REQUIRED_PROJECTION_FUNCTIONS)
+        for change in (dict(edition="2004-03-14"), dict(models=binding["models"] * 2),
+                       dict(models=[ns + "collectiveLandHistory"]), dict(mappedText=[])):
+            self.assertIsNone(v.sentence_projection(dict(binding, **change), "Fixture.snapshot"))
+
     def test_collective_comparisons_do_not_promote_the_operating_system(self):
         from generation import build_norm_verify as v
         ns = "CnLaw.Semantics.Constitution.CollectiveEconomy."
