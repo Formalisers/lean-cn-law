@@ -31,6 +31,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Personnel
 import CnLawNormVerify.Adapter
 import CnLawNormVerify.ConstitutionStateNature
+import CnLawNormVerify.ConstitutionSovereignty
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
@@ -4519,36 +4520,36 @@ end
     CnLaw.Semantics.Constitution.LocalOrgans.localCongressNames
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"3","人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。","List (CnLaw.Objects.ObjectId × CnLaw.Semantics.Constitution.StateInstitutions.PublicManagementMatter)","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。","CnLawNormVerify.ConstitutionSovereignty.holder","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.publicManagementMatters
-    CnLaw.Semantics.Constitution.StateInstitutions.publicManagementMattersProjection
+  (CnLawNormVerify.ConstitutionSovereignty.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.popularSovereigntyHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionSovereignty.holder
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"2","人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。","List CnLaw.Organization.OrgRef","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"3","人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。","CnLawNormVerify.ConstitutionSovereignty.matters","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.statePowerOrganRefsBinding
-    CnLaw.Semantics.Constitution.StateInstitutions.statePowerOrganRefsProjection
+  (CnLawNormVerify.ConstitutionSovereignty.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.publicManagementHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionSovereignty.matters
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"2","人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。","List (CnLaw.Organization.OrgRef × CnLaw.Objects.ObjectId)","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"2","人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。","CnLawNormVerify.ConstitutionSovereignty.organs","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.statePowerExercise
-    CnLaw.Semantics.Constitution.StateInstitutions.statePowerExerciseProjection
+  (CnLawNormVerify.ConstitutionSovereignty.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.powerOrgansHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionSovereignty.organs
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。","List CnLaw.Objects.ObjectId","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"2","人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。","CnLawNormVerify.ConstitutionSovereignty.exercise","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.popularSovereigntyPrinciple
-    CnLaw.Semantics.Constitution.StateInstitutions.popularSovereigntyProjection
+  (CnLawNormVerify.ConstitutionSovereignty.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.powerOrgansHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionSovereignty.exercise
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。","List CnLaw.Semantics.Constitution.StateInstitutions.RepresentativeOrganRelation","enumeration"]}

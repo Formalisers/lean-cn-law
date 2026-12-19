@@ -85,12 +85,16 @@ private def managementProbes :
   [management.legalBasis, management.channels].map fun input =>
     ⟨input, some .established, some .negated, some .undetermined⟩
 
-#guard [PublicManagementMatter.stateAffairs, .economyCulture, .socialAffairs].all fun matter =>
-  ignoredInputs (publicManagementRequirementsFromEvidence matter)
+private def queryManagement (matter : ObjectId) (evidence : ObjectId → FactStatus) :=
+  publicManagement.managementInputsFor management.actor management.action matter
+    (fun domain key => if domain == matter then evidence key else .undetermined)
+
+#guard [management.stateAffairs, management.economyCulture, management.socialAffairs].all fun matter =>
+  ignoredInputs (queryManagement matter)
     (fun _ => .established) managementProbes == []
 
 #guard ignoredInputs (fun evidence =>
-    publicManagementRequirementsFromEvidence .stateAffairs
+    queryManagement management.stateAffairs
       (fun id => if id == management.legalBasis then .established else evidence id))
     (fun _ => .established) managementProbes == [management.legalBasis]
 

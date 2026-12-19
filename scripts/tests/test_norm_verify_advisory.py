@@ -751,6 +751,29 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
                         [f"List (CnLaw.Organization.OrgRef × {v._OLD_ACTION})", "enumeration"])
         self.assertEqual(missing([organs, exercise], [organs, organs]), 1)
 
+    def test_checked_aspects_require_one_edition_binding_and_preserve_distinct_keys(self):
+        from generation import build_norm_verify as v
+        owner = v.SOVEREIGNTY_OWNER
+        history = v.STATE_NAMESPACE + "powerOrgansHistory"
+        prefix = ["cn_01_001", "2018-03-11", 2, 0, "2", "fixture"]
+        model = dict(zip(("law", "edition", "article", "suffix", "paragraph", "quotation"), prefix),
+                     module=owner, directModel=True, registration="registered", models=[history],
+                     mappedText=[{"kind":"ordered"}])
+        names = [name for name, (h, _, _) in v.SOVEREIGNTY_ASPECTS.items() if h == history]
+        self.assertEqual(len(names), 2)
+        rows = [dict(declaration=name, quotation="fixture", terms=["fixture"]) for name in names]
+        for models in ([], [model, model], [dict(model, edition="old")], [dict(model, models=[])],
+                       [dict(model, mappedText=[])], [dict(model, quotation="other")]):
+            with self.assertRaises(ValueError):
+                v.attach_aspects(models, rows)
+        v.attach_aspects([model], rows)
+        self.assertEqual(model["checkedAspects"], names)
+        before = [dict(owner=owner, key=prefix + [v.SOVEREIGNTY_ASPECTS[n][2], "enumeration"]) for n in names]
+        after = [dict(owner=owner, key=prefix + [n, "typedAspect"]) for n in names]
+        self.assertFalse(v.missing_projection_inventory(before, after, {owner}))
+        self.assertEqual(len(v.missing_projection_inventory(before, after[:1] * 2, {owner})), 1)
+        self.assertEqual(len(v.missing_projection_inventory(before + after, after, {owner})), 2)
+
     def test_typed_sentence_replaces_only_one_exact_reviewed_aspect(self):
         from generation import build_norm_verify as v
         for history, (reviewed, legacy) in v.SENTENCE_REPLACEMENTS.items():
