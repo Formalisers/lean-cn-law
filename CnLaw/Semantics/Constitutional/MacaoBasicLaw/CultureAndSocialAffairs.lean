@@ -293,26 +293,48 @@ theorem art128_restricting_lawful_religious_activity_violates (f : Art128Religio
 
 /-! ## 第 129 条：专业与执业资格评审及既有与新专业团体承认 -/
 
-/-- 第 129 条专业制度与资格承认核定事实。 -/
+/-- 第 129 条专业制度与资格承认核定事实。
+严格区分三类法定对象：第 2 款个人既有专业/执业资格保留（`priorPersonalQualificationRetainedPerRules`）、
+第 3 款前句成立前已获承认的既有专业与专业团体继续承认（`preHandoverOrgPreviouslyRecognized`、`preHandoverOrgRecognizedPerRules`），
+以及第 3 款后句新专业与新专业团体承认的两项独立实质条件（`newOrgSocialDevelopmentNeed` 与 `consultedRelevantPartiesForNewRecognition`）。 -/
 @[legal_model] structure Art129ProfessionFacts where
   fairAndReasonableAssessmentRules : FactStatus
-  isPreHandoverProfessionOrBody : FactStatus
-  preHandoverQualificationRetainedPerRules : FactStatus
+  priorPersonalQualificationRetainedPerRules : FactStatus
+  preHandoverOrgPreviouslyRecognized : FactStatus
+  preHandoverOrgRecognizedPerRules : FactStatus
+  newOrgSocialDevelopmentNeed : FactStatus
   consultedRelevantPartiesForNewRecognition : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 129 条：特区政府按公平合理原则自行确定专业制度；成立前既有专业资格与团体依有关规定保留/承认；
-承认新专业和专业团体须根据社会发展需要并经咨询有关方面意见。 -/
-@[legal_model] def art129ProfessionRegimeCompliant : LegalModel (Art129ProfessionFacts → FactStatus) :=
+/-- 第 129 条三对象独立评估结果：个人既有资格保留、成立前已获承认团体继续承认、新专业与新团体承认。 -/
+@[legal_model] structure Art129ProfessionOutcome where
+  personalPriorQualificationRetained : FactStatus
+  existingOrgContinuedRecognition : FactStatus
+  newOrgRecognitionPermitted : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 129 条：特区政府按公平合理原则自行确定专业制度；成立前个人既有资格依有关规定可予保留；
+成立前已被承认的专业和专业团体依有关规定继续承认；承认新专业和专业团体须同时具备社会发展需要并经咨询有关方面意见。 -/
+@[legal_model] def art129ProfessionRegimeCompliant : LegalModel (Art129ProfessionFacts → Art129ProfessionOutcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 129) "3" "澳门特别行政区政府根据有关规定承认在澳门特别行政区成立以前已被承认的专业和专业团体，并可根据社会发展需要，经咨询有关方面的意见，承认新的专业和专业团体。")
-    "专业资格评审须遵循公平合理原则；成立前既有专业资格和团体依规保留与承认；承认新专业与新团体必须经咨询有关方面意见。"
-    "三款合并校验。"
+    "第129条在公平合理评审原则下分别核验三类独立对象：个人既有资格保留（第2款）、成立前已获承认团体继续承认（第3款前句），以及新专业/新团体基于社会发展需要并经咨询有关方面意见的承认（第3款后句）。"
+    "三类对象分别输出，不把个人资格保留与既有团体承认混同，亦不以“已咨询”替代“社会发展需要”。"
     (fun f =>
-      let recognitionOk := whenStatus f.isPreHandoverProfessionOrBody
-        f.preHandoverQualificationRetainedPerRules
-        f.consultedRelevantPartiesForNewRecognition
-      FactStatus.and f.fairAndReasonableAssessmentRules recognitionOk)
+      { personalPriorQualificationRetained :=
+          FactStatus.and f.fairAndReasonableAssessmentRules f.priorPersonalQualificationRetainedPerRules
+        existingOrgContinuedRecognition :=
+          FactStatus.all [
+            f.fairAndReasonableAssessmentRules,
+            f.preHandoverOrgPreviouslyRecognized,
+            f.preHandoverOrgRecognizedPerRules
+          ]
+        newOrgRecognitionPermitted :=
+          FactStatus.all [
+            f.fairAndReasonableAssessmentRules,
+            f.newOrgSocialDevelopmentNeed,
+            f.consultedRelevantPartiesForNewRecognition
+          ] })
     (methods := [.literal, .systematic])
     (supporting := [
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 129) "1" "澳门特别行政区政府自行确定专业制度，根据公平合理的原则，制定有关评审和颁授各种专业和执业资格的办法。")
@@ -322,15 +344,26 @@ theorem art128_restricting_lawful_religious_activity_violates (f : Art128Religio
     ])
 
 theorem art129_new_profession_recognition_requires_consultation (f : Art129ProfessionFacts) :
-    let recOk := whenStatus f.isPreHandoverProfessionOrBody
-      f.preHandoverQualificationRetainedPerRules f.consultedRelevantPartiesForNewRecognition
-    (art129ProfessionRegimeCompliant.expected f = .established ↔
-      f.fairAndReasonableAssessmentRules = .established ∧ recOk = .established) ∧
-    (art129ProfessionRegimeCompliant.expected f = .negated ↔
-      f.fairAndReasonableAssessmentRules = .negated ∨ recOk = .negated) ∧
-    art129ProfessionRegimeCompliant.expected ⟨.established, .negated, .negated, .negated⟩ = .negated ∧
-    art129ProfessionRegimeCompliant.expected ⟨.established, .negated, .negated, .established⟩ = .established := by
-  exact ⟨FactStatus.and_eq_established_iff _ _, and_eq_negated_iff _ _, by decide, by decide⟩
+    let out := art129ProfessionRegimeCompliant.expected f
+    out.personalPriorQualificationRetained =
+      FactStatus.and f.fairAndReasonableAssessmentRules f.priorPersonalQualificationRetainedPerRules ∧
+    out.existingOrgContinuedRecognition =
+      FactStatus.all [f.fairAndReasonableAssessmentRules, f.preHandoverOrgPreviouslyRecognized,
+        f.preHandoverOrgRecognizedPerRules] ∧
+    out.newOrgRecognitionPermitted =
+      FactStatus.all [f.fairAndReasonableAssessmentRules, f.newOrgSocialDevelopmentNeed,
+        f.consultedRelevantPartiesForNewRecognition] ∧
+    (art129ProfessionRegimeCompliant.expected
+      ⟨.established, .undetermined, .negated, .negated, .established, .established⟩).newOrgRecognitionPermitted = .established ∧
+    (art129ProfessionRegimeCompliant.expected
+      ⟨.established, .undetermined, .negated, .negated, .negated, .established⟩).newOrgRecognitionPermitted = .negated ∧
+    (art129ProfessionRegimeCompliant.expected
+      ⟨.established, .undetermined, .negated, .negated, .established, .negated⟩).newOrgRecognitionPermitted = .negated ∧
+    (art129ProfessionRegimeCompliant.expected
+      ⟨.established, .established, .negated, .established, .established, .established⟩).existingOrgContinuedRecognition = .negated ∧
+    (art129ProfessionRegimeCompliant.expected
+      ⟨.established, .established, .negated, .established, .established, .established⟩).personalPriorQualificationRetained = .established := by
+  exact ⟨rfl, rfl, rfl, by decide, by decide, by decide, by decide, by decide⟩
 
 /-! ## 第 130、131、132 条：社会福利政策、社会服务团体自主决定服务方式与民间组织资助 -/
 
@@ -427,8 +460,8 @@ theorem art131_service_autonomy_iff (o c : FactStatus) :
       if art132SubventionFields.expected.contains field then needAndPossibility else .negated)
     (conclusion := "九类领域的民间组织在满足需要和可能条件下纳入逐步改善资助政策范围。")
 
-theorem art132_all_nine_subvention_fields_covered (field : Art132SubventionField) :
-    art132SubventionScopeCovered.expected field .established = .established := by
+theorem art132_all_nine_subvention_fields_covered (field : Art132SubventionField) (np : FactStatus) :
+    art132SubventionScopeCovered.expected field np = np := by
   cases field <;> rfl
 
 /-! ## 第 133、134 条：民间团体与宗教组织同内地三原则关系及对外交往 -/

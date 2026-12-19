@@ -72,12 +72,35 @@ open CnLaw.Semantics.Constitutional.MacaoBasicLaw.Common
     ])
     (conclusion := "依法征用私人和法人财产，其补偿须至少相当于当时实际价值（compensation ≥ actualValue），且可自由兑换、无故不迟延支付。")
 
-theorem art103_underpayment_by_one_fen_violates (v : Nat) :
+theorem art103_underpayment_by_one_fen_violates (f : Art103ExpropriationFacts) (v : Nat) :
+    art103ExpropriationCompliant.expected f =
+      FactStatus.all [f.expropriationLawful,
+        FactStatus.ofBool (decide (f.actualValueAtTimeFen ≤ f.compensationPaidFen)),
+        f.freelyConvertible, f.paidWithoutUndueDelay] ∧
+    (art103ExpropriationCompliant.expected f = .established ↔
+      f.expropriationLawful = .established ∧ f.actualValueAtTimeFen ≤ f.compensationPaidFen ∧
+      f.freelyConvertible = .established ∧ f.paidWithoutUndueDelay = .established) ∧
+    (art103ExpropriationCompliant.expected f = .negated ↔
+      f.expropriationLawful = .negated ∨ f.compensationPaidFen < f.actualValueAtTimeFen ∨
+      f.freelyConvertible = .negated ∨ f.paidWithoutUndueDelay = .negated) ∧
     art103ExpropriationCompliant.expected ⟨.established, v + 1, v, .established, .established⟩ = .negated ∧
     art103ExpropriationCompliant.expected ⟨.established, v, v, .established, .established⟩ = .established := by
   have h1 : ¬ (v + 1 ≤ v) := by omega
-  simp [art103ExpropriationCompliant, LegalModel.withExpected, FactStatus.all,
-    FactStatus.and, FactStatus.ofBool, h1]
+  refine ⟨rfl, ?_, ?_, ?_, ?_⟩
+  · simp only [art103ExpropriationCompliant, LegalModel.withExpected, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    cases hle : decide (f.actualValueAtTimeFen ≤ f.compensationPaidFen) <;> simp_all [FactStatus.ofBool]
+    intro _ h _; omega
+  · simp only [art103ExpropriationCompliant, LegalModel.withExpected, all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+    cases hle : decide (f.actualValueAtTimeFen ≤ f.compensationPaidFen) <;>
+      simp_all [FactStatus.ofBool, Nat.not_le]
+    have hnotlt : ¬ f.compensationPaidFen < f.actualValueAtTimeFen := by omega
+    simp [hnotlt]
+  · simp [art103ExpropriationCompliant, LegalModel.withExpected, FactStatus.all,
+      FactStatus.and, FactStatus.ofBool, h1]
+  · simp [art103ExpropriationCompliant, LegalModel.withExpected, FactStatus.all,
+      FactStatus.and, FactStatus.ofBool]
 
 /-! ## 第 104、105、106 条：财政独立、预算原则与独立低税制 -/
 
@@ -106,12 +129,20 @@ theorem art103_underpayment_by_one_fen_violates (v : Nat) :
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 104) "3" "中央人民政府不在澳门特别行政区征税。") "第104条第3款禁止中央在澳征税。"
     ])
 
-theorem art104_any_remittance_or_central_tax_violates (k : Nat) (d t : FactStatus) :
+theorem art104_any_remittance_or_central_tax_violates (f : Art104FiscalIndependenceFacts) (k : Nat) (d t : FactStatus) :
+    art104FiscalIndependenceCompliant.expected f =
+      FactStatus.all [FactStatus.ofBool (decide (f.remittedToCentralFen = 0)),
+        f.allRevenueDisposedByMacaoSar, FactStatus.not f.centralGovtLeviesTaxInMacao] ∧
     art104FiscalIndependenceCompliant.expected ⟨k + 1, d, t⟩ = .negated ∧
-    art104FiscalIndependenceCompliant.expected ⟨0, d, .established⟩ = .negated := by
-  cases d <;> cases t <;>
-    simp [art104FiscalIndependenceCompliant, LegalModel.literal, FactStatus.all,
-      FactStatus.and, FactStatus.not, FactStatus.ofBool]
+    art104FiscalIndependenceCompliant.expected ⟨0, d, .established⟩ = .negated ∧
+    art104FiscalIndependenceCompliant.expected ⟨0, .established, .negated⟩ = .established := by
+  refine ⟨rfl, ?_, ?_, by decide⟩
+  · cases d <;> cases t <;>
+      simp [art104FiscalIndependenceCompliant, LegalModel.literal, FactStatus.all,
+        FactStatus.and, FactStatus.not, FactStatus.ofBool]
+  · cases d <;>
+      simp [art104FiscalIndependenceCompliant, LegalModel.literal, FactStatus.all,
+        FactStatus.and, FactStatus.not, FactStatus.ofBool]
 
 /-- 第 105 条预算编制原则核定事实。 -/
 @[legal_model] structure Art105BudgetFacts where
@@ -166,10 +197,14 @@ theorem art105_budget_principles_conjunction (f : Art105BudgetFacts) :
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 106) "1" "澳门特别行政区实行独立的税收制度。") "第106条第1款确立独立税制。"
     ])
 
-theorem art106_franchise_tax_separate_law_branch (s g : FactStatus) :
+theorem art106_franchise_tax_separate_law_branch (f : Art106TaxationFacts) (s g : FactStatus) :
+    art106TaxSystemCompliant.expected f =
+      whenStatus f.isFranchiseMonopolyTax f.prescribedBySeparateFranchiseLaw
+        f.legislatedIndependentlyReferencingLowTax ∧
     art106TaxSystemCompliant.expected ⟨.established, s, g⟩ = s ∧
-    art106TaxSystemCompliant.expected ⟨.negated, s, g⟩ = g := by
-  exact ⟨rfl, rfl⟩
+    art106TaxSystemCompliant.expected ⟨.negated, s, g⟩ = g ∧
+    art106TaxSystemCompliant.expected ⟨.undetermined, s, g⟩ = .undetermined := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 /-! ## 第 107、108、109 条：货币金融、澳门元 100% 准备金与无外汇管制 -/
 
@@ -236,12 +271,35 @@ theorem art107_monetary_conjunction (f : Art107MonetaryFacts) :
         "第108条第3款允许授权指定银行行使代理发钞职能。"
     ])
 
-theorem art108_hundred_percent_reserve_exact_fen_boundary (amt : Nat) :
+theorem art108_hundred_percent_reserve_exact_fen_boundary (f : Art108CurrencyIssuanceFacts) (amt : Nat) :
+    art108CurrencyIssuanceValid.expected f =
+      FactStatus.all [f.isMacaoPataca, f.issuedByGovOrAuthorizedAgentBank,
+        FactStatus.ofBool (decide (f.issuedAmountFen ≤ f.backingReserveFen)),
+        f.systemPrescribedByLaw] ∧
+    (art108CurrencyIssuanceValid.expected f = .established ↔
+      f.isMacaoPataca = .established ∧ f.issuedByGovOrAuthorizedAgentBank = .established ∧
+      f.issuedAmountFen ≤ f.backingReserveFen ∧ f.systemPrescribedByLaw = .established) ∧
+    (art108CurrencyIssuanceValid.expected f = .negated ↔
+      f.isMacaoPataca = .negated ∨ f.issuedByGovOrAuthorizedAgentBank = .negated ∨
+      f.backingReserveFen < f.issuedAmountFen ∨ f.systemPrescribedByLaw = .negated) ∧
     art108CurrencyIssuanceValid.expected ⟨.established, .established, amt, amt, .established⟩ = .established ∧
     art108CurrencyIssuanceValid.expected ⟨.established, .established, amt + 1, amt, .established⟩ = .negated := by
   have h1 : ¬ (amt + 1 ≤ amt) := by omega
-  simp [art108CurrencyIssuanceValid, LegalModel.literal, FactStatus.all,
-    FactStatus.and, FactStatus.ofBool, h1]
+  refine ⟨rfl, ?_, ?_, ?_, ?_⟩
+  · simp only [art108CurrencyIssuanceValid, LegalModel.literal, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    cases hle : decide (f.issuedAmountFen ≤ f.backingReserveFen) <;> simp_all [FactStatus.ofBool]
+    intro _ _ h _; omega
+  · simp only [art108CurrencyIssuanceValid, LegalModel.literal, all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+    cases hle : decide (f.issuedAmountFen ≤ f.backingReserveFen) <;>
+      simp_all [FactStatus.ofBool, Nat.not_le]
+    have hnotlt : ¬ f.backingReserveFen < f.issuedAmountFen := by omega
+    simp [hnotlt]
+  · simp [art108CurrencyIssuanceValid, LegalModel.literal, FactStatus.all,
+      FactStatus.and, FactStatus.ofBool]
+  · simp [art108CurrencyIssuanceValid, LegalModel.literal, FactStatus.all,
+      FactStatus.and, FactStatus.ofBool, h1]
 
 /-- 第 109 条无外汇管制与资金自由流动核定事实。 -/
 @[legal_model] structure Art109ForeignExchangeFacts where
@@ -268,8 +326,13 @@ theorem art108_hundred_percent_reserve_exact_fen_boundary (amt : Nat) :
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 109) "3" "澳门特别行政区政府保障资金的流动和进出自由。") "第109条第3款明定资金流动自由。"
     ])
 
-theorem art109_fx_control_prohibited (c m k : FactStatus) :
-    art109ForeignExchangeCompliant.expected ⟨.established, c, m, k⟩ = .negated := by
+theorem art109_fx_control_prohibited (f : Art109ForeignExchangeFacts) (c m k : FactStatus) :
+    art109ForeignExchangeCompliant.expected f =
+      FactStatus.all [FactStatus.not f.imposesFxControl, f.patacaFreelyConvertible,
+        f.fxReservesManagedBySarGov, f.freeCapitalFlowSafeguarded] ∧
+    art109ForeignExchangeCompliant.expected ⟨.established, c, m, k⟩ = .negated ∧
+    art109ForeignExchangeCompliant.expected ⟨.negated, .established, .established, .established⟩ = .established := by
+  refine ⟨rfl, ?_, by decide⟩
   cases c <;> cases m <;> cases k <;> decide
 
 /-! ## 第 110–113 条：自由港、自由贸易、单独关税地区与产地来源证 -/
@@ -489,57 +552,77 @@ theorem art115_requires_all_three_parties (p : Art115TripartiteSeat → FactStat
       List.map, all_eq_negated_iff, List.mem_cons, List.not_mem_nil, or_false,
       exists_eq_or_imp, exists_eq_left]
 
-/-- 第 116 条航运进港与船舶登记核定事实。 -/
+/-- 第 116 条航运进港与船舶登记核定事实。
+字段口径严格对照第 116 条第 2、3 款原文：
+- 第 3 款外国军用船只特别许可明指**进入**澳门特别行政区（`isEnteringMacao`），非进入情形保留 `.undetermined`；
+- 第 2 款船舶登记与发证除须中央人民政府授权与“中国澳门”名义外，还必须“依照澳门特别行政区的法律”（`certificatesIssuedPerMacaoLaw`）颁发有关证件。 -/
 @[legal_model] structure Art116ShippingFacts where
   isForeignWarship : FactStatus
+  isEnteringMacao : FactStatus
   hasCentralSpecialPermission : FactStatus
   compliesWithMacaoPortLaw : FactStatus
   centralAuthorizedShipRegistry : FactStatus
   usesMacaoChinaRegistryName : FactStatus
+  certificatesIssuedPerMacaoLaw : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 116 条评估结果：船舶是否允许进出澳门港口，以及船舶登记发证是否合法。 -/
+/-- 第 116 条评估结果：船舶是否允许进出澳门港口（外国军用船只仅判进入），以及船舶登记并依法发证是否合法。 -/
 @[legal_model] structure Art116ShippingOutcome where
   portAccessPermitted : FactStatus
   shipRegistrationValid : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 116 条：除外国军用船只须经中央人民政府特别许可外，其他船舶依澳门法律进出港口；
-船舶登记与以“中国澳门”名义发证须经中央人民政府授权。 -/
+/-- 第 116 条：除外国军用船只进入澳门特区须经中央人民政府特别许可外，其他船舶依澳门法律进出港口；
+船舶登记并以“中国澳门”名义依法颁发有关证件须同时满足中央人民政府授权、冠用“中国澳门”名义及依照澳门法律发证三要件。 -/
 @[legal_model] def art116ShippingRegime : LegalModel (Art116ShippingFacts → Art116ShippingOutcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 116) "3" "除外国军用船只进入澳门特别行政区须经中央人民政府特别许可外，其他船舶可依照澳门特别行政区的法律进出其港口。")
-    "普通船舶依照澳门法律进出港口，外国军用船只则必须取得中央人民政府特别许可；船舶登记及以“中国澳门”发证须经中央人民政府授权。"
-    "第116条第1、4款同时保障航运体制政策自主与私营航运及码头自由经营。"
+    "普通船舶依照澳门法律进出港口，外国军用船只进入澳门特区须取得中央人民政府特别许可（非进入情形保留未决）；船舶登记及以“中国澳门”名义发证须同时具备中央人民政府授权、冠用“中国澳门”名义及依照澳门法律颁发证件。"
+    "第116条第1、4款同时保障航运体制政策自主与私营航运及码头自由经营；外国军用船只特别许可严格限定于“进入”方向。"
     (fun f =>
       { portAccessPermitted :=
-          whenStatus f.isForeignWarship f.hasCentralSpecialPermission f.compliesWithMacaoPortLaw
+          whenStatus f.isForeignWarship
+            (whenStatus f.isEnteringMacao f.hasCentralSpecialPermission .undetermined)
+            f.compliesWithMacaoPortLaw
         shipRegistrationValid :=
-          FactStatus.and f.centralAuthorizedShipRegistry f.usesMacaoChinaRegistryName })
+          FactStatus.all [
+            f.centralAuthorizedShipRegistry,
+            f.usesMacaoChinaRegistryName,
+            f.certificatesIssuedPerMacaoLaw
+          ] })
     (methods := [.literal, .systematic])
     (supporting := [
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 116) "1" "澳门特别行政区保持和完善原在澳门实行的航运经营和管理体制，自行制定航运政策。")
         "第116条第1款明定航运体制和政策。",
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 116) "2" "澳门特别行政区经中央人民政府授权可进行船舶登记，并依照澳门特别行政区的法律以“中国澳门”的名义颁发有关证件。")
-        "第116条第2款明定经中央授权的船舶登记制度。",
+        "第116条第2款明定经中央授权并依照澳门法律以“中国澳门”名义发证的船舶登记制度。",
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 116) "4" "澳门特别行政区的私营的航运及与航运有关的企业和码头可继续自由经营。")
         "第116条第4款保障私营航运及码头自由经营。"
     ])
 
-theorem art116_foreign_warship_requires_central_special_permission (c a n : FactStatus) :
-    (art116ShippingRegime.expected ⟨.established, .negated, c, a, n⟩).portAccessPermitted = .negated ∧
-    (art116ShippingRegime.expected ⟨.established, .established, c, a, n⟩).portAccessPermitted = .established ∧
-    (art116ShippingRegime.expected ⟨.negated, .negated, .established, a, n⟩).portAccessPermitted = .established := by
-  cases c <;> cases a <;> cases n <;> decide
+theorem art116_foreign_warship_requires_central_special_permission (c a n l : FactStatus) :
+    (art116ShippingRegime.expected ⟨.established, .established, .negated, c, a, n, l⟩).portAccessPermitted = .negated ∧
+    (art116ShippingRegime.expected ⟨.established, .established, .established, c, a, n, l⟩).portAccessPermitted = .established ∧
+    (art116ShippingRegime.expected ⟨.established, .negated, .established, c, a, n, l⟩).portAccessPermitted = .undetermined ∧
+    (art116ShippingRegime.expected ⟨.negated, .established, .negated, .established, a, n, l⟩).portAccessPermitted = .established ∧
+    (art116ShippingRegime.expected ⟨.negated, .established, .negated, .established, .established, .established, .established⟩).shipRegistrationValid = .established ∧
+    (art116ShippingRegime.expected ⟨.negated, .established, .negated, .established, .established, .established, .negated⟩).shipRegistrationValid = .negated ∧
+    (art116ShippingRegime.expected ⟨.negated, .established, .negated, .established, .established, .established, .undetermined⟩).shipRegistrationValid = .undetermined := by
+  cases c <;> cases a <;> cases n <;> cases l <;> decide
 
-/-- 第 116 条双输出全称刻画与三态未决传播定理（锁定进出港口许可与船舶登记双组件）。 -/
+/-- 第 116 条双输出全称刻画与三态未决传播定理（锁定外国军用船只入境特别许可、普通船舶进出港与船舶登记依法发证全分支）。 -/
 theorem art116_full_outcome_universal (f : Art116ShippingFacts) :
     let out := art116ShippingRegime.expected f
     out.portAccessPermitted =
-      whenStatus f.isForeignWarship f.hasCentralSpecialPermission f.compliesWithMacaoPortLaw ∧
-    out.shipRegistrationValid = FactStatus.and f.centralAuthorizedShipRegistry f.usesMacaoChinaRegistryName ∧
+      whenStatus f.isForeignWarship
+        (whenStatus f.isEnteringMacao f.hasCentralSpecialPermission .undetermined)
+        f.compliesWithMacaoPortLaw ∧
+    out.shipRegistrationValid =
+      FactStatus.all [f.centralAuthorizedShipRegistry, f.usesMacaoChinaRegistryName,
+        f.certificatesIssuedPerMacaoLaw] ∧
     (art116ShippingRegime.expected
-      ⟨.undetermined, f.hasCentralSpecialPermission, f.compliesWithMacaoPortLaw, .established, .undetermined⟩) =
+      ⟨.undetermined, f.isEnteringMacao, f.hasCentralSpecialPermission, f.compliesWithMacaoPortLaw,
+       .established, .established, .undetermined⟩) =
       ⟨.undetermined, .undetermined⟩ := by
   refine ⟨rfl, rfl, rfl⟩
 
@@ -556,10 +639,15 @@ theorem art116_full_outcome_universal (f : Art116ShippingFacts) :
     "区别于第116条第1款一般航运政策的直接自行制定权。"
     (fun f => FactStatus.and f.hasSpecificCentralAuthorization f.formulatedByMacaoSarGov)
 
-theorem art117_aviation_requires_specific_central_authorization (g : FactStatus) :
+theorem art117_aviation_requires_specific_central_authorization (f : Art117AviationFacts) (g : FactStatus) :
+    art117CivilAviationValid.expected f =
+      FactStatus.and f.hasSpecificCentralAuthorization f.formulatedByMacaoSarGov ∧
     art117CivilAviationValid.expected ⟨.negated, g⟩ = .negated ∧
-    art117CivilAviationValid.expected ⟨.established, g⟩ = g := by
-  cases g <;> decide
+    art117CivilAviationValid.expected ⟨.established, g⟩ = g ∧
+    art117CivilAviationValid.expected ⟨.undetermined, .established⟩ = .undetermined := by
+  refine ⟨rfl, ?_, ?_, rfl⟩
+  · cases g <;> decide
+  · cases g <;> decide
 
 /-- 第 118 条：根据本地整体利益自行制定旅游娱乐业政策。 -/
 @[legal_model] structure Art118TourismFacts where

@@ -121,7 +121,9 @@ theorem art69_first_term_excluded_and_four_year_calendar (f : Art69TermFacts) :
 
 /-! ## 第 70 条：立法会解散后九十日内重新产生 -/
 
-/-- 第 70 条解散后重新产生核定事实。 -/
+/-- 第 70 条解散后重新产生核定事实。
+注意口径：`elapsedDaysSinceDissolution` 必须输入解散日至新一届立法会**重新组成**之日的自然日距
+（参看澳门第 3/2000 号法律第 2、3 条 2025 年修订本，不得以首次会议日距替代），未作外部顺延调整。 -/
 @[legal_model] structure Art70ReconstitutionFacts where
   dissolvedLawfullyByCe : FactStatus
   elapsedDaysSinceDissolution : Nat
@@ -133,7 +135,7 @@ theorem art69_first_term_excluded_and_four_year_calendar (f : Art69TermFacts) :
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 70) "1" "澳门特别行政区立法会如经行政长官依照本法规定解散，须于九十日内依照本法第六十八条的规定重新产生。")
     "经合法解散的立法会必须在90日内依第68条重新产生；超期或未依第68条重新产生即不合规。"
-    "本函数以不含起算日口径（elapsed ≤ 90）作基准；起算日含/不含口径差异同第51条待实务核对。"
+    "本函数输入解散至新立法会重组（非首次开会）之未顺延自然日距，以不含起算日口径（elapsed ≤ 90；参看澳门《民法典》第272条b项、第289条及第3/2000号法律第2、3条）作基准；含起算日仅作假设对照。"
     (fun f =>
       whenStatus f.dissolvedLawfullyByCe
         (FactStatus.and (FactStatus.ofBool (decide (f.elapsedDaysSinceDissolution ≤ 90))) f.reconstitutedPerArt68)
@@ -334,9 +336,15 @@ theorem art72_fifteen_year_residence_boundary (f : Art72PresidingOfficerFacts) :
         "第73条第2款规定出缺另行选举。"
     ])
 
-theorem art73_vacancy_requires_new_election (a v : FactStatus) :
-    art73SuccessionCompliant.expected ⟨a, v, .established, .negated⟩ = .negated := by
-  cases a <;> cases v <;> decide
+theorem art73_vacancy_requires_new_election (f : Art73AbsenceVacancyFacts) :
+    art73SuccessionCompliant.expected f =
+      FactStatus.and (whenStatus f.presidentAbsent f.vicePresidentActs .established)
+        (whenStatus f.presidentOrViceVacant f.newElectionHeld .established) ∧
+    art73SuccessionCompliant.expected ⟨.established, .negated, f.presidentOrViceVacant, f.newElectionHeld⟩ = .negated ∧
+    art73SuccessionCompliant.expected ⟨f.presidentAbsent, f.vicePresidentActs, .established, .negated⟩ = .negated := by
+  refine ⟨rfl, ?_, ?_⟩
+  · cases f.presidentOrViceVacant <;> cases f.newElectionHeld <;> decide
+  · cases f.presidentAbsent <;> cases f.vicePresidentActs <;> decide
 
 /-- 第 74 条明列的立法会主席六项职权。 -/
 @[legal_model, legal_non_action] inductive Art74PresidentPower where

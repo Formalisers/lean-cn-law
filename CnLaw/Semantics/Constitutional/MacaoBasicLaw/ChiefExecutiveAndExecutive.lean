@@ -250,7 +250,7 @@ theorem art49_conduct_compliant_iff (f : Art49ConductFacts) :
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 50) "1" "澳门特别行政区行政长官行使下列职权：\n（一）领导澳门特别行政区政府；\n（二）负责执行本法和依照本法适用于澳门特别行政区的其他法律；\n（三）签署立法会通过的法案，公布法律；\n签署立法会通过的财政预算案，将财政预算、决算报中央人民政府备案；\n（四）决定政府政策，发布行政命令；\n（五）制定行政法规并颁布执行；\n（六）提名并报请中央人民政府任命下列主要官员：各司司长、廉政专员、审计长、警察部门主要负责人和海关主要负责人；建议中央人民政府免除上述官员职务；\n（七）委任部分立法会议员；\n（八）任免行政会委员；\n（九）依照法定程序任免各级法院院长和法官，任免检察官；\n（十）依照法定程序提名并报请中央人民政府任命检察长，建议中央人民政府免除检察长的职务；\n（十一）依照法定程序任免公职人员；\n（十二）执行中央人民政府就本法规定的有关事务发出的指令；\n（十三）代表澳门特别行政区政府处理中央授权的对外事务和其他事务；\n（十四）批准向立法会提出有关财政收入或支出的动议；\n（十五）根据国家和澳门特别行政区的安全或重大公共利益的需要，决定政府官员或其他负责政府公务的人员是否向立法会或其所属的委员会作证和提供证据；\n（十六）依法颁授澳门特别行政区奖章和荣誉称号；\n（十七）依法赦免或减轻刑事罪犯的刑罚；\n（十八）处理请愿、申诉事项。")
     "第50条穷尽明列行政长官十八项法定职权，涵盖领导政府、签署法律预算、制定行政法规、提名主要官员与检察长、委任部分议员、任免行政会委员与司法公职人员、执行中央指令、批准财政动议、决定官员作证、授勋、赦免及处理请愿申诉。"
-    "各项职权须在相应前置程序约束下行使（如第58条征询行政会、第87条独立委员会推荐等）。"
+    "各项职权须在相应前置程序约束下行使（如第58条征询行政会、第87条独立委员会推荐等）；注：骨架 `CnLawNational/S/Constitutional/S024/Part001.lean` 因镜像排版断段将第（四）至（十八）项拆至段2，官方正文实为同一职权清单。"
     [.leadGovernment, .executeLaws, .signBillsAndBudgets, .decidePolicyAndExecOrders,
      .makeAdminRegulations, .nominatePrincipalOfficials, .appointSomeLegislators,
      .appointRemoveExecCouncil, .appointRemoveJudgesProsecutors, .nominateProcuratorGeneral,
@@ -322,8 +322,10 @@ theorem art50_testimony_decision_requires_security_or_public_interest (f : Art50
 /-! ## 第 51、52 条：法案 90 日发回重议、2/3 再通过、30 日签署或解散及一任一次上限 -/
 
 /-- 第 51 条法案发回重议与再次通过后处理的核定事实。
-`elapsedDaysForReturn` 为法案通过后至发回日之日距（不含起算日口径 `≤ 90`）；
-`elapsedDaysAfterRepass` 为立法会再次通过后至行政长官处理日之日距（不含起算日口径 `≤ 30`）。 -/
+`elapsedDaysForReturn` 为法案通过后至发回日之未经外部顺延的自然日距（不含起算日口径 `≤ 90`）；
+`elapsedDaysAfterRepass` 为立法会再次通过后至行政长官处理日之未经外部顺延的自然日距（不含起算日口径 `≤ 30`）；
+`priorDissolutionsInCurrentTerm`、`art52ConsultedExecCouncil`、`art52ExplainedReasonsToPublic` 显式接入第 52 条解散合法性要件，
+确保“仅声称再次解散但已用尽一任一次额度或欠缺第 52 条程序要件”不能使第 51 条后续处置合规。 -/
 @[legal_model] structure Art51BillReturnFacts where
   ceFindsAgainstOverallInterest : FactStatus
   writtenReasonsProvided : FactStatus
@@ -333,6 +335,9 @@ theorem art50_testimony_decision_requires_security_or_public_interest (f : Art50
   elapsedDaysAfterRepass : Nat
   ceSignedAndPromulgated : FactStatus
   ceInvokedArt52Dissolution : FactStatus
+  art52ConsultedExecCouncil : FactStatus
+  art52ExplainedReasonsToPublic : FactStatus
+  priorDissolutionsInCurrentTerm : Nat
   deriving DecidableEq, Repr
 
 /-- 第 51 条评估结果：发回重议是否合规、立法会是否以不少于 2/3 多数再次通过、以及行政长官 30 日内后续处置是否合规。 -/
@@ -344,50 +349,63 @@ theorem art50_testimony_decision_requires_security_or_public_interest (f : Art50
 
 /-- 第 51 条：行政长官认为法案不符合整体利益，可在 90 日内提出书面理由发回重议；
 立法会以不少于全体议员三分之二多数（`atLeastTwoThirds`）再次通过原案的，
-行政长官须在 30 日内签署公布或依第 52 条处理。 -/
+行政长官须在 30 日内签署公布或依照第 52 条合法解散立法会（显式核验一任一次额度、征询行政会及向公众说明理由）。 -/
 @[legal_model] def art51BillReturnAndRepass : LegalModel (Art51BillReturnFacts → Art51Outcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 51) "1" "澳门特别行政区行政长官如认为立法会通过的法案不符合澳门特别行政区的整体利益，可在九十日内提出书面理由并将法案发回立法会重议。立法会如以不少于全体议员三分之二多数再次通过原案，行政长官必须在三十日内签署公布或依照本法第五十二条的规定处理。")
-    "第51条规定90日书面理由发回机制、不少于全体议员2/3多数再次通过门槛，以及再通过后30日内必须签署公布或依第52条处理之二选一义务。"
-    "本函数以民法通例不含起算日口径（`elapsed ≤ 90`、`elapsed ≤ 30`）作基准计数，含起算日口径分歧另见下述多解释候选模型。"
+    "第51条规定90日书面理由发回机制、不少于全体议员2/3多数再次通过门槛，以及再通过后30日内必须签署公布或依第52条合法解散之二选一义务（显式接入第52条一任一次额度、事前征询行政会与公开说明理由要件）。"
+    "本函数以未作外部顺延调整的自然日距及不含起算日口径（`elapsed ≤ 90`、`elapsed ≤ 30`；参看澳门《民法典》第272条b项、第289条及中级法院第160/2020号案）作基准计数；《立法会议事规则》第89条休会暂停与非工作日顺延是否约束行政长官宪制期限尚待法学复核，含起算日口径仅作假设对照见下述多解释模型。"
     (fun f =>
       let returnTimely := FactStatus.ofBool (decide (f.elapsedDaysForReturn ≤ 90))
       let returnValid := FactStatus.all [f.ceFindsAgainstOverallInterest, f.writtenReasonsProvided, returnTimely]
       let repassed : Option Bool :=
         if f.laTotalMembers = 0 || f.laRepassYesVotes > f.laTotalMembers then none
         else some (atLeastTwoThirds.meets f.laRepassYesVotes f.laTotalMembers)
+      let dissolutionPermitted := FactStatus.all [
+        FactStatus.not f.ceSignedAndPromulgated,
+        f.art52ConsultedExecCouncil,
+        f.art52ExplainedReasonsToPublic,
+        FactStatus.ofBool (decide (f.priorDissolutionsInCurrentTerm = 0))
+      ]
+      let lawfulDissolutionAction := FactStatus.and f.ceInvokedArt52Dissolution dissolutionPermitted
       let postCompliant : FactStatus :=
         match repassed with
         | none => .undetermined
         | some false => .established
         | some true =>
           let timely30 := FactStatus.ofBool (decide (f.elapsedDaysAfterRepass ≤ 30))
-          let acted := FactStatus.or f.ceSignedAndPromulgated f.ceInvokedArt52Dissolution
+          let acted := FactStatus.or f.ceSignedAndPromulgated lawfulDissolutionAction
           FactStatus.and timely30 acted
       { returnValid := returnValid
         repassedByTwoThirds := repassed
         postRepassActionCompliant := postCompliant })
-    (assumptions := ["基准模型采用不含起算日的日距计数约定（elapsed ≤ 90 / ≤ 30）；含起算日口径差异由 art51DayCountingComparison 并列对照。"])
+    (assumptions := ["基准模型采用未作外部节假日/休会顺延调整的自然日距及不含起算日口径（elapsed ≤ 90 / ≤ 30）；含起算日口径仅作假设对照由 art51DayCountingComparison 并列呈现。"])
 
 theorem art51_ninety_day_and_two_thirds_boundaries :
     (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 90, 33, 22, 30, .established, .negated⟩).returnValid = .established ∧
+      ⟨.established, .established, 90, 33, 22, 30, .established, .negated, .established, .established, 0⟩).returnValid = .established ∧
     (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 91, 33, 22, 30, .established, .negated⟩).returnValid = .negated ∧
+      ⟨.established, .established, 91, 33, 22, 30, .established, .negated, .established, .established, 0⟩).returnValid = .negated ∧
     (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 90, 33, 22, 30, .established, .negated⟩).repassedByTwoThirds = some true ∧
+      ⟨.established, .established, 90, 33, 22, 30, .established, .negated, .established, .established, 0⟩).repassedByTwoThirds = some true ∧
     (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 90, 33, 21, 30, .established, .negated⟩).repassedByTwoThirds = some false ∧
+      ⟨.established, .established, 90, 33, 21, 30, .established, .negated, .established, .established, 0⟩).repassedByTwoThirds = some false ∧
     (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 90, 33, 22, 31, .established, .negated⟩).postRepassActionCompliant = .negated := by
+      ⟨.established, .established, 90, 33, 22, 31, .established, .negated, .established, .established, 0⟩).postRepassActionCompliant = .negated ∧
+    (art51BillReturnAndRepass.expected
+      ⟨.established, .established, 90, 33, 22, 30, .negated, .established, .established, .established, 0⟩).postRepassActionCompliant = .established ∧
+    (art51BillReturnAndRepass.expected
+      ⟨.established, .established, 90, 33, 22, 30, .negated, .established, .established, .established, 1⟩).postRepassActionCompliant = .negated := by
   decide
 
-/-- 第 51 条三输出全称刻画与三态未决/失败关闭定理（锁定发回合规、2/3 再通过与 30 日处置全部三组件）。 -/
+/-- 第 51 条三输出全称刻画与三态未决/失败关闭定理（锁定发回合规、2/3 再通过与接入第 52 条合法性的 30 日处置全部三组件）。 -/
 theorem art51_full_outcome_universal (f : Art51BillReturnFacts) :
     let out := art51BillReturnAndRepass.expected f
     let rep : Option Bool :=
       if f.laTotalMembers = 0 || f.laRepassYesVotes > f.laTotalMembers then none
       else some (atLeastTwoThirds.meets f.laRepassYesVotes f.laTotalMembers)
+    let dissPerm := FactStatus.all [FactStatus.not f.ceSignedAndPromulgated, f.art52ConsultedExecCouncil,
+      f.art52ExplainedReasonsToPublic, FactStatus.ofBool (decide (f.priorDissolutionsInCurrentTerm = 0))]
     out.returnValid = FactStatus.all [f.ceFindsAgainstOverallInterest, f.writtenReasonsProvided,
       FactStatus.ofBool (decide (f.elapsedDaysForReturn ≤ 90))] ∧
     out.repassedByTwoThirds = rep ∧
@@ -397,12 +415,13 @@ theorem art51_full_outcome_universal (f : Art51BillReturnFacts) :
        | some false => .established
        | some true =>
          FactStatus.and (FactStatus.ofBool (decide (f.elapsedDaysAfterRepass ≤ 30)))
-           (FactStatus.or f.ceSignedAndPromulgated f.ceInvokedArt52Dissolution)) ∧
+           (FactStatus.or f.ceSignedAndPromulgated (FactStatus.and f.ceInvokedArt52Dissolution dissPerm))) ∧
     (art51BillReturnAndRepass.expected
-      ⟨.undetermined, .established, 30, 0, 0, 10, f.ceSignedAndPromulgated, f.ceInvokedArt52Dissolution⟩) =
+      ⟨.undetermined, .established, 30, 0, 0, 10, f.ceSignedAndPromulgated, f.ceInvokedArt52Dissolution,
+       f.art52ConsultedExecCouncil, f.art52ExplainedReasonsToPublic, f.priorDissolutionsInCurrentTerm⟩) =
       ⟨.undetermined, none, .undetermined⟩ ∧
     (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 30, 33, 22, 20, .undetermined, .negated⟩).postRepassActionCompliant =
+      ⟨.established, .established, 30, 33, 22, 20, .undetermined, .negated, .established, .established, 0⟩).postRepassActionCompliant =
       .undetermined := by
   refine ⟨rfl, rfl, rfl, rfl, rfl⟩
 
@@ -526,26 +545,61 @@ theorem art51_day_counting_exact_disagreement_domain (c : Art51DayCountingCase) 
       FactStatus.all [hasGround, f.consultedExecCouncil, f.explainedReasonsToPublic, quotaAvailable])
     (conclusion := "行政长官解散立法会须同时具备两项法定事由之一、事前征询行政会意见、解散时向公众说明理由，且本任期内尚未行使过解散权。")
 
-theorem art52_once_per_term_cap_blocks_second_dissolution (g1 g2 ec pub : FactStatus) (k : Nat) :
-    art52DissolutionPermitted.expected ⟨g1, g2, ec, pub, k + 1⟩ = .negated := by
+theorem art52_once_per_term_cap_blocks_second_dissolution (f : Art52DissolutionFacts) (g1 g2 ec pub : FactStatus) (k : Nat) :
+    art52DissolutionPermitted.expected f =
+      FactStatus.all [FactStatus.or f.refusedRepassedBill f.budgetOrOverallInterestDeadlockAfterConsult,
+        f.consultedExecCouncil, f.explainedReasonsToPublic,
+        FactStatus.ofBool (decide (f.priorDissolutionsInCurrentTerm = 0))] ∧
+    art52DissolutionPermitted.expected ⟨g1, g2, ec, pub, k + 1⟩ = .negated ∧
+    art52DissolutionPermitted.expected ⟨.established, .negated, .established, .established, 0⟩ = .established := by
+  refine ⟨rfl, ?_, by decide⟩
   cases g1 <;> cases g2 <;> cases ec <;> cases pub <;>
     simp [art52DissolutionPermitted, LegalModel.withExpected, FactStatus.all,
       FactStatus.and, FactStatus.or, FactStatus.ofBool]
 
-/-- 第 51 条与第 52 条第 3 款跨条联动结构定理：
-若行政长官在本任期内已经解散过一次立法会（`priorDissolutionsInCurrentTerm ≥ 1`），
-则当立法会依第 51 条以不少于 2/3 多数再次通过原案时，第 52 条解散路径依法不可用；
-行政长官若既不签署公布又不（也不能合法）解散，则第 51 条 30 日内后续处置必定不合规，
-从而在规范结构上强制行政长官于 30 日内签署公布（或触发宪制僵局）。 -/
-theorem art51_art52_exhausted_dissolution_quota_forces_signing (k : Nat) :
+/-- 第 51 条与第 52 条第 3 款跨条联动全称结构定理：
+对**所有**经立法会有效以不少于 2/3 多数再次通过原案且本任期已至少解散过一次（`1 ≤ f.priorDissolutionsInCurrentTerm`）的情形，
+无论行政长官是否声称援引第 52 条解散立法会（`ceInvokedArt52Dissolution` 取任意三态值），
+第 52 条解散合法性必为 `.negated`，且第 51 条后续处置合规性严格等价于在 30 日内签署公布
+（`postRepassActionCompliant = FactStatus.and (FactStatus.ofBool (decide (f.elapsedDaysAfterRepass ≤ 30))) f.ceSignedAndPromulgated`）。 -/
+theorem art51_art52_exhausted_dissolution_quota_forces_signing (f : Art51BillReturnFacts)
+    (hrep : (art51BillReturnAndRepass.expected f).repassedByTwoThirds = some true)
+    (hused : 1 ≤ f.priorDissolutionsInCurrentTerm) :
     art52DissolutionPermitted.expected
-      ⟨.established, .negated, .established, .established, k + 1⟩ = .negated ∧
-    (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 30, 33, 22, 30, .negated, .negated⟩).postRepassActionCompliant = .negated ∧
-    (art51BillReturnAndRepass.expected
-      ⟨.established, .established, 30, 33, 22, 30, .established, .negated⟩).postRepassActionCompliant = .established := by
-  refine ⟨art52_once_per_term_cap_blocks_second_dissolution .established .negated .established .established k,
-    by decide, by decide⟩
+      ⟨FactStatus.not f.ceSignedAndPromulgated, .negated,
+       f.art52ConsultedExecCouncil, f.art52ExplainedReasonsToPublic,
+       f.priorDissolutionsInCurrentTerm⟩ = .negated ∧
+    (art51BillReturnAndRepass.expected f).postRepassActionCompliant =
+      FactStatus.and (FactStatus.ofBool (decide (f.elapsedDaysAfterRepass ≤ 30))) f.ceSignedAndPromulgated ∧
+    ((art51BillReturnAndRepass.expected f).postRepassActionCompliant = .established ↔
+      f.elapsedDaysAfterRepass ≤ 30 ∧ f.ceSignedAndPromulgated = .established) := by
+  have hne : f.priorDissolutionsInCurrentTerm ≠ 0 := by omega
+  have hdec : decide (f.priorDissolutionsInCurrentTerm = 0) = false := decide_eq_false hne
+  have h52 : art52DissolutionPermitted.expected
+      ⟨FactStatus.not f.ceSignedAndPromulgated, .negated,
+       f.art52ConsultedExecCouncil, f.art52ExplainedReasonsToPublic,
+       f.priorDissolutionsInCurrentTerm⟩ = .negated := by
+    cases f.ceSignedAndPromulgated <;> cases f.art52ConsultedExecCouncil <;>
+      cases f.art52ExplainedReasonsToPublic <;>
+      simp [art52DissolutionPermitted, LegalModel.withExpected, FactStatus.all,
+        FactStatus.and, FactStatus.or, FactStatus.not, FactStatus.ofBool, hdec]
+  have hdiss : FactStatus.all [FactStatus.not f.ceSignedAndPromulgated, f.art52ConsultedExecCouncil,
+      f.art52ExplainedReasonsToPublic, FactStatus.ofBool (decide (f.priorDissolutionsInCurrentTerm = 0))] = .negated := by
+    cases f.ceSignedAndPromulgated <;> cases f.art52ConsultedExecCouncil <;>
+      cases f.art52ExplainedReasonsToPublic <;>
+      simp [FactStatus.all, FactStatus.and, FactStatus.not, FactStatus.ofBool, hdec]
+  have hpost : (art51BillReturnAndRepass.expected f).postRepassActionCompliant =
+      FactStatus.and (FactStatus.ofBool (decide (f.elapsedDaysAfterRepass ≤ 30))) f.ceSignedAndPromulgated := by
+    have h1 := (art51_full_outcome_universal f).2.2.1
+    have h2 := (art51_full_outcome_universal f).2.1
+    rw [hrep] at h2
+    rw [h1, ← h2, hdiss]
+    cases f.ceSignedAndPromulgated <;> cases f.ceInvokedArt52Dissolution <;>
+      simp [FactStatus.and, FactStatus.or]
+  refine ⟨h52, hpost, ?_⟩
+  rw [hpost, FactStatus.and_eq_established_iff]
+  cases h30 : decide (f.elapsedDaysAfterRepass ≤ 30) <;> simp_all [FactStatus.ofBool]
+  omega
 
 /-! ## 第 53 条：预算未通过时的临时短期拨款 -/
 
@@ -686,7 +740,7 @@ theorem art54_any_ground_triggers_mandatory_resignation (f : Art54ResignationFac
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 54) "1" "（二）因两次拒绝签署立法会通过的法案而解散立法会，重选的立法会仍以全体议员三分之二多数通过所争议的原案，而行政长官在三十日内拒绝签署；")
     "第54条第（二）项（及第71条第（七）项、第144条第2款）写作“三分之二多数”而未写第51条的“不少于”三字；当全体议员人数为3的倍数（如2012年修正后澳门立法会33席）时，22票处于精确2/3端点，含本数与严格大于两种读法结果相反。"
-    "两读法并列保留为待法学核查的候选解释（.unverified），不自行裁断。"
+    "两读法并列保留为待法学核查的候选解释（.unverified）；参看《澳门立法会议事规则》第56条b/c项、第81条第1款与第133条第1款，含本数（≥2/3）具备更强体系依据，严格大于仅作敏感性对照；且子条件比较器分歧不自动推出第54/71/144条最终决定必然相异（若其他前提未满足，两路最终均不成立）。"
     (fun c =>
       let valid := c.totalMembers > 0 && c.yesVotes ≤ c.totalMembers
       { inclusiveAtLeastTwoThirds := valid && atLeastTwoThirds.meets c.yesVotes c.totalMembers
@@ -1134,10 +1188,12 @@ theorem art63_fifteen_year_exact_boundary (f : Art63PrincipalOfficialFacts) :
       | _ => .established)
     (conclusion := "第64条第（三）项对外事务须具备中央人民政府依本法的授权，其余五项属特区政府固有行政职权。")
 
-theorem art64_external_affairs_requires_central_authorization (c : FactStatus) :
+theorem art64_external_affairs_requires_central_authorization (p : Art64GovPower) (c : FactStatus) :
+    art64PowerAuthorized.expected p c =
+      (match p with | .conductExternalAffairs => c | _ => .established) ∧
     art64PowerAuthorized.expected .conductExternalAffairs c = c ∧
     art64PowerAuthorized.expected .prepareBudgetAndAccounts c = .established := by
-  exact ⟨rfl, rfl⟩
+  cases p <;> exact ⟨rfl, rfl, rfl⟩
 
 /-- 第 65 条政府遵守法律及对立法会负责三项义务核定事实。 -/
 @[legal_model] structure Art65AccountabilityToLaFacts where

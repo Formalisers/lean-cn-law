@@ -236,12 +236,26 @@ theorem art5_fifty_year_exact_calendar_end :
   decide
 
 theorem art5_window_boundary_and_outside_undetermined
-    (noSoc cap : FactStatus) :
+    (f : Art5SystemContinuityFacts) (noSoc cap : FactStatus) :
+    (f.queryDate.valid = false → art5SystemContinuity.expected f = .undetermined) ∧
+    (f.queryDate.valid = true →
+      art5SystemContinuity.expected f =
+        if macaoEstablishmentDate.le f.queryDate && f.queryDate.le ⟨2049, 12, 20⟩ then
+          FactStatus.and f.noSocialistSystemOrPolicy f.maintainsCapitalistSystemAndLifestyle
+        else .undetermined) ∧
     (art5SystemContinuity.expected ⟨⟨2049, 12, 20⟩, noSoc, cap⟩ =
       FactStatus.and noSoc cap) ∧
     (art5SystemContinuity.expected ⟨⟨2049, 12, 21⟩, noSoc, cap⟩ = .undetermined) ∧
     (art5SystemContinuity.expected ⟨⟨1999, 12, 19⟩, noSoc, cap⟩ = .undetermined) := by
-  cases noSoc <;> cases cap <;> decide
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro hinv
+    simp [art5SystemContinuity, LegalModel.withExpected, hinv]
+  · intro hval
+    have hend : art5FiftyYearEndDate.expected = some ⟨2049, 12, 20⟩ := art5_fifty_year_exact_calendar_end
+    simp [art5SystemContinuity, LegalModel.withExpected, hval, hend]
+  · cases noSoc <;> cases cap <;> decide
+  · cases noSoc <;> cases cap <;> decide
+  · cases noSoc <;> cases cap <;> decide
 
 /-! ## 第 6 条：私有财产权的法律保护 -/
 

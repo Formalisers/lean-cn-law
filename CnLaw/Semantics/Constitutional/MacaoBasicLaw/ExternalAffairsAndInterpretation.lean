@@ -108,25 +108,49 @@ theorem art136_requires_macao_china_name (field : Art136ExternalField) (n : Fact
 
 /-! ## 第 137、138 条：国际组织参与四类矩阵与国际协议适用机制 -/
 
-/-- 第 137 条国际组织与国际会议参与核定事实。 -/
+/-- 第 137 条国际组织与国际会议参与及既有席位延续核定事实。
+完整区分四款情形：第 1 款以国家为单位、第 2 款不以国家为单位的直接参与，
+以及第 3 款（中国已参加且澳门已以某种形式参加，中央采取措施保持地位）与
+第 4 款（中国尚未参加而澳门已以某种形式参加，中央安排继续参加）。 -/
 @[legal_model] structure Art137IntlOrgFacts where
   limitedToStates : FactStatus
   relatesToMacaoAppropriateField : FactStatus
   asPrcDelegationOrPermittedCapacity : FactStatus
   usesMacaoChinaName : FactStatus
+  prcIsMember : FactStatus
+  macaoPreviouslyParticipated : FactStatus
+  centralMeasuresMaintainStatus : FactStatus
+  centralArrangementsContinueParticipation : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 137 条：以国家为单位参加的国际组织/会议，须涉澳门适当领域并作为中国代表团成员或经中央及该组织允许的身份参加，以“中国澳门”名义发表意见；
-不以国家为单位参加的，澳门特区可直接以“中国澳门”名义参加。 -/
-@[legal_model] def art137IntlOrgParticipationValid : LegalModel (Art137IntlOrgFacts → FactStatus) :=
+/-- 第 137 条双组件评估结果：第 1–2 款一般参与是否合规，以及第 3–4 款既有席位维持/继续参加安排是否具备
+（澳门从未参加者第 3–4 款不适用，返回 `.undetermined`）。 -/
+@[legal_model] structure Art137IntlOrgOutcome where
+  generalParticipationPermitted : FactStatus
+  priorSeatContinuationArranged : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 137 条：四款完整矩阵——
+（1）以国家为单位的组织/会议须涉澳门适当领域、以中国代表团成员或获准身份参加并以“中国澳门”发表意见；
+（2）不以国家为单位的组织/会议可直接以“中国澳门”名义参加；
+（3）中国已参加且澳门已参加的组织，由中央采取措施保持澳门适当形式地位；
+（4）中国未参加而澳门已参加的组织，由中央根据情况和需要安排澳门继续参加。 -/
+@[legal_model] def art137IntlOrgParticipationValid : LegalModel (Art137IntlOrgFacts → Art137IntlOrgOutcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 137) "1" "对以国家为单位参加的、同澳门特别行政区有关的、适当领域的国际组织和国际会议，澳门特别行政区政府可派遣代表作为中华人民共和国代表团的成员或以中央人民政府和上述有关国际组织或国际会议允许的身份参加，并以“中国澳门”的名义发表意见。")
-    "第137条区分以国家为单位（须作为中国代表团成员或获中央与该组织允许的身份）与不以国家为单位（直接以“中国澳门”名义参加）两类国际组织/会议路径；第3、4款并明确中央对澳门既往参与地位的维持措施。"
-    "四款统筹覆盖国际组织与会议参与及既有席位延续。"
+    "第137条完整建立四款矩阵：第1、2款区分以国家为单位与非国家单位一般参与路径；第3、4款就澳门既往已参加的国际组织，按中华人民共和国是否已参加分别核验中央保持地位措施（第3款）与继续参加安排（第4款）。"
+    "对澳门从未参加的国际组织，第3、4款既有席位延续分支不适用（priorSeatContinuationArranged 返回 `.undetermined`）。"
     (fun f =>
-      whenStatus f.limitedToStates
-        (FactStatus.all [f.relatesToMacaoAppropriateField, f.asPrcDelegationOrPermittedCapacity, f.usesMacaoChinaName])
-        f.usesMacaoChinaName)
+      let generalOk :=
+        whenStatus f.limitedToStates
+          (FactStatus.all [f.relatesToMacaoAppropriateField, f.asPrcDelegationOrPermittedCapacity, f.usesMacaoChinaName])
+          f.usesMacaoChinaName
+      let priorSeatOk :=
+        whenStatus f.macaoPreviouslyParticipated
+          (whenStatus f.prcIsMember f.centralMeasuresMaintainStatus f.centralArrangementsContinueParticipation)
+          .undetermined
+      { generalParticipationPermitted := generalOk
+        priorSeatContinuationArranged := priorSeatOk })
     (methods := [.literal, .systematic])
     (supporting := [
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 137) "2" "澳门特别行政区可以“中国澳门”的名义参加不以国家为单位参加的国际组织和国际会议。")
@@ -138,15 +162,28 @@ theorem art136_requires_macao_china_name (field : Art136ExternalField) (n : Fact
     ])
 
 theorem art137_state_limited_vs_non_state_orgs (f : Art137IntlOrgFacts) :
-    art137IntlOrgParticipationValid.expected f =
+    let out := art137IntlOrgParticipationValid.expected f
+    out.generalParticipationPermitted =
       whenStatus f.limitedToStates
         (FactStatus.all [f.relatesToMacaoAppropriateField, f.asPrcDelegationOrPermittedCapacity, f.usesMacaoChinaName])
         f.usesMacaoChinaName ∧
-    art137IntlOrgParticipationValid.expected ⟨.established, .established, .negated, .established⟩ = .negated ∧
-    art137IntlOrgParticipationValid.expected ⟨.established, .established, .established, .established⟩ = .established ∧
-    art137IntlOrgParticipationValid.expected ⟨.negated, .negated, .negated, .established⟩ = .established ∧
-    art137IntlOrgParticipationValid.expected ⟨.undetermined, .established, .established, .established⟩ = .undetermined := by
-  exact ⟨rfl, by decide, by decide, by decide, rfl⟩
+    out.priorSeatContinuationArranged =
+      whenStatus f.macaoPreviouslyParticipated
+        (whenStatus f.prcIsMember f.centralMeasuresMaintainStatus f.centralArrangementsContinueParticipation)
+        .undetermined ∧
+    (art137IntlOrgParticipationValid.expected ⟨.established, .established, .negated, .established, .established, .negated, .negated, .negated⟩) =
+      ⟨.negated, .undetermined⟩ ∧
+    (art137IntlOrgParticipationValid.expected ⟨.negated, .negated, .negated, .established, .established, .negated, .established, .established⟩) =
+      ⟨.established, .undetermined⟩ ∧
+    (art137IntlOrgParticipationValid.expected ⟨.negated, .negated, .negated, .established, .established, .established, .established, .negated⟩) =
+      ⟨.established, .established⟩ ∧
+    (art137IntlOrgParticipationValid.expected ⟨.negated, .negated, .negated, .established, .established, .established, .negated, .established⟩) =
+      ⟨.established, .negated⟩ ∧
+    (art137IntlOrgParticipationValid.expected ⟨.negated, .negated, .negated, .established, .negated, .established, .negated, .established⟩) =
+      ⟨.established, .established⟩ ∧
+    (art137IntlOrgParticipationValid.expected ⟨.negated, .negated, .negated, .established, .negated, .established, .established, .negated⟩) =
+      ⟨.established, .negated⟩ := by
+  exact ⟨rfl, rfl, by decide, by decide, by decide, by decide, by decide, by decide⟩
 
 /-- 第 138 条国际协议适用核定事实。 -/
 @[legal_model] structure Art138TreatyFacts where
@@ -286,8 +323,12 @@ theorem art140_assistance_or_authorization_suffices (f : Art140VisaWaiverFacts) 
     "限于经济和贸易机构，不含外交领事机构。"
     (fun f => FactStatus.all [f.isOfficialOrSemiOfficialEconTradeMission, f.basedOnNeed, f.filedWithCentralGovt])
 
-theorem art141_overseas_mission_requires_filing (m n : FactStatus) :
-    art141OverseasMissionCompliant.expected ⟨m, n, .negated⟩ = .negated := by
+theorem art141_overseas_mission_requires_filing (f : Art141OverseasMissionFacts) (m n : FactStatus) :
+    art141OverseasMissionCompliant.expected f =
+      FactStatus.all [f.isOfficialOrSemiOfficialEconTradeMission, f.basedOnNeed, f.filedWithCentralGovt] ∧
+    art141OverseasMissionCompliant.expected ⟨m, n, .negated⟩ = .negated ∧
+    art141OverseasMissionCompliant.expected ⟨.established, .established, .established⟩ = .established := by
+  refine ⟨rfl, ?_, by decide⟩
   cases m <;> cases n <;> decide
 
 /-- 第 142 条明列的外国与中华人民共和国外交关系三档状态。 -/
@@ -357,12 +398,19 @@ theorem art141_overseas_mission_requires_filing (m n : FactStatus) :
       | _, .consularOrOfficial | _, .semiOfficial => f.centralGovApproved)
     (conclusion := "未获承认国家不得在澳设立领事、官方或半官方机构，仅可设民间机构；其他国家在澳设立领事、官方或半官方机构均须经中央人民政府批准。")
 
-theorem art142_unrecognized_state_restricted_to_ngo (c : FactStatus) :
+theorem art142_unrecognized_state_restricted_to_ngo (f : Art142MissionFacts) (c : FactStatus) :
+    art142ForeignMissionPermitted.expected f =
+      (match f.stateTier, f.missionKind with
+       | .unrecognizedState, .nonGovernmental => .established
+       | .unrecognizedState, .consularOrOfficial | .unrecognizedState, .semiOfficial => .negated
+       | _, .nonGovernmental => .established
+       | _, .consularOrOfficial | _, .semiOfficial => f.centralGovApproved) ∧
     art142ForeignMissionPermitted.expected ⟨.unrecognizedState, .consularOrOfficial, c⟩ = .negated ∧
     art142ForeignMissionPermitted.expected ⟨.unrecognizedState, .semiOfficial, c⟩ = .negated ∧
     art142ForeignMissionPermitted.expected ⟨.unrecognizedState, .nonGovernmental, c⟩ = .established ∧
-    art142ForeignMissionPermitted.expected ⟨.formalDiplomaticTies, .consularOrOfficial, .negated⟩ = .negated := by
-  cases c <;> decide
+    art142ForeignMissionPermitted.expected ⟨.formalDiplomaticTies, .consularOrOfficial, .negated⟩ = .negated ∧
+    art142ForeignMissionPermitted.expected ⟨.recognizedNoFormalTie, .semiOfficial, c⟩ = c := by
+  refine ⟨rfl, ?_, ?_, ?_, by decide, rfl⟩ <;> cases c <;> decide
 
 /-! ## 第 143 条：基本法解释权、终审法院强制提请释法与此前判决不受影响 -/
 
@@ -550,38 +598,45 @@ theorem art144_macao_triple_consent_and_basic_policy_red_line (f : Art144Amendme
 
 /-! ## 第 145 条：原有法律采用、原有文件契约有效及 `1999-12-19` 原政府契约过渡审查 -/
 
-/-- 第 145 条原有法律与原政府跨期契约核定事实。 -/
+/-- 第 145 条三层过渡核定事实：原有法律（第 1 款）、原有法律认可的文件证件契约及权利义务（第 2 款），
+以及原澳门政府跨 `1999-12-19` 契约（第 3 款）。 -/
 @[legal_model] structure Art145TransitionFacts where
   isPreExistingMacaoLaw : FactStatus
   declaredConflictingByNpcscAtEstablishment : FactStatus
   laterFoundConflictingAndNotAmended : FactStatus
+  validUnderPriorLawDocumentOrRight : FactStatus
+  documentOrRightConflictsBasicLaw : FactStatus
   contractSignedByPrevMacaoGov : FactStatus
   contractExpiryDate : Ymd
   publiclyDeclaredInconsistentWithJointDecl : FactStatus
   reexaminedAndApprovedBySarGov : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 145 条评估结果：原有法律是否获采用为特区法律（且未因后续抵触失效），以及原澳门政府跨 `1999-12-19` 契约是否继续有效。 -/
+/-- 第 145 条三层评估结果：原有法律采用与有效（第 1 款）、原有文件证件契约及权利义务继续有效受保护（第 2 款），
+以及原澳门政府跨 `1999-12-19` 契约继续有效（第 3 款）。 -/
 @[legal_model] structure Art145Outcome where
   preExistingLawAdoptedAndValid : FactStatus
+  priorDocumentOrRightProtected : FactStatus
   prevGovContractContinuesValid : FactStatus
   deriving DecidableEq, Repr
 
 /-- 第 145 条：成立时原有法律除全国人大常委会宣布抵触者外采用为特区法律；
+根据澳门原有法律取得效力的文件、证件、契约及其所包含的权利和义务，在不抵触本法的前提下继续有效并受承认和保护；
 原澳门政府所签有效期超过 `1999-12-19`（`macaoPreHandoverCutoff.lt contractExpiryDate`）的契约继续有效，
 但经中央人民政府授权机构已公开宣布不符合中葡联合声明过渡期安排而须经特区政府重新审查者，须通过重审方继续有效。 -/
 @[legal_model] def art145TransitionContinuity :
     LegalModel (Art145TransitionFacts → Art145Outcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 145) "3" "原澳门政府所签订的有效期超过一九九九年十二月十九日的契约，除中央人民政府授权的机构已公开宣布为不符合中葡联合声明关于过渡时期安排的规定，须经澳门特别行政区政府重新审查者外，继续有效。")
-    "第145条确立三层过渡延续：（1）原有法律除常委会宣布抵触外采用，日后发现抵触可依法修改或停止生效；（2）不抵触本法的原有文件证件契约权利义务继续有效；（3）原澳门政府所签有效期严格超过1999-12-19的契约原则继续有效，唯公开宣布不符中葡联合声明过渡期安排者须经特区政府重审。"
-    "精确公历日 1999-12-19 作为有效期跨越分界；无效日期返回 `.undetermined`。"
+    "第145条确立三层过渡延续：（1）原有法律除常委会宣布抵触外采用，日后发现抵触可依法修改或停止生效；（2）根据澳门原有法律取得效力的文件、证件、契约及权利义务，在不抵触本法前提下继续有效受承认保护；（3）原澳门政府所签有效期严格超过1999-12-19的契约原则继续有效，唯公开宣布不符中葡联合声明过渡期安排者须经特区政府重审。"
+    "三款分别独立输出；第3款以精确公历日 1999-12-19 作为有效期跨越分界，无效日期返回 `.undetermined`。"
     (fun f =>
       let lawOk := FactStatus.all [
         f.isPreExistingMacaoLaw,
         FactStatus.not f.declaredConflictingByNpcscAtEstablishment,
         FactStatus.not f.laterFoundConflictingAndNotAmended
       ]
+      let docRightOk := unlessException f.validUnderPriorLawDocumentOrRight f.documentOrRightConflictsBasicLaw
       let contractOk : FactStatus :=
         if !f.contractExpiryDate.valid then .undetermined
         else
@@ -590,6 +645,7 @@ theorem art144_macao_triple_consent_and_basic_policy_red_line (f : Art144Amendme
             (whenStatus f.publiclyDeclaredInconsistentWithJointDecl f.reexaminedAndApprovedBySarGov .established)
             .undetermined
       { preExistingLawAdoptedAndValid := lawOk
+        priorDocumentOrRightProtected := docRightOk
         prevGovContractContinuesValid := contractOk })
     (methods := [.literal, .systematic])
     (supporting := [
@@ -601,23 +657,29 @@ theorem art144_macao_triple_consent_and_basic_policy_red_line (f : Art144Amendme
 
 theorem art145_transition_and_1999_12_19_contract_boundary :
     (art145TransitionContinuity.expected
-      ⟨.established, .negated, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).preExistingLawAdoptedAndValid = .established ∧
+      ⟨.established, .negated, .negated, .established, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).preExistingLawAdoptedAndValid = .established ∧
     (art145TransitionContinuity.expected
-      ⟨.established, .established, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).preExistingLawAdoptedAndValid = .negated ∧
+      ⟨.established, .established, .negated, .established, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).preExistingLawAdoptedAndValid = .negated ∧
     (art145TransitionContinuity.expected
-      ⟨.established, .negated, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).prevGovContractContinuesValid = .established ∧
+      ⟨.established, .negated, .negated, .established, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).priorDocumentOrRightProtected = .established ∧
     (art145TransitionContinuity.expected
-      ⟨.established, .negated, .negated, .established, ⟨1999, 12, 20⟩, .established, .negated⟩).prevGovContractContinuesValid = .negated ∧
+      ⟨.established, .negated, .negated, .established, .established, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).priorDocumentOrRightProtected = .negated ∧
     (art145TransitionContinuity.expected
-      ⟨.established, .negated, .negated, .established, ⟨1999, 12, 19⟩, .negated, .negated⟩).prevGovContractContinuesValid = .undetermined := by
+      ⟨.established, .negated, .negated, .established, .negated, .established, ⟨1999, 12, 20⟩, .negated, .negated⟩).prevGovContractContinuesValid = .established ∧
+    (art145TransitionContinuity.expected
+      ⟨.established, .negated, .negated, .established, .negated, .established, ⟨1999, 12, 20⟩, .established, .negated⟩).prevGovContractContinuesValid = .negated ∧
+    (art145TransitionContinuity.expected
+      ⟨.established, .negated, .negated, .established, .negated, .established, ⟨1999, 12, 19⟩, .negated, .negated⟩).prevGovContractContinuesValid = .undetermined := by
   decide
 
-/-- 第 145 条双输出全称刻画与三态未决/无效日期传播定理（锁定有效日期与无效日期全分支）。 -/
+/-- 第 145 条三输出全称刻画与三态未决/无效日期传播定理（锁定原法、原有文件证件契约权利义务与原政府跨期契约全分支）。 -/
 theorem art145_full_outcome_universal (f : Art145TransitionFacts) :
     let out := art145TransitionContinuity.expected f
     out.preExistingLawAdoptedAndValid = FactStatus.all [f.isPreExistingMacaoLaw,
       FactStatus.not f.declaredConflictingByNpcscAtEstablishment,
       FactStatus.not f.laterFoundConflictingAndNotAmended] ∧
+    out.priorDocumentOrRightProtected =
+      unlessException f.validUnderPriorLawDocumentOrRight f.documentOrRightConflictsBasicLaw ∧
     (f.contractExpiryDate.valid = false → out.prevGovContractContinuesValid = .undetermined) ∧
     (f.contractExpiryDate.valid = true →
       out.prevGovContractContinuesValid =
@@ -626,9 +688,10 @@ theorem art145_full_outcome_universal (f : Art145TransitionFacts) :
           (whenStatus f.publiclyDeclaredInconsistentWithJointDecl f.reexaminedAndApprovedBySarGov .established)
           .undetermined) ∧
     (art145TransitionContinuity.expected
-      ⟨.established, .undetermined, .negated, .established, ⟨1999, 12, 20⟩, .undetermined, f.reexaminedAndApprovedBySarGov⟩) =
-      ⟨.undetermined, .undetermined⟩ := by
-  refine ⟨rfl, ?_, ?_, rfl⟩
+      ⟨.established, .undetermined, .negated, .established, .undetermined,
+       .established, ⟨1999, 12, 20⟩, .undetermined, f.reexaminedAndApprovedBySarGov⟩) =
+      ⟨.undetermined, .undetermined, .undetermined⟩ := by
+  refine ⟨rfl, rfl, ?_, ?_, rfl⟩
   · intro hinv
     simp [art145TransitionContinuity, LegalModel.literal, hinv]
   · intro hval

@@ -55,9 +55,14 @@ theorem art82_court_power_iff (c a : FactStatus) :
     "第19条第3款关于国防、外交国家行为事实证明文件的约束力另见第89条第1款明文但书。"
     (fun f => unlessException f.subordinateOnlyToLaw f.subjectToExternalInterference)
 
-theorem art83_interference_violates_independence (s : FactStatus) :
-    art83JudicialIndependence.expected ⟨s, .established⟩ = .negated := by
-  cases s <;> rfl
+theorem art83_interference_violates_independence (f : Art83IndependenceFacts) :
+    art83JudicialIndependence.expected f =
+      unlessException f.subordinateOnlyToLaw f.subjectToExternalInterference ∧
+    art83JudicialIndependence.expected ⟨f.subordinateOnlyToLaw, .established⟩ = .negated ∧
+    art83JudicialIndependence.expected ⟨.established, .negated⟩ = .established := by
+  cases f with
+  | mk s i =>
+    cases s <;> cases i <;> decide
 
 /-- 第 84 条明列的三级普通法院。 -/
 @[legal_model, legal_non_action] inductive Art84CourtTier where
@@ -115,9 +120,14 @@ theorem art84_only_cfa_has_final_adjudication (t : Art84CourtTier) :
         "第85条第1款授权初级法院按需设立专门法庭。"
     ])
 
-theorem art85_criminal_instruction_tribunal_mandatory (s : FactStatus) :
-    art85PrimaryCourtStructure.expected ⟨s, .negated⟩ = .negated := by
-  cases s <;> rfl
+theorem art85_criminal_instruction_tribunal_mandatory (f : Art85PrimaryCourtFacts) :
+    art85PrimaryCourtStructure.expected f =
+      FactStatus.and f.specializedTribunalsByNeed f.criminalInstructionTribunalRetained ∧
+    art85PrimaryCourtStructure.expected ⟨f.specializedTribunalsByNeed, .negated⟩ = .negated ∧
+    art85PrimaryCourtStructure.expected ⟨.established, .established⟩ = .established := by
+  cases f with
+  | mk s c =>
+    cases s <;> cases c <;> decide
 
 /-- 第 86 条行政法院管辖的两类诉讼。 -/
 @[legal_model, legal_non_action] inductive Art86AdminCourtCaseKind where
@@ -149,36 +159,43 @@ theorem art86_admin_and_tax_appeals_go_to_intermediate_court (k : Art86AdminCour
 
 /-! ## 第 87、88、89 条：法官任免、终审法院法官免职文本不对称、院长资格与法官独立豁免 -/
 
-/-- 第 87 条法官任免核定事实。 -/
+/-- 第 87 条法官任免核定事实。
+严格区分任命备案（`appointmentFiledWithNpcsc`）与免职备案（`removalFiledWithNpcsc`）两次独立备案事件，
+并显式校验行政长官免职决定（`ceDecidedRemoval`，同时适用于第 2 款普通法官与第 3 款终审法院法官）。 -/
 @[legal_model] structure Art87JudgeFacts where
   isCfaJudge : Bool
   recommendedByIndependentCommission : FactStatus
   meetsProfessionalQualification : FactStatus
   isForeignNational : FactStatus
   appointedByCe : FactStatus
+  appointmentFiledWithNpcsc : FactStatus
   unableToDischargeOrMisbehavior : FactStatus
   tribunalLocalJudgeCount : Nat
   recommendedByJudgeTribunal : FactStatus
   recommendedByLaInquiryCommittee : FactStatus
-  filedWithNpcsc : FactStatus
+  ceDecidedRemoval : FactStatus
+  removalFiledWithNpcsc : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 87 条评估结果：任命是否合规（允许外籍专业合格法官）、免职是否合规，以及是否已满足终审法院法官备案要求。 -/
+/-- 第 87 条评估结果：分别输出任命合规（`appointmentCompliant`）、免职程序合规（`removalProcedureCompliant`）
+以及包含实体事由的完整免职合规（`removalCompliant`），避免将终审法院法官免职的独立审议程序混同为无事由免职。 -/
 @[legal_model] structure Art87JudgeOutcome where
   appointmentCompliant : FactStatus
+  removalProcedureCompliant : FactStatus
   removalCompliant : FactStatus
   deriving DecidableEq, Repr
 
 /-- 第 87 条：法官选用以专业资格为标准（符合标准的外籍法官也可聘用，不因外籍否定）；
-普通法官免职须具备两项实体事由之一并经终审法院院长任命的 ≥ 3 名当地法官审议庭建议；
-终审法院法官免职由行政长官根据立法会议员组成的审议委员会建议决定；
-终审法院法官的任命和免职须报全国人大常委会备案。 -/
+普通法官免职须具备实体事由、经终审法院院长任命的 ≥ 3 名当地法官审议庭建议并由行政长官决定免职；
+终审法院法官免职程序须经立法会议员审议委员会建议、行政长官决定并报全国人大常委会备案，
+完整免职合规另须具备实体法定事由（第 2 款主体为全体法官，配套《司法官通则》第 10/1999 号法律第 5、60、61、72、83 条及第 8/2025 号法律修订亦要求法定依据）；
+终审法院法官的任命备案与免职备案分别独立核验。 -/
 @[legal_model] def art87JudgeAppointmentAndRemoval :
     LegalModel (Art87JudgeFacts → Art87JudgeOutcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 87) "2" "法官只有在无力履行其职责或行为与其所任职务不相称的情况下，行政长官才可根据终审法院院长任命的不少于三名当地法官组成的审议庭的建议，予以免职。")
-    "第87条区分法官任命（独立委员会推荐 + 专业资格 + 行政长官任命，允许外籍）与两级免职程序（普通法官需≥3名当地法官审议庭建议及法定事由；终审法院法官由行政长官据立法会议员审议委员会建议决定；终审法院法官任免均须报全国人大常委会备案）。"
-    "注意：第87条第3款就终审法院法官免职未写明立法会议员审议委员会的最低人数门槛，亦未重复写明第2款两项实体事由，本模型按原文忠实呈现该结构差异供法学复核。"
+    "第87条区分独立任命合规（独立委员会推荐+专业资格+行政长官任命，终审法官另须任命备案）、免职程序合规（普通法官≥3名当地法官审议庭建议+行政长官决定；终审法官立法会议员审议委员会建议+行政长官决定+免职备案）与完整免职合规（程序合规合取法定实体事由）。"
+    "第87条第3款另设终审法院法官免职的立法会议员审议委员会（未在基本法原文写明最低人数），但不解除第2款实体事由限制（参看澳门第10/1999号法律《司法官通则》及第8/2025号法律修订）；第2款两类事由能否穷尽全部退出情形留交法学复核。"
     (fun f =>
       let foreignAllowed : FactStatus :=
         match f.isForeignNational with
@@ -187,17 +204,19 @@ theorem art86_admin_and_tax_appeals_go_to_intermediate_court (k : Art86AdminCour
         f.recommendedByIndependentCommission, f.meetsProfessionalQualification,
         foreignAllowed, f.appointedByCe
       ]
-      let appCompliant := if f.isCfaJudge then FactStatus.and baseApp f.filedWithNpcsc else baseApp
-      let remCompliant :=
+      let appCompliant := if f.isCfaJudge then FactStatus.and baseApp f.appointmentFiledWithNpcsc else baseApp
+      let remProcCompliant :=
         if f.isCfaJudge then
-          FactStatus.and f.recommendedByLaInquiryCommittee f.filedWithNpcsc
+          FactStatus.all [f.recommendedByLaInquiryCommittee, f.ceDecidedRemoval, f.removalFiledWithNpcsc]
         else
           FactStatus.all [
-            f.unableToDischargeOrMisbehavior,
             FactStatus.ofBool (decide (3 ≤ f.tribunalLocalJudgeCount)),
-            f.recommendedByJudgeTribunal
+            f.recommendedByJudgeTribunal,
+            f.ceDecidedRemoval
           ]
+      let remCompliant := FactStatus.and f.unableToDischargeOrMisbehavior remProcCompliant
       { appointmentCompliant := appCompliant
+        removalProcedureCompliant := remProcCompliant
         removalCompliant := remCompliant })
     (methods := [.literal, .systematic])
     (supporting := [
@@ -206,45 +225,63 @@ theorem art86_admin_and_tax_appeals_go_to_intermediate_court (k : Art86AdminCour
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 87) "3" "终审法院法官的免职由行政长官根据澳门特别行政区立法会议员组成的审议委员会的建议决定。")
         "第87条第3款规定终审法院法官免职之立法会议员审议委员会机制。",
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 87) "4" "终审法院法官的任命和免职须报全国人民代表大会常务委员会备案。")
-        "第87条第4款规定终审法院法官任免报全国人大常委会备案。"
+        "第87条第4款规定终审法院法官任命与免职均须分别报全国人大常委会备案。"
     ])
 
-/-- 第 87 条普通法官 3 名当地法官审议庭下限与外籍法官可聘用定理，及与终审法院法官免职条款的结构不对称对照。 -/
+/-- 第 87 条边界对照定理：验证外籍合格法官可任命、普通法官 2 人 vs 3 人审议庭、普通法官未经行政长官决定不合规、
+终审法院法官“任命已备案而免职未备案”时任命合规且免职不合规，以及终审法院法官在程序齐备下实体事由三态（成立/未决/否定）分别得出成立/未决/否定。 -/
 theorem art87_tribunal_three_judge_min_and_cfa_asymmetry :
     (art87JudgeAppointmentAndRemoval.expected
-      ⟨false, .established, .established, .established, .established,
-       .established, 3, .established, .negated, .negated⟩).appointmentCompliant = .established ∧
+      ⟨false, .established, .established, .established, .established, .negated,
+       .established, 3, .established, .negated, .established, .negated⟩).appointmentCompliant = .established ∧
     (art87JudgeAppointmentAndRemoval.expected
-      ⟨false, .established, .established, .negated, .established,
-       .established, 2, .established, .negated, .negated⟩).removalCompliant = .negated ∧
+      ⟨false, .established, .established, .negated, .established, .negated,
+       .established, 2, .established, .negated, .established, .negated⟩).removalCompliant = .negated ∧
     (art87JudgeAppointmentAndRemoval.expected
-      ⟨false, .established, .established, .negated, .established,
-       .established, 3, .established, .negated, .negated⟩).removalCompliant = .established ∧
+      ⟨false, .established, .established, .negated, .established, .negated,
+       .established, 3, .established, .negated, .established, .negated⟩).removalCompliant = .established ∧
     (art87JudgeAppointmentAndRemoval.expected
-      ⟨true, .established, .established, .negated, .established,
-       .negated, 0, .negated, .established, .established⟩).removalCompliant = .established ∧
+      ⟨false, .established, .established, .negated, .established, .negated,
+       .established, 3, .established, .negated, .negated, .negated⟩).removalCompliant = .negated ∧
     (art87JudgeAppointmentAndRemoval.expected
-      ⟨true, .established, .established, .negated, .established,
-       .established, 0, .negated, .established, .negated⟩).removalCompliant = .negated := by
+      ⟨true, .established, .established, .negated, .established, .established,
+       .established, 0, .negated, .established, .established, .negated⟩) =
+      ⟨.established, .negated, .negated⟩ ∧
+    (art87JudgeAppointmentAndRemoval.expected
+      ⟨true, .established, .established, .negated, .established, .established,
+       .established, 0, .negated, .established, .established, .established⟩) =
+      ⟨.established, .established, .established⟩ ∧
+    (art87JudgeAppointmentAndRemoval.expected
+      ⟨true, .established, .established, .negated, .established, .established,
+       .undetermined, 0, .negated, .established, .established, .established⟩) =
+      ⟨.established, .established, .undetermined⟩ ∧
+    (art87JudgeAppointmentAndRemoval.expected
+      ⟨true, .established, .established, .negated, .established, .established,
+       .negated, 0, .negated, .established, .established, .established⟩) =
+      ⟨.established, .established, .negated⟩ := by
   decide
 
-/-- 第 87 条双输出全称刻画与三态未决传播定理（锁定普通法官与终审法院法官任免双组件及未决不塌缩）。 -/
+/-- 第 87 条三输出全称刻画与三态未决传播定理（锁定普通法官与终审法院法官任命、免职程序与完整免职三组件）。 -/
 theorem art87_full_outcome_universal (f : Art87JudgeFacts) :
     let out := art87JudgeAppointmentAndRemoval.expected f
     let baseApp := FactStatus.all [f.recommendedByIndependentCommission, f.meetsProfessionalQualification,
       .established, f.appointedByCe]
-    out.appointmentCompliant = (if f.isCfaJudge then FactStatus.and baseApp f.filedWithNpcsc else baseApp) ∧
-    out.removalCompliant =
-      (if f.isCfaJudge then FactStatus.and f.recommendedByLaInquiryCommittee f.filedWithNpcsc
-       else FactStatus.all [f.unableToDischargeOrMisbehavior,
-         FactStatus.ofBool (decide (3 ≤ f.tribunalLocalJudgeCount)), f.recommendedByJudgeTribunal]) ∧
+    let remProc :=
+      if f.isCfaJudge then
+        FactStatus.all [f.recommendedByLaInquiryCommittee, f.ceDecidedRemoval, f.removalFiledWithNpcsc]
+      else
+        FactStatus.all [FactStatus.ofBool (decide (3 ≤ f.tribunalLocalJudgeCount)),
+          f.recommendedByJudgeTribunal, f.ceDecidedRemoval]
+    out.appointmentCompliant = (if f.isCfaJudge then FactStatus.and baseApp f.appointmentFiledWithNpcsc else baseApp) ∧
+    out.removalProcedureCompliant = remProc ∧
+    out.removalCompliant = FactStatus.and f.unableToDischargeOrMisbehavior remProc ∧
     (art87JudgeAppointmentAndRemoval.expected
-      ⟨true, .established, .established, .undetermined, .established,
-       .established, 3, .established, .established, .undetermined⟩) =
-      ⟨.undetermined, .undetermined⟩ := by
-  refine ⟨?_, rfl, rfl⟩
+      ⟨true, .established, .established, .undetermined, .established, .undetermined,
+       .established, 3, .established, .established, .established, .undetermined⟩) =
+      ⟨.undetermined, .undetermined, .undetermined⟩ := by
+  refine ⟨?_, rfl, rfl, rfl⟩
   cases f with
-  | mk isCfa rec qual forNat app unab cnt trib laComm filed =>
+  | mk isCfa rec qual forNat app appFiled unab cnt trib laComm ceDec remFiled =>
     cases forNat <;> rfl
 
 /-- 第 88 条各级法院院长选任与终审法院院长特别资格核定事实。 -/
@@ -397,9 +434,12 @@ theorem art90_procurator_general_vs_prosecutor_channels (f : Art90ProsecutionFac
     "不涵盖法官与检察官本身的任免制度。"
     (fun f => whenStatus f.isJudicialAuxiliaryPersonnel f.followsRetainedAppointmentSystem .undetermined)
 
-theorem art91_auxiliary_system_retained (r : FactStatus) :
-    art91JudicialAuxiliaryRetained.expected ⟨.established, r⟩ = r := by
-  rfl
+theorem art91_auxiliary_system_retained (f : Art91AuxPersonnelFacts) :
+    art91JudicialAuxiliaryRetained.expected f =
+      whenStatus f.isJudicialAuxiliaryPersonnel f.followsRetainedAppointmentSystem .undetermined ∧
+    art91JudicialAuxiliaryRetained.expected ⟨.established, f.followsRetainedAppointmentSystem⟩ =
+      f.followsRetainedAppointmentSystem := by
+  exact ⟨rfl, rfl⟩
 
 /-- 第 92 条：当地和外来律师执业规定。 -/
 @[legal_model] structure Art92LawyerPracticeFacts where
@@ -469,10 +509,26 @@ theorem art93_interregional_assistance_iff (f : Art93InterregionalJudicialFacts)
     "原文使用“协助和授权”合取表述。"
     (fun f => FactStatus.all [f.counterpartIsForeignState, f.assistedByCentralGovt, f.authorizedByCentralGovt])
 
-theorem art94_requires_central_assistance_and_authorization (c : FactStatus) :
-    art94ForeignJudicialAssistance.expected ⟨c, .established, .negated⟩ = .negated ∧
+theorem art94_requires_central_assistance_and_authorization (f : Art94ForeignJudicialFacts) :
+    art94ForeignJudicialAssistance.expected f =
+      FactStatus.all [f.counterpartIsForeignState, f.assistedByCentralGovt, f.authorizedByCentralGovt] ∧
+    (art94ForeignJudicialAssistance.expected f = .established ↔
+      f.counterpartIsForeignState = .established ∧
+      f.assistedByCentralGovt = .established ∧
+      f.authorizedByCentralGovt = .established) ∧
+    (art94ForeignJudicialAssistance.expected f = .negated ↔
+      f.counterpartIsForeignState = .negated ∨
+      f.assistedByCentralGovt = .negated ∨
+      f.authorizedByCentralGovt = .negated) ∧
+    art94ForeignJudicialAssistance.expected ⟨.established, .negated, .established⟩ = .negated ∧
+    art94ForeignJudicialAssistance.expected ⟨.established, .undetermined, .established⟩ = .undetermined ∧
+    art94ForeignJudicialAssistance.expected ⟨.established, .established, .negated⟩ = .negated ∧
     art94ForeignJudicialAssistance.expected ⟨.established, .established, .established⟩ = .established := by
-  cases c <;> decide
+  refine ⟨rfl, ?_, ?_, by decide, by decide, by decide, by decide⟩
+  · simp only [art94ForeignJudicialAssistance, LegalModel.literal, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+  · simp only [art94ForeignJudicialAssistance, LegalModel.literal, all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
 
 /-! ## 第 95、96 条：非政权性市政机构 -/
 
@@ -512,9 +568,14 @@ theorem art94_requires_central_assistance_and_authorization (c : FactStatus) :
       else .negated)
     (conclusion := "市政机构必须保持非政权性质并在政府委托下提供相应公共服务及咨询意见。")
 
-theorem art95_political_municipal_organ_prohibited (e : FactStatus) (s : Art95MunicipalService) :
-    art95MunicipalOrganValid.expected ⟨.negated, e, s⟩ = .negated := by
-  cases s <;> cases e <;> decide
+theorem art95_political_municipal_organ_prohibited (f : Art95MunicipalFacts) :
+    art95MunicipalOrganValid.expected f =
+      FactStatus.and f.isNonPoliticalOrgan f.entrustedByGovernment ∧
+    art95MunicipalOrganValid.expected ⟨.negated, f.entrustedByGovernment, f.service⟩ = .negated ∧
+    art95MunicipalOrganValid.expected ⟨.established, .established, f.service⟩ = .established := by
+  cases f with
+  | mk np e s =>
+    cases s <;> cases np <;> cases e <;> decide
 
 /-- 第 96 条：市政机构的职权和组成由法律规定。 -/
 @[legal_model] structure Art96MunicipalLawFacts where
@@ -608,7 +669,16 @@ theorem art97_non_pr_allowed_only_under_four_exceptions (f : Art97PublicServantF
         "第98条第2款保障退休金和赡养费不低于原标准且不因国籍居住地歧视。"
     ])
 
-theorem art98_pay_or_pension_cut_by_one_fen_violates (basePay basePen : Nat) :
+theorem art98_pay_or_pension_cut_by_one_fen_violates (f : Art98RetainedServantFacts) (basePay basePen : Nat) :
+    art98RetainedProtectionCompliant.expected f =
+      whenStatus f.servedBeforeHandover
+        (FactStatus.and
+          (FactStatus.and (FactStatus.ofBool (decide (f.previousPayAndBenefitsFen ≤ f.newPayAndBenefitsFen)))
+            f.priorSeniorityPreserved)
+          (whenStatus f.retiredAfterHandover
+            (FactStatus.ofBool (decide (f.previousStandardPensionFen ≤ f.paidPensionAndMaintenanceFen)))
+            .established))
+        .undetermined ∧
     art98RetainedProtectionCompliant.expected
       ⟨.established, basePay, basePay + 1, .established, .negated, 0, 0⟩ = .negated ∧
     art98RetainedProtectionCompliant.expected
@@ -617,6 +687,7 @@ theorem art98_pay_or_pension_cut_by_one_fen_violates (basePay basePen : Nat) :
       ⟨.established, basePay, basePay, .established, .established, basePen, basePen⟩ = .established := by
   have h1 : ¬ (basePay + 1 ≤ basePay) := by omega
   have h2 : ¬ (basePen + 1 ≤ basePen) := by omega
+  refine ⟨rfl, ?_⟩
   simp [art98RetainedProtectionCompliant, LegalModel.literal, whenStatus,
     FactStatus.and, FactStatus.ofBool, h1, h2]
 
@@ -648,9 +719,21 @@ theorem art98_pay_or_pension_cut_by_one_fen_violates (basePay basePen : Nat) :
         "第99条第3款限定个人身份及对澳门特区负责。"
     ])
 
-theorem art99_non_individual_capacity_barred (a b c d : FactStatus) :
-    art99ForeignEmploymentValid.expected ⟨a, b, c, .negated, d⟩ = .negated := by
-  cases a <;> cases b <;> cases c <;> cases d <;> decide
+theorem art99_non_individual_capacity_barred (f : Art99ForeignServantFacts) :
+    art99ForeignEmploymentValid.expected f =
+      FactStatus.all [
+        FactStatus.or (unlessException f.isFormerMacaoServantOrPrIdHolder f.barredByOtherBasicLawProvision)
+          f.isAdvisorOrSpecialistPost,
+        f.engagedInIndividualCapacityOnly,
+        f.accountableToMacaoSar] ∧
+    art99ForeignEmploymentValid.expected
+      ⟨f.isFormerMacaoServantOrPrIdHolder, f.barredByOtherBasicLawProvision,
+       f.isAdvisorOrSpecialistPost, .negated, f.accountableToMacaoSar⟩ = .negated := by
+  refine ⟨rfl, ?_⟩
+  cases f with
+  | mk a b c _ d =>
+    dsimp only
+    cases a <;> cases b <;> cases c <;> cases d <;> decide
 
 /-- 第 100 条公务人员凭资格、经验和才能任用提升核定事实。 -/
 @[legal_model] structure Art100MeritFacts where
@@ -734,7 +817,7 @@ theorem art100_merit_conjunction (f : Art100MeritFacts) :
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 102) "1" "澳门特别行政区行政长官、主要官员、立法会主席、终审法院院长、检察长在就职时，除按本法第一百零一条的规定宣誓外，还必须宣誓效忠中华人民共和国。")
     "第102条额外效忠中华人民共和国宣誓义务精确适用于五类核心首长职位：行政长官、主要官员、立法会主席、终审法院院长、检察长。"
-    "其余第101条公职人员（行政会委员、非主席立法会议员、非终审法院院长法官、非检察长检察官）在基本法第102条原文中属有意分层留白。"
+    "其余第101条公职人员（行政会委员、非主席立法会议员、非终审法院院长法官、非检察长检察官）未列入基本法第102条正文；本函数仅刻画基本法正文列名分层，不外推澳门第4/1999号法律（2024年重新公布版）附件中的实际誓词文本。"
     (fun
       | .chiefExecutive | .principalOfficial | .laPresident | .cfaPresident | .procuratorGeneral => true
       | .execCouncilMember | .ordinaryLegislator | .ordinaryJudge | .ordinaryProsecutor => false)
@@ -745,11 +828,12 @@ theorem art101_all_six_office_groups_require_sar_oath (o : Art101OathOffice) :
 
 theorem art101_art102_two_tier_oath_stratification (o : Art101OathOffice) :
     art101SarOathRequired.expected o = true ∧
-    (art102PrcOathRequired.expected o = true → art101SarOathRequired.expected o = true) ∧
-    art102PrcOathRequired.expected .chiefExecutive = true ∧
-    art102PrcOathRequired.expected .laPresident = true ∧
-    art102PrcOathRequired.expected .ordinaryLegislator = false ∧
-    art102PrcOathRequired.expected .execCouncilMember = false := by
+    (art102PrcOathRequired.expected o = true ↔
+      o = .chiefExecutive ∨ o = .principalOfficial ∨ o = .laPresident ∨
+      o = .cfaPresident ∨ o = .procuratorGeneral) ∧
+    (art102PrcOathRequired.expected o = false ↔
+      o = .execCouncilMember ∨ o = .ordinaryLegislator ∨
+      o = .ordinaryJudge ∨ o = .ordinaryProsecutor) := by
   cases o <;> decide
 
 end CnLaw.Semantics.Constitutional.MacaoBasicLaw.JudiciaryAndPublicService

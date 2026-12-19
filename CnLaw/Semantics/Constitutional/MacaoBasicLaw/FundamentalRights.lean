@@ -128,13 +128,16 @@ theorem art24_seven_year_and_eighteen_age_boundaries :
       ⟨.negated, .negated, .established, .negated, .negated, some 0, .negated, .established, some 18⟩ = .negated) := by
   decide
 
-/-- 待法学复核的文本范围不对称边界定理：一名在澳门出生、年满 10 周岁（未满 18 周岁）、
-非中国公民且非葡萄牙籍、尚未在澳连续住满 7 年的未成年人，若其父母系第（三）/（四）项葡籍永久性居民或
-第（一）/（二）项中国籍永久性居民（而非第（五）项“其他人”永久性居民），则按第 24 条第 2 款字面六项
-均无法直接归入永久性居民（因第（六）项明文仅指“第（五）项所列永久性居民”）。 -/
+/-- 待法学复核的文本范围不对称边界定理及本人第（五）项 7 年对照：
+一名在澳门出生、年满 10 周岁（未满 18 周岁）、非中国籍且非葡籍、以澳门为永久居住地的未成年人，
+若其父母并非第（五）项永久性居民（例如属第（一）至（四）项），则单凭亲子派生路径第（六）项无法适用：
+连续通常居住 3 年时按基本法第 24 条第 2 款六项整体返回 `.negated`，但若本人连续通常居住满 7 年则可独立凭第（五）项返回 `.established`
+（澳门本地细则另见澳门第 8/1999 号法律第 1 条第 1 款第 9 项）。 -/
 theorem art24_item6_limited_to_item5_parents_boundary :
     art24IsPermanentResident.expected
-      ⟨.negated, .negated, .established, .negated, .negated, some 3, .established, .negated, some 10⟩ = .negated := by
+      ⟨.negated, .negated, .established, .negated, .negated, some 3, .established, .negated, some 10⟩ = .negated ∧
+    art24IsPermanentResident.expected
+      ⟨.negated, .negated, .established, .negated, .negated, some 7, .established, .negated, some 10⟩ = .established := by
   decide
 
 /-- 第 24 条第 2 款全部六项永久性居民资格全称刻画（锁定第（一）至（六）项、7 年门槛、18 周岁门槛及 `none` 未决传播）。 -/
@@ -217,10 +220,15 @@ theorem art24_permanent_resident_universal (f : Art24PermanentResidentFacts) :
       else .negated)
     (conclusion := "澳门居民不得因十项受保护事由任一项而受到歧视。")
 
-theorem art25_discrimination_on_any_ground_violates (g : Art25ProtectedGround) :
-    art25EqualityCompliant.expected ⟨.established, g, .established⟩ = .negated ∧
-    art25EqualityCompliant.expected ⟨.established, g, .negated⟩ = .established := by
-  cases g <;> decide
+theorem art25_discrimination_on_any_ground_violates (f : Art25EqualityFacts) :
+    art25EqualityCompliant.expected f =
+      whenStatus f.isMacaoResident (FactStatus.not f.discriminatedBasedOnGround) .undetermined ∧
+    art25EqualityCompliant.expected ⟨.established, f.ground, .established⟩ = .negated ∧
+    art25EqualityCompliant.expected ⟨.established, f.ground, .negated⟩ = .established ∧
+    art25EqualityCompliant.expected ⟨.established, f.ground, .undetermined⟩ = .undetermined := by
+  cases f with
+  | mk r g d =>
+    cases r <;> cases g <;> cases d <;> decide
 
 /-! ## 第 26 条：永久性居民的选举权和被选举权 -/
 
@@ -238,10 +246,16 @@ theorem art25_discrimination_on_any_ground_violates (g : Art25ProtectedGround) :
     "具体选民登记与参选资格另由澳门选举法律规定。"
     (fun f => FactStatus.and f.isPermanentResident f.meetsStatutoryElectoralConditions)
 
-theorem art26_requires_permanent_resident (s : FactStatus) :
-    art26ElectoralRights.expected ⟨.negated, s⟩ = .negated ∧
-    (art26ElectoralRights.expected ⟨.established, s⟩ = s) := by
-  cases s <;> decide
+theorem art26_requires_permanent_resident (f : Art26ElectoralRightsFacts) :
+    art26ElectoralRights.expected f =
+      FactStatus.and f.isPermanentResident f.meetsStatutoryElectoralConditions ∧
+    art26ElectoralRights.expected ⟨.negated, f.meetsStatutoryElectoralConditions⟩ = .negated ∧
+    art26ElectoralRights.expected ⟨.established, f.meetsStatutoryElectoralConditions⟩ =
+      f.meetsStatutoryElectoralConditions ∧
+    art26ElectoralRights.expected ⟨.undetermined, .established⟩ = .undetermined := by
+  cases f with
+  | mk pr s =>
+    cases pr <;> cases s <;> decide
 
 /-! ## 第 27 条：言论、新闻、出版、结社、集会、游行、示威、工会与罢工九项自由 -/
 
@@ -285,17 +299,20 @@ theorem art26_requires_permanent_resident (s : FactStatus) :
     (fun isResident fr => if art27Freedoms.expected.contains fr then isResident else .negated)
     (conclusion := "凡经核定为澳门居民者，依法享有第27条全部九项自由。")
 
-theorem art27_resident_enjoys_all_nine_freedoms (fr : Art27Freedom) :
-    art27HasFreedom.expected .established fr = .established ∧
-    art27HasFreedom.expected .undetermined fr = .undetermined := by
-  cases fr <;> decide
+theorem art27_resident_enjoys_all_nine_freedoms (r : FactStatus) (fr : Art27Freedom) :
+    art27HasFreedom.expected r fr = r := by
+  cases fr <;> rfl
 
 /-! ## 第 28 条：人身自由、人身保护令与禁止酷刑 -/
 
-/-- 第 28 条人身自由保障核定事实。 -/
+/-- 第 28 条人身自由保障核定事实。
+字段契约按第 28 条第 2 款原文严格区分：第 1 句并列禁止“逮捕、拘留、监禁”，
+第 2 句人身保护令救济仅列明针对“任意或非法的拘留、监禁”（`arbitraryOrUnlawfulDetentionOrImprisonment`），
+单有任意或非法逮捕而未发生拘留、监禁（`arbitraryOrUnlawfulArrest`）归入人身自由侵害而不自动触发第 2 句人身保护令。 -/
 @[legal_model] structure Art28PersonalLibertyFacts where
   isMacaoResident : FactStatus
-  arbitraryOrUnlawfulRestraint : FactStatus
+  arbitraryOrUnlawfulArrest : FactStatus
+  arbitraryOrUnlawfulDetentionOrImprisonment : FactStatus
   unlawfulBodySearchOrRestriction : FactStatus
   tortureOrInhumanTreatment : FactStatus
   deriving DecidableEq, Repr
@@ -311,16 +328,17 @@ theorem art27_resident_enjoys_all_nine_freedoms (fr : Art27Freedom) :
     LegalModel (Art28PersonalLibertyFacts → Art28LibertyOutcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 28) "2" "澳门居民不受任意或非法的逮捕、拘留、监禁。对任意或非法的拘留、监禁，居民有权向法院申请颁发人身保护令。")
-    "任意或非法逮捕拘留监禁、非法搜身或限制人身自由、以及酷刑或非人道对待任一成立，即违反第28条；且遭任意或非法拘留监禁的居民有权向法院申请颁发人身保护令。"
-    "第28条第1至4款合并刻画人身自由底线与人身保护令救济触发条件。"
+    "任意或非法逮捕、拘留、监禁，非法搜身或限制人身自由，以及酷刑或非人道对待任一成立，即违反第28条；对任意或非法的拘留、监禁，居民有权向法院申请颁发人身保护令。"
+    "第28条第2款前句列逮捕、拘留、监禁三项，后句人身保护令仅明文列拘留、监禁两项，模型以两独立字段分别刻画，不把单纯逮捕混同为拘留监禁。"
     (fun f =>
       let anyViolation := anyStatus [
-        f.arbitraryOrUnlawfulRestraint,
+        f.arbitraryOrUnlawfulArrest,
+        f.arbitraryOrUnlawfulDetentionOrImprisonment,
         f.unlawfulBodySearchOrRestriction,
         f.tortureOrInhumanTreatment
       ]
       { personalLibertyCompliant := whenStatus f.isMacaoResident (FactStatus.not anyViolation) .undetermined
-        entitledToHabeasCorpus := FactStatus.and f.isMacaoResident f.arbitraryOrUnlawfulRestraint })
+        entitledToHabeasCorpus := FactStatus.and f.isMacaoResident f.arbitraryOrUnlawfulDetentionOrImprisonment })
     (methods := [.literal, .systematic])
     (supporting := [
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 28) "1" "澳门居民的人身自由不受侵犯。") "第28条第1款确立人身自由不受侵犯原则。",
@@ -328,18 +346,22 @@ theorem art27_resident_enjoys_all_nine_freedoms (fr : Art27Freedom) :
       .related (macaoBasicLawFamily.source .enacted1993 (.ordinary 28) "4" "禁止对居民施行酷刑或予以非人道的对待。") "第28条第4款绝对禁止酷刑和非人道对待。"
     ])
 
-theorem art28_unlawful_restraint_triggers_habeas_corpus_and_violates (s t : FactStatus) :
-    (art28PersonalLiberty.expected ⟨.established, .established, s, t⟩).personalLibertyCompliant = .negated ∧
-    (art28PersonalLiberty.expected ⟨.established, .established, s, t⟩).entitledToHabeasCorpus = .established := by
-  cases s <;> cases t <;> decide
+theorem art28_unlawful_restraint_triggers_habeas_corpus_and_violates (a s t : FactStatus) :
+    (art28PersonalLiberty.expected ⟨.established, a, .established, s, t⟩).personalLibertyCompliant = .negated ∧
+    (art28PersonalLiberty.expected ⟨.established, a, .established, s, t⟩).entitledToHabeasCorpus = .established ∧
+    (art28PersonalLiberty.expected ⟨.established, .established, .negated, .negated, .negated⟩).personalLibertyCompliant = .negated ∧
+    (art28PersonalLiberty.expected ⟨.established, .established, .negated, .negated, .negated⟩).entitledToHabeasCorpus = .negated := by
+  cases a <;> cases s <;> cases t <;> decide
 
 /-- 第 28 条双输出全称刻画与三态未决传播定理（锁定人身自由合规与人身保护令双组件及居民身份未决保持）。 -/
 theorem art28_full_outcome_universal (f : Art28PersonalLibertyFacts) :
     let out := art28PersonalLiberty.expected f
-    let anyV := anyStatus [f.arbitraryOrUnlawfulRestraint, f.unlawfulBodySearchOrRestriction, f.tortureOrInhumanTreatment]
+    let anyV := anyStatus [f.arbitraryOrUnlawfulArrest, f.arbitraryOrUnlawfulDetentionOrImprisonment,
+      f.unlawfulBodySearchOrRestriction, f.tortureOrInhumanTreatment]
     out.personalLibertyCompliant = whenStatus f.isMacaoResident (FactStatus.not anyV) .undetermined ∧
-    out.entitledToHabeasCorpus = FactStatus.and f.isMacaoResident f.arbitraryOrUnlawfulRestraint ∧
-    (art28PersonalLiberty.expected ⟨.undetermined, .established, f.unlawfulBodySearchOrRestriction, f.tortureOrInhumanTreatment⟩) =
+    out.entitledToHabeasCorpus = FactStatus.and f.isMacaoResident f.arbitraryOrUnlawfulDetentionOrImprisonment ∧
+    (art28PersonalLiberty.expected
+      ⟨.undetermined, f.arbitraryOrUnlawfulArrest, .established, f.unlawfulBodySearchOrRestriction, f.tortureOrInhumanTreatment⟩) =
       ⟨.undetermined, .undetermined⟩ := by
   refine ⟨rfl, rfl, rfl⟩
 
@@ -408,10 +430,15 @@ theorem art29_full_outcome_universal (f : Art29CriminalGuaranteeFacts) :
         "第30条第2款明定名誉权与私人/家庭生活隐私权。"
     ])
 
-theorem art30_insult_or_privacy_infringement_violates (a b : FactStatus) :
-    art30DignityAndPrivacy.expected ⟨.established, b⟩ = .negated ∧
-    art30DignityAndPrivacy.expected ⟨a, .established⟩ = .negated := by
-  cases a <;> cases b <;> decide
+theorem art30_insult_or_privacy_infringement_violates (f : Art30DignityFacts) :
+    art30DignityAndPrivacy.expected f =
+      FactStatus.not (FactStatus.or f.insultLibelOrFalseAccusation f.infringesReputationOrPrivacy) ∧
+    art30DignityAndPrivacy.expected ⟨.established, f.infringesReputationOrPrivacy⟩ = .negated ∧
+    art30DignityAndPrivacy.expected ⟨f.insultLibelOrFalseAccusation, .established⟩ = .negated ∧
+    art30DignityAndPrivacy.expected ⟨.negated, .negated⟩ = .established := by
+  cases f with
+  | mk a b =>
+    cases a <;> cases b <;> decide
 
 /-! ## 第 31 条：住宅和其他房屋不受侵犯 -/
 
@@ -535,8 +562,8 @@ theorem art33_valid_doc_unrestrained_leaves_freely (v r : FactStatus) :
     (fun isResident act => if art34BeliefActivities.expected.contains act then isResident else .negated)
     (conclusion := "澳门居民享有全部四类信仰与宗教活动自由。")
 
-theorem art34_protects_all_four_belief_activities (a : Art34BeliefActivity) :
-    art34FreedomProtected.expected .established a = .established := by
+theorem art34_protects_all_four_belief_activities (r : FactStatus) (a : Art34BeliefActivity) :
+    art34FreedomProtected.expected r a = r := by
   cases a <;> rfl
 
 /-! ## 第 35 条：选择职业和工作的自由 -/
@@ -600,9 +627,9 @@ theorem art35_occupation_freedom_iff (r c : FactStatus) :
       if art36JudicialRemedyRights.expected.contains right then isResident else .negated)
     (conclusion := "澳门居民享有第36条全部四项司法救济及行政诉讼权利。")
 
-theorem art36_administrative_litigation_right_guaranteed (r : FactStatus) :
-    art36RightAvailable.expected r .sueExecutiveOrgan = r := by
-  rfl
+theorem art36_administrative_litigation_right_guaranteed (r : FactStatus) (right : Art36JudicialRemedyRight) :
+    art36RightAvailable.expected r right = r := by
+  cases right <;> rfl
 
 /-! ## 第 37 条：教育、学术研究、文学艺术创作和其他文化活动自由 -/
 
@@ -637,8 +664,8 @@ theorem art36_administrative_litigation_right_guaranteed (r : FactStatus) :
       if art37CulturalActivities.expected.contains act then isResident else .negated)
     (conclusion := "澳门居民依法享有从事教育、学术研究、文学艺术创作和其他文化活动的自由。")
 
-theorem art37_all_cultural_activities_protected (a : Art37CulturalActivity) :
-    art37CulturalFreedom.expected .established a = .established := by
+theorem art37_all_cultural_activities_protected (r : FactStatus) (a : Art37CulturalActivity) :
+    art37CulturalFreedom.expected r a = r := by
   cases a <;> rfl
 
 /-! ## 第 38 条：婚姻家庭、自愿生育与特定群体保护 -/
@@ -680,8 +707,8 @@ theorem art37_all_cultural_activities_protected (a : Art37CulturalActivity) :
     (fun s belongs => if art38ProtectedSubjects.expected.contains s then belongs else .negated)
     (conclusion := "凡属第38条所列家庭权利或特定群体范围者，依法受澳门特别行政区保护或关怀。")
 
-theorem art38_all_five_categories_protected (s : Art38ProtectedSubject) :
-    art38ProtectionApplies.expected s .established = .established := by
+theorem art38_all_five_categories_protected (s : Art38ProtectedSubject) (b : FactStatus) :
+    art38ProtectionApplies.expected s b = b := by
   cases s <;> rfl
 
 /-! ## 第 39 条：社会福利、劳工福利待遇与退休保障 -/
@@ -874,9 +901,16 @@ theorem art43_non_resident_in_macao_enjoys_chapter3_rights (f : Art43NonResident
       let subjectInScope := FactStatus.or f.isMacaoResident f.otherPersonInMacao
       whenStatus subjectInScope f.obeysLawsInForceInMacao .undetermined)
 
-theorem art44_both_residents_and_others_bound_to_obey (x o : FactStatus) :
-    art44DutyToObeyLaw.expected ⟨.established, x, o⟩ = o ∧
-    art44DutyToObeyLaw.expected ⟨x, .established, o⟩ = o := by
-  cases x <;> cases o <;> decide
+theorem art44_both_residents_and_others_bound_to_obey (f : Art44DutyToObeyLawFacts) :
+    art44DutyToObeyLaw.expected f =
+      whenStatus (FactStatus.or f.isMacaoResident f.otherPersonInMacao) f.obeysLawsInForceInMacao .undetermined ∧
+    art44DutyToObeyLaw.expected ⟨.established, f.otherPersonInMacao, f.obeysLawsInForceInMacao⟩ =
+      f.obeysLawsInForceInMacao ∧
+    art44DutyToObeyLaw.expected ⟨f.isMacaoResident, .established, f.obeysLawsInForceInMacao⟩ =
+      f.obeysLawsInForceInMacao ∧
+    art44DutyToObeyLaw.expected ⟨.negated, .negated, f.obeysLawsInForceInMacao⟩ = .undetermined := by
+  cases f with
+  | mk r o law =>
+    cases r <;> cases o <;> cases law <;> decide
 
 end CnLaw.Semantics.Constitutional.MacaoBasicLaw.FundamentalRights

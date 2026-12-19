@@ -434,13 +434,16 @@ theorem art18_full_tuple_universal (f : Art18NationalLawFacts) :
 
 /-! ## 第 19 条：独立司法权、国家行为豁免与行政长官证明文件链条 -/
 
-/-- 第 19 条法院管辖权与国家行为事实证明核定事实。 -/
+/-- 第 19 条法院管辖权与国家行为事实证明核定事实。
+注意时间先后契约：`centralCertificateObtainedBeforeCeIssue` 专门核验“行政长官在发出证明文件**前**，
+须取得中央人民政府的证明书”之法定先后顺序，防止“先发行政长官证明文件、事后补领中央证明书”与依法事先取得混同。 -/
 @[legal_model] structure Art19JudicialFacts where
   withinMacaoCase : FactStatus
   excludedByPreExistingLimits : FactStatus
   isActOfStateDefenseOrForeign : FactStatus
   hasFactualQuestionOnActOfState : FactStatus
   ceObtainedCentralCertificate : FactStatus
+  centralCertificateObtainedBeforeCeIssue : FactStatus
   courtObtainedCeCertificate : FactStatus
   deriving DecidableEq, Repr
 
@@ -451,18 +454,22 @@ theorem art18_full_tuple_universal (f : Art18NationalLawFacts) :
   deriving DecidableEq, Repr
 
 /-- 第 19 条：除原有法律制度和原则限制以及国防、外交等国家行为外，澳门法院对特区所有案件均有审判权；
-审理中遇有国家行为事实问题，须取得行政长官证明文件，而行政长官发出前须取得中央人民政府证明书。 -/
+审理中遇有国家行为事实问题，须取得行政长官证明文件，而行政长官发出前须事先取得中央人民政府证明书。 -/
 @[legal_model] def art19JudicialJurisdiction :
     LegalModel (Art19JudicialFacts → Art19JudicialOutcome) :=
   LegalModel.literal
     (macaoBasicLawFamily.source .enacted1993 (.ordinary 19) "3" "澳门特别行政区法院对国防、外交等国家行为无管辖权。澳门特别行政区法院在审理案件中遇有涉及国防、外交等国家行为的事实问题，应取得行政长官就该等问题发出的证明文件，上述文件对法院有约束力。行政长官在发出证明文件前，须取得中央人民政府的证明书。")
-    "澳门特区法院享有独立司法权和终审权，但受原有法律制度原则限制并对国防、外交等国家行为无管辖权；涉及国家行为事实问题时，须走“中央人民政府证明书 -> 行政长官证明文件 -> 对法院具约束力”的两级证明链条。"
-    "第19条第3款亦构成第89条第1款法官不听从任何命令指示原则的唯一明文例外。"
+    "澳门特区法院享有独立司法权和终审权，但受原有法律制度原则限制并对国防、外交等国家行为无管辖权；涉及国家行为事实问题时，须走“事先取得中央人民政府证明书 -> 行政长官发出证明文件 -> 法院取得并受约束”的严格先后两级证明链条。"
+    "第19条第3款亦构成第89条第1款法官不听从任何命令指示原则的唯一明文例外；先发后补（centralCertificateObtainedBeforeCeIssue = .negated）不满足“发出证明文件前”的法定前置时序。"
     (fun f =>
       let excluded := FactStatus.or f.excludedByPreExistingLimits f.isActOfStateDefenseOrForeign
       let hasJuris := unlessException f.withinMacaoCase excluded
       let certValid := whenStatus f.hasFactualQuestionOnActOfState
-        (FactStatus.and f.ceObtainedCentralCertificate f.courtObtainedCeCertificate)
+        (FactStatus.all [
+          f.ceObtainedCentralCertificate,
+          f.centralCertificateObtainedBeforeCeIssue,
+          f.courtObtainedCeCertificate
+        ])
         .undetermined
       { courtHasJurisdiction := hasJuris
         bindingCeCertificateValid := certValid })
@@ -474,31 +481,34 @@ theorem art18_full_tuple_universal (f : Art18NationalLawFacts) :
     ])
 
 theorem art19_act_of_state_bars_jurisdiction_and_cert_requires_central_certificate
-    (w lim fq ce c : FactStatus) :
-    (art19JudicialJurisdiction.expected ⟨w, lim, .established, fq, ce, c⟩).courtHasJurisdiction = .negated ∧
-    ((art19JudicialJurisdiction.expected ⟨w, lim, .negated, .established, ce, c⟩).bindingCeCertificateValid = .established ↔
-      ce = .established ∧ c = .established) ∧
-    ((art19JudicialJurisdiction.expected ⟨w, lim, .negated, .established, ce, c⟩).bindingCeCertificateValid = .negated ↔
-      ce = .negated ∨ c = .negated) := by
-  refine ⟨?_, ?_, ?_⟩
+    (w lim fq ce prior c : FactStatus) :
+    (art19JudicialJurisdiction.expected ⟨w, lim, .established, fq, ce, prior, c⟩).courtHasJurisdiction = .negated ∧
+    ((art19JudicialJurisdiction.expected ⟨w, lim, .negated, .established, ce, prior, c⟩).bindingCeCertificateValid = .established ↔
+      ce = .established ∧ prior = .established ∧ c = .established) ∧
+    ((art19JudicialJurisdiction.expected ⟨w, lim, .negated, .established, ce, prior, c⟩).bindingCeCertificateValid = .negated ↔
+      ce = .negated ∨ prior = .negated ∨ c = .negated) ∧
+    (art19JudicialJurisdiction.expected ⟨.established, .negated, .negated, .established, .established, .negated, .established⟩).bindingCeCertificateValid = .negated := by
+  refine ⟨?_, ?_, ?_, by decide⟩
   · cases w <;> cases lim <;>
       simp [art19JudicialJurisdiction, LegalModel.literal, unlessException,
         FactStatus.and, FactStatus.or, FactStatus.not]
-  · simpa [art19JudicialJurisdiction, LegalModel.literal, whenStatus] using
-      FactStatus.and_eq_established_iff ce c
-  · simpa [art19JudicialJurisdiction, LegalModel.literal, whenStatus] using
-      and_eq_negated_iff ce c
+  · simp only [art19JudicialJurisdiction, LegalModel.literal, whenStatus, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+  · simp only [art19JudicialJurisdiction, LegalModel.literal, whenStatus, all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
 
-/-- 第 19 条双输出全称刻画与三态未决传播定理（锁定管辖权与国家行为证明链双组件）。 -/
+/-- 第 19 条双输出全称刻画与三态未决传播定理（锁定管辖权与国家行为先后证明链双组件）。 -/
 theorem art19_full_outcome_universal (f : Art19JudicialFacts) :
     let out := art19JudicialJurisdiction.expected f
     out.courtHasJurisdiction =
       unlessException f.withinMacaoCase (FactStatus.or f.excludedByPreExistingLimits f.isActOfStateDefenseOrForeign) ∧
     out.bindingCeCertificateValid =
       whenStatus f.hasFactualQuestionOnActOfState
-        (FactStatus.and f.ceObtainedCentralCertificate f.courtObtainedCeCertificate) .undetermined ∧
+        (FactStatus.all [f.ceObtainedCentralCertificate, f.centralCertificateObtainedBeforeCeIssue,
+          f.courtObtainedCeCertificate]) .undetermined ∧
     (art19JudicialJurisdiction.expected
-      ⟨.established, .negated, .undetermined, .undetermined, f.ceObtainedCentralCertificate, f.courtObtainedCeCertificate⟩) =
+      ⟨.established, .negated, .undetermined, .undetermined,
+       f.ceObtainedCentralCertificate, f.centralCertificateObtainedBeforeCeIssue, f.courtObtainedCeCertificate⟩) =
       ⟨.undetermined, .undetermined⟩ := by
   refine ⟨rfl, rfl, rfl⟩
 
