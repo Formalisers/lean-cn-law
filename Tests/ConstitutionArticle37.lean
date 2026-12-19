@@ -282,3 +282,7 @@ private def searchBan := thirdSentence.bodySearchBan
   (fun key => if key == thirdSentence.restrictionAction ||
     key == prohibitDetentionAndSearch.unlawfulOther then .established else .negated)
   (some `onlyDeprivation)).toOption == some (.established, .negated)
+
+#guard personalFreedomInviolable.protectedSphere.subject == personalFreedomInviolable.personalFreedom
+#guard prohibitDetentionAndSearch.libertyScope.subject == personalFreedomInviolable.personalFreedom
+#guard prohibitDetentionAndSearch.libertyScope.property == personalFreedomInviolable.personalSphere

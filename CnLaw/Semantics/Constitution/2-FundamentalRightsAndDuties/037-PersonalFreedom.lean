@@ -47,7 +47,9 @@ formalized_article article37
         | PART "的" []
       -- AI 层级原文：名词短语｜人身自由
       | NOUN export_term personalFreedomTerm
-        | NOUN "人身"
+        | NOUN "人身" =>
+            model_word root_field personalSphere : ObjectId := ⟨"cn.constitution.art37.personalSphere"⟩ =>
+              { explanation := "限定本款自由涉及人的人身，不泛指财产或其他自由。", value := .term personalSphere }
         | NOUN "自由" =>
             model_word root_field personalFreedom : ObjectId :=
               ⟨"cn.constitution.art37.personalFreedom"⟩ =>
@@ -66,7 +68,10 @@ formalized_article article37
               (CnLaw.RulePair.Rule (FactStatus × FactStatus) (NKind × ObjectId) FactStatus) :=
               { applies := fun (inScope, citizen) => inScope.and citizen
                 blocked := fun _ => .negated
-                effect := (personalFreedomInviolable.inviolability, personalFreedomInviolable.personalFreedom) } => node }
+                effect := (personalFreedomInviolable.inviolability, personalFreedomInviolable.personalFreedom) } =>
+            model_phrase protectedSphere :
+              (PropertyAttribution ObjectId ObjectId) :=
+              ⟨personalFreedomInviolable.personalFreedom, personalFreedomInviolable.personalSphere⟩ => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何公民，非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕。
@@ -193,7 +198,10 @@ formalized_article article37
             | ADP "以"
             -- AI 层级原文：名词短语｜其他方法
             | NOUN
-              | ADJ "其他"
+              | ADJ "其他" =>
+                  model_word otherCategory : ObjectId := ⟨"cn.constitution.art37.otherMethodsCharacter"⟩ =>
+                    { explanation := "与上一分支的拘禁相区分；只限定所选句法树的修饰范围，不以此证明行为非法。",
+                      value := .term otherCategory }
               | NOUN "方法" =>
                   model_word otherMeans : ObjectId := ⟨"cn.constitution.art37.otherMeans"⟩ =>
                     { explanation := "只限定备选句法树选定的动作范围；不取代非法性证据。", value := .term otherMeans }
@@ -232,7 +240,10 @@ formalized_article article37
               | PART "的" []
             -- AI 层级原文：名词短语｜人身自由
             | NOUN
-              | NOUN "人身"
+              | NOUN "人身" =>
+                  model_word libertySphere : ObjectId := personalFreedomInviolable.personalSphere =>
+                    { explanation := "复用第一款的人身范围，仍需核对同一公民是否遭受剥夺或限制。",
+                      value := .term libertySphere }
               | NOUN "自由" =>
                   model_word libertyObject : ObjectId :=
                     personalFreedomInviolable.personalFreedom =>
@@ -249,6 +260,9 @@ formalized_article article37
               formalization := fun node =>
                 model_phrase root_field personalFreedom : ObjectId :=
                   prohibitDetentionAndSearch.libertyObject =>
+                model_phrase libertyScope :
+                  (PropertyAttribution ObjectId ObjectId) :=
+                  ⟨prohibitDetentionAndSearch.libertyObject, prohibitDetentionAndSearch.libertySphere⟩ =>
                 model_phrase root_field freedomDeprivationBan :
                   (CnLaw.RulePair.Rule
                     (FactStatus × FactStatus × FactStatus × FactStatus ×
