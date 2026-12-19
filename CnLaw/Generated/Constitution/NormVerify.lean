@@ -210,13 +210,13 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"3","国家为了公共利益的需要，可以依照法律规定对公民的私有财产实行征收或者征用并给予补偿。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,11],[12,41]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"1","国家通过提高劳动者的积极性和技术水平，推广先进的科学技术，完善经济管理体制和企业经营管理制度，实行各种形式的社会主义责任制，改进劳动组织，以不断提高劳动生产率和经济效益，发展社会生产力。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,9],[10,13],[14,18],[19,23],[24,28],[29,37],[38,46],[47,49],[51,53],[54,61],[62,68],[69,70],[72,79],[80,84],[85,92]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"1","国家通过提高劳动者的积极性和技术水平，推广先进的科学技术，完善经济管理体制和企业经营管理制度，实行各种形式的社会主义责任制，改进劳动组织，以不断提高劳动生产率和经济效益，发展社会生产力。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,18],[19,28],[29,46],[47,61],[62,68],[69,84],[85,92]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"2","国家厉行节约，反对浪费。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,6],[7,11]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"3","国家合理安排积累和消费，兼顾国家、集体和个人的利益，在发展生产的基础上，逐步改善人民的物质生活和文化生活。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,2],[4,8],[9,11],[12,16],[17,19],[20,22],[23,25],[27,31],[32,35],[36,40],[43,47],[48,52]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"3","国家合理安排积累和消费，兼顾国家、集体和个人的利益，在发展生产的基础上，逐步改善人民的物质生活和文化生活。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,11],[12,16],[17,25],[26,35],[36,52]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"4","国家建立健全同经济发展水平相适应的社会保障制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,13],[14,16],[17,23]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"4","国家建立健全同经济发展水平相适应的社会保障制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,23]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",15,0,"1","国家实行社会主义市场经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»"],"spans":[[0,12]],"unmappedClauses":[]}
 

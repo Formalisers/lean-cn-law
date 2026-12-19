@@ -49,13 +49,19 @@ formalized_article article14
               | NOUN "劳动者" =>
                   model_word workers : ObjectId := ⟨"cn.constitution.art14.productivityWorkers"⟩ =>
                     { explanation := "同时限定积极性和技术水平，以劳动者为归属者。", value := .term workers }
-              | PART "的"
+              | PART "的" =>
+                  model_word workerFacet : (ObjectId → List ObjectId → List ObjectId) :=
+                    List.cons =>
+                      { explanation := "劳动者同时限定积极性与技术水平。", value := .term workerFacet }
             -- AI 层级原文：名词短语｜积极性和技术水平
             | NOUN
               | NOUN "积极性" =>
                   model_word workerInitiative : ObjectId := ⟨"cn.constitution.art14.workerInitiative"⟩ =>
                     { explanation := "劳动者的积极性，不等于第三条地方积极性。", value := .term workerInitiative }
-              | CCONJ "和"
+              | CCONJ "和" =>
+                  model_word jointTargets : (ObjectId → ObjectId → ObjectId → List (ObjectId × ObjectId)) :=
+                    (fun verb a b => [(verb, a), (verb, b)]) =>
+                      { explanation := "提高支配两个独立对象。", value := .term jointTargets }
               -- AI 层级原文：名词短语｜技术水平
               | NOUN .conj
                 | NOUN "技术" =>
@@ -77,7 +83,10 @@ formalized_article article14
               | ADJ "先进" =>
                   model_word advanced : ObjectId := ⟨"cn.constitution.art14.advancedCharacter"⟩ =>
                     { explanation := "限制推广对象，不能用任意科学技术代替。", value := .term advanced }
-              | PART "的"
+              | PART "的" =>
+                  model_word advancedDomain : (ObjectId → ObjectId → List ObjectId) :=
+                    (fun quality domain => [quality, domain]) =>
+                      { explanation := "先进修饰科学技术整体。", value := .term advancedDomain }
             | NOUN "科学" =>
                 model_word science : ObjectId := ⟨"cn.constitution.art14.scienceAndTechnologyDomain"⟩ =>
                   { explanation := "与技术共同形成被先进所限定的推广对象。", value := .term science }
@@ -103,7 +112,8 @@ formalized_article article14
               | NOUN "体制" =>
                   model_word economicManagement : ObjectId := ⟨"cn.constitution.art14.economicManagement"⟩ =>
                     { explanation := "完善的第一个制度对象。", value := .term economicManagement }
-            | CCONJ "和"
+            | CCONJ "和",
+                { explanation := "完善统领两个对象，分别核证。", value := .term developProductivity.jointTargets }
             -- AI 层级原文：名词短语｜企业经营管理制度
             | NOUN .conj
               | NOUN "企业" =>
@@ -129,11 +139,17 @@ formalized_article article14
           | NOUN
             -- AI 层级原文：名词短语·修饰｜各种形式的
             | NOUN .adjunction
-              | DET "各种"
+              | DET "各种" =>
+                  model_word variedForms : ObjectId :=
+                    ⟨"cn.constitution.art14.diversityOfForms"⟩ =>
+                      { explanation := "各种限定责任制的形式，不指定种类或数量。", value := .term variedForms }
               | NOUN "形式" =>
                   model_word responsibilityForm : ObjectId := ⟨"cn.constitution.art14.responsibilityForm"⟩ =>
                     { explanation := "形式不封闭枚举，但不能与另一制度的形式混用。", value := .term responsibilityForm }
-              | PART "的"
+              | PART "的" =>
+                  model_word formScope : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+                    PropertyAttribution.mk =>
+                      { explanation := "形式的多样性只修饰社会主义责任制。", value := .term formScope }
             -- AI 层级原文：名词短语｜社会主义责任制
             | NOUN
               | NOUN "社会主义" =>
@@ -160,22 +176,24 @@ formalized_article article14
       , { description := "五个谓语并列，全部受「通过」统领；不是五个相互排斥的行为选项。"
           formalization := fun node =>
             model_phrase root_field actionTargets : (List (ObjectId × ObjectId)) :=
-              [(developProductivity.developWorkers, developProductivity.workerInitiative),
-               (developProductivity.developWorkers, developProductivity.skills),
-               (developProductivity.diffuseScience, developProductivity.advancedScience),
-               (developProductivity.improveManagement, developProductivity.economicManagement),
-               (developProductivity.improveManagement, developProductivity.enterpriseManagement),
-               (developProductivity.useAccountability, developProductivity.socialistResponsibility),
-               (developProductivity.improveWork, developProductivity.laborOrganization)] =>
+              (developProductivity.jointTargets developProductivity.developWorkers
+                 developProductivity.workerInitiative developProductivity.skills ++
+               [(developProductivity.diffuseScience, developProductivity.advancedScience)] ++
+               developProductivity.jointTargets developProductivity.improveManagement
+                 developProductivity.economicManagement developProductivity.enterpriseManagement ++
+               [(developProductivity.useAccountability, developProductivity.socialistResponsibility),
+                (developProductivity.improveWork, developProductivity.laborOrganization)]) =>
+            model_phrase responsibilityForms : (PropertyAttribution ObjectId ObjectId) :=
+              (developProductivity.formScope developProductivity.responsibilityForm developProductivity.variedForms) =>
             model_phrase measureFacets :
               (ObjectId → ObjectId → List ObjectId) :=
               (fun act target =>
                 if act == developProductivity.developWorkers then
-                  if target == developProductivity.workerInitiative then [developProductivity.workers]
+                  if target == developProductivity.workerInitiative then developProductivity.workerFacet developProductivity.workers []
                   else if target == developProductivity.skills then
-                    [developProductivity.workers, developProductivity.skillDomain] else []
+                    developProductivity.workerFacet developProductivity.workers [developProductivity.skillDomain] else []
                 else if act == developProductivity.diffuseScience && target == developProductivity.advancedScience then
-                  [developProductivity.advanced, developProductivity.science]
+                  developProductivity.advancedDomain developProductivity.advanced developProductivity.science
                 else if act == developProductivity.improveManagement then
                   if target == developProductivity.economicManagement then
                     [developProductivity.managementEconomicDomain, developProductivity.economicManagementAction]
@@ -183,7 +201,7 @@ formalized_article article14
                     [developProductivity.enterprise, developProductivity.enterpriseOperations,
                      developProductivity.enterpriseAdministration] else []
                 else if act == developProductivity.useAccountability && target == developProductivity.socialistResponsibility then
-                  [developProductivity.responsibilityForm, developProductivity.responsibilitySocialism]
+                  [(responsibilityForms).subject, developProductivity.responsibilitySocialism]
                 else if act == developProductivity.improveWork && target == developProductivity.laborOrganization then
                   [developProductivity.workOrganized]
                 else []) =>
@@ -207,7 +225,10 @@ formalized_article article14
               value := .term forPurpose }
       -- AI 层级原文：动词短语｜不断提高劳动生产率和经济效益
       | VERB
-        | ADV "不断"
+        | ADV "不断" =>
+            model_word continuously : ObjectId :=
+              ⟨"cn.constitution.art14.continuously"⟩ =>
+                { explanation := "不断限定提高两个指标，不另设时间阈值。", value := .term continuously }
         | VERB "提高" =>
             model_word increaseResults : ObjectId := ⟨"cn.constitution.art14.increaseProductivityResults"⟩ =>
               { explanation := "用于目的从句，支配生产率和经济效益，不是第一项手段中的提高。", value := .term increaseResults }
@@ -216,12 +237,15 @@ formalized_article article14
           -- AI 层级原文：名词短语｜劳动生产率
           | NOUN export_term laborProductivityTerm
             | NOUN "劳动" =>
-                model_word workProductivity : ObjectId := ⟨"cn.constitution.art14.workOrganized"⟩ =>
+                model_word workProductivity : ObjectId := developProductivity.workOrganized =>
                   { explanation := "限定生产率具体量度劳动。", value := .term workProductivity }
             | NOUN "生产率" =>
                 model_word root_field productivity : ObjectId := ⟨"cn.constitution.art14.productivity"⟩ =>
                   { explanation := "目的之一，劳动生产率与后项经济效益不等同。", value := .term productivity }
-          | CCONJ "和"
+          | CCONJ "和" =>
+              model_word jointAims : (ObjectId → ObjectId → List ObjectId) :=
+                (fun a b => [a, b]) =>
+                  { explanation := "提高同时指向两个指标。", value := .term jointAims }
           -- AI 层级原文：名词短语｜经济效益
           | NOUN .conj export_term economicBenefitTerm
             | NOUN "经济" =>
@@ -261,16 +285,28 @@ formalized_article article14
             reason := "末项也可与「不断提高……」并列而共用「以」；默认保留「国家通过……发展社会生产力」这一完整主干。" }]
           formalization := fun node =>
             model_phrase root_field modality : NKind := .purpose =>
+            model_phrase root_field aims : (List ObjectId) :=
+              (developProductivity.jointAims developProductivity.productivity developProductivity.economicBenefit) =>
+            model_phrase continuingAims : (PropertyAttribution ObjectId (List ObjectId)) :=
+              ⟨developProductivity.continuously, aims⟩ =>
             model_phrase root_field purposeAndMain : (List ObjectId × Option ObjectId) :=
-              (developProductivity.forPurpose [developProductivity.productivity, developProductivity.economicBenefit]
+              (developProductivity.forPurpose developProductivity.aims
                 (some developProductivity.productiveForces)) =>
             model_phrase root_field sharedPurpose :
               (SyntaxModelAlternative developProductivity.purposeAndMain
                 (fun (reading : List ObjectId × Option ObjectId) (_ : Unit) => reading)) :=
               { key := `sharedProductivityPurpose
-                model := developProductivity.forPurpose [developProductivity.productivity,
-                  developProductivity.economicBenefit, developProductivity.productiveForces] none
+                model := developProductivity.forPurpose (developProductivity.aims ++ [developProductivity.productiveForces]) none
                 evidence := .different () (by decide) } =>
+            model_phrase purposeForTree :
+              (ClauseTree CnLaw.LegalModel.ReviewTypeBinding → Option Lean.Name →
+                Except SyntaxSelectionError (List ObjectId × Option ObjectId)) :=
+              (fun tree choice => do
+                let alternate := developProductivity.sharedPurpose
+                if choice == some alternate.key &&
+                    !tree.matchesSyntaxAttachment alternate.key [] ["国家"] "以不断提高劳动生产率和经济效益" then
+                  throw .invalidCandidateTree
+                tree.selectSyntaxModel choice developProductivity.purposeAndMain [alternate]) =>
             model_phrase mainPredicate : (ObjectId × ObjectId × ObjectId) :=
               (developProductivity.developMain, developProductivity.productiveForces, developProductivity.socialScope) => node }
     | PUNCT "。"
@@ -318,7 +354,10 @@ formalized_article article14
     | VERB
       -- AI 层级原文：动词短语｜合理安排积累和消费
       | VERB
-        | ADV "合理"
+        | ADV "合理" =>
+            model_word reasonable : ObjectId :=
+              ⟨"cn.constitution.art14.reasonable"⟩ =>
+                { explanation := "合理限定安排，未指定固定比例。", value := .term reasonable }
         | VERB "安排" =>
             model_word arrange : ObjectId := ⟨"cn.constitution.art14.arrange"⟩ =>
               { explanation := "合理安排积累和消费，不预定固定比例。", value := .term arrange }
@@ -327,7 +366,8 @@ formalized_article article14
           | NOUN "积累" =>
               model_word root_field accumulation : ObjectId := ⟨"cn.constitution.art14.accumulation"⟩ =>
                 { explanation := "安排的一个对象，与消费并列，不预定配比。", value := .term accumulation }
-          | CCONJ "和"
+          | CCONJ "和",
+              { explanation := "安排的两个对象分别评价。", value := .term developProductivity.jointTargets }
           | NOUN "消费" .conj =>
               model_word root_field consumption : ObjectId := ⟨"cn.constitution.art14.consumption"⟩ =>
                 { explanation := "安排的另一个对象。", value := .term consumption }
@@ -350,31 +390,42 @@ formalized_article article14
               | NOUN "集体" .conj =>
                   model_word collectiveInterestHolder : ObjectId := ⟨"cn.constitution.art14.collectiveInterestHolder"⟩ =>
                     { explanation := "独立核对集体一类人的利益。", value := .term collectiveInterestHolder }
-              | CCONJ "和"
+              | CCONJ "和" =>
+                  model_word interestHolders : (OrgId → ObjectId → ObjectId → List (Sum OrgId ObjectId)) :=
+                    (fun a b c => [.inl a, .inr b, .inr c]) =>
+                      { explanation := "国家、集体、个人并列，不引入优先次序。", value := .term interestHolders }
               | NOUN "个人" .conj =>
                   model_word personalInterestHolder : ObjectId := ⟨"cn.constitution.art14.personalInterestHolder"⟩ =>
                     { explanation := "按个人一类利益核对，不依列表次序设优先权。", value := .term personalInterestHolder }
-            | PART "的"
+            | PART "的" =>
+                model_word interestsOf : (ObjectId → List (Sum OrgId ObjectId) → PropertyAttribution ObjectId (List (Sum OrgId ObjectId))) :=
+                  PropertyAttribution.mk =>
+                    { explanation := "三类主体共享利益中心词。", value := .term interestsOf }
           | NOUN "利益" =>
               model_word interest : ObjectId := ⟨"cn.constitution.art14.interestsForBalance"⟩ =>
                 { explanation := "兼顾的是三类主体利益，不是给三类主体分别下命令。", value := .term interest }
         , { description := "三类利益都纳入兼顾，不得仅凭并列顺序推出优先级。"
             formalization := fun node =>
+              model_phrase interests :
+                (PropertyAttribution ObjectId (List (Sum OrgId ObjectId))) :=
+                (improveLiving.interestsOf improveLiving.interest (improveLiving.interestHolders
+                  improveLiving.nationalInterestHolder improveLiving.collectiveInterestHolder
+                  improveLiving.personalInterestHolder)) =>
               model_phrase balanceByHolder :
                 (FactStatus → OrgId → (ObjectId → ObjectId → Sum OrgId ObjectId → FactStatus) →
                   List (Sum OrgId ObjectId × FactStatus)) :=
                 (fun inScope who considered =>
                   let status := if who == improveLiving.state then inScope else .negated
-                  [Sum.inl improveLiving.nationalInterestHolder, Sum.inr improveLiving.collectiveInterestHolder,
-                    Sum.inr improveLiving.personalInterestHolder].map
-                    (fun holder => (holder, status.and (considered improveLiving.balance improveLiving.interest holder)))) =>
+                  (interests).property.map
+                    (fun holder => (holder, status.and (considered improveLiving.balance (interests).subject holder)))) =>
                   node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜在发展生产的基础上，逐步改善人民的物质生活和文化生活
       | VERB .conj
         -- AI 层级原文：介词短语·修饰｜在发展生产的基础上
         | ADP .adjunction
-          | ADP "在"
+          | ADP "在",
+              { explanation := "与上共同标出只限定改善生活的生产基础。", value := .term improveLiving.onProductionBasis }
           -- AI 层级原文：名词短语｜发展生产的基础
           | NOUN
             -- AI 层级原文：动词短语·修饰｜发展生产的
@@ -385,7 +436,10 @@ formalized_article article14
               | NOUN "生产" =>
                   model_word production : ObjectId := ⟨"cn.constitution.art14.production"⟩ =>
                     { explanation := "发展生产事实不能用经济增长这一单一表述或消费代替。", value := .term production }
-              | PART "的"
+              | PART "的" =>
+                  model_word basisOf : (ObjectId → ObjectId → ObjectId × ObjectId) :=
+                    Prod.mk =>
+                      { explanation := "发展生产整体作为改善生活的基础。", value := .term basisOf }
             | NOUN "基础" =>
                 model_word productionBasis : ObjectId := ⟨"cn.constitution.art14.productionBasis"⟩ =>
                   { explanation := "本分支共同的生产发展基础，不前移到另两项政策。", value := .term productionBasis }
@@ -405,8 +459,13 @@ formalized_article article14
           -- AI 层级原文：名词短语·修饰｜人民的
           | NOUN .adjunction
             | NOUN "人民" =>
-                use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
-            | PART "的"
+                use_term popularSovereignty.peopleTerm =>
+                  model_word people : ObjectId := popularSovereignty.holder =>
+                    { explanation := "两类生活均属人民，复用第二条的主体概念。", value := .term people }
+            | PART "的" =>
+                model_word livesOf : (ObjectId → List (ObjectId × ObjectId) → PropertyAttribution ObjectId (List (ObjectId × ObjectId))) :=
+                  PropertyAttribution.mk =>
+                    { explanation := "人民同时限定物质生活和文化生活。", value := .term livesOf }
           -- AI 层级原文：名词短语｜物质生活和文化生活
           | NOUN
             -- AI 层级原文：名词短语｜物质生活
@@ -418,7 +477,10 @@ formalized_article article14
                   model_word materialLife : ObjectId := ⟨"cn.constitution.art14.materialLife"⟩ =>
                     { explanation := "改善的独立方面，事实不能由另一方面代替。"
                       value := .term materialLife }
-            | CCONJ "和"
+            | CCONJ "和" =>
+                model_word jointLives : (ObjectId → ObjectId → ObjectId → ObjectId → List (ObjectId × ObjectId)) :=
+                  (fun a x b y => [(a, x), (b, y)]) =>
+                    { explanation := "物质生活与文化生活分开取证。", value := .term jointLives }
             -- AI 层级原文：名词短语｜文化生活
             | NOUN .conj
               | ADJ "文化" =>
@@ -435,19 +497,31 @@ formalized_article article14
                 (fun (productionBasis, material, cultural) =>
                   (improveLiving.onProductionBasis productionBasis material,
                     improveLiving.onProductionBasis productionBasis cultural)) =>
+              model_phrase beneficiary :
+                (PropertyAttribution ObjectId (List (ObjectId × ObjectId))) :=
+                (improveLiving.livesOf improveLiving.people (improveLiving.jointLives
+                  improveLiving.materialLife improveLiving.materialAspect
+                  improveLiving.culturalLife improveLiving.culturalAspect)) =>
               model_phrase lifeAspects :
                 (FactStatus → OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) →
                   (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × FactStatus)) :=
                 (fun inScope who basis evidence =>
                   let status := if who == improveLiving.state then inScope else .negated
-                  let ready := status.and (basis improveLiving.productionBasis
-                    improveLiving.developProduction improveLiving.production)
-                  [(improveLiving.materialLife, improveLiving.materialAspect),
-                    (improveLiving.culturalLife, improveLiving.culturalAspect)].map fun (life, kind) =>
+                  let (act, target) := improveLiving.basisOf improveLiving.developProduction improveLiving.production
+                  let ready := status.and (basis improveLiving.productionBasis act target)
+                  (beneficiary).property.map fun (life, kind) =>
                       (life, improveLiving.onProductionBasis ready
                         (evidence improveLiving.improve improveLiving.progressively life kind))) => node }
       , { description := "生产基础只进入末支；证据不足不抹去合理安排、兼顾利益两个独立判断。"
           formalization := fun node =>
+            model_phrase arrangement :
+              (FactStatus → OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) →
+                List (ObjectId × FactStatus)) :=
+              (fun force actor evidence =>
+                let scope := if actor == improveLiving.state then force else .negated
+                (developProductivity.jointTargets improveLiving.arrange
+                  improveLiving.accumulation improveLiving.consumption).map fun (act, target) =>
+                    (target, scope.and (evidence act improveLiving.reasonable target))) =>
             model_phrase root_field policies :
               (FactStatus → OrgId → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
                 List (ObjectId × FactStatus)) :=
@@ -498,11 +572,15 @@ formalized_article article14
                 model_word level : ObjectId := ⟨"cn.constitution.art14.economicDevelopmentLevel"⟩ =>
                   { explanation := "是制度适配所参照的经济发展水平，不是义务产生的门槛。"
                     value := .term level }
-          | ADV "相"
+          | ADV "相",
+              { explanation := "与同构成相适应关系，参照经济发展水平。", value := .term establishSocialSecurity.compareLevel }
           | VERB "适应" =>
               model_word fitRelation : ObjectId := ⟨"cn.constitution.art14.adequacyToEconomicLevel"⟩ =>
                 { explanation := "连接制度和经济发展水平，不是义务生效前提。", value := .term fitRelation }
-          | PART "的"
+          | PART "的" =>
+              model_word fitOf : (ObjectId → (ObjectId × ObjectId × ObjectId) → PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+                PropertyAttribution.mk =>
+                  { explanation := "适应要求修饰制度，不是建制职责产生的前置事实。", value := .term fitOf }
         -- AI 层级原文：名词短语｜社会保障制度
         | NOUN export_term socialSecurityTerm
           | NOUN "社会" =>
@@ -533,8 +611,8 @@ formalized_article article14
                   establishSocialSecurity.duty.effect)) =>
             model_phrase adequacy :
               (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
-              ⟨establishSocialSecurity.system, (establishSocialSecurity.fitRelation,
-                establishSocialSecurity.level, establishSocialSecurity.economicDomain)⟩ =>
+              (establishSocialSecurity.fitOf establishSocialSecurity.system (establishSocialSecurity.fitRelation,
+                establishSocialSecurity.level, establishSocialSecurity.economicDomain)) =>
             model_phrase systemAxes :
               (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
               ⟨establishSocialSecurity.system, (establishSocialSecurity.socialScope,
@@ -551,19 +629,6 @@ formalized_article article14
                    (fun system level => fits system establishSocialSecurity.fitRelation level)
                    establishSocialSecurity.system establishSocialSecurity.level))) => node }
     | PUNCT "。"
-
-/-- Resolve an explicit purpose reading only when the declaration still
-identifies the same source attachment and its direction. -/
-def productivityPurposeForTree (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding)
-    (choice : Option Lean.Name := none) : Except SyntaxSelectionError (List ObjectId × Option ObjectId) := do
-  let alternate := developProductivity.sharedPurpose
-  if choice == some alternate.key &&
-      !tree.matchesSyntaxAttachment alternate.key [] ["国家"] "以不断提高劳动生产率和经济效益" then
-    throw .invalidCandidateTree
-  tree.selectSyntaxModel choice developProductivity.purposeAndMain [alternate]
-
-def productivityPurposeFor (choice : Option Lean.Name := none) :=
-  productivityPurposeForTree developProductivity.syntax choice
 
 end CnLaw.Semantics.Constitution.EconomicDevelopment
 
@@ -646,13 +711,13 @@ private def securityWithFit (fit : FactStatus) :=
 
 #guard developProductivity.syntax.matchesSyntaxAttachment `sharedProductivityPurpose
   [] ["国家"] "以不断提高劳动生产率和经济效益"
-#guard (productivityPurposeFor none).toOption ==
+#guard (developProductivity.purposeForTree developProductivity.syntax none).toOption ==
   some ([developProductivity.productivity, developProductivity.economicBenefit],
         some developProductivity.productiveForces)
-#guard (productivityPurposeFor (some `sharedProductivityPurpose)).toOption ==
+#guard (developProductivity.purposeForTree developProductivity.syntax (some `sharedProductivityPurpose)).toOption ==
   some ([developProductivity.productivity, developProductivity.economicBenefit,
          developProductivity.productiveForces], none)
-#guard (productivityPurposeFor (some `notAnArticle14Reading)).toOption.isNone
+#guard (developProductivity.purposeForTree developProductivity.syntax (some `notAnArticle14Reading)).toOption.isNone
 
 private def movePurposeTarget (tree : ClauseTree ReviewTypeBinding) : ClauseTree ReviewTypeBinding :=
   tree.fold fun label children =>
@@ -675,7 +740,7 @@ private def movePurposeTarget (tree : ClauseTree ReviewTypeBinding) : ClauseTree
   let moved := movePurposeTarget input
   (input.components.map (·.text)) == (moved.components.map (·.text)) &&
   moved.syntaxReferenceProblems.isEmpty &&
-  match productivityPurposeForTree moved (some `sharedProductivityPurpose) with
+  match developProductivity.purposeForTree moved (some `sharedProductivityPurpose) with
   | .error .invalidCandidateTree => true
   | _ => false
 
@@ -722,4 +787,62 @@ private def measuresWithSkills (skillEvidence : FactStatus) :=
   (fun _ _ _ => .undetermined) == (.established,
     [(establishSocialSecurity.establish, .established), (establishSocialSecurity.improveSystem, .negated)],
     .undetermined)
+
+private def group14 (row : SentenceProjection) (whole : String) (parts : List String)
+    (modifiers conjuncts : List Nat) : Bool :=
+  row.tree.subtrees.any fun t =>
+    String.join (Tree.tokens t) == whole && t.children.map (String.join ∘ Tree.tokens) == parts &&
+    t.children.zipIdx.all fun (child, i) =>
+      ((match child.value with | .phrase _ .adjunction => true | _ => false) == modifiers.contains i) &&
+      ((child.value.cat.dependency == some .conj) == conjuncts.contains i)
+
+#guard sentences.all fun row =>
+  match row.legacyDeclarationKey with
+  | `developProductivity =>
+    let phrases := ["提高劳动者的积极性和技术水平", "推广先进的科学技术",
+      "完善经济管理体制和企业经营管理制度", "实行各种形式的社会主义责任制", "改进劳动组织"]
+    let measures := String.intercalate "，" phrases
+    group14 row ("通过" ++ measures) ["通过", measures] [] [] &&
+    group14 row measures (phrases.intersperse "，") [] [2, 4, 6, 8] &&
+    group14 row "劳动者的积极性和技术水平" ["劳动者的", "积极性和技术水平"] [0] [] &&
+    group14 row "积极性和技术水平" ["积极性", "和", "技术水平"] [] [2] &&
+    group14 row "各种形式的社会主义责任制" ["各种形式的", "社会主义责任制"] [0] [] &&
+    group14 row "经济管理体制和企业经营管理制度" ["经济管理体制", "和", "企业经营管理制度"] [] [2] &&
+    group14 row "不断提高劳动生产率和经济效益" ["不断", "提高", "劳动生产率和经济效益"] [] [] &&
+    group14 row "劳动生产率和经济效益" ["劳动生产率", "和", "经济效益"] [] [2]
+  | `economize => group14 row "厉行节约，反对浪费" ["厉行节约", "，", "反对浪费"] [] [2]
+  | `improveLiving =>
+    group14 row "积累和消费" ["积累", "和", "消费"] [] [2] &&
+    group14 row "国家、集体和个人的利益" ["国家、集体和个人的", "利益"] [0] [] &&
+    group14 row "国家、集体和个人" ["国家", "、", "集体", "和", "个人"] [] [2, 4] &&
+    group14 row "人民的物质生活和文化生活" ["人民的", "物质生活和文化生活"] [0] [] &&
+    group14 row "物质生活和文化生活" ["物质生活", "和", "文化生活"] [] [2] &&
+    group14 row "在发展生产的基础上，逐步改善人民的物质生活和文化生活"
+      ["在发展生产的基础上", "，", "逐步", "改善", "人民的物质生活和文化生活"] [0] []
+  | `establishSocialSecurity =>
+    group14 row "同经济发展水平相适应的社会保障制度" ["同经济发展水平相适应的", "社会保障制度"] [0] []
+  | _ => false
+
+#guard developProductivity.continuingAims.property ==
+  [developProductivity.productivity, developProductivity.economicBenefit]
+#guard developProductivity.responsibilityForms.property == developProductivity.variedForms
+#guard improveLiving.beneficiary.subject == CnLaw.Semantics.Constitution.StateInstitutions.popularSovereignty.holder
+#guard improveLiving.beneficiary.property.map (·.1) == [improveLiving.materialLife, improveLiving.culturalLife]
+
+private def states14 := [FactStatus.established, .negated, .undetermined]
+open improveLiving in
+#guard states14.all fun a => states14.all fun b =>
+  let evidence := fun act manner target =>
+    if act != arrange || manner != reasonable then FactStatus.negated
+    else if target == accumulation then a else if target == consumption then b else .negated
+  arrangement .established state evidence == [(accumulation, a), (consumption, b)] &&
+  arrangement .established ⟨"wrong"⟩ evidence == [(accumulation, .negated), (consumption, .negated)]
+
+open establishSocialSecurity in
+#guard states14.all fun existsStatus => states14.all fun fit =>
+  evaluate .established state (fun target => if target == system then existsStatus else .negated)
+    (fun target ref => if target == system && ref == level then fit else .negated) ==
+      (.established, existsStatus.and fit, .duty) &&
+  evaluate .established ⟨"wrong"⟩ (fun _ => existsStatus) (fun _ _ => fit) ==
+      (.negated, .negated, .duty)
 CNLAW-END-TESTS -/
