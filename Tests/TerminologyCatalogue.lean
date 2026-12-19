@@ -357,18 +357,41 @@ example : inheritedMarkerAgrees .enacted1982 `leadership "的"
 example : inheritedMarkerAgrees .amended2018 `leadership "的"
     (stateNature.leadershipRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
 
--- The two distinct word positions inherit one typed foundation model.
-example : inheritedMarkerAgrees .enacted1982 `foundationIntro "以"
-    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+-- Both markers inherit the same concrete object in every printing.
+private def foundationPair (edition : CnLaw.Semantics.Constitution.Edition) : Prop :=
+  inheritedMarkerAgrees edition `foundationIntro "以" (stateNature.foundationRef.project Unit) ∧
+  inheritedMarkerAgrees edition `foundationLink "为" (stateNature.foundationRef.project Unit)
 
-example : inheritedMarkerAgrees .enacted1982 `foundationLink "为"
-    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+example : foundationPair .enacted1982 :=
+  ⟨⟨rfl, HEq.rfl, rfl⟩, ⟨rfl, HEq.rfl, rfl⟩⟩
+example : foundationPair .amended1988 :=
+  ⟨⟨rfl, HEq.rfl, rfl⟩, ⟨rfl, HEq.rfl, rfl⟩⟩
+example : foundationPair .amended1993 :=
+  ⟨⟨rfl, HEq.rfl, rfl⟩, ⟨rfl, HEq.rfl, rfl⟩⟩
+example : foundationPair .amended1999 :=
+  ⟨⟨rfl, HEq.rfl, rfl⟩, ⟨rfl, HEq.rfl, rfl⟩⟩
+example : foundationPair .amended2004 :=
+  ⟨⟨rfl, HEq.rfl, rfl⟩, ⟨rfl, HEq.rfl, rfl⟩⟩
+example : foundationPair .amended2018 :=
+  ⟨⟨rfl, HEq.rfl, rfl⟩, ⟨rfl, HEq.rfl, rfl⟩⟩
 
-example : inheritedMarkerAgrees .amended2018 `foundationIntro "以"
-    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+-- Same type, word, edition and alliance. Only the first object changes.
+private def wrongFoundation := (stateNature.leading.id, (stateNature.foundationRef.project Unit).2)
 
-example : inheritedMarkerAgrees .amended2018 `foundationLink "为"
-    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+private theorem differentFoundation :
+    ¬ HEq (stateNature.foundationRef.project Unit) wrongFoundation := by
+  intro h
+  have wrong : stateNature.regime.id = stateNature.leading.id := congrArg Prod.fst (eq_of_heq h)
+  exact (by decide : stateNature.regime.id ≠ stateNature.leading.id) wrong
+
+example : ¬ inheritedMarkerAgrees .enacted1982 `foundationIntro "以" wrongFoundation :=
+  fun h => differentFoundation h.2.1
+example : ¬ inheritedMarkerAgrees .enacted1982 `foundationLink "为" wrongFoundation :=
+  fun h => differentFoundation h.2.1
+example : ¬ inheritedMarkerAgrees .amended2018 `foundationIntro "以" wrongFoundation :=
+  fun h => differentFoundation h.2.1
+example : ¬ inheritedMarkerAgrees .amended2018 `foundationLink "为" wrongFoundation :=
+  fun h => differentFoundation h.2.1
 
 example : inheritedMarkerAgrees .enacted1982 `coordination "、" orderedCoordination :=
   ⟨rfl, HEq.rfl, rfl⟩
