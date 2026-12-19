@@ -237,25 +237,27 @@ formalized_article article3
     | NOUN
       | NOUN "国家行政机关" =>
           model_word administration : OrgType := stateAdministrativeType
-            at_slot ⟨`administration, .nominal⟩ =>
+            at_slot ⟨`administration, .coordination⟩ =>
             { explanation := "国家行政机关属于本款列明的机关类别；不在此认定个案中的行政权限。", value := .term administration }
       | PUNCT "、"
       | ([node_version retained_from .enacted1982 through .amended2004 absent,
           node_version retained_from .amended2018 =>
-            (| NOUN
-              | NOUN "监察机关" =>
-                  model_word supervisionCommission : OrgType := supervisionType
-                    at_slot ⟨`supervisionCommission, .nominal⟩ =>
-                    { explanation := "监察机关自 2018 年在本款的并列主语中出现；不把这一关系倒推到旧版。", value := .term supervisionCommission }
-              | PUNCT "、")])
-      | NOUN "审判机关" =>
+            (ClauseTree.withDependency
+              (ClauseTree.writtenTokenUsing .NOUN "监察机关" (fun spelling =>
+                model_word supervisionCommission : OrgType := supervisionType
+                  at_slot ⟨`supervisionCommission, .coordination⟩ =>
+                  { explanation := spelling ++ "自 2018 年在本款的并列主语中出现；不把这一关系倒推到旧版。", value := .term supervisionCommission }))
+              .conj)])
+      | ([node_version retained_from .enacted1982 through .amended2004 absent,
+          node_version retained_from .amended2018 => (ClauseTree.writtenToken .PUNCT "、")])
+      | NOUN "审判机关" .conj =>
           model_word court : OrgType := peopleCourtType
-            at_slot ⟨`court, .nominal⟩ =>
+            at_slot ⟨`court, .coordination⟩ =>
             { explanation := "审判机关是本款列名的机关类别，不等于某一个具名人民法院。", value := .term court }
       | PUNCT "、"
-      | NOUN "检察机关" =>
+      | NOUN "检察机关" .conj =>
           model_word procuratorate : OrgType := peopleProcuratorateType
-            at_slot ⟨`procuratorate, .nominal⟩ =>
+            at_slot ⟨`procuratorate, .coordination⟩ =>
             { explanation := "检察机关是本款列名的机关类别，不表示具体案件的管辖权。", value := .term procuratorate }
     -- AI 层级原文：动词短语｜都由人民代表大会产生，对它负责，受它监督
     | VERB
@@ -507,7 +509,7 @@ formalized_article article3
   deriving DecidableEq
 
 @[legal_model] def representativeOrganRelations : LegalModel (List RepresentativeOrganRelation) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "2" "全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。"
+  ⟨{ source := (representativeOriginHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
      methods := [.literal],conclusion := "各级人大由民主选举产生，并对人民负责、受人民监督。"
      scopeNote := "产生、负责和监督是三种关系；具体选举程序及监督方式另依法核验。" },
     (representativeOrigin.representativeRelations.map (·.property)).eraseDups.filterMap fun mode =>
@@ -517,7 +519,7 @@ formalized_article article3
       else none⟩
 
 @[legal_model] def representativeOrganRelationsMapping : EnumerationMapping representativeOrganRelations :=
-  { entries := [("全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督",
+  { entries := [(String.join (representativeOrigin.components.dropLast.map (·.text)),
     [.democraticallyElected,.accountableToPeople,.supervisedByPeople])] }
 
 @[norm_projection] def representativeOrganRelationsProjection : EnumerationProjection representativeOrganRelations :=
@@ -665,6 +667,10 @@ private def siblings (row : SentenceProjection) (a b : String) : Bool :=
 
 private def secondRows := rows.filter (·.source.quotation == secondQuotation)
 
+#guard (secondRows.filter (·.source.provision.edition == "2018-03-11")).map (·.source) ==
+  [representativeOrganRelations.reading.source]
+#guard representativeOrganActors.reading.source == representativeOrganRelations.reading.source
+
 -- The two organ names share the same subject and the three consequence phrases
 -- are coordinated predications, not three separate subjects.
 #guard secondRows.all fun row =>
@@ -683,6 +689,31 @@ private def markerCount (row : SentenceProjection) (group marker : String) (coun
   markerCount row "都由民主选举产生，对人民负责，受人民监督" "，" 2
 #guard (rows.filter (·.source.provision.paragraph == "3")).all fun row =>
   markerCount row "都由人民代表大会产生，对它负责，受它监督" "，" 2
+
+-- A punctuation mark must not turn the 2018 insertion into one noun with
+-- a trailing separator. Check direct siblings, their order and their roles.
+private def coordinationAt (t : Tree) (path : ChildPath) (parts : List String)
+    (conjuncts : List Nat) : Bool :=
+  (t.atPath? path).any fun group =>
+    group.children.map (String.join ∘ Tree.tokens) == parts &&
+    group.children.zipIdx.all fun (child, i) =>
+      (child.value.cat.dependency == some .conj) == conjuncts.contains i
+
+#guard rows.all fun row =>
+  let t := row.tree
+  match row.source.provision.paragraph with
+  | "2" =>
+    coordinationAt t [0] ["全国人民代表大会", "和", "地方各级人民代表大会"] [2] &&
+    coordinationAt t [1] ["都", "由民主选举产生", "，", "对人民负责", "，", "受人民监督"] [3, 5]
+  | "3" =>
+    coordinationAt t [1] ["都", "由人民代表大会产生", "，", "对它负责", "，", "受它监督"] [3, 5] &&
+    if row.source.provision.edition == "2018-03-11" then
+      coordinationAt t [0] ["国家行政机关", "、", "监察机关", "、", "审判机关", "、", "检察机关"] [2, 4, 6]
+    else coordinationAt t [0] ["国家行政机关", "、", "审判机关", "、", "检察机关"] [2, 4]
+  | "4" =>
+    coordinationAt t [0, 0, 0, 0, 0, 0] ["中央", "和", "地方"] [2] &&
+    coordinationAt t [2, 1, 0, 0, 2, 2, 1] ["主动性", "、", "积极性"] [2]
+  | _ => true
 
 private def fourthRows := rows.filter (·.source.quotation == fourthQuotation)
 
