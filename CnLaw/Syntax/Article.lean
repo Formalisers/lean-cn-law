@@ -489,6 +489,9 @@ private def windowJson (item : String × Option CnLaw.TemporalValidity.Provision
 /-- AI: The editor-side index is data, not a Lean import required by any formalized article. -/
 def toJson (index : List Entry)
     (verified : Lean.Name → List (Lean.Name × Lean.Name) := fun _ => []) : Lean.Json :=
+  let locationsJson (entry : Entry) :=
+    entry.fixedSources.toList.map fun sources =>
+      ("printedSources", Lean.toJson (sources.map formatLocation))
   let offerJson (offer : Offer) (origin : Entry) :=
     let partners := (offer.proofNode.toList.flatMap verified).filterMap fun (baseline, proposed) =>
       if proposed == offer.declaration then some baseline else none
@@ -508,6 +511,7 @@ def toJson (index : List Entry)
     ("recordedWindows", .arr (origin.recordedWindows.map windowJson).toArray),
     ("quotation", Lean.toJson origin.source.quotation),
     ("firstToken", Lean.toJson origin.firstToken), ("tokenCount", Lean.toJson origin.tokenCount)] ++
+    locationsJson origin ++
     (offer.proofNode.toList.map fun node => ("node", Lean.toJson (toString node))) ++
     (offer.parallelRole.toList.flatMap fun role =>
       [("parallelRole", Lean.toJson role.key),
@@ -523,7 +527,7 @@ def toJson (index : List Entry)
       ("quotation", Lean.toJson occurrence.source.quotation),
       ("firstToken", Lean.toJson occurrence.firstToken), ("tokenCount", Lean.toJson occurrence.tokenCount),
       ("recordedWindows", .arr (occurrence.recordedWindows.map windowJson).toArray)] ++
-      sourceSegmentsJson occurrence.sourceSegments)
+      locationsJson occurrence ++ sourceSegmentsJson occurrence.sourceSegments)
   let officialJson (entry : Entry) (declaration : Lean.Name)
       (origin : InterpretiveAuthority.VerifiedInterpretiveCitation) := Lean.Json.mkObj [
     ("declaration", Lean.toJson (toString declaration)),
@@ -571,8 +575,7 @@ def toJson (index : List Entry)
     ("firstToken", Lean.toJson entry.firstToken), ("tokenCount", Lean.toJson entry.tokenCount),
     ("models", .arr (offers.map fun (offer, origin) => offerJson offer origin).toArray)
   ] ++ sourceSegmentsJson entry.sourceSegments ++
-    (entry.fixedSources.toList.map fun sources =>
-      ("printedSources", Lean.toJson (sources.map formatLocation))) ++
+    locationsJson entry ++
     (entry.printedProjection.toList.map fun projection =>
       let origins := sameTerm.filterMap fun (_, origin) =>
         if origin.declaresTerm && origin.printedProjection == some projection then some origin else none

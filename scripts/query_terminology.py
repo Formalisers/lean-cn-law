@@ -265,8 +265,15 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
                 if not selected or not matches_scope(selected):
                     continue
             def in_scope(item):
-                return matches_scope(item) and (not selected or
-                    item.get("source", "").rsplit(":", 3)[-3:-2] == [selected["edition"]])
+                if not selected:
+                    return matches_scope(item)
+                # A candidate can come from another sentence or paragraph.
+                # Use its own checked locations, preserving the original evidence.
+                if "printedSources" in item:
+                    origin = definition_history(item, None, selected["edition"]).get("selectedDefinition")
+                    return bool(origin and matches_scope(origin))
+                return (matches_scope(item) and
+                        item.get("source", "").rsplit(":", 3)[-3:-2] == [selected["edition"]])
             models = [model for model in row["models"] if in_scope(model)]
             occurrences = [item for item in row.get("occurrences", []) if in_scope(item)]
             if selected or matches_scope(row) or models or occurrences:

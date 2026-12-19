@@ -88,6 +88,22 @@ class TerminologyLookup(unittest.TestCase):
         self.index["entries"] = []
         self.assertTrue(MODULE.lookup(self.index, "同名")["found"])
 
+    def test_retained_candidates_and_uses_require_their_own_printed_location(self):
+        entry = self.index["entries"][0]
+        windows = [{"edition": "v1"}, {"edition": "v2"}]
+        entry.update(source="law:v1:1:1", printedSources=["law:v1:1:1","law:v2:1:1"],
+                     recordedWindows=windows)
+        candidate = dict(source="law:v1:1:2", printedSources=["law:v1:1:2","law:v2:1:2"],
+                         recordedWindows=windows)
+        wrong = dict(candidate, printedSources=["law:v2:3:2"])
+        absent = dict(candidate, printedSources=[])
+        duplicate = dict(candidate, printedSources=["law:v2:1:2"] * 2)
+        entry["models"] = entry["occurrences"] = [candidate, wrong, absent, duplicate]
+        selected = MODULE.lookup(self.index, "同名", article="1", edition="v2")["matches"][0]
+        self.assertEqual(selected["models"], [candidate])
+        self.assertEqual(selected["occurrences"], [candidate])
+        self.assertEqual(selected["models"][0]["source"], "law:v1:1:2")
+
     def test_same_declaration_moves_without_selecting_a_homonym_or_a_use(self):
         row = self.index["entries"][0]
         row.update(source="law:v1:5:2", printedSources=["law:v1:5:2", "law:v2:6:3"],
