@@ -41,3 +41,12 @@ private def sentences := article30.reviewProjection.sentences
 #guard subdivisionFor .city .county (fun condition =>
   if condition == cityDivision.qualifiedCity then .established else .negated) == .established
 #guard subdivisionFor .municipality .county (fun _ => .negated) == .established
+
+#guard divisionOutline.nationalPartition.1 == 1
+#guard divisionOutline.nationalPartition.2.1 == divisionOutline.state
+#guard divisionOutline.provincialPartition.1 == 2
+#guard divisionOutline.countyPartition.1 == 3
+#guard divisionOutline.targetTerritories.2.1 == divisionOutline.nationalPartition.2.1
+#guard cityDivision.municipalRule.2 == [.municipalDistrict, .county]
+#guard prefectureDivision.prefectureRule.2.1 == .autonomousPrefecture
+#guard autonomousAreas.placeKind.property.1 == autonomousAreas.ethnic

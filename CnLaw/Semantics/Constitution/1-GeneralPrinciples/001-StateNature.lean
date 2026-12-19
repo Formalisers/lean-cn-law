@@ -8,7 +8,6 @@ import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
-import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.Qualifiers
@@ -17,7 +16,6 @@ import CnLaw.Semantics.Shared.ReviewVocabulary
 
 namespace CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
-open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
