@@ -12,7 +12,9 @@
 
   - **从引文所指的版本起沿用。** 条文的 `retained_from` 是默认起点；新增句起点不同时，在句上用同一个 `retained_from 起始版` 覆盖。后续登记且效力连续的版本默认沿用，不再手传版本表。某次修法确实修改或删除该句时，用 `through` 标明旧文本最后沿用的版本；有替换文本就从其法源另行声明。再用原文和历史对照核对，不把版本登记当原文核验。 限缩解释若依赖另一句，用同版且同文的保留记录核对语境；不要把初版日期当作该语境的结束日。
 
-  - **句内只改一个节点。** 先写节点，再在同一行标有效版次。第三条的 `| NOUN "监察机关" .conj retained_from .amended2018 =>` 后接词模，紧随的顿号独立写 `| PUNCT "、" retained_from .amended2018`。第四条旧版顿号写 `| PUNCT "、" through .amended2004`。不复制整句，不手写 `absent` 或 `ClauseTree.writtenToken`。多种子树相互替换的旧 `node_version` 仍须逐版唯一，不能用缺证表示删除。核对[原文和作用域](article-audit.md)及逐版模型。
+  - **句内只改一个节点。** 先写节点，再在同一行标有效版次。第三条的 `| NOUN "监察机关" .conj retained_from .amended2018 =>` 后接词模，紧随的顿号独立写 `| PUNCT "、" retained_from .amended2018`。第四条旧版顿号写 `| PUNCT "、" through .amended2004`。不复制整句，不手写 `absent` 或 `ClauseTree.writtenToken`。核对[原文和作用域](article-audit.md)及逐版模型。
+  - **整个短语换序。** 在原父节点下写同层的 `| NOUN .adjunction retained_from .amended2004 through .amended2004` 和 `| NOUN .adjunction retained_from .amended2018`，各自向下缩进。共有中心词在两组后只写一次。见[隔离示例 ReorderedModifiers](../../../Tests/RetainedTree.lean)，其中两版文字仅是测试数据。旧版在词上 `export_term`，新版同义词用 `use_term qualities.aid` 引用，换序不重定义。若词义确实变化，另列有依据的释义和适用范围。位置改变不产生新概念，`at_slot` 只供当版角色定位。
+  - **逐版执行。** 运行 `lake env lean Tests/RetainedTree.lean` 和 `python3 -m unittest scripts.tests.test_article_boundary`。核实词序、树形、挂接、模型与术语身份。并存节点可同时生效，不凭同级推断互斥。对替换位置用独立引文和结构断言拦截漏选、重选和错挂，同文也要验关系。预检和架构检查拒绝新的 `node_version` 列表、括号嵌套的树及不透明整行表达式。旧条目只按原文件和摘要保留，内部实现与隔离测试不受作者写法限制。
   - **列举不拆成独立命题。** 总领语和项按结构绑定：总领语交代主体、共通条件、项间关系和后果，项保留自己的正文位置与条件；例如第88条辞退事由定位到 `1.1`–`1.5`，项间择一，但第（二）项内部两条件都要成立。可以点进单项复核，不另造一句独立的法律规则。职权清单等其他列举不得仅凭编号套用“择一触发”。
 
 ## 2. 逐句迁移，把同一事实只写一次
