@@ -227,6 +227,9 @@ private def matchingModels (e : Edition) (subject linkage : CnLaw.Objects.Object
 #guard [Edition.amended1993,.amended1999,.amended2004,.amended2018].all fun e =>
   matchingModels e economicRole.stateOwned economicRole.explanation
 #guard !(matchingModels .amended1993 economicRole.stateRun economicRole.equality)
+#guard !(matchingModels .amended1993 economicRole.stateRun economicRole.explanation)
+#guard !(matchingModels .amended1993 economicRole.stateOwned economicRole.equality)
+#guard protectEconomy.secure != protectEconomy.develop
 #guard (ArticleSentence.atRetainedTreeWith? `wrongEdition editionFamily economicRole.retainedSyntax
   (fun _ => economicRole.readingAt .enacted1982) economicRole.retainedSource.evaluate .amended1993).isNone
 

@@ -10,7 +10,7 @@ open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLawNormVerify.ArticleAlignment
 
-def guarantee := (protectEconomy.modelAt .amended2018).get (by decide +kernel)
+def guarantee := protectEconomy.modelInEdition ⟨.amended2018, by decide⟩
 
 private def project (owner : Lean.Name) (sentence : SentenceProjection) (kind : NKind) : Option Norm := do
   guard (owner == (``protectEconomy.guarantee).getPrefix && sentence.source == guarantee.reading.source)
