@@ -426,9 +426,25 @@ example :
 @[norm_projection] def art40p1DefaultProjection : LegalModel.EnumerationProjection art40p1DefaultModel :=
   art40p1DefaultMapping.statement .composition "合作各方"
     (decode := fun text => do
-      guard (text == "合同未作约定时科技成果权益归属原则：无新发明创造的权益归完成单位；产生新发明创造的权益归合作各方共有；各方都有实施权，转让需经合作各方同意")
-      return art40p1DefaultModel.expected)
+      let [intro, body] := text.splitOn "：" | none
+      let head ← match intro with
+        | "合同未作约定时科技成果权益归属原则" => some ResultRightsNormClause.art40p1DefaultOwnershipIntro
+        | _ => none
+      let items ← (body.splitOn "；").mapM fun part => match part with
+        | "无新发明创造的权益归完成单位" => some ResultRightsNormClause.art40p1Item1NoNewInvention
+        | "产生新发明创造的权益归合作各方共有" => some ResultRightsNormClause.art40p1Item2NewInventionJoint
+        | "各方都有实施权，转让需经合作各方同意" => some ResultRightsNormClause.art40p1Item3ImplementAndTransferConsent
+        | _ => none
+      guard (!items.isEmpty)
+      return head :: items)
     (prerequisites := ["合同未作约定"])
+    (variants := [
+      (fun s => s.replace "无新发明创造的权益归完成单位；产生新发明创造的权益归合作各方共有"
+        "产生新发明创造的权益归合作各方共有；无新发明创造的权益归完成单位", some true),
+      (fun s => s.replace "；各方都有实施权，转让需经合作各方同意" "", some false),
+      (fun s => s.replace "各方都有实施权，转让需经合作各方同意" "依法由合同约定该科技成果有关权益的归属", none)])
+    (wrongStatements := [
+      "合同未作约定时科技成果权益归属原则：无新发明创造的权益归完成单位；产生新发明创造的权益归合作各方共有"])
     (joinPrintedLines := true)
 
 @[legal_model] def art41p1DutyModel : LegalModel (List ResultRightsNormClause) :=
