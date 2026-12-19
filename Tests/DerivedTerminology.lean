@@ -45,6 +45,22 @@ private def groupedTree := ClauseTree.nativePhrase .NOUN .projection [
 #guard ((groupedTree.withTermParts term ["经济和文化", "事业"]).termEntries source 0).2.map
   (·.spelling) == ["经济和文化事业"]
 
+-- Only a direct, explicitly coordinated modifier can provide shared-head parts.
+private def sharedHeadTree (coordinated : Bool) := ClauseTree.nativePhrase .NOUN .projection [
+  ClauseTree.nativePhrase .NOUN .adjunction
+    [ClauseTree.writtenToken .NOUN "经济", ClauseTree.writtenToken .CCONJ "和",
+      if coordinated then (ClauseTree.writtenToken .NOUN "文化").withDependency .conj
+      else ClauseTree.writtenToken .NOUN "文化",
+      ClauseTree.writtenToken .PART "的"],
+  ClauseTree.writtenToken .NOUN "事业"]
+
+#guard (((sharedHeadTree true).withTermParts term ["文化", "事业"]).termEntries source 0).2.map
+  (fun entry => (entry.spelling, entry.sourceSegments.map (·.firstToken))) == [("文化事业", [2, 4])]
+#guard ((sharedHeadTree false).withTermParts term ["文化", "事业"]).termPartProblems.length == 1
+#guard (groupedTree.withTermParts term ["文化", "事业"]).termPartProblems.length == 1
+#guard ((sharedHeadTree true).withTermParts term ["经济和文化的", "文化", "事业"]
+  ).termPartProblems.length == 1
+
 edition_family for registered "fixture-author-syntax" titled "Synthetic phrase fixture" where
   enacted ("2020-01-01", 20200101)
 

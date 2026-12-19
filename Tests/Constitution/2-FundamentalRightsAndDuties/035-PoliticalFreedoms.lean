@@ -45,3 +45,18 @@ private def query := politicalFreedoms.model.expected.freedomFor
     if key == politicalFreedoms.citizen then .undetermined else .established) == .undetermined)
 #guard query ⟨"unlisted-freedom"⟩ .established (fun _ => .established) == .negated
 #guard politicalFreedoms.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")
+
+private def associations := politicalFreedoms.model.expected.freedomsByActivity
+#guard associations.length == 6
+#guard associations.all (fun (freedom, activity) => freedom != activity)
+#guard associations.all (fun (_, activity) =>
+  query activity .established (fun _ => .established) == .negated)
+#guard ["言论", "出版", "集会", "结社", "游行", "示威"].all (fun word =>
+  politicalFreedoms.termEntries.any (fun row => row.declaresTerm && row.spelling == word))
+
+private def wordNames := ["言论", "出版", "集会", "结社", "游行", "示威"]
+#guard wordNames.all (fun word =>
+  politicalFreedoms.termEntries.any (fun row => row.declaresTerm &&
+    row.spelling == word ++ "自由" && row.sourceSegments.map (·.text) == [word, "自由"]))
+#guard (politicalFreedoms.termEntries.filter (fun row => row.declaresTerm &&
+  row.spelling == "言论自由")).all (fun row => row.sourceSegments.map (·.firstToken) == [3, 15])

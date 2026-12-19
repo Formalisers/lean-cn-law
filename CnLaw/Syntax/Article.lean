@@ -1125,6 +1125,29 @@ private def ClauseTree.standaloneSeparator (node : ClauseTree Component) : Bool 
   | some (.lex .CCONJ) | some (.lex .SCONJ) | some (.lex .PUNCT) => true
   | _ => false
 
+/-- A shared-head modifier exposes its directly coordinated members, never
+arbitrary descendants. A final particle closes the modifier, not a term part. -/
+private def ClauseTree.sharedHeadModifierMembers (node : ClauseTree Component) :
+    List (Nat × ClauseTree Component) := Id.run do
+  if !(match node.value with | .phrase _ .adjunction => true | _ => false) then
+    return []
+  let mut members : List (Nat × ClauseTree Component) := []
+  let mut position : Nat := 0
+  for rawChild in node.children do
+    let child : ClauseTree Component := rawChild
+    let cat := child.value.cat
+    let isParticle := child.value.terminal?.isSome && cat.linguistic == some (.lex .PART)
+    if !child.standaloneSeparator && !isParticle then
+      members := members ++ [(position, child)]
+    position := position + child.components.length
+  match members with
+  | (_, head) :: next :: rest =>
+    if head.value.cat.dependency.isNone &&
+        (next :: rest).all (fun (_, child) => child.value.cat.dependency == some .conj) then
+      return members
+    else return []
+  | _ => return []
+
 /-- A segmented export reuses ordinary constituents. A bare conjunction or
 punctuation mark separates parts, but is not one of the term's constituents.
 A whole constituent may still include internal punctuation or conjunctions. -/
@@ -1137,11 +1160,15 @@ private def termParts (first : Nat) (children : List (ClauseTree Component))
     let tokens := child.components
     segments := (⟨offset, tokens.length, String.join (tokens.map (·.text))⟩,
       child.standaloneSeparator) :: segments
+    for (start, member) in child.sharedHeadModifierMembers do
+      let components := member.components
+      segments := (⟨offset + start, components.length, String.join (components.map (·.text))⟩,
+        false) :: segments
     offset := offset + tokens.length
   let parts ← selectors.mapM fun text => do
     let [(segment, separator)] := segments.filter (fun (segment, _) =>
       segment.text == text && !text.isEmpty && segment.tokenCount > 0)
-      | throw s!"part `{text}` must identify one immediate constituent"
+      | throw s!"part `{text}` must identify one direct constituent or explicit shared-head member"
     if separator then throw s!"part `{text}` is a standalone separator"
     pure segment
   if !(decide (parts.Pairwise (fun a b => a.firstToken + a.tokenCount ≤ b.firstToken))) then
@@ -2865,17 +2892,7 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
     for spec in exports.reverse do
       match spec with
       | `(articlePhraseExport| export_term $id:ident [$parts:str,*]) =>
-        let subtrees := children.map (fun part => writtenQuotation part.raw)
-        let mut previous := none
-        if parts.getElems.size < 2 then
-          Macro.throwErrorAt spec "a segmented term needs at least two direct source constituents"
-        for part in parts.getElems do
-          let positions := (subtrees.zipIdx.filter fun (text, _) => text == part.getString).map Prod.snd
-          let #[position] := positions |
-            Macro.throwErrorAt part "term segment must identify one direct child by its exact text"
-          if previous.any (fun earlier => position ≤ earlier) then
-            Macro.throwErrorAt part "term segments must follow source order"
-          previous := some position
+        -- Validate selectors once against the elaborated tree and its exact offsets.
         child ← `(export_term $id [$parts:str,*] => $child)
       | `(articlePhraseExport| export_term $id:ident) =>
         child ← `(export_term $id => $child)

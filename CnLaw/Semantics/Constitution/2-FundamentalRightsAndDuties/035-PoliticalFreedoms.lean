@@ -39,38 +39,36 @@ formalized_article article35
             { explanation := "连接公民主体与六项自由，不等于已实际行使某项自由。",
               value := .term entitlementRelation }
       -- AI 层级原文：名词短语｜言论、出版、集会、结社、游行、示威的自由
-      | NOUN
+      | NOUN export_term speechFreedomTerm ["言论", "自由"] export_term publicationFreedomTerm ["出版", "自由"]
+        export_term assemblyFreedomTerm ["集会", "自由"]
+        export_term associationFreedomTerm ["结社", "自由"]
+        export_term processionFreedomTerm ["游行", "自由"]
+        export_term demonstrationFreedomTerm ["示威", "自由"]
         -- AI 层级原文：动词短语·修饰｜言论、出版、集会、结社、游行、示威的
         | VERB .adjunction
-          | NOUN "言论" =>
-              model_word speech : ObjectId := ⟨"cn.constitution.art35.freedomOfSpeech"⟩ =>
-                { explanation := "言论自由是六项并列自由之一；不由此判定具体表达是否受保护。"
-                  value := .term speech }
+          | NOUN "言论" export_term speechTerm =>
+              model_word speech : ObjectId := ⟨"cn.constitution.art35.speech"⟩ =>
+                { explanation := "表达意见的内容或活动，不等于其法律保障。", value := .term speech }
           | PUNCT "、" []
-          | VERB "出版" .conj =>
-              model_word publication : ObjectId := ⟨"cn.constitution.art35.freedomOfPublication"⟩ =>
-                { explanation := "出版自由单列，不与新闻出版管理职权的条文混同。"
-                  value := .term publication }
+          | VERB "出版" .conj export_term publicationTerm =>
+              model_word publication : ObjectId := ⟨"cn.constitution.art35.publication"⟩ =>
+                { explanation := "出版活动，不等于出版自由本身。", value := .term publication }
           | PUNCT "、" []
-          | VERB "集会" .conj =>
-              model_word assembly : ObjectId := ⟨"cn.constitution.art35.freedomOfAssembly"⟩ =>
-                { explanation := "集会自由单列；其他法律对集会游行示威的许可、时间地点限制不在本句内。"
-                  value := .term assembly }
+          | VERB "集会" .conj export_term assemblyTerm =>
+              model_word assembly : ObjectId := ⟨"cn.constitution.art35.assembly"⟩ =>
+                { explanation := "集会活动，不由此认定特定集会已经举行或获准。", value := .term assembly }
           | PUNCT "、" []
-          | VERB "结社" .conj =>
-              model_word association : ObjectId := ⟨"cn.constitution.art35.freedomOfAssociation"⟩ =>
-                { explanation := "结社自由单列，不由此直接认定任何组织已经登记或成立。"
-                  value := .term association }
+          | VERB "结社" .conj export_term associationTerm =>
+              model_word association : ObjectId := ⟨"cn.constitution.art35.association"⟩ =>
+                { explanation := "结社活动，不由此认定特定组织已经登记或成立。", value := .term association }
           | PUNCT "、" []
-          | VERB "游行" .conj =>
-              model_word procession : ObjectId := ⟨"cn.constitution.art35.freedomOfProcession"⟩ =>
-                { explanation := "游行自由单列，与集会、示威分别进入效果，不互相替代。"
-                  value := .term procession }
+          | VERB "游行" .conj export_term processionTerm =>
+              model_word procession : ObjectId := ⟨"cn.constitution.art35.procession"⟩ =>
+                { explanation := "游行活动，与集会、示威分别识别。", value := .term procession }
           | PUNCT "、" []
-          | VERB "示威" .conj =>
-              model_word demonstration : ObjectId := ⟨"cn.constitution.art35.freedomOfDemonstration"⟩ =>
-                { explanation := "示威自由单列，与游行、集会分别进入效果，不互相替代。"
-                  value := .term demonstration }
+          | VERB "示威" .conj export_term demonstrationTerm =>
+              model_word demonstration : ObjectId := ⟨"cn.constitution.art35.demonstration"⟩ =>
+                { explanation := "示威活动，与集会、游行分别识别。", value := .term demonstration }
           | PART "的" []
         | NOUN "自由" =>
             model_word freedomHead : ObjectId := ⟨"cn.constitution.art35.politicalFreedoms"⟩ =>
@@ -78,13 +76,18 @@ formalized_article article35
       , { description :=
             "六项以顿号并列，共用「的」修饰中心语「自由」；六项分别写入同一权利效果，互不设定前提。",
           formalization := fun node =>
+            model_phrase root_field freedomsByActivity : List (ObjectId × ObjectId) :=
+              [(⟨"cn.constitution.art35.freedomOfSpeech"⟩, politicalFreedoms.speech),
+              (⟨"cn.constitution.art35.freedomOfPublication"⟩, politicalFreedoms.publication),
+              (⟨"cn.constitution.art35.freedomOfAssembly"⟩, politicalFreedoms.assembly),
+              (⟨"cn.constitution.art35.freedomOfAssociation"⟩, politicalFreedoms.association),
+              (⟨"cn.constitution.art35.freedomOfProcession"⟩, politicalFreedoms.procession),
+              (⟨"cn.constitution.art35.freedomOfDemonstration"⟩, politicalFreedoms.demonstration)] =>
             model_phrase root_field entitlement :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus) (List ObjectId) FactStatus) :=
               { applies := fun (inScope, citizen) => politicalFreedoms.entitlementRelation inScope citizen
                 blocked := fun _ => .negated
-                effect := [politicalFreedoms.speech, politicalFreedoms.publication,
-                  politicalFreedoms.assembly, politicalFreedoms.association,
-                  politicalFreedoms.procession, politicalFreedoms.demonstration] } =>
+                effect := freedomsByActivity.map Prod.fst } =>
             model_phrase root_field freedomCategory : ObjectId := politicalFreedoms.freedomHead =>
             model_phrase root_field freedomFor :
               (ObjectId → FactStatus → (ObjectId → FactStatus) → FactStatus) :=
