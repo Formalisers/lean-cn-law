@@ -29,7 +29,12 @@ formalized_article article14
           syntaxRef := some `productivityMainSubject }
     -- AI 层级原文：介词短语·修饰｜通过提高劳动者的积极性和技术水平，推广先进的科学技术，完善经济管理体制和企业经营管理制度，实行各种形式的社会主义责任制，改进劳动组织
     | ADP .adjunction
-      | ADP "通过"
+      | ADP "通过" =>
+          model_word throughMeasures :
+            (FactStatus → FactStatus → FactStatus → FactStatus) :=
+            (fun scope evidence details => scope.and (evidence.and details)) =>
+            { explanation := "把实际措施和该措施的限定证据一起纳入；不能用政策目标代替措施。",
+              value := .term throughMeasures }
       -- AI 层级原文：动词短语｜提高劳动者的积极性和技术水平，推广先进的科学技术，完善经济管理体制和企业经营管理制度，实行各种形式的社会主义责任制，改进劳动组织
       | VERB
         -- AI 层级原文：动词短语｜提高劳动者的积极性和技术水平
@@ -190,11 +195,16 @@ formalized_article article14
                 actionTargets.map fun (verb, target) =>
                   let details := (measureFacets verb target).foldl
                     (fun status key => status.and (facet verb target key)) .established
-                  (verb, target, active.and ((evidence verb target).and details))) => node }
+                  (verb, target, developProductivity.throughMeasures active (evidence verb target) details)) => node }
     | PUNCT "，"
     -- AI 层级原文：介词短语·修饰｜以不断提高劳动生产率和经济效益
     | ADP .adjunction
-      | ADP "以"
+      | ADP "以" =>
+          model_word forPurpose :
+            (List ObjectId → Option ObjectId → (List ObjectId × Option ObjectId)) :=
+            (fun aims main => (aims, main)) =>
+            { explanation := "保留「以」引出的目的与主谓语的区别；只有显式竞争读法才可把末项纳入目的。",
+              value := .term forPurpose }
       -- AI 层级原文：动词短语｜不断提高劳动生产率和经济效益
       | VERB
         | ADV "不断"
@@ -252,14 +262,14 @@ formalized_article article14
           formalization := fun node =>
             model_phrase root_field modality : NKind := .purpose =>
             model_phrase root_field purposeAndMain : (List ObjectId × Option ObjectId) :=
-              ([developProductivity.productivity, developProductivity.economicBenefit],
-               some developProductivity.productiveForces) =>
+              (developProductivity.forPurpose [developProductivity.productivity, developProductivity.economicBenefit]
+                (some developProductivity.productiveForces)) =>
             model_phrase root_field sharedPurpose :
               (SyntaxModelAlternative developProductivity.purposeAndMain
                 (fun (reading : List ObjectId × Option ObjectId) (_ : Unit) => reading)) :=
               { key := `sharedProductivityPurpose
-                model := ([developProductivity.productivity, developProductivity.economicBenefit,
-                           developProductivity.productiveForces], none)
+                model := developProductivity.forPurpose [developProductivity.productivity,
+                  developProductivity.economicBenefit, developProductivity.productiveForces] none
                 evidence := .different () (by decide) } =>
             model_phrase mainPredicate : (ObjectId × ObjectId × ObjectId) :=
               (developProductivity.developMain, developProductivity.productiveForces, developProductivity.socialScope) => node }
@@ -679,6 +689,9 @@ private def measuresWithSkills (skillEvidence : FactStatus) :=
 #guard (measuresWithSkills .negated).filter (fun x => x.2.2 == .negated) ==
   [(developProductivity.developWorkers, developProductivity.skills, .negated)]
 #guard (measuresWithSkills .established).length == 7
+
+#guard (developProductivity.assessMeasures .established developProductivity.state
+    (fun _ _ => .negated) (fun _ _ _ => .established)).all (fun row => row.2.2 == .negated)
 #guard developProductivity.mainPredicate.2.1 == developProductivity.productiveForces
 #guard (developProductivity.purposeFacets.map (·.2.1)) ==
   [developProductivity.productivity, developProductivity.economicBenefit]
