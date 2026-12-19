@@ -1876,6 +1876,17 @@ def complete_article_errors(previous: list[dict], current: list[dict], affected:
     return list(failures.values())
 
 
+def relocated_owners(previous, bindings, affected):
+    """A prior report names the old module even after a split. Select the
+    current owners for re-evaluation only. The prior verdict never transfers."""
+    def key(row):
+        return tuple(row[k] for k in ("law", "edition", "article", "suffix"))
+    confirmed = {key(r) for r in previous if set(r.get("owners", [])) & affected and
+                 (r.get("status") == "complete" or r.get("preDeferralStatus") == "complete")}
+    return {b["module"] for b in bindings if b.get("directModel") and
+            b["registration"] == "registered" and key(b) in confirmed}
+
+
 def verify_complete_articles(registrations: dict, base: str, *, discover=None) -> None:
     from verification.check_semantics_conformance import changed_modules
     changed = set(changed_modules(base))
@@ -1904,6 +1915,7 @@ def verify_complete_articles(registrations: dict, base: str, *, discover=None) -
     registrations = with_validity_snapshots(registrations)
     sources = registered_sources(registrations)
     bindings = (discover or discover_bindings)(registrations,extra_modules=sorted(modules))
+    modules.update(relocated_owners(previous, bindings, affected))
     discovered = resolve_discovered(bindings,sources,registrations)
     from verification.normverify_deferrals import approved_deferrals
     approved = approved_deferrals(bindings, sources, ROOT, base, affected)

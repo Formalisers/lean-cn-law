@@ -1043,6 +1043,21 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate or overlapping"):
                 resolve_discovered([a, dict(b, meaningType="List Seat")], registered_sources(regs), regs)
 
+    def test_confirmed_split_reselects_exact_current_owners_without_inheriting_verdict(self):
+        from generation.build_norm_verify import relocated_owners, complete_article_errors
+        anchor = dict(law="law", edition="v1", article=3, suffix=0)
+        row = dict(anchor, status="complete", owners=["Old"])
+        model = dict(anchor, registration="registered", directModel=True, module="New")
+        self.assertEqual(relocated_owners([row], [model], {"Old"}), {"New"})
+        for change in (dict(article=4), dict(suffix=1), dict(law="x"), dict(edition="v2"),
+                       dict(registration="pending"), dict(directModel=False)):
+            self.assertFalse(relocated_owners([row], [dict(model, **change)], {"Old"}))
+        self.assertFalse(relocated_owners([dict(row, status="partial")], [model], {"Old"}))
+        self.assertFalse(relocated_owners([row], [model], {"Other"}))
+        self.assertTrue(complete_article_errors([row], [], {"Old"}))
+        partial = dict(row, status="partial", owners=["New"])
+        self.assertTrue(complete_article_errors([row], [partial], {"Old"}))
+
     def test_parser_change_rechecks_confirmed_article_owners(self):
         import subprocess
         import tempfile
