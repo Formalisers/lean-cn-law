@@ -552,20 +552,47 @@ theorem art34_1_compliant_iff (m p : FactStatus) :
   provision := ⟨.registered "cn_02_050", "2021-10-23", .ordinary 39, "1"⟩
   quotation := "航空器飞越陆地国界，应当经有关主管机关批准并且遵守我国法律法规规定。未经批准飞越陆地国界的，有关主管机关应当采取必要措施进行处置。"
 
-/-- 第39条第1款航空器飞越陆地国界合规条件：经有关主管机关批准并且遵守我国法律法规规定。 -/
+/-- 第39条第1款前句航空器飞越陆地国界合规条件：经有关主管机关批准并且遵守我国法律法规规定。 -/
 @[legal_model] def art39_1_overflightCompliant (approved compliesLaw : FactStatus) : FactStatus :=
   approved.and compliesLaw
 
 @[legal_model] def art39_1_Rule : LegalModel (FactStatus → FactStatus → FactStatus) :=
   art39_1_Source.literalModel
-    "航空器飞越陆地国界须经有关主管机关批准并且遵守我国法律法规规定；未经批准飞越的，有关主管机关应当采取必要措施处置。"
-    "仅刻画第39条第1款航空器飞越审批守法义务与主管机关处置义务。"
+    "航空器飞越陆地国界须经有关主管机关批准并且遵守我国法律法规规定。"
+    "仅刻画第39条第1款前句的航空器飞越审批与守法合规条件；后句「未经批准飞越陆地国界的，有关主管机关应当采取必要措施进行处置」的触发条件由 art39_1_disposalTriggered 与 art39_1_disposalTriggerRule 独立刻画（枚举投影见 art39_1_disposalScope / art39_1_disposalProjection）。"
     art39_1_overflightCompliant
     (externalFacts := ["是否经有关主管机关批准", "是否遵守我国法律法规规定"])
 
 theorem art39_1_overflight_iff (a c : FactStatus) :
     art39_1_overflightCompliant a c = .established ↔ a = .established ∧ c = .established :=
   FactStatus.and_eq_established_iff a c
+
+/-- 第39条第1款后句主管机关采取必要措施处置的触发条件：航空器飞越陆地国界且未经有关主管机关批准。 -/
+@[legal_model] def art39_1_disposalTriggered (overflew approved : FactStatus) : FactStatus :=
+  overflew.and approved.not
+
+@[legal_model] def art39_1_disposalTriggerRule : LegalModel (FactStatus → FactStatus → FactStatus) :=
+  art39_1_Source.literalModel
+    "未经有关主管机关批准飞越陆地国界的，触发有关主管机关采取必要措施处置的义务；仅获批后违反其他法律法规不构成本句「未经批准飞越」的处置触发前提。"
+    "仅刻画第39条第1款后句主管机关处置义务的法定触发条件，不建模主管机关实际履职或具体处置措施选择；前句飞越合规条件见 art39_1_overflightCompliant / art39_1_Rule。"
+    art39_1_disposalTriggered
+    (externalFacts := ["航空器是否飞越陆地国界", "是否经有关主管机关批准"])
+
+theorem art39_1_disposalTriggered_iff (o a : FactStatus) :
+    art39_1_disposalTriggered o a = .established ↔ o = .established ∧ a = .negated := by
+  cases o <;> cases a <;> decide
+
+/-- 固定已飞越陆地国界：获批且守法时合规且不触发后句处置；未批且违法与获批但违法虽均不合规，但仅前者触发后句处置；未飞越时不触发，批准状态未核定时为未定。 -/
+theorem art39_1_overflight_and_disposal_distinguished (a : FactStatus) :
+    (art39_1_overflightCompliant .established .established = .established ∧
+      art39_1_disposalTriggered .established .established = .negated) ∧
+    (art39_1_overflightCompliant .negated .negated = .negated ∧
+      art39_1_disposalTriggered .established .negated = .established) ∧
+    (art39_1_overflightCompliant .established .negated = .negated ∧
+      art39_1_disposalTriggered .established .established = .negated) ∧
+    art39_1_disposalTriggered .negated a = .negated ∧
+    art39_1_disposalTriggered .established .undetermined = .undetermined := by
+  cases a <;> decide
 
 /-- 第39条第1款前句：航空器飞越批准与守法义务。 -/
 @[legal_model, legal_non_action] inductive Art39p1OverflightDuty where
@@ -725,6 +752,18 @@ theorem art39_1_overflight_iff (a c : FactStatus) :
 theorem art57_1_liability_iff (v d : FactStatus) :
     art57_1_liability v d = (.established, .established) ↔ v = .established ∧ d = .established := by
   simp [art57_1_liability]
+
+/-- 第57条第1款两个分量对任意三态输入分别精确等于违反第32条第2款（转致处罚触发）与损毁界标/边防基础设施（赔偿损失触发），覆盖全部九种三态组合、保留未定状态并排除分量换位。 -/
+theorem art57_1_liability_components (v d : FactStatus) :
+    (art57_1_liability v d).1 = v ∧ (art57_1_liability v d).2 = d :=
+  ⟨rfl, rfl⟩
+
+/-- 擅移界标等违反第32条第2款但未损毁设施时，触发转致处罚而不触发损毁赔偿；任一事实未核定时对应分量保持未定。 -/
+theorem art57_1_liability_distinguishes_violation_and_damage :
+    art57_1_liability .established .negated = (.established, .negated) ∧
+    art57_1_liability .established .undetermined = (.established, .undetermined) ∧
+    art57_1_liability .undetermined .negated = (.undetermined, .negated) :=
+  ⟨rfl, rfl, rfl⟩
 
 @[legal_model, legal_non_action] inductive Art57p1Sanction where
   | referredStatutoryPenalty
