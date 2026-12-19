@@ -25,3 +25,20 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 ```
 
 最后逐条追踪主体、条件、证据和时点如何改变模型输出，分别检查成立、否定、缺证。列明每版尚无绑定或未经比较的关系。同版独立 Norm 对照分别记 `agrees`、`differs`、`unavailable`。缺比较器或缺记录时保留原句和原因，不能从句法一致、样例标志或局部测试推定全条通过。
+
+## 条文沿革
+
+先独立核两版档案，再取两端的完整 `reviewProjection`。明确沿用同一条文时，条号变化不另造对象。原文未变时，`locate_sources` 可用 `RetainedArchive` 明写原条号、目标版键和目标条号，逐版查唯一原文。仅有同文、同号或同一法律的版次范围都不能证明延续。改义另附来源和适用范围，用相应版次的读法验证。合并、拆分本身不传递解释或证明。
+
+跨条回归放在 [ConstitutionSourceRelocation.lean](../../../Tests/Constitution/ConstitutionSourceRelocation.lean) 这类已登记的测试中。两端各给 `LineageSide`，包括版次、独立核对的原文列表和投影。按投影顺序给原文，不能拿被测树填预期。仅当核实该版无此条时用 `some []`，缺档用 `none`，检查应失败。标记用各端的条号、句键和从零起算的子节点路径，空路径选整句，不能只凭此前的序号套到新版。
+
+- 改号且句树沿用选 `.retained`，有实质修改选 `.revised`。新增用 `.inserted`，删除用 `.removed`，整条增删要覆盖每句。合并用 `.merged`，拆分用 `.split`，超过两个的其余端点放末尾列表。
+- 同一句部分合并、部分拆分时，在一组里分别写两条关系。以下是上述合成测试中的片段，`oldNode` 和 `newNode` 分别定位两端，`unchangedBranches` 对齐其余分支。它只演示标法。
+
+```lean
+article_lineage mixed from earlierSide to laterSide where
+  [.merged (oldNode [0]) (oldNode [1]) (newNode [0]),
+   .split (oldNode [2]) (newNode [1]) (newNode [2])] ++ unchangedBranches
+```
+
+运行 `lake build CnLaw.Syntax.Continuity` 及测试所导入的条文模块，再运行 `lake env lean Tests/Constitution/ConstitutionSourceRelocation.lean`。在副本中删去上面的拆分关系，保留其余标记，`mixed.complete` 应失败。另试重复标父子、错版、路径越界和缺档。该宏在声明处检查两侧原文覆盖，不判断拆分的法律含义。仍需用独立的版次清单核对是否少交整组，以及是否漏掉受影响的条文。第一条的五次相邻版次检查在条末，不能据此推定其他条已核。
