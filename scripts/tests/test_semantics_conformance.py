@@ -263,6 +263,38 @@ end OrganizationFixture""")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("organization mapping requires", result.stdout + result.stderr)
 
+    def test_named_temporal_id_projection_preserves_owner(self):
+        source = """import CnLaw.Kernel.TemporalOrganization
+open CnLaw CnLaw.Organization
+namespace ProjectedOwner
+@[legal_model] def canonical : OrgId := ⟨"projected"⟩
+@[legal_model] def identity : LegalModel OrgId :=
+  ⟨{ source := ⟨⟨.pending "fixture" "Fixture", "v1", 1, "1"⟩, "Organ"⟩,
+     methods := [.literal], conclusion := "fixture", scopeNote := "fixture" }, canonical⟩
+@[legal_model, legal_organization] def names : IdentityNames identity :=
+  ⟨["Organ"], by decide, by decide, by decide, true, []⟩
+@[legal_auxiliary "named view"] def view : TemporalOrganization := ⟨canonical⟩
+@[legal_auxiliary "projected reference"] def projected : OrgId := view.id
+@[legal_model] def applies : LegalModel (OrgId → Bool) :=
+  ⟨identity.reading, fun actor => actor == projected⟩
+end ProjectedOwner
+"""
+        good = self.audit(source)
+        self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+        extra = """
+@[legal_auxiliary "same spelling, distinct declaration"] def other : OrgId := ⟨"projected"⟩
+@[legal_auxiliary "unregistered"] def second : TemporalOrganization := ⟨other⟩
+example : canonical = other := rfl
+"""
+        for value in ["second.id", "let _ := view; second.id", "let _ := canonical; second.id",
+                      '(⟨canonical⟩ : TemporalOrganization).id', '⟨"projected"⟩']:
+            with self.subTest(value=value):
+                text = source.replace('@[legal_auxiliary "projected reference"]',
+                                      extra + '@[legal_auxiliary "projected reference"]')
+                bad = self.audit(text.replace(":= view.id", ":= " + value))
+                self.assertNotEqual(bad.returncode, 0)
+                self.assertIn("organization reference ProjectedOwner.projected lacks", bad.stdout + bad.stderr)
+
     def test_deprecated_organization_words_are_checked_per_occurrence(self):
         source = """import CnLaw.Kernel.TemporalOrganization
 open CnLaw.Organization CnLaw.LegalModel

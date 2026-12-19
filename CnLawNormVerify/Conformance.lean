@@ -551,6 +551,13 @@ private def organizationMeaningType (kind : Name) (type : Expr) : MetaM Bool := 
   let some meaning := type.getAppArgs[0]? | return false
   return (← Meta.whnf meaning).isConstOf kind
 
+/-- Inspect the constructor without unfolding aliases or comparing evaluated keys. -/
+private def temporalKey? (info : ConstantInfo) : Option Expr := do
+  guard (info.type.isConstOf ``CnLaw.Organization.TemporalOrganization)
+  let value ← info.value?
+  guard (value.isAppOfArity ``CnLaw.Organization.TemporalOrganization.mk 1)
+  return value.appArg!
+
 /-- Follow genuine typed identity projections to their raw canonical definition.
 Do not identify independent raw keys just because their evaluated strings agree. -/
 private partial def organizationOrigins (kind n : Name) (visited : List Name := []) :
@@ -558,6 +565,18 @@ private partial def organizationOrigins (kind n : Name) (visited : List Name := 
   if visited.contains n then return []
   let env ← getEnv
   let some info := env.find? n | return []
+  -- Only follow a projection from a named view to its named constructor
+  -- argument. A coincident key or an incidental reference is not provenance.
+  if kind == ``CnLaw.Organization.OrgId && info.type.isConstOf kind then
+    if let some value := info.value? then
+      if value.isAppOfArity ``CnLaw.Organization.TemporalOrganization.id 1 then
+        let some view := value.appArg!.constName?.bind env.find? | return []
+        let some key := (temporalKey? view).bind Expr.constName? | return []
+        return ← organizationOrigins kind key (n :: visited)
+      -- A projection under a let or another computation is not a direct
+      -- reference. Do not attribute it to an unrelated OrgId in that body.
+      if value.getUsedConstants.contains ``CnLaw.Organization.TemporalOrganization.id then
+        return []
   let refs ← modelMeaningReferences info
   let ctor := if kind == ``CnLaw.Organization.OrgId then ``CnLaw.Organization.OrgId.mk
     else ``CnLaw.Organization.OrgType.mk
@@ -577,9 +596,7 @@ private def temporalOrganizationOwners (env : Environment) : MetaM (Std.HashSet 
   for (n, info) in env.constants do
     if !info.type.isConstOf ``CnLaw.Organization.TemporalOrganization ||
         !ordinary (moduleOf env n) || Lean.Linter.isDeprecated env n then continue
-    let some value := info.value? | continue
-    unless value.isAppOf ``CnLaw.Organization.TemporalOrganization.mk do continue
-    let some id := value.getAppArgs.back? | continue
+    let some id := temporalKey? info | continue
     let mut owners : List Name := []
     for ref in id.getUsedConstants do
       if let some field := env.find? ref then
