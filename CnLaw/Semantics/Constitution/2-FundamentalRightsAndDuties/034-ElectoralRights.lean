@@ -51,7 +51,11 @@ formalized_article article34
       | VERB
         -- AI 层级原文：动词短语·修饰｜不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限
         | VERB .adjunction
-          | ADV "不"
+          | ADV "不" =>
+              model_word noDistinction : (List ObjectId → ObjectId → FactStatus) :=
+                (fun stated criterion => if stated.contains criterion then .negated else .undetermined) =>
+                { explanation := "否定以所列属性区分资格；对未列属性不作允许判断。",
+                  value := .term noDistinction }
           | VERB "分" =>
               model_word discriminate : ObjectId := ⟨"cn.constitution.art34.separateByAttribute"⟩ =>
                 { explanation := "本句显式否定这种分类操作，所列属性不进入资格条件。", value := .term discriminate }
@@ -118,7 +122,10 @@ formalized_article article34
                   model_word residenceLength : ObjectId := ⟨"cn.constitution.art34.residenceLength"⟩ =>
                     { explanation := "不得据此区别本条两个权利的资格。", value := .term residenceLength }
         | PUNCT "，"
-        | ADV "都"
+        | ADV "都" =>
+            model_word allEligible : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+              { explanation := "符合本条条件的公民同受两项权利规则约束，仍须核对法定例外。",
+                value := .term allEligible }
         | VERB "有" =>
             model_word entitled : NKind := .right =>
               { explanation := "有两项权利，不由本条确认已完成选举。", value := .term entitled }
@@ -151,7 +158,10 @@ formalized_article article34
             model_phrase root_field entitlement :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus × FactStatus)
                 (CnLaw.Objects.ObjectId × CnLaw.Objects.ObjectId) FactStatus) :=
-              { applies := fun (inScope, citizen, adult, _) => inScope.and (citizen.and adult)
+              { applies := fun (inScope, citizen, adult, _) =>
+                  if votingAndCandidacy.allEligible == .universal then
+                    inScope.and (citizen.and adult)
+                  else .undetermined
                 blocked := fun (_, _, _, lawfulDeprivation) => lawfulDeprivation
                 effect := (votingAndCandidacy.voteRight, votingAndCandidacy.candidacyRight) } =>
             model_phrase root_field disregardedFacets : (List ObjectId) :=
@@ -164,6 +174,11 @@ formalized_article article34
               ⟨votingAndCandidacy.discriminate, (disregardedFacets,
                 [votingAndCandidacy.family, votingAndCandidacy.religion, votingAndCandidacy.education,
                  votingAndCandidacy.property, votingAndCandidacy.residence])⟩ =>
+            model_phrase qualificationCriterionAllowed : (ObjectId → ObjectId → FactStatus) :=
+              (fun right criterion =>
+                if right == votingAndCandidacy.voteRight || right == votingAndCandidacy.candidacyRight then
+                  votingAndCandidacy.noDistinction nonDiscrimination.property.1 criterion
+                else .undetermined) =>
             model_phrase roleForRight : (ObjectId → Option (NKind × ObjectId)) :=
               (fun id => if id == votingAndCandidacy.voteRight then some (votingAndCandidacy.entitled, votingAndCandidacy.votes)
                 else if id == votingAndCandidacy.candidacyRight then

@@ -85,3 +85,11 @@ private def candidacyWithRecord (recordInstant : Nat) (basisKey : ObjectId) (los
 #guard candidacyWithRecord 2018 votingAndCandidacy.deprivationBasis .negated == .established
 #guard candidacyWithRecord 2017 votingAndCandidacy.deprivationBasis .established == .undetermined
 #guard candidacyWithRecord 2018 votingAndCandidacy.deprivationAct .established == .undetermined
+
+private def criterionAllowed := votingAndCandidacy.qualificationCriterionAllowed
+#guard [votingAndCandidacy.voteRight, votingAndCandidacy.candidacyRight].all (fun right =>
+  votingAndCandidacy.disregardedFacets.all (fun criterion =>
+    criterionAllowed right criterion == .negated))
+#guard criterionAllowed votingAndCandidacy.voteRight ⟨"unlisted-criterion"⟩ == .undetermined
+#guard criterionAllowed ⟨"different-right"⟩ votingAndCandidacy.residenceLength == .undetermined
+#guard criterionAllowed votingAndCandidacy.candidacyRight votingAndCandidacy.ageReached == .undetermined
