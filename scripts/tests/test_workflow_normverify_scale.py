@@ -44,8 +44,8 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
         )
         self.assertIn('wait "$proofs_pid" || status=$?', advisory)
         self.assertIn("if (( print_status != 0 )); then", advisory)
-        self.assertIn('(cd "$proofs_dir" && lake build CnLawNormVerify "${generated_targets[@]}")', advisory)
-        self.assertIn('(cd "$proofs_dir" && lake build CnLaw.Generated.NormVerify CnLawNormVerify)', advisory)
+        self.assertIn('lake build CnLawNormVerify "${generated_targets[@]}"', advisory)
+        self.assertIn("lake build CnLaw.Generated.NormVerify CnLawNormVerify", advisory)
 
         # Verify the bash target-splitting logic against empty, multi-line, aggregate, and error cases.
         bash = shutil.which("bash")

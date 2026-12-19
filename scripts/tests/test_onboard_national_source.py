@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -400,6 +401,479 @@ class OnboardNationalSourceTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue((tmp_root / f"corpus/national/{law_id}/source.json").is_file())
             self.assertTrue((tmp_root / f"scripts/norm_verify_registrations/{law_id}.json").is_file())
+
+    def test_empty_target_dir_and_idempotent_reonboarding_preserve_shard_fields(self) -> None:
+        art1 = "# 第一条\n\n为了测试空目录与幂等重入，制定本法。\n".encode("utf-8")
+        art2 = "# 第二条\n\n适用情形：\n（一）情形甲；\n（二）情形乙。\n".encode("utf-8")
+        readme = "# 中华人民共和国测试法\n".encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            law_id, _ = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+                readme_bytes=readme,
+            )
+            input_dir = Path(tmp) / "input"
+            input_dir.mkdir()
+            (input_dir / "README.md").write_bytes(readme)
+            (input_dir / "第001条.md").write_bytes(art1)
+            (input_dir / "第002条.md").write_bytes(art2)
+
+            # Pre-existing empty `corpus/national/<law_id>/articles` directory must succeed cleanly.
+            empty_articles_dir = tmp_root / f"corpus/national/{law_id}/articles"
+            empty_articles_dir.mkdir(parents=True)
+
+            dry_res = ons.onboard_statute(
+                law_id,
+                root=tmp_root,
+                input_path=input_dir,
+                edition="2023-12-29",
+                dry_run=True,
+            )
+            self.assertEqual(dry_res["status"], "verified_dry_run")
+            self.assertEqual(list(empty_articles_dir.iterdir()), [])
+            self.assertFalse((tmp_root / f"corpus/national/{law_id}/source.json").exists())
+            self.assertFalse((tmp_root / f"scripts/norm_verify_registrations/{law_id}.json").exists())
+
+            first_res = ons.onboard_statute(
+                law_id,
+                root=tmp_root,
+                input_path=input_dir,
+                edition="2023-12-29",
+            )
+            self.assertEqual(first_res["status"], "onboarded")
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+
+            # Attach extra valid shard metadata and verify idempotent `--force` re-onboarding preserves it.
+            shard_path = tmp_root / f"scripts/norm_verify_registrations/{law_id}.json"
+            enriched_shard = json.loads(shard_path.read_text(encoding="utf-8"))
+            enriched_shard["declaration"] = f"NormSemanticsPilot.custom_{law_id}"
+            shard_path.write_bytes(ons._json_bytes(enriched_shard))
+
+            tracked = [
+                tmp_root / f"corpus/national/{law_id}/articles/README.md",
+                tmp_root / f"corpus/national/{law_id}/articles/第001条.md",
+                tmp_root / f"corpus/national/{law_id}/articles/第002条.md",
+                tmp_root / f"corpus/national/{law_id}/source.json",
+                shard_path,
+            ]
+            before_digests = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked}
+
+            second_res = ons.onboard_statute(
+                law_id,
+                root=tmp_root,
+                input_path=input_dir,
+                edition="2023-12-29",
+                force=True,
+            )
+            self.assertEqual(second_res["status"], "onboarded")
+            after_digests = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked}
+            self.assertEqual(before_digests, after_digests)
+            self.assertEqual(
+                json.loads(shard_path.read_text(encoding="utf-8"))["declaration"],
+                f"NormSemanticsPilot.custom_{law_id}",
+            )
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+
+    def test_unregistered_notes_txt_rejected_before_write_on_initial_and_force_reonboard(self) -> None:
+        art1 = "# 第一条\n\n未登记文件保护测试。\n".encode("utf-8")
+        art2 = "# 第二条\n\n条款：\n（一）甲；\n（二）乙。\n".encode("utf-8")
+        notes_bytes = "local working note that must never be unlinked\n".encode("utf-8")
+        notes_sha = hashlib.sha256(notes_bytes).hexdigest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            law_id, _ = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+            )
+            input_dir = Path(tmp) / "input"
+            input_dir.mkdir()
+            (input_dir / "第001条.md").write_bytes(art1)
+            (input_dir / "第002条.md").write_bytes(art2)
+
+            # 1. Initial onboarding with unregistered `notes.txt` inside target `articles/` must refuse before writing.
+            articles_dir = tmp_root / f"corpus/national/{law_id}/articles"
+            articles_dir.mkdir(parents=True)
+            notes_path = articles_dir / "notes.txt"
+            notes_path.write_bytes(notes_bytes)
+
+            for dry in (True, False):
+                with self.subTest(phase="initial", dry_run=dry):
+                    with self.assertRaisesRegex(ValueError, r"unregistered file .*notes\.txt"):
+                        ons.onboard_statute(
+                            law_id,
+                            root=tmp_root,
+                            input_path=input_dir,
+                            edition="2023-12-29",
+                            dry_run=dry,
+                        )
+                    self.assertTrue(notes_path.is_file())
+                    self.assertEqual(hashlib.sha256(notes_path.read_bytes()).hexdigest(), notes_sha)
+                    self.assertEqual([p.name for p in articles_dir.iterdir()], ["notes.txt"])
+                    self.assertFalse((tmp_root / f"corpus/national/{law_id}/source.json").exists())
+                    self.assertFalse((tmp_root / f"scripts/norm_verify_registrations/{law_id}.json").exists())
+
+            # Remove stray `notes.txt`; normal onboarding now succeeds.
+            notes_path.unlink()
+            res = ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir, edition="2023-12-29")
+            self.assertEqual(res["status"], "onboarded")
+
+            # 2. `--force` re-onboarding/upgrade with unregistered `notes.txt` in `articles/` (or statute dir)
+            # must also refuse before touching any existing file.
+            amended_dir = Path(tmp) / "amended"
+            amended_dir.mkdir()
+            (amended_dir / "第001条.md").write_bytes("# 第一条\n\n官方勘误正文。\n".encode("utf-8"))
+            (amended_dir / "第002条.md").write_bytes(art2)
+
+            existing_files = [
+                articles_dir / "第001条.md",
+                articles_dir / "第002条.md",
+                tmp_root / f"corpus/national/{law_id}/source.json",
+                tmp_root / f"scripts/norm_verify_registrations/{law_id}.json",
+            ]
+            baseline_digests = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in existing_files}
+
+            for stray_rel in ("articles/notes.txt", "notes.txt"):
+                stray_path = tmp_root / f"corpus/national/{law_id}" / stray_rel
+                stray_path.write_bytes(notes_bytes)
+                try:
+                    for dry in (True, False):
+                        with self.subTest(phase="force_reonboard", stray=stray_rel, dry_run=dry):
+                            with self.assertRaisesRegex(ValueError, r"unregistered file .*notes\.txt"):
+                                ons.onboard_statute(
+                                    law_id,
+                                    root=tmp_root,
+                                    input_path=amended_dir,
+                                    edition="2024-06-01",
+                                    source_url="https://flk.npc.gov.cn/detail?id=errata",
+                                    official_override=True,
+                                    dry_run=dry,
+                                    force=True,
+                                )
+                            self.assertTrue(stray_path.is_file())
+                            self.assertEqual(hashlib.sha256(stray_path.read_bytes()).hexdigest(), notes_sha)
+                            self.assertEqual(
+                                {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in existing_files},
+                                baseline_digests,
+                            )
+                finally:
+                    stray_path.unlink()
+
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+
+    def test_version_replacement_removes_only_manifest_owned_obsolete_articles(self) -> None:
+        art1_v1 = "# 第一条\n\n旧版第一条。\n".encode("utf-8")
+        art2_v1 = "# 第二条\n\n范围：\n（一）甲；\n（二）乙。\n".encode("utf-8")
+        art3_v1 = "# 第三条\n\n旧版第三条（新版合并删除）。\n".encode("utf-8")
+        readme_v1 = "# 中华人民共和国测试法（2020版）\n".encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            law_id, _ = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1_v1, "第002条.md": art2_v1},
+            )
+            # Upgrade synthetic skeleton & catalog to 3 articles for v1 first.
+            pins_v1 = {
+                name: hashlib.sha256(data).hexdigest()
+                for name, data in sorted(
+                    {"第001条.md": art1_v1, "第002条.md": art2_v1, "第003条.md": art3_v1}.items()
+                )
+            }
+            body_sha_v1 = statute_catalog.instrument_body_digest(sorted(pins_v1.items()))
+            assert body_sha_v1 is not None
+            s_file = tmp_root / "CnLawNational/S/Economic/S099.lean"
+            s_v2_text = s_file.read_text(encoding="utf-8")
+            s_v1_text = s_v2_text.replace(
+                "end CnLawNational.S.Economic.S099",
+                'def s_3 : Sec := ⟨"cn_05_099#art3", "cn_05_099", 3, .inForce, [("1", .inForce)], [], "法律/测试法/第003条.md", 1, 0, []⟩\nend CnLawNational.S.Economic.S099',
+            )
+            s_file.write_text(s_v1_text, encoding="utf-8")
+
+            def _set_catalog(body_sha: str, art_count: int, effective: str) -> None:
+                idx_path = tmp_root / "reports/national_300_skeleton_index.json"
+                idx = json.loads(idx_path.read_text(encoding="utf-8"))
+                idx["statutes"][0]["sha256"] = body_sha
+                idx["statutes"][0]["article_count"] = art_count
+                idx["statutes"][0]["paragraph_count"] = art_count
+                idx["statutes"][0]["effective_date"] = effective
+                idx_path.write_bytes(ons._json_bytes(idx))
+
+                mirror_bytes = ons._json_bytes({
+                    "commit": ons.COMMIT,
+                    "instruments": [{
+                        "path": "法律/测试法",
+                        "title": "中华人民共和国测试法",
+                        "effective": effective,
+                        "articles": art_count,
+                        "state": "text",
+                        "sha256": body_sha,
+                    }],
+                })
+                (tmp_root / "corpus/catalog/mirror_8cfb75c.json").write_bytes(mirror_bytes)
+                (tmp_root / "corpus/catalog/sources.json").write_bytes(
+                    ons._json_bytes({"sha256": {"mirror_8cfb75c.json": hashlib.sha256(mirror_bytes).hexdigest()}})
+                )
+
+            _set_catalog(body_sha_v1, 3, "2020-05-01")
+            v1_dir = Path(tmp) / "v1_input"
+            v1_dir.mkdir()
+            (v1_dir / "README.md").write_bytes(readme_v1)
+            (v1_dir / "第001条.md").write_bytes(art1_v1)
+            (v1_dir / "第002条.md").write_bytes(art2_v1)
+            (v1_dir / "第003条.md").write_bytes(art3_v1)
+
+            res_v1 = ons.onboard_statute(law_id, root=tmp_root, input_path=v1_dir, edition="2020-01-01")
+            self.assertEqual(res_v1["status"], "onboarded")
+            self.assertEqual(res_v1["articles"], 3)
+            articles_dir = tmp_root / f"corpus/national/{law_id}/articles"
+            self.assertTrue((articles_dir / "第003条.md").is_file())
+            self.assertTrue((articles_dir / "README.md").is_file())
+
+            # Now move catalog & skeleton to v2 (2 articles, amended Art. 1, no Art. 3, no README.md).
+            art1_v2 = "# 第一条\n\n新版修订第一条。\n".encode("utf-8")
+            pins_v2 = {
+                name: hashlib.sha256(data).hexdigest()
+                for name, data in sorted({"第001条.md": art1_v2, "第002条.md": art2_v1}.items())
+            }
+            body_sha_v2 = statute_catalog.instrument_body_digest(sorted(pins_v2.items()))
+            assert body_sha_v2 is not None
+            s_file.write_text(s_v2_text, encoding="utf-8")
+            _set_catalog(body_sha_v2, 2, "2024-05-01")
+
+            v2_dir = Path(tmp) / "v2_input"
+            v2_dir.mkdir()
+            (v2_dir / "第001条.md").write_bytes(art1_v2)
+            (v2_dir / "第002条.md").write_bytes(art2_v1)
+
+            res_v2 = ons.onboard_statute(
+                law_id,
+                root=tmp_root,
+                input_path=v2_dir,
+                edition="2024-01-01",
+                force=True,
+            )
+            self.assertEqual(res_v2["status"], "onboarded")
+            self.assertEqual(res_v2["articles"], 2)
+            self.assertEqual(res_v2["edition"], "2024-01-01")
+            self.assertEqual(sorted(p.name for p in articles_dir.iterdir()), ["第001条.md", "第002条.md"])
+            self.assertEqual((articles_dir / "第001条.md").read_bytes(), art1_v2)
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+            reloaded = nvr.load_registrations(tmp_root / "scripts/norm_verify_registrations.json", root=tmp_root)
+            loaded_src = next(s for s in reloaded["sources"] if s["law"] == law_id)
+            self.assertEqual(loaded_src["edition"], "2024-01-01")
+            self.assertEqual(len(nvr.complete_source_articles(loaded_src, root=tmp_root)), 2)
+
+    def test_simulated_manifest_or_registry_write_failure_rolls_back_atomically(self) -> None:
+        art1_v1 = "# 第一条\n\n稳定有效旧版第一条。\n".encode("utf-8")
+        art2_v1 = "# 第二条\n\n范围：\n（一）甲；\n（二）乙。\n".encode("utf-8")
+        readme_v1 = "# 中华人民共和国测试法（旧版说明）\n".encode("utf-8")
+        art1_v2 = "# 第一条\n\n拟写入的新版第一条（写入中途失败应回滚）。\n".encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            law_id, _ = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1_v1, "第002条.md": art2_v1},
+                readme_bytes=readme_v1,
+            )
+            v1_dir = Path(tmp) / "v1"
+            v1_dir.mkdir()
+            (v1_dir / "README.md").write_bytes(readme_v1)
+            (v1_dir / "第001条.md").write_bytes(art1_v1)
+            (v1_dir / "第002条.md").write_bytes(art2_v1)
+
+            v2_dir = Path(tmp) / "v2"
+            v2_dir.mkdir()
+            # Omit README.md in v2 so live commit actually unlinks an existing manifest-owned file before failing!
+            (v2_dir / "第001条.md").write_bytes(art1_v2)
+            (v2_dir / "第002条.md").write_bytes(art2_v1)
+
+            real_write_lf = ons._write_lf_bytes
+            manifest_path = (tmp_root / f"corpus/national/{law_id}/source.json").resolve()
+            shard_path = (tmp_root / f"scripts/norm_verify_registrations/{law_id}.json").resolve()
+            base_reg_path = (tmp_root / "scripts/norm_verify_registrations.json").resolve()
+
+            # 1. First-time onboarding failure on `source.json` or shard write leaves zero orphan dirs/files.
+            base_reg_sha = hashlib.sha256(base_reg_path.read_bytes()).hexdigest()
+            for fail_target, label in ((manifest_path, "initial_manifest"), (shard_path, "initial_shard")):
+                def fail_initial(path: Path, data: bytes, *, _target: Path = fail_target) -> None:
+                    if path.resolve() == _target:
+                        raise OSError(f"simulated write failure on {_target.name}")
+                    real_write_lf(path, data)
+
+                with self.subTest(case=label):
+                    with mock.patch.object(ons, "_write_lf_bytes", side_effect=fail_initial):
+                        with self.assertRaisesRegex(OSError, "simulated write failure"):
+                            ons.onboard_statute(law_id, root=tmp_root, input_path=v1_dir, edition="2023-12-29")
+                    self.assertFalse((tmp_root / f"corpus/national/{law_id}").exists())
+                    self.assertFalse(shard_path.exists())
+                    self.assertEqual(hashlib.sha256(base_reg_path.read_bytes()).hexdigest(), base_reg_sha)
+                    self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 0)
+
+            # 2. Onboard valid v1 cleanly and record SHA-256 digests of articles, source.json, and shard registry.
+            res_v1 = ons.onboard_statute(law_id, root=tmp_root, input_path=v1_dir, edition="2023-12-29")
+            self.assertEqual(res_v1["status"], "onboarded")
+
+            v1_paths = [
+                tmp_root / f"corpus/national/{law_id}/articles/README.md",
+                tmp_root / f"corpus/national/{law_id}/articles/第001条.md",
+                tmp_root / f"corpus/national/{law_id}/articles/第002条.md",
+                manifest_path,
+                shard_path,
+                base_reg_path,
+            ]
+            v1_digests = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in v1_paths}
+
+            # 3. Simulate mid-commit failure on `source.json` write AND on shard registry write during v1 -> v2 swap.
+            for fail_target, label in ((manifest_path, "upgrade_manifest"), (shard_path, "upgrade_shard")):
+                observed_mid_commit_mutation = False
+
+                def fail_upgrade(path: Path, data: bytes, *, _target: Path = fail_target) -> None:
+                    nonlocal observed_mid_commit_mutation
+                    if path.resolve() == _target:
+                        # Confirm live articles were already mutated (Art. 1 updated & README.md unlinked)
+                        # before the simulated failure fires, proving rollback genuinely restores them.
+                        live_art1 = tmp_root / f"corpus/national/{law_id}/articles/第001条.md"
+                        live_readme = tmp_root / f"corpus/national/{law_id}/articles/README.md"
+                        if live_art1.read_bytes() == art1_v2 and not live_readme.exists():
+                            observed_mid_commit_mutation = True
+                        raise OSError(f"simulated write failure on {_target.name}")
+                    real_write_lf(path, data)
+
+                with self.subTest(case=label):
+                    with mock.patch.object(ons, "_write_lf_bytes", side_effect=fail_upgrade):
+                        with self.assertRaisesRegex(OSError, "simulated write failure"):
+                            ons.onboard_statute(
+                                law_id,
+                                root=tmp_root,
+                                input_path=v2_dir,
+                                edition="2024-06-01",
+                                source_url="https://flk.npc.gov.cn/detail?id=v2",
+                                official_override=True,
+                                force=True,
+                            )
+                    self.assertTrue(observed_mid_commit_mutation)
+                    for p in v1_paths:
+                        self.assertTrue(p.is_file(), f"Missing restored file: {p}")
+                    self.assertEqual(
+                        {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in v1_paths},
+                        v1_digests,
+                    )
+                    self.assertEqual(list(tmp_root.rglob("*.tmp")), [])
+                    self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+                    reloaded = nvr.load_registrations(base_reg_path, root=tmp_root)
+                    loaded_src = next(s for s in reloaded["sources"] if s["law"] == law_id)
+                    self.assertEqual(loaded_src["edition"], "2023-12-29")
+                    loaded_arts = nvr.complete_source_articles(loaded_src, root=tmp_root)
+                    self.assertEqual(len(loaded_arts), 2)
+                    self.assertIn("稳定有效旧版第一条", loaded_arts[0].paragraphs[0].text)
+
+            # 4. Also verify base-registry (`scripts/norm_verify_registrations.json`) write failure rollback.
+            shard_bytes_backup = shard_path.read_bytes()
+            reloaded_for_base = nvr.load_registrations(base_reg_path, root=tmp_root)
+            shard_path.unlink()
+            base_reg_with_law = ons._json_bytes(reloaded_for_base)
+            base_reg_path.write_bytes(base_reg_with_law)
+            base_v1_digests = {
+                p: hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in v1_paths
+                if p != shard_path
+            }
+
+            def fail_base_reg(path: Path, data: bytes) -> None:
+                if path.resolve() == base_reg_path:
+                    raise OSError("simulated base registrations write failure")
+                real_write_lf(path, data)
+
+            try:
+                with mock.patch.object(ons, "_write_lf_bytes", side_effect=fail_base_reg):
+                    with self.assertRaisesRegex(OSError, "simulated base registrations write failure"):
+                        ons.onboard_statute(
+                            law_id,
+                            root=tmp_root,
+                            input_path=v2_dir,
+                            edition="2024-06-01",
+                            source_url="https://flk.npc.gov.cn/detail?id=v2",
+                            official_override=True,
+                            force=True,
+                        )
+                self.assertFalse(shard_path.exists())
+                self.assertEqual(
+                    {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in base_v1_digests},
+                    base_v1_digests,
+                )
+                self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+                reloaded_after = nvr.load_registrations(base_reg_path, root=tmp_root)
+                loaded_base_src = next(s for s in reloaded_after["sources"] if s["law"] == law_id)
+                self.assertEqual(loaded_base_src["edition"], "2023-12-29")
+                self.assertEqual(len(nvr.complete_source_articles(loaded_base_src, root=tmp_root)), 2)
+            finally:
+                base_reg_path.write_text('{"sources": [], "groups": []}\n', encoding="utf-8")
+                shard_path.write_bytes(shard_bytes_backup)
+
+    def test_unnumbered_decision_unknown_file_rejection_and_os_replace_rollback(self) -> None:
+        art1 = "# 第一条\n\n正文。\n".encode("utf-8")
+        art2 = "# 第二条\n\n范围：\n（一）甲；\n（二）乙。\n".encode("utf-8")
+        dec_body = "一、决定第一段。\n\n二、决定第二段。\n".encode("utf-8")
+        notes_bytes = "unregistered decision note\n".encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            _, dec_id = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+                decision_body=dec_body,
+            )
+            dec_input = Path(tmp) / "dec.md"
+            dec_input.write_bytes(dec_body)
+
+            dec_dir = tmp_root / f"corpus/national/{dec_id}"
+            dec_dir.mkdir(parents=True)
+            notes_path = dec_dir / "notes.txt"
+            notes_path.write_bytes(notes_bytes)
+
+            with self.assertRaisesRegex(ValueError, r"unregistered file .*notes\.txt"):
+                ons.onboard_statute(dec_id, root=tmp_root, input_path=dec_input, edition="2024-04-26")
+            self.assertEqual(notes_path.read_bytes(), notes_bytes)
+            self.assertFalse((dec_dir / "source.json").exists())
+
+            notes_path.unlink()
+            res = ons.onboard_statute(dec_id, root=tmp_root, input_path=dec_input, edition="2024-04-26")
+            self.assertEqual(res["status"], "onboarded")
+
+            dec_paths = [
+                dec_dir / f"{dec_id}.md",
+                dec_dir / "source.json",
+                tmp_root / f"scripts/norm_verify_registrations/{dec_id}.json",
+            ]
+            before_digests = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in dec_paths}
+
+            real_replace = ons.os.replace
+            shard_target = (tmp_root / f"scripts/norm_verify_registrations/{dec_id}.json").resolve()
+
+            def fail_replace_on_shard(src: str | Path, dst: str | Path) -> None:
+                if Path(dst).resolve() == shard_target:
+                    raise OSError("simulated os.replace failure on decision shard")
+                real_replace(src, dst)
+
+            with mock.patch.object(ons.os, "replace", side_effect=fail_replace_on_shard):
+                with self.assertRaisesRegex(OSError, "simulated os.replace failure"):
+                    ons.onboard_statute(
+                        dec_id,
+                        root=tmp_root,
+                        input_path=dec_input,
+                        edition="2024-05-01",
+                        force=True,
+                    )
+            self.assertEqual(
+                {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in dec_paths},
+                before_digests,
+            )
+            self.assertEqual(list(tmp_root.rglob("*.tmp")), [])
+            self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
 
 
 if __name__ == "__main__":

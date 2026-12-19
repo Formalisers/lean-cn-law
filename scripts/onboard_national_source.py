@@ -38,7 +38,7 @@ def _json_bytes(payload: object) -> bytes:
     return (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
-def _write_lf_bytes(path: Path, data: bytes) -> None:
+def _validate_lf_bytes(path: Path | str, data: bytes) -> None:
     try:
         decoded = data.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -47,8 +47,39 @@ def _write_lf_bytes(path: Path, data: bytes) -> None:
         raise ValueError(f"{path}: UTF-8 BOM is not permitted")
     if "\r" in decoded:
         raise ValueError(f"{path}: CRLF/CR line endings are not permitted; expected LF")
+
+
+def _atomic_replace_raw_bytes(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as fh:
+            tmp_path = Path(fh.name)
+            fh.write(data)
+            fh.flush()
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+
+def _write_lf_bytes(path: Path, data: bytes) -> None:
+    _validate_lf_bytes(path, data)
+    if path.exists() or path.is_symlink():
+        mode = corpus_checksums._plain_mode(path, str(path))
+        if not stat.S_ISREG(mode):
+            raise ValueError(f"{path}: refusing to overwrite non-regular file")
+    _atomic_replace_raw_bytes(path, data)
 
 
 def skeleton_expectations(root: Path, meta: dict) -> dict[str, dict]:
@@ -376,6 +407,340 @@ def _derive_pinned_onboarding_edition(
     )
 
 
+def _inspect_target_law_dir(
+    resolved_root: Path,
+    law_id: str,
+    *,
+    is_unnumbered: bool,
+) -> tuple[bool, bool, set[Path], dict[Path, bytes]]:
+    """Verify existing `corpus/national/<law_id>` owns every on-disk file via `source.json` before writing."""
+    nat_dir = resolved_root / "corpus/national"
+    nat_dir_existed = False
+    if nat_dir.exists() or nat_dir.is_symlink():
+        nat_mode = corpus_checksums._plain_mode(nat_dir, "corpus/national")
+        if not stat.S_ISDIR(nat_mode):
+            raise ValueError("corpus/national must be a regular directory")
+        nat_dir_existed = True
+        top_json = nat_dir / f"{law_id}.json"
+        if top_json.exists() or top_json.is_symlink():
+            raise ValueError(f"Duplicate manifest layout for {law_id} in corpus/national: {top_json.name}")
+
+    law_dir = nat_dir / law_id
+    if not (law_dir.exists() or law_dir.is_symlink()):
+        return nat_dir_existed, False, set(), {}
+
+    law_mode = corpus_checksums._plain_mode(law_dir, f"corpus/national/{law_id}")
+    if not stat.S_ISDIR(law_mode):
+        raise ValueError(f"Expected regular directory: corpus/national/{law_id}")
+
+    manifest_path = law_dir / "source.json"
+    replaceable_files: set[Path] = set()
+    allowed_subdirs: set[Path] = set()
+    if manifest_path.exists() or manifest_path.is_symlink():
+        mj_mode = corpus_checksums._plain_mode(manifest_path, f"corpus/national/{law_id}/source.json")
+        if not stat.S_ISREG(mj_mode):
+            raise ValueError(f"Expected regular file: {manifest_path}")
+        payload = json.loads(
+            manifest_path.read_text(encoding="utf-8"),
+            object_pairs_hook=norm_verify_registrations._unique_json_object,
+        )
+        rows = norm_verify_registrations._extract_dedicated_manifest_rows(payload, manifest_path)
+        if not isinstance(rows, list) or not rows:
+            raise ValueError(f"{manifest_path}: expected non-empty JSON list or {{'sources': [...]}}")
+        replaceable_files.add(Path("source.json"))
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError(f"{manifest_path}: manifest entry must be a JSON object")
+            if row.get("law_id") != law_id:
+                raise ValueError(f"{manifest_path}: row law_id {row.get('law_id')!r} != {law_id!r}")
+            rel_posix = corpus_checksums._relative_path(row.get("file"), f"{manifest_path}/file")
+            fmt = row.get("format", "single_md")
+            if fmt == "per_article_dir":
+                pins = row.get("files_sha256")
+                if not isinstance(pins, dict) or not pins:
+                    raise ValueError(f"{manifest_path}: per_article_dir requires non-empty files_sha256")
+                cur = Path()
+                for part in rel_posix.parts:
+                    cur = cur / part
+                    allowed_subdirs.add(cur)
+                for member_name, digest in pins.items():
+                    member_posix = corpus_checksums._relative_path(
+                        member_name, f"{manifest_path}/files_sha256"
+                    )
+                    norm_verify_registrations._require_sha256(digest, "files_sha256", str(manifest_path))
+                    full_rel = Path(*rel_posix.parts, *member_posix.parts)
+                    parent = full_rel.parent
+                    while parent != Path("."):
+                        allowed_subdirs.add(parent)
+                        parent = parent.parent
+                    replaceable_files.add(full_rel)
+            elif fmt == "single_md":
+                full_rel = Path(*rel_posix.parts)
+                parent = full_rel.parent
+                while parent != Path("."):
+                    allowed_subdirs.add(parent)
+                    parent = parent.parent
+                replaceable_files.add(full_rel)
+            else:
+                raise ValueError(f"{manifest_path}: unsupported complete_text format {fmt!r}")
+    elif not is_unnumbered:
+        # Allow a pre-created empty `articles/` directory on initial onboarding, while
+        # keeping `replaceable_files` strictly empty so any file inside is rejected.
+        allowed_subdirs.add(Path("articles"))
+
+    existing_subdirs: set[Path] = set()
+    prior_law_files: dict[Path, bytes] = {}
+    pending = [law_dir]
+    while pending:
+        current_dir = pending.pop()
+        for entry in sorted(current_dir.iterdir(), key=lambda p: p.name):
+            rel_root = entry.relative_to(resolved_root).as_posix()
+            entry_mode = corpus_checksums._plain_mode(entry, rel_root)
+            rel_law = entry.relative_to(law_dir)
+            if stat.S_ISDIR(entry_mode):
+                if rel_law not in allowed_subdirs:
+                    raise ValueError(
+                        f"Refusing to onboard {law_id}: unexpected directory {rel_root}"
+                    )
+                existing_subdirs.add(rel_law)
+                pending.append(entry)
+            elif stat.S_ISREG(entry_mode):
+                if rel_law not in replaceable_files:
+                    raise ValueError(
+                        f"Refusing to onboard {law_id}: unregistered file {rel_root} "
+                        "is outside replaceable manifest set"
+                    )
+                prior_law_files[rel_law] = entry.read_bytes()
+            else:
+                raise ValueError(f"Unsupported corpus file type: {rel_root}")
+
+    return nat_dir_existed, True, existing_subdirs, prior_law_files
+
+
+def _prepare_registry_write(
+    *,
+    resolved_root: Path,
+    reg_path: Path,
+    law_id: str,
+    resolved_edition: str,
+    meta: dict,
+    complete_ref: dict[str, str],
+    force: bool,
+) -> tuple[Path, bytes]:
+    base_regs = json.loads(
+        reg_path.read_text(encoding="utf-8"),
+        object_pairs_hook=norm_verify_registrations._unique_json_object,
+    )
+    in_base = [row for row in base_regs["sources"] if row["law"] == law_id]
+    if in_base:
+        matched = [row for row in in_base if row["edition"] == resolved_edition]
+        if matched:
+            for row in matched:
+                row["complete_text"] = complete_ref
+        elif force and len(in_base) == 1:
+            in_base[0]["edition"] = resolved_edition
+            in_base[0]["effective"] = meta["effective_date"]
+            in_base[0]["sha256"] = meta["sha256"]
+            in_base[0]["complete_text"] = complete_ref
+        else:
+            raise ValueError(
+                f"{law_id}: edition {resolved_edition} does not match existing base registration(s) "
+                f"{[r.get('edition') for r in in_base]}"
+            )
+        return Path("scripts/norm_verify_registrations.json"), _json_bytes(base_regs)
+
+    shard_rel = Path(f"scripts/norm_verify_registrations/{law_id}.json")
+    shard_path = resolved_root / shard_rel
+    if shard_path.exists() or shard_path.is_symlink():
+        shard_mode = corpus_checksums._plain_mode(shard_path, shard_rel.as_posix())
+        if not stat.S_ISREG(shard_mode):
+            raise ValueError(f"Expected regular registration shard file: {shard_rel.as_posix()}")
+        existing_shard = json.loads(
+            shard_path.read_text(encoding="utf-8"),
+            object_pairs_hook=norm_verify_registrations._unique_json_object,
+        )
+        if not isinstance(existing_shard, dict):
+            raise ValueError(f"{shard_rel.as_posix()}: registration shard must be a JSON object")
+        shard_payload = dict(existing_shard)
+        if "effective" in shard_payload:
+            shard_payload["effective"] = meta["effective_date"]
+        if "sha256" in shard_payload:
+            shard_payload["sha256"] = meta["sha256"]
+        shard_payload["law"] = law_id
+        shard_payload["edition"] = resolved_edition
+        shard_payload["complete_text"] = complete_ref
+    else:
+        shard_payload = {
+            "law": law_id,
+            "edition": resolved_edition,
+            "complete_text": complete_ref,
+        }
+    return shard_rel, _json_bytes(shard_payload)
+
+
+def _stage_and_verify_onboarding(
+    *,
+    resolved_root: Path,
+    law_id: str,
+    resolved_edition: str,
+    meta: dict,
+    files_to_write: dict[Path, bytes],
+    new_manifest_bytes: bytes,
+    reg_target_rel: Path,
+    new_reg_bytes: bytes,
+    expected_article_count: int,
+) -> None:
+    """Stage new corpus files, `source.json`, and registry update in a temporary dir and reload-verify."""
+    for rel_out, payload_bytes in sorted(files_to_write.items()):
+        _validate_lf_bytes(rel_out, payload_bytes)
+    _validate_lf_bytes(f"corpus/national/{law_id}/source.json", new_manifest_bytes)
+    _validate_lf_bytes(reg_target_rel, new_reg_bytes)
+
+    with tempfile.TemporaryDirectory() as tmp_stage:
+        stage_root = Path(tmp_stage) / "repo"
+        for rel_out, payload_bytes in sorted(files_to_write.items()):
+            _atomic_replace_raw_bytes(stage_root / rel_out, payload_bytes)
+        _atomic_replace_raw_bytes(
+            stage_root / f"corpus/national/{law_id}/source.json",
+            new_manifest_bytes,
+        )
+
+        index_rel = Path("reports/national_300_skeleton_index.json")
+        _atomic_replace_raw_bytes(
+            stage_root / index_rel,
+            (resolved_root / index_rel).read_bytes(),
+        )
+        mod_base_rel = Path(*meta["module"].split("."))
+        s_files = [mod_base_rel.with_suffix(".lean")]
+        if (resolved_root / mod_base_rel).is_dir():
+            s_files.extend(
+                p.relative_to(resolved_root)
+                for p in sorted((resolved_root / mod_base_rel).glob("Part*.lean"))
+            )
+        for sf in s_files:
+            _atomic_replace_raw_bytes(stage_root / sf, (resolved_root / sf).read_bytes())
+        dept = meta["department_en"]
+        serial_mod = meta["module"].rsplit(".", 1)[1]
+        nf = Path("CnLawNational", "N", dept, f"{serial_mod}.lean")
+        if (resolved_root / nf).is_file():
+            _atomic_replace_raw_bytes(stage_root / nf, (resolved_root / nf).read_bytes())
+
+        base_reg_rel = Path("scripts/norm_verify_registrations.json")
+        _atomic_replace_raw_bytes(
+            stage_root / base_reg_rel,
+            (resolved_root / base_reg_rel).read_bytes(),
+        )
+        live_shards_dir = resolved_root / "scripts/norm_verify_registrations"
+        if live_shards_dir.exists() or live_shards_dir.is_symlink():
+            shards_mode = corpus_checksums._plain_mode(
+                live_shards_dir, "scripts/norm_verify_registrations"
+            )
+            if not stat.S_ISDIR(shards_mode):
+                raise ValueError("scripts/norm_verify_registrations must be a regular directory")
+            for entry in sorted(live_shards_dir.iterdir(), key=lambda p: p.name):
+                em = corpus_checksums._plain_mode(
+                    entry, f"scripts/norm_verify_registrations/{entry.name}"
+                )
+                if not stat.S_ISREG(em) or entry.suffix != ".json":
+                    raise ValueError(
+                        f"scripts/norm_verify_registrations/{entry.name}: "
+                        "only regular *.json shard files are permitted"
+                    )
+                _atomic_replace_raw_bytes(
+                    stage_root / "scripts/norm_verify_registrations" / entry.name,
+                    entry.read_bytes(),
+                )
+        _atomic_replace_raw_bytes(stage_root / reg_target_rel, new_reg_bytes)
+
+        if verify_corpus_national_tree(stage_root) != 1:
+            raise ValueError(f"{law_id}: staged corpus verification count mismatch")
+        staged_regs = norm_verify_registrations.load_registrations(
+            stage_root / base_reg_rel,
+            root=resolved_root,
+        )
+        staged_src = next(
+            (s for s in staged_regs["sources"] if (s["law"], s["edition"]) == (law_id, resolved_edition)),
+            None,
+        )
+        if staged_src is None:
+            raise ValueError(
+                f"{law_id}: staged registration reload missing ({law_id}, {resolved_edition})"
+            )
+        staged_articles = norm_verify_registrations.complete_source_articles(
+            staged_src,
+            root=stage_root,
+        )
+        if len(staged_articles) != expected_article_count:
+            raise ValueError(f"{law_id}: staged verification article count mismatch")
+
+
+def _rollback_onboarding_state(
+    *,
+    resolved_root: Path,
+    law_id: str,
+    nat_dir_existed: bool,
+    law_dir_existed: bool,
+    existing_subdirs: set[Path],
+    prior_law_files: dict[Path, bytes],
+    reg_target: Path,
+    reg_parent_existed: bool,
+    prior_reg_bytes: bytes | None,
+) -> None:
+    """Restore exact pre-onboarding corpus and registration bytes on any live commit/reload error."""
+    nat_dir = resolved_root / "corpus/national"
+    law_dir = nat_dir / law_id
+    if law_dir.exists() and not law_dir.is_symlink():
+        current_files: list[Path] = []
+        current_dirs: list[Path] = []
+        pending = [law_dir]
+        while pending:
+            cur = pending.pop()
+            for entry in sorted(cur.iterdir(), key=lambda p: p.name):
+                if entry.is_dir() and not entry.is_symlink():
+                    current_dirs.append(entry.relative_to(law_dir))
+                    pending.append(entry)
+                else:
+                    current_files.append(entry.relative_to(law_dir))
+        for rel_file in current_files:
+            if rel_file not in prior_law_files:
+                target = law_dir / rel_file
+                if target.exists() or target.is_symlink():
+                    target.unlink()
+        for rel_sub in sorted(existing_subdirs, key=lambda p: len(p.parts)):
+            (law_dir / rel_sub).mkdir(parents=True, exist_ok=True)
+        for rel_file, old_bytes in sorted(prior_law_files.items()):
+            target = law_dir / rel_file
+            if target.is_file() and not target.is_symlink() and target.read_bytes() == old_bytes:
+                continue
+            _atomic_replace_raw_bytes(target, old_bytes)
+        for rel_dir in sorted(current_dirs, key=lambda p: len(p.parts), reverse=True):
+            if rel_dir not in existing_subdirs:
+                dpath = law_dir / rel_dir
+                if dpath.is_dir() and not any(dpath.iterdir()):
+                    dpath.rmdir()
+        if not law_dir_existed and law_dir.is_dir() and not any(law_dir.iterdir()):
+            law_dir.rmdir()
+    if not nat_dir_existed and nat_dir.is_dir() and not any(nat_dir.iterdir()):
+        nat_dir.rmdir()
+
+    if prior_reg_bytes is None:
+        if reg_target.exists() or reg_target.is_symlink():
+            reg_target.unlink()
+        if (
+            not reg_parent_existed
+            and reg_target.parent.is_dir()
+            and not any(reg_target.parent.iterdir())
+        ):
+            reg_target.parent.rmdir()
+    else:
+        if not (
+            reg_target.is_file()
+            and not reg_target.is_symlink()
+            and reg_target.read_bytes() == prior_reg_bytes
+        ):
+            _atomic_replace_raw_bytes(reg_target, prior_reg_bytes)
+
+
 def onboard_statute(
     law_id: str,
     *,
@@ -581,6 +946,33 @@ def onboard_statute(
         }
         complete_ref = {"manifest": manifest_rel, "file": "articles"}
 
+    nat_dir_existed, law_dir_existed, existing_subdirs, prior_law_files = _inspect_target_law_dir(
+        resolved_root,
+        law_id,
+        is_unnumbered=is_unnumbered,
+    )
+    new_manifest_bytes = _json_bytes([manifest_row])
+    reg_target_rel, new_reg_bytes = _prepare_registry_write(
+        resolved_root=resolved_root,
+        reg_path=reg_path,
+        law_id=law_id,
+        resolved_edition=resolved_edition,
+        meta=meta,
+        complete_ref=complete_ref,
+        force=force,
+    )
+    _stage_and_verify_onboarding(
+        resolved_root=resolved_root,
+        law_id=law_id,
+        resolved_edition=resolved_edition,
+        meta=meta,
+        files_to_write=files_to_write,
+        new_manifest_bytes=new_manifest_bytes,
+        reg_target_rel=reg_target_rel,
+        new_reg_bytes=new_reg_bytes,
+        expected_article_count=len(articles),
+    )
+
     if dry_run:
         return {
             "law_id": law_id,
@@ -589,38 +981,61 @@ def onboard_statute(
             "edition": resolved_edition,
         }
 
-    target_dir = resolved_root / f"corpus/national/{law_id}/articles"
-    if target_dir.exists():
-        for old_file in sorted(target_dir.glob("*")):
-            if old_file.is_file() and not old_file.is_symlink():
-                old_file.unlink()
-    for rel_out, payload_bytes in sorted(files_to_write.items()):
-        _write_lf_bytes(resolved_root / rel_out, payload_bytes)
-    _write_lf_bytes(resolved_root / f"corpus/national/{law_id}/source.json", _json_bytes([manifest_row]))
+    law_dir = resolved_root / "corpus/national" / law_id
+    new_law_rel_files = {
+        rel_out.relative_to(Path("corpus/national") / law_id) for rel_out in files_to_write
+    } | {Path("source.json")}
+    reg_target = resolved_root / reg_target_rel
+    reg_parent_existed = reg_target.parent.exists()
+    prior_reg_bytes = reg_target.read_bytes() if reg_target.exists() else None
 
-    base_regs = json.loads(reg_path.read_text(encoding="utf-8"))
-    in_base = [row for row in base_regs["sources"] if row["law"] == law_id]
-    if in_base:
-        for row in in_base:
-            if row["edition"] == resolved_edition:
-                row["complete_text"] = complete_ref
-        _write_lf_bytes(reg_path, _json_bytes(base_regs))
-    else:
-        shard_payload = {
-            "law": law_id,
-            "edition": resolved_edition,
-            "complete_text": complete_ref,
-        }
-        shard_path = resolved_root / f"scripts/norm_verify_registrations/{law_id}.json"
-        _write_lf_bytes(shard_path, _json_bytes(shard_payload))
+    try:
+        for rel_out, payload_bytes in sorted(files_to_write.items()):
+            _write_lf_bytes(resolved_root / rel_out, payload_bytes)
+        for old_rel in sorted(set(prior_law_files) - new_law_rel_files):
+            obs_path = law_dir / old_rel
+            if obs_path.exists():
+                obs_path.unlink()
+        for old_sub in sorted(existing_subdirs, key=lambda p: len(p.parts), reverse=True):
+            sub_path = law_dir / old_sub
+            if sub_path.is_dir() and not any(sub_path.iterdir()):
+                sub_path.rmdir()
+        _write_lf_bytes(law_dir / "source.json", new_manifest_bytes)
+        _write_lf_bytes(reg_target, new_reg_bytes)
 
-    reloaded = norm_verify_registrations.load_registrations(reg_path, root=resolved_root)
-    loaded_src = next(
-        s for s in reloaded["sources"] if (s["law"], s["edition"]) == (law_id, resolved_edition)
-    )
-    verified_articles = norm_verify_registrations.complete_source_articles(loaded_src, root=resolved_root)
-    if len(verified_articles) != len(articles):
-        raise ValueError(f"{law_id}: post-write verification article count mismatch")
+        allowed_siblings = {"source.json", Path(str(manifest_row["file"])).parts[0]}
+        for child in sorted(law_dir.iterdir(), key=lambda p: p.name):
+            corpus_checksums._plain_mode(child, child.relative_to(resolved_root).as_posix())
+            if child.name not in allowed_siblings:
+                raise ValueError(f"Unexpected unpinned entry in corpus/national/{law_id}: {child.name}")
+        reloaded = norm_verify_registrations.load_registrations(reg_path, root=resolved_root)
+        loaded_src = next(
+            (s for s in reloaded["sources"] if (s["law"], s["edition"]) == (law_id, resolved_edition)),
+            None,
+        )
+        if loaded_src is None:
+            raise ValueError(
+                f"{law_id}: post-write registration reload missing ({law_id}, {resolved_edition})"
+            )
+        verified_articles = norm_verify_registrations.complete_source_articles(
+            loaded_src,
+            root=resolved_root,
+        )
+        if len(verified_articles) != len(articles):
+            raise ValueError(f"{law_id}: post-write verification article count mismatch")
+    except BaseException:
+        _rollback_onboarding_state(
+            resolved_root=resolved_root,
+            law_id=law_id,
+            nat_dir_existed=nat_dir_existed,
+            law_dir_existed=law_dir_existed,
+            existing_subdirs=existing_subdirs,
+            prior_law_files=prior_law_files,
+            reg_target=reg_target,
+            reg_parent_existed=reg_parent_existed,
+            prior_reg_bytes=prior_reg_bytes,
+        )
+        raise
 
     return {
         "law_id": law_id,
