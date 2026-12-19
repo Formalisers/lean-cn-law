@@ -30,7 +30,9 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Sta
 import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Personnel
 import CnLawNormVerify.Adapter
+import CnLawNormVerify.ConstitutionStateNature
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
@@ -3925,6 +3927,38 @@ end
   (CnLawNormVerify.organizationActorRegressions
     CnLaw.Semantics.OrganizationAuthority.peopleProcuratorateClass
     CnLaw.Semantics.OrganizationAuthority.peopleProcuratorateNames
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»","key":["cn_01_001","2018-03-11",1,0,"2","禁止任何组织或者个人破坏社会主义制度。","CnLawNormVerify.ConstitutionStateNature.ban","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionStateNature.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.prohibitUndermineHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionStateNature.ban
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»","key":["cn_01_001","2018-03-11",1,0,"1","中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。","CnLawNormVerify.ConstitutionStateNature.nature","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionStateNature.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.stateNatureHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionStateNature.nature
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»","key":["cn_01_001","2018-03-11",1,0,"2","中国共产党领导是中国特色社会主义最本质的特征。","CnLawNormVerify.ConstitutionStateNature.party","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionStateNature.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.partyLeadershipHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionStateNature.party
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»","key":["cn_01_001","2018-03-11",1,0,"2","社会主义制度是中华人民共和国的根本制度。","CnLawNormVerify.ConstitutionStateNature.system","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionStateNature.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.fundamentalSystemHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionStateNature.system
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»","key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。自治州分为县、自治县、市。","List\n  (CnLaw.Semantics.Constitution.LocalOrgans.Unit ×\n    CnLaw.Semantics.Constitution.LocalOrgans.Unit × CnLaw.Organization.FactStatus)","enumeration"]}

@@ -11,10 +11,10 @@ open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.TemporalValidity
 open CnLaw.Semantics.Constitution.StateInstitutions
 open CnLawNormVerify.ArticleAlignment
 
-private def nature := stateNatureHistory.ruleAt ⟨.amended2018, by decide⟩
-private def system := fundamentalSystemHistory.ruleAt ⟨.amended2018, by decide⟩
-private def party := partyLeadershipHistory.ruleAt ⟨.amended2018, by decide⟩
-private def ban := prohibitUndermineHistory.ruleAt ⟨.amended2018, by decide⟩
+def nature := stateNatureHistory.ruleAt ⟨.amended2018, by decide⟩
+def system := fundamentalSystemHistory.ruleAt ⟨.amended2018, by decide⟩
+def party := partyLeadershipHistory.ruleAt ⟨.amended2018, by decide⟩
+def ban := prohibitUndermineHistory.ruleAt ⟨.amended2018, by decide⟩
 
 private def natureRoles : Bool :=
   let m := nature.expected
@@ -46,21 +46,32 @@ private def partyRoles : Bool :=
     relation.left.key == "cn.constitution.socialismWithChineseCharacteristics" &&
     relation.kind == (.superlative, .essential)
 
+/-- Classification is by the two actor types. Eligibility of a particular
+organization or person belongs to the separate candidate readings. -/
+private theorem actorBranches (actor : CnLaw.Organization.OrgId ⊕ PersonId) :
+    prohibitUndermine.organizationBranch actor = actor.isLeft ∧
+    prohibitUndermine.personBranch actor = actor.isRight := ⟨rfl, rfl⟩
+
+/-- Either positive observation suffices. A negative answer needs two
+negative observations, leaving every other combination unresolved. -/
+private theorem subjectTruth (a b : Option Bool) :
+    prohibitUndermine.subjectDisjunction a b =
+      (if a == some true || b == some true then some true
+       else if a == some false && b == some false then some false else none) := by
+  cases a with
+  | none => cases b with
+    | none => rfl
+    | some y => cases y <;> rfl
+  | some x => cases b with
+    | none => cases x <;> rfl
+    | some y => cases x <;> cases y <;> rfl
+
 private def prohibition (s : SentenceProjection) (kind : NKind) : Option Norm := do
   let m := ban.expected
   guard (m.subjectQuantifier == .universal && m.modality == kind &&
     m.action.id.key == "cn.constitution.art1.damage" && systemRoles &&
     prohibitUndermine.systemHead.key == "cn.constitution.art1.systemCategory" &&
     (prohibitUndermine.applicableSystemReading prohibitUndermine.systemHead none).isSome)
-  let orgActor := Sum.inl nature.expected.subject.id
-  let personActor := Sum.inr (⟨"sample"⟩ : PersonId)
-  guard (prohibitUndermine.organizationBranch orgActor &&
-    !prohibitUndermine.organizationBranch personActor && prohibitUndermine.personBranch personActor &&
-    !prohibitUndermine.personBranch orgActor)
-  let either := prohibitUndermine.subjectDisjunction
-  guard (either (some true) (some false) == some true &&
-    either (some false) (some true) == some true && either (some false) none == none &&
-    either (some false) (some false) == some false)
   let [verb, stop] := s.tree.children | none
   let [operator, clause] := verb.children | none
   let [subject, predicate] := clause.children | none
@@ -95,5 +106,32 @@ def evidence (source : LawSource.SourceText) (snapshot : Snapshot) : List Record
   let [(_, .agrees)] := results.filter (·.1 == source) | return []
   let [row] := quotationEvidence source snapshot | return []
   return [{ row with aspect := .typedSentence }]
+
+def checkedEvidence {α : Type} (model reviewed : LegalModel α) (snapshot : Snapshot)
+    (_same : model = reviewed := by rfl) : List RecordEvidence :=
+  evidence model.reading.source snapshot
+
+/-- The generated driver must provide the exact compiled edition model.
+Equal quotations on different models cannot establish this equality. -/
+def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapshot)
+    (_same : model = reviewed := by rfl) : List Bool :=
+  let check := fun (base : Snapshot) => (evidence model.reading.source base).length == 1
+  let edit := fun (change : Norm → Norm) =>
+    { snapshot with items := snapshot.items.map fun item =>
+        if item.loc.sec.articleId == model.provision.article && item.loc.path == model.provision.paragraph
+        then { item with rules := item.rules.map fun r =>
+          if r.quote == model.quotation then change r else r }
+        else item }
+  [check snapshot, !check { snapshot with items := [] },
+    !check { snapshot with edition := "" },
+    !check (edit fun r => { r with quote := r.quote ++ "。" }),
+    !check (edit fun r => { r with who := "" }),
+    !check (edit fun r => { r with what := "" }),
+    !check (edit fun r => { r with kind := .power }),
+    !check (edit fun r => { r with cond := ["额外条件"] }),
+    !check (edit fun r => { r with exc := ["额外例外"] }),
+    !check (edit fun r => { r with scope := "额外限制" }),
+    !check (edit fun r => { r with amt := "额外数量" }),
+    !check (edit fun r => { r with «when» := "额外时点" })]
 
 end CnLawNormVerify.ConstitutionStateNature

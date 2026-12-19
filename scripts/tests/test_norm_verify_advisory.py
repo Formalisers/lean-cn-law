@@ -714,16 +714,46 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertNotIn("Fixture.other.reading.source", driver)
         self.assertNotIn("99", driver)
         self.assertIn("CnLaw.Semantics.Shared.Other", modules)
-        from generation.build_norm_verify import SENTENCE_COMPARATORS
-        with patch.dict(SENTENCE_COMPARATORS, {a["module"]:"Fixture.Comparator"}):
-            mapped = dict(a, mappedText=[{"kind":"ordered"}])
-            sibling = dict(a, declaration="Fixture.sibling")
-            driver, modules, _ = render_article_coverage(
-                [mapped,sibling,other], {}, {"Fixture.snapshot":source}, {a["module"]})
-            self.assertIn("Fixture.Comparator", modules)
-            self.assertIn("Fixture.Comparator.evidence Fixture.rule.reading.source Fixture.snapshot", driver)
-            self.assertNotIn("Fixture.Comparator.evidence Fixture.sibling", driver)
-            self.assertNotIn("Fixture.Comparator.evidence Fixture.other", driver)
+        check = {"function":"CnLawNormVerify.ConstitutionStateNature.regressions",
+                 "comparisonImport":"Fixture.Comparator",
+                 "arguments":[{"declaration":n} for n in ("Fixture.rule","Fixture.reviewed","Fixture.snapshot")]}
+        driver, modules, _ = render_article_coverage(
+            [a,same,other], {"Fixture":[check]}, {"Fixture.snapshot":source}, {a["module"]})
+        self.assertIn("Fixture.Comparator", modules)
+        self.assertIn("Fixture.Comparator.checkedEvidence Fixture.rule Fixture.reviewed Fixture.snapshot", driver)
+        self.assertNotIn("Fixture.Comparator.checkedEvidence Fixture.second", driver)
+        self.assertNotIn("Fixture.Comparator.checkedEvidence Fixture.other", driver)
+
+    def test_typed_sentence_replaces_only_one_exact_reviewed_aspect(self):
+        from generation import build_norm_verify as v
+        for history, (reviewed, legacy) in v.SENTENCE_REPLACEMENTS.items():
+            model = dict(module=v.STATE_NATURE_OWNER, directModel=True, registration="registered",
+                         law="cn_01_001", edition="2018-03-11", article=1, suffix=0,
+                         paragraph="1", quotation="fixture", declaration="Fixture.rule",
+                         models=[history], mappedText=[{"kind":"ordered"}])
+            check = v.sentence_projection(model, "Fixture.snapshot")
+            current = v.projection_inventory(check)
+            old = {"owner":"Legacy", "key":current["key"][:6]+[legacy, "enumeration"]}
+            def missing(before, now):
+                return v.missing_projection_inventory(before, now, {"Legacy",v.STATE_NATURE_OWNER})
+            self.assertEqual(missing([old],[current]),[])
+            self.assertEqual(len(missing([old,old],[current])),1)
+            self.assertEqual(len(missing([old,current],[current])),1)
+            self.assertEqual(len(missing([current],[old])),1)
+            self.assertEqual(len(missing([old],[dict(current,owner="Unknown")])),1)
+            for i in range(8):
+                key = current["key"].copy()
+                key[i] = "other"
+                self.assertEqual(len(missing([old],[dict(current,key=key)])),1)
+            for change in [dict(article=2),dict(suffix=1),dict(edition="2004-03-14"),dict(models=[]),dict(models=[history,history]),
+                           dict(models=["other"]),dict(mappedText=[]),dict(mappedText=model["mappedText"]*2)]:
+                self.assertIsNone(v.sentence_projection(dict(model,**change),"Fixture.snapshot"))
+            driver = v.render_required_projections([check], {"Fixture.snapshot":dict(
+                declaration="Fixture.snapshot", law="fixture", edition="v1", effective="2000-01-01",
+                sha256="1"*64, items="Fixture.N.items", statute="Fixture.S.statute",fingerprint="Fixture.S.sha256")})
+            self.assertIn("import " + v.STATE_NATURE_CHECK,driver)
+            self.assertIn(reviewed,driver)
+            self.assertIn("Fixture.rule",driver)
 
     def test_numbered_projection_owner_matches_the_compiled_import(self):
         from generation import build_norm_verify as verifier

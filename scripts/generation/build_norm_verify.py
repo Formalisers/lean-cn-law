@@ -805,6 +805,43 @@ def projection_identity(binding: dict, aspect: str) -> list:
                                  "quotation", "meaningType")] + [aspect]
 
 
+# Only these audited model histories replace the corresponding old aspects.
+# Exact law, edition, printed provision and quotation remain part of the key.
+# The generated Lean equality checks the compiled model, not just the source.
+STATE_NATURE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"
+STATE_NATURE_CHECK = "CnLawNormVerify.ConstitutionStateNature"
+STATE_NAMESPACE = "CnLaw.Semantics.Constitution.StateInstitutions."
+SENTENCE_REPLACEMENTS = {
+    STATE_NAMESPACE + history + "History": (STATE_NATURE_CHECK + "." + reviewed,
+                                            "List " + STATE_NAMESPACE + legacy)
+    for history, reviewed, legacy in [
+        ("stateNature", "nature", "StatePrinciple"),
+        ("fundamentalSystem", "system", "StatePrinciple"),
+        ("partyLeadership", "party", "StatePrinciple"),
+        ("prohibitUndermine", "ban", "FundamentalSystemSubject"),
+    ]
+}
+
+
+def sentence_projection(binding: dict, snapshot: str) -> dict | None:
+    if (binding["module"] != STATE_NATURE_OWNER or not binding.get("directModel")
+            or binding.get("registration") != "registered"
+            or (binding["law"], binding["edition"], binding["article"], binding["suffix"])
+               != ("cn_01_001", "2018-03-11", 1, 0)
+            or len(binding.get("models", [])) != 1
+            or sum(m.get("kind") == "ordered" for m in binding.get("mappedText", [])) != 1):
+        return None
+    replacement = SENTENCE_REPLACEMENTS.get(binding["models"][0])
+    if not replacement:
+        return None
+    reviewed, _ = replacement
+    return {"function": STATE_NATURE_CHECK + ".regressions",
+            "arguments": [{"declaration":lean_name(binding["declaration"])},
+                          {"declaration":reviewed}, {"declaration":snapshot}],
+            "ownerImport":binding["module"], "comparisonImport":STATE_NATURE_CHECK,
+            "projectionKey":projection_identity(dict(binding,meaningType=reviewed),"typedSentence")}
+
+
 def projection_inventory(check: dict) -> dict | None:
     if "projectionKey" not in check:
         return None
@@ -818,7 +855,21 @@ def missing_projection_inventory(previous: list[dict], current: list[dict],
     affected_keys = {key(row) for row in previous if row["owner"] in affected}
     old = Counter(key(row) for row in previous if key(row) in affected_keys)
     retained = Counter(key(row) for row in current)
-    return sorted((old - retained).elements())
+    # Use each current checked projection once. Exact matches take priority.
+    missing = old - retained
+    spare = retained - old
+    replacements = dict(SENTENCE_REPLACEMENTS.values())
+    for row in current:
+        k = row["key"]
+        if (row["owner"] != STATE_NATURE_OWNER or not spare[key(row)] or len(k) != 8
+                or k[:4] != ["cn_01_001", "2018-03-11", 1, 0] or k[-1] != "typedSentence"
+                or k[-2] not in replacements):
+            continue
+        legacy = key({"key":k[:6] + [replacements[k[-2]], "enumeration"]})
+        if missing[legacy]:
+            missing[legacy] -= 1
+            spare[key(row)] -= 1
+    return sorted(missing.elements())
 
 
 def baseline_projection_inventory(base: str, prefix: str = PROJECTION_INVENTORY_PREFIX) -> list[dict]:
@@ -930,6 +981,10 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                             "ownerImport": module_import(b["module"])})
                         matched_validity = True
                         print(f"MATCHED [commencement projection] {b['declaration']} (only exact whole-instrument date)")
+                if sentence := sentence_projection(b, source["declaration"]):
+                    if source["declaration"] not in groups.get(owner, {}).get("sources", []):
+                        raise ValueError(f"Missing reviewed sentence owner: {owner}")
+                    checks.setdefault(owner, []).append(sentence)
                 for mapping in b.get("organizationActorProjections", []):
                     owner_group = groups.get(owner)
                     if not owner_group or source["declaration"] not in owner_group.get("sources", []):
@@ -1013,6 +1068,8 @@ def render(registrations: dict, bindings: list[dict] | None = None) -> dict[Path
             raise ValueError(f"Duplicate imports in {module}")
         owned = []
         extra_imports = ["CnLawNormVerify.Adapter"]
+        extra_imports.extend(c["comparisonImport"] for c in discovered.get(module, [])
+                             if c.get("comparisonImport"))
         extra_imports.extend(c["ownerImport"] for c in discovered.get(module, [])
                              if c.get("ownerImport"))
         if any(c["function"] == "CnLawNormVerify.TemporalValidity.commencementRegressions"
@@ -1073,6 +1130,7 @@ def render(registrations: dict, bindings: list[dict] | None = None) -> dict[Path
 # Explicit typed projections with a resolved, reviewed snapshot. This is not a
 # list of statutes, semantic declarations or presumed legal interpretations.
 REQUIRED_PROJECTION_FUNCTIONS = {
+    STATE_NATURE_CHECK + ".regressions",
     "CnLawNormVerify.enumerationProjectionRegressions",
     "CnLawNormVerify.organizationActorRegressions",
 }
@@ -1096,6 +1154,8 @@ def render_required_projections(checks: list[dict], sources: dict[str, dict]) ->
         if check["function"] not in REQUIRED_PROJECTION_FUNCTIONS:
             raise ValueError("Non-deterministic projection cannot enter required driver")
         imports.append(module_import(check["ownerImport"]))
+        if check.get("comparisonImport"):
+            imports.append(module_import(check["comparisonImport"]))
         source = sources[check["arguments"][-1]["declaration"]]
         snapshots[source["declaration"]] = source
         imports.extend(source[key].rsplit(".", 1)[0] for key in ("items", "statute", "fingerprint"))
@@ -1119,6 +1179,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
+        "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
         "CnLaw/Kernel/OrganizationIdentity.lean", "CnLaw/Kernel/LegalModel.lean",
         "scripts/generation/build_norm_verify.py", "scripts/norm_verify_registrations.json",
@@ -1170,6 +1231,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
         driver.write_text(render_required_projections(required, sources), encoding="utf-8")
         source_modules = {sources[c["arguments"][-1]["declaration"]][key].rsplit(".", 1)[0]
                           for c in required for key in ("items", "statute", "fingerprint")}
+        source_modules.update(c["comparisonImport"] for c in required if c.get("comparisonImport"))
         subprocess.run(["lake", "build", "CnLawNormVerify.Adapter", *sorted(source_modules)],
                        cwd=ROOT, check=True)
         subprocess.run(["lake", "env", "lean", str(driver)], cwd=ROOT, check=True)
@@ -1199,14 +1261,6 @@ private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article 
     ("records",Lean.toJson records),("verifiedModels",Lean.toJson verifiedModels),
     ("verifiedIntroductions",Lean.toJson verifiedIntroductions)]).compress)
 """
-
-
-# A registration selects a compiled comparison. Only its per-source evidence
-# can verify a record. Missing mappings never receive a sibling's credit.
-SENTENCE_COMPARATORS = {
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»":
-        "CnLawNormVerify.ConstitutionStateNature",
-}
 
 
 def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dict]],
@@ -1250,14 +1304,16 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
             model = lean_name(b["declaration"])
             imports.append(module_import(b["module"]))
             claims.append(f"(CnLawNormVerify.quotationEvidence ({model}.reading.source) {name})")
-            comparator = SENTENCE_COMPARATORS.get(b["module"])
-            if comparator and any(m.get("kind") == "ordered" for m in b.get("mappedText", [])):
-                imports.append(comparator)
-                claim = f"({comparator}.evidence {model}.reading.source {name})"
-                claims.append(claim)
-                verified_bindings.append(f'({json.dumps(model)}, !{claim}.isEmpty)')
             for check in projections.get(model, []):
                 if check["arguments"][-1]["declaration"] != name:
+                    continue
+                if check.get("comparisonImport"):
+                    comparator = check["comparisonImport"]
+                    imports.append(comparator)
+                    reviewed = lean_name(check["arguments"][1]["declaration"])
+                    claim = f"({comparator}.checkedEvidence {model} {reviewed} {name})"
+                    claims.append(claim)
+                    verified_bindings.append(f'({json.dumps(model)}, !{claim}.isEmpty)')
                     continue
                 function = ("enumerationEvidence" if check["function"].endswith("enumerationProjectionRegressions")
                             else "subjectEvidence")
