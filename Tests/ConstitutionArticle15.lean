@@ -118,3 +118,23 @@ run_cmd do
   let some idx := env.getModuleIdxFor? key | throwError "missing relocated term owner"
   unless env.header.moduleNames[idx.toNat]! == `CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder» do
     throwError "wrong module for the retained public term identifier"
+
+#guard coordinateWithPlanning.planningMeasures .established coordinateWithPlanning.state
+  (fun means action aspect =>
+    if means == coordinateWithPlanning.planningBalance && action == coordinateWithPlanning.planning &&
+      aspect == coordinateWithPlanning.integrated then .established
+    else if means == coordinateWithPlanning.marketAid && action == coordinateWithPlanning.adjust &&
+      aspect == coordinateWithPlanning.assistance then .undetermined else .negated)
+  (fun action economy development proportion =>
+    if action == coordinateWithPlanning.ensure && economy == coordinateWithPlanning.economy &&
+      development == coordinateWithPlanning.development && proportion == coordinateWithPlanning.proportion
+      then .established else .negated)
+  == ([(coordinateWithPlanning.planningBalance, .established), (coordinateWithPlanning.marketAid, .undetermined)],
+    .established)
+#guard regulateEconomy.assessDuties .established regulateEconomy.state
+  (fun action object aspect =>
+    if action == regulateEconomy.strengthen && object == regulateEconomy.legislation &&
+      aspect == regulateEconomy.legislationDomain then .established
+    else if action == regulateEconomy.improve && object == regulateEconomy.coordination &&
+      aspect == regulateEconomy.macroScope then .undetermined else .negated)
+  == [(.duty, regulateEconomy.legislation, .established), (.duty, regulateEconomy.coordination, .undetermined)]
