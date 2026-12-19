@@ -658,6 +658,14 @@ def nativePhrase (pos : UD.UPOS) (attachment : PhraseStructure.Tree.PhraseKind)
   | .adjunction => PhraseStructure.Tree.adjoin category children
   | .projection => PhraseStructure.Tree.node category children
 
+/-- An attached clause preserves Linglib's clausal category rather than
+treating the author syntax tag S as a lexical part of speech. -/
+def nativeClause (attachment : PhraseStructure.Tree.PhraseKind)
+    (children : List (ClauseTree Component)) : ClauseTree Component :=
+  match attachment with
+  | .adjunction => PhraseStructure.Tree.adjoin ClauseCategory.S children
+  | .projection => PhraseStructure.Tree.node ClauseCategory.S children
+
 def named (anchor : Anchor) (component : SourceComponent Component)
     (fields : List Lean.Name := []) : ClauseTree Component :=
   PhraseStructure.Tree.terminal { tokenLayout := .anchored anchor, anchor := some anchor, fields } component
@@ -2624,7 +2632,11 @@ syntax (name := articleIndentedPhrase) withPosition(
 
 private def lowerNativePhrase (tag : TSyntax `ident) (attachment : Option (TSyntax `ident))
     (children : Array (TSyntax `labelledTree)) : MacroM (TSyntax `term) := do
-  if attachment.isSome || [`NOUN, `VERB, `ADJ, `PROPN].contains tag.getId then
+  if tag.getId == `S && attachment.isSome then
+    let attachment := mkIdentFrom attachment.get! (`PhraseStructure.Tree.PhraseKind ++ attachment.get!.getId)
+    let children ← children.mapM fun child => `(ltree% $child)
+    `(ClauseTree.nativeClause $attachment [$children,*])
+  else if attachment.isSome || [`NOUN, `VERB, `ADJ, `PROPN].contains tag.getId then
     let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
     let attachment := attachment.getD (mkIdentFrom tag `projection)
     let attachment := mkIdentFrom attachment (`PhraseStructure.Tree.PhraseKind ++ attachment.getId)

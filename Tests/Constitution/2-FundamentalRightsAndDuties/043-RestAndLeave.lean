@@ -51,4 +51,24 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
     spanText row develop.span == "发展劳动者休息和休养的设施" &&
     row.tree.constituentSpans.any (fun regulate =>
       spanText row regulate.span == "规定职工的工作时间和休假制度" && regulate.parent == develop.parent)
+private def scopedMarker (row : SentenceProjection) (phrase marker : String)
+    (siblings : List String) (within : Bool) : Bool :=
+  row.tree.constituentSpans.any fun owner =>
+    let expectedParent := if within then some owner.id else owner.parent
+    owner.phrase && owner.parent.isSome && spanText row owner.span == phrase &&
+    row.tree.constituentSpans.any (fun leaf =>
+      !leaf.phrase && spanText row leaf.span == marker && leaf.parent == some owner.id) &&
+    siblings.all (fun text => row.tree.constituentSpans.any (fun child =>
+      child.parent == expectedParent && spanText row child.span == text))
+
+#guard (sentences.filter (·.source.provision.paragraph == "1")).all fun row =>
+  scopedMarker row "休息的" "的" ["权利"] false
+#guard (sentences.filter (·.source.provision.paragraph == "2")).all fun row =>
+  scopedMarker row "发展劳动者休息和休养的设施，规定职工的工作时间和休假制度" "，"
+    ["发展劳动者休息和休养的设施", "规定职工的工作时间和休假制度"] true &&
+  scopedMarker row "劳动者休息和休养的" "的" ["设施"] false &&
+  scopedMarker row "休息和休养" "和" ["休息", "休养"] true &&
+  scopedMarker row "职工的" "的" ["工作时间和休假制度"] false &&
+  scopedMarker row "工作时间和休假制度" "和" ["工作时间", "休假制度"] true
+
 #print axioms supportRest.regulateTimeAndLeave
