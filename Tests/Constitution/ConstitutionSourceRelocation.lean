@@ -298,3 +298,64 @@ private def merger := checkLinks [renumberedFixture.reviewProjection, extra "198
 #guard !checkLinks [renumberedFixture.reviewProjection, renumberedFixture.reviewProjection]
   [.retained moving moved]
 #guard !oneMove [.retained moving moved, .removed moving]
+
+-- Synthetic geometry, not a statement about any constitutional amendment.
+private def earlierSide : LineageSide :=
+  ⟨⟨"cn_01_001", "1982-12-04"⟩, some [editionFamily.source .enacted1982 5 "1" oldClause],
+    [renumberedFixture.reviewProjection]⟩
+private def laterSide : LineageSide :=
+  ⟨⟨"cn_01_001", "2018-03-11"⟩, some [editionFamily.source .amended2018 6 "3" oldClause],
+    [renumberedFixture.reviewProjection]⟩
+private def oldNode (path : ChildPath := []) : LineageNode := ⟨5, `renumberedWords, path⟩
+private def newNode (path : ChildPath := []) : LineageNode := ⟨6, `renumberedWords, path⟩
+
+article_lineage changeNumber from earlierSide to laterSide where
+  [.retained (oldNode []) (newNode [])]
+
+private def absentBefore : LineageSide := { earlierSide with archive := some [], projections := [] }
+private def absentAfter : LineageSide := { laterSide with archive := some [], projections := [] }
+
+article_lineage addedArticle from absentBefore to laterSide where [.inserted (newNode [])]
+article_lineage deletedArticle from earlierSide to absentAfter where [.removed (oldNode [])]
+
+formalized_article secondOrigin retained_from .enacted1982 where
+  | S secondSentence source 7 "1"
+    | NOUN "甲" =>
+        model_word root_field label : String := "甲" =>
+          { explanation := "合并测试的另一个来源。", value := .term label }
+    | PUNCT "。"
+
+private def twoOld : LineageSide :=
+  { earlierSide with
+    projections := earlierSide.projections ++ [secondOrigin.reviewProjection]
+    archive := some [editionFamily.source .enacted1982 5 "1" oldClause,
+      editionFamily.source .enacted1982 7 "1" "甲。"] }
+private def twoNew : LineageSide :=
+  { laterSide with
+    projections := laterSide.projections ++ [extra "2018-03-11"]
+    archive := some [editionFamily.source .amended2018 6 "3" oldClause,
+      editionFamily.source .amended2018 5 "2" oldClause] }
+private def secondRoot : LineageNode := ⟨5, `sameWords, []⟩
+article_lineage joined from twoOld to laterSide where
+  [.merged (oldNode []) ⟨7, `secondSentence, []⟩ (newNode [])]
+article_lineage separated from earlierSide to twoNew where
+  [.split (oldNode []) (newNode []) secondRoot]
+
+-- The first two branches merge, the third splits. All remaining branches
+-- stay paired. No branch can also inherit a whole-sentence mark.
+private def unchangedBranches : List (Lineage LineageNode) :=
+  [3,4,5,6,7].map fun i => .retained (oldNode [i]) (newNode [i])
+article_lineage mixed from earlierSide to laterSide where
+  [.merged (oldNode [0]) (oldNode [1]) (newNode [0]),
+   .split (oldNode [2]) (newNode [1]) (newNode [2])] ++ unchangedBranches
+
+#guard [changeNumber, addedArticle, deletedArticle, joined, separated, mixed].all fun plan =>
+  !{ plan with changes := plan.changes.drop 1 }.complete
+#guard !{ mixed with changes := mixed.changes ++ changeNumber.changes }.complete
+#guard !{ mixed with changes := [.retained (oldNode [99]) (newNode [])] }.complete
+#guard !{ mixed with prior := { earlierSide with archive := none } }.complete
+#guard !{ addedArticle with prior := { absentBefore with archive := none } }.complete
+#guard !{ deletedArticle with next := { absentAfter with archive := none } }.complete
+#guard !{ deletedArticle with next := { laterSide with projections := [] } }.complete
+#guard !{ joined with changes := [.merged (oldNode []) (oldNode []) (newNode [])] }.complete
+#guard !{ separated with changes := [.split (oldNode []) (newNode []) (newNode [])] }.complete

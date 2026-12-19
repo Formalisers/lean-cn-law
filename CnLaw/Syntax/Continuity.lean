@@ -209,20 +209,22 @@ abbrev ClauseAddress := CnLaw.ArticleId × Lean.Name
 
 /-- One event links groups, not the Cartesian product of all their members.
 A split or merger records provenance only. It does not transfer interpretations. -/
-inductive ClauseLineage where
-  | retained (prior next : ClauseAddress)
-  | revised (prior next : ClauseAddress)
-  | inserted (next : ClauseAddress)
-  | removed (prior : ClauseAddress)
-  | split (prior : ClauseAddress) (first second : ClauseAddress) (others : List ClauseAddress := [])
-  | merged (first second : ClauseAddress) (next : ClauseAddress) (others : List ClauseAddress := [])
+inductive Lineage (α : Type) where
+  | retained (prior next : α)
+  | revised (prior next : α)
+  | inserted (next : α)
+  | removed (prior : α)
+  | split (prior : α) (first second : α) (others : List α := [])
+  | merged (first second : α) (next : α) (others : List α := [])
 
-def ClauseLineage.ends : ClauseLineage → List ClauseAddress × List ClauseAddress
+def Lineage.ends : Lineage α → List α × List α
   | .retained a b | .revised a b => ([a], [b])
   | .inserted b => ([], [b])
   | .removed a => ([a], [])
   | .split a b c ds => ([a], b :: c :: ds)
   | .merged a b c ds => (a :: b :: ds, [c])
+
+abbrev ClauseLineage := Lineage ClauseAddress
 
 private def clauseAddress (row : SentenceProjection) : ClauseAddress :=
   (row.source.provision.article, row.legacyDeclarationKey)
@@ -257,4 +259,75 @@ def ClauseLineage.complete (projections : List ArticleProjection)
   let implicitNew := newKeys.filter (!right.contains ·)
   return implicitOld.length == implicitNew.length &&
     implicitOld.all fun k => implicitNew.contains k && unchanged k k
+
+/-- A named sentence and a zero-based child path. [] selects the whole clause. -/
+structure LineageNode where
+  article : CnLaw.ArticleId
+  clause : Lean.Name
+  path : ChildPath := []
+  deriving DecidableEq
+
+/-- The caller supplies independently checked source sentences in projection order.
+Missing evidence differs from a verified empty side of an insertion or removal. -/
+structure LineageSide where
+  edition : CnLaw.Edition.Reference
+  archive : Option (List CnLaw.LawSource.SourceText)
+  projections : List ArticleProjection
+
+private def LineageSide.rows (side : LineageSide) : List SentenceProjection :=
+  (side.projections.flatMap (·.sentences)).filter fun row =>
+    let p := row.source.provision
+    p.law == .registered side.edition.instrument && p.edition == side.edition.key
+
+private def LineageSide.fragment? (side : LineageSide) (address : LineageNode) :
+    Option Location := do
+  let [row] := side.rows.filter (fun r => clauseAddress r == (address.article, address.clause)) | none
+  row.tree.locate? address.path
+
+/-- Every selected root or subtree must resolve, and its text must cover
+a disjoint part of the source. Never silently discard an unresolved mark. -/
+private def LineageSide.covered (side : LineageSide) (nodes : List LineageNode) : Bool := Id.run do
+  let rows := side.rows
+  if side.edition.key.isEmpty || side.archive != some (rows.map (·.source)) then return false
+  if (rows.map clauseAddress).eraseDups.length != rows.length then return false
+  if !nodes.all (fun n => (side.fragment? n).isSome) then return false
+  for row in rows do
+    let selected := nodes.filter fun n => clauseAddress row == (n.article, n.clause)
+    if selected.isEmpty || String.join row.tree.tokens != row.source.quotation then return false
+    let locations := (selected.filterMap side.fragment?).mergeSort (fun a b => a.offset ≤ b.offset)
+    let mut offset := 0
+    for position in locations do
+      let width := (String.join position.fragment.tokens).length
+      if width == 0 || position.offset != offset then return false
+      offset := offset + width
+    if offset != row.source.quotation.length then return false
+  return true
+
+structure LineagePlan where
+  prior : LineageSide
+  next : LineageSide
+  changes : List (Lineage LineageNode)
+
+/-- A marker describes provenance only. Only explicit retained pairs require
+identical wording and shape. It does not equate the parties to a split or merger. -/
+def LineagePlan.complete (plan : LineagePlan) : Bool := Id.run do
+  if plan.changes.isEmpty || plan.prior.edition.instrument.isEmpty ||
+      plan.prior.edition.instrument != plan.next.edition.instrument ||
+      plan.prior.edition.key == plan.next.edition.key then return false
+  if !plan.prior.covered (plan.changes.flatMap (·.ends.1)) ||
+      !plan.next.covered (plan.changes.flatMap (·.ends.2)) then return false
+  for event in plan.changes do
+    if let .retained a b := event then
+      let some x := plan.prior.fragment? a | return false
+      let some y := plan.next.fragment? b | return false
+      if x.fragment.shape != y.fragment.shape then return false
+  return true
+
+/-- Author one event group across the selected trees. A missing endpoint or
+overlapping parent and child prevents elaboration, including in CI fixtures. -/
+macro "article_lineage " name:ident " from " prior:term:max " to " next:term:max
+    " where " events:term : command => `(
+  def $name : LineagePlan := ⟨$prior, $next, $events⟩
+  #guard LineagePlan.complete $name)
+
 end CnLaw.Syntax
