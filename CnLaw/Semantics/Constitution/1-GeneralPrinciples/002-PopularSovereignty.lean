@@ -697,6 +697,19 @@ example (matter : PublicManagementMatter) (evidence : CnLaw.Objects.ObjectId →
       some (publicManagementRequirementsBinding.expected matter
         (evidence publicManagement.legalBasis) (evidence publicManagement.channels)) := rfl
 
+-- No evidence from another matter or another input can affect this query.
+open CnLaw.Objects in
+private def matterId : PublicManagementMatter → ObjectId
+  | .stateAffairs => publicManagement.stateAffairs
+  | .economyCulture => publicManagement.economyCulture
+  | .socialAffairs => publicManagement.socialAffairs
+
+open CnLaw.Objects in
+example (matter : PublicManagementMatter) (facts : ObjectId → ObjectId → FactStatus) :
+    publicManagement.managementInputsFor popularSovereignty.holder publicManagement.action
+      (matterId matter) facts = publicManagementEvidenceBinding.expected matter (facts (matterId matter)) := by
+  cases matter <;> rfl
+
 #guard readsBothManagementConditions publicManagementRequirementsBinding.expected
 
 -- Both mutants still compile with the correct interface but ignore the indicated evidence.
