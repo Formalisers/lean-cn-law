@@ -72,9 +72,16 @@ class CheckedVersion:
         for diagnostic in diagnostics:
             item = dict(diagnostic)
             span = self.editor_range(item["range"])
-            item["range"] = span if span is not None else anchor
-            if span is None and isinstance(item["message"], str):
-                item["message"] = "[术语导入] " + item["message"]
+            if span is None:
+                overlay = self.overlay
+                if overlay.helper_lines and item["range"]["start"]["line"] >= overlay.helper_line:
+                    marker = {"line": overlay.helper_line - overlay.inserted_lines, "character": 0}
+                    span, label = {"start": marker, "end": marker}, "[回归辅助模块] "
+                else:
+                    span, label = anchor, "[术语导入] "
+                if isinstance(item["message"], str):
+                    item["message"] = label + item["message"]
+            item["range"] = span
             if "fullRange" in item:
                 item["fullRange"] = self.editor_range(item["fullRange"]) or item["range"]
             if "relatedInformation" in item and uri is not None:
@@ -215,7 +222,7 @@ class CodeActionRequest:
         context = params["context"]
         diagnostics = []
         for item in context["diagnostics"]:
-            if item.get("message", "").startswith("[术语导入] "):
+            if item.get("message", "").startswith(("[术语导入] ", "[回归辅助模块] ")):
                 continue
             diag = {**item, "range": lean_range(item["range"])}
             if "fullRange" in diag:
@@ -235,10 +242,13 @@ class CodeActionRequest:
 
         def edits(items):
             values = []
-            at = self.source.overlay.insertion_line
+            overlay = self.source.overlay
+            boundaries = [overlay.insertion_line]
+            if overlay.helper_lines:
+                boundaries.append(overlay.helper_line)
             for item in items:
                 span = item.get("range")
-                if span is None or span["start"]["line"] < at <= span["end"]["line"]:
+                if span is None or any(span["start"]["line"] < at <= span["end"]["line"] for at in boundaries):
                     return None
                 mapped = self.source.editor_range(span)
                 if mapped is None:

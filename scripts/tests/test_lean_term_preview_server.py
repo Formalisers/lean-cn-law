@@ -9,6 +9,44 @@ from check_term_import_cycles import PreviewBuffer
 from lean_term_preview_server import PreviewServer, notification, read_message, write_message
 
 
+class EmbeddedPreviewTests(unittest.TestCase):
+    def test_live_article_and_test_positions_survive_both_insertions(self):
+        from embedded_test_preview import with_tests, START, END
+        from lean_term_preview_protocol import CheckedVersion
+
+        root = Path(__file__).resolve().parents[2]
+        for filename in ("001-StateNature", "003-StateOrganization", "031-SpecialAdministrativeRegions"):
+            relative = f"CnLaw/Semantics/Constitution/1-GeneralPrinciples/{filename}.lean"
+            source = (root / relative).read_text(encoding="utf-8").replace("\n", "\r\n")
+            buffer = PreviewBuffer("import Provider\r\n" + source, 0, 1)
+            live = with_tests(root, relative, buffer)
+            self.assertGreater(live.helper_lines, 0)
+            self.assertNotIn(START, live.text)
+            self.assertNotIn(END, live.text)
+            self.assertNotIn(f"import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«{filename}»", live.text)
+            original = source.splitlines()
+            visible = live.text.splitlines()
+            for i, row in enumerate(original):
+                self.assertEqual(live.source_line(live.lean_line(i)), i)
+                if row.startswith(("#guard", "formalized_article")):
+                    self.assertEqual(visible[live.lean_line(i)], row)
+            pos = {"line": live.helper_line + 1, "character": 0}
+            self.assertIsNone(live.source_line(pos["line"]))
+            diag = {"range": {"start": pos, "end": pos}, "message": "broken helper"}
+            restored = CheckedVersion(1, 1, live).editor_diagnostics([diag], None)[0]
+            self.assertEqual(restored["range"]["start"]["line"], original.index(START))
+
+    def test_only_registered_and_well_formed_blocks(self):
+        from embedded_test_preview import with_tests, START, END, REGISTERED
+
+        broken = PreviewBuffer(START + "\n#guard false\n" + END, 0, 0)
+        self.assertIs(with_tests(self.root, "CnLaw/Other.lean", broken), broken)
+        with self.assertRaisesRegex(ValueError, "expected one test import"):
+            with_tests(self.root, next(iter(REGISTERED)), broken)
+
+    root = Path(__file__).resolve().parents[2]
+
+
 class ServerTests(unittest.TestCase):
     def setUp(self):
         self.root = Path("/tmp/preview-test").resolve()

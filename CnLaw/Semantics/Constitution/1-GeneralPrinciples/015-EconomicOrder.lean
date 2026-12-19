@@ -551,9 +551,10 @@ private def rejectsMissingBinding (edition : Edition) (slot : Lean.Name) : Bool 
 open Lean Elab Command in
 run_cmd do
   let key := CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomyTerm.declaration
-  let env ← getEnv
-  let some idx := env.getModuleIdxFor? key | throwError "missing relocated term owner"
-  unless env.header.moduleNames[idx.toNat]! == `CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder» do
+  -- findModuleOf? checks existence first. Only a declaration in this live
+  -- document has no import index; the expected owner remains the same.
+  let owner := (← findModuleOf? key).getD (← getEnv).mainModule
+  unless owner == `CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder» do
     throwError "wrong module for the retained public term identifier"
 
 #guard (sentences.filter (·.legacyDeclarationKey == `coordinateWithPlanning)).map

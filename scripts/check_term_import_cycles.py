@@ -254,9 +254,20 @@ class PreviewBuffer:
     text: str
     insertion_line: int
     inserted_lines: int
+    # Optional editor-only test helper, measured after generated imports.
+    helper_line: int = 0
+    helper_lines: int = 0
+
+    @property
+    def generated_lines(self) -> int:
+        return self.inserted_lines + self.helper_lines
 
     def source_line(self, lean_line: int) -> int | None:
         """Translate a zero-based protocol line; generated imports have no source line."""
+        if self.helper_lines and lean_line >= self.helper_line:
+            if lean_line < self.helper_line + self.helper_lines:
+                return None
+            lean_line -= self.helper_lines
         if lean_line < self.insertion_line:
             return lean_line
         if lean_line < self.insertion_line + self.inserted_lines:
@@ -264,7 +275,8 @@ class PreviewBuffer:
         return lean_line - self.inserted_lines
 
     def lean_line(self, line: int) -> int:
-        return line + (self.inserted_lines if line >= self.insertion_line else 0)
+        mapped = line + (self.inserted_lines if line >= self.insertion_line else 0)
+        return mapped + (self.helper_lines if mapped >= self.helper_line else 0)
 
 
 def preview_buffers(root: Path, buffers: dict[str, str], index_path: Path,

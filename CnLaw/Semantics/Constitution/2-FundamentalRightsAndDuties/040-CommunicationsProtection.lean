@@ -372,9 +372,10 @@ private def query (k : CommunicationKey Nat) : FactStatus :=
 open Lean Elab Command in
 run_cmd do
   let termKey := CnLaw.Semantics.Constitution.PublicOrder.maintainPublicOrder.nationalSecurityTerm.declaration
-  let env ← getEnv
-  let some ix := env.getModuleIdxFor? termKey | throwError "missing relocated term owner"
-  unless env.header.moduleNames[ix.toNat]! ==
+  -- findModuleOf? checks existence first. Only a declaration in this live
+  -- document has no import index; the expected owner remains the same.
+  let owner := (← findModuleOf? termKey).getD (← getEnv).mainModule
+  unless owner ==
       `CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection» do
     throwError "wrong module for the retained public term identifier"
 

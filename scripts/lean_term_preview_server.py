@@ -130,14 +130,14 @@ class PreviewServer:
             if method == "textDocument/waitForDiagnostics":
                 message = {**message, "params": {**params, "version": state.lean_version}}
             elif identifier is not None:
-                if method.startswith("textDocument/semanticTokens/") and state.overlay.inserted_lines \
+                if method.startswith("textDocument/semanticTokens/") and state.overlay.generated_lines \
                         and method.rsplit("/", 1)[-1] in {"full", "range", "delta"}:
                     request, original_method, mapped = SemanticTokensRequest.prepare(method, params, state)
                     message = {**message, "method": original_method}
                 elif method == "textDocument/codeAction" and (
-                        state.overlay.inserted_lines or state.editor_version != state.lean_version):
+                        state.overlay.generated_lines or state.editor_version != state.lean_version):
                     request, mapped = CodeActionRequest.prepare(params, state)
-                elif method == "$/lean/rpc/call" and state.overlay.inserted_lines:
+                elif method == "$/lean/rpc/call" and state.overlay.generated_lines:
                     request, mapped = InfoViewRequest.prepare(params, state)
                 elif method in ("$/lean/plainGoal", "$/lean/plainTermGoal"):
                     request = InfoViewRequest(method, uri, state)
@@ -147,7 +147,7 @@ class PreviewServer:
                 if request is not None:
                     self.pending[identifier] = (request, self.checked.copy())
                     message = {**message, "params": mapped}
-                elif state.overlay.inserted_lines and (method.startswith("textDocument/")
+                elif state.overlay.generated_lines and (method.startswith("textDocument/")
                                                         or method == "$/lean/rpc/call"):
                     # Never forward a position-sensitive request with known-wrong
                     # coordinates or let unsupported code actions edit the source.
@@ -190,11 +190,14 @@ class PreviewServer:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--index", required=True, type=Path)
-    parser.add_argument("--revision", required=True)
+    parser.add_argument("--index", type=Path)
+    parser.add_argument("--revision")
+    parser.add_argument("--embedded-tests", action="store_true")
     parser.add_argument("lean_command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    if args.index.suffix != ".sqlite":
+    if bool(args.index) != bool(args.revision) or not (args.index or args.embedded_tests):
+        parser.error("specify --embedded-tests or both --index and --revision")
+    if args.index and args.index.suffix != ".sqlite":
         parser.error("live preview requires the indexed .sqlite catalogue; create it with term_binding_index.py")
     command = args.lean_command
     if command and command[0] == "--":
@@ -205,8 +208,23 @@ def main():
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     lock = threading.RLock()
     header_cache = HeaderCache(prefer_native=True)
-    server = PreviewServer(root, lambda buffers: preview_buffers(
-        root, buffers, args.index, args.revision, header_cache=header_cache),
+    def plan(buffers):
+        if args.index:
+            output = preview_buffers(root, buffers, args.index, args.revision, header_cache=header_cache)
+        else:
+            output = {name: PreviewBuffer(text, 0, 0) for name, text in buffers.items()}
+        if args.embedded_tests:
+            from embedded_test_preview import with_tests
+            for name, overlay in output.items():
+                try:
+                    output[name] = with_tests(root, name, overlay)
+                except (ValueError, OSError) as error:
+                    write_message(sys.stdout.buffer, notification("window/logMessage", {
+                        "type": 1, "message": f"{name}: embedded tests disabled: {error}",
+                    }))
+        return output
+
+    server = PreviewServer(root, plan,
         lambda msg: write_message(process.stdin, msg),
         lambda msg: write_message(sys.stdout.buffer, msg))
 

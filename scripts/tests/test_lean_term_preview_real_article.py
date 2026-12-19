@@ -90,6 +90,41 @@ class LeanSession:
                      and os.environ.get("CNLAW_REAL_PREVIEW_REVISION"),
                      "Requires a built checkout and a pinned terminology index")
 class RealArticlePreviewTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX VS Code launch path")
+    def test_embedded_article_goals_and_diagnostics_track_unsaved_text(self):
+        chapter = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples"
+        file = chapter / "001-StateNature.lean"
+        original = file.read_bytes()
+        self.addCleanup(lambda: self.assertEqual(file.read_bytes(), original))
+        source = original.decode("utf-8")
+        end = "CNLAW-END-TESTS -/"
+        extra = "example : True := by\n  trivial\n#guard (2 + 2 : Nat) == 5\n"
+        edited = source.replace(end, extra + end)
+        line = source.splitlines().index(end)
+        uri = file.resolve().as_uri()
+        server = LeanSession([str(SCRIPTS / "embedded-preview-bin/lake"), "serve", "--", str(ROOT)],
+                             uri, edited)
+        self.addCleanup(server.close)
+
+        def inspect(version):
+            server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": version})
+            session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
+            point = {"textDocument": {"uri": uri}, "position": {"line": line + 1, "character": 2}}
+            def call(method, params):
+                return server.request("$/lean/rpc/call", {
+                    **point, "sessionId": session, "method": "Lean.Widget." + method, "params": params,
+                })
+            errors = [d for d in call("getInteractiveDiagnostics", {}) if d.get("severity") == 1]
+            self.assertEqual([d["range"]["start"]["line"] for d in errors],
+                             [line + 2] if version == 1 else [], errors[:2])
+            goals = call("getInteractiveGoals", point)
+            self.assertTrue(goals["goals"])
+
+        inspect(1)
+        server.send("textDocument/didChange", {"textDocument": {"uri": uri, "version": 2},
+                    "contentChanges": [{"text": edited.replace(extra, extra.replace("== 5", "== 4"))}]})
+        inspect(2)
+
     def test_article1_scoping_retains_candidates_and_required_context(self):
         from query_terminology import lookup_database
 

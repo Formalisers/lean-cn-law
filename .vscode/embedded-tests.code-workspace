@@ -1,0 +1,9 @@
+{
+  "folders": [{ "path": ".." }],
+  "settings": {
+    "lean4.envPathExtensions": ["scripts/embedded-preview-bin"]
+  },
+  "extensions": {
+    "recommendations": ["leanprover.lean4"]
+  }
+}
