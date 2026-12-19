@@ -10,6 +10,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 namespace CnLaw.Semantics.Constitution.StateEnterprise
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article16
@@ -31,6 +32,17 @@ formalized_article article16
             let old ← tree.boundWordValueAt ⟨`stateRun, .nominal⟩ "国营" stateRun
             let new ← tree.boundWordValueAt ⟨`stateOwned, .nominal⟩ "国有" stateOwned
             let [ownerCategory] := [old, new].filterMap id | none
+            let run ← runEnterpriseAtNode tree
+            let owned ← ownedEnterpriseAtNode tree
+            let [enterprise] := [run, owned].filterMap id | none
+            let statute ← (statuteAtNode tree).join
+            let prescription ← (prescriptionAtNode tree).join
+            let leader ← leaderAtNode tree
+            let leadership ← leadershipAtNode tree
+            let issuer ← planIssuerAtNode tree
+            let plan ← planAtNode tree
+            let oldOperation ← oldOperationAtNode tree
+            let newOperation ← operationAtNode tree
             let inLaw ← (tree.boundWordValueAt ⟨`right, .modifier⟩ "内" right).join
             let law ← (tree.boundWordValueAt ⟨`legalScope, .nominal⟩ "范围" legalScope).join
             let legacy ← tree.boundWordValueAt ⟨`legacyConditions, .modifier⟩ "下" legacyConditions
@@ -42,12 +54,23 @@ formalized_article article16
             let mustBeLegacy := !(editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
             guard (old.isSome == mustBeLegacy && legacy.isSome == mustBeLegacy &&
                    follow.isSome == mustBeLegacy && fulfill.isSome == mustBeLegacy &&
-                   oldModality.isSome == mustBeLegacy)
+                   oldModality.isSome == mustBeLegacy && run.isSome == mustBeLegacy &&
+                   leader.isSome == mustBeLegacy && leadership.isSome == mustBeLegacy &&
+                   issuer.isSome == mustBeLegacy && plan.isSome == mustBeLegacy &&
+                   oldOperation.isSome == mustBeLegacy && newOperation.isSome != mustBeLegacy)
             let rule := { (inLaw mustBeLegacy) with effect := modality }
             return (ownerCategory, rule, fun (inScope : FactStatus)
-                (category legal fulfills : ObjectId → FactStatus) =>
-              rule.activeStatus (inScope, category ownerCategory, legal law,
-                follow.elim .established fulfills, fulfill.elim .established fulfills))⟩)
+                (category : ObjectId → ObjectId → FactStatus)
+                (legal : ObjectId → ObjectId → ObjectId → FactStatus)
+                (fulfills : ObjectId → ObjectId → OrgId → FactStatus) =>
+              let follows := match follow, leadership, leader with
+                | some act, some target, some who => fulfills act target who
+                | _, _, _ => .established
+              let meetsPlan := match fulfill, plan, issuer with
+                | some act, some target, some who => fulfills act target who
+                | _, _, _ => .established
+              rule.activeStatus (inScope, category enterprise ownerCategory,
+                legal statute prescription law, follows, meetsPlan))⟩)
     | ([node_version retained_from .enacted1982 through .amended1988 =>
           -- AI 层级原文：名词短语｜国营企业
           (| NOUN
@@ -56,7 +79,9 @@ formalized_article article16
                   at_slot ⟨`stateRun, .nominal⟩ =>
                     { explanation := "该版适用的企业类别；具体企业身份须查证。"
                       value := .term stateRun }
-            | NOUN "企业"
+            | NOUN "企业" =>
+                model_word runEnterprise : ObjectId := ⟨"cn.constitution.art16.enterpriseCategory"⟩ at_slot ⟨`runEnterprise, .nominal⟩ =>
+                  { explanation := "旧版的主体仍是企业，须按国营性质核对。", value := .term runEnterprise }
             , { formalization := fun node => export_term stateRunTerm => node }),
         node_version retained_from .amended1993 =>
           -- AI 层级原文：名词短语｜国有企业
@@ -66,7 +91,9 @@ formalized_article article16
                   at_slot ⟨`stateOwned, .nominal⟩ =>
                     { explanation := "该版适用的企业类别；具体企业身份须查证。"
                       value := .term stateOwned }
-            | NOUN "企业"
+            | NOUN "企业" =>
+                model_word ownedEnterprise : ObjectId := ⟨"cn.constitution.art16.enterpriseCategory"⟩ at_slot ⟨`ownedEnterprise, .nominal⟩ =>
+                  { explanation := "新版的主体仍是企业，不能以国有资产代替。", value := .term ownedEnterprise }
             , { formalization := fun node => export_term stateOwnedTerm => node })])
     | ([node_version retained_from .enacted1982 through .amended1988 =>
           -- AI 层级原文：介词短语·修饰｜在服从国家的统一领导和全面完成国家计划的前提下，
@@ -86,10 +113,16 @@ formalized_article article16
                   | NOUN
                     -- AI 层级原文：名词短语·修饰｜国家的
                     | NOUN .adjunction
-                      | NOUN "国家"
+                      | NOUN "国家" =>
+                          model_word leader : OrgId := stateNature.subject.id at_slot ⟨`leader, .modifier⟩ =>
+                            { explanation := "旧版服从的是国家的统一领导。", value := .term leader }
                       | PART "的"
-                    | ADJ "统一"
-                    | NOUN "领导"
+                    | ADJ "统一" =>
+                        model_word unity : ObjectId := ⟨"cn.constitution.art16.unifiedLeadership"⟩ at_slot ⟨`unity, .nominal⟩ =>
+                          { explanation := "限定被服从的领导的统一性。", value := .term unity }
+                    | NOUN "领导" =>
+                        model_word leadership : ObjectId := ⟨"cn.constitution.art16.stateLeadership"⟩ at_slot ⟨`leadership, .nominal⟩ =>
+                          { explanation := "旧版第一项前提的客体。", value := .term leadership }
                 | CCONJ "和"
                 -- AI 层级原文：动词短语｜全面完成国家计划
                 | VERB .conj
@@ -100,10 +133,16 @@ formalized_article article16
                           { explanation := "全面完成国家计划是另一项旧版条件。", value := .term fulfill }
                   -- AI 层级原文：名词短语｜国家计划
                   | NOUN
-                    | NOUN "国家"
-                    | NOUN "计划"
+                    | NOUN "国家" =>
+                        model_word planIssuer : OrgId := stateNature.subject.id at_slot ⟨`planIssuer, .nominal⟩ =>
+                          { explanation := "限定计划所属的主体，而非完成计划的企业。", value := .term planIssuer }
+                    | NOUN "计划" =>
+                        model_word plan : ObjectId := ⟨"cn.constitution.art16.statePlan"⟩ at_slot ⟨`plan, .nominal⟩ =>
+                          { explanation := "另一旧版前提要求全面完成国家计划。", value := .term plan }
                 | PART "的"
-              | NOUN "前提"
+              | NOUN "前提" =>
+                  model_word precondition : ObjectId := ⟨"cn.constitution.art16.historicalPreconditions"⟩ at_slot ⟨`precondition, .nominal⟩ =>
+                    { explanation := "旧版并列的两个前提，不能只查其一。", value := .term precondition }
             | ADP "下" =>
                 model_word legacyConditions : Bool := true at_slot ⟨`legacyConditions, .modifier⟩ =>
                   { explanation := "旧版明确要求两项共同成立；此处不引用别条同形的「领导」解释。",
@@ -121,8 +160,12 @@ formalized_article article16
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜法律规定
             | NOUN
-              | NOUN "法律"
-              | NOUN "规定"
+              | NOUN "法律" =>
+                  model_word statute : ObjectId := ⟨"cn.constitution.art16.managementStatute"⟩ at_slot ⟨`statute, .nominal⟩ =>
+                    { explanation := "法定范围来自适用的法律。", value := .term statute }
+              | NOUN "规定" =>
+                  model_word prescription : ObjectId := ⟨"cn.constitution.art16.managementPrescription"⟩ at_slot ⟨`prescription, .nominal⟩ =>
+                    { explanation := "须有适用于经营的规定。", value := .term prescription }
             | PART "的"
           | NOUN "范围" =>
               model_word legalScope : ObjectId := ⟨"cn.constitution.art16.statutoryManagementScope"⟩
@@ -145,13 +188,19 @@ formalized_article article16
             -- AI 层级原文：动词短语｜，有经营管理的自主权
             (| VERB
               | PUNCT "，"
-              | VERB "有"
+              | VERB "有" =>
+                  model_word holding : ObjectId := ⟨"cn.constitution.art16.holdsAutonomy"⟩ at_slot ⟨`holding, .predicate⟩ =>
+                    { explanation := "动词指向旧版的自主权。", value := .term holding }
               -- AI 层级原文：名词短语｜经营管理的自主权
               | NOUN
                 -- AI 层级原文：动词短语·修饰｜经营管理的
                 | VERB .adjunction
-                  | VERB "经营"
-                  | VERB "管理"
+                  | VERB "经营" =>
+                      model_word oldOperation : ObjectId := ⟨"cn.constitution.art16.enterpriseOperation"⟩ at_slot ⟨`oldOperation, .modifier⟩ =>
+                        { explanation := "旧版自主权的经营方面。", value := .term oldOperation }
+                  | VERB "管理" =>
+                      model_word oldManagement : ObjectId := ⟨"cn.constitution.art16.enterpriseManagement"⟩ at_slot ⟨`oldManagement, .modifier⟩ =>
+                        { explanation := "旧版自主权的管理方面。", value := .term oldManagement }
                   | PART "的"
                 | NOUN "自主权" =>
                     model_word oldRight : NKind := .right at_slot ⟨`oldRight, .nominal⟩ =>
@@ -164,7 +213,9 @@ formalized_article article16
                   model_word newRight : NKind := .right at_slot ⟨`newRight, .predicate⟩ =>
                     { explanation := "新版在法定范围内有自主经营的权利。", value := .term newRight }
               | ADV "自主"
-              | VERB "经营")])
+              | VERB "经营" =>
+                  model_word operation : ObjectId := ⟨"cn.constitution.art16.enterpriseOperation"⟩ at_slot ⟨`operation, .predicate⟩ =>
+                    { explanation := "新版明确的是在法定范围内自主经营。", value := .term operation })])
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国营企业依照法律规定，通过职工代表大会和其他形式，实行民主管理。
@@ -188,13 +239,24 @@ formalized_article article16
             let duty ← (tree.boundWordValueAt ⟨`democracy, .predicate⟩ "实行" democracy).join
             let methods ← (tree.boundWordValueAt ⟨`methods, .nominal⟩ "管理" methods).join
             let law ← (tree.boundWordValueAt ⟨`law, .nominal⟩ "规定" law).join
+            let statute ← (statuteAtNode tree).join
+            let oldEnterprise ← runEnterpriseAtNode tree
+            let newEnterprise ← ownedEnterpriseAtNode tree
+            let [kind] := [oldEnterprise, newEnterprise].filterMap id | none
+            let workers ← (workersAtNode tree).join
+            let representation ← (representationAtNode tree).join
+            let openForm ← (openFormAtNode tree).join
+            let democratic ← (democraticCharacterAtNode tree).join
             let congress ← (tree.boundWordValueAt ⟨`congress, .nominal⟩ "大会" congress).join
             let other ← (tree.boundWordValueAt ⟨`others, .nominal⟩ "形式" others).join
             return (enterprise, duty, methods, fun (scope : FactStatus)
-                (classify legal modes : ObjectId → FactStatus) =>
-              let covered := classify enterprise
+                (classify legal modes : ObjectId → ObjectId → FactStatus) =>
+              let covered := classify kind enterprise
+              let congressForWorkers := (modes congress workers).and (modes congress representation)
               (duty.activeStatus (scope, covered),
-                methods (scope.and (covered.and (legal law)), modes congress, modes other)))⟩)
+                methods (scope.and (covered.and (legal statute law)),
+                  (modes congress democratic).and congressForWorkers,
+                  (modes other democratic).and (modes other openForm))))⟩)
     | ([node_version retained_from .enacted1982 through .amended1988 =>
           -- AI 层级原文：名词短语｜国营企业
           (| NOUN
@@ -203,7 +265,9 @@ formalized_article article16
                   at_slot ⟨`stateRun, .nominal⟩ =>
                     { explanation := "该版适用的企业类别；具体企业身份须查证。"
                       value := .term stateRun }
-            | NOUN "企业"
+            | NOUN "企业" =>
+                model_word runEnterprise : ObjectId := ⟨"cn.constitution.art16.enterpriseCategory"⟩ at_slot ⟨`runEnterprise, .nominal⟩ =>
+                  { explanation := "第二区分旧版国营企业和新版国有企业。", value := .term runEnterprise }
             , { formalization := fun node => use_term operateAutonomously.stateRunTerm => node }),
         node_version retained_from .amended1993 =>
           -- AI 层级原文：名词短语｜国有企业
@@ -213,7 +277,9 @@ formalized_article article16
                   at_slot ⟨`stateOwned, .nominal⟩ =>
                     { explanation := "该版适用的企业类别；具体企业身份须查证。"
                       value := .term stateOwned }
-            | NOUN "企业"
+            | NOUN "企业" =>
+                model_word ownedEnterprise : ObjectId := ⟨"cn.constitution.art16.enterpriseCategory"⟩ at_slot ⟨`ownedEnterprise, .nominal⟩ =>
+                  { explanation := "仍须核对具体企业身份。", value := .term ownedEnterprise }
             , { formalization := fun node => use_term operateAutonomously.stateOwnedTerm => node })])
     | VERB
       -- AI 层级原文：介词短语·修饰｜依照法律规定
@@ -221,7 +287,9 @@ formalized_article article16
         | ADP "依照"
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
-          | NOUN "法律"
+          | NOUN "法律" =>
+              model_word statute : ObjectId := ⟨"cn.constitution.art16.democraticManagementStatute"⟩ at_slot ⟨`statute, .nominal⟩ =>
+                { explanation := "此法源约束实际管理方式。", value := .term statute }
           | NOUN "规定" =>
               model_word law : ObjectId := ⟨"cn.constitution.art16.democraticManagementLegalBasis"⟩
                 at_slot ⟨`law, .nominal⟩ =>
@@ -235,8 +303,12 @@ formalized_article article16
         | NOUN
           -- AI 层级原文：名词短语｜职工代表大会
           | NOUN export_term workersCongressTerm
-            | NOUN "职工"
-            | NOUN "代表"
+            | NOUN "职工" =>
+                model_word workers : ObjectId := ⟨"cn.constitution.art16.congressWorkers"⟩ at_slot ⟨`workers, .nominal⟩ =>
+                  { explanation := "大会所代表的职工群体。", value := .term workers }
+            | NOUN "代表" =>
+                model_word representation : ObjectId := ⟨"cn.constitution.art16.congressRepresentation"⟩ at_slot ⟨`representation, .nominal⟩ =>
+                  { explanation := "大会须具有职工代表关系，而非任意会议。", value := .term representation }
             | NOUN "大会" =>
                 model_word congress : ObjectId := ⟨"cn.constitution.art16.workersCongress"⟩
                   at_slot ⟨`congress, .nominal⟩ =>
@@ -244,7 +316,9 @@ formalized_article article16
           | CCONJ "和"
           -- AI 层级原文：名词短语｜其他形式
           | NOUN .conj
-            | ADJ "其他"
+            | ADJ "其他" =>
+                model_word openForm : ObjectId := ⟨"cn.constitution.art16.openManagementMethod"⟩ at_slot ⟨`openForm, .nominal⟩ =>
+                  { explanation := "方式开放，但具体其他方式仍须核证。", value := .term openForm }
             | NOUN "形式" =>
                 model_word others : ObjectId := ⟨"cn.constitution.art16.otherDemocraticManagementMethod"⟩
                   at_slot ⟨`others, .nominal⟩ =>
@@ -263,7 +337,9 @@ formalized_article article16
                 value := .term democracy }
       -- AI 层级原文：名词短语｜民主管理
       | NOUN export_term democraticManagementTerm
-        | ADJ "民主"
+        | ADJ "民主" =>
+            model_word democraticCharacter : ObjectId := ⟨"cn.constitution.art16.democraticManagementCharacter"⟩ at_slot ⟨`democraticCharacter, .nominal⟩ =>
+              { explanation := "限定管理方式；不是企业权属。", value := .term democraticCharacter }
         | NOUN "管理" =>
             model_word methods : (FactStatus × FactStatus × FactStatus → FactStatus) :=
               (fun (withinLaw, congress, other) => withinLaw.and (congress.or other))
