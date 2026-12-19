@@ -292,7 +292,7 @@ theorem breachLiability_no_breach_no_liability (a : FactStatus) :
      conclusion := "建筑工程发包承包的招标投标活动应遵循公开、公正、平等竞争原则，择优选择承包单位。"
      scopeNote := "公开、公正、平等竞争、择优四项为合取（negated 主导，目的解释）；四项均外部核定，不因某项未明即认定违反；择优为裁量性要求。"
      externalFacts := ["是否公开", "是否公正", "是否平等竞争", "是否择优选择承包单位"] },
-   fun open fair equalCompetition merit => ((open.and fair).and equalCompetition).and merit⟩
+   fun openness fair equalCompetition merit => ((openness.and fair).and equalCompetition).and merit⟩
 
 theorem tenderPrinciples_established_iff (a b c d : FactStatus) :
     tenderPrinciples.expected a b c d = .established ↔
