@@ -31,6 +31,16 @@ private theorem not_eq_established_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
 
+@[legal_auxiliary "三值合取为否定的纯逻辑刻画"]
+private theorem and_eq_negated_iff (a b : FactStatus) :
+    a.and b = .negated ↔ a = .negated ∨ b = .negated := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "三值否定为否定的纯逻辑刻画"]
+private theorem not_eq_negated_iff (a : FactStatus) :
+    a.not = .negated ↔ a = .established := by
+  cases a <;> decide
+
 /-! ## 第 1、2、3 条：立法宗旨、协助范围七类事项与法律适用 -/
 
 @[legal_model, legal_non_action] inductive AssistanceAim where
@@ -258,6 +268,11 @@ theorem art6_moj_competence_restricted_to_transfer (t : FactStatus) :
     art6CompetentForCase.expected .supremePeopleCourt t = .established := by
   exact ⟨rfl, rfl, rfl⟩
 
+theorem art6_competent_for_case_complete (o : CompetentOrgan) (t : FactStatus) :
+    art6CompetentForCase.expected o t =
+      if o = .ministryOfJusticeTransferOnly then t else .established := by
+  cases o <;> rfl
+
 /-! ## 第 7、8 条：国家经费保障与费用承担规则 -/
 
 /-- 第 7 条：国家保障开展国际刑事司法协助所需经费。 -/
@@ -379,6 +394,19 @@ theorem art10_requires_both_chinese_and_foreign_official_text (f : Art10Outbound
       (f.violatesBasicPrinciples.not.and (f.compliesWithSpecialReq.and .established)))) = c
   cases f.writtenInChinese <;> cases c <;> rfl
 
+theorem art10_outbound_form_complete_iff (f : Art10OutboundFormFacts) :
+    art10OutboundFormValid.expected f = .established ↔
+      (((f.treatyPrescribesContent = .established ∧ f.compliesWithTreaty = .established) ∨
+        (f.treatyPrescribesContent = .negated ∧ f.compliesWithArt13Reference = .established)) ∨
+       (f.specialReqApplies = .established ∧
+        f.violatesBasicPrinciples = .negated ∧
+        f.compliesWithSpecialReq = .established)) ∧
+      f.writtenInChinese = .established ∧
+      f.hasRequestedStateOfficialTranslation = .established := by
+  cases ht : f.treatyPrescribesContent <;>
+    simp [art10OutboundFormValid, ht, FactStatus.all, FactStatus.and_eq_established_iff,
+      or_eq_established_iff, not_eq_established_iff]
+
 /-- 第 11 条附条件承诺类别与四机关分置（较《引渡法》第 50 条新增被请求国明示认可时的对外联系机关承诺路径）。 -/
 @[legal_model, legal_non_action] inductive AssistanceAssuranceKind where
   | generalConditionByMfa
@@ -448,6 +476,66 @@ theorem art11_liaison_needs_explicit_acceptance_and_judicial_split :
       ⟨.sentencingBySpc, .negated, .negated, some supremeCourtOrgId⟩ =
       (.established, .established) := by
   decide
+
+theorem art11_assurance_authority_complete_iff (f : Art11AssuranceFacts) :
+    (art11AssuranceAuthority.expected f).2 = (art11AssuranceAuthority.expected f).1 ∧
+    ((art11AssuranceAuthority.expected f).1 = .established ↔
+      f.harmsSovereigntySecurityOrPublicInterest = .negated ∧
+      match f.kind with
+      | .generalConditionByMfa => True
+      | .generalConditionByAcceptedLiaison => f.requestedStateExplicitlyAcceptsLiaison = .established
+      | .prosecutionRestrictionBySpp => f.decidingOrgan = some supremeProcuratorateOrgId
+      | .sentencingBySpc => f.decidingOrgan = some supremeCourtOrgId) ∧
+    ((art11AssuranceAuthority.expected f).1 = .negated ↔
+      f.harmsSovereigntySecurityOrPublicInterest = .established ∨
+      match f.kind with
+      | .generalConditionByMfa => False
+      | .generalConditionByAcceptedLiaison => f.requestedStateExplicitlyAcceptsLiaison = .negated
+      | .prosecutionRestrictionBySpp => f.decidingOrgan ≠ some supremeProcuratorateOrgId
+      | .sentencingBySpc => f.decidingOrgan ≠ some supremeCourtOrgId) := by
+  refine ⟨rfl, ?_, ?_⟩
+  · cases hk : f.kind with
+    | generalConditionByMfa =>
+      simp [art11AssuranceAuthority, hk, FactStatus.and_eq_established_iff, not_eq_established_iff]
+    | generalConditionByAcceptedLiaison =>
+      simp [art11AssuranceAuthority, hk, FactStatus.and_eq_established_iff, not_eq_established_iff]
+    | prosecutionRestrictionBySpp =>
+      by_cases ho : f.decidingOrgan = some supremeProcuratorateOrgId
+      · simp [art11AssuranceAuthority, hk, ho, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+      · have hbeq : (f.decidingOrgan == some supremeProcuratorateOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art11AssuranceAuthority, hk, ho, hbeq, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+    | sentencingBySpc =>
+      by_cases ho : f.decidingOrgan = some supremeCourtOrgId
+      · simp [art11AssuranceAuthority, hk, ho, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+      · have hbeq : (f.decidingOrgan == some supremeCourtOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art11AssuranceAuthority, hk, ho, hbeq, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+  · cases hk : f.kind with
+    | generalConditionByMfa =>
+      simp [art11AssuranceAuthority, hk, and_eq_negated_iff, not_eq_negated_iff]
+    | generalConditionByAcceptedLiaison =>
+      simp [art11AssuranceAuthority, hk, and_eq_negated_iff, not_eq_negated_iff]
+    | prosecutionRestrictionBySpp =>
+      by_cases ho : f.decidingOrgan = some supremeProcuratorateOrgId
+      · simp [art11AssuranceAuthority, hk, ho, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+      · have hbeq : (f.decidingOrgan == some supremeProcuratorateOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art11AssuranceAuthority, hk, ho, hbeq, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+    | sentencingBySpc =>
+      by_cases ho : f.decidingOrgan = some supremeCourtOrgId
+      · simp [art11AssuranceAuthority, hk, ho, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+      · have hbeq : (f.decidingOrgan == some supremeCourtOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art11AssuranceAuthority, hk, ho, hbeq, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
 
 /-- 第 12 条：对外联系机关收到外国通知、执行结果或诉讼结果通报要求后的转交义务。 -/
 @[legal_model] def art12ForwardingDuties :
@@ -566,9 +654,12 @@ theorem art18_purpose_limitation_iff (f : Art18PurposeLimitationFacts) :
          f.receivedForeignOutcomeReport.and f.involvesCriminalProsecutionOfPrcCitizen }⟩
 
 theorem art19_mfa_notice_for_prc_citizen_iff (f : Art19OutcomeReportingFacts) :
-    (art19ReportingDuties.expected f).notifyMinistryOfForeignAffairs = .established ↔
+    (art19ReportingDuties.expected f).forwardResultToRequestingState = f.receivedCompetentOrganResult ∧
+    (art19ReportingDuties.expected f).forwardForeignReportToCompetentOrgan = f.receivedForeignOutcomeReport ∧
+    ((art19ReportingDuties.expected f).notifyMinistryOfForeignAffairs = .established ↔
       f.receivedForeignOutcomeReport = .established ∧
-      f.involvesCriminalProsecutionOfPrcCitizen = .established := by
+      f.involvesCriminalProsecutionOfPrcCitizen = .established) := by
+  refine ⟨rfl, rfl, ?_⟩
   simp [art19ReportingDuties, FactStatus.and_eq_established_iff]
 
 example :

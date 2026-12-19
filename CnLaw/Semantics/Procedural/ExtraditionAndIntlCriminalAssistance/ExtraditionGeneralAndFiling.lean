@@ -433,6 +433,30 @@ theorem art12_partial_enforcement_requires_certificate (f : AccompanyingMaterial
   simp [accompanyingMaterialsComplete, hp, hpart, hid, FactStatus.all,
     FactStatus.and_eq_established_iff, and_assoc]
 
+theorem art12_accompanying_materials_complete_iff (f : AccompanyingMaterialsFacts) :
+    accompanyingMaterialsComplete.expected f = .established ↔
+      ((f.purpose = some .prosecution ∧ f.arrestWarrantOrEquivalentCopy = .established) ∨
+       (f.purpose = some .sentenceEnforcement ∧
+        f.effectiveJudgmentOrRulingCopy = .established ∧
+        (f.partiallyServed = .negated ∨
+         (f.partiallyServed = .established ∧ f.servedTermCertificate = .established)))) ∧
+      f.necessaryCrimeEvidence = .established ∧
+      (f.possessesIdMaterials = .negated ∨
+       (f.possessesIdMaterials = .established ∧ f.providedIdMaterials = .established)) := by
+  cases hp : f.purpose with
+  | none =>
+    simp [accompanyingMaterialsComplete, hp, FactStatus.all, FactStatus.and_eq_established_iff]
+  | some p =>
+    cases p with
+    | prosecution =>
+      cases hid : f.possessesIdMaterials <;>
+        simp [accompanyingMaterialsComplete, hp, hid, FactStatus.all,
+          FactStatus.and_eq_established_iff]
+    | sentenceEnforcement =>
+      cases hpart : f.partiallyServed <;> cases hid : f.possessesIdMaterials <;>
+        simp [accompanyingMaterialsComplete, hp, hpart, hid, FactStatus.all,
+          FactStatus.and_eq_established_iff, and_assoc]
+
 /-- 第 13 条形式要件：请求国主管机关正式签署或盖章 + 中文译本或外交部同意使用的其他文字译本。 -/
 @[legal_model] structure FormalAuthenticationFacts where
   signedByCompetentOrgan : FactStatus
@@ -642,6 +666,61 @@ theorem art14_specialty_30day_boundary (d : Nat) :
       Or.inr ⟨rfl, ?_⟩⟩
     simp [art14IncludeStartDayCandidate, specialtyProtectionActive, FactStatus.ofBool,
       FactStatus.or, FactStatus.not, FactStatus.and]
+
+theorem art14_specialty_protection_complete_iff (f : SpecialtyFacts) :
+    ((specialtyProtectionActive.expected f).includeStartDay = .established ↔
+      f.isPreExtraditionUngrantedOrReextradition = .established ∧
+      f.prcConsented = .negated ∧
+      (f.eventCompleted = .negated ∨
+       (f.eventCompleted = .established ∧ ∃ d, f.daysWithoutLeaving = some d ∧ d ≤ 29)) ∧
+      f.voluntarilyReturned = .negated) ∧
+    ((specialtyProtectionActive.expected f).excludeStartDay = .established ↔
+      f.isPreExtraditionUngrantedOrReextradition = .established ∧
+      f.prcConsented = .negated ∧
+      (f.eventCompleted = .negated ∨
+       (f.eventCompleted = .established ∧ ∃ d, f.daysWithoutLeaving = some d ∧ d ≤ 30)) ∧
+      f.voluntarilyReturned = .negated) := by
+  constructor
+  · cases he : f.eventCompleted with
+    | negated =>
+      simp [specialtyProtectionActive, he, FactStatus.and_eq_established_iff,
+        not_eq_established_iff, FactStatus.or_eq_negated_iff]
+    | undetermined =>
+      simp [specialtyProtectionActive, he, FactStatus.and_eq_established_iff,
+        not_eq_established_iff, FactStatus.or_eq_negated_iff]
+    | established =>
+      cases hd : f.daysWithoutLeaving with
+      | none =>
+        simp [specialtyProtectionActive, he, hd, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.or_eq_negated_iff]
+      | some d =>
+        by_cases h : 29 < d
+        · have hle : ¬ d ≤ 29 := by omega
+          simp [specialtyProtectionActive, he, hd, h, hle, FactStatus.ofBool,
+            FactStatus.and_eq_established_iff, not_eq_established_iff, FactStatus.or_eq_negated_iff]
+        · have hle : d ≤ 29 := by omega
+          simp [specialtyProtectionActive, he, hd, h, hle, FactStatus.ofBool,
+            FactStatus.and_eq_established_iff, not_eq_established_iff, FactStatus.or_eq_negated_iff]
+  · cases he : f.eventCompleted with
+    | negated =>
+      simp [specialtyProtectionActive, he, FactStatus.and_eq_established_iff,
+        not_eq_established_iff, FactStatus.or_eq_negated_iff]
+    | undetermined =>
+      simp [specialtyProtectionActive, he, FactStatus.and_eq_established_iff,
+        not_eq_established_iff, FactStatus.or_eq_negated_iff]
+    | established =>
+      cases hd : f.daysWithoutLeaving with
+      | none =>
+        simp [specialtyProtectionActive, he, hd, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.or_eq_negated_iff]
+      | some d =>
+        by_cases h : 30 < d
+        · have hle : ¬ d ≤ 30 := by omega
+          simp [specialtyProtectionActive, he, hd, h, hle, FactStatus.ofBool,
+            FactStatus.and_eq_established_iff, not_eq_established_iff, FactStatus.or_eq_negated_iff]
+        · have hle : d ≤ 30 := by omega
+          simp [specialtyProtectionActive, he, hd, h, hle, FactStatus.ofBool,
+            FactStatus.and_eq_established_iff, not_eq_established_iff, FactStatus.or_eq_negated_iff]
 
 /-- 第 15 条：在没有引渡条约的情况下，请求国应当作出互惠的承诺。 -/
 @[legal_model] def reciprocityPromiseCompliance :

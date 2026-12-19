@@ -81,6 +81,25 @@ theorem art39_special_req_court_decision_iff (f : Art39OutboundSeizureFacts)
       f.violatesBasicPrinciples = .negated ∧ f.decidedByPeopleCourt = .established := by
   simp [art39OutboundSeizure, hs, hj, FactStatus.and_eq_established_iff, not_eq_established_iff]
 
+theorem art39_outbound_seizure_complete_iff (f : Art39OutboundSeizureFacts) :
+    ((art39OutboundSeizure.expected f).1 = .established ↔
+      f.preparedRequestAndMaterials = .established ∧
+      f.approvedByCompetentOrgan = .established ∧
+      f.submittedByLiaisonOrgan = .established) ∧
+    ((art39OutboundSeizure.expected f).2 = .established ↔
+      f.foreignHasSpecialReq = .negated ∨
+      (f.foreignHasSpecialReq = .established ∧
+       f.violatesBasicPrinciples = .negated ∧
+       (f.requiresJudicialDecision = .negated ∨
+        (f.requiresJudicialDecision = .established ∧ f.decidedByPeopleCourt = .established)))) := by
+  refine ⟨by simp [art39OutboundSeizure, FactStatus.all, FactStatus.and_eq_established_iff], ?_⟩
+  cases hs : f.foreignHasSpecialReq with
+  | negated => simp [art39OutboundSeizure, hs]
+  | undetermined => simp [art39OutboundSeizure, hs]
+  | established =>
+    cases hj : f.requiresJudicialDecision <;>
+      simp [art39OutboundSeizure, hs, hj, FactStatus.and_eq_established_iff, not_eq_established_iff]
+
 /-- 第 40 条查封、扣押、冻结请求书根据需要载明的五类事项。 -/
 @[legal_model, legal_non_action] inductive SeizureContentItem where
   | ownershipNameNatureShapeQuantity
@@ -142,6 +161,34 @@ theorem art40_financial_institution_details_required (needed included : SeizureC
     | .undetermined => .undetermined) seizureContentItems.expected) = b
   cases b <;> rfl
 
+theorem art40_seizure_content_complete_iff (needed included : SeizureContentItem → FactStatus)
+    (fundsInFI fiDetails : FactStatus) :
+    art40SeizureContentMet.expected needed included fundsInFI fiDetails = .established ↔
+      (∀ i : SeizureContentItem,
+        needed i = .negated ∨ (needed i = .established ∧ included i = .established)) ∧
+      (fundsInFI = .negated ∨ (fundsInFI = .established ∧ fiDetails = .established)) := by
+  simp only [art40SeizureContentMet, FactStatus.and_eq_established_iff,
+    FactStatus.all_eq_established_iff, List.mem_map]
+  constructor
+  · rintro ⟨hall, hfi⟩
+    refine ⟨?_, ?_⟩
+    · intro i
+      have hmem : i ∈ seizureContentItems.expected := by cases i <;> decide
+      have hi := hall _ ⟨i, hmem, rfl⟩
+      cases hn : needed i <;> simp [hn] at hi ⊢
+      exact hi
+    · cases hf : fundsInFI <;> simp [hf] at hfi ⊢
+      exact hfi
+  · rintro ⟨hall, hfi⟩
+    refine ⟨?_, ?_⟩
+    · rintro _ ⟨i, _, rfl⟩
+      rcases hall i with hneg | ⟨hest, hinc⟩
+      · simp [hneg]
+      · simp [hest, hinc]
+    · rcases hfi with hneg | ⟨hest, hdet⟩
+      · simp [hneg]
+      · simp [hest, hdet]
+
 /-- 第 41 条：外国查控期限届满续请义务与办案机关决定解除时的及时通知义务。 -/
 @[legal_model] def art41OutboundSeizureFollowUp :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -189,6 +236,12 @@ theorem art42_requires_prc_territory (needed included : SeizureContentItem → F
     (fi det : FactStatus) :
     art42InboundSeizureRequestValid.expected .negated needed included fi det = .negated := by
   simp [art42InboundSeizureRequestValid, FactStatus.and]
+
+theorem art42_inbound_seizure_request_complete_iff (inPrc : FactStatus)
+    (needed included : SeizureContentItem → FactStatus) (fi det : FactStatus) :
+    art42InboundSeizureRequestValid.expected inPrc needed included fi det = .established ↔
+      inPrc = .established ∧ art40SeizureContentMet.expected needed included fi det = .established :=
+  FactStatus.and_eq_established_iff _ _
 
 /-- 第 43 条：入境查封、扣押、冻结五项累积批准要件。 -/
 @[legal_model, legal_non_action] inductive InboundSeizureCondition where
@@ -345,6 +398,26 @@ theorem art47_restitution_joint_or_separate_iff (f : Art47OutboundConfiscationFa
       f.restitutionSubmittedSeparately = .established :=
   or_eq_established_iff _ _
 
+theorem art47_outbound_confiscation_complete_iff (f : Art47OutboundConfiscationFacts) :
+    (art47OutboundConfiscation.expected f).1 = f.preparedApprovedSubmitted ∧
+    ((art47OutboundConfiscation.expected f).2.1 = .established ↔
+      f.restitutionJointWithConfiscation = .established ∨
+      f.restitutionSubmittedSeparately = .established) ∧
+    ((art47OutboundConfiscation.expected f).2.2 = .established ↔
+      f.foreignHasSpecialReqOnRestitution = .negated ∨
+      (f.foreignHasSpecialReqOnRestitution = .established ∧
+       f.violatesBasicPrinciples = .negated ∧
+       (f.requiresJudicialDecision = .negated ∨
+        (f.requiresJudicialDecision = .established ∧ f.decidedByPeopleCourt = .established)))) := by
+  refine ⟨rfl, or_eq_established_iff _ _, ?_⟩
+  cases hs : f.foreignHasSpecialReqOnRestitution with
+  | negated => simp [art47OutboundConfiscation, hs]
+  | undetermined => simp [art47OutboundConfiscation, hs]
+  | established =>
+    cases hj : f.requiresJudicialDecision <;>
+      simp [art47OutboundConfiscation, hs, hj, FactStatus.and_eq_established_iff,
+        not_eq_established_iff]
+
 /-- 第 48 条没收、返还请求书根据需要载明的六项事项。 -/
 @[legal_model, legal_non_action] inductive ConfiscationContentItem where
   | assetNameNatureShapeQuantity
@@ -407,6 +480,34 @@ theorem art48_content_requires_fi_info (needed included : ConfiscationContentIte
     | .negated => .established
     | .undetermined => .undetermined) confiscationContentItems.expected) = b
   cases b <;> rfl
+
+theorem art48_confiscation_content_complete_iff (needed included : ConfiscationContentItem → FactStatus)
+    (fundsInFI fiDetails : FactStatus) :
+    art48ConfiscationContentMet.expected needed included fundsInFI fiDetails = .established ↔
+      (∀ i : ConfiscationContentItem,
+        needed i = .negated ∨ (needed i = .established ∧ included i = .established)) ∧
+      (fundsInFI = .negated ∨ (fundsInFI = .established ∧ fiDetails = .established)) := by
+  simp only [art48ConfiscationContentMet, FactStatus.and_eq_established_iff,
+    FactStatus.all_eq_established_iff, List.mem_map]
+  constructor
+  · rintro ⟨hall, hfi⟩
+    refine ⟨?_, ?_⟩
+    · intro i
+      have hmem : i ∈ confiscationContentItems.expected := by cases i <;> decide
+      have hi := hall _ ⟨i, hmem, rfl⟩
+      cases hn : needed i <;> simp [hn] at hi ⊢
+      exact hi
+    · cases hf : fundsInFI <;> simp [hf] at hfi ⊢
+      exact hfi
+  · rintro ⟨hall, hfi⟩
+    refine ⟨?_, ?_⟩
+    · rintro _ ⟨i, _, rfl⟩
+      rcases hall i with hneg | ⟨hest, hinc⟩
+      · simp [hneg]
+      · simp [hest, hinc]
+    · rcases hfi with hneg | ⟨hest, hdet⟩
+      · simp [hneg]
+      · simp [hest, hdet]
 
 /-- 第 49 条：外国协助没收返还后的移交协商与外国提出分享请求时的数额/比例协商（均须对外联系机关会同主管机关与外国协商）。 -/
 @[legal_model] def art49TransferAndSharingNegotiation :
@@ -743,6 +844,18 @@ theorem art59_dual_written_notice_iff (f : Art59DecisionFacts)
       f.writtenNoticeToSentencedPerson = .established := by
   simp [art59DecisionAndDualWrittenNotice, happ, FactStatus.and_eq_established_iff]
 
+theorem art59_decision_and_notice_complete_iff (f : Art59DecisionFacts) :
+    (art59DecisionAndDualWrittenNotice.expected f).1 = f.jointDecisionWithRelevantDepts ∧
+    ((art59DecisionAndDualWrittenNotice.expected f).2 = .established ↔
+      f.jointDecisionWithRelevantDepts = .established ∧
+      (f.approvedForeignRequest = .negated ∨
+       (f.approvedForeignRequest = .established ∧
+        f.writtenNoticeToRequestingState = .established ∧
+        f.writtenNoticeToSentencedPerson = .established))) := by
+  refine ⟨rfl, ?_⟩
+  cases ha : f.approvedForeignRequest <;>
+    simp [art59DecisionAndDualWrittenNotice, ha, FactStatus.and_eq_established_iff]
+
 /-- 第 60 条：主管机关指定刑罚执行机关执行移管，并与外国协商确定移交时间、地点、方式等执行事项。 -/
 @[legal_model] def art60TransferExecutionCompliant :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -934,5 +1047,14 @@ theorem art70_effective_date_boundary :
     art70EffectiveOnDate.expected ⟨2026, 12, 18⟩ = .established ∧
     art70EffectiveOnDate.expected ⟨2018, 2, 29⟩ = .undetermined := by
   decide
+
+theorem art70_effective_on_date_iff (d : Ymd) :
+    (d.valid = false → art70EffectiveOnDate.expected d = .undetermined) ∧
+    (d.valid = true →
+      (art70EffectiveOnDate.expected d = .established ↔ (Ymd.mk 2018 10 26).le d = true) ∧
+      (art70EffectiveOnDate.expected d = .negated ↔ (Ymd.mk 2018 10 26).le d = false)) := by
+  refine ⟨fun hv => by simp [art70EffectiveOnDate, hv], fun hv => ?_⟩
+  cases hle : (Ymd.mk 2018 10 26).le d <;>
+    simp [art70EffectiveOnDate, hv, hle, FactStatus.ofBool]
 
 end CnLaw.Semantics.Procedural.ExtraditionAndIntlCriminalAssistance.IntlAssistancePropertyTransferAndSupplementary

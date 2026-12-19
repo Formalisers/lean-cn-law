@@ -350,6 +350,47 @@ theorem art18_unrequested_extension_conflict (f : SupplementationFacts)
     art18TerminationDuty.expected f = ⟨.undetermined, .undetermined⟩ := by
   simp [art18TerminationDuty, hno, hgr]
 
+theorem art18_termination_duty_complete_iff (f : SupplementationFacts)
+    (hvalid : ¬ (f.requestedExtension = .negated ∧ f.extensionGranted = .established)) :
+    ((art18TerminationDuty.expected f).includeStartDay = .established ↔
+      f.nonCompliantWithSec2OrTreaty = .established ∧
+      ∃ d, f.elapsedDaysWithoutSupplement = some d ∧
+        ((f.requestedExtension = .established ∧ f.extensionGranted = .established ∧ 45 ≤ d) ∨
+         ((f.requestedExtension = .negated ∨ f.extensionGranted = .negated) ∧ 30 ≤ d) ∨
+         (f.requestedExtension.and f.extensionGranted = .undetermined ∧ 45 ≤ d))) ∧
+    ((art18TerminationDuty.expected f).excludeStartDay = .established ↔
+      f.nonCompliantWithSec2OrTreaty = .established ∧
+      ∃ d, f.elapsedDaysWithoutSupplement = some d ∧
+        ((f.requestedExtension = .established ∧ f.extensionGranted = .established ∧ 45 < d) ∨
+         ((f.requestedExtension = .negated ∨ f.extensionGranted = .negated) ∧ 30 < d) ∨
+         (f.requestedExtension.and f.extensionGranted = .undetermined ∧ 45 < d))) := by
+  rcases f with ⟨nc, req, gr, el⟩
+  constructor
+  · cases el with
+    | none =>
+      simp [art18TerminationDuty, hvalid, FactStatus.and_eq_established_iff]
+    | some d =>
+      cases req <;> cases gr
+      all_goals try exact False.elim (hvalid ⟨rfl, rfl⟩)
+      all_goals
+        by_cases h30 : 29 < d <;> by_cases h45 : 44 < d
+        · cases nc <;> simp [art18TerminationDuty, h30, h45, FactStatus.and, FactStatus.ofBool] <;> omega
+        · cases nc <;> simp [art18TerminationDuty, h30, h45, FactStatus.and, FactStatus.ofBool] <;> omega
+        · omega
+        · cases nc <;> simp [art18TerminationDuty, h30, h45, FactStatus.and, FactStatus.ofBool] <;> omega
+  · cases el with
+    | none =>
+      simp [art18TerminationDuty, hvalid, FactStatus.and_eq_established_iff]
+    | some d =>
+      cases req <;> cases gr
+      all_goals try exact False.elim (hvalid ⟨rfl, rfl⟩)
+      all_goals
+        by_cases h30 : 30 < d <;> by_cases h45 : 45 < d
+        · cases nc <;> simp [art18TerminationDuty, h30, h45, FactStatus.and, FactStatus.ofBool]
+        · cases nc <;> simp [art18TerminationDuty, h30, h45, FactStatus.and, FactStatus.ofBool]
+        · omega
+        · cases nc <;> simp [art18TerminationDuty, h30, h45, FactStatus.and, FactStatus.ofBool]
+
 /-- 第 18 条终止案件后强制措施解除衔接检验状态（对应统一账本待复核线索 `12bed7eb0cfe`）。 -/
 @[legal_model] structure CustodyReleaseGapState where
   underExtraditionCoerciveMeasure : Bool
@@ -616,6 +657,31 @@ theorem art21_calendar_month_leap_and_clamp :
       .established := by
   decide
 
+theorem art21_duty_complied_iff (f : Art21NoticeFacts) :
+    art21DutyComplied.expected f = .established ↔
+      (f.shouldProsecuteInChina = .negated ∨ f.notYetInstituted = .negated) ∨
+      (f.shouldProsecuteInChina = .established ∧ f.notYetInstituted = .established ∧
+       f.receiptDate.valid = true ∧ f.noticeDate.valid = true ∧
+       ∃ deadline,
+         art21NoticeDeadline.expected f.receiptDate .excludeStartDay .noRollover (fun _ => .workday) =
+           .determined deadline ∧
+         f.receiptDate.le f.noticeDate = true ∧
+         f.noticeDate.le deadline = true ∧
+         f.notifiedSpc = .established ∧
+         f.notifiedMfa = .established) := by
+  cases hs : f.shouldProsecuteInChina <;> cases hn : f.notYetInstituted
+  all_goals
+    simp only [art21DutyComplied, hs, hn, FactStatus.and]
+  any_goals simp
+  cases hv1 : f.receiptDate.valid <;> cases hv2 : f.noticeDate.valid
+  any_goals simp
+  cases hdl : art21NoticeDeadline.expected f.receiptDate .excludeStartDay .noRollover
+      (fun _ => .workday) with
+  | unknown _ => simp
+  | determined deadline =>
+    cases hle1 : f.receiptDate.le f.noticeDate <;> cases hle2 : f.noticeDate.le deadline <;>
+      simp [hle2, FactStatus.all, FactStatus.and_eq_established_iff, FactStatus.ofBool]
+
 /-! ## 第 22、23、24 条：高院三人合议庭、十日送副本与三十日意见期、高院裁定与财物移交裁定 -/
 
 /-- 第 22 条：高级人民法院审查引渡案件，由审判员三人组成合议庭进行。 -/
@@ -759,14 +825,26 @@ theorem art24_ruling_and_property_iff (f : Art24RulingFacts) :
       f.meetsLawAndTreaty = .established) ∧
     ((art24Evaluate.expected f).ruling = some .nonExtradition ↔
       f.meetsLawAndTreaty = .negated) ∧
+    ((art24Evaluate.expected f).ruling = none ↔
+      f.meetsLawAndTreaty = .undetermined) ∧
+    ((art24Evaluate.expected f).deferralNoteRequired = .established ↔
+      f.meetsLawAndTreaty = .established ∧ f.hasArt42DeferralCircumstance = .established) ∧
+    ((art24Evaluate.expected f).deferralNoteCompliant = .established ↔
+      (f.meetsLawAndTreaty = .negated ∨ f.hasArt42DeferralCircumstance = .negated) ∨
+      (f.meetsLawAndTreaty = .established ∧ f.hasArt42DeferralCircumstance = .established ∧
+       f.deferralNotedInRuling = .established)) ∧
     ((art24Evaluate.expected f).propertyHandoverRulingPermitted = .established ↔
       f.meetsLawAndTreaty = .established ∧
       f.requestingStateRequestedProperty = .established ∧
       f.notAffectingDomesticProceedings = .established ∧
       f.notInfringingDomesticThirdPartyRights = .established) := by
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · cases hm : f.meetsLawAndTreaty <;> simp [art24Evaluate, hm]
   · cases hm : f.meetsLawAndTreaty <;> simp [art24Evaluate, hm]
+  · cases hm : f.meetsLawAndTreaty <;> simp [art24Evaluate, hm]
+  · simp [art24Evaluate, FactStatus.and_eq_established_iff]
+  · cases hm : f.meetsLawAndTreaty <;> cases hd : f.hasArt42DeferralCircumstance <;>
+      simp [art24Evaluate, hm, hd, FactStatus.and]
   · simp [art24Evaluate, FactStatus.all, FactStatus.and_eq_established_iff]
 
 /-! ## 第 27 条：法院审查中要求三十日内提供补充材料及逾期后果分歧 -/
@@ -930,6 +1008,13 @@ theorem art30_urgent_detention_iff (f : Art30UrgentDetentionFacts)
   cases ch <;>
     simp [art30UrgentDetention, hch, FactStatus.all, FactStatus.and_eq_established_iff]
 
+theorem art30_missing_channel_undetermined (f : Art30UrgentDetentionFacts) (hch : f.channel = none) :
+    (art30UrgentDetention.expected f).1 ≠ .established ∧
+    (art30UrgentDetention.expected f).2.1 = .undetermined ∧
+    (art30UrgentDetention.expected f).2.2 = .undetermined := by
+  refine ⟨?_, by simp [art30UrgentDetention, hch], by simp [art30UrgentDetention, hch]⟩
+  simp [art30UrgentDetention, hch, FactStatus.all, FactStatus.and_eq_established_iff]
+
 /-- 第 32、35 条：高院收件后引渡逮捕与引渡监视居住的穷尽分流及第 35 条人道主义替代。 -/
 @[legal_model, legal_non_action] inductive Art32Decision where
   | extraditionArrest
@@ -970,6 +1055,15 @@ theorem art32_exhaustive_partition (risk : FactStatus) :
       risk = .negated) ∧
     (art32MeasureDecision.expected .established risk = none ↔ risk = .undetermined) := by
   cases risk <;> decide
+
+theorem art32_measure_decision_complete_iff (hpcReceived risk : FactStatus) :
+    (art32MeasureDecision.expected hpcReceived risk = some .extraditionArrest ↔
+      hpcReceived = .established ∧ risk = .established) ∧
+    (art32MeasureDecision.expected hpcReceived risk = some .extraditionResidentialSurveillance ↔
+      hpcReceived = .established ∧ risk = .negated) ∧
+    (art32MeasureDecision.expected hpcReceived risk = none ↔
+      hpcReceived ≠ .established ∨ risk = .undetermined) := by
+  cases hpcReceived <;> cases risk <;> decide
 
 /-- 第 35 条人道主义替代条件：对应当引渡逮捕的人，患严重疾病、正在怀孕或哺乳自己婴儿的妇女可改采引渡监视居住。 -/
 @[legal_model] structure Art35HumanitarianFacts where
@@ -1080,6 +1174,34 @@ theorem art34_24hour_exact_boundary :
     art34Safeguards.expected oneMinLate = (.negated, .established) ∧
     art34Safeguards.expected nonLeapOnLimit = (.established, .established) := by
   decide
+
+theorem art34_safeguards_complete_iff (f : Art34SafeguardFacts) :
+    (art34Safeguards.expected f).2 = f.publicSecurityAdvisedRight ∧
+    ((art34Safeguards.expected f).1 = .established ↔
+      f.interrogationDay.valid = true ∧
+      f.interrogationMinute < 1440 ∧
+      ∃ endDay endMin,
+        addHours f.measureTakenDay f.measureTakenMinute 24 = .determined (endDay, endMin) ∧
+        timestampLe f.measureTakenDay f.measureTakenMinute f.interrogationDay f.interrogationMinute = true ∧
+        timestampLe f.interrogationDay f.interrogationMinute endDay endMin = true) := by
+  refine ⟨rfl, ?_⟩
+  cases hv : f.interrogationDay.valid with
+  | false => simp [art34Safeguards, hv]
+  | true =>
+    by_cases hmin : 1440 ≤ f.interrogationMinute
+    · have hlt : ¬ f.interrogationMinute < 1440 := by omega
+      simp [art34Safeguards, hv, hmin, hlt]
+    · have hlt : f.interrogationMinute < 1440 := by omega
+      simp only [art34Safeguards, hv, hmin, hlt, Bool.not_true, Bool.false_or, true_and]
+      cases hadd : addHours f.measureTakenDay f.measureTakenMinute 24 with
+      | unknown _ => simp
+      | determined p =>
+        rcases p with ⟨endDay, endMin⟩
+        cases h1 : timestampLe f.measureTakenDay f.measureTakenMinute
+            f.interrogationDay f.interrogationMinute <;>
+          cases h2 : timestampLe f.interrogationDay f.interrogationMinute endDay endMin
+        all_goals simp [h2, FactStatus.ofBool]
+        exact ⟨endDay, endMin, ⟨rfl, rfl⟩, h2⟩
 
 /-- 第 37 条：外国撤销、放弃引渡请求的，应当立即解除对被请求引渡人采取的引渡强制措施。 -/
 @[legal_model] def art37ImmediateRelease :

@@ -42,6 +42,26 @@ private theorem negated_or_negated : FactStatus.or .negated .negated = .negated 
 private theorem and_negated (a : FactStatus) : a.and .negated = .negated := by
   cases a <;> rfl
 
+@[legal_auxiliary "三值合取为否定的纯逻辑刻画"]
+private theorem and_eq_negated_iff (a b : FactStatus) :
+    a.and b = .negated ↔ a = .negated ∨ b = .negated := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "三值析取为否定的纯逻辑刻画"]
+private theorem or_eq_negated_iff (a b : FactStatus) :
+    a.or b = .negated ↔ a = .negated ∧ b = .negated := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "三值否定为否定的纯逻辑刻画"]
+private theorem not_eq_negated_iff (a : FactStatus) :
+    a.not = .negated ↔ a = .established := by
+  cases a <;> decide
+
+@[legal_auxiliary "三值状态未决的排中刻画"]
+private theorem eq_undetermined_iff (a : FactStatus) :
+    a = .undetermined ↔ a ≠ .established ∧ a ≠ .negated := by
+  cases a <;> decide
+
 /-! ## 第 39 条：移交与案件有关的财物 -/
 
 @[legal_model] structure Art39PropertyHandoverFacts where
@@ -105,11 +125,13 @@ theorem art39_property_handover_iff (f : Art39PropertyHandoverFacts) :
      (eligible, eligible)⟩
 
 theorem art41_reextradition_iff (f : Art41ReExtraditionFacts) :
-    (art41ReExtraditionPermitted.expected f).1 = .established ↔
+    ((art41ReExtraditionPermitted.expected f).1 = .established ↔
       f.escapedBackToPrc = .established ∧
       (f.proceedingsNotEndedInRequestingState = .established ∨
        f.sentenceNotCompletedInRequestingState = .established) ∧
-      f.identicalRepeatedRequestMade = .established := by
+      f.identicalRepeatedRequestMade = .established) ∧
+    (art41ReExtraditionPermitted.expected f).2 = (art41ReExtraditionPermitted.expected f).1 := by
+  refine ⟨?_, rfl⟩
   simp [art41ReExtraditionPermitted, FactStatus.all, FactStatus.and_eq_established_iff,
     or_eq_established_iff]
 
@@ -144,14 +166,81 @@ theorem art41_reextradition_iff (f : Art41ReExtraditionFacts) :
 theorem art44_transit_aviation_and_unscheduled_landing :
     let nonLandingFlight : Art44TransitFacts :=
       ⟨.established, .established, .established, .established, .negated⟩
+    let plannedLandingFlight : Art44TransitFacts :=
+      ⟨.established, .established, .established, .negated, .negated⟩
     let unscheduledLanding : Art44TransitFacts :=
       ⟨.established, .established, .established, .established, .established⟩
+    let undeterminedPlanFlight : Art44TransitFacts :=
+      ⟨.established, .established, .established, .undetermined, .negated⟩
     let landTransit : Art44TransitFacts :=
       ⟨.established, .established, .negated, .negated, .negated⟩
     art44TransitRequestRequired.expected nonLandingFlight = .negated ∧
+    art44TransitRequestRequired.expected plannedLandingFlight = .established ∧
     art44TransitRequestRequired.expected unscheduledLanding = .established ∧
+    art44TransitRequestRequired.expected undeterminedPlanFlight = .undetermined ∧
     art44TransitRequestRequired.expected landTransit = .established := by
   decide
+
+/-- 第 44 条五项三态变量全称刻画定理：
+1. 须提出过境请求（`.established`）当且仅当基础范围双项成立，且非航空、境内有着陆计划或发生计划外着陆三者任一成立；
+2. 无需提出过境请求或适用航空豁免（`.negated`）当且仅当基础范围任一项否定，或航空运输、无着陆计划、未发生计划外着陆三项豁免条件同时满足；
+3. 其余事实不齐且不能决定结果的情形严格保持未定（`.undetermined`），基础范围否定时不误触发。 -/
+theorem art44_transit_request_complete_iff (f : Art44TransitFacts) :
+    (art44TransitRequestRequired.expected f = .established ↔
+      f.betweenForeignStates = .established ∧
+      f.passesThroughPrcTerritory = .established ∧
+      (f.usesAirTransport = .negated ∨
+       f.noPlannedLandingInPrc = .negated ∨
+       f.unscheduledLandingOccurred = .established)) ∧
+    (art44TransitRequestRequired.expected f = .negated ↔
+      f.betweenForeignStates = .negated ∨
+      f.passesThroughPrcTerritory = .negated ∨
+      (f.usesAirTransport = .established ∧
+       f.noPlannedLandingInPrc = .established ∧
+       f.unscheduledLandingOccurred = .negated)) ∧
+    (art44TransitRequestRequired.expected f = .undetermined ↔
+      ¬ (f.betweenForeignStates = .established ∧
+         f.passesThroughPrcTerritory = .established ∧
+         (f.usesAirTransport = .negated ∨
+          f.noPlannedLandingInPrc = .negated ∨
+          f.unscheduledLandingOccurred = .established)) ∧
+      ¬ (f.betweenForeignStates = .negated ∨
+         f.passesThroughPrcTerritory = .negated ∨
+         (f.usesAirTransport = .established ∧
+          f.noPlannedLandingInPrc = .established ∧
+          f.unscheduledLandingOccurred = .negated))) := by
+  have hest :
+      art44TransitRequestRequired.expected f = .established ↔
+        f.betweenForeignStates = .established ∧
+        f.passesThroughPrcTerritory = .established ∧
+        (f.usesAirTransport = .negated ∨
+         f.noPlannedLandingInPrc = .negated ∨
+         f.unscheduledLandingOccurred = .established) := by
+    simp [art44TransitRequestRequired, FactStatus.all, FactStatus.and_eq_established_iff,
+      not_eq_established_iff, and_eq_negated_iff, not_eq_negated_iff, and_assoc]
+  have hneg :
+      art44TransitRequestRequired.expected f = .negated ↔
+        f.betweenForeignStates = .negated ∨
+        f.passesThroughPrcTerritory = .negated ∨
+        (f.usesAirTransport = .established ∧
+         f.noPlannedLandingInPrc = .established ∧
+         f.unscheduledLandingOccurred = .negated) := by
+    simp [art44TransitRequestRequired, FactStatus.all, and_eq_negated_iff,
+      not_eq_negated_iff, FactStatus.and_eq_established_iff, not_eq_established_iff, or_assoc]
+  refine ⟨hest, hneg, ?_⟩
+  rw [eq_undetermined_iff, ne_eq, ne_eq, hest, hneg]
+
+/-- 第 44 条基础范围否定防误触发与航空豁免三要件逐项反事实推演：
+任一基础范围否定对任意航空/着陆状态均返回 `.negated`；基础范围成立时，三项豁免条件任一反转均触发 `.established`，
+计划资料待查且其余满足豁免条件时保持 `.undetermined`。 -/
+theorem art44_transit_scope_guard_and_undetermined (a n u : FactStatus) :
+    art44TransitRequestRequired.expected ⟨.negated, .established, a, n, u⟩ = .negated ∧
+    art44TransitRequestRequired.expected ⟨.established, .negated, a, n, u⟩ = .negated ∧
+    art44TransitRequestRequired.expected ⟨.established, .established, .established, .undetermined, .negated⟩ =
+      .undetermined := by
+  refine ⟨?_, ?_, by decide⟩
+  · simp [art44TransitRequestRequired, FactStatus.and]
+  · simp [art44TransitRequestRequired, FactStatus.and]
 
 @[legal_model, legal_non_action] inductive TransitDecision where
   | approveTransit
@@ -335,6 +424,24 @@ theorem art49_special_req_blocked_by_basic_principles (f : Art49DocStandardFacts
   simp only [art49OutboundDocsValid, ht, hch2, hviol, FactStatus.all, FactStatus.not]
   cases f.requestedStateHasSpecialReq <;> cases f.compliesWithSpecialReq <;> decide
 
+theorem art49_outbound_docs_complete_iff (f : Art49DocStandardFacts) :
+    (art49OutboundDocsValid.expected f = .established ↔
+      ((f.treatyPrescribesDocs = .established ∧ f.compliesWithTreaty = .established) ∨
+       (f.treatyPrescribesDocs = .negated ∧ f.compliesWithCh2Reference = .established)) ∨
+      (f.requestedStateHasSpecialReq = .established ∧
+       f.violatesPrcBasicPrinciples = .negated ∧
+       f.compliesWithSpecialReq = .established)) ∧
+    (art49OutboundDocsValid.expected f = .negated ↔
+      ((f.treatyPrescribesDocs = .established ∧ f.compliesWithTreaty = .negated) ∨
+       (f.treatyPrescribesDocs = .negated ∧ f.compliesWithCh2Reference = .negated)) ∧
+      (f.requestedStateHasSpecialReq = .negated ∨
+       f.violatesPrcBasicPrinciples = .established ∨
+       f.compliesWithSpecialReq = .negated)) := by
+  cases ht : f.treatyPrescribesDocs <;>
+    simp [art49OutboundDocsValid, ht, FactStatus.all, or_eq_established_iff, or_eq_negated_iff,
+      FactStatus.and_eq_established_iff, and_eq_negated_iff, not_eq_established_iff,
+      not_eq_negated_iff]
+
 /-- 第 50 条附条件承诺类别与职权分置。 -/
 @[legal_model, legal_non_action] inductive AssuranceCategory where
   | generalGovernmentCondition
@@ -418,6 +525,60 @@ theorem art50_disjoint_assurance_competence :
     art50AssuranceAuthority.expected harmfulRejected = (.negated, .negated) := by
   decide
 
+theorem art50_assurance_authority_complete_iff (f : Art50AssuranceFacts) :
+    (art50AssuranceAuthority.expected f).2 = (art50AssuranceAuthority.expected f).1 ∧
+    ((art50AssuranceAuthority.expected f).1 = .established ↔
+      f.harmsSovereigntyOrNationalOrPublicInterest = .negated ∧
+      match f.category with
+      | .generalGovernmentCondition => f.mfaActsForGovernment = .established
+      | .prosecutionRestriction => f.decidingJudicialOrgan = some supremeProcuratorateOrgId
+      | .sentencingAssurance => f.decidingJudicialOrgan = some supremeCourtOrgId) ∧
+    ((art50AssuranceAuthority.expected f).1 = .negated ↔
+      f.harmsSovereigntyOrNationalOrPublicInterest = .established ∨
+      match f.category with
+      | .generalGovernmentCondition => f.mfaActsForGovernment = .negated
+      | .prosecutionRestriction => f.decidingJudicialOrgan ≠ some supremeProcuratorateOrgId
+      | .sentencingAssurance => f.decidingJudicialOrgan ≠ some supremeCourtOrgId) := by
+  refine ⟨rfl, ?_, ?_⟩
+  · cases hc : f.category with
+    | generalGovernmentCondition =>
+      simp [art50AssuranceAuthority, hc, FactStatus.and_eq_established_iff, not_eq_established_iff]
+    | prosecutionRestriction =>
+      by_cases ho : f.decidingJudicialOrgan = some supremeProcuratorateOrgId
+      · simp [art50AssuranceAuthority, hc, ho, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+      · have hbeq : (f.decidingJudicialOrgan == some supremeProcuratorateOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art50AssuranceAuthority, hc, ho, hbeq, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+    | sentencingAssurance =>
+      by_cases ho : f.decidingJudicialOrgan = some supremeCourtOrgId
+      · simp [art50AssuranceAuthority, hc, ho, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+      · have hbeq : (f.decidingJudicialOrgan == some supremeCourtOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art50AssuranceAuthority, hc, ho, hbeq, FactStatus.and_eq_established_iff,
+          not_eq_established_iff, FactStatus.ofBool]
+  · cases hc : f.category with
+    | generalGovernmentCondition =>
+      simp [art50AssuranceAuthority, hc, and_eq_negated_iff, not_eq_negated_iff]
+    | prosecutionRestriction =>
+      by_cases ho : f.decidingJudicialOrgan = some supremeProcuratorateOrgId
+      · simp [art50AssuranceAuthority, hc, ho, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+      · have hbeq : (f.decidingJudicialOrgan == some supremeProcuratorateOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art50AssuranceAuthority, hc, ho, hbeq, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+    | sentencingAssurance =>
+      by_cases ho : f.decidingJudicialOrgan = some supremeCourtOrgId
+      · simp [art50AssuranceAuthority, hc, ho, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+      · have hbeq : (f.decidingJudicialOrgan == some supremeCourtOrgId) = false :=
+          beq_false_of_ne ho
+        simp [art50AssuranceAuthority, hc, ho, hbeq, and_eq_negated_iff, not_eq_negated_iff,
+          FactStatus.ofBool]
+
 /-- 第 51 条：公安机关负责接收被引渡人及财物；其他部门请求的须及时转交或会同共同接收。 -/
 @[legal_model] structure Art51ReceptionFacts where
   receivedByPublicSecurity : FactStatus
@@ -450,11 +611,14 @@ theorem art51_reception_iff (f : Art51ReceptionFacts) :
     (f.requestedByOtherDepartment = .established →
       (art51ReceptionCompliant.expected f = .established ↔
         (f.receivedByPublicSecurity = .established ∧ f.timelyTransferredToRequester = .established) ∨
-        f.jointlyReceivedWithRequester = .established)) := by
-  constructor
+        f.jointlyReceivedWithRequester = .established)) ∧
+    (f.requestedByOtherDepartment = .undetermined →
+      art51ReceptionCompliant.expected f = .undetermined) := by
+  refine ⟨?_, ?_, ?_⟩
   · intro h; simp [art51ReceptionCompliant, h]
   · intro h
     simp [art51ReceptionCompliant, h, or_eq_established_iff, FactStatus.and_eq_established_iff]
+  · intro h; simp [art51ReceptionCompliant, h]
 
 /-! ## 第 53、54、55 条：索赔指向请求国、费用规则与施行日期 -/
 
@@ -480,12 +644,17 @@ theorem art51_reception_iff (f : Art51ReceptionFacts) :
      (trigger, trigger.and f.claimSubmittedToRequestingState)⟩
 
 theorem art53_compensation_venue_iff (f : Art53CompensationFacts) :
-    (art53ClaimProperlyAddressed.expected f).2 = .established ↔
+    ((art53ClaimProperlyAddressed.expected f).1 = .established ↔
+      (f.withdrawnByRequestingState = .established ∨
+       f.abandonedByRequestingState = .established ∨
+       f.erroneousRequest = .established) ∧
+      f.harmCaused = .established) ∧
+    ((art53ClaimProperlyAddressed.expected f).2 = .established ↔
       ((f.withdrawnByRequestingState = .established ∨
         f.abandonedByRequestingState = .established ∨
         f.erroneousRequest = .established) ∧
        f.harmCaused = .established) ∧
-      f.claimSubmittedToRequestingState = .established := by
+      f.claimSubmittedToRequestingState = .established) := by
   simp [art53ClaimProperlyAddressed, FactStatus.and_eq_established_iff, or_eq_established_iff]
 
 /-- 第 54 条：办理引渡案件产生的费用，依照共同参加或签订的引渡条约或者协议办理。 -/
@@ -527,6 +696,15 @@ theorem art55_effective_date_boundary :
     art55EffectiveOnDate.expected ⟨2026, 12, 18⟩ = .established ∧
     art55EffectiveOnDate.expected ⟨2000, 2, 30⟩ = .undetermined := by
   decide
+
+theorem art55_effective_on_date_iff (d : Ymd) :
+    (d.valid = false → art55EffectiveOnDate.expected d = .undetermined) ∧
+    (d.valid = true →
+      (art55EffectiveOnDate.expected d = .established ↔ (Ymd.mk 2000 12 28).le d = true) ∧
+      (art55EffectiveOnDate.expected d = .negated ↔ (Ymd.mk 2000 12 28).le d = false)) := by
+  refine ⟨fun hv => by simp [art55EffectiveOnDate, hv], fun hv => ?_⟩
+  cases hle : (Ymd.mk 2000 12 28).le d <;>
+    simp [art55EffectiveOnDate, hv, hle, FactStatus.ofBool]
 
 example :
     outboundTracksOrgRef.referent .courtToSpc = some (.organization supremeCourtIdentity.expected) ∧

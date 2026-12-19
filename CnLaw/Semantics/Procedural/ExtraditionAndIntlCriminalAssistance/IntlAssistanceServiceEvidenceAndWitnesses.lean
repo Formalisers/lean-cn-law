@@ -236,6 +236,39 @@ theorem art22_three_calendar_months_and_citizen_exemption (f : Art22InboundServi
        .negated, .negated⟩ = ⟨.negated, .negated, .negated⟩) := by
   refine ⟨rfl, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
 
+theorem art22_evaluate_inbound_service_complete_iff (f : Art22InboundServiceFacts) :
+    (art22EvaluateInboundService.expected f).recognizesForeignDocumentLegalEffect = .negated ∧
+    ((art22EvaluateInboundService.expected f).summonsDeadlineMet = .established ↔
+      f.isAppearanceSummons = .negated ∨
+      (f.isAppearanceSummons = .established ∧
+        ((f.treatySpecifiesDeadline = .established ∧ f.compliesWithTreatyDeadline = .established) ∨
+         (f.treatySpecifiesDeadline = .negated ∧
+          f.submissionDate.valid = true ∧
+          ∃ cutoff, art22DefaultSummonsCutoff.expected f.hearingDate = some cutoff ∧
+            f.submissionDate.le cutoff = true)))) ∧
+    ((art22EvaluateInboundService.expected f).exemptFromDutyToServe = .established ↔
+      f.isAppearanceSummons = .established ∧
+      f.recipientIsPrcCitizen = .established ∧
+      f.summonsForInterrogationOrAsDefendant = .established) := by
+  refine ⟨rfl, ?_, ?_⟩
+  · cases ha : f.isAppearanceSummons with
+    | negated => simp [art22EvaluateInboundService, ha]
+    | undetermined => simp [art22EvaluateInboundService, ha]
+    | established =>
+      cases ht : f.treatySpecifiesDeadline with
+      | established => simp [art22EvaluateInboundService, ha, ht]
+      | undetermined => simp [art22EvaluateInboundService, ha, ht]
+      | negated =>
+        cases hv : f.submissionDate.valid with
+        | false => simp [art22EvaluateInboundService, ha, ht, hv]
+        | true =>
+          cases hc : art22DefaultSummonsCutoff.expected f.hearingDate with
+          | none => simp [art22EvaluateInboundService, ha, ht, hv, hc]
+          | some cutoff =>
+            cases hle : f.submissionDate.le cutoff <;>
+              simp [art22EvaluateInboundService, ha, ht, hv, hc, hle, FactStatus.ofBool]
+  · simp [art22EvaluateInboundService, FactStatus.and_eq_established_iff]
+
 /-- 第 24 条：送达执行结果逐级告知及送达回执附件要求（除无法送达情形外）。 -/
 @[legal_model] structure Art24ServiceReportFacts where
   reportedViaCompetentToLiaison : FactStatus
@@ -660,6 +693,16 @@ theorem art35_inbound_detainee_iff (f : Art35InboundDetaineeFacts)
       f.timelyReturnedAfterCompletion = .established := by
   simp [art35InboundDetaineeTransfer, hc, FactStatus.all, FactStatus.and_eq_established_iff]
 
+theorem art35_inbound_detainee_complete_iff (f : Art35InboundDetaineeFacts) :
+    art35InboundDetaineeTransfer.expected f = .established ↔
+      f.personInCustodyAbroad = .negated ∨
+      (f.personInCustodyAbroad = .established ∧
+       f.priorAgreementByLiaisonAndCompetentOrgan = .established ∧
+       f.compliesWithAgreementAndLawfulCustody = .established ∧
+       f.timelyReturnedAfterCompletion = .established) := by
+  cases hc : f.personInCustodyAbroad <;>
+    simp [art35InboundDetaineeTransfer, hc, FactStatus.all, FactStatus.and_eq_established_iff]
+
 /-- 第 36 条：外国请求安排证人/鉴定人赴外或视频音频作证，须满足第 32 条载明要求并就第 33 条第 1 款作出书面保证。 -/
 @[legal_model] structure Art36InboundWitnessRequestFacts where
   mode : Option WitnessTestimonyMode
@@ -700,6 +743,19 @@ theorem art36_requires_written_immunity_assurance (f : Art36InboundWitnessReques
   generalize art32WitnessContentMet.expected f.contentNeeded f.contentIncluded = b
   cases a <;> cases b <;> rfl
 
+theorem art36_inbound_witness_request_complete_iff (f : Art36InboundWitnessRequestFacts) :
+    art36InboundWitnessRequestValid.expected f = .established ↔
+      f.mode.isSome = true ∧
+      art32WitnessContentMet.expected f.contentNeeded f.contentIncluded = .established ∧
+      f.writtenAssuranceOfArt33Para1Immunity = .established := by
+  cases hm : f.mode with
+  | none =>
+    simp [art36InboundWitnessRequestValid, hm, FactStatus.all, FactStatus.and_eq_established_iff]
+  | some m =>
+    cases m <;>
+      simp [art36InboundWitnessRequestValid, witnessTestimonyModes, hm, FactStatus.all,
+        FactStatus.and_eq_established_iff, FactStatus.ofBool]
+
 /-- 第 37 条：证人/鉴定人书面同意的逐级通报，以及视频音频作证时派员到场和发现损害底线情形时及时制止的义务。 -/
 @[legal_model] structure Art37WitnessExecutionFacts where
   witnessWrittenConsent : FactStatus
@@ -738,6 +794,22 @@ theorem art37_video_halt_duty_iff (f : Art37WitnessExecutionFacts)
     (art37WitnessExecution.expected f).2 = .established ↔
       f.organStaffPresentOnSite = .established ∧ f.timelyHalted = .established := by
   simp [art37WitnessExecution, hv, hh, FactStatus.and_eq_established_iff]
+
+theorem art37_witness_execution_complete_iff (f : Art37WitnessExecutionFacts) :
+    (art37WitnessExecution.expected f).1 = f.witnessWrittenConsent ∧
+    ((art37WitnessExecution.expected f).2 = .established ↔
+      f.isVideoOrAudioTestimony = .negated ∨
+      (f.isVideoOrAudioTestimony = .established ∧
+       f.organStaffPresentOnSite = .established ∧
+       (f.harmOrBasicPrincipleBreachDetected = .negated ∨
+        (f.harmOrBasicPrincipleBreachDetected = .established ∧ f.timelyHalted = .established)))) := by
+  refine ⟨rfl, ?_⟩
+  cases hv : f.isVideoOrAudioTestimony with
+  | negated => simp [art37WitnessExecution, hv]
+  | undetermined => simp [art37WitnessExecution, hv]
+  | established =>
+    cases hh : f.harmOrBasicPrincipleBreachDetected <;>
+      simp [art37WitnessExecution, hv, hh, FactStatus.and_eq_established_iff]
 
 /-- 第 38 条：移交我国在押人员出国作证的“返回保证 + 主管机关同意 + 本人同意 + 事先协议”四要件，
 以及第 2 款在外国羁押期限折抵刑期规则（含未决在押人员范围边界候选对照）。 -/
