@@ -85,7 +85,12 @@ class ArticleBoundary(unittest.TestCase):
                 '      | NOUN "at_slot" -- at_slot inside comments is inert\n')
             rows = outside_commands([path], root)
             self.assertEqual([row["line"] for row in rows], [5, 6, 7])
-            self.assertTrue(all("owning phrase" in msg for msg in violations(rows, {})))
+            errors = list(violations(rows, {}))
+            self.assertEqual(len(errors), 3)
+            self.assertTrue(all("owning phrase" in msg for msg in errors))
+            self.assertTrue(all("[]" in msg for msg in errors[:2]))
+            self.assertIn("inline source", errors[2])
+            self.assertIn("extend kernel inference", errors[2])
 
     def test_phrase_windows_against_independent_printings(self):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
