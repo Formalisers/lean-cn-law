@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 import hashlib
 from io import BytesIO
 import json
@@ -526,9 +526,14 @@ def _prepare_registry_write(
     meta: dict,
     complete_ref: dict[str, str],
     force: bool,
-) -> tuple[Path, bytes]:
+) -> tuple[Path, bytes, bytes | None]:
+    base_reg_rel = Path("scripts/norm_verify_registrations.json")
+    reg_mode = corpus_checksums._plain_mode(reg_path, base_reg_rel.as_posix())
+    if not stat.S_ISREG(reg_mode):
+        raise ValueError(f"Expected regular registration file: {base_reg_rel.as_posix()}")
+    raw_base_reg = reg_path.read_bytes()
     base_regs = json.loads(
-        reg_path.read_text(encoding="utf-8"),
+        raw_base_reg.decode("utf-8"),
         object_pairs_hook=norm_verify_registrations._unique_json_object,
     )
     in_base = [row for row in base_regs["sources"] if row["law"] == law_id]
@@ -547,16 +552,18 @@ def _prepare_registry_write(
                 f"{law_id}: edition {resolved_edition} does not match existing base registration(s) "
                 f"{[r.get('edition') for r in in_base]}"
             )
-        return Path("scripts/norm_verify_registrations.json"), _json_bytes(base_regs)
+        return base_reg_rel, _json_bytes(base_regs), raw_base_reg
 
     shard_rel = Path(f"scripts/norm_verify_registrations/{law_id}.json")
     shard_path = resolved_root / shard_rel
+    prior_shard_bytes: bytes | None = None
     if shard_path.exists() or shard_path.is_symlink():
         shard_mode = corpus_checksums._plain_mode(shard_path, shard_rel.as_posix())
         if not stat.S_ISREG(shard_mode):
             raise ValueError(f"Expected regular registration shard file: {shard_rel.as_posix()}")
+        prior_shard_bytes = shard_path.read_bytes()
         existing_shard = json.loads(
-            shard_path.read_text(encoding="utf-8"),
+            prior_shard_bytes.decode("utf-8"),
             object_pairs_hook=norm_verify_registrations._unique_json_object,
         )
         if not isinstance(existing_shard, dict):
@@ -575,7 +582,7 @@ def _prepare_registry_write(
             "edition": resolved_edition,
             "complete_text": complete_ref,
         }
-    return shard_rel, _json_bytes(shard_payload)
+    return shard_rel, _json_bytes(shard_payload), prior_shard_bytes
 
 
 def _stage_and_verify_onboarding(
@@ -674,71 +681,259 @@ def _stage_and_verify_onboarding(
             raise ValueError(f"{law_id}: staged verification article count mismatch")
 
 
+class OnboardingRollbackConflictError(RuntimeError, ValueError):
+    """Raised when concurrent external filesystem changes conflict with onboarding or rollback."""
+
+
+def _rel_display(path: Path, resolved_root: Path) -> str:
+    try:
+        return path.relative_to(resolved_root).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def _has_reparse_attribute(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return bool(getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+class _OnboardingJournal:
+    """Exact record of filesystem mutations performed by a single `onboard_statute` run."""
+
+    def __init__(self) -> None:
+        self.created_files: dict[Path, bytes] = {}
+        self.overwritten_files: dict[Path, tuple[bytes, bytes]] = {}
+        self.deleted_files: dict[Path, bytes] = {}
+        self.created_dirs: list[Path] = []
+        self.removed_dirs: list[Path] = []
+
+
+def _mkdir_parents_tracked(
+    parent_dir: Path,
+    *,
+    stop_at: Path,
+    journal: _OnboardingJournal,
+) -> None:
+    ancestors: list[Path] = []
+    cur = parent_dir
+    while cur != stop_at and cur.is_relative_to(stop_at):
+        ancestors.append(cur)
+        cur = cur.parent
+    for dpath in reversed(ancestors):
+        if dpath.is_symlink() or _has_reparse_attribute(dpath):
+            raise ValueError(f"Links and reparse points are not allowed in corpus paths: {dpath}")
+        if dpath.exists():
+            if not dpath.is_dir():
+                raise ValueError(f"Expected directory path, found non-directory: {dpath}")
+            continue
+        try:
+            dpath.mkdir(parents=False, exist_ok=False)
+        except FileExistsError:
+            if dpath.is_symlink() or _has_reparse_attribute(dpath) or not dpath.is_dir():
+                raise ValueError(f"Concurrent non-directory created at: {dpath}") from None
+        else:
+            journal.created_dirs.append(dpath)
+
+
+def _commit_tracked_write(
+    target: Path,
+    data: bytes,
+    *,
+    prior_bytes: bytes | None,
+    resolved_root: Path,
+    journal: _OnboardingJournal,
+) -> None:
+    rel = _rel_display(target, resolved_root)
+    if prior_bytes is None:
+        if target.is_symlink() or _has_reparse_attribute(target) or target.exists():
+            raise OnboardingRollbackConflictError(
+                f"{rel}: refusing to overwrite entry created concurrently after preflight inspection"
+            )
+    else:
+        if (
+            target.is_symlink()
+            or _has_reparse_attribute(target)
+            or not target.is_file()
+            or target.read_bytes() != prior_bytes
+        ):
+            raise OnboardingRollbackConflictError(
+                f"{rel}: refusing to overwrite file modified concurrently after preflight inspection"
+            )
+    _mkdir_parents_tracked(target.parent, stop_at=resolved_root, journal=journal)
+    _write_lf_bytes(target, data)
+    if prior_bytes is None:
+        journal.created_files[target] = data
+    else:
+        journal.overwritten_files[target] = (prior_bytes, data)
+
+
+def _commit_tracked_unlink(
+    target: Path,
+    *,
+    prior_bytes: bytes,
+    resolved_root: Path,
+    journal: _OnboardingJournal,
+) -> None:
+    rel = _rel_display(target, resolved_root)
+    if (
+        target.is_symlink()
+        or _has_reparse_attribute(target)
+        or not target.is_file()
+        or target.read_bytes() != prior_bytes
+    ):
+        raise OnboardingRollbackConflictError(
+            f"{rel}: refusing to delete file modified concurrently after preflight inspection"
+        )
+    target.unlink()
+    journal.deleted_files[target] = prior_bytes
+
+
 def _rollback_onboarding_state(
     *,
     resolved_root: Path,
-    law_id: str,
-    nat_dir_existed: bool,
-    law_dir_existed: bool,
-    existing_subdirs: set[Path],
-    prior_law_files: dict[Path, bytes],
-    reg_target: Path,
-    reg_parent_existed: bool,
-    prior_reg_bytes: bytes | None,
-) -> None:
-    """Restore exact pre-onboarding corpus and registration bytes on any live commit/reload error."""
-    nat_dir = resolved_root / "corpus/national"
-    law_dir = nat_dir / law_id
-    if law_dir.exists() and not law_dir.is_symlink():
-        current_files: list[Path] = []
-        current_dirs: list[Path] = []
-        pending = [law_dir]
-        while pending:
-            cur = pending.pop()
-            for entry in sorted(cur.iterdir(), key=lambda p: p.name):
-                if entry.is_dir() and not entry.is_symlink():
-                    current_dirs.append(entry.relative_to(law_dir))
-                    pending.append(entry)
-                else:
-                    current_files.append(entry.relative_to(law_dir))
-        for rel_file in current_files:
-            if rel_file not in prior_law_files:
-                target = law_dir / rel_file
-                if target.exists() or target.is_symlink():
-                    target.unlink()
-        for rel_sub in sorted(existing_subdirs, key=lambda p: len(p.parts)):
-            (law_dir / rel_sub).mkdir(parents=True, exist_ok=True)
-        for rel_file, old_bytes in sorted(prior_law_files.items()):
-            target = law_dir / rel_file
-            if target.is_file() and not target.is_symlink() and target.read_bytes() == old_bytes:
-                continue
-            _atomic_replace_raw_bytes(target, old_bytes)
-        for rel_dir in sorted(current_dirs, key=lambda p: len(p.parts), reverse=True):
-            if rel_dir not in existing_subdirs:
-                dpath = law_dir / rel_dir
-                if dpath.is_dir() and not any(dpath.iterdir()):
-                    dpath.rmdir()
-        if not law_dir_existed and law_dir.is_dir() and not any(law_dir.iterdir()):
-            law_dir.rmdir()
-    if not nat_dir_existed and nat_dir.is_dir() and not any(nat_dir.iterdir()):
-        nat_dir.rmdir()
+    created_files: Mapping[Path, bytes],
+    overwritten_files: Mapping[Path, tuple[bytes, bytes]] | None = None,
+    deleted_files: Mapping[Path, bytes] | None = None,
+    created_dirs: Sequence[Path] = (),
+    removed_dirs: Sequence[Path] = (),
+) -> list[str]:
+    """Undo only mutations performed by this run whose on-disk bytes still match our writes.
 
-    if prior_reg_bytes is None:
-        if reg_target.exists() or reg_target.is_symlink():
-            reg_target.unlink()
-        if (
-            not reg_parent_existed
-            and reg_target.parent.is_dir()
-            and not any(reg_target.parent.iterdir())
-        ):
-            reg_target.parent.rmdir()
-    else:
-        if not (
-            reg_target.is_file()
-            and not reg_target.is_symlink()
-            and reg_target.read_bytes() == prior_reg_bytes
-        ):
-            _atomic_replace_raw_bytes(reg_target, prior_reg_bytes)
+    Never scans directories to delete unknown files. Any pre-existing or post-preflight
+    external file, or any tracked path concurrently modified by another process after our
+    write, is strictly preserved on disk and reported in the returned conflict list.
+    """
+    overwritten_map = dict(overwritten_files or {})
+    deleted_map = dict(deleted_files or {})
+    conflicts: list[str] = []
+
+    for target, written_bytes in sorted(created_files.items()):
+        rel = _rel_display(target, resolved_root)
+        if target.is_symlink() or _has_reparse_attribute(target):
+            conflicts.append(
+                f"{rel}: concurrent non-regular replacement preserved during rollback"
+            )
+            continue
+        if not target.exists():
+            continue
+        if not target.is_file():
+            conflicts.append(
+                f"{rel}: concurrent directory/special replacement preserved during rollback"
+            )
+            continue
+        try:
+            current_bytes = target.read_bytes()
+        except OSError as exc:
+            conflicts.append(f"{rel}: unable to verify written bytes during rollback ({exc})")
+            continue
+        if current_bytes != written_bytes:
+            written_sha = hashlib.sha256(written_bytes).hexdigest()
+            current_sha = hashlib.sha256(current_bytes).hexdigest()
+            conflicts.append(
+                f"{rel}: concurrent external modification preserved during rollback "
+                f"(expected written sha256 {written_sha}, found {current_sha})"
+            )
+            continue
+        try:
+            target.unlink()
+        except OSError as exc:
+            conflicts.append(f"{rel}: failed to unlink newly written file during rollback ({exc})")
+
+    for dpath in sorted(set(removed_dirs), key=lambda p: len(p.parts)):
+        rel = _rel_display(dpath, resolved_root)
+        if dpath.is_symlink() or _has_reparse_attribute(dpath):
+            conflicts.append(
+                f"{rel}: concurrent link/reparse entry prevented directory restore during rollback"
+            )
+            continue
+        if dpath.exists():
+            if not dpath.is_dir():
+                conflicts.append(
+                    f"{rel}: concurrent non-directory entry prevented directory restore during rollback"
+                )
+            continue
+        try:
+            dpath.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            conflicts.append(f"{rel}: failed to restore directory during rollback ({exc})")
+
+    for target, (prior_bytes, written_bytes) in sorted(overwritten_map.items()):
+        rel = _rel_display(target, resolved_root)
+        if target.is_symlink() or _has_reparse_attribute(target):
+            conflicts.append(
+                f"{rel}: concurrent non-regular replacement preserved during rollback"
+            )
+            continue
+        if not target.exists():
+            conflicts.append(f"{rel}: file was externally removed before rollback")
+            continue
+        if not target.is_file():
+            conflicts.append(
+                f"{rel}: concurrent non-regular replacement preserved during rollback"
+            )
+            continue
+        try:
+            current_bytes = target.read_bytes()
+        except OSError as exc:
+            conflicts.append(f"{rel}: unable to verify overwritten bytes during rollback ({exc})")
+            continue
+        if current_bytes == prior_bytes:
+            continue
+        if current_bytes != written_bytes:
+            written_sha = hashlib.sha256(written_bytes).hexdigest()
+            current_sha = hashlib.sha256(current_bytes).hexdigest()
+            conflicts.append(
+                f"{rel}: concurrent external modification preserved during rollback "
+                f"(expected written sha256 {written_sha}, found {current_sha})"
+            )
+            continue
+        try:
+            _atomic_replace_raw_bytes(target, prior_bytes)
+        except OSError as exc:
+            conflicts.append(f"{rel}: failed to restore overwritten file during rollback ({exc})")
+
+    for target, prior_bytes in sorted(deleted_map.items()):
+        rel = _rel_display(target, resolved_root)
+        if target.is_symlink() or _has_reparse_attribute(target):
+            conflicts.append(
+                f"{rel}: concurrent link/reparse creation at deleted path preserved during rollback"
+            )
+            continue
+        if target.exists():
+            if target.is_file():
+                try:
+                    if target.read_bytes() == prior_bytes:
+                        continue
+                except OSError:
+                    pass
+            conflicts.append(
+                f"{rel}: concurrent external creation at deleted path preserved during rollback"
+            )
+            continue
+        parent = target.parent
+        if parent.is_symlink() or _has_reparse_attribute(parent) or (parent.exists() and not parent.is_dir()):
+            conflicts.append(
+                f"{rel}: concurrent non-directory parent prevented file restore during rollback"
+            )
+            continue
+        try:
+            _atomic_replace_raw_bytes(target, prior_bytes)
+        except OSError as exc:
+            conflicts.append(f"{rel}: failed to restore deleted file during rollback ({exc})")
+
+    for dpath in sorted(set(created_dirs), key=lambda p: len(p.parts), reverse=True):
+        if dpath.is_symlink() or _has_reparse_attribute(dpath):
+            continue
+        if dpath.is_dir() and not any(dpath.iterdir()):
+            try:
+                dpath.rmdir()
+            except OSError:
+                pass
+
+    return conflicts
 
 
 def onboard_statute(
@@ -952,7 +1147,7 @@ def onboard_statute(
         is_unnumbered=is_unnumbered,
     )
     new_manifest_bytes = _json_bytes([manifest_row])
-    reg_target_rel, new_reg_bytes = _prepare_registry_write(
+    reg_target_rel, new_reg_bytes, prior_reg_bytes = _prepare_registry_write(
         resolved_root=resolved_root,
         reg_path=reg_path,
         law_id=law_id,
@@ -985,29 +1180,76 @@ def onboard_statute(
     new_law_rel_files = {
         rel_out.relative_to(Path("corpus/national") / law_id) for rel_out in files_to_write
     } | {Path("source.json")}
+    expected_law_subdirs: set[Path] = set()
+    for rel_law_file in new_law_rel_files:
+        parent = rel_law_file.parent
+        while parent != Path("."):
+            expected_law_subdirs.add(parent)
+            parent = parent.parent
+
     reg_target = resolved_root / reg_target_rel
-    reg_parent_existed = reg_target.parent.exists()
-    prior_reg_bytes = reg_target.read_bytes() if reg_target.exists() else None
+    journal = _OnboardingJournal()
 
     try:
         for rel_out, payload_bytes in sorted(files_to_write.items()):
-            _write_lf_bytes(resolved_root / rel_out, payload_bytes)
+            rel_law = rel_out.relative_to(Path("corpus/national") / law_id)
+            _commit_tracked_write(
+                resolved_root / rel_out,
+                payload_bytes,
+                prior_bytes=prior_law_files.get(rel_law),
+                resolved_root=resolved_root,
+                journal=journal,
+            )
         for old_rel in sorted(set(prior_law_files) - new_law_rel_files):
-            obs_path = law_dir / old_rel
-            if obs_path.exists():
-                obs_path.unlink()
-        for old_sub in sorted(existing_subdirs, key=lambda p: len(p.parts), reverse=True):
+            _commit_tracked_unlink(
+                law_dir / old_rel,
+                prior_bytes=prior_law_files[old_rel],
+                resolved_root=resolved_root,
+                journal=journal,
+            )
+        for old_sub in sorted(existing_subdirs - expected_law_subdirs, key=lambda p: len(p.parts), reverse=True):
             sub_path = law_dir / old_sub
-            if sub_path.is_dir() and not any(sub_path.iterdir()):
+            if (
+                not sub_path.is_symlink()
+                and not _has_reparse_attribute(sub_path)
+                and sub_path.is_dir()
+                and not any(sub_path.iterdir())
+            ):
                 sub_path.rmdir()
-        _write_lf_bytes(law_dir / "source.json", new_manifest_bytes)
-        _write_lf_bytes(reg_target, new_reg_bytes)
+                journal.removed_dirs.append(sub_path)
+        _commit_tracked_write(
+            law_dir / "source.json",
+            new_manifest_bytes,
+            prior_bytes=prior_law_files.get(Path("source.json")),
+            resolved_root=resolved_root,
+            journal=journal,
+        )
+        _commit_tracked_write(
+            reg_target,
+            new_reg_bytes,
+            prior_bytes=prior_reg_bytes,
+            resolved_root=resolved_root,
+            journal=journal,
+        )
 
         allowed_siblings = {"source.json", Path(str(manifest_row["file"])).parts[0]}
         for child in sorted(law_dir.iterdir(), key=lambda p: p.name):
             corpus_checksums._plain_mode(child, child.relative_to(resolved_root).as_posix())
             if child.name not in allowed_siblings:
                 raise ValueError(f"Unexpected unpinned entry in corpus/national/{law_id}: {child.name}")
+        pending_dirs = [law_dir]
+        while pending_dirs:
+            cur_dir = pending_dirs.pop()
+            for entry in sorted(cur_dir.iterdir(), key=lambda p: p.name):
+                rel_root = entry.relative_to(resolved_root).as_posix()
+                entry_mode = corpus_checksums._plain_mode(entry, rel_root)
+                if stat.S_ISDIR(entry_mode):
+                    rel_sub = entry.relative_to(law_dir)
+                    if rel_sub not in expected_law_subdirs:
+                        raise ValueError(
+                            f"Unexpected unpinned directory in corpus/national/{law_id}: {rel_root}"
+                        )
+                    pending_dirs.append(entry)
         reloaded = norm_verify_registrations.load_registrations(reg_path, root=resolved_root)
         loaded_src = next(
             (s for s in reloaded["sources"] if (s["law"], s["edition"]) == (law_id, resolved_edition)),
@@ -1023,18 +1265,21 @@ def onboard_statute(
         )
         if len(verified_articles) != len(articles):
             raise ValueError(f"{law_id}: post-write verification article count mismatch")
-    except BaseException:
-        _rollback_onboarding_state(
+    except BaseException as exc:
+        conflicts = _rollback_onboarding_state(
             resolved_root=resolved_root,
-            law_id=law_id,
-            nat_dir_existed=nat_dir_existed,
-            law_dir_existed=law_dir_existed,
-            existing_subdirs=existing_subdirs,
-            prior_law_files=prior_law_files,
-            reg_target=reg_target,
-            reg_parent_existed=reg_parent_existed,
-            prior_reg_bytes=prior_reg_bytes,
+            created_files=journal.created_files,
+            overwritten_files=journal.overwritten_files,
+            deleted_files=journal.deleted_files,
+            created_dirs=journal.created_dirs,
+            removed_dirs=journal.removed_dirs,
         )
+        if conflicts:
+            conflict_summary = "; ".join(conflicts)
+            raise OnboardingRollbackConflictError(
+                f"{law_id}: rollback preserved concurrent external modification(s) "
+                f"[{conflict_summary}] after error: {exc}"
+            ) from exc
         raise
 
     return {

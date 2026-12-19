@@ -960,6 +960,512 @@ class OnboardNationalSourceTests(unittest.TestCase):
                 2,
             )
 
+    def test_rollback_in_memory_mock_never_unlinks_untracked_or_concurrently_modified_files(self) -> None:
+        """Pure in-memory test (zero disk writes) verifying rollback isolation for B3/H/E1/D2."""
+        fake_root = Path("/virtual/repo")
+        law_dir = fake_root / "corpus/national/cn_05_099"
+        art1 = law_dir / "articles/第001条.md"
+        manifest = law_dir / "source.json"
+        shard = fake_root / "scripts/norm_verify_registrations/cn_05_099.json"
+        root_notes = law_dir / "notes.txt"
+        art_notes = law_dir / "articles/notes.txt"
+
+        art1_bytes = b"# art1\n"
+        manifest_bytes = b"[{}]\n"
+        shard_bytes = b"{}\n"
+        notes_bytes = b"user editor note\n"
+
+        files: dict[Path, bytes] = {
+            art1: art1_bytes,
+            manifest: manifest_bytes,
+            shard: shard_bytes,
+            root_notes: notes_bytes,
+            art_notes: notes_bytes,
+        }
+        dirs: set[Path] = {
+            fake_root,
+            fake_root / "corpus",
+            fake_root / "corpus/national",
+            law_dir,
+            law_dir / "articles",
+            fake_root / "scripts",
+            fake_root / "scripts/norm_verify_registrations",
+        }
+        unlinked: list[Path] = []
+        removed_dirs: list[Path] = []
+
+        def fake_exists(p: Path) -> bool:
+            return p in files or p in dirs
+
+        def fake_is_file(p: Path) -> bool:
+            return p in files
+
+        def fake_is_dir(p: Path) -> bool:
+            return p in dirs
+
+        def fake_iterdir(p: Path):
+            children = [
+                cand for cand in (*files.keys(), *dirs)
+                if cand != p and cand.parent == p
+            ]
+            return iter(sorted(set(children)))
+
+        def fake_read_bytes(p: Path) -> bytes:
+            if p not in files:
+                raise FileNotFoundError(p)
+            return files[p]
+
+        fail_unlink_on: set[Path] = set()
+
+        def fake_unlink(p: Path, missing_ok: bool = False) -> None:
+            if p in fail_unlink_on:
+                raise OSError("transient Windows sharing violation")
+            unlinked.append(p)
+            files.pop(p, None)
+
+        def fake_rmdir(p: Path) -> None:
+            if any( fake_iterdir(p) ):
+                raise OSError(f"Directory not empty: {p}")
+            removed_dirs.append(p)
+            dirs.discard(p)
+
+        with (
+            mock.patch.object(Path, "is_symlink", autospec=True, return_value=False),
+            mock.patch.object(Path, "exists", autospec=True, side_effect=fake_exists),
+            mock.patch.object(Path, "is_file", autospec=True, side_effect=fake_is_file),
+            mock.patch.object(Path, "is_dir", autospec=True, side_effect=fake_is_dir),
+            mock.patch.object(Path, "iterdir", autospec=True, side_effect=fake_iterdir),
+            mock.patch.object(Path, "read_bytes", autospec=True, side_effect=fake_read_bytes),
+            mock.patch.object(Path, "unlink", autospec=True, side_effect=fake_unlink),
+            mock.patch.object(Path, "rmdir", autospec=True, side_effect=fake_rmdir),
+        ):
+            conflicts = ons._rollback_onboarding_state(
+                resolved_root=fake_root,
+                created_files={
+                    art1: art1_bytes,
+                    manifest: manifest_bytes,
+                    shard: shard_bytes,
+                },
+                created_dirs=[
+                    law_dir,
+                    law_dir / "articles",
+                    fake_root / "scripts/norm_verify_registrations",
+                ],
+            )
+            self.assertEqual(conflicts, [])
+            self.assertEqual(set(unlinked), {art1, manifest, shard})
+            self.assertNotIn(root_notes, unlinked)
+            self.assertNotIn(art_notes, unlinked)
+            self.assertEqual(files[root_notes], notes_bytes)
+            self.assertEqual(files[art_notes], notes_bytes)
+            # Empty `scripts/norm_verify_registrations` we created was removed, while
+            # `law_dir` and `law_dir / 'articles'` were preserved because external notes live inside them.
+            self.assertEqual(removed_dirs, [fake_root / "scripts/norm_verify_registrations"])
+            self.assertIn(law_dir, dirs)
+            self.assertIn(law_dir / "articles", dirs)
+
+            # Now test concurrent external modification of a newly written file and an overwritten file.
+            unlinked.clear()
+            files[art1] = b"# externally edited art1\n"
+            files[manifest] = b"[{\"external\": true}]\n"
+            replaced: list[Path] = []
+            with mock.patch.object(
+                ons,
+                "_atomic_replace_raw_bytes",
+                side_effect=lambda p, d: replaced.append(p),
+            ):
+                conflicts_mod = ons._rollback_onboarding_state(
+                    resolved_root=fake_root,
+                    created_files={art1: art1_bytes},
+                    overwritten_files={manifest: (b"[{\"v1\": true}]\n", manifest_bytes)},
+                )
+            self.assertEqual(unlinked, [])
+            self.assertEqual(replaced, [])
+            self.assertEqual(files[art1], b"# externally edited art1\n")
+            self.assertEqual(files[manifest], b"[{\"external\": true}]\n")
+            self.assertEqual(len(conflicts_mod), 2)
+            self.assertTrue(any("articles/第001条.md" in c for c in conflicts_mod))
+            self.assertTrue(any("source.json" in c for c in conflicts_mod))
+
+            # Also verify transient OSError on one `unlink()` does not abort rolling back remaining paths.
+            art2 = law_dir / "articles/第002条.md"
+            files[art1] = art1_bytes
+            files[art2] = b"# art2\n"
+            fail_unlink_on.add(art1)
+            conflicts_lock = ons._rollback_onboarding_state(
+                resolved_root=fake_root,
+                created_files={art1: art1_bytes, art2: b"# art2\n"},
+            )
+            fail_unlink_on.clear()
+            self.assertEqual(len(conflicts_lock), 1)
+            self.assertIn("failed to unlink newly written file during rollback", conflicts_lock[0])
+            self.assertNotIn(art2, files)
+            self.assertIn(art1, files)
+
+    def test_post_preflight_unknown_files_in_law_root_and_articles_preserved_on_rollback_and_retry(self) -> None:
+        art1 = "# 第一条\n\n预检后晚到未知文件保护测试。\n".encode("utf-8")
+        art2 = "# 第二条\n\n情形：\n（一）甲；\n（二）乙。\n".encode("utf-8")
+        art1_v2 = "# 第一条\n\n预检后晚到文件升级回滚测试。\n".encode("utf-8")
+        notes_bytes = "editor draft created after preflight snapshot\n".encode("utf-8")
+        notes_sha = hashlib.sha256(notes_bytes).hexdigest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            law_id, _ = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+            )
+            input_dir = Path(tmp) / "input"
+            input_dir.mkdir()
+            (input_dir / "第001条.md").write_bytes(art1)
+            (input_dir / "第002条.md").write_bytes(art2)
+
+            law_dir = tmp_root / f"corpus/national/{law_id}"
+            articles_dir = law_dir / "articles"
+            manifest_path = (law_dir / "source.json").resolve()
+            shard_path = (tmp_root / f"scripts/norm_verify_registrations/{law_id}.json").resolve()
+            real_write_lf = ons._write_lf_bytes
+
+            # 1. Initial onboarding (both with pre-created empty `articles/` and fresh absent `law_dir`):
+            # another process drops `notes.txt` (in law root) or `articles/notes.txt` (in `articles/`)
+            # AFTER preflight snapshot and BEFORE post-write check.
+            for precreate_articles in (True, False):
+                for late_rel in ("notes.txt", "articles/notes.txt"):
+                    with self.subTest(phase="initial_post_write_reject", precreate_articles=precreate_articles, late=late_rel):
+                        if law_dir.exists():
+                            for child in sorted(law_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+                                if child.is_file():
+                                    child.unlink()
+                                elif child.is_dir():
+                                    child.rmdir()
+                            law_dir.rmdir()
+                        if precreate_articles:
+                            articles_dir.mkdir(parents=True, exist_ok=True)
+
+                        late_path = law_dir / late_rel
+
+                        def inject_late_note_on_shard(path: Path, data: bytes, *, _late: Path = late_path) -> None:
+                            real_write_lf(path, data)
+                            if path.resolve() == shard_path:
+                                _late.parent.mkdir(parents=True, exist_ok=True)
+                                _late.write_bytes(notes_bytes)
+
+                        with mock.patch.object(ons, "_write_lf_bytes", side_effect=inject_late_note_on_shard):
+                            with self.assertRaisesRegex(ValueError, r"notes\.txt"):
+                                ons.onboard_statute(
+                                    law_id,
+                                    root=tmp_root,
+                                    input_path=input_dir,
+                                    edition="2023-12-29",
+                                )
+
+                        # Newly written corpus/manifest/shard files were rolled back, while late note is intact!
+                        self.assertTrue(late_path.is_file())
+                        self.assertEqual(hashlib.sha256(late_path.read_bytes()).hexdigest(), notes_sha)
+                        self.assertFalse((articles_dir / "第001条.md").exists())
+                        self.assertFalse((articles_dir / "第002条.md").exists())
+                        self.assertFalse(manifest_path.exists())
+                        self.assertFalse(shard_path.exists())
+
+                        # Remove late note and verify clean retry succeeds!
+                        late_path.unlink()
+                        retry_res = ons.onboard_statute(
+                            law_id,
+                            root=tmp_root,
+                            input_path=input_dir,
+                            edition="2023-12-29",
+                        )
+                        self.assertEqual(retry_res["status"], "onboarded")
+                        self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+                        # Reset back to un-onboarded for next subTest iteration
+                        (articles_dir / "第001条.md").unlink()
+                        (articles_dir / "第002条.md").unlink()
+                        manifest_path.unlink()
+                        shard_path.unlink()
+
+            # 2. Mid-write OSError on `source.json` AFTER `articles/第001条.md` was written AND an editor
+            # concurrently saved `articles/notes.txt` (`pr_3132.md` Item H exact scenario).
+            if not articles_dir.exists():
+                articles_dir.mkdir(parents=True, exist_ok=True)
+            mid_note = articles_dir / "notes.txt"
+
+            def fail_manifest_after_late_note(path: Path, data: bytes) -> None:
+                if path.resolve() == manifest_path:
+                    mid_note.write_bytes(notes_bytes)
+                    raise OSError("simulated source.json write failure with concurrent editor note")
+                real_write_lf(path, data)
+
+            with mock.patch.object(ons, "_write_lf_bytes", side_effect=fail_manifest_after_late_note):
+                with self.assertRaisesRegex(OSError, "simulated source.json write failure"):
+                    ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir, edition="2023-12-29")
+            self.assertTrue(mid_note.is_file())
+            self.assertEqual(hashlib.sha256(mid_note.read_bytes()).hexdigest(), notes_sha)
+            self.assertEqual([p.name for p in articles_dir.iterdir()], ["notes.txt"])
+            self.assertFalse(manifest_path.exists())
+            self.assertFalse(shard_path.exists())
+            mid_note.unlink()
+
+            # Onboard v1 cleanly, then test post-preflight `notes.txt` and `articles/notes.txt` during `--force` upgrade.
+            res_v1 = ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir, edition="2023-12-29")
+            self.assertEqual(res_v1["status"], "onboarded")
+            v1_tracked = [
+                articles_dir / "第001条.md",
+                articles_dir / "第002条.md",
+                manifest_path,
+                shard_path,
+            ]
+            v1_digests = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in v1_tracked}
+
+            v2_dir = Path(tmp) / "v2_input"
+            v2_dir.mkdir()
+            (v2_dir / "第001条.md").write_bytes(art1_v2)
+            (v2_dir / "第002条.md").write_bytes(art2)
+
+            for late_rel in ("notes.txt", "articles/notes.txt"):
+                with self.subTest(phase="force_upgrade_post_write_reject", late=late_rel):
+                    late_path = law_dir / late_rel
+
+                    def inject_late_on_upgrade(path: Path, data: bytes, *, _late: Path = late_path) -> None:
+                        real_write_lf(path, data)
+                        if path.resolve() == shard_path:
+                            _late.write_bytes(notes_bytes)
+
+                    with mock.patch.object(ons, "_write_lf_bytes", side_effect=inject_late_on_upgrade):
+                        with self.assertRaisesRegex(ValueError, r"notes\.txt"):
+                            ons.onboard_statute(
+                                law_id,
+                                root=tmp_root,
+                                input_path=v2_dir,
+                                edition="2024-06-01",
+                                source_url="https://flk.npc.gov.cn/detail?id=v2",
+                                official_override=True,
+                                force=True,
+                            )
+                    self.assertTrue(late_path.is_file())
+                    self.assertEqual(hashlib.sha256(late_path.read_bytes()).hexdigest(), notes_sha)
+                    self.assertEqual(
+                        {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in v1_tracked},
+                        v1_digests,
+                    )
+                    late_path.unlink()
+                    self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+
+    def test_concurrent_modification_of_tracked_written_path_preserved_and_conflict_reported(self) -> None:
+        art1 = "# 第一条\n\n并发写集冲突保护第一条。\n".encode("utf-8")
+        art2 = "# 第二条\n\n情形：\n（一）甲；\n（二）乙。\n".encode("utf-8")
+        art1_v2 = "# 第一条\n\n升级拟写第一条。\n".encode("utf-8")
+        external_bytes = "# 第一条\n\n外部进程并发修改内容，严禁在回滚时删除或覆盖！\n".encode("utf-8")
+        external_sha = hashlib.sha256(external_bytes).hexdigest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            law_id, _ = _make_synthetic_repo(
+                tmp_root,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+            )
+            input_dir = Path(tmp) / "input"
+            input_dir.mkdir()
+            (input_dir / "第001条.md").write_bytes(art1)
+            (input_dir / "第002条.md").write_bytes(art2)
+
+            law_dir = tmp_root / f"corpus/national/{law_id}"
+            art1_target = law_dir / "articles/第001条.md"
+            art2_target = law_dir / "articles/第002条.md"
+            manifest_path = (law_dir / "source.json").resolve()
+            shard_path = (tmp_root / f"scripts/norm_verify_registrations/{law_id}.json").resolve()
+            real_write_lf = ons._write_lf_bytes
+
+            # 1. Newly created `articles/第001条.md` is externally modified before `source.json` write fails:
+            # rollback must NOT delete `articles/第001条.md`, must remove unmodified `articles/第002条.md`,
+            # and must raise `OnboardingRollbackConflictError` reporting the conflict.
+            def fail_after_external_edit_initial(path: Path, data: bytes) -> None:
+                if path.resolve() == manifest_path:
+                    art1_target.write_bytes(external_bytes)
+                    raise OSError("simulated manifest failure after external edit")
+                real_write_lf(path, data)
+
+            with mock.patch.object(ons, "_write_lf_bytes", side_effect=fail_after_external_edit_initial):
+                with self.assertRaisesRegex(
+                    ons.OnboardingRollbackConflictError,
+                    r"第001条\.md: concurrent external modification preserved during rollback",
+                ) as cm_init:
+                    ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir, edition="2023-12-29")
+            self.assertIsInstance(cm_init.exception, RuntimeError)
+            self.assertIsInstance(cm_init.exception, ValueError)
+            self.assertTrue(art1_target.is_file())
+            self.assertEqual(hashlib.sha256(art1_target.read_bytes()).hexdigest(), external_sha)
+            self.assertFalse(art2_target.exists())
+            self.assertFalse(manifest_path.exists())
+            self.assertFalse(shard_path.exists())
+
+            # Clean up external test artifact and onboard v1 baseline cleanly.
+            art1_target.unlink()
+            (law_dir / "articles").rmdir()
+            law_dir.rmdir()
+            res_v1 = ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir, edition="2023-12-29")
+            self.assertEqual(res_v1["status"], "onboarded")
+            v1_manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+            v1_shard_sha = hashlib.sha256(shard_path.read_bytes()).hexdigest()
+            v1_art2_sha = hashlib.sha256(art2_target.read_bytes()).hexdigest()
+
+            # 2. Overwritten `articles/第001条.md` during `--force` upgrade is externally modified before
+            # shard write fails: rollback must NOT clobber `articles/第001条.md` back to v1, while restoring
+            # `source.json` and `articles/第002条.md` to v1 and reporting the conflict!
+            v2_dir = Path(tmp) / "v2"
+            v2_dir.mkdir()
+            (v2_dir / "第001条.md").write_bytes(art1_v2)
+            (v2_dir / "第002条.md").write_bytes(art2)
+
+            def fail_after_external_edit_upgrade(path: Path, data: bytes) -> None:
+                if path.resolve() == shard_path:
+                    art1_target.write_bytes(external_bytes)
+                    raise OSError("simulated shard failure after external edit")
+                real_write_lf(path, data)
+
+            with mock.patch.object(ons, "_write_lf_bytes", side_effect=fail_after_external_edit_upgrade):
+                with self.assertRaisesRegex(
+                    ons.OnboardingRollbackConflictError,
+                    r"第001条\.md: concurrent external modification preserved during rollback",
+                ):
+                    ons.onboard_statute(
+                        law_id,
+                        root=tmp_root,
+                        input_path=v2_dir,
+                        edition="2024-06-01",
+                        source_url="https://flk.npc.gov.cn/detail?id=v2",
+                        official_override=True,
+                        force=True,
+                    )
+            self.assertEqual(hashlib.sha256(art1_target.read_bytes()).hexdigest(), external_sha)
+            self.assertEqual(hashlib.sha256(art2_target.read_bytes()).hexdigest(), v1_art2_sha)
+            self.assertEqual(hashlib.sha256(manifest_path.read_bytes()).hexdigest(), v1_manifest_sha)
+            self.assertEqual(hashlib.sha256(shard_path.read_bytes()).hexdigest(), v1_shard_sha)
+
+            # 3. Restore v1 `第001条.md`, then simulate an external edit AFTER preflight snapshot and
+            # BEFORE `_commit_tracked_write` touches `第001条.md` (during staging): must refuse before overwrite!
+            art1_target.write_bytes(art1)
+            real_stage = ons._stage_and_verify_onboarding
+
+            def external_edit_during_staging(**kwargs: object) -> None:
+                real_stage(**kwargs)  # type: ignore[arg-type]
+                art1_target.write_bytes(external_bytes)
+
+            with mock.patch.object(ons, "_stage_and_verify_onboarding", side_effect=external_edit_during_staging):
+                with self.assertRaisesRegex(
+                    ons.OnboardingRollbackConflictError,
+                    r"第001条\.md: refusing to overwrite file modified concurrently after preflight inspection",
+                ):
+                    ons.onboard_statute(
+                        law_id,
+                        root=tmp_root,
+                        input_path=v2_dir,
+                        edition="2024-06-01",
+                        source_url="https://flk.npc.gov.cn/detail?id=v2",
+                        official_override=True,
+                        force=True,
+                    )
+            self.assertEqual(hashlib.sha256(art1_target.read_bytes()).hexdigest(), external_sha)
+            self.assertEqual(hashlib.sha256(manifest_path.read_bytes()).hexdigest(), v1_manifest_sha)
+            self.assertEqual(hashlib.sha256(shard_path.read_bytes()).hexdigest(), v1_shard_sha)
+
+            # 4. Concurrent external modification of `reg_target` (shard AND base registrations table)
+            # during `_stage_and_verify_onboarding`: must refuse to clobber the registry and roll back
+            # any corpus/manifest writes performed earlier in the same run!
+            art1_target.write_bytes(art1)
+            ext_shard_bytes = b'{"law": "cn_05_099", "external": true}\n'
+            ext_shard_sha = hashlib.sha256(ext_shard_bytes).hexdigest()
+
+            def external_shard_edit_during_staging(**kwargs: object) -> None:
+                real_stage(**kwargs)  # type: ignore[arg-type]
+                shard_path.write_bytes(ext_shard_bytes)
+
+            with mock.patch.object(
+                ons, "_stage_and_verify_onboarding", side_effect=external_shard_edit_during_staging
+            ):
+                with self.assertRaisesRegex(
+                    ons.OnboardingRollbackConflictError,
+                    rf"{law_id}\.json: refusing to overwrite file modified concurrently after preflight inspection",
+                ):
+                    ons.onboard_statute(
+                        law_id,
+                        root=tmp_root,
+                        input_path=v2_dir,
+                        edition="2024-06-01",
+                        source_url="https://flk.npc.gov.cn/detail?id=v2",
+                        official_override=True,
+                        force=True,
+                    )
+            # External shard edit is preserved, AND earlier corpus/manifest writes were rolled back to v1!
+            self.assertEqual(hashlib.sha256(shard_path.read_bytes()).hexdigest(), ext_shard_sha)
+            self.assertEqual(art1_target.read_bytes(), art1)
+            self.assertEqual(hashlib.sha256(manifest_path.read_bytes()).hexdigest(), v1_manifest_sha)
+
+            # Test concurrent creation of shard during initial onboarding staging window as well.
+            art1_target.unlink()
+            art2_target.unlink()
+            (law_dir / "articles").rmdir()
+            manifest_path.unlink()
+            law_dir.rmdir()
+            shard_path.unlink()
+
+            def external_shard_create_during_staging(**kwargs: object) -> None:
+                real_stage(**kwargs)  # type: ignore[arg-type]
+                shard_path.parent.mkdir(parents=True, exist_ok=True)
+                shard_path.write_bytes(ext_shard_bytes)
+
+            with mock.patch.object(
+                ons, "_stage_and_verify_onboarding", side_effect=external_shard_create_during_staging
+            ):
+                with self.assertRaisesRegex(
+                    ons.OnboardingRollbackConflictError,
+                    rf"{law_id}\.json: refusing to overwrite entry created concurrently after preflight inspection",
+                ):
+                    ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir, edition="2023-12-29")
+            self.assertEqual(hashlib.sha256(shard_path.read_bytes()).hexdigest(), ext_shard_sha)
+            self.assertFalse(law_dir.exists())
+
+            # Test concurrent base-table (`scripts/norm_verify_registrations.json`) update during staging.
+            shard_path.unlink()
+            statute_meta = json.loads(
+                (tmp_root / "reports/national_300_skeleton_index.json").read_text(encoding="utf-8")
+            )["statutes"][0]
+            base_reg_path = (tmp_root / "scripts/norm_verify_registrations.json").resolve()
+            base_reg_path.write_bytes(
+                ons._json_bytes({
+                    "sources": [{
+                        "declaration": "NormSemanticsPilot.legacyOrganic",
+                        "owner": "CnLaw.Generated.Economic.NormVerify",
+                        "law": law_id,
+                        "edition": "2023-12-29",
+                        "effective": statute_meta["effective_date"],
+                        "items": "CnLawNational.N.Economic.S099.items",
+                        "statute": "CnLawNational.S.Economic.S099.statute",
+                        "fingerprint": "CnLawNational.S.Economic.S099.sha256",
+                        "sha256": statute_meta["sha256"],
+                    }],
+                    "groups": [],
+                })
+            )
+            ext_base_bytes = base_reg_path.read_bytes().replace(
+                b'"groups": []', b'"groups": [{"external": true}]'
+            )
+            ext_base_sha = hashlib.sha256(ext_base_bytes).hexdigest()
+
+            def external_base_edit_during_staging(**kwargs: object) -> None:
+                real_stage(**kwargs)  # type: ignore[arg-type]
+                base_reg_path.write_bytes(ext_base_bytes)
+
+            with mock.patch.object(
+                ons, "_stage_and_verify_onboarding", side_effect=external_base_edit_during_staging
+            ):
+                with self.assertRaisesRegex(
+                    ons.OnboardingRollbackConflictError,
+                    r"norm_verify_registrations\.json: refusing to overwrite file modified concurrently after preflight inspection",
+                ):
+                    ons.onboard_statute(law_id, root=tmp_root, input_path=input_dir)
+            self.assertEqual(hashlib.sha256(base_reg_path.read_bytes()).hexdigest(), ext_base_sha)
+            self.assertFalse(law_dir.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

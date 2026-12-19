@@ -894,6 +894,182 @@ class NormVerifyShardingTest(unittest.TestCase):
                 (False, None),
             )
 
+    def test_trailing_editorial_end_marker_parser_pure_unit(self) -> None:
+        """Pure zero-I/O check for trailing `（完）` stripping on final article vs lawful `完` prose."""
+        import parsers
+
+        non_final = parsers.Article(
+            law_id="cn_02_041",
+            article_no=1,
+            header_raw="第一条",
+            paragraphs=[
+                parsers.Paragraph(
+                    para_no=1,
+                    text="应当在三十日内完成，执行完毕后保持完整。（完）",
+                    line_no=3,
+                )
+            ],
+            open_texture=[],
+            source_file="corpus/national/cn_02_041/articles/第001条.md",
+            line_no=1,
+        )
+        final_with_marker = parsers.Article(
+            law_id="cn_02_041",
+            article_no=21,
+            header_raw="第二十一条",
+            paragraphs=[
+                parsers.Paragraph(
+                    para_no=1,
+                    text="本法自2016年1月1日起施行。（完）",
+                    line_no=3,
+                )
+            ],
+            open_texture=[],
+            source_file="corpus/national/cn_02_041/articles/第021条.md",
+            line_no=1,
+        )
+        parsers.strip_trailing_editorial_end_marker([non_final, final_with_marker])
+        self.assertEqual(non_final.full_text, "应当在三十日内完成，执行完毕后保持完整。（完）")
+        self.assertEqual(final_with_marker.full_text, "本法自2016年1月1日起施行。")
+        self.assertEqual(final_with_marker.paragraphs[0].text, "本法自2016年1月1日起施行。")
+
+        no_punct = parsers.Article(
+            law_id="cn_02_041",
+            article_no=21,
+            header_raw="第二十一条",
+            paragraphs=[parsers.Paragraph(para_no=1, text="详见附件（完）", line_no=3)],
+            open_texture=[],
+            source_file="corpus/national/cn_02_041/articles/第021条.md",
+            line_no=1,
+        )
+        parsers.strip_trailing_editorial_end_marker([no_punct])
+        self.assertEqual(no_punct.full_text, "详见附件（完）")
+
+    def test_trailing_editorial_end_marker_stripped_consistently_across_conformance_and_coverage(self) -> None:
+        """Verify trailing `（完）` on final article is stripped in parsing while keeping raw pins & lawful `完`."""
+        import norm_verify_registrations as nvr
+        import onboard_national_source as ons
+        import statute_catalog
+        from verification import check_semantics_conformance as csc
+
+        art1_raw = "# 第一条\n\n工作应当按期完成，核对完毕后归档保存完整。\n".encode("utf-8")
+        art21_with_marker = "# 第二十一条\n\n本法自2016年1月1日起施行。（完）\n".encode("utf-8")
+        art21_clean = "# 第二十一条\n\n本法自2016年1月1日起施行。\n".encode("utf-8")
+
+        def run_case(art21_bytes: bytes) -> tuple[list[str], dict[str, str], dict]:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_root = Path(tmp) / "repo"
+                pins = {
+                    "第001条.md": hashlib.sha256(art1_raw).hexdigest(),
+                    "第021条.md": hashlib.sha256(art21_bytes).hexdigest(),
+                }
+                body_sha = statute_catalog.instrument_body_digest(sorted(pins.items()))
+                assert body_sha is not None
+
+                s_dir = tmp_root / "CnLawNational/S/Constitutional"
+                n_dir = tmp_root / "CnLawNational/N/Constitutional"
+                s_dir.mkdir(parents=True)
+                n_dir.mkdir(parents=True)
+                (n_dir / "S041.lean").write_text("-- stub\n", encoding="utf-8")
+                (s_dir / "S041.lean").write_text(
+                    "\n".join([
+                        "namespace CnLawNational.S.Constitutional.S041",
+                        'def s_1 : Sec := ⟨"cn_02_041#art1", "cn_02_041", 1, .inForce, [("1", .inForce)], [], "法律/测试荣誉法/第001条.md", 1, 0, []⟩',
+                        'def s_21 : Sec := ⟨"cn_02_041#art21", "cn_02_041", 21, .inForce, [("1", .inForce)], [], "法律/测试荣誉法/第021条.md", 1, 0, []⟩',
+                        "end CnLawNational.S.Constitutional.S041",
+                        "",
+                    ]),
+                    encoding="utf-8",
+                )
+                (tmp_root / "reports").mkdir(parents=True)
+                (tmp_root / "reports/national_300_skeleton_index.json").write_bytes(
+                    ons._json_bytes({
+                        "pinned_mirror_commit": ons.COMMIT,
+                        "totals": {"live_statutes": 1},
+                        "statutes": [{
+                            "law_id": "cn_02_041",
+                            "module": "CnLawNational.S.Constitutional.S041",
+                            "department": "宪法相关法",
+                            "department_en": "Constitutional",
+                            "serial": 41,
+                            "title_zh": "中华人民共和国国家勋章和国家荣誉称号法",
+                            "short_title": "国家勋章和国家荣誉称号法",
+                            "mirror_path": "法律/测试荣誉法",
+                            "sha256": body_sha,
+                            "effective_date": "2016-01-01",
+                            "article_count": 2,
+                            "paragraph_count": 2,
+                            "sharded_parts": 0,
+                            "is_unnumbered_body": False,
+                        }],
+                    })
+                )
+                (tmp_root / "corpus/catalog").mkdir(parents=True)
+                mirror_bytes = ons._json_bytes({
+                    "commit": ons.COMMIT,
+                    "instruments": [{
+                        "path": "法律/测试荣誉法",
+                        "title": "中华人民共和国国家勋章和国家荣誉称号法",
+                        "effective": "2016-01-01",
+                        "articles": 2,
+                        "state": "text",
+                        "sha256": body_sha,
+                    }],
+                })
+                (tmp_root / "corpus/catalog/mirror_8cfb75c.json").write_bytes(mirror_bytes)
+                (tmp_root / "corpus/catalog/sources.json").write_bytes(
+                    ons._json_bytes({"sha256": {"mirror_8cfb75c.json": hashlib.sha256(mirror_bytes).hexdigest()}})
+                )
+                (tmp_root / "scripts").mkdir(parents=True)
+                (tmp_root / "scripts/norm_verify_registrations.json").write_text(
+                    '{"sources": [], "groups": []}\n',
+                    encoding="utf-8",
+                )
+
+                in_dir = Path(tmp) / "input"
+                in_dir.mkdir()
+                (in_dir / "第001条.md").write_bytes(art1_raw)
+                (in_dir / "第021条.md").write_bytes(art21_bytes)
+
+                res = ons.onboard_statute("cn_02_041", root=tmp_root, input_path=in_dir, edition="2015-12-27")
+                self.assertEqual(res["status"], "onboarded")
+                # Raw pinned bytes and body_sha256 == statute_sha256 remain untouched!
+                self.assertEqual(
+                    (tmp_root / "corpus/national/cn_02_041/articles/第021条.md").read_bytes(),
+                    art21_bytes,
+                )
+                manifest_row = json.loads(
+                    (tmp_root / "corpus/national/cn_02_041/source.json").read_text(encoding="utf-8")
+                )[0]
+                self.assertEqual(manifest_row["body_sha256"], body_sha)
+                self.assertEqual(manifest_row["statute_sha256"], body_sha)
+                self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
+
+                regs = nvr.load_registrations(
+                    tmp_root / "scripts/norm_verify_registrations.json",
+                    root=tmp_root,
+                )
+                src = regs["sources"][0]
+                rows = csc.complete_source_rows(src, root=tmp_root)
+                parsed_arts = nvr.complete_source_articles(src, root=tmp_root)
+                units = nv.independently_pinned_units(src, 21, 0, parsed_articles=parsed_arts)
+                conclusion = nv.full_article_conclusion(units, [], [], [])
+                return rows, units, conclusion
+
+        rows_marker, units_marker, conc_marker = run_case(art21_with_marker)
+        rows_clean, units_clean, conc_clean = run_case(art21_clean)
+
+        self.assertEqual(rows_marker, rows_clean)
+        self.assertFalse(any("（完）" in r for r in rows_marker))
+        self.assertTrue(any("完成" in r and "完毕" in r and "完整" in r for r in rows_marker))
+        self.assertEqual(
+            units_marker,
+            {"0": "本法自2016年1月1日起施行。", "1": "本法自2016年1月1日起施行。"},
+        )
+        self.assertEqual(units_marker, units_clean)
+        self.assertEqual(conc_marker["material"], 15)
+        self.assertEqual(conc_clean["material"], 15)
+
 
 if __name__ == "__main__":
     unittest.main()
