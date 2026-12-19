@@ -48,3 +48,22 @@ private def ordinary (key : ObjectId) : FactStatus :=
 #guard votingAndCandidacy.model.expected.disregardedFacets.all (fun ignored =>
   eligibility votingAndCandidacy.voteRight .established (some 18)
     (fun key => if key == ignored then .established else ordinary key) == .established)
+
+private def adultVoter : ObjectId := ⟨"case.citizen"⟩
+private def anotherVoter : ObjectId := ⟨"case.another-citizen"⟩
+private def eligibleWith (age : Nat) (recordHolder : ObjectId) (lossStatus : FactStatus) :=
+  votingAndCandidacy.eligibilityAt Nat 2018 adultVoter votingAndCandidacy.voteRight .established
+    (fun instant who role => if instant == 2018 && who == adultVoter && role == votingAndCandidacy.citizen
+      then .established else .negated)
+    (fun instant who act unit => if instant == 2018 && who == adultVoter &&
+      act == votingAndCandidacy.ageReached && unit == votingAndCandidacy.fullYears then some age else none)
+    (fun instant who basis act right facet =>
+      if instant == 2018 && who == recordHolder && basis == votingAndCandidacy.deprivationBasis &&
+        act == votingAndCandidacy.deprivationAct && right == votingAndCandidacy.politicalRights &&
+        facet == votingAndCandidacy.political then lossStatus else .undetermined)
+#guard eligibleWith 17 adultVoter .negated == .negated
+#guard eligibleWith 18 adultVoter .negated == .established
+#guard eligibleWith 18 adultVoter .established == .negated
+#guard eligibleWith 18 anotherVoter .established == .undetermined
+#guard votingAndCandidacy.roleForRight votingAndCandidacy.candidacyRight
+  == some (.right, votingAndCandidacy.standsForElection)

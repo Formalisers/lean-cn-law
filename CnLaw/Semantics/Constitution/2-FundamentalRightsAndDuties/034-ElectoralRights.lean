@@ -30,13 +30,17 @@ formalized_article article34
             use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
         -- AI 层级原文：动词短语·修饰｜年满十八周岁的
         | VERB .adjunction
-          | VERB "年满"
+          | VERB "年满" =>
+              model_word ageReached : ObjectId := ⟨"cn.constitution.art34.ageReached"⟩ =>
+                { explanation := "年满是达到边界，不要求超过十八岁。", value := .term ageReached }
           -- AI 层级原文：名词短语｜十八周岁
           | NOUN
             | NUM "十八" =>
                 model_word minimumAge : Nat := 18 =>
                   { explanation := "最低年龄为十八周岁；不把居住期限当作年龄条件。", value := .term minimumAge }
-            | NOUN "周岁"
+            | NOUN "周岁" =>
+                model_word fullYears : ObjectId := ⟨"cn.constitution.art34.completedYears"⟩ =>
+                  { explanation := "年龄按整周岁，不以居住期限或其他时间替代。", value := .term fullYears }
           | PART "的"
         | NOUN "公民" =>
             use_term protectListedOwnership.citizenTerm =>
@@ -48,7 +52,9 @@ formalized_article article34
         -- AI 层级原文：动词短语·修饰｜不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限
         | VERB .adjunction
           | ADV "不"
-          | VERB "分"
+          | VERB "分" =>
+              model_word discriminate : ObjectId := ⟨"cn.constitution.art34.separateByAttribute"⟩ =>
+                { explanation := "本句显式否定这种分类操作，所列属性不进入资格条件。", value := .term discriminate }
           -- AI 层级原文：名词短语｜民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限
           | NOUN
             | NOUN "民族" =>
@@ -69,46 +75,60 @@ formalized_article article34
             | PUNCT "、"
             -- AI 层级原文：名词短语｜家庭出身
             | NOUN .conj
-              | NOUN "家庭"
+              | NOUN "家庭" =>
+                  model_word family : ObjectId := ⟨"cn.constitution.art34.family"⟩ =>
+                    { explanation := "限定不得作为条件的是家庭出身。", value := .term family }
               | NOUN "出身" =>
                   model_word familyOrigin : ObjectId := ⟨"cn.constitution.art34.familyOrigin"⟩ =>
                     { explanation := "不得据此区别本条两个权利的资格。", value := .term familyOrigin }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜宗教信仰
             | NOUN .conj export_term religiousBeliefTerm
-              | NOUN "宗教"
+              | NOUN "宗教" =>
+                  model_word religion : ObjectId := ⟨"cn.constitution.art34.religion"⟩ =>
+                    { explanation := "限定此处列举信仰的类型，不用于判断选举资格。", value := .term religion }
               | NOUN "信仰" =>
                   model_word religiousBelief : ObjectId := ⟨"cn.constitution.religiousBelief"⟩ =>
                     { explanation := "宗教信仰是本条不应区分的属性，不是取得选举资格的条件。", value := .term religiousBelief }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜教育程度
             | NOUN .conj
-              | NOUN "教育"
+              | NOUN "教育" =>
+                  model_word education : ObjectId := ⟨"cn.constitution.art34.education"⟩ =>
+                    { explanation := "教育程度不同不改变本条资格。", value := .term education }
               | NOUN "程度" =>
                   model_word educationLevel : ObjectId := ⟨"cn.constitution.art34.educationLevel"⟩ =>
                     { explanation := "不得据此区别本条两个权利的资格。", value := .term educationLevel }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜财产状况
             | NOUN .conj
-              | NOUN "财产"
+              | NOUN "财产" =>
+                  model_word property : ObjectId := ⟨"cn.constitution.art34.property"⟩ =>
+                    { explanation := "财产状况不同不改变本条资格。", value := .term property }
               | NOUN "状况" =>
                   model_word propertyStatus : ObjectId := ⟨"cn.constitution.art34.propertyStatus"⟩ =>
                     { explanation := "不得据此区别本条两个权利的资格。", value := .term propertyStatus }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜居住期限
             | NOUN .conj
-              | VERB "居住"
+              | VERB "居住" =>
+                  model_word residence : ObjectId := ⟨"cn.constitution.art34.residence"⟩ =>
+                    { explanation := "居住期限不是年龄，也不是本条排除的依据。", value := .term residence }
               | NOUN "期限" =>
                   model_word residenceLength : ObjectId := ⟨"cn.constitution.art34.residenceLength"⟩ =>
                     { explanation := "不得据此区别本条两个权利的资格。", value := .term residenceLength }
         | PUNCT "，"
         | ADV "都"
-        | VERB "有"
+        | VERB "有" =>
+            model_word entitled : NKind := .right =>
+              { explanation := "有两项权利，不由本条确认已完成选举。", value := .term entitled }
         -- AI 层级原文：名词短语｜选举权和被选举权
         | NOUN
           -- AI 层级原文：名词短语｜选举权
           | NOUN export_term votingRightTerm
-            | VERB "选举"
+            | VERB "选举" =>
+                model_word votes : ObjectId := ⟨"cn.constitution.art34.actOfVoting"⟩ =>
+                  { explanation := "主动选举与被选举角色有别。", value := .term votes }
             | NOUN "权" =>
                 model_word voteRight : ObjectId := ⟨"cn.constitution.rightToVote"⟩ =>
                   { explanation := "与被选举权是不同权利。", value := .term voteRight }
@@ -116,7 +136,9 @@ formalized_article article34
           -- AI 层级原文：名词短语｜被选举权
           | NOUN .conj export_term candidacyRightTerm
             | AUX "被"
-            | VERB "选举"
+            | VERB "选举" =>
+                model_word standsForElection : ObjectId := ⟨"cn.constitution.art34.actOfBeingElected"⟩ =>
+                  { explanation := "被选举权不等同于有选票或已经当选。", value := .term standsForElection }
             | NOUN "权" =>
                 model_word candidacyRight : ObjectId := ⟨"cn.constitution.rightToStandForElection"⟩ =>
                   { explanation := "与选举权共用身份、周岁和法定例外条件。", value := .term candidacyRight }
@@ -132,7 +154,16 @@ formalized_article article34
               [votingAndCandidacy.ethnicity, votingAndCandidacy.race, votingAndCandidacy.sex,
                 votingAndCandidacy.occupation, votingAndCandidacy.familyOrigin, votingAndCandidacy.religiousBelief,
                 votingAndCandidacy.educationLevel, votingAndCandidacy.propertyStatus,
-                votingAndCandidacy.residenceLength] => node }
+                votingAndCandidacy.residenceLength] =>
+            model_phrase nonDiscrimination :
+              (PropertyAttribution ObjectId (List ObjectId × List ObjectId)) :=
+              ⟨votingAndCandidacy.discriminate, (disregardedFacets,
+                [votingAndCandidacy.family, votingAndCandidacy.religion, votingAndCandidacy.education,
+                 votingAndCandidacy.property, votingAndCandidacy.residence])⟩ =>
+            model_phrase roleForRight : (ObjectId → Option (NKind × ObjectId)) :=
+              (fun id => if id == votingAndCandidacy.voteRight then some (votingAndCandidacy.entitled, votingAndCandidacy.votes)
+                else if id == votingAndCandidacy.candidacyRight then
+                  some (votingAndCandidacy.entitled, votingAndCandidacy.standsForElection) else none) => node }
     | PUNCT "；"
     -- AI 层级原文：从句｜但是依照法律被剥夺政治权利的人除外
     | S
@@ -154,12 +185,16 @@ formalized_article article34
                 { explanation := "应核实实际剥夺且仍适用，不能仅凭受到调查或处罚。", value := .term deprivationAct }
           -- AI 层级原文：名词短语｜政治权利
           | NOUN export_term politicalRightsTerm
-            | NOUN "政治"
+            | NOUN "政治" =>
+                model_word political : ObjectId := ⟨"cn.constitution.art34.politicalScope"⟩ =>
+                  { explanation := "限定被依法剥夺的须是政治权利。", value := .term political }
             | NOUN "权利" =>
                 model_word politicalRights : ObjectId := ⟨"cn.constitution.politicalRights"⟩ =>
                   { explanation := "例外的剥夺对象是政治权利，而非任何权利。", value := .term politicalRights }
           | PART "的"
-        | NOUN "人"
+        | NOUN "人" =>
+            model_word person : ObjectId := ⟨"cn.constitution.art34.personFacingDeprivation"⟩ =>
+              { explanation := "例外针对被依法剥夺权利的这个人，不从别人的情况推及。", value := .term person }
       | VERB "除外" =>
           model_word exception : (FactStatus → FactStatus → FactStatus → FactStatus) :=
             (fun basis actual target => basis.and (actual.and target)) =>
@@ -174,6 +209,21 @@ formalized_article article34
                       (years.map (fun age => .ofBool (decide (votingAndCandidacy.minimumAge ≤ age)))).getD .undetermined,
                       votingAndCandidacy.exception (evidence votingAndCandidacy.deprivationBasis)
                         (evidence votingAndCandidacy.deprivationAct) (evidence votingAndCandidacy.politicalRights))
+                else .negated) =>
+            model_phrase eligibilityAt :
+              ((Time : Type) → Time → ObjectId → ObjectId → FactStatus →
+                (Time → ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → ObjectId → ObjectId → Option Nat) →
+                (Time → ObjectId → ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                FactStatus) :=
+              (fun _ instant individual requested scope identity years loss =>
+                if requested == votingAndCandidacy.voteRight || requested == votingAndCandidacy.candidacyRight then
+                  let age := (years instant individual votingAndCandidacy.ageReached votingAndCandidacy.fullYears).map
+                    (fun attained => FactStatus.ofBool (decide (votingAndCandidacy.minimumAge ≤ attained)))
+                  votingAndCandidacy.entitlement.activeStatus
+                    (scope, identity instant individual votingAndCandidacy.citizen, age.getD .undetermined,
+                     loss instant individual votingAndCandidacy.deprivationBasis votingAndCandidacy.deprivationAct
+                       votingAndCandidacy.politicalRights votingAndCandidacy.political)
                 else .negated) => node }
     | PUNCT "。"
 
