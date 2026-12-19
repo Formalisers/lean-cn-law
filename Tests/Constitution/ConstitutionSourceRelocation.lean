@@ -1,3 +1,4 @@
+import CnLaw.Syntax.Continuity
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Syntax.Article
@@ -210,3 +211,90 @@ private def wrongPrintedStart : RetainedSource Edition ReviewTypeBinding String 
   RetainedSource.atPrintedAddress editionFamily model fun ref article quote =>
     some (CnLaw.LawSource.SourceText.inEdition ref article "2" quote)
 #guard (wrongPrintedStart.readingAt .enacted1982).isNone
+
+-- Synthetic archive only. Identical words in a different article do not
+-- establish a link. An explicit retained link changes the printed number.
+private def movedIndex : CnLaw.LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001", [(5, [(oldClause, [(["1982-12-04", "1988-04-12", "1993-03-29",
+      "1999-03-15", "2004-03-14"], "1")])]), (6, [(oldClause, [(["2018-03-11"], "3")])])]⟩
+private def movedArchive : RetainedArchive :=
+  ⟨movedIndex, [(5, "2018-03-11", 6)]⟩
+
+private def linked (archive : RetainedArchive) : RetainedSource Edition ReviewTypeBinding String :=
+  RetainedSource.atPrintedAddress editionFamily model archive.index.find? archive.renumberings
+
+#guard ((linked movedIndex).readingAt .amended2018).isNone
+#guard ((linked movedArchive).readingAt .amended2018).any fun r =>
+  decide (r.source = editionFamily.source .amended2018 6 "3" oldClause)
+#guard [[(5, "2018-03-11", 6), (5, "2018-03-11", 6)], [(5, "2018-03-11", 7)],
+    [(5, "2004-03-14", 6)], [(4, "2018-03-11", 6)]].all fun links =>
+  ((linked ⟨movedIndex, links⟩).readingAt .amended2018).isNone
+
+formalized_article renumberedFixture retained_from .enacted1982
+  locate_sources movedArchive where
+  | S renumberedWords source 5 "1"
+    | NOUN "国家"
+    | VERB "维护"
+    | NOUN export_term renumberedTerm
+      | NOUN "社会主义"
+      | NOUN "法制" =>
+          model_word root_field value : String := "unchanged-type-value" =>
+            { explanation := "定位回归，不产生新的法律解释。", value := .term value }
+    | PART "的"
+    | NOUN "统一"
+    | CCONJ "和"
+    | NOUN "尊严"
+    | PUNCT "。"
+
+#guard (renumberedWords.modelAt .enacted1982).map (·.expected.value) ==
+  (renumberedWords.modelAt .amended2018).map (·.expected.value)
+#guard (renumberedWords.modelAt .amended2018).any fun m =>
+  m.expected.value == "unchanged-type-value" &&
+  decide (m.reading.source = editionFamily.source .amended2018 6 "3" oldClause)
+#guard renumberedWords.termEntries.length == 6
+#guard (Terminology.lookup renumberedWords.termEntries "社会主义法制").map
+  (fun (entry, _) => entry.recordedWindows.length) == [6]
+
+private def transition := Article.compareFragmentAcross? renumberedFixture
+  `renumberedWords .enacted1982 .amended2018 [] []
+
+#guard transition.any fun item =>
+  item.syntaxChange.sameWording && item.syntaxChange.sameShape &&
+    item.syntaxChange.priorSource.provision.article == 5 &&
+    item.syntaxChange.nextSource.provision.article == 6
+-- No implicit correspondence for two unlinked trees or duplicate clause keys.
+#guard match (renumberedFixture .enacted1982).head?, (renumberedFixture .amended2018).head? with
+  | some first, some last => (first.tree.compareFragment? last.tree [] []).isNone
+  | _, _ => false
+#guard (Article.compareFragmentAcross? (fun e => renumberedFixture e ++ renumberedFixture e)
+  `renumberedWords .enacted1982 .amended2018 [] []).isNone
+
+private def moving : ClauseAddress := (5, `renumberedWords)
+private def moved : ClauseAddress := (6, `renumberedWords)
+private def checkLinks (ps : List ArticleProjection) :=
+  ClauseLineage.complete ps ⟨"cn_01_001", "1982-12-04"⟩ ⟨"cn_01_001", "2018-03-11"⟩
+private def oneMove := checkLinks [renumberedFixture.reviewProjection]
+#guard oneMove [.retained moving moved]
+#guard !oneMove []
+#guard !oneMove [.retained moved moving]
+#guard !oneMove [.retained moving moved, .inserted moved]
+
+-- A second clause exists on just one side of each synthetic event.
+private def extra (edition : String) : ArticleProjection :=
+  ⟨relocationIndexFixture.reviewProjection.sentences.filter
+    (·.source.provision.edition == edition)⟩
+private def extraKey : ClauseAddress := (5, `sameWords)
+private def division := checkLinks [renumberedFixture.reviewProjection, extra "2018-03-11"]
+private def merger := checkLinks [renumberedFixture.reviewProjection, extra "1982-12-04"]
+#guard division [.split moving moved extraKey]
+#guard merger [.merged moving extraKey moved]
+#guard !division [.retained moving moved]
+#guard !merger [.retained moving moved]
+#guard !division [.split moving moved moved]
+#guard !merger [.merged moving moving moved]
+
+#guard !ClauseLineage.complete [renumberedFixture.reviewProjection]
+  ⟨"cn_01_001", "missing"⟩ ⟨"cn_01_001", "2018-03-11"⟩ [.inserted moved]
+#guard !checkLinks [renumberedFixture.reviewProjection, renumberedFixture.reviewProjection]
+  [.retained moving moved]
+#guard !oneMove [.retained moving moved, .removed moving]

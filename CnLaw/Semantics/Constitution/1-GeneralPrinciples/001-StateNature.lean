@@ -667,6 +667,11 @@ formalized_article article1
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }
     | PUNCT "。"
 
+/-- 第二款的禁令继续保留，2018 年在它之前新增一句。 -/
+@[legal_auxiliary "AI: explicit clause insertion checked against both edition trees"]
+def article1.amendment2018 : List CnLaw.Syntax.ClauseLineage :=
+  [.inserted (1, `partyLeadership)]
+
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
@@ -684,6 +689,18 @@ private def ban := "禁止任何组织或者个人破坏社会主义制度。"
 private def rows := article1.reviewProjection.sentences
 
 #guard rows.length == 19
+
+-- Six actual projections. The common root keys carry unchanged clauses.
+-- The new sentence needs its own mark even though the paragraph survives.
+private def succession (a b : String) (changes : List ClauseLineage) :=
+  ClauseLineage.complete [article1.reviewProjection] ⟨"cn_01_001", a⟩ ⟨"cn_01_001", b⟩ changes
+
+#guard [("1982-12-04", "1988-04-12"), ("1988-04-12", "1993-03-29"),
+    ("1993-03-29", "1999-03-15"), ("1999-03-15", "2004-03-14")].all
+  fun (a, b) => succession a b []
+#guard succession "2004-03-14" "2018-03-11" article1.amendment2018
+#guard !succession "2004-03-14" "2018-03-11" []
+
 #guard ["1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15", "2004-03-14",
     "2018-03-11"].all fun edition =>
   let sentences := rows.filter (·.source.provision.edition == edition)

@@ -417,7 +417,7 @@ private def declarations (index : List Entry) : List Entry := Id.run do
         if let some first := distinct[pos]? then
           let p := entry.source.provision
           let q := first.source.provision
-          if p.law == q.law && p.article == q.article &&
+          if p.law == q.law &&
               entry.source.quotation == first.source.quotation && entry.spelling == first.spelling &&
               entry.firstToken == first.firstToken && entry.tokenCount == first.tokenCount &&
               entry.sourceSegments == first.sourceSegments &&
@@ -1686,20 +1686,41 @@ def RetainedSource.fromHistory [DecidableEq Edition] (history : Versioned Editio
     RetainedSource Edition Component Value :=
   ⟨fun e => (history.ruleAt? e).map (·.reading), fun e _ => history.expectedAt? e⟩
 
-/-- Select the same checked text at its actual printed address in an edition.
-An externally justified locator may move the paragraph, never the instrument,
-article, edition or quoted text. The typed sentence is not reconstructed. -/
+/-- AI: Explicit edition links for one retained article, not a search for
+matching text across the statute. Each target must resolve in the archive. -/
+structure RetainedArchive where
+  index : CnLaw.LawSource.PrintedSentenceIndex
+  renumberings : List (CnLaw.ArticleId × String × CnLaw.ArticleId) := []
+
+instance : Coe CnLaw.LawSource.PrintedSentenceIndex RetainedArchive :=
+  ⟨fun index => ⟨index, []⟩⟩
+
+/-- Keep the original number unless exactly one link says it changed.
+A link cannot redirect the base edition, even to identical words. -/
+private def retainedNumber? (base : CnLaw.LawSource.Provision)
+    (edition : String) (links : List (CnLaw.ArticleId × String × CnLaw.ArticleId)) :
+    Option CnLaw.ArticleId :=
+  match links.filter (fun row => row.1 == base.article && row.2.1 == edition) with
+  | [] => some base.article
+  | [(_, _, target)] => if edition == base.edition then none else some target
+  | _ => none
+
+/-- Retain the checked model at the exact edition-specific printed address.
+The locator alone cannot establish continuity across article numbers. -/
 def RetainedSource.atPrintedAddress [DecidableEq Edition] {Value : Type} {Component : Type u}
     (family : CnLaw.Edition.Family Edition) (base : LegalModel Value)
     (locate : CnLaw.Edition.Reference → CnLaw.ArticleId → String →
-      Option CnLaw.LawSource.SourceText) : RetainedSource Edition Component Value :=
+      Option CnLaw.LawSource.SourceText)
+    (links : List (CnLaw.ArticleId × String × CnLaw.ArticleId) := []) :
+    RetainedSource Edition Component Value :=
   ⟨fun edition => do
       let ref ← family.reference? edition
-      let source ← locate ref base.provision.article base.quotation
+      let number ← retainedNumber? base.provision ref.key links
+      let source ← locate ref number base.quotation
       guard (source.provision.law == .registered ref.instrument &&
         source.provision.law == base.provision.law &&
         source.provision.edition == ref.key &&
-        source.provision.article == base.provision.article &&
+        source.provision.article == number &&
         !source.provision.paragraph.isEmpty &&
         (ref.key != base.provision.edition || source.provision.paragraph == base.provision.paragraph) &&
         source.quotation == base.quotation)
@@ -1792,16 +1813,16 @@ policies that remove tokens require the general per-edition tree route. -/
 def ArticleSentence.checkedPrintedSourceFor {Edition Value : Type} {Component : Type u}
     [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
     (editions : List Edition) (base : LegalModel Value)
-    (archive : CnLaw.LawSource.PrintedSentenceIndex)
+    (archive : RetainedArchive)
     (tree : ClauseTree Component)
     (_stable : (tree.indexedEditionReviews 0).2.isEmpty = true := by decide)
     (_wording : ((tree.layout.tree? (tree.components.map SourceComponent.text)).bind
       (fun realized => ReadingTree.bind? realized base.reading)).isSome = true := by decide)
     (_sources : (!editions.isEmpty && editions.all (fun e =>
-      ((RetainedSource.atPrintedAddress (Component := Component) family base archive.find?).readingAt e).isSome))
+      ((RetainedSource.atPrintedAddress (Component := Component) family base archive.index.find? archive.renumberings).readingAt e).isSome))
         = true := by decide +kernel) : Edition → Option (RetainedSentenceBinding Value) :=
   let source : RetainedSource Edition Component Value :=
-    RetainedSource.atPrintedAddress family base archive.find?
+    RetainedSource.atPrintedAddress family base archive.index.find? archive.renumberings
   fun edition => if editions.contains edition then
     retainedTreeBinding? key family (RetainedNode.fixed tree) source.readingAt source.evaluate edition
   else none

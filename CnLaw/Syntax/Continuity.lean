@@ -86,13 +86,11 @@ structure SubtreeTransition where
   pathChanged : Bool
   contextChanged : Bool
 
-/-- AI: Compare an explicit pair of corresponding fragments. Equal wording alone never
-certifies unchanged meaning; reattachment and neighboring changes remain observable. -/
-def ReadingTree.compareFragment? (before after : ReadingTree) (fromPath toPath : ChildPath) :
+private def comparedFragments? (before after : ReadingTree) (fromPath toPath : ChildPath) :
     Option SubtreeTransition := do
   let oldSource := before.reading.source
   let newSource := after.reading.source
-  unless sameLocation oldSource.provision newSource.provision &&
+  unless oldSource.provision.law == newSource.provision.law &&
       oldSource.provision.edition != newSource.provision.edition do none
   let a ← before.tree.locate? fromPath
   let b ← after.tree.locate? toPath
@@ -101,6 +99,12 @@ def ReadingTree.compareFragment? (before after : ReadingTree) (fromPath toPath :
   return ⟨oldSource, newSource, (a.offset, a.offset + aText.length),
     (b.offset, b.offset + bText.length), aText == bText, a.fragment.shape == b.fragment.shape,
     fromPath != toPath, a.parents != b.parents⟩
+
+/-- Without a shared clause identity two bare trees must retain their address. -/
+def ReadingTree.compareFragment? (before after : ReadingTree) (fromPath toPath : ChildPath) :
+    Option SubtreeTransition := do
+  guard (sameLocation before.reading.source.provision after.reading.source.provision)
+  comparedFragments? before after fromPath toPath
 
 /-- AI: Clause-level provenance alongside the fragment transition. Reviewers can see
 that an identical subtree may be exposed under a different set of edition-bound readings. -/
@@ -115,7 +119,7 @@ def Article.compareFragmentAcross? (article : Article Edition) (key : Lean.Name)
     (before after : Edition) (fromPath toPath : ChildPath) : Option ArticleFragmentTransition := do
   let [prior] := (article before).filter (·.key == key) | none
   let [next] := (article after).filter (·.key == key) | none
-  let change ← prior.tree.compareFragment? next.tree fromPath toPath
+  let change ← comparedFragments? prior.tree next.tree fromPath toPath
   return ⟨change, prior.subreadings.map (·.2.id), next.subreadings.map (·.2.id)⟩
 
 /-- AI: Guard each replacement by the old subtree's full shape, not just its position.
@@ -199,4 +203,58 @@ def ReadingTree.reconstructWithin [LE Instant] [DecidableLE Instant]
     else .inconsistentHistory
   else .outsideVerifiedCoverage
 
+/-- A clause key is local to the article in its own edition. This address is
+resolved against the actual tree, never against a caller-supplied quotation. -/
+abbrev ClauseAddress := CnLaw.ArticleId × Lean.Name
+
+/-- One event links groups, not the Cartesian product of all their members.
+A split or merger records provenance only. It does not transfer interpretations. -/
+inductive ClauseLineage where
+  | retained (prior next : ClauseAddress)
+  | revised (prior next : ClauseAddress)
+  | inserted (next : ClauseAddress)
+  | removed (prior : ClauseAddress)
+  | split (prior : ClauseAddress) (first second : ClauseAddress) (others : List ClauseAddress := [])
+  | merged (first second : ClauseAddress) (next : ClauseAddress) (others : List ClauseAddress := [])
+
+def ClauseLineage.ends : ClauseLineage → List ClauseAddress × List ClauseAddress
+  | .retained a b | .revised a b => ([a], [b])
+  | .inserted b => ([], [b])
+  | .removed a => ([a], [])
+  | .split a b c ds => ([a], b :: c :: ds)
+  | .merged a b c ds => (a :: b :: ds, [c])
+
+private def clauseAddress (row : SentenceProjection) : ClauseAddress :=
+  (row.source.provision.article, row.legacyDeclarationKey)
+
+/-- Audit both editions independently. No inference from adjacent numbers.
+Only an unchanged tree at the same authored key and article can be implicit.
+Callers supply the complete review projections of the affected articles. -/
+def ClauseLineage.complete (projections : List ArticleProjection)
+    (prior next : CnLaw.Edition.Reference) (events : List ClauseLineage) : Bool := Id.run do
+  if prior.instrument != next.instrument || prior.key == next.key then return false
+  let atEdition := fun (ref : CnLaw.Edition.Reference) =>
+    (projections.flatMap (·.sentences)).filter fun row =>
+      let p := row.source.provision
+      p.law == .registered ref.instrument && p.edition == ref.key
+  let old := atEdition prior
+  let new := atEdition next
+  if old.isEmpty || new.isEmpty then return false
+  let left := events.flatMap (·.ends.1)
+  let right := events.flatMap (·.ends.2)
+  let oldKeys := old.map clauseAddress
+  let newKeys := new.map clauseAddress
+  if [oldKeys, newKeys, left, right].any (fun xs => xs.eraseDups.length != xs.length) ||
+      !left.all oldKeys.contains || !right.all newKeys.contains then return false
+  let unchanged := fun (a b : ClauseAddress) =>
+    old.any fun x => clauseAddress x == a && new.any fun y =>
+      clauseAddress y == b && x.source.quotation == y.source.quotation &&
+      x.tree.shape == y.tree.shape
+  for event in events do
+    if let .retained a b := event then
+      if !unchanged a b then return false
+  let implicitOld := oldKeys.filter (!left.contains ·)
+  let implicitNew := newKeys.filter (!right.contains ·)
+  return implicitOld.length == implicitNew.length &&
+    implicitOld.all fun k => implicitNew.contains k && unchanged k k
 end CnLaw.Syntax
