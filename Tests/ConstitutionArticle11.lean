@@ -158,3 +158,19 @@ private def withoutLegalMarker (tree : ClauseTree ReviewTypeBinding) : ClauseTre
     if head == marketComponent.listedPrivateHead && character == marketComponent.listedIndividualCharacter
       then .established else .negated)
   (fun _ _ _ => .established) == .negated
+
+-- Later inclusion of other non-public economies must not change rights in the earlier edition.
+private def otherRightsAt (edition : Edition) (rightsStatus interestsStatus : FactStatus) :=
+  (protectRights.modelAt edition).map fun m =>
+    m.expected.2 .established protectRights.state
+      (fun id => if id == marketComponent.nonPublicEconomy then .established else .negated)
+      (fun law target => if law != protectRights.lawfulness then .negated
+        else if target == protectRights.right then rightsStatus
+        else if target == protectRights.interest then interestsStatus else .negated)
+
+#guard otherRightsAt .amended1999 .established .established
+  == some [(.duty, protectRights.right, .negated), (.duty, protectRights.interest, .negated)]
+#guard otherRightsAt .amended2004 .negated .undetermined
+  == some [(.duty, protectRights.right, .negated), (.duty, protectRights.interest, .undetermined)]
+#guard otherRightsAt .amended2018 .undetermined .established
+  == some [(.duty, protectRights.right, .undetermined), (.duty, protectRights.interest, .established)]

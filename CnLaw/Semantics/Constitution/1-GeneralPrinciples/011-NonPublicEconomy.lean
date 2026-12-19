@@ -51,7 +51,7 @@ formalized_article article11
         -- AI 层级原文：名词短语｜个体经济
         | NOUN export_term individualEconomyTerm
           | ADJ "个体" =>
-              model_word individualCharacter : ObjectId := ⟨"cn.constitution.art11.individualCharacter"⟩ =>
+              model_word root_field individualCharacter : ObjectId := ⟨"cn.constitution.art11.individualCharacter"⟩ =>
                 { explanation := "个体性质不同于后来条文中的私营。", value := .term individualCharacter }
           | NOUN "经济" =>
               model_word individualHead : ObjectId := ⟨"cn.constitution.art11.individualEconomy"⟩ =>
@@ -120,7 +120,7 @@ formalized_article article11
         -- AI 层级原文：名词短语｜私营经济
         | NOUN export_term privateEconomyTerm
           | ADJ "私营" =>
-              model_word privateCharacter : ObjectId := ⟨"cn.constitution.art11.privateCharacter"⟩ =>
+              model_word root_field privateCharacter : ObjectId := ⟨"cn.constitution.art11.privateCharacter"⟩ =>
                 { explanation := "限定经营形态，不与个体经济同义。", value := .term privateCharacter }
           | NOUN "经济" =>
               model_word privateHead : ObjectId := ⟨"cn.constitution.art11.privateEconomy"⟩ =>
@@ -227,7 +227,7 @@ formalized_article article11
         -- AI 层级原文：名词短语｜非公有制经济
         | NOUN export_term nonPublicEconomyTerm
           | ADJ "非公有制" =>
-              model_word nonPublicCharacter : ObjectId := ⟨"cn.constitution.art11.nonPublicOwnershipCharacter"⟩ =>
+              model_word root_field nonPublicCharacter : ObjectId := ⟨"cn.constitution.art11.nonPublicOwnershipCharacter"⟩ =>
                 { explanation := "是未封闭列举的上位所有制性质，不表示任何不属于公有的对象都是经济活动。", value := .term nonPublicCharacter }
           | NOUN "经济" =>
               model_word nonPublicHead : ObjectId := ⟨"cn.constitution.art11.nonPublicEconomy"⟩ =>
@@ -299,10 +299,11 @@ formalized_article article11
               source := source
               methods := [.literal]
               conclusion := "保护当版所列经济的合法权利和利益。"
-              scopeNote := "旧版首款第二句仅列个体；1999 年移到第二款并列私营，2004 年扩至其他非公有制经济。"
+              scopeNote := "旧版首款第二句仅列个体；1999 年移到第二款并列私营，2004 年扩至其他非公有制经济；权利和利益历版都分别核证。"
             },
          fun _ tree => do
             let protect ← (protectionAtNode tree).join
+            let individual ← (individualScopeAtNode tree).join
             let privateEconomy ← privateScopeAtNode tree
             let other ← otherScopeAtNode tree
             let owner ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
@@ -316,7 +317,7 @@ formalized_article article11
                 (rule.effect, target,
                   rule.activeStatus
                     (if actor == owner then inScope else .negated,
-                     classify individualSupplement.individualEconomy,
+                     classify individual,
                      privateEconomy.elim .negated classify,
                      other.elim .negated classify,
                      legal lawful target)))⟩)
@@ -344,8 +345,14 @@ formalized_article article11
         | NOUN .adjunction
           -- AI 层级原文：名词短语｜个体经济
           | NOUN
-            | ADJ "个体"
-            | NOUN "经济"
+            | ADJ "个体" =>
+                model_word individualCharacter : ObjectId := individualSupplement.individualCharacter =>
+                  { explanation := "此项是个体经济，不把它和后来增加的私营、其他经济混同。",
+                    value := .term individualCharacter }
+            | NOUN "经济" =>
+                model_word individualScope : ObjectId := individualSupplement.individualEconomy
+                  at_slot ⟨`individualScope, .nominal⟩ =>
+                  { explanation := "保护对象所属的第一个经济类别，历版沿用。", value := .term individualScope }
             , { formalization := fun node => use_term individualSupplement.individualEconomyTerm => node }
           | ([node_version retained_from .enacted1982 through .amended1993 absent,
               node_version retained_from .amended1999 =>
@@ -353,20 +360,24 @@ formalized_article article11
                 (| NOUN
                   | PUNCT "、"
                   | ADJ "私营" =>
+                      model_word privateCharacter : ObjectId := permitPrivateEconomy.privateCharacter =>
+                        { explanation := "私营是本项经济的性质，不修饰相邻的个体经济。", value := .term privateCharacter }
+                  | NOUN "经济" =>
                       model_word privateScope : ObjectId := permitPrivateEconomy.privateEconomy
                         at_slot ⟨`privateScope, .nominal⟩ =>
-                        { explanation := "此句自 1999 年起另列私营经济。", value := .term privateScope }
-                  | NOUN "经济")])
+                        { explanation := "此句自 1999 年起另列私营经济。", value := .term privateScope })])
           | ([node_version retained_from .enacted1982 through .amended1999 absent,
               node_version retained_from .amended2004 =>
                 -- AI 层级原文：名词短语｜等非公有制经济
                 (| NOUN
                   | PART "等"
                   | ADJ "非公有制" =>
+                      model_word otherCharacter : ObjectId := marketComponent.nonPublicCharacter =>
+                        { explanation := "2004 年扩展时的上位所有制性质。", value := .term otherCharacter }
+                  | NOUN "经济" =>
                       model_word otherScope : ObjectId := marketComponent.nonPublicEconomy
                         at_slot ⟨`otherScope, .nominal⟩ =>
-                        { explanation := "2004 年本句扩到其他经查属非公有制的经济。", value := .term otherScope }
-                  | NOUN "经济")])
+                        { explanation := "2004 年本句扩到其他经查属非公有制的经济。", value := .term otherScope })])
           | PART "的"
         -- AI 层级原文：形容词短语·修饰｜合法的
         | ADJ .adjunction
