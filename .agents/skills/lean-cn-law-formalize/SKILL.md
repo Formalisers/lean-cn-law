@@ -123,7 +123,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 
 ## 三、专题 PR 路径与生成文件
 
-只改本专题文件及对应验证登记。模块路径、双语映射、判例回放及不得手改的生成文件见[专题 PR 路径与生成文件](semantics-architecture-ref.md#g-专题-pr-路径与生成文件)。
+遵守 [顶层目录契约](../../../ARCHITECTURE.md)，运行 `python3 scripts/verification/repo_layout.py --check`。只改本专题文件及对应验证登记。模块路径、双语映射、判例回放及不得手改的生成文件见[专题 PR 路径与生成文件](semantics-architecture-ref.md#g-专题-pr-路径与生成文件)。
 
 ## 四、本地全量核验与提交前自检
 
