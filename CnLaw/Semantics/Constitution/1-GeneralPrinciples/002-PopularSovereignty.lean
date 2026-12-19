@@ -777,6 +777,16 @@ example (ref : OrgRef) :
     (CnLawNormVerify.ConstitutionSovereignty.organs.select invalid.expected).isEmpty &&
     (CnLawNormVerify.ConstitutionSovereignty.exercise.select invalid.expected).isEmpty
 
+-- Preserve each endpoint, action, reading, event and channel of the request.
+example {Event Model Channel : Type} [DecidableEq Channel]
+    (model : CnLaw.LegalModel Model) (select : Model → MediatedAction Channel)
+    (event : Event) (channel : Channel)
+    (link : CnLaw.Objects.ObjectRelation Bool CnLaw.Objects.ObjectId CnLaw.Objects.ObjectId)
+    (h : (select model.expected).via? channel = some link) :
+    MediatedAction.occurrence model select event channel =
+      .requires ⟨model.reading, event, channel, link⟩ := by
+  simp [MediatedAction.occurrence, h]
+
 -- The case still needs its own evidence even for a listed organ.
 private def allegedVote (ref : OrgRef) :=
   MediatedAction.occurrence organs (·.exercise) "vote-1" ref
