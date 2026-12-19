@@ -266,21 +266,28 @@ class AutoMergeGateTests(unittest.TestCase):
 
     def test_apply_mode_refreshes_single_pr_before_squash_merge(self) -> None:
         list_pr = _make_pr(number=301, mergeable="UNKNOWN", merge_state="UNKNOWN")
+        unknown_pr = _make_pr(number=301, mergeable="UNKNOWN", merge_state="UNKNOWN")
         fresh_pr = _make_pr(number=301, mergeable="MERGEABLE", merge_state="CLEAN")
         merged_calls: list[tuple[str, int, str]] = []
 
         def fake_merge(repo: str, number: int, sha: str) -> tuple[bool, str]:
             merged_calls.append((repo, number, sha))
+            if len(merged_calls) == 1:
+                return False, "GraphQL: Base branch was modified. Review and try the merge again."
             return True, "merged"
 
         with (
             patch.object(amc, "fetch_open_prs", return_value=[list_pr]),
-            patch.object(amc, "fetch_single_pr", return_value=fresh_pr),
+            patch.object(amc, "fetch_single_pr", side_effect=[list_pr, unknown_pr, fresh_pr, fresh_pr]),
             patch.object(amc, "execute_squash_merge", side_effect=fake_merge),
+            patch.object(amc.time, "sleep", return_value=None),
         ):
             rc = amc.main(["--apply", "--max-merges", "5"])
         self.assertEqual(rc, 0)
-        self.assertEqual(merged_calls, [(amc.DEFAULT_REPO, 301, HEAD_SHA)])
+        self.assertEqual(
+            merged_calls,
+            [(amc.DEFAULT_REPO, 301, HEAD_SHA), (amc.DEFAULT_REPO, 301, HEAD_SHA)],
+        )
 
     def test_pre_screen_skips_unreviewed_and_keeps_converged_candidates(self) -> None:
         self.assertTrue(amc._is_pre_screen_candidate(_make_pr()))

@@ -533,6 +533,54 @@ def fetch_all_pr_file_paths(repo: str, number: int) -> list[str]:
     return [line.strip() for line in raw.splitlines() if line.strip()]
 
 
+TRANSIENT_MERGE_ERRORS: tuple[str, ...] = (
+    "base branch was modified",
+    "mergeability is still being calculated",
+    "try again",
+)
+
+
+def _refresh_fresh_decision(
+    repo: str,
+    number: int,
+    *,
+    open_non_main_bases: set[str] | frozenset[str],
+    repo_owner: str,
+    allow_high_impact: bool,
+    attempts: int = 4,
+    sleep_fn: Any = None,
+) -> MergeDecision:
+    """Re-fetch a single PR live, waiting briefly if GitHub is recomputing mergeability."""
+    decision: MergeDecision | None = None
+    sleeper = sleep_fn or time.sleep
+    for attempt in range(attempts):
+        fresh_pr = fetch_single_pr(repo, number)
+        fresh_files = fresh_pr.get("files") or {}
+        fresh_paths = (
+            fetch_all_pr_file_paths(repo, number)
+            if (fresh_files.get("pageInfo") or {}).get("hasNextPage")
+            else None
+        )
+        decision = evaluate_pr(
+            fresh_pr,
+            open_non_main_bases=open_non_main_bases,
+            repo_owner=repo_owner,
+            allow_high_impact=allow_high_impact,
+            all_file_paths=fresh_paths,
+        )
+        if not (decision.eligible and decision.needs_mergeability_refresh):
+            return decision
+        if attempt + 1 < attempts:
+            sleeper(1.5 + attempt)
+    assert decision is not None
+    return decision
+
+
+def _is_transient_merge_error(msg: str) -> bool:
+    low = msg.casefold()
+    return any(tok in low for tok in TRANSIENT_MERGE_ERRORS)
+
+
 def execute_squash_merge(repo: str, number: int, head_sha: str) -> tuple[bool, str]:
     proc = subprocess.run(
         [
@@ -654,25 +702,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         for cand in ranked:
             if len(merged) >= args.max_merges:
                 break
-            # Re-fetch fresh single-PR snapshot right before merging to verify live mergeability & HEAD.
-            fresh_pr = fetch_single_pr(args.repo, cand.number)
-            fresh_files = fresh_pr.get("files") or {}
-            fresh_paths = (
-                fetch_all_pr_file_paths(args.repo, cand.number)
-                if (fresh_files.get("pageInfo") or {}).get("hasNextPage")
-                else None
-            )
-            fresh_dec = evaluate_pr(
-                fresh_pr,
+            # Re-fetch fresh single-PR snapshot right before merging (retrying briefly if GitHub
+            # is still recomputing mergeability after an earlier merge in the same batch).
+            fresh_dec = _refresh_fresh_decision(
+                args.repo,
+                cand.number,
                 open_non_main_bases=open_non_main_bases,
                 repo_owner=repo_owner,
                 allow_high_impact=not args.no_high_impact,
-                all_file_paths=fresh_paths,
             )
             if not fresh_dec.eligible or fresh_dec.needs_mergeability_refresh:
                 failed.append((cand.number, f"skipped on live re-check: {', '.join(fresh_dec.reasons)}"))
                 continue
             ok, msg = execute_squash_merge(args.repo, fresh_dec.number, fresh_dec.head_sha)
+            if not ok and _is_transient_merge_error(msg):
+                time.sleep(2.0)
+                fresh_dec = _refresh_fresh_decision(
+                    args.repo,
+                    cand.number,
+                    open_non_main_bases=open_non_main_bases,
+                    repo_owner=repo_owner,
+                    allow_high_impact=not args.no_high_impact,
+                )
+                if fresh_dec.eligible and not fresh_dec.needs_mergeability_refresh:
+                    ok, msg = execute_squash_merge(args.repo, fresh_dec.number, fresh_dec.head_sha)
             if ok:
                 merged.append((fresh_dec.number, fresh_dec.head_sha))
             else:
