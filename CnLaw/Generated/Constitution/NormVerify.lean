@@ -290,7 +290,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1","中华人民共和国的行政区域划分如下：\n（一）全国分为省、自治区、直辖市；\n（二）省、自治区分为自治州、县、自治县、市；\n（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,34],[39,57],[62,76]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1","中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,7],[8,16],[18,19],[20,25],[26,29],[30,33],[35,36],[37,38],[39,47],[48,49],[50,53],[54,55],[57,58],[59,60],[61,67],[68,71],[72,73]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1","中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,16],[18,19],[20,25],[26,29],[30,33],[35,36],[37,38],[39,47],[48,49],[50,53],[54,55],[57,58],[59,60],[61,67],[68,71],[72,73]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.1","（一）全国分为省、自治区、直辖市；"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[7,8],[9,12],[13,16]],"unmappedClauses":[]}
 
@@ -298,7 +298,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.3","（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[10,11],[12,15],[16,17]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,3],[5,6],[7,11],[12,13]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,11],[12,13]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。自治州分为县、自治县、市。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,13],[14,26]],"unmappedClauses":[]}
 

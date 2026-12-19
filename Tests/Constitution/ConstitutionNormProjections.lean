@@ -608,6 +608,24 @@ private def article30Records := (source.items.filter fun row =>
 #guard article30Records.map (·.2.kind) == [.definition, .definition, .definition]
 #guard article30Records.all (·.2.cond.isEmpty)
 
+-- The edge projection allows permutation within a child list. Keep the printed
+-- item number and its parent together, even when the edge set does not change.
+open CnLaw.Semantics.Constitution.LocalOrgans in
+private def divisionHeadsMatch (statement : String) : Bool := Id.run do
+  let some body := statement.dropPrefix? "行政区域划分如下：" | return false
+  let heads := fun (groups : List String) => groups.mapM fun group => do
+    let [head, _] := group.splitOn "分为" | none
+    return head
+  let some expected := heads printedDivisionParts.tail | return false
+  return heads (body.toString.splitOn "；") == some expected
+
+#guard (article30Records.filter (·.1 == "1")).map (fun r => divisionHeadsMatch r.2.what) == [true]
+#guard article30Records.any fun (path, rule) =>
+  path == "1" &&
+    !divisionHeadsMatch (((rule.what.replace "（一）" "（临）").replace "（二）" "（一）").replace "（临）" "（二）") &&
+    !divisionHeadsMatch (rule.what.replace "省、自治区分为" "县、自治县分为") &&
+    divisionHeadsMatch (rule.what.replace "自治州、县、自治县、市" "县、自治州、自治县、市")
+
 open CnLaw.Semantics.Constitution.LocalOrgans in
 #guard passes firstParagraphEdgesBinding firstParagraphProjection
 open CnLaw.Semantics.Constitution.LocalOrgans in
