@@ -276,11 +276,12 @@ formalized_article article15
              orderSocialScope == prohibitDisorder.orderSocialScope)
            guard (plan.all fun (_, _, owner, domain) =>
              owner == stateNature.subject.id && domain == orderEconomicDomain)
-           let effective := rule legal.isSome plan.isSome
+           guard (quantifier == .universal)
+           let effective := rule eitherClass legal.isSome plan.isSome
            return (effective, fun (inScope : FactStatus) (authority : OrgId → ObjectId → FactStatus)
                (actor : ObjectId → FactStatus) (actions : ObjectId → ObjectId → FactStatus) =>
              let legalStatus := match issuer, legal with
-               | some who, some basis => authority who basis
+               | some who, some checkBasis => checkBasis who authority
                | _, _ => .established
              effective.activeStatus
                (inScope, legalStatus, actor organization, actor person, actions disruption socialOrder,
@@ -294,21 +295,25 @@ formalized_article article15
     -- AI 层级原文：动词短语｜禁止任何组织或者个人扰乱社会经济秩序，破坏国家经济计划
     | VERB
       -- AI 层级原文：介词短语·修饰｜依法
-      | ADP .adjunction retained_from .amended1993 bind_selected legal := legalBasis
-        | ADP "依"
+      | ADP .adjunction retained_from .amended1993 bind_selected legal := (accordingTo legalBasis)
+        | ADP "依" =>
+            model_word accordingTo :
+              (ObjectId → OrgId → (OrgId → ObjectId → FactStatus) → FactStatus) :=
+              (fun basis who evidence => evidence who basis) =>
+                { explanation := "依国家及其法律依据取证，不要求行为人证明自身获得授权。", value := .term accordingTo }
         | NOUN "法" =>
             model_word legalBasis : ObjectId := ⟨"cn.constitution.art15.prohibitionLegalBasis"⟩ =>
               { explanation := "「依法」修饰国家禁止这一规范层的行为。",
                 value := .term legalBasis }
       | VERB "禁止" =>
           model_word rule :
-            (Bool → Bool → CnLaw.RulePair.Rule
+            ((FactStatus → FactStatus → FactStatus) → Bool → Bool → CnLaw.RulePair.Rule
               (FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
-            (fun requiresBasis listsPlan =>
+            (fun combine requiresBasis listsPlan =>
               { applies := fun (inScope, hasBasis, organization, person, disrupts, harmsPlan) =>
                   let acts := disrupts.or (if listsPlan then harmsPlan else .negated)
                   let basis := if requiresBasis then hasBasis else .established
-                  inScope.and (basis.and ((organization.or person).and acts))
+                  inScope.and (basis.and ((combine organization person).and acts))
                 blocked := fun _ => .negated
                 effect := .prohibition }) =>
               { explanation := "一项经证成的列明行为足以进入本款禁止判断；不据此认定刑罚或执法机关。",
@@ -317,14 +322,18 @@ formalized_article article15
       | S
         -- AI 层级原文：名词短语｜任何组织或者个人
         | NOUN
-          | DET "任何" .det
+          | DET "任何" .det =>
+              model_word quantifier : CnLaw.LegalModel.ScopeQuantifier := prohibitUndermine.subjectQuantifier =>
+                { explanation := "对每一行为人分别核对其类别和行为，不能借用他人的行为事实。", value := .term quantifier }
           -- AI 层级原文：名词短语｜组织或者个人
           | NOUN
             | NOUN "组织" =>
                 use_term prohibitUndermine.organizationTerm =>
                   model_word organization : ObjectId := ⟨"cn.constitution.art15.organization"⟩ =>
                       { explanation := "与个人择一的行为主体。", value := .term organization }
-            | CCONJ "或者"
+            | CCONJ "或者" =>
+                model_word eitherClass : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                  { explanation := "组织和个人有一类成立即可。另一类未核且本类为否时仍缺证。", value := .term eitherClass }
             | NOUN "个人" .conj =>
                 use_term prohibitUndermine.personTerm =>
                   model_word person : ObjectId := ⟨"cn.constitution.art15.person"⟩ =>
@@ -554,4 +563,11 @@ run_cmd do
   m.expected.2 .established (fun _ _ => .established)
     (fun who => if who == prohibitDisorder.organization then .undetermined else .negated)
     (fun _ _ => .established) == .undetermined
+#guard rejectsMissingBinding .amended2018 `accordingTo
+#guard rejectsMissingBinding .amended1988 `quantifier
+#guard rejectsMissingBinding .amended2018 `eitherClass
+#guard (prohibitDisorder.modelAt .amended2018).any fun m =>
+  m.expected.2 .established (fun _ _ => .established)
+    (fun who => if who == prohibitDisorder.organization then .established else .undetermined)
+    (fun _ _ => .established) == .established
 CNLAW-END-TESTS -/
