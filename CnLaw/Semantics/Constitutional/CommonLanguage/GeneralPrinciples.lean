@@ -20,8 +20,8 @@ import CnLaw.Kernel.TimePeriod
 5. **第5条（党的领导与使用“五个有利于”准则）**：第1款坚持党的领导；第2款五项“有利于”使用准则。
 6. **第6条（国家五项管理建设职能）**：规范标准颁布、社会应用管理、教学科研支持、信息化数字化智能化建设（2025年修订新增）及规范丰富发展。
 7. **第7条（县级以上规划预算、各级政府推广与三类重点地区保障）**：严格区分第1款“县级以上人民政府”规划与本级预算硬义务（乡级不落入）、第2款“各级人民政府及其有关部门”推广普及职责及第3款民族地区、农村地区、边远地区三类重点保障地区。
-8. **第8条（突出贡献表彰奖励与“每年9月的第三周”宣传周日历分歧）**：第1款按国家有关规定表彰奖励；第2款“每年9月的第三周”使用 `CnLaw.Kernel.TimePeriod.Ymd` 与 `Ymd.dayOfWeek?` 如实并列两种未核验候选日历口径（`mondayCalendarWeek` 自然周含首残周 vs `ordinalSevenDayBlock` 月内第15至21日），并证出 2026 年施行首年 `2026-09-14` 与 `2026-09-21` 的精确 `Interpretation.DisagreeOn` 分歧（不隐藏立法文本未规定周次起算规则的规范空白）。
-9. **第9条（各民族使用发展本民族语言文字自由与跨法依据）**：第1款确立民族语言文字自由，与第3条国家推广普及并行不悖；第2款明确依据宪法、民族区域自治法及其他法律有关规定。
+8. **第8条（突出贡献表彰奖励与“每年9月的第三周”宣传周双口径日历对照）**：第1款按国家有关规定表彰奖励；第2款“每年9月的第三周”使用 `CnLaw.Kernel.TimePeriod.Ymd` 与 `Ymd.dayOfWeek?` 如实并列两种未核验候选日历算法（`mondayCalendarWeek` 自然周含首残周 vs `ordinalSevenDayBlock` 月内第15至21日），并证出仅凭法律条文文本在 2026 年 `2026-09-14` 与 `2026-09-21` 上两算法结论相反；同时注明教育部等九部门 2026 年通知已明确当年实务日期为 9 月 14 日至 20 日，故不据此认定当年实务日期未定或已有立法瑕疵。
+9. **第9条（各民族使用发展本民族语言文字自由与少数民族语言文字使用跨法依据）**：第1款确立各民族普遍语言文字自由（含汉族及各少数民族）；第2款以独立字段区分是否属“少数民族语言文字的使用”，分别刻画不适用、待核与依宪法/民族区域自治法/其他法律合规使用。
 
 ## 共用计算口径与模型边界
 - 事实条件统一采用三态 `FactStatus`；第8条公历日期采用 `Ymd`，非法日期 fail-closed 返回 `.undetermined`。
@@ -485,7 +485,7 @@ inductive PublicityWeekReading where
   LegalModel.literal
     ⟨⟨.registered "cn_02_036", "2026-01-01", .ordinary 8, "2"⟩, "每年9月的第三周为国家通用语言文字推广普及宣传周。"⟩
     "第一分量为周一至周日自然周（含9月1日所在首残周）口径：`1 + (day - 1 + offset(9月1日)) / 7 = 3`；第二分量为月内每7日分块口径：9月15日至21日（含两端）为第3周。"
-    "两项均为待核验候选读法，不代表有权解释结论；非法公历日期两分量均 fail-closed 返回 `.undetermined`。"
+    "两项均为仅据本法条文文本构造的未核验候选算法对照，不代表有权解释结论；实务中教育部等九部门2026年通知已明确当年为9月14日至20日（与自然周口径一致），不据此认定当年实务日期未定或已有立法瑕疵；非法公历日期两分量均 fail-closed 返回 `.undetermined`。"
     (fun c => (isPublicityWeek .mondayCalendarWeek c, isPublicityWeek .ordinalSevenDayBlock c))
     (methods := [.literal])
     (assumptions := ["输入为公历 `Ymd`；并列自然周含首残周与月内7日分块两种口径，不替教育部、国家语委年度通知择一。"])
@@ -620,41 +620,71 @@ example : art8PublicityWeekModel.expected ⟨⟨2026, 9, 31⟩⟩ = (.undetermin
      ("民族区域自治法", .regionalEthnicAutonomyLaw),
      ("其他法律的有关规定", .otherRelevantLaws)]
 
-/-- 第9条两款核验输入。 -/
+/-- 第9条两款核验输入：
+- `isEthnicGroupOrMember`：主体是否属中国各民族或其成员（第1款普遍适用，覆盖汉族与各少数民族）；
+- `isEthnicMinorityLanguageUse`：涉案使用对象是否属于“少数民族语言文字的使用”（第2款专属适用前提，独立于第1款各民族主体身份）；
+- `basisStatus` 与 `compliesWithCitedBasis`：第2款三类规范依据及遵守情况。 -/
 @[legal_model] structure Art9MinorityLanguageFacts where
   isEthnicGroupOrMember : FactStatus
+  isEthnicMinorityLanguageUse : FactStatus
   basisStatus : MinorityLanguageBasis → FactStatus
   compliesWithCitedBasis : FactStatus
 
-/-- 第9条规则：返回 `(第1款各民族使用发展本民族语言文字自由, 第2款依宪法/民族区域自治法/其他法律合规使用)`。 -/
+/-- 第9条两款输出结果：
+- `ethnicLanguageFreedom`（第1款）：各民族使用和发展自己语言文字的自由（不因非少数民族语言文字而被排除）；
+- `minorityLanguageClauseApplies`（第2款适用性）：是否落入第2款“少数民族语言文字的使用”范围（区分不适用、待核、适用）；
+- `minorityLanguageUseCompliant`（第2款合规性）：属少数民族语言文字使用且依据三类法定依据之一合规使用。 -/
+@[legal_model] structure Art9Outcome where
+  ethnicLanguageFreedom : FactStatus
+  minorityLanguageClauseApplies : FactStatus
+  minorityLanguageUseCompliant : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第9条规则：第1款保留对各民族的普遍适用；第2款以 `isEthnicMinorityLanguageUse` 独立标识使用对象，
+区分不适用（如汉族成员使用汉语汉字）、待核与依宪法/民族区域自治法/其他法律合规使用。 -/
 @[legal_model] def art9MinorityLanguageModel :
-    LegalModel (Art9MinorityLanguageFacts → FactStatus × FactStatus) :=
+    LegalModel (Art9MinorityLanguageFacts → Art9Outcome) :=
   art9BasisListModel.withExpected
     (fun f =>
       let basisHit := anyFact art9BasisListModel.expected f.basisStatus
-      (f.isEthnicGroupOrMember, FactStatus.all [f.isEthnicGroupOrMember, basisHit, f.compliesWithCitedBasis]))
-    (conclusion := "各民族均享有使用和发展本民族语言文字的自由；具体使用须依据宪法、民族区域自治法或其他法律有关规定。")
-    (scopeNote := "不替代《民族区域自治法》具体自治机关公务语言条款。")
+      { ethnicLanguageFreedom := f.isEthnicGroupOrMember
+        minorityLanguageClauseApplies := f.isEthnicMinorityLanguageUse
+        minorityLanguageUseCompliant :=
+          FactStatus.all [f.isEthnicMinorityLanguageUse, basisHit, f.compliesWithCitedBasis] })
+    (conclusion := "第1款保障各民族（不限于少数民族）使用和发展本民族语言文字的自由；第2款仅针对少数民族语言文字的使用，要求依据宪法、民族区域自治法或其他法律有关规定。")
+    (scopeNote := "外部核定各民族身份、是否属少数民族语言文字使用、所引法定依据及遵守情况；汉族成员使用本民族语言文字落入第1款普遍自由，不落入第2款少数民族语言文字使用条款；不替代《民族区域自治法》具体自治机关公务语言条款。")
 
-/-- 第9条民族语言自由及三类法定依据全称三态充要条件（完整锁定未决状态）。 -/
+/-- 第9条两款全称三态充要条件（完整区分第1款普遍自由与第2款少数民族语言文字不适用、待核、合规边界）：
+1. 第1款精确等于 `f.isEthnicGroupOrMember`，与使用对象是否为少数民族语言文字无关；
+2. 第2款适用性精确等于 `f.isEthnicMinorityLanguageUse`；
+3. 第2款合规性完整锁定成立与否定充要条件，使用非少数民族语言（如汉族使用本民族语言）时第1款可成立而第2款恒为否定，对象未核定时在依据与遵守均成立下保持 `.undetermined`。 -/
 theorem art9_minority_language_iff (f : Art9MinorityLanguageFacts) :
-    (art9MinorityLanguageModel.expected f).1 = f.isEthnicGroupOrMember ∧
-    ((art9MinorityLanguageModel.expected f).2 = .established ↔
-      f.isEthnicGroupOrMember = .established ∧
+    (art9MinorityLanguageModel.expected f).ethnicLanguageFreedom = f.isEthnicGroupOrMember ∧
+    (art9MinorityLanguageModel.expected f).minorityLanguageClauseApplies = f.isEthnicMinorityLanguageUse ∧
+    ((art9MinorityLanguageModel.expected f).minorityLanguageUseCompliant = .established ↔
+      f.isEthnicMinorityLanguageUse = .established ∧
       (f.basisStatus .constitution = .established ∨
        f.basisStatus .regionalEthnicAutonomyLaw = .established ∨
        f.basisStatus .otherRelevantLaws = .established) ∧
       f.compliesWithCitedBasis = .established) ∧
-    ((art9MinorityLanguageModel.expected f).2 = .negated ↔
-      f.isEthnicGroupOrMember = .negated ∨
+    ((art9MinorityLanguageModel.expected f).minorityLanguageUseCompliant = .negated ↔
+      f.isEthnicMinorityLanguageUse = .negated ∨
       (f.basisStatus .constitution = .negated ∧
        f.basisStatus .regionalEthnicAutonomyLaw = .negated ∧
        f.basisStatus .otherRelevantLaws = .negated) ∨
-      f.compliesWithCitedBasis = .negated) := by
-  refine ⟨rfl, ?_, ?_⟩
+      f.compliesWithCitedBasis = .negated) ∧
+    -- 汉族成员使用本民族语言（非少数民族语言）时：第1款成立，第2款不适用且合规项为否定
+    (f.isEthnicGroupOrMember = .established → f.isEthnicMinorityLanguageUse = .negated →
+      (art9MinorityLanguageModel.expected f).ethnicLanguageFreedom = .established ∧
+      (art9MinorityLanguageModel.expected f).minorityLanguageClauseApplies = .negated ∧
+      (art9MinorityLanguageModel.expected f).minorityLanguageUseCompliant = .negated) := by
+  refine ⟨rfl, rfl, ?_, ?_, ?_⟩
   · simp [art9MinorityLanguageModel, LegalModel.withExpected, art9BasisListModel, LegalModel.literal,
       anyFact, List.foldr, FactStatus.all, FactStatus.and_eq_established_iff, or_established_iff]
   · simp [art9MinorityLanguageModel, LegalModel.withExpected, art9BasisListModel, LegalModel.literal,
       anyFact, List.foldr, FactStatus.all, and_negated_iff, FactStatus.or_eq_negated_iff]
+  · intro hg hm
+    simp [art9MinorityLanguageModel, LegalModel.withExpected, art9BasisListModel, LegalModel.literal,
+      hg, hm, FactStatus.all, FactStatus.and]
 
 end CnLaw.Semantics.Constitutional.CommonLanguage.GeneralPrinciples

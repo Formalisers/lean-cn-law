@@ -2,6 +2,7 @@ import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.LegalModel.Builders
 import CnLaw.Kernel.Organization
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
+import CnLaw.Semantics.Constitutional.PatrioticEducation.ProhibitionsAndLiability
 
 /-!
 # 《中华人民共和国爱国主义教育法》职责任务建模（第11至23条）
@@ -85,6 +86,14 @@ def isCountyOrAboveLocal : AdminTier → Bool
 def isCountyOrAbove : AdminTier → Bool
   | .central | .provincial | .municipal | .county => true
   | .township => false
+
+/-- 独立刻画“县级以上地方”与“县级以上”层级判定函数：防止将 `.county` 误移至假分支后逃过下游充要定理。 -/
+theorem admin_tier_county_thresholds (t : AdminTier) :
+    (isCountyOrAboveLocal t = true ↔ t = .provincial ∨ t = .municipal ∨ t = .county) ∧
+    (isCountyOrAboveLocal t = false ↔ t = .central ∨ t = .township) ∧
+    (isCountyOrAbove t = true ↔ t = .central ∨ t = .provincial ∨ t = .municipal ∨ t = .county) ∧
+    (isCountyOrAbove t = false ↔ t = .township) := by
+  cases t <;> decide
 
 /-! ## 第11条：中央主管部门与中央和国家机关各部门 -/
 
@@ -209,18 +218,20 @@ theorem art11_central_remit_boundary (f : Art11CentralFacts) :
     ])
     (externalFacts := ["行政层级、部门类别、法定职责边界以及军队武警遵循本法与中央军委规定的事实。"])
 
-/-- 第12条三款四项输出全称三态刻画（成立与否定完备锁定未决状态）：
-中央排除第1款地方统筹；乡级排除第2款县级以上部门职责；县级以上地方覆盖教育部门与全部七类行业部门；
+/-- 第12条三款四项输出全称三态刻画（直接展开精确层级边界，防止将县级误移出真分支后仍通过证明）：
+中央排除第1款地方统筹；第2款县级以上地方精确等价于 `provincial ∨ municipal ∨ county`，
+排除中央（`central`）与乡级（`township`），且在县级层级下教育部门身份或法定职责范围未核定时保持 `.undetermined`；
 第3款军队武警须本法与中央军委规定双依据齐备。 -/
 theorem art12_county_threshold_and_military_dual_basis (f : Art12LocalAndMilitaryFacts) :
     ((art12LocalAndMilitaryModel.expected f).localCompetentDuty =
       if f.tier = .central then .negated else f.isLocalCompetentDept) ∧
     ((art12LocalAndMilitaryModel.expected f).countyPlusEducationDuty = .established ↔
-      isCountyOrAboveLocal f.tier = true ∧ f.isEducationDept = .established) ∧
+      (f.tier = .provincial ∨ f.tier = .municipal ∨ f.tier = .county) ∧
+      f.isEducationDept = .established) ∧
     ((art12LocalAndMilitaryModel.expected f).countyPlusEducationDuty = .negated ↔
-      isCountyOrAboveLocal f.tier = false ∨ f.isEducationDept = .negated) ∧
+      (f.tier = .central ∨ f.tier = .township) ∨ f.isEducationDept = .negated) ∧
     ((art12LocalAndMilitaryModel.expected f).countyPlusSectorDuty = .established ↔
-      isCountyOrAboveLocal f.tier = true ∧
+      (f.tier = .provincial ∨ f.tier = .municipal ∨ f.tier = .county) ∧
       (f.sectorDeptStatus .cultureTourism = .established ∨
        f.sectorDeptStatus .pressPublication = .established ∨
        f.sectorDeptStatus .radioTelevision = .established ∨
@@ -230,7 +241,7 @@ theorem art12_county_threshold_and_military_dual_basis (f : Art12LocalAndMilitar
        f.sectorDeptStatus .otherRelevantDept = .established) ∧
       f.withinStatutoryRemit = .established) ∧
     ((art12LocalAndMilitaryModel.expected f).countyPlusSectorDuty = .negated ↔
-      isCountyOrAboveLocal f.tier = false ∨
+      (f.tier = .central ∨ f.tier = .township) ∨
       (f.sectorDeptStatus .cultureTourism = .negated ∧
        f.sectorDeptStatus .pressPublication = .negated ∧
        f.sectorDeptStatus .radioTelevision = .negated ∧
@@ -239,27 +250,43 @@ theorem art12_county_threshold_and_military_dual_basis (f : Art12LocalAndMilitar
        f.sectorDeptStatus .culturalRelics = .negated ∧
        f.sectorDeptStatus .otherRelevantDept = .negated) ∨
       f.withinStatutoryRemit = .negated) ∧
+    -- 县级层级下职责范围或主体身份未知分支保留 `.undetermined`
+    (f.tier = .county → f.isEducationDept = .undetermined →
+      (art12LocalAndMilitaryModel.expected f).countyPlusEducationDuty = .undetermined) ∧
+    (f.tier = .county →
+      f.sectorDeptStatus .cultureTourism = .established →
+      f.withinStatutoryRemit = .undetermined →
+      (art12LocalAndMilitaryModel.expected f).countyPlusSectorDuty = .undetermined) ∧
     ((art12LocalAndMilitaryModel.expected f).militaryDualBasisDuty = .established ↔
       f.isPlaOrPap = .established ∧ f.followsThisLaw = .established ∧
       f.followsCmcRegulations = .established ∧ f.usesOwnResourcesForSociety = .established) ∧
     ((art12LocalAndMilitaryModel.expected f).militaryDualBasisDuty = .negated ↔
       f.isPlaOrPap = .negated ∨ f.followsThisLaw = .negated ∨
       f.followsCmcRegulations = .negated ∨ f.usesOwnResourcesForSociety = .negated) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · cases ht : f.tier <;> simp [art12LocalAndMilitaryModel, LegalModel.literal, ht]
-  · cases h : isCountyOrAboveLocal f.tier <;>
-      simp [art12LocalAndMilitaryModel, LegalModel.literal, h, FactStatus.ofBool,
-        FactStatus.and_eq_established_iff]
-  · cases h : isCountyOrAboveLocal f.tier <;>
-      simp [art12LocalAndMilitaryModel, LegalModel.literal, h, FactStatus.ofBool, and_negated_iff]
-  · cases h : isCountyOrAboveLocal f.tier <;>
+  · cases ht : f.tier <;>
+      simp [art12LocalAndMilitaryModel, LegalModel.literal, isCountyOrAboveLocal, ht,
+        FactStatus.ofBool, FactStatus.and_eq_established_iff]
+  · cases ht : f.tier <;>
+      simp [art12LocalAndMilitaryModel, LegalModel.literal, isCountyOrAboveLocal, ht,
+        FactStatus.ofBool, and_negated_iff]
+  · cases ht : f.tier <;>
       simp [art12LocalAndMilitaryModel, LegalModel.literal, art12LocalSectorListModel,
-        h, FactStatus.ofBool, FactStatus.all, FactStatus.and_eq_established_iff,
-        anyFact, List.foldr, or_established_iff]
-  · cases h : isCountyOrAboveLocal f.tier <;>
+        isCountyOrAboveLocal, ht, FactStatus.ofBool, FactStatus.all,
+        FactStatus.and_eq_established_iff, anyFact, List.foldr, or_established_iff]
+  · cases ht : f.tier <;>
       simp [art12LocalAndMilitaryModel, LegalModel.literal, art12LocalSectorListModel,
-        h, FactStatus.ofBool, FactStatus.all, and_negated_iff,
+        isCountyOrAboveLocal, ht, FactStatus.ofBool, FactStatus.all, and_negated_iff,
         anyFact, List.foldr, FactStatus.or_eq_negated_iff]
+  · intro ht hu
+    simp [art12LocalAndMilitaryModel, LegalModel.literal, isCountyOrAboveLocal, ht, hu,
+      FactStatus.ofBool, FactStatus.and]
+  · intro ht hct hrem
+    have hhit : anyFact art12LocalSectorListModel.expected f.sectorDeptStatus = .established := by
+      simp [art12LocalSectorListModel, LegalModel.literal, anyFact, List.foldr, or_established_iff, hct]
+    simp [art12LocalAndMilitaryModel, LegalModel.literal, isCountyOrAboveLocal, ht, hhit, hrem,
+      FactStatus.ofBool, FactStatus.all, FactStatus.and]
   · simp [art12LocalAndMilitaryModel, LegalModel.literal, FactStatus.all,
       FactStatus.and_eq_established_iff]
   · simp [art12LocalAndMilitaryModel, LegalModel.literal, FactStatus.all, and_negated_iff]
@@ -421,8 +448,9 @@ theorem art14_rule_of_law_security_iff (f : Art14RuleOfLawSecurityFacts) :
     [("各级各类学校", .school),
      ("其他教育机构", .otherEducationalInstitution)]
 
-/-- 第15条履职核验输入。 -/
+/-- 第15条履职核验输入（显式包含第1款前句“国家将爱国主义教育纳入国民教育体系”）。 -/
 @[legal_model] structure Art15EducationFacts where
+  stateIntegratesIntoNationalEducationSystem : FactStatus
   actor : EducationActorKind
   integratesFullProcessAndCivicsCourse : FactStatus
   integratesSubjectsAndTextbooks : FactStatus
@@ -430,38 +458,52 @@ theorem art14_rule_of_law_security_iff (f : Art14RuleOfLawSecurityFacts) :
   tailorsToAgeGroupsWithSuitableMethods : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第15条规则：返回 `(第1款学校思政课与教材融入义务, 第2款课程联动与分龄教学义务)`。
-对 `otherEducationalInstitution`，第1款学校专有要求不适用（返回 `.negated`），第2款仍须核验。 -/
-@[legal_model] def art15EducationModel : LegalModel (Art15EducationFacts → FactStatus × FactStatus) :=
+/-- 第15条三项独立输出：
+- `stateNationalSystemIntegration`（第1款前句）：国家将爱国主义教育纳入国民教育体系；
+- `schoolCivicsAndTextbookDutyMet`（第1款后句）：各级各类学校全过程贯穿、思政课与学科教材融入（其他教育机构为 `.negated`）；
+- `institutionCourseLinkageDutyMet`（第2款）：各级各类学校和其他教育机构课程联动机制与分龄适宜教学。 -/
+@[legal_model] structure Art15Outcome where
+  stateNationalSystemIntegration : FactStatus
+  schoolCivicsAndTextbookDutyMet : FactStatus
+  institutionCourseLinkageDutyMet : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第15条规则：独立刻画第1款前句国家纳入国民教育体系、第1款后句学校思政课与教材融入（其他教育机构不适用）及第2款课程联动与分龄教学。 -/
+@[legal_model] def art15EducationModel : LegalModel (Art15EducationFacts → Art15Outcome) :=
   art15ActorListModel.withExpected
     (fun f =>
-      let p1 := match f.actor with
+      let schoolP1 := match f.actor with
         | .school => f.integratesFullProcessAndCivicsCourse.and f.integratesSubjectsAndTextbooks
         | .otherEducationalInstitution => .negated
       let p2 := f.establishesCourseLinkagePerStateRules.and f.tailorsToAgeGroupsWithSuitableMethods
-      (p1, p2))
-    (conclusion := "学校同时受第1款思政课与教材融入义务及第2款课程联动分龄教学义务约束；其他教育机构仅受第2款约束。")
-    (scopeNote := "不替代国家教材审定或思政课建设具体规章。")
+      { stateNationalSystemIntegration := f.stateIntegratesIntoNationalEducationSystem
+        schoolCivicsAndTextbookDutyMet := schoolP1
+        institutionCourseLinkageDutyMet := p2 })
+    (conclusion := "第15条分三层：国家将爱国主义教育纳入国民教育体系；各级各类学校承担第1款思政课与教材融入及第2款课程联动分龄教学义务；其他教育机构承担第2款义务。")
+    (scopeNote := "外部核定国家纳入国民教育体系、主体类别、学校思政课与学科教材融入及课程联动分龄教学事实；不替代国家教材审定或思政课建设具体规章。")
 
-/-- 第15条两类主体两款输出全称三态刻画：
-学校同时受第1款思政课/教材义务与第2款课程联动/分龄教学义务约束；
-其他教育机构不触发第1款，仍受第2款约束；两分量成立与否定充要条件均完备锁定未决状态。 -/
+/-- 第15条三项输出全称三态刻画：
+国家纳入国民教育体系独立于具体机构类别；学校同时受第1款后句与第2款约束；
+其他教育机构不触发第1款后句，仍受第2款约束；各项成立与否定充要条件完备锁定未决状态。 -/
 theorem art15_school_vs_other_institution (f : Art15EducationFacts) :
-    (f.actor = .otherEducationalInstitution → (art15EducationModel.expected f).1 = .negated) ∧
+    (art15EducationModel.expected f).stateNationalSystemIntegration =
+      f.stateIntegratesIntoNationalEducationSystem ∧
+    (f.actor = .otherEducationalInstitution →
+      (art15EducationModel.expected f).schoolCivicsAndTextbookDutyMet = .negated) ∧
     (f.actor = .school →
-      ((art15EducationModel.expected f).1 = .established ↔
+      ((art15EducationModel.expected f).schoolCivicsAndTextbookDutyMet = .established ↔
         f.integratesFullProcessAndCivicsCourse = .established ∧
         f.integratesSubjectsAndTextbooks = .established) ∧
-      ((art15EducationModel.expected f).1 = .negated ↔
+      ((art15EducationModel.expected f).schoolCivicsAndTextbookDutyMet = .negated ↔
         f.integratesFullProcessAndCivicsCourse = .negated ∨
         f.integratesSubjectsAndTextbooks = .negated)) ∧
-    ((art15EducationModel.expected f).2 = .established ↔
+    ((art15EducationModel.expected f).institutionCourseLinkageDutyMet = .established ↔
       f.establishesCourseLinkagePerStateRules = .established ∧
       f.tailorsToAgeGroupsWithSuitableMethods = .established) ∧
-    ((art15EducationModel.expected f).2 = .negated ↔
+    ((art15EducationModel.expected f).institutionCourseLinkageDutyMet = .negated ↔
       f.establishesCourseLinkagePerStateRules = .negated ∨
       f.tailorsToAgeGroupsWithSuitableMethods = .negated) := by
-  refine ⟨?_, ?_, FactStatus.and_eq_established_iff _ _, and_negated_iff _ _⟩
+  refine ⟨rfl, ?_, ?_, FactStatus.and_eq_established_iff _ _, and_negated_iff _ _⟩
   · intro ho
     simp [art15EducationModel, LegalModel.withExpected, art15ActorListModel, LegalModel.literal, ho]
   · intro hs
@@ -606,42 +648,52 @@ theorem art18_public_official_iff (f : Art18PublicOfficialFacts) :
      ("体育", .sports),
      ("等事业单位", .otherSpecializedInstitution)]
 
-/-- 第19条企事业单位两款核验输入。 -/
+/-- 第19条企事业单位两款核验输入（显式补齐第1款结合活动开展教育与第2款宣传培育爱国情感和爱国行为）。 -/
 @[legal_model] structure Art19UnitFacts where
   isEnterpriseOrPublicInstitution : FactStatus
   includedInUnitPlan : FactStatus
   promotesLaborModelCraftsmanship : FactStatus
+  conductsEducationWithUnitActivities : FactStatus
   specializedSectorStatus : SpecializedInstitutionSector → FactStatus
   promotesScientistAndProfessionalSpirit : FactStatus
+  promotesAndCultivatesPatrioticSentimentAndAction : FactStatus
 
-/-- 第19条规则：返回 `(第1款企事业单位一般教育计划履职, 第2款五类专业事业单位增强职责履职)`。 -/
+/-- 第19条规则：返回 `(第1款企事业单位一般履职, 第2款五类专业事业单位增强履职)`。 -/
 @[legal_model] def art19EnterpriseInstitutionModel :
     LegalModel (Art19UnitFacts → FactStatus × FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 19, "1"⟩, "企业事业单位应当将爱国主义教育列入本单位教育计划，大力弘扬劳模精神、劳动精神、工匠精神，结合经营管理、业务培训、文化体育等活动，开展爱国主义教育。"⟩
-    "第19条分两层：第1款面向全部企事业单位；第2款对教育、科技、文化、卫生、体育等事业单位叠加科学家精神与专业精神要求。"
-    "两款独立核验：普通企业不落入第2款，但不免除第1款一般教育计划义务。"
+    "第19条分两层：第1款面向全部企事业单位，要求列入计划、弘扬三种精神并结合经营管理/业务培训/文化体育等活动开展教育；第2款对教育、科技、文化、卫生、体育等事业单位要求弘扬科学家精神和专业精神并宣传培育相关人员爱国情感和爱国行为。"
+    "两款独立核验：普通企业不落入第2款，但不免除第1款全部三项履职行为；仅列计划未开展活动或仅弘扬精神未宣传培育均不构成完整履职。"
     (fun f =>
       let p1 := FactStatus.all
-        [f.isEnterpriseOrPublicInstitution, f.includedInUnitPlan, f.promotesLaborModelCraftsmanship]
+        [f.isEnterpriseOrPublicInstitution, f.includedInUnitPlan,
+         f.promotesLaborModelCraftsmanship, f.conductsEducationWithUnitActivities]
       let sectorHit := anyFact art19SectorListModel.expected f.specializedSectorStatus
-      let p2 := sectorHit.and f.promotesScientistAndProfessionalSpirit
+      let p2 := FactStatus.all
+        [sectorHit, f.promotesScientistAndProfessionalSpirit,
+         f.promotesAndCultivatesPatrioticSentimentAndAction]
       (p1, p2))
     (supporting := [
       .related art19SectorListModel.reading.source "第19条第2款专业事业单位增强职责。"
     ])
-    (externalFacts := ["企事业单位属性、教育计划与三类精神落实、专业事业单位行业类别及科学家/专业精神落实情况。"])
+    (externalFacts := [
+      "企事业单位属性、列入本单位教育计划、弘扬劳模/劳动/工匠精神及结合经营管理/业务培训/文化体育等活动开展教育",
+      "专业事业单位行业类别、弘扬科学家精神和专业精神以及宣传培育相关人员爱国情感和爱国行为"
+    ])
 
-/-- 第19条两层分化全称三态定理：完整刻画第1款企事业单位一般义务及第2款全部六类专业事业单位增强义务的成立与否定条件。 -/
+/-- 第19条两层分化全称三态定理：完整刻画第1款企事业单位全部法定行为与第2款全部六类专业事业单位增强行为的成立与否定条件。 -/
 theorem art19_two_tier_unit_boundary (f : Art19UnitFacts) :
     ((art19EnterpriseInstitutionModel.expected f).1 = .established ↔
       f.isEnterpriseOrPublicInstitution = .established ∧
       f.includedInUnitPlan = .established ∧
-      f.promotesLaborModelCraftsmanship = .established) ∧
+      f.promotesLaborModelCraftsmanship = .established ∧
+      f.conductsEducationWithUnitActivities = .established) ∧
     ((art19EnterpriseInstitutionModel.expected f).1 = .negated ↔
       f.isEnterpriseOrPublicInstitution = .negated ∨
       f.includedInUnitPlan = .negated ∨
-      f.promotesLaborModelCraftsmanship = .negated) ∧
+      f.promotesLaborModelCraftsmanship = .negated ∨
+      f.conductsEducationWithUnitActivities = .negated) ∧
     ((art19EnterpriseInstitutionModel.expected f).2 = .established ↔
       (f.specializedSectorStatus .education = .established ∨
        f.specializedSectorStatus .scienceTech = .established ∨
@@ -649,7 +701,8 @@ theorem art19_two_tier_unit_boundary (f : Art19UnitFacts) :
        f.specializedSectorStatus .health = .established ∨
        f.specializedSectorStatus .sports = .established ∨
        f.specializedSectorStatus .otherSpecializedInstitution = .established) ∧
-      f.promotesScientistAndProfessionalSpirit = .established) ∧
+      f.promotesScientistAndProfessionalSpirit = .established ∧
+      f.promotesAndCultivatesPatrioticSentimentAndAction = .established) ∧
     ((art19EnterpriseInstitutionModel.expected f).2 = .negated ↔
       (f.specializedSectorStatus .education = .negated ∧
        f.specializedSectorStatus .scienceTech = .negated ∧
@@ -657,15 +710,16 @@ theorem art19_two_tier_unit_boundary (f : Art19UnitFacts) :
        f.specializedSectorStatus .health = .negated ∧
        f.specializedSectorStatus .sports = .negated ∧
        f.specializedSectorStatus .otherSpecializedInstitution = .negated) ∨
-      f.promotesScientistAndProfessionalSpirit = .negated) := by
+      f.promotesScientistAndProfessionalSpirit = .negated ∨
+      f.promotesAndCultivatesPatrioticSentimentAndAction = .negated) := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · simp [art19EnterpriseInstitutionModel, LegalModel.literal, FactStatus.all,
       FactStatus.and_eq_established_iff]
   · simp [art19EnterpriseInstitutionModel, LegalModel.literal, FactStatus.all, and_negated_iff]
   · simp [art19EnterpriseInstitutionModel, LegalModel.literal, art19SectorListModel,
-      anyFact, List.foldr, FactStatus.and_eq_established_iff, or_established_iff]
+      anyFact, List.foldr, FactStatus.all, FactStatus.and_eq_established_iff, or_established_iff]
   · simp [art19EnterpriseInstitutionModel, LegalModel.literal, art19SectorListModel,
-      anyFact, List.foldr, and_negated_iff, FactStatus.or_eq_negated_iff]
+      anyFact, List.foldr, FactStatus.all, and_negated_iff, FactStatus.or_eq_negated_iff]
 
 /-! ## 第20条：基层人民政府和基层群众性自治组织 -/
 
@@ -733,36 +787,42 @@ theorem art20_grassroots_iff (f : Art20GrassrootsFacts) :
 
 /-! ## 第21条：行业协会商会等社会团体 -/
 
-/-- 第21条社会团体履职核验输入。 -/
+/-- 第21条社会团体履职核验输入（显式包含“培育会员的爱国热情和社会担当”）。 -/
 @[legal_model] structure Art21SocialGroupFacts where
   isIndustryAssocOrSocialGroup : FactStatus
   reflectedInCharterAndIndustryNorms : FactStatus
   conductsSectorTailoredEducation : FactStatus
+  cultivatesMemberPatriotismAndResponsibility : FactStatus
   leveragesPublicFigureExemplarRole : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第21条规则：行业协会商会等社会团体应将爱国主义精神体现在团体章程和行业规范中，结合行业特点开展教育并发挥公众人物示范作用。 -/
+/-- 第21条规则：行业协会商会等社会团体应将爱国主义精神体现在团体章程和行业规范中，结合行业特点开展教育，培育会员爱国热情和社会担当并发挥公众人物示范作用。 -/
 @[legal_model] def art21SocialGroupModel : LegalModel (Art21SocialGroupFacts → FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 21, "1"⟩, "行业协会商会等社会团体应当把爱国主义精神体现在团体章程、行业规范中，根据本团体本行业特点开展爱国主义教育，培育会员的爱国热情和社会担当，发挥会员中公众人物和有社会影响力人士的示范作用。"⟩
-    "第21条规定行业协会商会等社会团体在章程规范、行业特色教育与公众人物示范三方面的职责。"
+    "第21条规定行业协会商会等社会团体在章程规范融入、行业特色教育、培育会员爱国热情与社会担当以及公众人物示范四方面的职责。"
     "团体章程与行业规范须依法依章程程序修改，不替代社会团体登记管理条例。"
     (fun f => FactStatus.all
       [f.isIndustryAssocOrSocialGroup, f.reflectedInCharterAndIndustryNorms,
-       f.conductsSectorTailoredEducation, f.leveragesPublicFigureExemplarRole])
-    (externalFacts := ["社会团体身份、章程规范融入、行业教育开展及公众人物示范情况。"])
+       f.conductsSectorTailoredEducation, f.cultivatesMemberPatriotismAndResponsibility,
+       f.leveragesPublicFigureExemplarRole])
+    (externalFacts := [
+      "社会团体身份、章程与行业规范融入、结合团体行业特点开展教育、培育会员爱国热情和社会担当及发挥公众人物示范作用情况。"
+    ])
 
-/-- 第21条社会团体履职四要素全称三态充要条件（完整锁定未决状态）。 -/
+/-- 第21条社会团体履职五要素全称三态充要条件（完整锁定未决状态）。 -/
 theorem art21_social_group_iff (f : Art21SocialGroupFacts) :
     (art21SocialGroupModel.expected f = .established ↔
       f.isIndustryAssocOrSocialGroup = .established ∧
       f.reflectedInCharterAndIndustryNorms = .established ∧
       f.conductsSectorTailoredEducation = .established ∧
+      f.cultivatesMemberPatriotismAndResponsibility = .established ∧
       f.leveragesPublicFigureExemplarRole = .established) ∧
     (art21SocialGroupModel.expected f = .negated ↔
       f.isIndustryAssocOrSocialGroup = .negated ∨
       f.reflectedInCharterAndIndustryNorms = .negated ∨
       f.conductsSectorTailoredEducation = .negated ∨
+      f.cultivatesMemberPatriotismAndResponsibility = .negated ∨
       f.leveragesPublicFigureExemplarRole = .negated) := by
   constructor
   · simp [art21SocialGroupModel, LegalModel.literal, FactStatus.all, FactStatus.and_eq_established_iff]
@@ -899,40 +959,98 @@ theorem art23_compatriot_routing_iff (f : Art23CompatriotFacts) :
     · simp [art23CompatriotModel, LegalModel.withExpected, h, and_negated_iff]
   · intro h; simp [art23CompatriotModel, LegalModel.withExpected, h]
 
-/-! ## 跨条结构边界对照：第17条自然人监护人职责 vs 第39条部门单位处分轨道 -/
+/-! ## 跨条结构边界对照：第17条自然人监护人职责 vs 第39条失职部门单位责任人员处分轨道 -/
 
 /-- 用于如实呈现第17条与第39条跨条衔接边界的核验输入：
-第17条对自然人父母或监护人设“应当”义务，而第39条仅对“负有爱国主义教育职责的部门、单位”
-的不履职行为规定对领导人员和直接责任人员给予处分。 -/
+严格区分“失职的部门、单位”与“受处分的领导人员和直接责任人员”，直接接入既有
+`ProhibitionsAndLiability.art39DisciplineDue`：
+- `guardianFacts`：第17条未成年人监护人家庭教育履职事实；
+- `unitBearsStatutoryDuty`：涉事部门或单位是否负有法定爱国主义教育职责；
+- `unitFailedToPerform`：该部门或单位是否不依法履行爱国主义教育职责；
+- `personRoleInUnit`：该自然人在该失职部门或单位中的角色（负有责任的领导人员 / 直接责任人员 / 非责任人员）。 -/
 @[legal_model] structure GuardianVsUnitDisciplineCase where
   guardianFacts : Art17GuardianFacts
-  isDepartmentOrUnit : FactStatus
+  unitBearsStatutoryDuty : FactStatus
+  unitFailedToPerform : FactStatus
+  personRoleInUnit : ProhibitionsAndLiability.PersonnelRole
+  deriving DecidableEq
+
+/-- 第17条与第39条跨条对照输出：
+- `art17GuardianDutyMet`：第17条监护人家庭教育履职状态；
+- `art39PersonnelDisciplineDue`：依既有第39条规则判定该自然人是否因所属部门或单位失职且具有领导人员/直接责任人员角色而触发处分。 -/
+@[legal_model] structure Art17VsArt39Outcome where
+  art17GuardianDutyMet : FactStatus
+  art39PersonnelDisciplineDue : FactStatus
   deriving DecidableEq, Repr
 
-/-- 跨条对照规则：返回 `(第17条家庭教育职责适用并成立, 是否落入第39条部门单位处分主体范围)`。 -/
+/-- 跨条对照规则：分别评估第17条监护人家庭教育履职与第39条失职部门/单位责任人员处分责任。
+仅以自然人监护人身份（不涉负有职责部门、单位的失职或非责任人员角色）不触发第39条处分；
+但若同一自然人同时在负有职责的学校等失职单位中担任负有责任的领导人员或直接责任人员，其监护人身份并不排除针对该单位失职的第39条处分。 -/
 @[legal_model] def art17VsArt39BoundaryModel :
-    LegalModel (GuardianVsUnitDisciplineCase → FactStatus × FactStatus) :=
+    LegalModel (GuardianVsUnitDisciplineCase → Art17VsArt39Outcome) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 17, "1"⟩, "未成年人的父母或者其他监护人应当把热爱祖国融入家庭教育，支持、配合学校开展爱国主义教育教学活动，引导、鼓励未成年人参加爱国主义教育社会活动。"⟩
-    "第17条对未成年人父母或其他监护人设明文“应当”职责，而第39条处分责任主体限定为“负有爱国主义教育职责的部门、单位”，自然人监护人不落入第39条处分范围。"
-    "该不对称属于本法文本内的倡导性义务留白（待法学复核定性为立法有意留白 `constructiveLeave` 或待家庭教育促进法衔接的 `interpretiveGap`），绝不推定监护人可受第39条处分。"
-    (fun c => (art17GuardianDutyModel.expected c.guardianFacts, c.isDepartmentOrUnit))
+    "第17条对未成年人父母或其他监护人设明文“应当”职责；第39条以“负有爱国主义教育职责的部门、单位不依法履职”为前提，对其中“负有责任的领导人员和直接责任人员”依法给予处分。仅以自然人监护人身份未履行第17条（无部门、单位失职或非责任人员角色）不触发第39条处分；若同一自然人兼任失职单位的领导人员或直接责任人员，其自然人监护人身份不排除第39条。"
+    "仅以监护人身份时的不处分边界待法学复核定性为立法有意留白（`constructiveLeave`）；另《家庭教育促进法》第48条的批评教育、劝诫制止和家庭教育指导另有各自法定触发条件，不自动由本法第17条推导。"
+    (fun c =>
+      { art17GuardianDutyMet := art17GuardianDutyModel.expected c.guardianFacts
+        art39PersonnelDisciplineDue :=
+          ProhibitionsAndLiability.art39DisciplineDue
+            c.unitBearsStatutoryDuty c.unitFailedToPerform c.personRoleInUnit })
     (methods := [.literal, .systematic])
     (supporting := [
-      .related ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 39, "1"⟩, "负有爱国主义教育职责的部门、单位不依法履行爱国主义教育职责的，对负有责任的领导人员和直接责任人员，依法给予处分。"⟩ "第39条将不履职处分主体严格限定于部门和单位。"
+      .related ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 39, "1"⟩, "负有爱国主义教育职责的部门、单位不依法履行爱国主义教育职责的，对负有责任的领导人员和直接责任人员，依法给予处分。"⟩ "第39条以负有职责的部门、单位不依法履职为前提，受处分者为其中负有责任的领导人员和直接责任人员。"
     ])
-    (externalFacts := ["监护人身份、第17条履职事实以及是否具备部门或单位身份。"])
+    (externalFacts := [
+      "自然人监护身份与第17条家庭教育履职事实",
+      "是否存在负有法定职责的部门或单位及其不依法履职事实",
+      "该自然人在失职部门或单位中的人员角色（领导人员 / 直接责任人员 / 其他人员）"
+    ])
 
-/-- 反隐藏跨条边界定理（全称刻画 + 非空真自然人监护人见证）：
-两分量精确分离第17条家庭教育职责与第39条部门单位处分主体范围；对自然人监护人（`isDepartmentOrUnit = .negated`），
-第17条职责成立而第39条单位处分主体条件恒为否定，单位身份未查明时保留 `.undetermined`。 -/
+/-- 反隐藏跨条边界全称定理（接入既有 `ProhibitionsAndLiability.art39DisciplineDue`）：
+1. 完整刻画第17条履职与第39条责任人员处分的成立与否定条件；
+2. **仅以监护人身份的排除边界**：无论第17条监护人是否配合学校，只要不涉负有法定职责的部门/单位（`unitBearsStatutoryDuty = .negated`）或非该单位责任人员（`personRoleInUnit = .otherStaff`），第39条处分恒为 `.negated`；
+3. **双重身份不豁免见证**：若同一自然人同时作为负有职责学校等单位的 `.directlyResponsible` 人员对该单位失职负有责任，即使其具有监护人身份，第39条处分仍为 `.established`；
+4. **家长单纯未配合学校见证**：监护人未配合学校且无单位职责时，第17条履职为 `.negated` 且第39条处分为 `.negated`。 -/
 theorem art17_guardian_outside_art39_unit_scope (c : GuardianVsUnitDisciplineCase) :
-    art17VsArt39BoundaryModel.expected c =
-      (art17GuardianDutyModel.expected c.guardianFacts, c.isDepartmentOrUnit) ∧
-    art17VsArt39BoundaryModel.expected
-      ⟨⟨.established, .established, .established, .established⟩, .negated⟩ = (.established, .negated) ∧
-    art17VsArt39BoundaryModel.expected
-      ⟨⟨.established, .established, .established, .established⟩, .undetermined⟩ = (.established, .undetermined) := by
-  exact ⟨rfl, by decide, by decide⟩
+    (art17VsArt39BoundaryModel.expected c).art17GuardianDutyMet =
+      art17GuardianDutyModel.expected c.guardianFacts ∧
+    ((art17VsArt39BoundaryModel.expected c).art39PersonnelDisciplineDue = .established ↔
+      c.unitBearsStatutoryDuty = .established ∧
+      c.unitFailedToPerform = .established ∧
+      (c.personRoleInUnit = .responsibleLeader ∨ c.personRoleInUnit = .directlyResponsible)) ∧
+    ((art17VsArt39BoundaryModel.expected c).art39PersonnelDisciplineDue = .negated ↔
+      c.unitBearsStatutoryDuty = .negated ∨
+      c.unitFailedToPerform = .negated ∨
+      c.personRoleInUnit = .otherStaff) ∧
+    -- 仅以监护人身份（无部门单位法定职责或非责任人员）：不论第17条履职与否，不触发第39条处分
+    (c.unitBearsStatutoryDuty = .negated →
+      (art17VsArt39BoundaryModel.expected c).art39PersonnelDisciplineDue = .negated) ∧
+    (c.personRoleInUnit = .otherStaff →
+      (art17VsArt39BoundaryModel.expected c).art39PersonnelDisciplineDue = .negated) ∧
+    -- 见证1：家长单纯未配合学校且无单位失职，不能仅据第17条触发第39条处分
+    (art17VsArt39BoundaryModel.expected
+      ⟨⟨.established, .established, .negated, .established⟩, .negated, .negated, .otherStaff⟩ =
+      ⟨.negated, .negated⟩) ∧
+    -- 见证2：同一自然人兼任失职学校直接责任人员时，其监护人身份不排除第39条处分
+    (art17VsArt39BoundaryModel.expected
+      ⟨⟨.established, .established, .established, .established⟩,
+        .established, .established, .directlyResponsible⟩ =
+      ⟨.established, .established⟩) := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_, by decide, by decide⟩
+  · exact ProhibitionsAndLiability.art39DisciplineDue_iff
+      c.unitBearsStatutoryDuty c.unitFailedToPerform c.personRoleInUnit
+  · cases hb : c.unitBearsStatutoryDuty <;> cases hf : c.unitFailedToPerform <;> cases hr : c.personRoleInUnit <;>
+      simp [art17VsArt39BoundaryModel, LegalModel.literal,
+        ProhibitionsAndLiability.art39DisciplineDue, ProhibitionsAndLiability.art39TargetRoles,
+        hb, hf, hr, FactStatus.and, FactStatus.ofBool]
+  · intro hnd
+    exact (ProhibitionsAndLiability.art39_exclusion_boundaries
+      c.unitBearsStatutoryDuty c.unitFailedToPerform c.personRoleInUnit).2 |> fun h => by
+        simpa [art17VsArt39BoundaryModel, LegalModel.literal, hnd] using h
+  · intro hstaff
+    exact (ProhibitionsAndLiability.art39_exclusion_boundaries
+      c.unitBearsStatutoryDuty c.unitFailedToPerform c.personRoleInUnit).1 |> fun h => by
+        simpa [art17VsArt39BoundaryModel, LegalModel.literal, hstaff] using h
 
 end CnLaw.Semantics.Constitutional.PatrioticEducation.DutiesAndActors

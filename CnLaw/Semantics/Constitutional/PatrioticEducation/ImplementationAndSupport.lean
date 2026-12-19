@@ -114,70 +114,80 @@ theorem art24_central_provincial_only (f : Art24CoordinationFacts) :
      ("文物", .culturalRelics),
      ("等部门", .otherRelevantDept)]
 
-/-- 第25条两款核验输入。 -/
+/-- 第25条两款核验输入（显式包含第1款发掘红色资源行为）。 -/
 @[legal_model] structure Art25ResourceHeritageFacts where
   tier : AdminTier
   protectsAndUsesRedResources : FactStatus
+  excavatesHistoricRedResources : FactStatus
   promotesRedTourismDemoZone : FactStatus
   heritageDeptStatus : HeritageSectorDept → FactStatus
   protectsCulturalHeritageAndIntegratesTourism : FactStatus
 
-/-- 第25条规则：返回 `(第1款县级以上政府红色资源保护利用, 第2款县级以上相关部门历史文化遗产保护利用)`。 -/
+/-- 第25条规则：返回 `(第1款县级以上政府红色资源保护利用与发掘, 第2款县级以上相关部门历史文化遗产保护利用)`。 -/
 @[legal_model] def art25ResourceHeritageModel :
     LegalModel (Art25ResourceHeritageFacts → FactStatus × FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 25, "1"⟩, "县级以上人民政府应当加强对红色资源的保护、管理和利用，发掘具有历史价值、纪念意义的红色资源，推动红色旅游融合发展示范区建设，发挥红色资源教育功能，传承爱国主义精神。"⟩
-    "第25条第1款由县级以上人民政府统筹红色资源保护与红色旅游融合发展；第2款由县级以上文旅、住建、文物等部门负责历史文化遗产保护与文旅融合。"
+    "第25条第1款由县级以上人民政府负责红色资源保护管理利用、发掘具有历史价值和纪念意义的红色资源及推动红色旅游融合发展示范区建设；第2款由县级以上文旅、住建、文物等部门负责历史文化遗产保护利用与文旅深度融合。"
     "两款均以县级以上为层级门槛，乡级人民政府不落入第25条法定主体。"
     (fun f =>
       let countyPlus := FactStatus.ofBool (isCountyOrAbove f.tier)
-      let p1 := FactStatus.all [countyPlus, f.protectsAndUsesRedResources, f.promotesRedTourismDemoZone]
+      let p1 := FactStatus.all
+        [countyPlus, f.protectsAndUsesRedResources,
+         f.excavatesHistoricRedResources, f.promotesRedTourismDemoZone]
       let deptHit := anyFact art25HeritageDeptListModel.expected f.heritageDeptStatus
       let p2 := FactStatus.all [countyPlus, deptHit, f.protectsCulturalHeritageAndIntegratesTourism]
       (p1, p2))
     (supporting := [
       .related art25HeritageDeptListModel.reading.source "第25条第2款历史文化遗产保护利用。"
     ])
-    (externalFacts := ["行政层级、红色资源保护与红色旅游示范区建设、部门类别及历史文化遗产保护利用情况。"])
+    (externalFacts := [
+      "行政层级",
+      "第1款：红色资源保护管理和利用、发掘具有历史价值和纪念意义的红色资源、推动红色旅游融合发展示范区建设并发挥教育功能",
+      "第2款：相关部门类别及对文物古迹/传统村落/传统技艺等历史文化遗产的保护利用、发掘精神与文旅深度融合情况"
+    ])
 
-/-- 第25条两款全称三态刻画定理：乡级政府在两款下均为否定；县级以上两款各自的成立与否定条件完整覆盖全部四类遗产部门。 -/
+/-- 第25条两款全称三态刻画定理（直接展开精确层级边界，防止县级被误移出真分支）：
+乡级政府在两款下均为否定；中央/省/市/县级两款各自的成立与否定条件完整覆盖发掘行为与全部四类遗产部门。 -/
 theorem art25_county_threshold_both_paragraphs (f : Art25ResourceHeritageFacts) :
     ((art25ResourceHeritageModel.expected f).1 = .established ↔
-      isCountyOrAbove f.tier = true ∧
+      (f.tier = .central ∨ f.tier = .provincial ∨ f.tier = .municipal ∨ f.tier = .county) ∧
       f.protectsAndUsesRedResources = .established ∧
+      f.excavatesHistoricRedResources = .established ∧
       f.promotesRedTourismDemoZone = .established) ∧
     ((art25ResourceHeritageModel.expected f).1 = .negated ↔
-      isCountyOrAbove f.tier = false ∨
+      f.tier = .township ∨
       f.protectsAndUsesRedResources = .negated ∨
+      f.excavatesHistoricRedResources = .negated ∨
       f.promotesRedTourismDemoZone = .negated) ∧
     ((art25ResourceHeritageModel.expected f).2 = .established ↔
-      isCountyOrAbove f.tier = true ∧
+      (f.tier = .central ∨ f.tier = .provincial ∨ f.tier = .municipal ∨ f.tier = .county) ∧
       (f.heritageDeptStatus .cultureTourism = .established ∨
        f.heritageDeptStatus .housingUrbanRural = .established ∨
        f.heritageDeptStatus .culturalRelics = .established ∨
        f.heritageDeptStatus .otherRelevantDept = .established) ∧
       f.protectsCulturalHeritageAndIntegratesTourism = .established) ∧
     ((art25ResourceHeritageModel.expected f).2 = .negated ↔
-      isCountyOrAbove f.tier = false ∨
+      f.tier = .township ∨
       (f.heritageDeptStatus .cultureTourism = .negated ∧
        f.heritageDeptStatus .housingUrbanRural = .negated ∧
        f.heritageDeptStatus .culturalRelics = .negated ∧
        f.heritageDeptStatus .otherRelevantDept = .negated) ∨
       f.protectsCulturalHeritageAndIntegratesTourism = .negated) := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · cases h : isCountyOrAbove f.tier <;>
-      simp [art25ResourceHeritageModel, LegalModel.literal, h, FactStatus.ofBool,
+  · cases ht : f.tier <;>
+      simp [art25ResourceHeritageModel, LegalModel.literal, isCountyOrAbove, ht, FactStatus.ofBool,
         FactStatus.all, FactStatus.and_eq_established_iff]
-  · cases h : isCountyOrAbove f.tier <;>
-      simp [art25ResourceHeritageModel, LegalModel.literal, h, FactStatus.ofBool,
+  · cases ht : f.tier <;>
+      simp [art25ResourceHeritageModel, LegalModel.literal, isCountyOrAbove, ht, FactStatus.ofBool,
         FactStatus.all, and_negated_iff]
-  · cases h : isCountyOrAbove f.tier <;>
+  · cases ht : f.tier <;>
       simp [art25ResourceHeritageModel, LegalModel.literal, art25HeritageDeptListModel,
-        h, FactStatus.ofBool, FactStatus.all, FactStatus.and_eq_established_iff,
+        isCountyOrAbove, ht, FactStatus.ofBool, FactStatus.all, FactStatus.and_eq_established_iff,
         anyFact, List.foldr, or_established_iff]
-  · cases h : isCountyOrAbove f.tier <;>
+  · cases ht : f.tier <;>
       simp [art25ResourceHeritageModel, LegalModel.literal, art25HeritageDeptListModel,
-        h, FactStatus.ofBool, FactStatus.all, and_negated_iff,
+        isCountyOrAbove, ht, FactStatus.ofBool, FactStatus.all, and_negated_iff,
         anyFact, List.foldr, FactStatus.or_eq_negated_iff]
 
 /-! ## 第26条：爱国主义教育基地与七类公共文化场馆 -/
@@ -273,32 +283,38 @@ theorem art26_base_and_venue_iff (f : Art26BaseAndVenueFacts) :
 
 /-! ## 第27条：功勋荣誉表彰制度 -/
 
-/-- 第27条核验输入。 -/
+/-- 第27条核验输入（显式包含具体褒奖实施行为）。 -/
 @[legal_model] structure Art27HonorFacts where
   usesMeritHonorCommendationSystem : FactStatus
   hasOutstandingContribution : FactStatus
+  commendsContributor : FactStatus
   promotesNationalAndTimesSpirit : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第27条规则：国家通过功勋荣誉表彰制度褒奖突出贡献人士，弘扬民族精神与时代精神。 -/
+/-- 第27条规则：国家通过功勋荣誉表彰制度，对在强国建设、民族复兴中做出突出贡献的人士实施褒奖，并弘扬民族精神与时代精神。 -/
 @[legal_model] def art27HonorModel : LegalModel (Art27HonorFacts → FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 27, "1"⟩, "国家通过功勋荣誉表彰制度，褒奖在强国建设、民族复兴中做出突出贡献的人士，弘扬以爱国主义为核心的民族精神和以改革创新为核心的时代精神。"⟩
-    "第27条将功勋荣誉表彰制度与突出贡献要件及民族精神、时代精神导向衔接。"
+    "第27条将功勋荣誉表彰制度、突出贡献要件、具体褒奖实施及弘扬民族精神和时代精神四要素合取。"
     "具体国家勋章和国家荣誉称号的授予程序另依《国家勋章和国家荣誉称号法》执行。"
     (fun f => FactStatus.all
-      [f.usesMeritHonorCommendationSystem, f.hasOutstandingContribution, f.promotesNationalAndTimesSpirit])
-    (externalFacts := ["是否通过法定功勋荣誉表彰制度、是否存在突出贡献及弘扬精神导向。"])
+      [f.usesMeritHonorCommendationSystem, f.hasOutstandingContribution,
+       f.commendsContributor, f.promotesNationalAndTimesSpirit])
+    (externalFacts := [
+      "是否通过法定功勋荣誉表彰制度、是否存在突出贡献、是否实际给予褒奖以及弘扬民族精神与时代精神导向。"
+    ])
 
-/-- 第27条三要素全称三态充要条件（完整锁定未决状态）。 -/
+/-- 第27条四要素全称三态充要条件（完整锁定未决状态）。 -/
 theorem art27_honor_iff (f : Art27HonorFacts) :
     (art27HonorModel.expected f = .established ↔
       f.usesMeritHonorCommendationSystem = .established ∧
       f.hasOutstandingContribution = .established ∧
+      f.commendsContributor = .established ∧
       f.promotesNationalAndTimesSpirit = .established) ∧
     (art27HonorModel.expected f = .negated ↔
       f.usesMeritHonorCommendationSystem = .negated ∨
       f.hasOutstandingContribution = .negated ∨
+      f.commendsContributor = .negated ∨
       f.promotesNationalAndTimesSpirit = .negated) := by
   constructor
   · simp [art27HonorModel, LegalModel.literal, FactStatus.all, FactStatus.and_eq_established_iff]
@@ -353,10 +369,11 @@ theorem art27_honor_iff (f : Art27HonorFacts) :
      ("公祭", .publicMemorialCeremony),
      ("等纪念仪式", .otherRitual)]
 
-/-- 第28条纪念活动核验输入。 -/
+/-- 第28条纪念活动核验输入（显式区分组织开展纪念活动与举行纪念仪式）。 -/
 @[legal_model] structure Art28MemorialFacts where
   tier : AdminTier
   memorialDayStatus : MemorialDayKind → FactStatus
+  organizesMemorialActivity : FactStatus
   ritualHeld : MemorialRitualKind → FactStatus
 
 /-- 第28条规则：县级以上人民政府在重要纪念日应当组织开展纪念活动并举行纪念仪式；乡级政府不落入本条法定主体。 -/
@@ -366,43 +383,45 @@ theorem art27_honor_iff (f : Art27HonorFacts) :
       let countyPlus := FactStatus.ofBool (isCountyOrAbove f.tier)
       let dayHit := anyFact art28MemorialDayListModel.expected f.memorialDayStatus
       let ritualHit := anyFact art28RitualListModel.expected f.ritualHeld
-      FactStatus.all [countyPlus, dayHit, ritualHit])
-    (conclusion := "县级以上人民政府在任一重要纪念日组织并举行至少一类纪念仪式即满足第28条启动与实施要件。")
-    (scopeNote := "乡级人民政府不落入第28条“县级以上人民政府”主语，但不禁止基层自愿参与或配合纪念活动。")
+      FactStatus.all [countyPlus, dayHit, f.organizesMemorialActivity, ritualHit])
+    (conclusion := "县级以上人民政府在任一重要纪念日组织开展纪念活动并举行至少一类纪念仪式即满足第28条要求。")
+    (scopeNote := "外部核定政府行政层级、纪念日、组织开展纪念活动及举行具体纪念仪式四项事实；乡级人民政府不落入第28条“县级以上人民政府”主语，但不禁止基层自愿参与或配合纪念活动。")
 
-/-- 第28条主体层级、全部四类纪念日与五类仪式全称三态充要条件定理（完整锁定未决状态）。 -/
+/-- 第28条主体层级（直接展开精确层级集合）、全部四类纪念日、组织纪念活动与五类仪式全称三态充要条件定理。 -/
 theorem art28_county_and_ritual_required (f : Art28MemorialFacts) :
     (art28MemorialModel.expected f = .established ↔
-      isCountyOrAbove f.tier = true ∧
+      (f.tier = .central ∨ f.tier = .provincial ∨ f.tier = .municipal ∨ f.tier = .county) ∧
       (f.memorialDayStatus .victoryDayAntiJapaneseWar = .established ∨
        f.memorialDayStatus .martyrsDay = .established ∨
        f.memorialDayStatus .nanjingMassacreMemorialDay = .established ∨
        f.memorialDayStatus .otherImportantMemorialDay = .established) ∧
+      f.organizesMemorialActivity = .established ∧
       (f.ritualHeld .layingFlowerBaskets = .established ∨
        f.ritualHeld .payingRespectsAtMemorials = .established ∨
        f.ritualHeld .sweepingMartyrsTombs = .established ∨
        f.ritualHeld .publicMemorialCeremony = .established ∨
        f.ritualHeld .otherRitual = .established)) ∧
     (art28MemorialModel.expected f = .negated ↔
-      isCountyOrAbove f.tier = false ∨
+      f.tier = .township ∨
       (f.memorialDayStatus .victoryDayAntiJapaneseWar = .negated ∧
        f.memorialDayStatus .martyrsDay = .negated ∧
        f.memorialDayStatus .nanjingMassacreMemorialDay = .negated ∧
        f.memorialDayStatus .otherImportantMemorialDay = .negated) ∨
+      f.organizesMemorialActivity = .negated ∨
       (f.ritualHeld .layingFlowerBaskets = .negated ∧
        f.ritualHeld .payingRespectsAtMemorials = .negated ∧
        f.ritualHeld .sweepingMartyrsTombs = .negated ∧
        f.ritualHeld .publicMemorialCeremony = .negated ∧
        f.ritualHeld .otherRitual = .negated)) := by
   constructor
-  · cases h : isCountyOrAbove f.tier <;>
+  · cases ht : f.tier <;>
       simp [art28MemorialModel, LegalModel.withExpected, art28MemorialDayListModel,
-        art28RitualListModel, LegalModel.literal, h, FactStatus.ofBool, FactStatus.all,
-        FactStatus.and_eq_established_iff, anyFact, List.foldr, or_established_iff]
-  · cases h : isCountyOrAbove f.tier <;>
+        art28RitualListModel, LegalModel.literal, isCountyOrAbove, ht, FactStatus.ofBool,
+        FactStatus.all, FactStatus.and_eq_established_iff, anyFact, List.foldr, or_established_iff]
+  · cases ht : f.tier <;>
       simp [art28MemorialModel, LegalModel.withExpected, art28MemorialDayListModel,
-        art28RitualListModel, LegalModel.literal, h, FactStatus.ofBool, FactStatus.all,
-        and_negated_iff, anyFact, List.foldr, FactStatus.or_eq_negated_iff]
+        art28RitualListModel, LegalModel.literal, isCountyOrAbove, ht, FactStatus.ofBool,
+        FactStatus.all, and_negated_iff, anyFact, List.foldr, FactStatus.or_eq_negated_iff]
 
 /-! ## 第29条：传统节日与现代重要节日的民俗文化及庆祝活动 -/
 
@@ -461,8 +480,8 @@ theorem art28_county_and_ritual_required (f : Art28MemorialFacts) :
       let festHit := anyFact art29FestivalListModel.expected f.festivalOccurs
       let activityHit := f.holdsFolkCultureActivity.or f.holdsMemorialCelebrationActivity
       FactStatus.all [festHit, activityHit, f.enhancesFamilyCountrySentiment])
-    (conclusion := "重要节日触发民俗文化活动或纪念庆祝活动，并与增进家国情怀导向合取。")
-    (scopeNote := "条文采用无主语表述，不擅自将组织义务窄化为某一单一主体。")
+    (conclusion := "单次重要节日活动中，开展民俗文化活动或纪念庆祝活动之一并增进家国情怀即落入第29条活动类型。")
+    (scopeNote := "判断单位为单次重要节日活动（如春节举办民俗文化活动、劳动节举办纪念庆祝活动），不由此推论全年安排仅开展单一类型即足以兼顾全部节日；条文采用无主语表述，不擅自将组织义务窄化为某一单一主体。")
 
 /-- 第29条全部十二类节日触发与双类活动析取全称三态充要条件（完整锁定未决状态）。 -/
 theorem art29_festival_activity_boundary (f : Art29FestivalFacts) :
@@ -565,33 +584,42 @@ theorem art31_media_duty_iff (f : Art31MediaFacts) :
 
 /-! ## 第32条：网络信息服务提供者网上爱国主义教育 -/
 
-/-- 第32条网络信息服务提供者职责核验输入。 -/
+/-- 第32条网络信息服务提供者职责核验输入（显式包含开展网上爱国主义教育活动）。 -/
 @[legal_model] structure Art32OnlineProviderFacts where
   isInternetInfoServiceProvider : FactStatus
   strengthensOnlineContentAndWorks : FactStatus
   appliesNewPlatformsTechProducts : FactStatus
+  conductsOnlineEducationActivities : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第32条规则：网络信息服务提供者应当加强网络内容建设、制作传播爱国主义网络信息和作品，并开发运用新平台新技术新产品开展网上教育。 -/
+/-- 第32条规则：网络信息服务提供者应当加强网络内容建设、制作传播爱国主义网络信息和作品，开发运用新平台新技术新产品，并生动开展网上爱国主义教育活动。 -/
 @[legal_model] def art32OnlineProviderModel : LegalModel (Art32OnlineProviderFacts → FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 32, "1"⟩, "网络信息服务提供者应当加强网络爱国主义教育内容建设，制作、传播体现爱国主义精神的网络信息和作品，开发、运用新平台新技术新产品，生动开展网上爱国主义教育活动。"⟩
-    "第32条对网络信息服务提供者确立网络内容建设、作品制作传播与新平台新技术新产品运用职责。"
+    "第32条对网络信息服务提供者确立网络内容建设与作品制作传播、新平台新技术新产品开发运用、以及生动开展网上爱国主义教育活动三项履职要求。"
     "网络安全与信息内容合规监管另依网络安全法及网信部门规定执行。"
     (fun f => FactStatus.all
-      [f.isInternetInfoServiceProvider, f.strengthensOnlineContentAndWorks, f.appliesNewPlatformsTechProducts])
-    (externalFacts := ["网络信息服务提供者身份、网上内容建设与新技术应用落实情况。"])
+      [f.isInternetInfoServiceProvider, f.strengthensOnlineContentAndWorks,
+       f.appliesNewPlatformsTechProducts, f.conductsOnlineEducationActivities])
+    (externalFacts := [
+      "网络信息服务提供者身份",
+      "加强网络内容建设并制作传播体现爱国主义精神的网络信息和作品",
+      "开发、运用新平台新技术新产品",
+      "生动开展网上爱国主义教育活动"
+    ])
 
-/-- 第32条三要素全称三态充要条件（完整锁定未决状态）。 -/
+/-- 第32条四要素全称三态充要条件（完整锁定未决状态）。 -/
 theorem art32_online_provider_iff (f : Art32OnlineProviderFacts) :
     (art32OnlineProviderModel.expected f = .established ↔
       f.isInternetInfoServiceProvider = .established ∧
       f.strengthensOnlineContentAndWorks = .established ∧
-      f.appliesNewPlatformsTechProducts = .established) ∧
+      f.appliesNewPlatformsTechProducts = .established ∧
+      f.conductsOnlineEducationActivities = .established) ∧
     (art32OnlineProviderModel.expected f = .negated ↔
       f.isInternetInfoServiceProvider = .negated ∨
       f.strengthensOnlineContentAndWorks = .negated ∨
-      f.appliesNewPlatformsTechProducts = .negated) := by
+      f.appliesNewPlatformsTechProducts = .negated ∨
+      f.conductsOnlineEducationActivities = .negated) := by
   constructor
   · simp [art32OnlineProviderModel, LegalModel.literal, FactStatus.all, FactStatus.and_eq_established_iff]
   · simp [art32OnlineProviderModel, LegalModel.literal, FactStatus.all, and_negated_iff]
@@ -619,39 +647,54 @@ theorem art32_online_provider_iff (f : Art32OnlineProviderFacts) :
      ("社会组织", .socialOrganization),
      ("公民", .citizen)]
 
-/-- 第33条三款核验输入。 -/
+/-- 第33条三款核验输入（将第2款“理论研究”与“多层次专业人才教育培训”拆分独立核验）。 -/
 @[legal_model] structure Art33SupportFacts where
   participantStatus : SocietalParticipantKind → FactStatus
   actsLawfully : FactStatus
-  conductsTheoryResearchOrTalentTraining : FactStatus
+  supportsTheoryResearch : FactStatus
+  strengthensMultiLevelTalentTraining : FactStatus
   madeOutstandingContribution : FactStatus
   compliesWithStateRewardProvisions : FactStatus
 
-/-- 第33条三款输出结果。 -/
+/-- 第33条三款输出结果：
+- `socialParticipationEncouraged`（第1款）：企事业单位、社会组织、公民依法开展活动获鼓励支持；
+- `theoryResearchSupported`（第2款前段）：国家支持开展爱国主义教育理论研究；
+- `talentTrainingStrengthened`（第2款后段）：国家加强多层次专业人才的教育和培训；
+- `para2BothPillarsMet`（第2款整体合取）：理论研究支持与多层次专业人才培养两项均落实；
+- `commendationAndRewardDue`（第3款）：突出贡献且符合国家有关规定给予表彰奖励。 -/
 @[legal_model] structure Art33Outcome where
   socialParticipationEncouraged : FactStatus
-  researchAndTalentSupported : FactStatus
+  theoryResearchSupported : FactStatus
+  talentTrainingStrengthened : FactStatus
+  para2BothPillarsMet : FactStatus
   commendationAndRewardDue : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第33条规则：第1款鼓励社会主体“依法”开展；第2款支持理论研究与多层次专业人才培养；第3款按国家有关规定表彰奖励突出贡献者。 -/
+/-- 第33条规则：第1款鼓励社会主体“依法”开展；第2款分别核验理论研究支持与多层次专业人才教育培训及其整体合取；第3款按国家有关规定表彰奖励突出贡献者。 -/
 @[legal_model] def art33SupportModel : LegalModel (Art33SupportFacts → Art33Outcome) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 33, "1"⟩, "国家鼓励和支持企业事业单位、社会组织和公民依法开展爱国主义教育活动。"⟩
-    "第33条分三款确立依法社会参与支持、理论研究与人才培养支持、按国家有关规定表彰奖励三项保障机制。"
-    "第1款以“依法”为硬边界，第3款以“突出贡献”与“按照国家有关规定”合取为前提。"
+    "第33条分三款确立依法社会参与支持、理论研究支持与多层次专业人才教育培训（独立与合取分别呈现）、按国家有关规定表彰奖励三项保障机制。"
+    "第1款以“依法”为硬边界；第2款不得由仅有理论研究推知国家已加强专业人才培训；第3款以“突出贡献”与“按照国家有关规定”合取为前提。"
     (fun f =>
       let partHit := anyFact art33ParticipantListModel.expected f.participantStatus
       { socialParticipationEncouraged := partHit.and f.actsLawfully
-        researchAndTalentSupported := f.conductsTheoryResearchOrTalentTraining
+        theoryResearchSupported := f.supportsTheoryResearch
+        talentTrainingStrengthened := f.strengthensMultiLevelTalentTraining
+        para2BothPillarsMet := f.supportsTheoryResearch.and f.strengthensMultiLevelTalentTraining
         commendationAndRewardDue := f.madeOutstandingContribution.and f.compliesWithStateRewardProvisions })
     (supporting := [
       .related ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 33, "2"⟩, "国家支持开展爱国主义教育理论研究，加强多层次专业人才的教育和培训。"⟩ "第33条第2款理论研究与人才培养。",
       .related ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 33, "3"⟩, "对在爱国主义教育工作中做出突出贡献的单位和个人，按照国家有关规定给予表彰和奖励。"⟩ "第33条第3款突出贡献表彰奖励。"
     ])
-    (externalFacts := ["参与主体类别、是否依法开展、研究培训事实、突出贡献认定及是否符合国家有关表彰奖励规定。"])
+    (externalFacts := [
+      "参与主体类别及是否依法开展",
+      "是否支持开展爱国主义教育理论研究",
+      "是否加强多层次专业人才的教育和培训",
+      "突出贡献认定及是否符合国家有关表彰奖励规定"
+    ])
 
-/-- 第33条三款全称三态完整边界：第1款覆盖全部三类主体并受“依法”硬约束，第2款对应研究与人才，第3款须突出贡献与国家规定合取，成立与否定完备锁定未决状态。 -/
+/-- 第33条三款全称三态完整边界：第1款覆盖全部三类主体并受“依法”硬约束，第2款独立刻画理论研究与人才培训及两项合取，第3款须突出贡献与国家规定合取。 -/
 theorem art33_lawful_and_reward_boundary (f : Art33SupportFacts) :
     ((art33SupportModel.expected f).socialParticipationEncouraged = .established ↔
       (f.participantStatus .enterpriseOrInstitution = .established ∨
@@ -663,63 +706,112 @@ theorem art33_lawful_and_reward_boundary (f : Art33SupportFacts) :
        f.participantStatus .socialOrganization = .negated ∧
        f.participantStatus .citizen = .negated) ∨
       f.actsLawfully = .negated) ∧
-    ((art33SupportModel.expected f).researchAndTalentSupported = f.conductsTheoryResearchOrTalentTraining) ∧
+    ((art33SupportModel.expected f).theoryResearchSupported = f.supportsTheoryResearch) ∧
+    ((art33SupportModel.expected f).talentTrainingStrengthened = f.strengthensMultiLevelTalentTraining) ∧
+    ((art33SupportModel.expected f).para2BothPillarsMet = .established ↔
+      f.supportsTheoryResearch = .established ∧ f.strengthensMultiLevelTalentTraining = .established) ∧
+    ((art33SupportModel.expected f).para2BothPillarsMet = .negated ↔
+      f.supportsTheoryResearch = .negated ∨ f.strengthensMultiLevelTalentTraining = .negated) ∧
     ((art33SupportModel.expected f).commendationAndRewardDue = .established ↔
       f.madeOutstandingContribution = .established ∧
       f.compliesWithStateRewardProvisions = .established) ∧
     ((art33SupportModel.expected f).commendationAndRewardDue = .negated ↔
       f.madeOutstandingContribution = .negated ∨
       f.compliesWithStateRewardProvisions = .negated) := by
-  refine ⟨?_, ?_, rfl, FactStatus.and_eq_established_iff _ _, and_negated_iff _ _⟩
+  refine ⟨?_, ?_, rfl, rfl,
+    FactStatus.and_eq_established_iff _ _, and_negated_iff _ _,
+    FactStatus.and_eq_established_iff _ _, and_negated_iff _ _⟩
   · simp [art33SupportModel, LegalModel.literal, art33ParticipantListModel,
       anyFact, List.foldr, FactStatus.and_eq_established_iff, or_established_iff]
   · simp [art33SupportModel, LegalModel.literal, art33ParticipantListModel,
       anyFact, List.foldr, and_negated_iff, FactStatus.or_eq_negated_iff]
 
-/-! ## 第34条：基地认定保护规划中央专属与各级政府免费开放保障 -/
+/-! ## 第34条：基地全国制度规划中央专属与各级政府规划建设管理及免费开放保障 -/
 
-/-- 第34条两款核验输入。 -/
+/-- 第34条两款核验输入（显式区分主体适用资格与各项履行行为，补齐第2款基地规划、建设和管理）。 -/
 @[legal_model] structure Art34BaseSystemFacts where
   tier : AdminTier
   isCompetentPatrioticDept : FactStatus
+  establishesNationalSystemPlanAndGuidance : FactStatus
   isPeoplesGovernment : FactStatus
+  strengthensBasePlanningConstructionManagement : FactStatus
   improvesFreeOpeningAndGuarantee : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第34条规则：返回 `(第1款中央专属认定保护管理制度与规划权限, 第2款各级人民政府规划建设管理及免费开放保障职责)`。
-注意第1款为中央主管部门专属，地方部门不得单方设立全国认定制度；第2款涵盖包括乡级在内的“各级人民政府”。 -/
+/-- 第34条两款输出结果（显式分离“职责/权限适用”与“整款履行”）：
+- `centralSystemAuthorityApplies`（第1款权限适用）：中央主管部门享有建立全国基地认定、保护、管理制度与保护利用规划权限；
+- `centralSystemDutyFulfilled`（第1款履行）：中央主管部门已落实全国制度建设、规划制定及指导监督；
+- `allLevelBaseDutyApplies`（第2款职责适用）：各级人民政府（含乡级）均负有第2款法定职责，不因未完善机制而消灭职责适用；
+- `allLevelBaseDutyFulfilled`（第2款整款履行）：各级人民政府同时加强基地规划建设管理并完善免费开放制度和保障机制。 -/
+@[legal_model] structure Art34Outcome where
+  centralSystemAuthorityApplies : FactStatus
+  centralSystemDutyFulfilled : FactStatus
+  allLevelBaseDutyApplies : FactStatus
+  allLevelBaseDutyFulfilled : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第34条规则：第1款由中央主管部门建立全国性认定、保护、管理制度与保护利用规划（不推出每个具体基地均只能由中央个别认定）；
+第2款区分各级人民政府的职责适用性与“规划、建设和管理 + 完善免费开放制度和保障机制”两项履行要件。 -/
 @[legal_model] def art34BaseSystemModel :
-    LegalModel (Art34BaseSystemFacts → FactStatus × FactStatus) :=
+    LegalModel (Art34BaseSystemFacts → Art34Outcome) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 34, "1"⟩, "中央爱国主义教育主管部门建立健全爱国主义教育基地的认定、保护、管理制度，制定爱国主义教育基地保护利用规划，加强对爱国主义教育基地保护、管理、利用的指导和监督。"⟩
-    "第34条第1款将基地认定、保护、管理制度与保护利用规划的顶层制定权专属配置予中央爱国主义教育主管部门；第2款要求各级人民政府（含基层）完善免费开放制度和保障机制。"
-    "非中央层级不享有第1款顶层认定制度创设权，但全部各级人民政府均负有第2款建设管理与免费开放保障职责。"
+    "第34条第1款将全国性基地认定、保护、管理制度与保护利用规划的顶层制定权配置予中央爱国主义教育主管部门；第2款要求各级人民政府（含基层）同时加强基地规划、建设和管理并完善免费开放制度和保障机制。"
+    "模型显式区分职责适用与整款履行：未完善免费开放机制的各级人民政府仍负第2款职责（`allLevelBaseDutyApplies` 不因此变否），但仅完善免费开放而未加强基地规划建设管理不构成第2款整款履行；第1款指全国制度与规划建设，不能推出每个具体基地均只能由中央个别认定。"
     (fun f =>
       let centralOnly := match f.tier with
         | .central => FactStatus.established
         | .provincial | .municipal | .county | .township => FactStatus.negated
-      let p1 := centralOnly.and f.isCompetentPatrioticDept
-      let p2 := f.isPeoplesGovernment.and f.improvesFreeOpeningAndGuarantee
-      (p1, p2))
+      let p1Applies := centralOnly.and f.isCompetentPatrioticDept
+      { centralSystemAuthorityApplies := p1Applies
+        centralSystemDutyFulfilled := p1Applies.and f.establishesNationalSystemPlanAndGuidance
+        allLevelBaseDutyApplies := f.isPeoplesGovernment
+        allLevelBaseDutyFulfilled := FactStatus.all
+          [f.isPeoplesGovernment, f.strengthensBasePlanningConstructionManagement,
+           f.improvesFreeOpeningAndGuarantee] })
     (supporting := [
-      .related ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 34, "2"⟩, "各级人民政府应当加强对爱国主义教育基地的规划、建设和管理，完善免费开放制度和保障机制。"⟩ "第34条第2款各级人民政府免费开放制度与保障机制。"
+      .related ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 34, "2"⟩, "各级人民政府应当加强对爱国主义教育基地的规划、建设和管理，完善免费开放制度和保障机制。"⟩ "第34条第2款各级人民政府规划建设管理及免费开放保障。"
     ])
-    (externalFacts := ["行政层级、主管部门或人民政府身份以及免费开放制度和保障机制落实情况。"])
+    (externalFacts := [
+      "行政层级、中央主管部门身份及全国制度/规划/指导监督落实情况",
+      "各级人民政府身份、加强基地规划建设管理情况以及完善免费开放制度和保障机制情况"
+    ])
 
-/-- 第34条两款不对称权限全称三态定理：中央层级第1款精确等于 `f.isCompetentPatrioticDept`（排除将第1款恒定写死的变异），
-非中央层级第1款恒为否定，第2款对各级政府完整锁定成立与否定条件。 -/
+/-- 第34条两款权限适用与整款履行全称三态定理：
+中央层级第1款权限适用精确等于 `f.isCompetentPatrioticDept`，非中央层级第1款权限与履行均恒为否定；
+第2款职责适用精确等于 `f.isPeoplesGovernment`（不随履行缺陷消失），第2款整款履行要求规划建设管理与免费开放保障齐备。 -/
 theorem art34_central_designation_vs_all_level_free_opening (f : Art34BaseSystemFacts) :
-    (f.tier = .central → (art34BaseSystemModel.expected f).1 = f.isCompetentPatrioticDept) ∧
-    (f.tier ≠ .central → (art34BaseSystemModel.expected f).1 = .negated) ∧
-    ((art34BaseSystemModel.expected f).2 = .established ↔
-      f.isPeoplesGovernment = .established ∧ f.improvesFreeOpeningAndGuarantee = .established) ∧
-    ((art34BaseSystemModel.expected f).2 = .negated ↔
-      f.isPeoplesGovernment = .negated ∨ f.improvesFreeOpeningAndGuarantee = .negated) := by
-  refine ⟨?_, ?_, FactStatus.and_eq_established_iff _ _, and_negated_iff _ _⟩
+    (f.tier = .central →
+      (art34BaseSystemModel.expected f).centralSystemAuthorityApplies = f.isCompetentPatrioticDept ∧
+      ((art34BaseSystemModel.expected f).centralSystemDutyFulfilled = .established ↔
+        f.isCompetentPatrioticDept = .established ∧
+        f.establishesNationalSystemPlanAndGuidance = .established) ∧
+      ((art34BaseSystemModel.expected f).centralSystemDutyFulfilled = .negated ↔
+        f.isCompetentPatrioticDept = .negated ∨
+        f.establishesNationalSystemPlanAndGuidance = .negated)) ∧
+    (f.tier ≠ .central →
+      (art34BaseSystemModel.expected f).centralSystemAuthorityApplies = .negated ∧
+      (art34BaseSystemModel.expected f).centralSystemDutyFulfilled = .negated) ∧
+    ((art34BaseSystemModel.expected f).allLevelBaseDutyApplies = f.isPeoplesGovernment) ∧
+    ((art34BaseSystemModel.expected f).allLevelBaseDutyFulfilled = .established ↔
+      f.isPeoplesGovernment = .established ∧
+      f.strengthensBasePlanningConstructionManagement = .established ∧
+      f.improvesFreeOpeningAndGuarantee = .established) ∧
+    ((art34BaseSystemModel.expected f).allLevelBaseDutyFulfilled = .negated ↔
+      f.isPeoplesGovernment = .negated ∨
+      f.strengthensBasePlanningConstructionManagement = .negated ∨
+      f.improvesFreeOpeningAndGuarantee = .negated) := by
+  refine ⟨?_, ?_, rfl, ?_, ?_⟩
   · intro hc
-    simp [art34BaseSystemModel, LegalModel.literal, hc, FactStatus.established_and]
+    refine ⟨?_, ?_, ?_⟩
+    · simp [art34BaseSystemModel, LegalModel.literal, hc, FactStatus.established_and]
+    · simp [art34BaseSystemModel, LegalModel.literal, hc, FactStatus.established_and,
+        FactStatus.and_eq_established_iff]
+    · simp [art34BaseSystemModel, LegalModel.literal, hc, FactStatus.established_and, and_negated_iff]
   · intro hne
     cases ht : f.tier <;> simp_all [art34BaseSystemModel, LegalModel.literal, FactStatus.and]
+  · simp [art34BaseSystemModel, LegalModel.literal, FactStatus.all, FactStatus.and_eq_established_iff]
+  · simp [art34BaseSystemModel, LegalModel.literal, FactStatus.all, and_negated_iff]
 
 /-! ## 第35条：七类文艺作品创作鼓励与评展爱国主义导向 -/
 
@@ -797,66 +889,91 @@ theorem art35_artwork_support_boundary (f : Art35ArtWorkFacts) :
   · simp [art35ArtWorkModel, LegalModel.withExpected, art35ArtWorkListModel, LegalModel.literal,
       anyFact, List.foldr, and_negated_iff, FactStatus.or_eq_negated_iff]
 
-/-! ## 第36条：课外读物出版与青少年儿童动漫音视频开发 -/
+/-! ## 第36条：优秀课外读物出版与青少年儿童动漫音视频开发 -/
 
-/-- 第36条核验输入。 -/
+/-- 第36条核验输入（显式包含课外读物的“优秀”质量要件 `isExcellentQuality`）。 -/
 @[legal_model] structure Art36YouthContentFacts where
   isExtracurricularReading : FactStatus
+  isExcellentQuality : FactStatus
   isYouthChildrenAnimationOrAv : FactStatus
   embodiesPatrioticSpirit : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第36条规则：返回 `(优秀课外读物出版鼓励支持, 青少年儿童动漫音视频等产品开发鼓励支持)`。 -/
+/-- 第36条规则：返回 `(优秀课外读物出版鼓励支持, 青少年儿童动漫音视频等产品开发鼓励支持)`。
+第1项要求课外读物、达到“优秀”质量标准与体现爱国主义精神三要素合取；
+第2项仅取决于面向青少年和儿童的动漫/音视频产品与体现爱国主义精神，不随课外读物质量评价改变。 -/
 @[legal_model] def art36YouthContentModel :
     LegalModel (Art36YouthContentFacts → FactStatus × FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_053", "2024-01-01", .ordinary 36, "1"⟩, "国家鼓励和支持出版体现爱国主义精神的优秀课外读物，鼓励和支持开发体现爱国主义精神的面向青少年和儿童的动漫、音视频产品等。"⟩
-    "第36条分别鼓励支持体现爱国主义精神的优秀课外读物出版以及面向青少年和儿童的动漫、音视频产品等开发。"
-    "两项支持均以“体现爱国主义精神”为共同实质前提；未成年人出版物审核与网络保护另依未成年人保护法执行。"
+    "第36条分别鼓励支持出版体现爱国主义精神的优秀课外读物以及开发体现爱国主义精神的面向青少年和儿童的动漫、音视频产品等。"
+    "第1项须同时满足课外读物属性、经评定属优秀读物及体现爱国主义精神（普通未达优秀读物返回否定、尚未评价时返回未定）；第2项不受课外读物质量字段影响；未成年人出版物审核与网络保护另依未成年人保护法执行。"
     (fun f =>
-      (f.isExtracurricularReading.and f.embodiesPatrioticSpirit,
+      (FactStatus.all [f.isExtracurricularReading, f.isExcellentQuality, f.embodiesPatrioticSpirit],
        f.isYouthChildrenAnimationOrAv.and f.embodiesPatrioticSpirit))
-    (externalFacts := ["课外读物或青少年儿童动漫音视频属性以及是否体现爱国主义精神。"])
+    (externalFacts := [
+      "是否属课外读物、是否经外部标准评定为优秀读物",
+      "是否属面向青少年和儿童的动漫、音视频产品等",
+      "是否体现爱国主义精神"
+    ])
 
-/-- 第36条两项支持轨道全称三态充要条件（完整锁定未决状态）。 -/
-theorem art36_youth_content_iff (f : Art36YouthContentFacts) :
+/-- 第36条两项支持轨道全称三态充要条件（含普通读物与优秀读物区分及第2项独立性）。 -/
+theorem art36_youth_content_iff (f : Art36YouthContentFacts) (q : FactStatus) :
     ((art36YouthContentModel.expected f).1 = .established ↔
-      f.isExtracurricularReading = .established ∧ f.embodiesPatrioticSpirit = .established) ∧
+      f.isExtracurricularReading = .established ∧
+      f.isExcellentQuality = .established ∧
+      f.embodiesPatrioticSpirit = .established) ∧
     ((art36YouthContentModel.expected f).1 = .negated ↔
-      f.isExtracurricularReading = .negated ∨ f.embodiesPatrioticSpirit = .negated) ∧
+      f.isExtracurricularReading = .negated ∨
+      f.isExcellentQuality = .negated ∨
+      f.embodiesPatrioticSpirit = .negated) ∧
     ((art36YouthContentModel.expected f).2 = .established ↔
       f.isYouthChildrenAnimationOrAv = .established ∧ f.embodiesPatrioticSpirit = .established) ∧
     ((art36YouthContentModel.expected f).2 = .negated ↔
-      f.isYouthChildrenAnimationOrAv = .negated ∨ f.embodiesPatrioticSpirit = .negated) := by
-  exact ⟨FactStatus.and_eq_established_iff _ _, and_negated_iff _ _,
-         FactStatus.and_eq_established_iff _ _, and_negated_iff _ _⟩
+      f.isYouthChildrenAnimationOrAv = .negated ∨ f.embodiesPatrioticSpirit = .negated) ∧
+    -- 仅改变课外读物质量评价时，第2项输出保持不变
+    ((art36YouthContentModel.expected { f with isExcellentQuality := q }).2 =
+      (art36YouthContentModel.expected f).2) := by
+  refine ⟨?_, ?_, FactStatus.and_eq_established_iff _ _, and_negated_iff _ _, rfl⟩
+  · simp [art36YouthContentModel, LegalModel.literal, FactStatus.all, FactStatus.and_eq_established_iff]
+  · simp [art36YouthContentModel, LegalModel.literal, FactStatus.all, and_negated_iff]
 
 /-! ## 全法跨条行政层级不对称定理（第12、24、25、28、34条） -/
 
-/-- 全法四级行政层级权限全称双条件对照矩阵（第24、25、34条）：
-对任意行政层级 `t` 与主体事实 `(s1, s2, s3)`，严格呈现中央专属（第34条第1款）⊂ 中央和省级（第24条）⊂ 县级以上（第25条第1款）⊂ 各级政府（第34条第2款）
-四重单调权限阶梯的充要刻画，并给出中央、省级、县级、乡级全部四级非空真区分见证。 -/
-theorem art12_art24_art25_art34_tier_asymmetry (t : AdminTier) (s1 s2 s3 : FactStatus) :
-    let r24 := art24CoordinationModel.expected ⟨t, s1, s2⟩
-    let r25 := (art25ResourceHeritageModel.expected ⟨t, s1, s2, fun _ => s3, s3⟩).1
-    let r34 := art34BaseSystemModel.expected ⟨t, s1, s2, s3⟩
-    (r34.1 = .established ↔ t = .central ∧ s1 = .established) ∧
-    (r24 = .established ↔ (t = .central ∨ t = .provincial) ∧ s1 = .established ∧ s2 = .established) ∧
-    (r25 = .established ↔ t ≠ .township ∧ s1 = .established ∧ s2 = .established) ∧
-    (r34.2 = .established ↔ s2 = .established ∧ s3 = .established) ∧
-    -- 非空真四级阶梯区分见证（含中央专属正面成立见证）
-    ((art34BaseSystemModel.expected ⟨.central, .established, .established, .established⟩).1 = .established ∧
-     (art34BaseSystemModel.expected ⟨.provincial, .established, .established, .established⟩).1 = .negated ∧
-     art24CoordinationModel.expected ⟨.provincial, .established, .established⟩ = .established ∧
-     art24CoordinationModel.expected ⟨.county, .established, .established⟩ = .negated ∧
-     (art25ResourceHeritageModel.expected ⟨.county, .established, .established, fun _ => .established, .established⟩).1 = .established ∧
-     (art25ResourceHeritageModel.expected ⟨.township, .established, .established, fun _ => .established, .established⟩).1 = .negated ∧
-     (art34BaseSystemModel.expected ⟨.township, .established, .established, .established⟩).2 = .established) := by
-  refine ⟨?_, ?_, ?_, ?_, by decide⟩
-  · cases t <;> simp [art34BaseSystemModel, LegalModel.literal, FactStatus.and_eq_established_iff]
-  · cases t <;> simp [art24CoordinationModel, LegalModel.literal, FactStatus.all, FactStatus.and_eq_established_iff]
-  · cases t <;> simp [art25ResourceHeritageModel, LegalModel.literal, isCountyOrAbove,
-      FactStatus.ofBool, FactStatus.all, FactStatus.and_eq_established_iff]
-  · simp [art34BaseSystemModel, LegalModel.literal, FactStatus.and_eq_established_iff]
+/-- 全法五条行政层级权限对照矩阵（第12条第2款、第24条、第25条第1款、第28条、第34条第1款与第2款）：
+严格限定于“各条各自非层级事实独立成立时的行政层级适用资格比较”（不跨条复用含义不同的履行事实，亦不宣称在任意履行事实组合下存在集合嵌套）：
+1. 第34条第1款（全国制度与规划）：仅 `.central`；
+2. 第24条（统筹创新）：仅 `.central ∨ .provincial`；
+3. 第12条第2款（县级以上地方教育部门）：精确为 `.provincial ∨ .municipal ∨ .county`（不含中央与乡级）；
+4. 第25条第1款与第28条（县级以上人民政府）：精确为 `.central ∨ .provincial ∨ .municipal ∨ .county`（不含乡级）；
+5. 第34条第2款（各级人民政府职责适用）：涵盖全部五级（含 `.township`）。 -/
+theorem art12_art24_art25_art34_tier_asymmetry (t : AdminTier) :
+    let r12Edu := (art12LocalAndMilitaryModel.expected
+      ⟨t, .established, .established, fun _ => .established, .established,
+       .established, .established, .established, .established⟩).countyPlusEducationDuty
+    let r24 := art24CoordinationModel.expected ⟨t, .established, .established⟩
+    let r25 := (art25ResourceHeritageModel.expected
+      ⟨t, .established, .established, .established, fun _ => .established, .established⟩).1
+    let r28 := art28MemorialModel.expected
+      ⟨t, fun _ => .established, .established, fun _ => .established⟩
+    let r34 := art34BaseSystemModel.expected
+      ⟨t, .established, .established, .established, .established, .established⟩
+    (r34.centralSystemAuthorityApplies = .established ↔ t = .central) ∧
+    (r24 = .established ↔ t = .central ∨ t = .provincial) ∧
+    (r12Edu = .established ↔ t = .provincial ∨ t = .municipal ∨ t = .county) ∧
+    (r25 = .established ↔ t = .central ∨ t = .provincial ∨ t = .municipal ∨ t = .county) ∧
+    (r28 = .established ↔ t = .central ∨ t = .provincial ∨ t = .municipal ∨ t = .county) ∧
+    (r34.allLevelBaseDutyApplies = .established) ∧
+    -- 县级与乡级、中央与省级精确区分见证
+    ((art12LocalAndMilitaryModel.expected
+      ⟨.county, .established, .established, fun _ => .established, .established,
+       .established, .established, .established, .established⟩).countyPlusEducationDuty = .established ∧
+     (art12LocalAndMilitaryModel.expected
+      ⟨.central, .established, .established, fun _ => .established, .established,
+       .established, .established, .established, .established⟩).countyPlusEducationDuty = .negated ∧
+     (art12LocalAndMilitaryModel.expected
+      ⟨.township, .established, .established, fun _ => .established, .established,
+       .established, .established, .established, .established⟩).countyPlusEducationDuty = .negated) := by
+  cases t <;> decide
 
 end CnLaw.Semantics.Constitutional.PatrioticEducation.ImplementationAndSupport

@@ -424,23 +424,26 @@ theorem art6_enumerated_item_sufficient (c : Art6ContentCase) :
 
 /-- 第7条铸牢中华民族共同体意识教育的核验输入。 -/
 @[legal_model] structure Art7CommunityFacts where
+  conductsCommunityConsciousnessEducation : FactStatus
   promotesInterethnicExchange : FactStatus
   identificationStatus : FiveIdentification → FactStatus
   buildsSharedSpiritualHome : FactStatus
 
-/-- 第7条规则：须促进各民族交往交流交融、全面增进“五个认同”并构筑中华民族共有精神家园。 -/
+/-- 第7条规则：国家须开展铸牢中华民族共同体意识教育，促进各民族交往交流交融，全面增进“五个认同”并构筑中华民族共有精神家园。 -/
 @[legal_model] def art7CommunityModel : LegalModel (Art7CommunityFacts → FactStatus) :=
   art7IdentificationsModel.withExpected
     (fun f =>
       FactStatus.all
-        ([f.promotesInterethnicExchange, f.buildsSharedSpiritualHome] ++
+        ([f.conductsCommunityConsciousnessEducation,
+          f.promotesInterethnicExchange, f.buildsSharedSpiritualHome] ++
           art7IdentificationsModel.expected.map f.identificationStatus))
-    (conclusion := "第7条将促进各民族交往交流交融、增进全部“五个认同”与构筑共有精神家园合取为统一目标。")
-    (scopeNote := "缺漏五项认同中任一项即不满足第7条完整要求。")
+    (conclusion := "第7条将国家开展铸牢中华民族共同体意识教育、促进各民族交往交流交融、增进全部“五个认同”与构筑共有精神家园合取为统一要求。")
+    (scopeNote := "开展共同体意识教育行为、交往交流交融、共有精神家园与五项认同均由独立外部事实核验，缺漏任一项即不满足第7条完整要求。")
 
-/-- 第7条全称三态充要条件（交往交流交融、共有精神家园与全部“五个认同”成立与否定完备锁定）。 -/
+/-- 第7条全称三态充要条件（开展共同体意识教育、交往交流交融、共有精神家园与全部“五个认同”成立与否定完备锁定）。 -/
 theorem art7_five_identifications_iff (f : Art7CommunityFacts) :
     (art7CommunityModel.expected f = .established ↔
+      f.conductsCommunityConsciousnessEducation = .established ∧
       f.promotesInterethnicExchange = .established ∧
       f.buildsSharedSpiritualHome = .established ∧
       f.identificationStatus .greatMotherland = .established ∧
@@ -449,6 +452,7 @@ theorem art7_five_identifications_iff (f : Art7CommunityFacts) :
       f.identificationStatus .communistPartyOfChina = .established ∧
       f.identificationStatus .socialismWithChineseCharacteristics = .established) ∧
     (art7CommunityModel.expected f = .negated ↔
+      f.conductsCommunityConsciousnessEducation = .negated ∨
       f.promotesInterethnicExchange = .negated ∨
       f.buildsSharedSpiritualHome = .negated ∨
       f.identificationStatus .greatMotherland = .negated ∨
