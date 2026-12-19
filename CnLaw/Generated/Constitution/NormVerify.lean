@@ -132,13 +132,13 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",5,0,"5","任何组织或者个人都不得有超越宪法和法律的特权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"],"spans":[[0,22]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","中华人民共和国的社会主义经济制度的基础是生产资料的社会主义公有制，即全民所有制和劳动群众集体所有制。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,7],[8,16],[17,19],[20,24],[25,32],[33,39],[40,49]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","中华人民共和国的社会主义经济制度的基础是生产资料的社会主义公有制，即全民所有制和劳动群众集体所有制。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,32],[33,49]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","中华人民共和国的社会主义经济制度的基础是生产资料的社会主义公有制，即全民所有制和劳动群众集体所有制。社会主义公有制消灭人剥削人的制度，实行各尽所能、按劳分配的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,7],[8,16],[17,19],[20,24],[25,32],[33,39],[40,49],[50,63],[64,66],[67,69],[70,71],[75,78],[79,81]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","中华人民共和国的社会主义经济制度的基础是生产资料的社会主义公有制，即全民所有制和劳动群众集体所有制。社会主义公有制消灭人剥削人的制度，实行各尽所能、按劳分配的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,32],[33,49],[50,66],[67,73],[74,81]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","社会主义公有制消灭人剥削人的制度，实行各尽所能、按劳分配的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,13],[14,16],[17,19],[20,21],[25,28],[29,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"1","社会主义公有制消灭人剥削人的制度，实行各尽所能、按劳分配的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,16],[17,23],[24,31]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"2","国家在社会主义初级阶段，坚持公有制为主体、多种所有制经济共同发展的基本经济制度，坚持按劳分配为主体、多种分配方式并存的分配制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,2],[3,11],[12,17],[18,20],[23,28],[30,32],[33,39],[40,42],[43,46],[47,49],[52,58],[59,63]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"2","国家在社会主义初级阶段，坚持公有制为主体、多种所有制经济共同发展的基本经济制度，坚持按劳分配为主体、多种分配方式并存的分配制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,11],[12,20],[21,39],[40,49],[50,63]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国家保障国有经济的巩固和发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,11],[12,14]],"unmappedClauses":[]}
 
