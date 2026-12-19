@@ -390,4 +390,15 @@ open maintainPublicOrder in
     (fun _ act obj => if act != economicHarm then .negated
       else if obj == economicDomain then .established else if obj == socialistEconomyCharacter then proof else .negated)
     (fun _ => .established) (fun _ _ => .negated)).any fun row => row.2.1 == proof
+
+-- 第二十八条沿用第四十条定义的概念。声明名保留历史命名空间。
+#guard maintainPublicOrder.nationalSecurity ==
+  CommunicationsProtection.noCommunicationInterference.nationalSecurity
+#guard ([.enacted1982, .amended1988, .amended1993] : List Edition).all fun edition =>
+  !(maintainPublicOrder.termOccurrencesAt edition).any (·.spelling == "国家安全")
+#guard ([.amended1999, .amended2004, .amended2018] : List Edition).all fun edition =>
+  let entries := (maintainPublicOrder.termOccurrencesAt edition).filter (·.spelling == "国家安全")
+  entries.length == 1 && entries.all fun row =>
+    !row.declaresTerm && row.term.declaration == maintainPublicOrder.nationalSecurityTerm.declaration &&
+    (editionFamily.reference? edition).any (·.key == row.source.provision.edition)
 CNLAW-END-TESTS -/
