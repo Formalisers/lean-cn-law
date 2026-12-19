@@ -312,9 +312,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",31,0,"1","在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»"],"spans":[[0,32]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",32,0,"1","中华人民共和国保护在中国境内的外国人的合法权利和利益，在中国境内的外国人必须遵守中华人民共和国的法律。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»"],"spans":[[0,9],[10,14],[15,18],[19,23],[24,26],[28,32],[33,36],[38,40],[48,50]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",32,0,"1","中华人民共和国保护在中国境内的外国人的合法权利和利益，在中国境内的外国人必须遵守中华人民共和国的法律。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»"],"spans":[[0,26],[27,50]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",32,0,"2","中华人民共和国对于因为政治原因要求避难的外国人，可以给予受庇护的权利。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»"],"spans":[[0,7],[11,19],[20,23],[24,28],[29,31],[32,34]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",32,0,"2","中华人民共和国对于因为政治原因要求避难的外国人，可以给予受庇护的权利。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«032-ForeignPersons»"],"spans":[[0,23],[24,34]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",33,0,"1","凡具有中华人民共和国国籍的人都是中华人民共和国公民。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»"],"spans":[[1,12],[13,14],[23,25]],"unmappedClauses":[]}
 
