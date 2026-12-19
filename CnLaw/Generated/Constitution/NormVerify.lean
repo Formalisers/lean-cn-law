@@ -390,9 +390,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"4","国家对就业前的公民进行必要的劳动就业训练。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[0,20]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",43,0,"1","中华人民共和国劳动者有休息的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»"],"spans":[[7,13],[14,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",43,0,"1","中华人民共和国劳动者有休息的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»"],"spans":[[0,16]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",43,0,"2","国家发展劳动者休息和休养的设施，规定职工的工作时间和休假制度。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»"],"spans":[[0,9],[10,12],[13,15],[16,20],[21,25],[26,30]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",43,0,"2","国家发展劳动者休息和休养的设施，规定职工的工作时间和休假制度。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»"],"spans":[[0,15],[16,30]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",44,0,"1","国家依照法律规定实行企业事业组织的职工和国家机关工作人员的退休制度。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»"],"spans":[[0,16],[17,19],[20,28],[29,33]],"unmappedClauses":[]}
 

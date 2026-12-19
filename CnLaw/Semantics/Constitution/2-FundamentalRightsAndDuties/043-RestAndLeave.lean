@@ -25,7 +25,9 @@ formalized_article article43
     -- AI 层级原文：名词短语｜中华人民共和国劳动者
     | NOUN
       | PROPN "中华人民共和国" =>
-          use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+          use_term stateNature.prcTerm =>
+            model_word country : OrgId := stateNature.subject.id =>
+              { explanation := "劳动者所属范围，不附加国籍或职工身份条件。", value := .term country }
       | NOUN "劳动者" =>
           model_word root_field worker : ObjectId := developProductivity.workers =>
             { explanation := "沿用劳动者概念；本款不要求先证明属于第二款所说职工。",
@@ -43,7 +45,8 @@ formalized_article article43
               model_word rest : ObjectId := ⟨"cn.constitution.art43.rest"⟩ =>
                 { explanation := "休息是权利内容；本款不直接确定工时和休假天数。",
                   value := .term rest }
-          | PART "的" []
+          | PART "的",
+            { explanation := "休息是权利的内容。", value := .term rightToRest.rest }
         | NOUN "权利" =>
             model_word kind : NKind := .right =>
               { explanation := "确认劳动者休息的权利，不意味着已行使权利。",
@@ -55,9 +58,14 @@ formalized_article article43
               { applies := fun (scope, evidence) =>
                   rightToRest.membership scope (evidence rightToRest.worker)
                 blocked := fun _ => .negated
-                effect := (rightToRest.kind, rightToRest.rest) } => node }
+                effect := (rightToRest.kind, rightToRest.rest) } =>
+            model_phrase restAt :=
+              (fun (person event : ObjectId) (scope : FactStatus)
+                  (membershipAt : ObjectId → OrgId → ObjectId → FactStatus)
+                  (enjoyed : ObjectId → ObjectId → ObjectId → FactStatus) =>
+                (entitlement.activeStatus (scope, membershipAt person country),
+                 enjoyed person event entitlement.effect.2)) => node }
     | PUNCT "。"
-
   -- AI 层级原文：句子｜国家发展劳动者休息和休养的设施，规定职工的工作时间和休假制度。
   | S supportRest source 43 "2"
     | NOUN "国家" =>
@@ -79,17 +87,19 @@ formalized_article article43
                   { explanation := "设施服务于劳动者；不以职工身份作额外条件。",
                     value := .term beneficiary }
             -- AI 层级原文：动词短语｜休息和休养
-            | VERB
+            | VERB collect_selected purposes
               | VERB "休息" =>
                   use_term rightToRest.restTerm =>
                     model_word resting : ObjectId := rightToRest.rest =>
                       { explanation := "设施供休息使用，复用第一款概念。", value := .term resting }
-              | CCONJ "和" []
+              | CCONJ "和" =>
+                  ClauseTree.word { explanation := "两项活动共享劳动者与设施。", value := .term supportRest.purposes }
               | VERB "休养" .conj =>
                   model_word recuperation : ObjectId := ⟨"cn.constitution.art43.recuperation"⟩ =>
                     { explanation := "与休息并列的设施用途，不据此确定医疗待遇。",
                       value := .term recuperation }
-            | PART "的" []
+            | PART "的",
+              { explanation := "设施供劳动者休息和休养。", value := .term supportRest.facilities }
           | NOUN "设施" =>
               model_word facilities : ObjectId := ⟨"cn.constitution.art43.facilities"⟩ =>
                 { explanation := "同一中心语承载休息和休养两项用途，不必是两座不同设施。",
@@ -101,7 +111,13 @@ formalized_article article43
                 { applies := fun (scope, actor) => scope.and (actor supportRest.state)
                   blocked := fun _ => .negated
                   effect := (supportRest.development, supportRest.beneficiary,
-                    supportRest.facilities, [supportRest.resting, supportRest.recuperation]) } => node }
+                    supportRest.facilities, supportRest.purposes) } =>
+              model_phrase facilitiesAt :=
+                (fun (event : ObjectId) (scope : FactStatus) (actor : OrgId → FactStatus)
+                    (developed : ObjectId → OrgId → ObjectId → ObjectId → ObjectId → FactStatus) =>
+                  let (_, workers, site, uses) := developFacilities.effect
+                  let due := developFacilities.activeStatus (scope, actor)
+                  uses.map fun purpose => (purpose, due, developed event state workers site purpose)) => node }
       | PUNCT "，" []
       -- AI 层级原文：动词短语｜规定职工的工作时间和休假制度
       | VERB .conj
@@ -117,9 +133,10 @@ formalized_article article43
                 model_word employee : ObjectId := democraticManagement.workers =>
                   { explanation := "本句制度所指职工，复用第十六条的职工概念，不缩限第一款休息权。",
                     value := .term employee }
-            | PART "的" []
+            | PART "的",
+              { explanation := "职工限定后列两项。", value := .term supportRest.employee }
           -- AI 层级原文：名词短语｜工作时间和休假制度
-          | NOUN
+          | NOUN collect_selected subjects
             -- AI 层级原文：名词短语｜工作时间
             | NOUN export_term workingTimeTerm
               | VERB "工作" =>
@@ -130,7 +147,8 @@ formalized_article article43
                   model_word workingTime : ObjectId := ⟨"cn.constitution.art43.workingTime"⟩ =>
                     { explanation := "应规定工作时间，不由本条填入数值。",
                       value := .term workingTime }
-            | CCONJ "和" []
+            | CCONJ "和" =>
+                ClauseTree.word { explanation := "并列工作时间、休假制度。", value := .term supportRest.subjects }
             -- AI 层级原文：名词短语｜休假制度
             | NOUN .conj export_term leaveSystemTerm
               | VERB "休假" =>
@@ -147,7 +165,13 @@ formalized_article article43
                 { applies := fun (scope, actor) => scope.and (actor supportRest.state)
                   blocked := fun _ => .negated
                   effect := (supportRest.regulation, supportRest.employee,
-                    [supportRest.workingTime, supportRest.leaveSystem]) } => node }
+                    supportRest.subjects.map Prod.snd) } =>
+              model_phrase rulesAt :=
+                (fun (event : ObjectId) (scope : FactStatus) (actor : OrgId → FactStatus)
+                    (regulated : ObjectId → OrgId → ObjectId → ObjectId → ObjectId → FactStatus) =>
+                  let due := regulateTimeAndLeave.activeStatus (scope, actor)
+                  subjects.map fun (activity, target) =>
+                    (target, due, regulated event state regulateTimeAndLeave.effect.2.1 activity target)) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.RestAndLeave
@@ -227,4 +251,41 @@ private def scopedMarker (row : SentenceProjection) (phrase marker : String)
   scopedMarker row "工作时间和休假制度" "和" ["工作时间", "休假制度"] true
 
 #print axioms supportRest.regulateTimeAndLeave
+
+open CnLaw.Semantics.Constitution
+#guard sentences.all fun row =>
+  let p := row.source.provision
+  let edition := editionFamily.namedReferences.find? (·.reference.key == p.edition)
+  (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
+    e.reference 43 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
+
+private def person43 : ObjectId := ⟨"worker"⟩
+private def event43 : ObjectId := ⟨"event"⟩
+private def states43 : List FactStatus := [.established, .negated, .undetermined]
+private def actor43 (g : OrgId) : FactStatus :=
+  if g == StateInstitutions.stateNature.subject.id then .established else .negated
+
+#guard states43.all fun actual =>
+  let query := fun who event => rightToRest.restAt who event .established
+    (fun p country k => if p == person43 && actor43 country == .established &&
+      k == EconomicDevelopment.developProductivity.workers then .established else .undetermined)
+    (fun p e act => if p == person43 && e == event43 && act == rightToRest.rest then actual else .undetermined)
+  query person43 event43 == (.established, actual) &&
+    query person43 person43 == (.established, .undetermined) &&
+    query event43 event43 == (.undetermined, .undetermined)
+
+-- 同一事件中，两项用途与两项制度的履行证据分别读，不能用其中一项补另一项。
+#guard states43.all fun first => states43.all fun second =>
+  let sites := supportRest.facilitiesAt event43 .established actor43 fun e g who site use =>
+    if e != event43 || actor43 g != .established || who != rightToRest.worker ||
+      site != ⟨"cn.constitution.art43.facilities"⟩ then .undetermined
+    else if use == ⟨"cn.constitution.art43.rest"⟩ then first
+    else if use == ⟨"cn.constitution.art43.recuperation"⟩ then second else .undetermined
+  let rules := supportRest.rulesAt event43 .established actor43 fun e g who act target =>
+    if e != event43 || actor43 g != .established || who != StateEnterprise.democraticManagement.workers then .undetermined
+    else if act == ⟨"cn.constitution.art43.work"⟩ && target == ⟨"cn.constitution.art43.workingTime"⟩ then first
+    else if act == ⟨"cn.constitution.art43.leave"⟩ && target == ⟨"cn.constitution.art43.leaveSystem"⟩ then second
+    else .undetermined
+  sites == [(rightToRest.rest, .established, first), (supportRest.recuperation, .established, second)] &&
+    rules == [(supportRest.workingTime, .established, first), (supportRest.leaveSystem, .established, second)]
 CNLAW-END-TESTS -/
