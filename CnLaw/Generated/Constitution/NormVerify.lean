@@ -224,9 +224,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",15,0,"3","国家依法禁止任何组织或者个人扰乱社会经济秩序。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»"],"spans":[[0,22]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",16,0,"1","国有企业在法律规定的范围内有权自主经营。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»"],"spans":[[0,4],[5,9],[10,15],[17,19]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",16,0,"1","国有企业在法律规定的范围内有权自主经营。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»"],"spans":[[0,19]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",16,0,"2","国有企业依照法律规定，通过职工代表大会和其他形式，实行民主管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»"],"spans":[[0,4],[6,10],[13,19],[20,24],[25,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",16,0,"2","国有企业依照法律规定，通过职工代表大会和其他形式，实行民主管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»"],"spans":[[0,10],[11,24],[25,31]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",17,0,"1","集体经济组织在遵守有关法律的前提下，有独立进行经济活动的自主权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»"],"spans":[[0,6],[7,13],[14,16],[18,19],[21,27],[28,31]],"unmappedClauses":[]}
 
