@@ -384,9 +384,10 @@ formalized_article article4
               model_word groupScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
                 { explanation := "以各少数民族为参照，特点和需要都依相应民族判断。", value := .term groupScope }
           | NOUN "少数民族" =>
-              model_word root_field groups : ObjectId := protectionAndRelations.minority =>
-                { explanation := "复用第一款少数民族概念；特点和需要归属于这些群体。",
-                  value := .term groups }
+              use_term protectionAndRelations.minorityTerm =>
+                model_word root_field groups : ObjectId := protectionAndRelations.minority =>
+                  { explanation := "复用第一款少数民族概念；特点和需要归属于这些群体。",
+                    value := .term groups }
           | PART "的" =>
               model_word groupFeatures : (PropertyAttribution ObjectId (List ObjectId)) :=
                 ⟨minorityDevelopment.groups, minorityDevelopment.grounds minorityDevelopment.features minorityDevelopment.needs⟩ =>
@@ -1090,6 +1091,29 @@ private def constituentState := autonomousAreasInState.model.expected
 #guard regionalAutonomy.candidateTypes .amended2018 .ethnicTownship == some []
 
 private def institution : TemporalOrganization := ⟨⟨"fixture.institution"⟩⟩
+open ethnicConductBans in
+example (force : FactStatus) (facts : ObjectId → FactStatus) :
+    targetedStatus force facts = targetedRule.activeStatus
+      (force, facts protectedCommunity, facts discrimination, facts oppression) := by rfl
+
+open ethnicConductBans in
+example (force : FactStatus) (facts : ObjectId → ObjectId → FactStatus) :
+    divisionStatus force facts = divisionRule.activeStatus
+      (force, facts undermining unityTarget, facts causing divisionTarget) := by
+  have identity (v : FactStatus) : FactStatus.established.and v = v := by cases v <;> rfl
+  change divisionRule.activeStatus (force, FactStatus.established.and (facts undermining unityTarget),
+    FactStatus.established.and (facts causing divisionTarget)) = _
+  rw [identity, identity]
+
+open CnLaw.Semantics.Constitution.LocalOrgans (autonomousOrganTypesBinding) in
+example (area : LocalOrgans.Unit) (category : OrgType) (institution : TemporalOrganization) (event : ObjectId) :
+    regionalAutonomy.exerciseRequest .amended2018 area category institution event =
+      if (autonomousOrganTypesBinding.expected area).contains category then
+        some (.requires (autonomousOrganTypesBinding.reading, area, category, event,
+          ⟨fun actor => if actor then .inl institution else .inr regionalAutonomy.autonomyPower,
+            regionalAutonomy.exercise⟩))
+      else some .excluded := by rfl
+
 private def request := regionalAutonomy.exerciseRequest .amended2018 .autonomousCounty
 private def event : ObjectId := ⟨"fixture.event"⟩
 #guard (request localGovernmentType institution event).any fun result =>
@@ -1160,6 +1184,14 @@ private def terms (entries : List CnLaw.Syntax.Terminology.Entry) :=
 
 #guard (terms ethnicEquality.termEntries).contains "民族"
 #guard (terms (protectionAndRelations.termOccurrencesAt .enacted1982)).contains "少数民族"
+-- The first occurrence qualifies the grounds, the second qualifies the areas.
+#guard retained.all fun era =>
+  (editionFamily.reference? era).any fun ref =>
+    (minorityDevelopment.termEntries.filter fun e =>
+      !e.declaresTerm && e.term == protectionAndRelations.minorityTerm &&
+      e.spelling == "少数民族" && (e.fixedSources.getD []).any fun src =>
+        src.provision.edition == ref.key && src.provision.paragraph == "2").map (·.firstToken) == [3, 11]
+
 #guard (terms ethnicConductBans.termEntries).contains "民族团结"
 #guard (terms ethnicConductBans.termEntries).contains "民族分裂"
 #guard !(terms ethnicConductBans.termEntries).contains "分裂"
