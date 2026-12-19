@@ -16,6 +16,7 @@ EARLY_ARTICLE_TESTS = (
     "2-FundamentalRightsAndDuties/048-EqualRights.lean",
     "2-FundamentalRightsAndDuties/049-FamilyProtection.lean",
     "2-FundamentalRightsAndDuties/050-OverseasChinese.lean",
+    "2-FundamentalRightsAndDuties/051-ExerciseLimits.lean",
 )
 
 RETAINED_ARTICLE_TESTS = (
