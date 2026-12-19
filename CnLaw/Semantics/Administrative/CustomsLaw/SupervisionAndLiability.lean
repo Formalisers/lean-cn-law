@@ -2,6 +2,7 @@ import CnLaw.Kernel.Interpretation
 import CnLaw.Kernel.Organization
 import CnLaw.Kernel.TimePeriod
 import CnLaw.Semantics.Shared.ActionVocabulary
+import CnLaw.Semantics.Administrative.CustomsLaw.Conveyances
 
 /-!
 # 《中华人民共和国海关法》第七、八、九章 执法监督、法律责任与附则
@@ -550,6 +551,43 @@ theorem art83p2_dutiable_articles_omission :
     quasiSmugglingRule.expected ⟨.negated, .established, .articles, .established, .negated⟩ = .established := by
   exact ⟨rfl, rfl, rfl⟩
 
+/-- 第 83 条第（一）（二）项准走私两路析取对任意对象与事实的三态充要刻画：
+1. 肯定：直接向走私人非法收购成立，或在规定水域无合法证明运销且对象属禁限货物/物品或应税货物；
+2. 否定：直接向走私人非法收购否定，且（规定水域无证运销否定，或对象既非禁限亦非应税货物）；
+3. 未定：其余待查边界（不并入肯定或否定）。 -/
+theorem art83_quasiSmuggling_tri_state_iff (i : QuasiSmugglingInput) :
+    (quasiSmugglingRule.expected i = .established ↔
+      i.directPurchaseFromSmuggler = .established ∨
+      (i.inBoundaryWatersWithoutProof = .established ∧
+        (i.isProhibitedOrRestricted = .established ∨
+          (i.objectKind = .goods ∧ i.isDutiable = .established)))) ∧
+    (quasiSmugglingRule.expected i = .negated ↔
+      i.directPurchaseFromSmuggler = .negated ∧
+      (i.inBoundaryWatersWithoutProof = .negated ∨
+        (i.isProhibitedOrRestricted = .negated ∧
+          (i.objectKind = .articles ∨ i.isDutiable = .negated)))) ∧
+    (quasiSmugglingRule.expected i = .undetermined ↔
+      (i.directPurchaseFromSmuggler ≠ .established ∧
+        ¬ (i.inBoundaryWatersWithoutProof = .established ∧
+          (i.isProhibitedOrRestricted = .established ∨
+            (i.objectKind = .goods ∧ i.isDutiable = .established)))) ∧
+      (i.directPurchaseFromSmuggler = .undetermined ∨
+        (i.inBoundaryWatersWithoutProof ≠ .negated ∧
+          (i.isProhibitedOrRestricted ≠ .negated ∨
+            (i.objectKind = .goods ∧ i.isDutiable ≠ .negated))))) := by
+  cases i with
+  | mk dp wb ok pr du =>
+    cases dp <;> cases wb <;> cases ok <;> cases pr <;> cases du <;> decide
+
+/-- 第 83 条第（一）项陆上直接非法收购独立成立、撤去后双支不触发及待查边界显式复验见证。 -/
+theorem art83_direct_purchase_and_undetermined_witnesses :
+    quasiSmugglingRule.expected ⟨.established, .negated, .goods, .negated, .negated⟩ = .established ∧
+    quasiSmugglingRule.expected ⟨.negated, .negated, .goods, .negated, .negated⟩ = .negated ∧
+    quasiSmugglingRule.expected ⟨.undetermined, .negated, .goods, .negated, .negated⟩ = .undetermined ∧
+    quasiSmugglingRule.expected ⟨.negated, .undetermined, .goods, .negated, .established⟩ = .undetermined ∧
+    quasiSmugglingRule.expected ⟨.negated, .established, .articles, .undetermined, .established⟩ = .undetermined := by
+  decide
+
 /-- 第 84 条伪造买卖海关单证与通谋提供便利输入。 -/
 @[legal_model] structure SmugglingFacilitationInput where
   forgedAlteredOrTradedCustomsDocs : FactStatus
@@ -591,6 +629,25 @@ theorem art84_vs_art82_mandatory_fine_inversion :
     principal.discretionaryFineAllowed = .established ∧
     facilitator.mandatoryFine = .established := by
   exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- 第 84 条伪造买卖单证与通谋提供便利全部五个输出分量对任意输入的全称充要刻画。 -/
+theorem art84_smugglingFacilitation_iff (i : SmugglingFacilitationInput) :
+    let act :=
+      i.forgedAlteredOrTradedCustomsDocs = .established ∨
+      i.conspiredProvidingFinancialOrDocAid = .established ∨
+      i.conspiredProvidingTransportStorageMailOrOtherAid = .established
+    ((smugglingFacilitationRule.expected i).isSmuggling = .established ↔ act) ∧
+    ((smugglingFacilitationRule.expected i).criminalLiability = .established ↔
+      act ∧ i.constitutesCrime = .established) ∧
+    ((smugglingFacilitationRule.expected i).mandatoryConfiscation = .established ↔
+      act ∧ i.constitutesCrime = .negated) ∧
+    ((smugglingFacilitationRule.expected i).mandatoryFine = .established ↔
+      act ∧ i.constitutesCrime = .negated) ∧
+    ((smugglingFacilitationRule.expected i).discretionaryFineAllowed = .established ↔
+      act ∧ i.constitutesCrime = .negated) := by
+  cases i with
+  | mk f a t c =>
+    cases f <;> cases a <;> cases t <;> cases c <;> decide
 
 /-- 第 85 条个人超量自用物品未申报责任：输出 `(orderBackTariff, discretionaryFine, confiscationTriggered)`。
 注意：本条仅责令补缴关税并可以处以罚款，不触发没收（区别于第 82 条逃避监管走私）。 -/
@@ -751,11 +808,32 @@ theorem art86p2_vs_art16_prior_notice_omission :
     art86p2DirectlyPenalizesNoticeRule.expected .cargoLoadingUnloadingTime = .negated := by
   exact ⟨rfl, rfl, rfl⟩
 
-/-- 第 86 条第 7 项 vs 第 14 条第 3 款转港改驶目的地区别定理：
-第 14 条第 3 款仅明文禁止未办结手续改驶境外，而第 86 条第 7 项对中途擅自改驶境内未设关
-地点同样设定行政罚款（输出 `(art14p3ExplicitlyBars, art86p7Penalizes)`）。 -/
+/-- 对第 16 条全部五项事先通知事项穷尽刻画第 86 条第（二）项直接罚则范围：
+到达时间、停留地点、停留期间更换地点三项均直接列入（`.established`），
+驶离时间与装卸货物、物品时间两项未直接列入（`.negated`）。不裁断第 86 条第（十三）项兜底适用。 -/
+theorem art86p2_direct_penalty_exhaustive (e : Art16NoticeEventRef) :
+    (art86p2DirectlyPenalizesNoticeRule.expected e = .established ↔
+      e = .arrivalTime ∨ e = .stayLocation ∨ e = .locationChange) ∧
+    (art86p2DirectlyPenalizesNoticeRule.expected e = .negated ↔
+      e = .departureTime ∨ e = .cargoLoadingUnloadingTime) := by
+  cases e <;> decide
+
+theorem art86p2_all_five_notice_items :
+    art86p2DirectlyPenalizesNoticeRule.expected .arrivalTime = .established ∧
+    art86p2DirectlyPenalizesNoticeRule.expected .stayLocation = .established ∧
+    art86p2DirectlyPenalizesNoticeRule.expected .locationChange = .established ∧
+    art86p2DirectlyPenalizesNoticeRule.expected .departureTime = .negated ∧
+    art86p2DirectlyPenalizesNoticeRule.expected .cargoLoadingUnloadingTime = .negated := by
+  decide
+
+/-- 第 86 条第 7 项 vs 第 14 条第 3 款转港改驶目的地区别对照：
+前提限定为进出境运输工具正从一个设立海关的地点驶往另一个设立海关的地点中途改驶，
+拆开“海关手续是否已办结”（`completedCustomsFormalities`）与“是否经海关批准”（`customsApproved`）
+两项独立事实，输出 `(art14p3ExplicitlyBars, art86p7Penalizes)`：
+- 第一输出（第 14 条第 3 款明文禁令）：仅针对改驶境外，且仅取决于手续未办结（与 `Conveyances.portMovementRule` 第四分量在同一事实下完全一致）；
+- 第二输出（第 86 条第 7 项罚则）：同时涵盖改驶境外与境内未设关地点，且须同时满足手续未办结与未经海关批准。 -/
 @[legal_model] def interPortDiversionComparisonRule :
-    LegalModel (Bool → FactStatus → FactStatus × FactStatus) :=
+    LegalModel (Bool → FactStatus → FactStatus → FactStatus × FactStatus) :=
   ⟨{ source := enforcementPrincipleRule.reading.source.atPosition 86 "1.7"
        "（七）进出境运输工具从一个设立海关的地点驶往另一个设立海关的地点，尚未办结海关手续又未经海关批准，中途擅自改驶境外或者境内未设立海关的地点的；"
      supporting :=
@@ -763,17 +841,50 @@ theorem art86p2_vs_art16_prior_notice_omission :
           "进出境运输工具从一个设立海关的地点驶往另一个设立海关的地点的，应当符合海关监管要求，办理海关手续，未办结海关手续的，不得改驶境外。",
           .relatedProvision, "第14条第3款仅明禁未办结海关手续改驶境外。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "未办结手续改驶境外同时落入第14条第3款禁令与第86条第7项罚则；改驶境内未设关地点仅见于第86条第7项罚则而未明写于第14条第3款禁令句。"
-     scopeNote := "首参数 `true` 表示改驶境外，`false` 表示改驶境内未设立海关的地点。"
-     externalFacts := ["改驶方向（境外或境内未设关地）、是否尚未办结海关手续且未经批准。"] },
-   fun divertedAbroad unfinishedAndUnapproved =>
-     (if divertedAbroad then unfinishedAndUnapproved else .negated,
-      unfinishedAndUnapproved)⟩
+     conclusion := "在两设关地间行驶前提下，拆开手续办结与海关批准两项事实后：未办结手续改驶境外即使批准情况待查亦已触发第14条第3款明文禁令（第86条第7项待查），未经批准时两条均命中；改驶境内未设关地点仅见于第86条第7项罚则而未明写于第14条第3款禁令句。"
+     scopeNote := "首参数 `true` 表示改驶境外，`false` 表示改驶境内未设立海关的地点；次参数为 `completedCustomsFormalities`（手续是否办结），末参数为 `customsApproved`（是否经海关批准）。"
+     externalFacts := ["改驶方向（境外或境内未设关地）、是否已办结海关手续、是否经海关批准。"] },
+   fun divertedAbroad completedCustomsFormalities customsApproved =>
+     let art14Bars :=
+       if divertedAbroad then completedCustomsFormalities.not else .negated
+     let art86Penalizes :=
+       completedCustomsFormalities.not.and customsApproved.not
+     (art14Bars, art86Penalizes)⟩
+
+/-- 对任意改驶方向、手续办结三态与海关批准三态，全称锁定第 14 条第 3 款与第 86 条第（七）项两个输出。 -/
+theorem art86p7_vs_art14p3_diversion_tri_state_iff (abroad : Bool)
+    (completedFormalities approved : FactStatus) :
+    ((interPortDiversionComparisonRule.expected abroad completedFormalities approved).1 = .established ↔
+      abroad = true ∧ completedFormalities = .negated) ∧
+    ((interPortDiversionComparisonRule.expected abroad completedFormalities approved).1 = .negated ↔
+      abroad = false ∨ completedFormalities = .established) ∧
+    ((interPortDiversionComparisonRule.expected abroad completedFormalities approved).1 = .undetermined ↔
+      abroad = true ∧ completedFormalities = .undetermined) ∧
+    ((interPortDiversionComparisonRule.expected abroad completedFormalities approved).2 = .established ↔
+      completedFormalities = .negated ∧ approved = .negated) ∧
+    ((interPortDiversionComparisonRule.expected abroad completedFormalities approved).2 = .negated ↔
+      completedFormalities = .established ∨ approved = .established) ∧
+    ((interPortDiversionComparisonRule.expected abroad completedFormalities approved).2 = .undetermined ↔
+      (completedFormalities ≠ .established ∧ approved ≠ .established) ∧
+      (completedFormalities = .undetermined ∨ approved = .undetermined)) := by
+  cases abroad <;> cases completedFormalities <;> cases approved <;> decide
+
+/-- 在两设关地间行驶（`movingBetweenCustomsPorts = .established`）的同一事实下，
+比较函数第一输出与 `Conveyances.portMovementRule` 第 14 条第 3 款改驶境外禁令分量严格一致，
+不受批准事实状态影响。 -/
+theorem art86p7_aligns_with_art14_portMovement (i : Conveyances.PortMovementInput)
+    (approved : FactStatus) (hmove : i.movingBetweenCustomsPorts = .established) :
+    (interPortDiversionComparisonRule.expected true i.completedCustomsFormalities approved).1 =
+      (Conveyances.portMovementRule.expected i).2.2.2 := by
+  simp only [interPortDiversionComparisonRule, Conveyances.portMovementRule, hmove]
+  cases i.completedCustomsFormalities <;> rfl
 
 theorem art86p7_vs_art14p3_diversion_asymmetry :
-    interPortDiversionComparisonRule.expected true .established = (.established, .established) ∧
-    interPortDiversionComparisonRule.expected false .established = (.negated, .established) := by
-  exact ⟨rfl, rfl⟩
+    interPortDiversionComparisonRule.expected true .negated .negated = (.established, .established) ∧
+    interPortDiversionComparisonRule.expected true .negated .undetermined = (.established, .undetermined) ∧
+    interPortDiversionComparisonRule.expected true .undetermined .negated = (.undetermined, .undetermined) ∧
+    interPortDiversionComparisonRule.expected false .negated .negated = (.negated, .established) := by
+  decide
 
 /-- 第 87 条海关准予从事有关业务的企业违规阶梯处分：输出 `(orderRectify, discretionaryEscalation)`。 -/
 @[legal_model] def approvedEnterpriseSanctionRule :
@@ -792,6 +903,11 @@ theorem art87_enterpriseSanction_iff (e v : FactStatus) :
     (approvedEnterpriseSanctionRule.expected e v).1 = .established ↔
       e = .established ∧ v = .established := by
   simp [approvedEnterpriseSanctionRule, FactStatus.and_eq_established_iff]
+
+theorem art87_enterpriseSanction_both_projections_iff (e v : FactStatus) :
+    (approvedEnterpriseSanctionRule.expected e v).1 = e.and v ∧
+    (approvedEnterpriseSanctionRule.expected e v).2 = e.and v := by
+  exact ⟨rfl, rfl⟩
 
 /-- 第 88 条未备案从事报关业务可处以罚款。 -/
 @[legal_model] def unfiledBrokeragePenaltyRule :

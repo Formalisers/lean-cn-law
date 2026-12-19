@@ -92,6 +92,25 @@ theorem art14_portMovement_iff (i : PortMovementInput) :
       i.movingBetweenCustomsPorts = .established ∧ i.completedCustomsFormalities = .negated) := by
   simp [portMovementRule, FactStatus.and_eq_established_iff, not_eq_established_iff]
 
+/-- 对第 14 条全部四个输出分量补充全称三态刻画（包含第 1 款进出设关地义务与第 3 款设关地间监管合规）。 -/
+theorem art14_portMovement_all_projections_iff (i : PortMovementInput) :
+    ((portMovementRule.expected i).1 = .established ↔
+      i.arrivingOrDepartingCustomsPort = .negated ∨
+        (i.truthfullyDeclared = .established ∧ i.presentedDocuments = .established ∧
+          i.acceptedSupervisionAndInspection = .established)) ∧
+    ((portMovementRule.expected i).2.2.1 = .established ↔
+      i.movingBetweenCustomsPorts = .negated ∨
+        (i.meetsSupervisionRequirements = .established ∧ i.completedCustomsFormalities = .established)) ∧
+    ((portMovementRule.expected i).2.2.2 = .negated ↔
+      i.movingBetweenCustomsPorts = .negated ∨ i.completedCustomsFormalities = .established) := by
+  cases i with
+  | mk a d p acc st con mv req comp =>
+    dsimp only [portMovementRule]
+    refine ⟨?_, ?_, ?_⟩
+    · cases a <;> cases d <;> cases p <;> cases acc <;> decide
+    · cases mv <;> cases req <;> cases comp <;> decide
+    · cases mv <;> cases comp <;> decide
+
 /-- 第 15 条指定行进路线的两个法定过渡阶段。 -/
 @[legal_model, legal_non_action] inductive TransitRouteStage where
   | inboundBeforeDeclaration
@@ -288,6 +307,18 @@ theorem art19_transferBar_requires_both :
     conveyanceTransferBarRule.expected ⟨.established, .negated, .established⟩ = .established ∧
     conveyanceTransferBarRule.expected ⟨.established, .established, .established⟩ = .negated := by
   exact ⟨rfl, rfl, rfl⟩
+
+/-- 第 19 条转让及移作他用禁令对任意输入的全称三态充要刻画。 -/
+theorem art19_transferBar_tri_state_iff (i : ConveyanceTransferBarInput) :
+    (conveyanceTransferBarRule.expected i = .established ↔
+      i.isInboundForeignOrOutboundDomestic = .established ∧
+      (i.formalitiesCompleted = .negated ∨ i.tariffPaid = .negated)) ∧
+    (conveyanceTransferBarRule.expected i = .negated ↔
+      i.isInboundForeignOrOutboundDomestic = .negated ∨
+      (i.formalitiesCompleted = .established ∧ i.tariffPaid = .established)) := by
+  cases i with
+  | mk sub f t =>
+    cases sub <;> cases f <;> cases t <;> decide
 
 /-- 第 20 条兼营与改营境内运输输入。 -/
 @[legal_model] structure DomesticTransportInput where

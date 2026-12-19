@@ -852,6 +852,44 @@ theorem art64_double_gate_bars_direct_suit (i : TaxDisputeGateInput) :
     simp only [taxDisputeProceduralGateRule, h]
     cases i.hasTaxDispute.and i.taxPaid <;> rfl
 
+/-- 第 64 条纳税争议双门控对任意原始事实的全称三态充要刻画：
+分别锁定复议通道（`.1`：存在纳税争议且已缴税款）与诉讼通道（`.2`：四项事实同时成立）
+的肯定、否定与未定边界，排除恒返双否等错接实现。 -/
+theorem art64_double_gate_tri_state_iff (i : TaxDisputeGateInput) :
+    ((taxDisputeProceduralGateRule.expected i).1 = .established ↔
+      i.hasTaxDispute = .established ∧ i.taxPaid = .established) ∧
+    ((taxDisputeProceduralGateRule.expected i).1 = .negated ↔
+      i.hasTaxDispute = .negated ∨ i.taxPaid = .negated) ∧
+    ((taxDisputeProceduralGateRule.expected i).1 = .undetermined ↔
+      (i.hasTaxDispute ≠ .negated ∧ i.taxPaid ≠ .negated) ∧
+      (i.hasTaxDispute = .undetermined ∨ i.taxPaid = .undetermined)) ∧
+    ((taxDisputeProceduralGateRule.expected i).2 = .established ↔
+      i.hasTaxDispute = .established ∧ i.taxPaid = .established ∧
+      i.reconsiderationDecided = .established ∧ i.stillDissatisfiedWithDecision = .established) ∧
+    ((taxDisputeProceduralGateRule.expected i).2 = .negated ↔
+      i.hasTaxDispute = .negated ∨ i.taxPaid = .negated ∨
+      i.reconsiderationDecided = .negated ∨ i.stillDissatisfiedWithDecision = .negated) ∧
+    ((taxDisputeProceduralGateRule.expected i).2 = .undetermined ↔
+      (i.hasTaxDispute ≠ .negated ∧ i.taxPaid ≠ .negated ∧
+        i.reconsiderationDecided ≠ .negated ∧ i.stillDissatisfiedWithDecision ≠ .negated) ∧
+      (i.hasTaxDispute = .undetermined ∨ i.taxPaid = .undetermined ∨
+        i.reconsiderationDecided = .undetermined ∨ i.stillDissatisfiedWithDecision = .undetermined)) := by
+  cases i with
+  | mk d p r s =>
+    cases d <;> cases p <;> cases r <;> cases s <;> decide
+
+/-- 第 64 条文本双门控显式复验见证：已缴且复议决定后仍不服双通、已缴但尚无决定仅通第一门、未缴双阻断及待查保持未定。 -/
+theorem art64_double_gate_witnesses :
+    taxDisputeProceduralGateRule.expected ⟨.established, .established, .established, .established⟩ =
+      (.established, .established) ∧
+    taxDisputeProceduralGateRule.expected ⟨.established, .established, .negated, .established⟩ =
+      (.established, .negated) ∧
+    taxDisputeProceduralGateRule.expected ⟨.established, .negated, .established, .established⟩ =
+      (.negated, .negated) ∧
+    taxDisputeProceduralGateRule.expected ⟨.established, .established, .undetermined, .undetermined⟩ =
+      (.established, .undetermined) := by
+  decide
+
 /-- 第 65 条：进口环节海关代征税的征收管理准用关税征收管理规定。 -/
 @[legal_model] def importProxyTaxGovernanceRule :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
