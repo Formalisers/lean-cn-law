@@ -935,6 +935,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«052-Unity
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«053-CivicDuties»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«054-Motherland»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«055-DefenseAndService»
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«056-TaxDuty»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.ConductDispersal
