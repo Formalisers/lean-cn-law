@@ -29,6 +29,7 @@ abbrev ChildPath := List Nat
 
 structure SyntaxFrame where
   role : PhraseKind
+  parentDependency : Option UD.DepRel
   child : Nat
   previous : List (List ShapeMark)
   next : List (List ShapeMark)
@@ -52,7 +53,7 @@ def Tree.locate? (tree : Tree) : ChildPath → Option Location
     let earlier := before.foldl (fun total sibling =>
       total + (String.join (Tree.tokens sibling)).length) 0
     return ⟨found.fragment, earlier + found.offset,
-      ⟨role, child, before.map Tree.shape, after.map Tree.shape⟩ :: found.parents⟩
+      ⟨role, category.dependency, child, before.map Tree.shape, after.map Tree.shape⟩ :: found.parents⟩
 
 /-- AI: Linglib performs the structural substitution. Review annotations on
 ancestors of the revised constituent are cleared, as they describe the prior text. -/

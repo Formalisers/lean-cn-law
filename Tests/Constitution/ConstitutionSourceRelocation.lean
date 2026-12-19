@@ -456,3 +456,24 @@ private def mutate (f : List (CnLaw.Edition.Reference × BranchMark) →
 #guard (LineagePlan.fromTrees? beforeSide (mutate fun ms =>
   ms.map fun (_, mark) => (⟨"cn_01_001", "1988-04-12"⟩, mark))).isNone
 end MixedInTree
+
+-- A moved parent relation changes both children's context even if the
+-- selected fragment and every sibling keep their words and shape.
+private def parentChange (e : Edition) :=
+  (renumberedFixture e).map fun row => Id.run do
+    if e != .amended2018 then return row
+    let tree := row.tree.tree
+    let some fragment := tree.locate? [2] | return row
+    let RoseTree.node (.phrase cat kind) children := fragment.fragment | return row
+    let replacement : Tree := RoseTree.node (.phrase { cat with dependency := some .conj } kind) children
+    let some updated := tree.replaceAt? replacement [2] | return row
+    if h : String.join updated.tokens = row.tree.reading.source.quotation then
+      return { row with tree := { row.tree with tree := updated, exactText := h } }
+    return row
+
+#guard [0,1].all fun i =>
+  let check := fun (article : Article Edition) changed =>
+    (Article.compareFragmentAcross? article `renumberedWords .enacted1982 .amended2018
+      [2,i] [2,i]).any fun item =>
+        item.syntaxChange.sameShape && item.syntaxChange.contextChanged == changed
+  check renumberedFixture false && check parentChange true
