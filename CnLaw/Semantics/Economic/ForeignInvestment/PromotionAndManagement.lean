@@ -73,7 +73,7 @@ open CnLaw CnLaw.Organization
      conclusion := "国家依法保护外国投资者在中国境内的投资、收益和其他合法权益。"
      scopeNote := "输入为外部核定的『合法权益受保护』事实状态，恒等映射表达保护义务随外部核定；『其他合法权益』为开放列举，具体权益范围属范围外，保持未定，不臆断。"
      externalFacts := ["外国投资者在中国的投资、收益及其他合法权益是否受法律保护"] },
-   fun protected => protected⟩
+   fun protection => protection⟩
 
 theorem rightsProtectionDuty_identity (a : FactStatus) :
     rightsProtectionDuty.expected a = a := by rfl
