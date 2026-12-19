@@ -38,6 +38,8 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 在分版短语根写 `through .amended1988 collect_selected operated` 或 `retained_from .amended1993 collect_selected owned`。整支不生效时集合为空；当版生效的集合不得为空。按语义核成员顺序、数量及配对，例如每版只能有一个经济主体和对应中心词。用重叠、漏版、错主体及颠倒“巩固和发展”的反例验证。
 
+整支分版且各词类型不同，像[第八条](../../../CnLaw/Semantics/Constitution/1-GeneralPrinciples/008-CollectiveEconomy.lean)的「农村中的」，在短语根用 `retained_from .amended1993 bind_selected ruralRange := (qualifyRange (withinArea ruralContext))`。生效版须读全本短语内各词，结果为 `some`，旧版整支缺席才返回 `none`。这里仅支持直接绑定词，不嵌套另一组选择。独立检查 1993 年同时限定责任制和合作经济，1999 年起只限定后者。删掉或重复「中」「的」任一绑定，或把「其他」挂到前一组，均应使回归失败。
+
 新增整句在句首写 `| S partyLeadership source 1 "2" inserted_from .amended2018`。它沿用 `retained_from` 的版次选择规则，但只在首版标记新增。仅从某版开始建模不表示该版新增。例中改回 `retained_from` 后原文仍可拼合，第一条的 `ClauseLineage.complete` 应拒绝漏标。作者不用在宏外再写句名或条号。
 
 先独立核两版档案，再取两端的完整 `reviewProjection`。明确沿用同一条文时，条号变化不另造对象。原文未变时，`locate_sources` 可用 `RetainedArchive` 明写原条号、目标版键和目标条号，逐版查唯一原文。仅有同文、同号或同一法律的版次范围都不能证明延续。改义另附来源和适用范围，用相应版次的读法验证。合并、拆分本身不传递解释或证明。

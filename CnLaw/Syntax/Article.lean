@@ -3331,10 +3331,42 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
     if names.contains id.getId || words.any (·.name.getId == id.getId) then
       Macro.throwErrorAt id "duplicate selected node name"
     names := names.insert id.getId
+    let mut active ← `(true)
+    for (first, last) in phrase.windows do
+      let lo ← match first with
+        | some x => `(List.idxOf $x $editions)
+        | none => `(0)
+      let hi ← match last with
+        | some x => `(List.idxOf $x $editions)
+        | none => `(List.length $editions - 1)
+      active ← `($active && decide ($lo ≤ List.idxOf $edition $editions ∧ List.idxOf $edition $editions ≤ $hi))
     if let some value := phrase.value then
       let outside := (words.map (·.name) ++ phrases.map (·.name)).filter fun key =>
         !names.contains key.getId && !phrase.members.contains key.getId
-      body ← `(let $id := selected_scope% [$outside,*] ($value); $body)
+      if phrase.windows.isEmpty then
+        body ← `(let $id := selected_scope% [$outside,*] ($value); $body)
+      else
+        -- A versioned binding consumes its heterogeneous inputs as a unit.
+        -- Reject a partial group in either direction. Reader failure is never absence.
+        if phrase.members.isEmpty then Macro.throwErrorAt id "empty versioned binding"
+        let mut present ← `(some (selected_scope% [$outside,*] ($value)))
+        let mut absent ← `(true)
+        for key in phrase.members.reverse do
+          let some word := words.find? (·.name.getId == key) |
+            Macro.throwErrorAt id "a versioned binding requires direct lexical inputs"
+          if word.anchor.isNone || grouped.contains key then
+            Macro.throwErrorAt word.name "a selected member needs one unique anchored role"
+          grouped := grouped.insert key
+          let localName := word.name
+          let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
+          present ← `(do
+            let $localName ← ($reader $tree).join
+            ($present:term))
+          absent ← `($absent && ($reader $tree).any (·.isNone))
+        body ← `(do
+          let $id ← (if $active then Option.map some $present
+            else if $absent then some none else none)
+          ($body:term))
     else
       if phrase.members.isEmpty then Macro.throwErrorAt id "empty selected group"
       let mut readers := #[]
@@ -3346,15 +3378,6 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
         grouped := grouped.insert key
         let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
         readers := readers.push (← `($reader $tree))
-      let mut active ← `(true)
-      for (first, last) in phrase.windows do
-        let lo ← match first with
-          | some x => `(List.idxOf $x $editions)
-          | none => `(0)
-        let hi ← match last with
-          | some x => `(List.idxOf $x $editions)
-          | none => `(List.length $editions - 1)
-        active ← `($active && decide ($lo ≤ List.idxOf $edition $editions ∧ List.idxOf $edition $editions ≤ $hi))
       body ← `(do
         let $id ← ([$readers,*].mapM id).map List.reduceOption
         guard ((!List.isEmpty $id) == $active)
