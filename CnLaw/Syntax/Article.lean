@@ -1054,20 +1054,6 @@ private def validateSyntaxReferences (key : Lean.Name) (tree : ClauseTree Review
   unless problems.isEmpty do
     throwError "{key}: {String.intercalate "; " problems}"
 
-/-- AI: Check reference endpoints after selecting each retained tree, but
-before layout can hide an unresolvable candidate. Source coverage independently
-rejects missing or ambiguous edition branches. -/
-private def validateRetainedSyntaxReferences {Edition : Type} [DecidableEq Edition]
-    (key : Lean.Name) (family : CnLaw.Edition.Family Edition) (editions : List Edition)
-    (syntaxAt : RetainedNode Edition ReviewTypeBinding) : Lean.Elab.Command.CommandElabM Unit := do
-  let issues := editions.flatMap fun edition =>
-    match family.reference? edition, (syntaxAt edition).join with
-    | some ref, some tree =>
-        tree.syntaxReferenceProblems.map fun problem => s!"{ref.key}: {problem}"
-    | _, _ => []
-  unless issues.isEmpty do
-    throwError "{key}: {String.intercalate "; " issues}"
-
 def ClauseTree.layout (node : ClauseTree Component) : Layout :=
   let resolve := fun (name : Lean.Name) =>
     match node.syntaxReferenceMatches name with
@@ -1195,6 +1181,20 @@ private def validateTermParts (tree : ClauseTree ReviewTypeBinding) :
   let problems := tree.termPartProblems
   unless problems.isEmpty do
     throwError "{String.intercalate "; " problems}"
+
+/-- AI: Check reference endpoints and segmented exports after selecting each retained tree, but
+before layout can hide an unresolvable candidate. Source coverage independently
+rejects missing or ambiguous edition branches. -/
+private def validateRetainedSyntaxReferences {Edition : Type} [DecidableEq Edition]
+    (key : Lean.Name) (family : CnLaw.Edition.Family Edition) (editions : List Edition)
+    (syntaxAt : RetainedNode Edition ReviewTypeBinding) : Lean.Elab.Command.CommandElabM Unit := do
+  let issues := editions.flatMap fun edition =>
+    match family.reference? edition, (syntaxAt edition).join with
+    | some ref, some tree =>
+        (tree.syntaxReferenceProblems ++ tree.termPartProblems).map fun problem => s!"{ref.key}: {problem}"
+    | _, _ => []
+  unless issues.isEmpty do
+    throwError "{key}: {String.intercalate "; " issues}"
 
 private def segmentedEntries (source : CnLaw.LawSource.SourceText) (first : Nat)
     (children : List (ClauseTree Component))
@@ -3005,15 +3005,14 @@ private partial def lowerRetainedLine (defaults : TSyntax `term)
     unless kinds.size ≤ 1 && relations.size ≤ 1 do
       Macro.throwErrorAt tag "expected at most one attachment and one dependency"
     let selected := mkIdentFrom tag `selectedChildren
-    let native ← if tag.getId == `S && kinds.isEmpty then
-        -- An embedded clause uses the same sentence label as the fixed tree.
-        `(PhraseStructure.Tree.node ClauseCategory.S $selected)
+    let attachment := kinds[0]?.getD (mkIdentFrom tag `projection)
+    let attachment := mkIdentFrom attachment (`PhraseStructure.Tree.PhraseKind ++ attachment.getId)
+    let native ← if tag.getId == `S then
+        `(ClauseTree.nativeClause $attachment $selected)
       else do
         unless kinds.size == 1 || [`NOUN, `VERB, `ADJ, `PROPN].contains tag.getId do
           Macro.throwErrorAt tag "the varied parent requires S or a native phrase category"
         let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
-        let attachment := kinds[0]?.getD (mkIdentFrom tag `projection)
-        let attachment := mkIdentFrom attachment (`PhraseStructure.Tree.PhraseKind ++ attachment.getId)
         `(ClauseTree.nativePhrase $pos $attachment $selected)
     let built ← lowerDependency native relations[0]?
     let built ← attachPhraseReview built review

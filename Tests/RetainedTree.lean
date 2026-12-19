@@ -231,3 +231,36 @@ formalized_article invalidCandidate retained_from .amended2004 where
       , { description := "错误：两版共用的说明引用晚版节点。"
           syntaxCandidates := [{ key := some `lateAttachment, modifiers := [[`society]], fromTargets := [`relation], target := `harmony, reason := "测试" }] }
     | PUNCT "。"
+
+-- A retained clause keeps its native category and attachment in both editions.
+formalized_article attachedClause retained_from .amended2004 where
+  | S clauseSentence source candidateSource
+    | S .adjunction
+      | ([node_version retained_from .amended2004 through .amended2004 absent,
+          node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+      | NOUN export_term socialRelation ["社会", "关系"]
+        | NOUN "社会"
+        | NOUN "关系"
+    | PUNCT "。"
+
+#guard [Edition.amended2004, .amended2018].all fun edition =>
+  ((clauseSentence.retainedSyntax edition).join).any fun tree =>
+    tree.children.any fun child => match child.value with
+    | .phrase { linguistic := some .S, .. } .adjunction => true
+    | _ => false
+#guard [Edition.amended2004, .amended2018].all fun edition =>
+  (clauseSentence.termOccurrencesAt edition).any fun row =>
+    row.term == clauseSentence.socialRelation && row.spelling == "社会关系"
+
+-- An invalid selector on a fixed child must not disappear during edition selection.
+/-- error: segmentSentence: 2004-03-14: segmentSentence.broken: part `错误` must identify one direct constituent or explicit shared-head member; 2018-03-11: segmentSentence.broken: part `错误` must identify one direct constituent or explicit shared-head member -/
+#guard_msgs in
+formalized_article invalidSegments retained_from .amended2004 where
+  | S segmentSentence source candidateSource
+    | S .projection
+      | ([node_version retained_from .amended2004 through .amended2004 absent,
+          node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+      | NOUN export_term broken ["社会", "错误"]
+        | NOUN "社会"
+        | NOUN "关系"
+    | PUNCT "。"
