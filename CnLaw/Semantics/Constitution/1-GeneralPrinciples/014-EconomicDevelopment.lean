@@ -379,7 +379,10 @@ formalized_article article14
             | NOUN "基础" =>
                 model_word productionBasis : ObjectId := ⟨"cn.constitution.art14.productionBasis"⟩ =>
                   { explanation := "本分支共同的生产发展基础，不前移到另两项政策。", value := .term productionBasis }
-          | ADP "上"
+          | ADP "上" =>
+              model_word onProductionBasis : (FactStatus → FactStatus → FactStatus) := FactStatus.and =>
+                { explanation := "生产发展是物质与文化生活两项改善的共同基础，不是安排积累消费或兼顾利益的前提。",
+                  value := .term onProductionBasis }
         | PUNCT "，"
         | ADV "逐步" =>
             model_word progressively : ObjectId := ⟨"cn.constitution.art14.progressively"⟩ =>
@@ -420,7 +423,8 @@ formalized_article article14
               model_phrase root_field improvement :
                 (FactStatus × FactStatus × FactStatus → FactStatus × FactStatus) :=
                 (fun (productionBasis, material, cultural) =>
-                  (productionBasis.and material, productionBasis.and cultural)) =>
+                  (improveLiving.onProductionBasis productionBasis material,
+                    improveLiving.onProductionBasis productionBasis cultural)) =>
               model_phrase lifeAspects :
                 (FactStatus → OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) →
                   (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × FactStatus)) :=
@@ -430,7 +434,8 @@ formalized_article article14
                     improveLiving.developProduction improveLiving.production)
                   [(improveLiving.materialLife, improveLiving.materialAspect),
                     (improveLiving.culturalLife, improveLiving.culturalAspect)].map fun (life, kind) =>
-                      (life, ready.and (evidence improveLiving.improve improveLiving.progressively life kind))) => node }
+                      (life, improveLiving.onProductionBasis ready
+                        (evidence improveLiving.improve improveLiving.progressively life kind))) => node }
       , { description := "生产基础只进入末支；证据不足不抹去合理安排、兼顾利益两个独立判断。"
           formalization := fun node =>
             model_phrase root_field policies :
@@ -442,8 +447,8 @@ formalized_article article14
                 let detail := evidence improveLiving.progressively
                 [(improveLiving.arrange, scope.and (basis improveLiving.arrange)),
                  (improveLiving.balance, scope.and (basis improveLiving.balance)),
-                 (improveLiving.materialLife, develop.and (detail improveLiving.materialLife)),
-                 (improveLiving.culturalLife, develop.and (detail improveLiving.culturalLife))]) => node }
+                 (improveLiving.materialLife, improveLiving.onProductionBasis develop (detail improveLiving.materialLife)),
+                 (improveLiving.culturalLife, improveLiving.onProductionBasis develop (detail improveLiving.culturalLife))]) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家建立健全同经济发展水平相适应的社会保障制度。
@@ -465,7 +470,12 @@ formalized_article article14
         | VERB .adjunction
           -- AI 层级原文：介词短语·修饰｜同经济发展水平
           | ADP .adjunction
-            | ADP "同"
+            | ADP "同" =>
+                model_word compareLevel :
+                  ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → FactStatus) :=
+                  (fun compare system level => compare system level) =>
+                  { explanation := "以经济发展水平为社会保障制度的适配参照，不以适配事实决定建制义务。",
+                    value := .term compareLevel }
             -- AI 层级原文：名词短语｜经济发展水平
             | NOUN
               | NOUN "经济" =>
@@ -508,7 +518,8 @@ formalized_article article14
                 let scope := if who == establishSocialSecurity.state then inScope else .negated
                 (establishSocialSecurity.duty.activeStatus scope,
                   scope.and (establishSocialSecurity.suitability (present establishSocialSecurity.system)
-                    (fits establishSocialSecurity.system establishSocialSecurity.level)),
+                    (establishSocialSecurity.compareLevel fits
+                      establishSocialSecurity.system establishSocialSecurity.level)),
                   establishSocialSecurity.duty.effect)) =>
             model_phrase adequacy :
               (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
@@ -526,8 +537,9 @@ formalized_article article14
                 let status := if actor == establishSocialSecurity.state then inScope else .negated
                 (status, [establishSocialSecurity.establish, establishSocialSecurity.improveSystem].map
                     (fun action => (action, status.and (evidence action establishSocialSecurity.system))),
-                 status.and (fits establishSocialSecurity.system establishSocialSecurity.fitRelation
-                   establishSocialSecurity.level))) => node }
+                 status.and (establishSocialSecurity.compareLevel
+                   (fun system level => fits system establishSocialSecurity.fitRelation level)
+                   establishSocialSecurity.system establishSocialSecurity.level))) => node }
     | PUNCT "。"
 
 /-- Resolve an explicit purpose reading only when the declaration still
