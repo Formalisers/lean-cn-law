@@ -67,18 +67,23 @@ formalized_article article2
                 { explanation := "「一切权力」是本款归属原则的对象总体，不列举某一项具体职权。"
                   value := .term power
                   scopeFacets := [⟨"对象范围", "具体机关如何取得并行使职权，须依宪法其他条文及法律另核。"⟩] }
-    | VERB "属于" =>
-        model_word root_field relation : CnLaw.Objects.ObjectId :=
-          ⟨"cn.constitution.art2.belongsToPeople"⟩ =>
-            { explanation := "「属于」表示国家权力归属人民这一宪法来源关系，不直接授予个案请求权。"
-              value := .term relation
-              scopeFacets := [⟨"规范性质", "权力归属的宪法原则；不等同于具体机关职权、具体诉权或可强制执行规则。"⟩] }
-    | NOUN "人民" export_term peopleTerm =>
-        model_word root_field holder : CnLaw.Objects.ObjectId :=
-          ⟨"cn.constitution.people"⟩ =>
-            { explanation := "「人民」是本款权力归属的主体，不是单个公民、组织或某个具体机关。"
-              value := .term holder
-              scopeFacets := [⟨"主体范围", "作为整体政治主体使用；成员、代表和行使程序不在本款展开。"⟩] }
+    -- AI 层级原文：动词短语｜属于人民
+    | VERB
+      | VERB "属于" =>
+          model_word root_field relation : CnLaw.Objects.ObjectId :=
+            ⟨"cn.constitution.art2.belongsToPeople"⟩ =>
+              { explanation := "「属于」表示国家权力归属人民这一宪法来源关系，不直接授予个案请求权。"
+                value := .term relation
+                scopeFacets := [⟨"规范性质", "权力归属的宪法原则；不等同于具体机关职权、具体诉权或可强制执行规则。"⟩] }
+      | NOUN "人民" export_term peopleTerm =>
+          model_word root_field holder : CnLaw.Objects.ObjectId :=
+            ⟨"cn.constitution.people"⟩ =>
+              { explanation := "「人民」是本款权力归属的主体，不是单个公民、组织或某个具体机关。"
+                value := .term holder
+                scopeFacets := [⟨"主体范围", "作为整体政治主体使用；成员、代表和行使程序不在本款展开。"⟩] }
+      , { description := "「属于」连接一切权力与归属主体人民，说明权力来源原则。"
+          formalization := fun node =>
+            model_phrase modality : CnLaw.NKind := .purpose => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。
@@ -441,6 +446,8 @@ attribute [deprecated "Legacy Norm list. Read the relevant temporal organization
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLawNormVerify.ArticleAlignment
+import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 /-! Verify Article 2's six editions, syntax scopes and the limits of its
@@ -717,4 +724,93 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
           if key == publicManagement.legalBasis then legal
           else if key == publicManagement.channels then method else .negated) ==
         some (legal.and method))))
+
+namespace CnLaw.ConstitutionArticle2NormChecks
+
+open CnLaw CnLaw.Syntax CnLaw.LawSource NormSemanticsPilot
+open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.OrganizationAuthority CnLaw.Semantics.Constitution.LocalOrgans
+open CnLawNormVerify.ArticleAlignment
+
+private def snapshot : Snapshot :=
+  ⟨"cn_01_001", "2018-03-11", CnLawNational.N.Constitution.S001.items, []⟩
+private def compiled : List CompiledArticle := normverify_compiled_articles
+private def effects : List CompiledModality := normverify_modalities
+private def principle := popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩
+private def organs := powerOrgansHistory.ruleAt ⟨.amended2018, by decide⟩
+private def management := publicManagementHistory.ruleAt ⟨.amended2018, by decide⟩
+
+-- Preserve the extraction's field boundary without reinterpreting the state as
+-- the holder. The constitution attributes all power to the people.
+private def project (name : Lean.Name) (s : SentenceProjection) (kind : NKind) : Option Norm := do
+  let [row] := article2.reviewProjection.sentences.filter (·.source == s.source) | none
+  guard (s.key == row.key && s.tree.shape == row.tree.shape &&
+    name == `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey)
+  if s.source == principle.reading.source then
+    let [subject, relation, stop] := s.tree.children | none
+    let [predicate, object] := relation.children | none
+    guard (Tree.tokens stop == ["。"])
+    let m := principle.expected
+    guard (m.state == stateNature.subject && m.quantifier == .universal &&
+      m.power.key == "cn.constitution.allPower" && m.relation.key == "cn.constitution.art2.belongsToPeople" &&
+      m.holder.key == "cn.constitution.people")
+    let [modifier, power] := subject.children | none
+    let [state, particle] := modifier.children | none
+    guard (Tree.tokens particle == ["的"])
+    return { kind, who := String.join (Tree.tokens state), quote := s.source.quotation
+             what := String.join (Tree.tokens power ++ Tree.tokens predicate ++ Tree.tokens object) }
+  guard (s.source == organs.reading.source)
+  let [subject, predicate, object, stop] := s.tree.children | none
+  guard (Tree.tokens stop == ["。"])
+  let m := organs.expected
+  guard (m.actor == principle.expected.holder && m.action.key == "cn.constitution.art2.exerciseStatePower" &&
+    m.statePower.key == "cn.constitution.statePower" && m.npc == .organization npcOrgId &&
+    m.localCongress == .organizationType localCongressType && powerOrgans.levelQuantifier == .universal &&
+    powerOrgans.identificationOf == (kind, stateNature.subject.id, m.statePower, [m.npc, m.localCongress]))
+  let [_, link, _] := object.children | none
+  guard (Tree.tokens link == ["和"])
+  return { kind, who := String.join (Tree.tokens subject), quote := s.source.quotation
+           what := String.join (Tree.tokens predicate ++ Tree.tokens object) }
+
+private def results (base : Snapshot) (articles : List CompiledArticle) (values : List CompiledModality) :=
+  let rows := comparePayloads base articles values project
+  [principle.reading.source, organs.reading.source, management.reading.source].map fun source =>
+    match rows.filter (·.1 == source) with
+    | [(_, result)] => result
+    | _ => .unavailable
+
+-- The second sentence defines the organs. The extractor instead records a power.
+-- The third has two modeled inputs and no typed modality granting a right.
+#guard match align snapshot [article2.reviewProjection] organs.reading.source with
+  | .aligned [r] => r.kind == .power && powerOrgans.identification == .definition
+  | _ => false
+#guard results snapshot compiled effects == [.agrees, .differs, .unavailable]
+#guard results { snapshot with edition := "2004-03-14" } compiled effects == List.replicate 3 .unavailable
+#guard results { snapshot with items := [] } compiled effects == List.replicate 3 .unavailable
+#guard results snapshot compiled [] == List.replicate 3 .unavailable
+#guard results snapshot [] effects == List.replicate 3 .unavailable
+#guard results snapshot (compiled ++ compiled) effects == List.replicate 3 .unavailable
+#guard results snapshot compiled (effects ++ effects) == List.replicate 3 .unavailable
+#guard results snapshot compiled (effects.map fun e => { e with effect := .prohibition }) ==
+  [.differs, .unavailable, .unavailable]
+
+private def altered (f : Norm → Norm) : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+    if item.loc.sec.articleId == .ordinary 2 then { item with rules := item.rules.map f } else item }
+
+#guard results (altered fun r => { r with who := r.what }) compiled effects ==
+  [.differs, .differs, .unavailable]
+#guard results (altered fun r => { r with cond := ["无关条件"] }) compiled effects ==
+  [.differs, .differs, .unavailable]
+#guard (article2.reviewProjection.sentences.filter (·.source.provision.edition != snapshot.edition)).all
+  fun s => align snapshot [article2.reviewProjection] s.source == .positionUnavailable .unavailableEdition
+
+#guard match align snapshot [article2.reviewProjection] management.reading.source with
+  | .aligned [r] => r.kind == .right && r.cond == ["依照法律规定"] &&
+      management.expected.legalBasis.key == "cn.constitution.art2.legalBasis" &&
+      management.expected.channels.key == "cn.constitution.channelsAndForms" &&
+      management.expected.managementConditions .established .undetermined == .undetermined
+  | _ => false
+
+end CnLaw.ConstitutionArticle2NormChecks
 CNLAW-END-TESTS -/

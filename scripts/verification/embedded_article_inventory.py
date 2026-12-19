@@ -63,6 +63,9 @@ EMBEDDED_TEST_DEPENDENCIES = {
     "1-GeneralPrinciples/001-StateNature.lean": (
         "CnLawNormVerify.ConstitutionStateNature", "CnLawNational.N.Constitution.S001",
     ),
+    "1-GeneralPrinciples/002-PopularSovereignty.lean": (
+        "CnLawNormVerify.ArticleAlignment", "CnLawNational.N.Constitution.S001",
+    ),
     "1-GeneralPrinciples/003-StateOrganization.lean": (
         "CnLawNormVerify.ConstitutionOrganization", "CnLawNational.N.Constitution.S001",
     ),
