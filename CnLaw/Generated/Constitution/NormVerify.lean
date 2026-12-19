@@ -414,11 +414,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"2","国家培养青年、少年、儿童在品德、智力、体质等方面全面发展。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[0,6],[7,9],[10,15],[16,18],[19,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","中华人民共和国公民有进行科学研究、文学艺术创作和其他文化活动的自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[7,16],[17,23],[26,30],[31,33]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","中华人民共和国公民有进行科学研究、文学艺术创作和其他文化活动的自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[0,16],[17,33]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","中华人民共和国公民有进行科学研究、文学艺术创作和其他文化活动的自由。国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[7,16],[17,23],[26,30],[31,33],[34,36],[38,42],[43,45],[46,48],[49,51],[52,54],[57,61],[62,64],[65,67],[68,70],[71,76],[77,81],[82,84]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","中华人民共和国公民有进行科学研究、文学艺术创作和其他文化活动的自由。国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[0,16],[17,33],[34,42],[43,45],[46,48],[49,51],[52,76],[77,84]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[0,2],[4,8],[9,11],[12,14],[15,17],[18,20],[23,27],[28,30],[31,33],[34,36],[37,42],[43,47],[48,50]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[0,8],[9,11],[12,14],[15,17],[18,42],[43,50]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"1","中华人民共和国妇女在政治的、经济的、文化的、社会的和家庭的生活等各方面享有同男子平等的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[7,9],[10,12],[14,16],[18,20],[22,24],[26,28],[29,32],[33,37],[38,42],[43,45]],"unmappedClauses":[]}
 
