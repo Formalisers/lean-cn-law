@@ -204,11 +204,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",12,0,"2","禁止任何组织或者个人用任何手段侵占或者破坏国家的和集体的财产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»"],"spans":[[0,30]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"1","公民的合法的私有财产不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,2],[3,5],[6,10],[12,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"1","公民的合法的私有财产不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"2","国家依照法律规定保护公民的私有财产权和继承权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,2],[4,12],[15,18],[21,22]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"2","国家依照法律规定保护公民的私有财产权和继承权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,22]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"3","国家为了公共利益的需要，可以依照法律规定对公民的私有财产实行征收或者征用并给予补偿。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,8],[9,11],[12,23],[24,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",13,0,"3","国家为了公共利益的需要，可以依照法律规定对公民的私有财产实行征收或者征用并给予补偿。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»"],"spans":[[0,11],[12,41]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",14,0,"1","国家通过提高劳动者的积极性和技术水平，推广先进的科学技术，完善经济管理体制和企业经营管理制度，实行各种形式的社会主义责任制，改进劳动组织，以不断提高劳动生产率和经济效益，发展社会生产力。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»"],"spans":[[0,9],[10,13],[14,18],[19,23],[24,28],[29,37],[38,46],[47,49],[51,53],[54,61],[62,68],[69,70],[72,79],[80,84],[85,92]],"unmappedClauses":[]}
 

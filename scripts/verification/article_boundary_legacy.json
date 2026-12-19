@@ -1,12 +1,4 @@
 {
-  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/013-PrivateProperty.lean": [
-    "1452ab03e32e0409e30957fd6a302c23555cad4d048dd4f5d04aee19d6889436",
-    "ad29c0e37916b1befa7cd3b68edcb1a8da0b64188dc6b2cedfd7af5438d474e5",
-    "75204865df450aa01c7d6254ba279529852657afee1db6b7cd9a5a6b5cd89635",
-    "2bc07f4101da0413aff199d69483eaed0d29e91ecdcb21a41d5ac5f3d1bd15e3",
-    "6aa1d822b37f8351b8692133138a8c1cc4652213f2694055cf9c74947955e16f",
-    "7b3b195b6a99b91258a6f1f2365df5a25efbee8c19d999fba019ea4038dbb730"
-  ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/014-EconomicDevelopment.lean": [
     "fae3cd499db30b2ddf0cca6563f8721c90ffb271523bc355ef89ce4b63098840",
     "813dc372687895ad8f9112cbf6076b7dc1bd8ee975f5b141f7db5fa2d39a980c"
