@@ -232,13 +232,13 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",17,0,"2","集体经济组织实行民主管理，依照法律规定选举和罢免管理人员，决定经营管理的重大问题。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»"],"spans":[[0,12],[13,28],[29,40]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"1","中华人民共和国允许外国的企业和其他经济组织或者个人依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,11],[12,14],[15,21],[23,25],[27,36],[37,39],[40,44],[46,48],[49,51],[53,61],[63,65],[66,70]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"1","中华人民共和国允许外国的企业和其他经济组织或者个人依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,44],[45,70]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[1,5],[6,10],[11,19],[21,27],[28,30],[31,43],[44,46]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,30],[31,46]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[1,5],[6,10],[11,19],[21,27],[28,30],[31,43],[44,46],[47,49],[50,52],[53,55],[56,58],[59,68],[69,71]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,30],[31,46],[47,71]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,2],[3,5],[6,8],[9,11],[12,21],[22,24]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,24]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"1","国家发展社会主义的教育事业，提高全国人民的科学文化水平。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,8],[9,13],[14,18],[21,27]],"unmappedClauses":[]}
 
