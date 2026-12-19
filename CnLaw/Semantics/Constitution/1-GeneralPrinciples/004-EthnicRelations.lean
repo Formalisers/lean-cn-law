@@ -62,38 +62,14 @@ formalized_article article4
 
   -- AI 层级原文：句子｜国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等、团结、互助关系。
   | S protectionAndRelations source
-      (open protectionAndRelations in
-        ⟨fun edition => do
-            let ref ← editionFamily.reference? edition
-            let source ← CnLaw.Generated.Constitution.RetainedParagraphs.fullStopSentenceAt? ref 4 1 1
-            return {
-              source := source
-              methods := [.literal]
-              conclusion := "国家保障合法权利和利益；同一国家维护并发展逐版列明的民族关系。"
-              scopeNote := "合法性同时限定权利和利益；关系性质只列入该版原文所列各项。" },
-         fun _ tree => do
-            let state ← (stateAtNode tree).join
-            let [protect, minority, lawful, rights, interests] ←
-              [protectAtNode, minorityAtNode, lawfulAtNode, rightsAtNode, interestsAtNode].mapM
-                (fun read => (read tree).join) | none
-            let [maintain, develop, community, relation] ←
-              [maintainAtNode, developAtNode, communityAtNode, relationAtNode].mapM
-                (fun read => (read tree).join) | none
-            let qualities ← [equalAtNode, unityAtNode, aidAtNode].mapM (fun read => (read tree).join)
-            let harmony ← harmonyAtNode tree
-            let qs ← [minorityScopeAtNode, communityScopeAtNode].mapM (fun read => (read tree).join)
-            guard (qs == [.universal, .universal])
-            let goods ← (goodsPairAtNode tree).join
-            let actions ← (actionPairAtNode tree).join
-            let heldBy ← (entitlementAtNode tree).join
-            let limitedBy ← (lawfulScopeAtNode tree).join
-            let between ← (relationScopeAtNode tree).join
-            let owners := heldBy minority (goods rights interests)
-            let lawfulGoods := limitedBy lawful owners.property
-            let groups := between community [relation]
-            let [shared] := groups.property | none
-            return (state, (protect, owners.subject, lawfulGoods.subject, lawfulGoods.property),
-              (actions maintain develop, groups.subject, shared, qualities ++ harmony.toList))⟩)
+      (printed_tree CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex 4
+        "国家保障合法权利和利益；同一国家维护并发展逐版列明的民族关系。"
+        "合法性同时限定权利和利益；关系性质只列入该版原文所列各项。" =>
+        match minorityScope, communityScope, groups.property with
+        | .universal, .universal, [shared] =>
+          some (state, (protect, owners.subject, lawfulGoods.subject, lawfulGoods.property),
+            (actions, groups.subject, shared, qualities))
+        | _, _, _ => none)
     | NOUN "国家" =>
         model_word state : TemporalOrganization := stateNature.subject at_slot ⟨`state, .sentence⟩ =>
           { explanation := "同一主体承担保障、维护与发展；本句不指派具体机关。", value := .term state }
@@ -106,7 +82,8 @@ formalized_article article4
               at_slot ⟨`protect, .predicate⟩ =>
               { explanation := "保障的对象是后接的合法权利和合法利益。", value := .term protect }
         -- AI 层级原文：名词短语｜各少数民族的合法的权利和利益
-        | NOUN
+        | NOUN bind_selected owners := (entitlement minority goods)
+          bind_selected lawfulGoods := (lawfulScope lawful owners.property)
           -- AI 层级原文：名词短语·修饰｜各少数民族的
           | NOUN .adjunction
             | DET "各" =>
@@ -133,7 +110,7 @@ formalized_article article4
                   at_slot ⟨`lawfulScope, .modifier⟩ =>
                   { explanation := "合法性同时限定两个并列对象。", value := .term lawfulScope }
           -- AI 层级原文：名词短语｜权利和利益
-          | NOUN
+          | NOUN bind_selected goods := (goodsPair rights interests)
             | NOUN "权利" =>
                 model_word rights : ObjectId := ⟨"cn.constitution.art4.protectedRights"⟩
                   at_slot ⟨`rights, .coordination⟩ =>
@@ -151,7 +128,7 @@ formalized_article article4
       -- AI 层级原文：动词短语｜维护和发展各民族的平等、团结、互助关系
       | VERB .conj
         -- AI 层级原文：动词短语｜维护和发展
-        | VERB
+        | VERB bind_selected actions := (actionPair maintain develop)
           | VERB "维护" =>
               model_word maintain : ObjectId := ⟨"cn.constitution.art4.maintainRelations"⟩
                 at_slot ⟨`maintain, .coordination⟩ =>
@@ -166,7 +143,7 @@ formalized_article article4
                 at_slot ⟨`develop, .coordination⟩ =>
                 { explanation := "与「维护」并行；两项职责均取该版所列的民族关系。", value := .term develop }
         -- AI 层级原文：名词短语｜各民族的平等、团结、互助关系
-        | NOUN
+        | NOUN bind_selected groups := (relationScope community [relation])
           -- AI 层级原文：名词短语·修饰｜各民族的
           | NOUN .adjunction
             | DET "各" =>
@@ -184,7 +161,7 @@ formalized_article article4
                   at_slot ⟨`relationScope, .modifier⟩ =>
                   { explanation := "限定民族关系的群体范围，不修饰维护行为。", value := .term relationScope }
           -- AI 层级原文：名词短语·修饰｜平等、团结、互助
-          | NOUN .adjunction
+          | NOUN .adjunction collect_selected qualities
             | ADJ "平等" =>
                 model_word equal : ObjectId := ethnicEquality.relation
                   at_slot ⟨`equal, .coordination⟩ =>
@@ -939,6 +916,12 @@ private def relationQualities (e : Edition) :=
   goods == [protectionAndRelations.rights, protectionAndRelations.interests] &&
   actions == [protectionAndRelations.maintain, protectionAndRelations.develop] &&
   communities == ethnicEquality.community && relations == protectionAndRelations.relation
+
+-- A versioned collection may omit a word only in its own edition.
+#guard [(.amended2004, .amended2018), (.amended2018, .amended2004)].all
+  fun (requested, supplied) =>
+    ((protectionAndRelations.retainedSyntax (supplied : Edition)).join).any fun tree =>
+      (protectionAndRelations.retainedSource.evaluate (requested : Edition) tree).isNone
 
 -- The corpus excerpt must be exactly the one selected by the retained tree.
 #guard (ArticleSentence.atRetainedTreeWith? `wrong editionFamily

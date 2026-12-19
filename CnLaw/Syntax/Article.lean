@@ -2718,6 +2718,8 @@ syntax (name := articleWrittenReferenceLeaf) "|" ident str "(" ident ")"
   (colGt "," term:max)? : articleIndentedLine
 syntax "|" ident "⟨" term "⟩" : articleIndentedLine
 declare_syntax_cat articlePhraseExport
+syntax "collect_selected " ident : articlePhraseExport
+syntax "bind_selected " ident " := " term:max : articlePhraseExport
 syntax &"export_term " ident ("[" str,+ "]")? : articlePhraseExport
 syntax (name := articleIndentedPhrase) withPosition(
   "|" ident ("." ident)* articlePhraseExport* ("(" ident " := " term ")")? ("[" ident "]")?
@@ -3067,6 +3069,87 @@ macro_rules
       | some last => `(some $last)
     `(RetainedNode.Branch.mk $first $ending (some $node))
 
+/-- Resolve the actual printed sentence and evaluate its selected nodes. -/
+syntax "printed_tree " term:max num str str " => " term : term
+
+private structure SelectedPhrase where
+  name : TSyntax `ident
+  value : Option (TSyntax `term)
+  members : Array Name
+
+private partial def selectedWords (s : Syntax) : Array Name :=
+  if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
+      $[at_slot $_:term $[exposes $_:ident]?]? $[as_value $_:ident]? => $_:term) :=
+      (⟨s⟩ : TSyntax `term) then #[id.getId]
+  else s.getArgs.flatMap selectedWords
+
+/-- Collect phrase bindings in dependency order before lowering the native tree.
+A collection owns its lexical children, including version-specific alternatives. -/
+private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
+    (bindings : Array SelectedPhrase) :
+    MacroM (TSyntax `articleIndentedLine × Array SelectedPhrase) := do
+  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
+  let mut bindings := bindings
+  let mut nested := #[]
+  for child in children do
+    let (child, more) ← selectedPhrases child bindings
+    nested := nested.push child
+    bindings := more
+  let mut keep := #[]
+  for spec in exports do
+    match spec with
+    | `(articlePhraseExport| collect_selected $id:ident) =>
+      bindings := bindings.push ⟨id, none, selectedWords line.raw⟩
+    | `(articlePhraseExport| bind_selected $id:ident := $value:term) =>
+      bindings := bindings.push ⟨id, some value, #[]⟩
+    | _ => keep := keep.push spec
+  let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
+  return (result, bindings)
+
+/-- A required node must be present. A collection discards only absent branches;
+a repeated slot or a role mismatch fails the entire evaluation. -/
+private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedModelWord) (phrases : Array SelectedPhrase)
+    (result : TSyntax `term) : MacroM (TSyntax `term) := do
+  let tree ← MonadQuotation.addMacroScope `selectedTree
+  let tree := mkIdent tree
+  let mut body := result
+  let mut names := NameSet.empty
+  let mut grouped := NameSet.empty
+  for phrase in phrases.reverse do
+    let id := phrase.name
+    if names.contains id.getId || words.any (·.name.getId == id.getId) then
+      Macro.throwErrorAt id "duplicate selected node name"
+    names := names.insert id.getId
+    if let some value := phrase.value then
+      body ← `(let $id := $value; $body)
+    else
+      if phrase.members.isEmpty then Macro.throwErrorAt id "empty selected group"
+      let mut readers := #[]
+      for key in phrase.members do
+        let some word := words.find? (·.name.getId == key) |
+          Macro.throwErrorAt id "unknown selected group member"
+        if word.anchor.isNone || grouped.contains key then
+          Macro.throwErrorAt word.name "a selected member needs one unique anchored role"
+        grouped := grouped.insert key
+        let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
+        readers := readers.push (← `($reader $tree))
+      body ← `(do
+        let $id ← ([$readers,*].mapM id).map List.reduceOption
+        guard (!List.isEmpty $id)
+        ($body:term))
+  for word in words.reverse do
+    if grouped.contains word.name.getId then continue
+    if word.anchor.isNone then Macro.throwErrorAt word.name "selected words require a typed slot"
+    let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
+    let id := word.name
+    body ← `(do
+      let $id ← ($reader $tree).join
+      ($body:term))
+  `(fun edition $tree => do
+      guard ((($syntaxAt edition).join).any fun expected =>
+        expected.layout.requiredAnchors == ($tree).layout.requiredAnchors)
+      ($body:term))
+
 -- Prototype: lower only the changed native spine. Unaffected children still
 -- use the ordinary authoring pipeline. The independent quotation is bound later.
 private partial def lowerRetainedLine (defaults : TSyntax `term)
@@ -3307,7 +3390,15 @@ macro_rules
               | _ => Macro.throwErrorAt scope "unsupported sentence edition scope"
           if reviewFamily.isNone then reviewFamily := some family
           let defaults ← `(({ family := $family, windows := $windows } : CnLaw.Edition.ArticleDefaults _))
-          let rows ← children.mapM (lowerRetainedLine defaults)
+          let mut selected := #[]
+          let mut prepared := children
+          if let `((printed_tree $_:term $_:num $_:str $_:str => $_:term)) := history then
+            prepared := #[]
+            for child in children do
+              let (child, bindings) ← selectedPhrases child selected
+              selected := bindings
+              prepared := prepared.push child
+          let rows ← prepared.mapM (lowerRetainedLine defaults)
           let assembled ← `(RetainedNode.assemble [$rows,*] (PhraseStructure.Tree.node ClauseCategory.S))
           let (assembled, words) ← lowerNamedModelWords mapping.getId
             (← lowerNestedIndentedTerms assembled.raw) #[]
@@ -3342,6 +3433,12 @@ macro_rules
           let retainedSyntax := mkIdentFrom mapping (mapping.getId.str "retainedSyntax")
           let assembled : TSyntax `term := ⟨assembled⟩
           clauseCommands := clauseCommands.push (← `(def $retainedSyntax := $assembled))
+          let history ← match history with
+            | `((printed_tree $archive:term $article:num $conclusion:str $scope:str => $model:term)) => do
+              let evaluate ← selectedEvaluator retainedSyntax words selected model
+              `(RetainedSource.fromPrintedTree $family $archive (.ordinary $article)
+                $retainedSyntax $conclusion $scope $evaluate)
+            | _ => pure history
           let retainedSource := mkIdentFrom mapping (mapping.getId.str "retainedSource")
           clauseCommands := clauseCommands.push (← `(
             @[legal_auxiliary "AI: one retained source and evaluation for all article projections"]

@@ -687,8 +687,8 @@ def main(argv: list[str] | None = None) -> int:
     for article in EARLY_ARTICLE_TESTS:
         run_embedded_article(article)
     run_cmd([sys.executable, "corpus/constitution-history/render_retained_paragraphs.py",
-             "3:3", "4:1", "7:1", "31:1",
-             "--article", "5", "--article", "6", "--article", "8", "--article", "9", "--article", "10",
+             "3:3", "7:1", "31:1",
+             "--article", "4", "--article", "5", "--article", "6", "--article", "8", "--article", "9", "--article", "10",
              "--article", "11", "--article", "12", "--article", "13", "--article", "14",
              "--article", "15", "--article", "16", "--article", "17", "--article", "18",
              "--article", "19", "--article", "20", "--article", "21", "--article", "22", "--article", "23",
