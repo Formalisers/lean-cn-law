@@ -130,3 +130,21 @@ private def forestEvidence (key : CnLaw.Objects.ObjectId) :=
 #guard protectResources.reasonableUseTarget.subject == resourceOwnership.resources
 #guard prohibitEncroachment.prohibitedMeans.property ==
   [prohibitEncroachment.encroach, prohibitEncroachment.damage]
+
+-- 法定依据和集体所有证据不得相互替代。
+#guard resourceOwnership.ownershipForLegalBasis forestEvidence
+  (fun _ relation =>
+    if relation == resourceOwnership.defaultRelation then .established else .negated)
+  (fun _ => .established) == (.established, .negated)
+#guard resourceOwnership.ownershipForLegalBasis forestEvidence
+  (fun _ _ => .established) (fun _ => .undetermined) == (.undetermined, .undetermined)
+
+#guard prohibitEncroachment.prohibitedMeans.subject == prohibitEncroachment.meansScope
+#guard ([(prohibitEncroachment.encroach, prohibitEncroachment.damage),
+          (prohibitEncroachment.damage, prohibitEncroachment.encroach)].all fun (active, other) =>
+  prohibitEncroachment.prohibitionFor .established
+    (fun key => if key == prohibitEncroachment.organization then .established else .negated)
+    (fun key => if key == prohibitEncroachment.resources then .established else .negated)
+    (fun act place =>
+      if place == prohibitEncroachment.resources && act == active then .established
+      else if act == other then .negated else .undetermined) == .established)

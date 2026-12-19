@@ -122,7 +122,11 @@ formalized_article article9
         | VERB .adjunction
           -- AI 层级原文：介词短语·修饰｜由法律
           | ADP .adjunction
-            | ADP "由"
+            | ADP "由" =>
+                model_word prescribedBy : ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → FactStatus) :=
+                  (fun evidence statute prescription => evidence statute prescription) =>
+                  { explanation := "法定例外须核对适用法律及其规定，不仅核对资源类别或所有权。",
+                    value := .term prescribedBy }
             | NOUN "法律" =>
                 model_word collectiveLaw : ObjectId := ⟨"cn.constitution.art9.collectiveExceptionLaw"⟩ =>
                   { explanation := "例外的法源须对本资源适用，不由一般性法律概念替代。", value := .term collectiveLaw }
@@ -209,7 +213,8 @@ formalized_article article9
                 (ObjectId → FactStatus) → FactStatus × FactStatus) :=
               (fun classify proveLaw rights =>
                 ownershipFor classify fun mode =>
-                  (proveLaw resourceOwnership.collectiveLaw resourceOwnership.collectivePrescription).and
+                  (resourceOwnership.prescribedBy proveLaw
+                    resourceOwnership.collectiveLaw resourceOwnership.collectivePrescription).and
                     (rights mode)) => node }
     | PUNCT "。"
 
@@ -340,7 +345,12 @@ formalized_article article9
         | VERB
           -- AI 层级原文：介词短语·修饰｜用任何手段
           | ADP .adjunction
-            | ADP "用"
+            | ADP "用" =>
+                model_word byMeans :
+                  (ObjectId → List ObjectId → PropertyAttribution ObjectId (List ObjectId)) :=
+                  (fun manner actions => ⟨manner, actions⟩) =>
+                  { explanation := "把不限种类的手段同时挂接到侵占、破坏，不另添特定手段要件。",
+                    value := .term byMeans }
             -- AI 层级原文：名词短语｜任何手段
             | NOUN
               | DET "任何" =>
@@ -382,22 +392,25 @@ formalized_article article9
                   inScope.and ((organization.or person).and ((encroaches.or damages).and resource))
                 blocked := fun _ => .negated
                 effect := .prohibition } =>
+            model_phrase prohibitedMeans : (PropertyAttribution ObjectId (List ObjectId)) :=
+              (prohibitEncroachment.byMeans prohibitEncroachment.meansScope
+                [prohibitEncroachment.encroach, prohibitEncroachment.damage]) =>
             model_phrase prohibitionFor :
               (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
                 (ObjectId → ObjectId → FactStatus) → FactStatus) :=
               (fun force subject resource action =>
                 if prohibitEncroachment.modality == .prohibition &&
                    prohibitEncroachment.anyone == .universal &&
-                   prohibitEncroachment.anyMeans == .universal then
+                   prohibitEncroachment.anyMeans == .universal &&
+                   prohibitedMeans.subject == prohibitEncroachment.meansScope &&
+                   prohibitedMeans.property ==
+                     [prohibitEncroachment.encroach, prohibitEncroachment.damage] then
                   rule.activeStatus
                     (force, subject prohibitEncroachment.organization, subject prohibitEncroachment.person,
                      action prohibitEncroachment.encroach prohibitEncroachment.resources,
                      action prohibitEncroachment.damage prohibitEncroachment.resources,
                      resource prohibitEncroachment.resources)
-                else .undetermined) =>
-            model_phrase prohibitedMeans : (PropertyAttribution ObjectId (List ObjectId)) :=
-              ⟨prohibitEncroachment.meansScope, [prohibitEncroachment.encroach, prohibitEncroachment.damage]⟩ =>
-              node }
+                else .undetermined) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.NaturalResources
