@@ -160,22 +160,11 @@ private def project (name : Lean.Name) (s : SentenceProjection) (kind : NKind) :
 
 def compareArticle (snapshot : Snapshot) (articles : List CompiledArticle)
     (payloads : List CompiledModality) :=
-  let select := fun (name : Lean.Name) (expectedKind : NKind) (valid : Bool) => do
-    let [row] := payloads.filter (·.sentence == name.getPrefix) | none
-    guard (row.declaration == name && row.effect == expectedKind && valid)
-    pure row
-  let effects := [
-    select ``ruralCooperatives.classification .definition ruralValid,
-    select ``boundedRuralRights.modality rights.expected.modality rightsValid,
-    select ``urbanCooperatives.classification .definition urbanValid,
-    select ``protectAndSupport.responsibility .duty protectionValid].filterMap id
-  let comparisons := comparePayloads snapshot articles effects project
-  let expected := projection.sentences.filter (·.source.provision.edition == rights.provision.edition)
-  expected.map fun sentence =>
-    let answer := match comparisons.filter (·.1 == sentence.source) with
-      | [(_, result)] => result
-      | _ => .unavailable
-    (sentence.source, answer)
+  CheckedSentence.compareModalities snapshot articles payloads projection rights.provision.edition project
+    [([``ruralCooperatives.classification], .definition, ruralValid),
+     ([``boundedRuralRights.modality], rights.expected.modality, rightsValid),
+     ([``urbanCooperatives.classification], .definition, urbanValid),
+     ([``protectAndSupport.responsibility], .duty, protectionValid)]
 
 def results (snapshot : Snapshot) :=
   compareArticle snapshot normverify_compiled_articles normverify_modalities

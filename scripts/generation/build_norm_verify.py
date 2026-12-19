@@ -866,7 +866,14 @@ ECONOMY_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-Stat
 ECONOMY_CHECK = "CnLawNormVerify.ConstitutionEconomy"
 COLLECTIVE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"
 COLLECTIVE_CHECK = "CnLawNormVerify.ConstitutionCollective"
+RESOURCES_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"
+RESOURCES_CHECK = "CnLawNormVerify.ConstitutionResources"
 SENTENCE_CHECKS = {
+    (RESOURCES_OWNER, "cn_01_001", "2018-03-11", 9, 0): {
+        f"CnLaw.Semantics.Constitution.NaturalResources.{sentence}History": f"{RESOURCES_CHECK}.{review}"
+        for sentence, review in (("resourceOwnership", "ownership"), ("protectResources", "duties"),
+                                 ("prohibitEncroachment", "ban"))
+    },
     (COLLECTIVE_OWNER, "cn_01_001", "2018-03-11", 8, 0): {
         f"CnLaw.Semantics.Constitution.CollectiveEconomy.{reader}": f"{COLLECTIVE_CHECK}.{review}"
         for reader, review in (("ruralCooperatives.modelInEdition", "rural"),
@@ -1563,7 +1570,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                     imports.append(comparator)
                     if comparator in (RULE_CHECK, ECONOMY_CHECK):
                         reports.add((comparator, lean_name(b["declaration"])))
-                    elif comparator == COLLECTIVE_CHECK:
+                    elif comparator in (COLLECTIVE_CHECK, RESOURCES_CHECK):
                         # Fixed history declarations and the retained selection share one article.
                         reports.add((comparator, comparator + ".projection"))
                     reviewed = lean_name(check["arguments"][1]["declaration"])

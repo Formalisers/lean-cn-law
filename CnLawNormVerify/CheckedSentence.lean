@@ -6,6 +6,27 @@ All field mutations are performed on the independent snapshot. -/
 namespace CnLawNormVerify.CheckedSentence
 open CnLaw CnLawNormVerify.ArticleAlignment
 
+/-- A sentence with coordinated predicates needs each declared modality exactly
+once. Preserve even unsupported sentences from the selected edition. -/
+def compareModalities (snapshot : Snapshot) (articles : List CompiledArticle)
+    (payloads : List CompiledModality) (projection : Syntax.ArticleProjection) (edition : String)
+    (project : Lean.Name → Syntax.SentenceProjection → NKind → Option Norm)
+    (requirements : List (List Lean.Name × NKind × Bool)) :=
+  let effects := requirements.filterMap fun (names, expectedKind, valid) => do
+    let first :: _ := names | none
+    let rows := payloads.filter (·.sentence == first.getPrefix)
+    guard (valid && rows.length == names.length && names.eraseDups == names &&
+      names.all (fun name => (rows.filter (·.declaration == name)).length == 1) &&
+      rows.all (·.effect == expectedKind))
+    rows.head?
+  let comparisons := comparePayloads snapshot articles effects project
+  let expected := projection.sentences.filter (·.source.provision.edition == edition)
+  expected.map fun sentence =>
+    let answer := match comparisons.filter (·.1 == sentence.source) with
+      | [(_, result)] => result
+      | _ => .unavailable
+    (sentence.source, answer)
+
 /-- Specialize the checked reader at its discovered list index. The comparison
 also requires definitional equality with the independently selected edition. -/
 def selectRetained {α β : Type} {editions : List α}
