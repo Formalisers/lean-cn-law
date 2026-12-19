@@ -283,7 +283,7 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
                 "occurrencePageSize": page_size, "occurrences": occurrences[start:start + page_size]}
 
     result = {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
-              "query": term, "found": bool(matches or definitions), **filters,
+              "query": term, "found": bool(matches or (definitions and not filters)), **filters,
               **({"lexicalDefinitions": definitions} if definitions else {})}
     if edition is not None:
         result["edition"] = edition

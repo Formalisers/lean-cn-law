@@ -76,6 +76,18 @@ class TerminologyLookup(unittest.TestCase):
             {"id": "second.term", "term": "同名", "models": []},
         ]}
 
+    def test_dictionary_entry_does_not_establish_a_scoped_definition(self):
+        self.index["lexicalDefinitions"] = [{"chinese": "同名"}]
+        self.index["entries"][0].update(source="law:v1:1:2", printedSources=["law:v1:1:2"],
+                                        recordedWindows=[{"edition":"v1"}])
+        row = MODULE.lookup(self.index, "同名", law="law", article="999", edition="v1")
+        self.assertFalse(row["found"])
+        self.assertEqual(row["matches"], [])
+        self.assertEqual(row["lexicalDefinitions"], self.index["lexicalDefinitions"])
+        self.assertTrue(MODULE.lookup(self.index, "同名", law="law", article="1", edition="v1")["found"])
+        self.index["entries"] = []
+        self.assertTrue(MODULE.lookup(self.index, "同名")["found"])
+
     def test_same_declaration_moves_without_selecting_a_homonym_or_a_use(self):
         row = self.index["entries"][0]
         row.update(source="law:v1:5:2", printedSources=["law:v1:5:2", "law:v2:6:3"],
@@ -103,6 +115,10 @@ class TerminologyLookup(unittest.TestCase):
         self.assertEqual(select("2010-01-01")["selectionStatus"], "ambiguous")
         row["recordedWindows"][0]["window"] = None
         self.assertEqual(select("2010-01-01")["selectionStatus"], "unknown")
+        row["printedSources"].append("law:v2:6:3")
+        self.assertEqual(select(edition="v2")["selectionStatus"], "ambiguous")
+        self.assertFalse(MODULE.lookup(self.index, "同名", article="6", edition="v2")["found"])
+        row["printedSources"].pop()
         row["printedSources"].pop()
         self.assertEqual(select(edition="v2")["selectionStatus"], "unavailable")
         del row["printedSources"]

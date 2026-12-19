@@ -351,6 +351,8 @@ structure Entry where
   /-- One fixed defining tree projected at multiple printed locations. Leave
   all exact edition occurrences in the index for citation resolution. -/
   printedProjection : Option Lean.Name := none
+  /-- Locations from the checked views of one fixed layout, without duplicating offers. -/
+  fixedSources : Option (List SourceText) := none
   /-- Only a checked edition-varying tree can move the token within the quotation. -/
   varyingTree : Bool := false
 
@@ -569,6 +571,8 @@ def toJson (index : List Entry)
     ("firstToken", Lean.toJson entry.firstToken), ("tokenCount", Lean.toJson entry.tokenCount),
     ("models", .arr (offers.map fun (offer, origin) => offerJson offer origin).toArray)
   ] ++ sourceSegmentsJson entry.sourceSegments ++
+    (entry.fixedSources.toList.map fun sources =>
+      ("printedSources", Lean.toJson (sources.map formatLocation))) ++
     (entry.printedProjection.toList.map fun projection =>
       let origins := sameTerm.filterMap fun (_, origin) =>
         if origin.declaresTerm && origin.printedProjection == some projection then some origin else none
@@ -1263,11 +1267,11 @@ mutual
         label.cat.terms.map fun (term, declares, models) =>
           ⟨term, text, source, start, last - start, declares, models, [],
             label.cat.ownedOrganization.map Prod.snd, label.cat.lexicalTerm,
-            label.cat.interpretationSources, label.cat.ownedOrganization.map Prod.fst, none, [], none, false⟩
+            label.cat.interpretationSources, label.cat.ownedOrganization.map Prod.fst, none, [], none, none, false⟩
       let organizations := label.cat.organizationTerm.toList.map fun (term, definition) =>
-        ⟨term, spelling, source, first, last - first, true, [], [], some definition, none, [], none, none, [], none, false⟩
+        ⟨term, spelling, source, first, last - first, true, [], [], some definition, none, [], none, none, [], none, none, false⟩
       let lexical := if !entries.isEmpty then [] else label.cat.lexicalTerm.toList.map fun entry =>
-        ⟨⟨entry.declaration⟩, spelling, source, first, last - first, true, [], [], none, some entry, [], none, none, [], none, false⟩
+        ⟨⟨entry.declaration⟩, spelling, source, first, last - first, true, [], [], none, some entry, [], none, none, [], none, none, false⟩
       let derived := if label.terminal?.isSome then [] else
         segmentedEntries source first children label.cat.termParts
       (last, organizations ++ lexical ++ entries ++ derived ++ inner)
@@ -3501,14 +3505,6 @@ macro_rules
           ArticleSentence.checkProjectedModels $editions
             (fun edition => (($fixed edition).join).map ClauseTree.layout) $view))
         continue
-      if !words.isEmpty || !termCommands.isEmpty || registersTermModels authoredTree.raw then
-        let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
-        let evidence ← match windows with | some known => pure known | none => `([])
-        clauseCommands := clauseCommands.push (← `(@[terminology_projection,
-            legal_auxiliary "AI: term and model discovery derived from the authored syntax node"]
-          def $registered : List Terminology.Entry :=
-            ((ClauseTree.termEntries ($base).reading.source 0 $authored).2).map
-              (Terminology.Entry.withRetainedWindows $family $evidence $editions)))
       let adapter := mkIdentFrom mapping (mapping.getId.str "adaptReview")
       clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: edition review projected from the syntax tree"]
         def $adapter := ClauseTree.adaptReview $authored))
@@ -3534,6 +3530,27 @@ macro_rules
         ArticleSentence.atEdition? $key $history $mapping (ClauseTree.layout $authored) $adapter edition
           (fun _ => []) (fun source => ClauseTree.references source $authored)
           (ClauseTree.editionSubreadings $authored) (some $cached))
+      if !words.isEmpty || !termCommands.isEmpty || registersTermModels authoredTree.raw then
+        let registered := mkIdentFrom mapping (mapping.getId.str "termEntries")
+        let evidence ← match windows with | some known => pure known | none => `([])
+        clauseCommands := clauseCommands.push (← `(@[terminology_projection,
+            legal_auxiliary "AI: term and model discovery derived from the authored syntax node"]
+          def $registered : List Terminology.Entry :=
+            let source := ($base).reading.source
+            -- The same prepared layout and token sequence determine the same tree.
+            -- Keep only actual bindings, never a location inferred from a window.
+            let locations := ($editions).filterMap fun edition =>
+              match ($view) edition with
+              | none => none
+              | some sentence =>
+                let target := sentence.tree.reading.source
+                if target.provision == { source.provision with edition := target.provision.edition } &&
+                    target.quotation == source.quotation &&
+                    sentence.reviewTokens == ($mapping).components.map CnLaw.LegalModel.SourceComponent.text
+                then some target else none
+            ((ClauseTree.termEntries ($base).reading.source 0 $authored).2).map fun entry =>
+              { (Terminology.Entry.withRetainedWindows $family $evidence $editions entry) with
+                fixedSources := some locations }))
       views := views.push view
       inheritedChecks := inheritedChecks.push (← `(
         ArticleSentence.checkProjectedModels $editions

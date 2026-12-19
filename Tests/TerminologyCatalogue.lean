@@ -251,6 +251,12 @@ example : (stateNature.alliance Unit).id.key =
 #guard (Terminology.lookup terminology_index "工农联盟").any fun (entry, _) =>
   entry.term == stateNature.workerPeasantAllianceTerm &&
   entry.firstToken == 9 && entry.tokenCount == 3
+-- A fixed layout supplies actual printed locations, including later editions.
+#guard stateNature.termEntries.any fun entry =>
+  entry.term == stateNature.workerPeasantAllianceTerm && entry.fixedSources.any fun sources =>
+    sources.length == 6 && sources.map (·.provision.edition) == entry.recordedWindows.map Prod.fst &&
+    sources.all fun source => source.quotation == entry.source.quotation &&
+      source.provision == { entry.source.provision with edition := source.provision.edition }
 example : (stateNature.workers Unit).id.key =
     "cn.constitution.workerClass" := rfl
 example : (stateNature.workers Int).id =
