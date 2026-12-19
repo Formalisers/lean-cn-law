@@ -3020,29 +3020,33 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
     | none => Macro.throwErrorAt line "an inherited relation requires one relation on the direct parent"
   | _ => pure line
 
-private partial def selectedWords (s : Syntax) : Array Name :=
+private partial def selectedWordIds (s : Syntax) : Array (TSyntax `ident) :=
   if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
       $[at_slot $_:term]? $[exposes $_:ident]? $[as_value $_:ident]? => $_:term) :=
-      (⟨s⟩ : TSyntax `term) then #[id.getId]
-  else s.getArgs.flatMap selectedWords
+      (⟨s⟩ : TSyntax `term) then #[id]
+  else s.getArgs.flatMap selectedWordIds
+
+private def selectedWords (s : Syntax) : Array Name :=
+  (selectedWordIds s).map (·.getId)
 
 /-- In a fixed coordination each direct member contributes its own typed words,
 in printing order. Preserve the member boundary even when a member is itself
 a phrase. Never infer a head from a spelling or silently drop a bare member. -/
 private def fixedCoordination (mapping : Name) (id : TSyntax `ident)
     (children : Array (TSyntax `articleIndentedLine)) : MacroM (TSyntax `term) := do
-  if mapping.isAnonymous then Macro.throwErrorAt id "expected a fixed sentence owner"
   let mut members : Array (TSyntax `term) := #[]
   let mut arity := 0
   for line in children do
     match line with
     | `(articleIndentedLine| | $tag:ident $_text:str)
+    | `(articleIndentedLine| | $tag:ident $_text:str => $_binding:term)
     | `(articleIndentedLine| | $tag:ident $_text:str [] $[, $_note:term]?) =>
       if [`PUNCT, `CCONJ].contains tag.getId then continue
     | _ => pure ()
     if directConjunct line == members.isEmpty then
       Macro.throwErrorAt line "expected one initial member followed by .conj members"
-    let values := (selectedWords line.raw).map fun key => mkIdentFrom line (mapping ++ key)
+    let values := (selectedWordIds line.raw).map fun key =>
+      if mapping.isAnonymous then key else mkIdentFrom key (mapping ++ key.getId)
     if values.isEmpty || (!members.isEmpty && arity != values.size) then
       Macro.throwErrorAt line "each coordinated member needs the same nonempty typed structure"
     arity := values.size
@@ -3172,6 +3176,7 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
       | `(articlePhraseExport| export_term $id:ident) =>
         child ← `(export_term $id => $child)
       | `(articlePhraseExport| collect_selected $id:ident) =>
+        if mapping.isAnonymous then Macro.throwErrorAt id "expected a fixed sentence owner"
         let values ← fixedCoordination mapping id children
         child ← `(model_phrase root_field $id : (type_of% $values) := $values => $child)
       | _ => Macro.throwErrorAt spec "invalid phrase term export"
@@ -3311,7 +3316,7 @@ private partial def anchorSelectedLine (parent : TSyntax `term)
 
 /-- Collect phrase bindings in dependency order before lowering the native tree.
 A collection owns its lexical children, including version-specific alternatives. -/
-private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
+private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articleIndentedLine)
     (bindings : Array SelectedPhrase)
     (windows : Array (Option (TSyntax `term) × Option (TSyntax `term)) := #[]) :
     MacroM (TSyntax `articleIndentedLine × Array SelectedPhrase) := do
@@ -3321,14 +3326,21 @@ private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
   let mut bindings := bindings
   let mut nested := #[]
   for child in children do
-    let (child, more) ← selectedPhrases child bindings windows
+    let (child, more) ← selectedPhrases inlineModel child bindings windows
     nested := nested.push child
     bindings := more
   let mut keep := #[]
   for spec in exports do
     match spec with
     | `(articlePhraseExport| collect_selected $id:ident) =>
-      bindings := bindings.push ⟨id, none, selectedWords line.raw, windows⟩
+      -- A stable coordination inside a changing sentence still has the
+      -- same member boundaries as a fixed sentence. Compose its checked
+      -- locals instead of flattening multi-word members into one list.
+      let value ← if inlineModel && windows.isEmpty && !containsVersionedNode line.raw &&
+          children.any directConjunct then
+        pure (some (← fixedCoordination .anonymous id children))
+      else pure none
+      bindings := bindings.push ⟨id, value, selectedWords line.raw, windows⟩
     | `(articlePhraseExport| bind_selected $id:ident := $value:term) =>
       let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
       bindings := bindings.push ⟨id, some value, members, windows⟩
@@ -3718,11 +3730,11 @@ macro_rules
           if inlineModel then
             prepared := #[]
             for child in children do
-              let (child, bindings) ← selectedPhrases child selected
+              let (child, bindings) ← selectedPhrases true child selected
               selected := bindings
               prepared := prepared.push (← anchorSelectedLine (← `(PhraseKind.sentence)) child)
           else if let some first := children[0]? then
-            let (subject, groups) ← selectedPhrases first #[]
+            let (subject, groups) ← selectedPhrases false first #[]
             if let #[group] := groups then
               if group.value.isSome || group.members.isEmpty then Macro.throwErrorAt first "expected coordinated subjects"
               subjectGroup := some group
