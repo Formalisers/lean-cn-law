@@ -14,6 +14,7 @@ EARLY_ARTICLE_TESTS = (
     "2-FundamentalRightsAndDuties/046-EducationRights.lean",
     "2-FundamentalRightsAndDuties/047-CreativeFreedom.lean",
     "2-FundamentalRightsAndDuties/048-EqualRights.lean",
+    "2-FundamentalRightsAndDuties/049-FamilyProtection.lean",
 )
 
 RETAINED_ARTICLE_TESTS = (

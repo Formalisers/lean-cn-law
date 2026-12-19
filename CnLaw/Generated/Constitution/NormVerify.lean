@@ -424,6 +424,14 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"2","国家保护妇女的权利和利益，实行男女同工同酬，培养和选拔妇女干部。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[0,12],[13,21],[22,31]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",49,0,"1","婚姻、家庭、母亲和儿童受国家的保护。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»"],"spans":[[0,2],[3,5],[6,17]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",49,0,"2","夫妻双方有实行计划生育的义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»"],"spans":[[0,14]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",49,0,"3","父母有抚养教育未成年子女的义务，成年子女有赡养扶助父母的义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»"],"spans":[[0,15],[16,30]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",49,0,"4","禁止破坏婚姻自由，禁止虐待老人、妇女和儿童。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»"],"spans":[[0,8],[9,15],[16,21]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",57,0,"1","中华人民共和国全国人民代表大会是最高国家权力机关。它的常设机关是全国人民代表大会常务委员会。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],"spans":[[0,24],[25,45]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",58,0,"1","全国人民代表大会和全国人民代表大会常务委员会行使国家立法权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers"],"spans":[[0,29]],"unmappedClauses":[]}
