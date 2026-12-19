@@ -126,7 +126,9 @@ formalized_article article12
                 use_term prohibitUndermine.organizationTerm =>
                   model_word organization : ObjectId := ⟨"cn.constitution.art12.organization"⟩ =>
                     { explanation := "本禁令的法定主体类别之一。", value := .term organization }
-            | CCONJ "或者"
+            | CCONJ "或者" =>
+                model_word actorAlternative : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                  { explanation := "组织、个人是独立主体分支，任一成立即可。", value := .term actorAlternative }
             | NOUN "个人" .conj =>
                 use_term prohibitUndermine.personTerm =>
                   model_word person : ObjectId := ⟨"cn.constitution.art12.person"⟩ =>
@@ -157,7 +159,9 @@ formalized_article article12
             | VERB "侵占" =>
                 model_word encroach : ObjectId := ⟨"cn.constitution.art12.encroach"⟩ =>
                   { explanation := "与破坏择一，使用同一个财产范围。", value := .term encroach }
-            | CCONJ "或者"
+            | CCONJ "或者" =>
+                model_word conductAlternative : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                  { explanation := "侵占和破坏是独立行为分支，不要求同时成立。", value := .term conductAlternative }
             | VERB "破坏" .conj =>
                 model_word destroy : ObjectId := ⟨"cn.constitution.art12.destroy"⟩ =>
                   { explanation := "与侵占择一，适用同样的主体和客体。", value := .term destroy }
@@ -171,7 +175,9 @@ formalized_article article12
                     model_word stateAssets : ObjectId := ⟨"cn.constitution.art12.stateAssets"⟩ =>
                       { explanation := "国家财产这一权属分支，不据名称推定权属。", value := .term stateAssets }
                 | PART "的"
-              | CCONJ "和"
+              | CCONJ "和" =>
+                  model_word ownershipAlternative : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                    { explanation := "把国家财产和集体财产都纳入保护，不要求同一财产同时归双方。", value := .term ownershipAlternative }
               -- AI 层级原文：名词短语｜集体的
               | NOUN .conj
                 | NOUN "集体" =>
@@ -194,8 +200,9 @@ formalized_article article12
                 (FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus)
                 NKind FactStatus) :=
               { applies := fun (inScope, organization, person, encroaches, damages, stateAsset, collectiveAsset) =>
-                  inScope.and ((organization.or person).and
-                    ((encroaches.or damages).and (stateAsset.or collectiveAsset)))
+                  inScope.and ((prohibitPropertyHarm.actorAlternative organization person).and
+                    ((prohibitPropertyHarm.conductAlternative encroaches damages).and
+                      (prohibitPropertyHarm.ownershipAlternative stateAsset collectiveAsset)))
                 blocked := fun _ => .negated
                 effect := prohibitPropertyHarm.prohibitionKind } =>
             model_phrase root_field coveredMeans :
