@@ -397,11 +397,12 @@ theorem art65_plan_consultation_eval_full_spec (f : Art65Facts) :
   simp [art65PlanConsultationAndEval, LegalModel.literal, fs_or_eq_established_iff,
     fs_or_eq_negated_iff, fs_not_eq_established_iff, fs_not_eq_negated_iff]
 
-/-- 第66条：设区的市级以上生态环境分区管控方案备案、公布与国土空间规划衔接要件。 -/
+/-- 第66条：设区的市级以上生态环境分区管控方案备案、公布先后顺序与国土空间规划衔接要件。 -/
 @[legal_model] structure Art66Facts where
   isPrefectureCityOrAboveLocalGov : FactStatus
   filedWithSuperiorEcoDept : FactStatus
   publishedForImplementation : FactStatus
+  filedBeforePublication : FactStatus
   alignedWithTerritorialSpatialPlan : FactStatus
   deriving DecidableEq, Repr
 
@@ -409,28 +410,48 @@ theorem art65_plan_consultation_eval_full_spec (f : Art65Facts) :
   LegalModel.literal
     (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 66) "2"
       "设区的市级以上地方人民政府根据本行政区域的生态环境状况，制定和调整生态环境分区管控方案，报上一级人民政府生态环境主管部门备案后公布实施。")
-    "生态环境分区管控方案须由设区的市级以上地方人民政府制定调整、报上一级生态环境主管部门备案后公布实施，并与国土空间规划相衔接。"
-    "未经向上一级生态环境主管部门备案不得径行公布实施。"
+    "生态环境分区管控方案须由设区的市级以上地方人民政府制定调整、报上一级生态环境主管部门备案且备案先于公布实施，并与国土空间规划相衔接。"
+    "须先完成向上一级生态环境主管部门备案而后公布实施；先公布再事后补备案不满足第2款“备案后公布实施”程序先后要求，先后顺序待查时保持 `.undetermined`。"
     (supporting := [
       .related (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 66) "1" "国家建立健全生态环境分区管控制度。") "第66条第1款制度总则。",
       .related (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 66) "3" "生态环境分区管控方案应当与国土空间规划相衔接。") "第66条第3款与国土空间规划衔接。"
     ])
-    (fun f => fsAnd4 f.isPrefectureCityOrAboveLocalGov f.filedWithSuperiorEcoDept
-      f.publishedForImplementation f.alignedWithTerritorialSpatialPlan)
-    (externalFacts := ["制定主体是否为设区的市级以上地方政府", "是否报上一级生态环境主管部门备案、公布及与国土空间规划衔接"])
+    (fun f => fsAnd5 f.isPrefectureCityOrAboveLocalGov f.filedWithSuperiorEcoDept
+      f.publishedForImplementation f.filedBeforePublication f.alignedWithTerritorialSpatialPlan)
+    (externalFacts := ["制定主体是否为设区的市级以上地方政府", "是否已报上一级生态环境主管部门备案与公布实施", "备案是否先于公布实施完成（倒置为否、先后待查为待定）", "方案是否与国土空间规划相衔接"])
 
 theorem art66_zoning_control_plan_full_spec (f : Art66Facts) :
     (art66ZoningControlPlan.expected f = .established ↔
       f.isPrefectureCityOrAboveLocalGov = .established ∧
       f.filedWithSuperiorEcoDept = .established ∧
       f.publishedForImplementation = .established ∧
+      f.filedBeforePublication = .established ∧
       f.alignedWithTerritorialSpatialPlan = .established) ∧
     (art66ZoningControlPlan.expected f = .negated ↔
       f.isPrefectureCityOrAboveLocalGov = .negated ∨
       f.filedWithSuperiorEcoDept = .negated ∨
       f.publishedForImplementation = .negated ∨
+      f.filedBeforePublication = .negated ∨
       f.alignedWithTerritorialSpatialPlan = .negated) := by
-  simp [art66ZoningControlPlan, LegalModel.literal, fsAnd4_est, fsAnd4_neg]
+  simp [art66ZoningControlPlan, LegalModel.literal, fsAnd5_est, fsAnd5_neg]
+
+/-- 第66条第2款“备案后公布实施”先后顺序三态定理：其余四项要件均成立时，
+备案先于公布为 `.established`、先公布后备案倒置为 `.negated`、先后顺序待查为 `.undetermined`。 -/
+theorem art66_filing_before_publication_order_spec (f : Art66Facts)
+    (hgov : f.isPrefectureCityOrAboveLocalGov = .established)
+    (hfiled : f.filedWithSuperiorEcoDept = .established)
+    (hpub : f.publishedForImplementation = .established)
+    (halign : f.alignedWithTerritorialSpatialPlan = .established) :
+    (f.filedBeforePublication = .established → art66ZoningControlPlan.expected f = .established) ∧
+    (f.filedBeforePublication = .negated → art66ZoningControlPlan.expected f = .negated) ∧
+    (f.filedBeforePublication = .undetermined → art66ZoningControlPlan.expected f = .undetermined) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro h
+    simp [art66ZoningControlPlan, LegalModel.literal, fsAnd5, hgov, hfiled, hpub, halign, h, FactStatus.and]
+  · intro h
+    simp [art66ZoningControlPlan, LegalModel.literal, fsAnd5, hgov, hfiled, hpub, halign, h, FactStatus.and]
+  · intro h
+    simp [art66ZoningControlPlan, LegalModel.literal, fsAnd5, hgov, hfiled, hpub, halign, h, FactStatus.and]
 
 /-- 第67条明列的三类生态环境管控单元。 -/
 @[legal_model, legal_non_action] inductive ZoningControlUnit where

@@ -28,7 +28,7 @@ open CnLaw.Semantics.Ecology.EcologyCodeBook1
 
 /-! ## 第八章 保障措施（第127至136条） -/
 
-/-- 第127条明列的六类生态环境保护保障政策措施。 -/
+/-- 第127条明列的六类生态环境保护保障政策措施及兜底“等政策和措施”。 -/
 @[legal_model, legal_non_action] inductive GuaranteePolicyInstrument where
   | fiscal
   | taxation
@@ -36,14 +36,15 @@ open CnLaw.Semantics.Ecology.EcologyCodeBook1
   | procurement
   | finance
   | industry
+  | otherPolicyOrMeasure
   deriving DecidableEq, Repr
 
 @[legal_model] def art127PolicyInstruments : LegalModel (List GuaranteePolicyInstrument) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 127) "1" "国家采取有利于保护生态环境的财政、税收、价格、采购、金融、产业等政策和措施。")
-    "第127条统摄财政、税收、价格、采购、金融、产业六类生态保护保障政策，由第128至133条逐条展开。"
-    "“等政策和措施”保留其他市场与行政激励政策。"
-    [.fiscal, .taxation, .pricing, .procurement, .finance, .industry]
+    "第127条统摄财政、税收、价格、采购、金融、产业六类生态保护保障政策及兜底“等政策和措施”，由第128至133条逐条展开。"
+    "兜底项 `otherPolicyOrMeasure` 对应原文“等”，须另行核实属法定保障政策或措施。"
+    [.fiscal, .taxation, .pricing, .procurement, .finance, .industry, .otherPolicyOrMeasure]
 
 @[legal_model] def art127PolicyInstrumentTerms :
     LegalModel.EnumerationMapping art127PolicyInstruments :=
@@ -53,25 +54,44 @@ open CnLaw.Semantics.Ecology.EcologyCodeBook1
     ("价格", .pricing),
     ("采购", .procurement),
     ("金融", .finance),
-    ("产业", .industry)
+    ("产业", .industry),
+    ("等", .otherPolicyOrMeasure)
   ]
 
-/-- 第127条：保障政策措施有利生态保护一致性要件。 -/
+/-- 第127条：国家采取有利于保护生态环境的保障政策措施实质要件（主体、实际采取行为、政策类别与有利生态保护属性）。 -/
 @[legal_model] structure Art127Facts where
+  isStateActor : FactStatus
+  policyMeasureAdopted : FactStatus
   instrument : GuaranteePolicyInstrument
+  isValidOtherPolicyMeasure : FactStatus
   favorableToEcoProtection : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art127GuaranteePolicies : LegalModel (Art127Facts → FactStatus) :=
-  art127PolicyInstruments.withExpected
-    (fun f => f.favorableToEcoProtection)
-    "所采取的六类保障政策措施须实质有利于保护生态环境。"
+  LegalModel.literal
+    art127PolicyInstruments.reading.source
+    "须由国家主体实际采取明列六类之一或经核实的兜底保障政策措施，且该措施实质有利于保护生态环境；仅有有利政策建议尚未采取或非国家主体均不成立。"
     "各项具体实施条件见第128至136条。"
+    (fun f =>
+      let categoryValid := match f.instrument with
+        | .otherPolicyOrMeasure => f.isValidOtherPolicyMeasure
+        | _ => .established
+      fsAnd4 f.isStateActor f.policyMeasureAdopted categoryValid f.favorableToEcoProtection)
+    (externalFacts := ["实施主体是否为国家机关或国家层面政策主体", "是否已实际采取该项政策或措施（区分已采取与尚未采取的政策建议）", "若选兜底“等”类措施，其是否属生态保护保障政策或措施", "所采取政策措施是否实质有利于保护生态环境"])
 
 theorem art127_guarantee_policies_full_spec (f : Art127Facts) :
-    (art127GuaranteePolicies.expected f = .established ↔ f.favorableToEcoProtection = .established) ∧
-    (art127GuaranteePolicies.expected f = .negated ↔ f.favorableToEcoProtection = .negated) := by
-  simp [art127GuaranteePolicies, LegalModel.withExpected]
+    (art127GuaranteePolicies.expected f = .established ↔
+      f.isStateActor = .established ∧
+      f.policyMeasureAdopted = .established ∧
+      (f.instrument ≠ .otherPolicyOrMeasure ∨ f.isValidOtherPolicyMeasure = .established) ∧
+      f.favorableToEcoProtection = .established) ∧
+    (art127GuaranteePolicies.expected f = .negated ↔
+      f.isStateActor = .negated ∨
+      f.policyMeasureAdopted = .negated ∨
+      (f.instrument = .otherPolicyOrMeasure ∧ f.isValidOtherPolicyMeasure = .negated) ∨
+      f.favorableToEcoProtection = .negated) := by
+  cases hi : f.instrument <;>
+    simp [art127GuaranteePolicies, LegalModel.literal, hi, fsAnd4_est, fsAnd4_neg]
 
 /-- 第128条：国务院与县级以上地方政府生态环保经费纳入本级预算及投入匹配要件。 -/
 @[legal_model] structure Art128Facts where

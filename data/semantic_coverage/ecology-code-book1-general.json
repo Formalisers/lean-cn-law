@@ -309,6 +309,12 @@
     "law_id": "cn_07_001",
     "article": "49",
     "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.SupervisionSystemsB",
+    "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.SupervisionSystemsB.art49_transfer_ban_dual_eval_full_spec"
+  },
+  {
+    "law_id": "cn_07_001",
+    "article": "49",
+    "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.SupervisionSystemsB",
     "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.SupervisionSystemsB.art49_transfer_ban_nontautological_witnesses"
   },
   {
@@ -406,6 +412,12 @@
     "article": "65",
     "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.PlanningAndZoning",
     "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.PlanningAndZoning.art65_plan_consultation_eval_full_spec"
+  },
+  {
+    "law_id": "cn_07_001",
+    "article": "66",
+    "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.PlanningAndZoning",
+    "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.PlanningAndZoning.art66_filing_before_publication_order_spec"
   },
   {
     "law_id": "cn_07_001",
@@ -529,6 +541,12 @@
   },
   {
     "law_id": "cn_07_001",
+    "article": "84",
+    "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan",
+    "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan.art84_para1_independent_of_para2"
+  },
+  {
+    "law_id": "cn_07_001",
     "article": "85",
     "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan",
     "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan.art85_eia_infrastructure_full_spec"
@@ -580,6 +598,12 @@
     "article": "92",
     "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan",
     "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan.art92_review_panel_full_spec"
+  },
+  {
+    "law_id": "cn_07_001",
+    "article": "93",
+    "module": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan",
+    "theorem": "CnLaw.Semantics.Ecology.EcologyCodeBook1.ImpactAssessmentGeneralAndPlan.art93_basis_independent_of_adoption"
   },
   {
     "law_id": "cn_07_001",

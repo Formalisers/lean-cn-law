@@ -434,7 +434,7 @@ theorem art48_ecology_health_full_spec (f : Art48Facts) :
     (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 49) "3"
       "生产者、进口者、销售者、使用者应当在规定期限内停止生产、进口、销售、使用列入前款规定目录的设备、材料、产品。技术、工艺的采用者应当在规定期限内停止采用列入前款规定目录的技术、工艺。")
     "列入目录的技术、工艺、设备、材料、产品逾越规定淘汰期限（`deadlineDate < actionDate`）仍继续生产/进口/销售/使用或采用的，违反第3款停止义务；第4款禁止转让仅针对设备、材料、产品三类有体物。"
-    "起止日期经 `TimePeriod.Ymd.valid` 与 `toOrdinal` 精确比较，非法日期保持 `.undetermined`；第4款“被淘汰的”系自列入目录即禁转让抑或届满后禁转让，另由下方双候选解释显性并列。"
+    "起止日期经 `TimePeriod.Ymd.valid` 与 `toOrdinal` 精确比较，非法日期保持 `.undetermined`；产业结构调整指导目录对淘汰期限常表述为某日期“前”，本模型以严格晚于 `deadlineDate`（`deadlineDate.toOrdinal < actionDate.toOrdinal`）判定逾期，调用方须先依目录规定确定最后允许日作为 `deadlineDate`。第4款“被淘汰的”系自列入目录即禁转让抑或届满后禁转让，另由下方双候选解释显性并列。"
     (supporting := [
       .related
         (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 49) "2" "国务院发展改革部门会同有关部门确定严重污染环境、破坏生态等的技术、工艺、设备、材料、产品淘汰期限，并纳入国家综合性产业政策目录。")
@@ -537,9 +537,58 @@ structure Art49DualTransferBanResult where
     (methods := [.literal, .systematic, .purposive])
     ⟨art49TransferBanFromListingCandidate, art49TransferBanAfterDeadlineCandidate⟩
 
+/-- 第49条第4款双候选读法全称三态刻画定理（无日期合法性前置假设）：从原始事实全称刻画
+`bannedFromCatalogListing` 与 `bannedOnlyAfterDeadline` 各自成立与否定的充要条件（唯一锁定全部三态返回值），
+并显性证明非法日期仅令依赖日期的 `bannedOnlyAfterDeadline` 在其余要件成立时保持 `.undetermined`，而不影响 `bannedFromCatalogListing`。 -/
+theorem art49_transfer_ban_dual_eval_full_spec (f : Art49Facts) :
+    ((art49TransferBanDualEval.expected f).bannedFromCatalogListing = .established ↔
+      (f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) ∧
+      f.inPhaseOutCatalog = .established ∧ f.transfersToOtherForUse = .established) ∧
+    ((art49TransferBanDualEval.expected f).bannedFromCatalogListing = .negated ↔
+      (f.objectKind = .technology ∨ f.objectKind = .process) ∨
+      f.inPhaseOutCatalog = .negated ∨ f.transfersToOtherForUse = .negated) ∧
+    ((art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .established ↔
+      (f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) ∧
+      f.inPhaseOutCatalog = .established ∧
+      f.deadlineDate.valid = true ∧ f.actionDate.valid = true ∧
+      f.deadlineDate.toOrdinal < f.actionDate.toOrdinal ∧
+      f.transfersToOtherForUse = .established) ∧
+    ((art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .negated ↔
+      (f.objectKind = .technology ∨ f.objectKind = .process) ∨
+      f.inPhaseOutCatalog = .negated ∨
+      (f.deadlineDate.valid = true ∧ f.actionDate.valid = true ∧
+        f.actionDate.toOrdinal ≤ f.deadlineDate.toOrdinal) ∨
+      f.transfersToOtherForUse = .negated) ∧
+    ((f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) →
+      f.inPhaseOutCatalog = .established →
+      f.transfersToOtherForUse = .established →
+      (f.deadlineDate.valid = false ∨ f.actionDate.valid = false) →
+      (art49TransferBanDualEval.expected f).bannedFromCatalogListing = .established ∧
+      (art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .undetermined) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · cases hk : f.objectKind <;>
+      simp [art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal, hk, fsAnd3_est]
+  · cases hk : f.objectKind <;>
+      simp [art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal, hk, fsAnd3_neg]
+  · cases hk : f.objectKind <;>
+      simp [art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal, hk,
+        fsAnd4_est, ymdAfterStatus_est, and_assoc]
+  · cases hk : f.objectKind <;>
+      simp [art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal, hk,
+        fsAnd4_neg, ymdAfterStatus_neg]
+  · intro hk hc ht hinv
+    have hdate : ymdAfterStatus f.deadlineDate f.actionDate = .undetermined := by
+      unfold ymdAfterStatus
+      cases hinv with
+      | inl h1 => simp [h1]
+      | inr h2 => simp [h2]
+    rcases hk with hk | hk | hk <;>
+      simp [art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal,
+        fsAnd3, fsAnd4, hk, hc, ht, hdate, FactStatus.and]
+
 /-- 第49条第4款双候选读法全称精确刻画与分歧域定理：对任意有效淘汰期限日与转让日，
-精确刻画两项候选读法的成立充要条件、精确分歧充要域（恰好发生在“已列入目录的设备/材料/产品于淘汰期限届满日或之前转让给他人使用”），
-并附非重言正反见证（期限前分歧、期限后同禁、未列入目录同否）。 -/
+精确刻画两项候选读法的成立充要条件、严格相反三态输出（`.established` 对 `.negated`）与候选成立异或的精确分歧充要域
+（恰好发生在“已列入目录的设备/材料/产品于淘汰期限届满日或之前转让给他人使用”）。 -/
 theorem art49_transfer_ban_dual_disagreement_full_spec (f : Art49Facts)
     (hd : f.deadlineDate.valid = true) (ha : f.actionDate.valid = true) :
     (art49TransferBanCandidates.expected.fromListing.holds f ↔
@@ -550,6 +599,14 @@ theorem art49_transfer_ban_dual_disagreement_full_spec (f : Art49Facts)
       f.inPhaseOutCatalog = .established ∧
       f.deadlineDate.toOrdinal < f.actionDate.toOrdinal ∧
       f.transfersToOtherForUse = .established) ∧
+    ((((art49TransferBanDualEval.expected f).bannedFromCatalogListing = .established ∧
+       (art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .negated) ∨
+      ((art49TransferBanDualEval.expected f).bannedFromCatalogListing = .negated ∧
+       (art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .established)) ↔
+      (f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) ∧
+      f.inPhaseOutCatalog = .established ∧
+      f.actionDate.toOrdinal ≤ f.deadlineDate.toOrdinal ∧
+      f.transfersToOtherForUse = .established) ∧
     (((art49TransferBanCandidates.expected.fromListing.holds f ∧
        ¬ art49TransferBanCandidates.expected.afterDeadline.holds f) ∨
       (art49TransferBanCandidates.expected.afterDeadline.holds f ∧
@@ -558,24 +615,44 @@ theorem art49_transfer_ban_dual_disagreement_full_spec (f : Art49Facts)
       f.inPhaseOutCatalog = .established ∧
       f.actionDate.toOrdinal ≤ f.deadlineDate.toOrdinal ∧
       f.transfersToOtherForUse = .established) := by
+  have hfull := art49_transfer_ban_dual_eval_full_spec f
   have h1 :
       art49TransferBanCandidates.expected.fromListing.holds f ↔
         (f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) ∧
         f.inPhaseOutCatalog = .established ∧ f.transfersToOtherForUse = .established := by
-    cases hk : f.objectKind <;>
-      simp [art49TransferBanCandidates, art49TransferBanFromListingCandidate,
-        art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal, hk, fsAnd3_est]
+    simpa [art49TransferBanCandidates, art49TransferBanFromListingCandidate, LegalModel.literal] using hfull.1
   have h2 :
       art49TransferBanCandidates.expected.afterDeadline.holds f ↔
         (f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) ∧
         f.inPhaseOutCatalog = .established ∧
         f.deadlineDate.toOrdinal < f.actionDate.toOrdinal ∧
         f.transfersToOtherForUse = .established := by
-    cases hk : f.objectKind <;>
-      simp [art49TransferBanCandidates, art49TransferBanAfterDeadlineCandidate,
-        art49TransferBanDualEval, art49PhaseOutEnforcement, LegalModel.literal, hk,
-        fsAnd4_est, ymdAfterStatus_est, hd, ha, and_assoc]
-  refine ⟨h1, h2, ?_⟩
+    simpa [art49TransferBanCandidates, art49TransferBanAfterDeadlineCandidate, LegalModel.literal, hd, ha] using hfull.2.2.1
+  have hstrict :
+      (((art49TransferBanDualEval.expected f).bannedFromCatalogListing = .established ∧
+        (art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .negated) ∨
+       ((art49TransferBanDualEval.expected f).bannedFromCatalogListing = .negated ∧
+        (art49TransferBanDualEval.expected f).bannedOnlyAfterDeadline = .established)) ↔
+        (f.objectKind = .equipment ∨ f.objectKind = .material ∨ f.objectKind = .product) ∧
+        f.inPhaseOutCatalog = .established ∧
+        f.actionDate.toOrdinal ≤ f.deadlineDate.toOrdinal ∧
+        f.transfersToOtherForUse = .established := by
+    rw [hfull.1, hfull.2.1, hfull.2.2.1, hfull.2.2.2.1]
+    constructor
+    · rintro (⟨⟨hk, hc, ht⟩, hneg⟩ | ⟨hneg, ⟨hk, hc, _, _, _, ht⟩⟩)
+      · rcases hneg with hkind | hcneg | ⟨_, _, hle⟩ | htneg
+        · rcases hk with hk | hk | hk <;> rcases hkind with h | h <;> rw [hk] at h <;> cases h
+        · rw [hc] at hcneg; cases hcneg
+        · exact ⟨hk, hc, hle, ht⟩
+        · rw [ht] at htneg; cases htneg
+      · rcases hneg with hkind | hcneg | htneg
+        · rcases hk with hk | hk | hk <;> rcases hkind with h | h <;> rw [hk] at h <;> cases h
+        · rw [hc] at hcneg; cases hcneg
+        · rw [ht] at htneg; cases htneg
+    · rintro ⟨hk, hc, hle, ht⟩
+      left
+      exact ⟨⟨hk, hc, ht⟩, Or.inr (Or.inr (Or.inl ⟨hd, ha, hle⟩))⟩
+  refine ⟨h1, h2, hstrict, ?_⟩
   rw [h1, h2]
   constructor
   · intro h
@@ -596,9 +673,15 @@ theorem art49_transfer_ban_nontautological_witnesses :
       ⟨.equipment, .established, ⟨2027, 6, 30⟩, ⟨2027, 7, 1⟩, .negated, .established⟩
     let unlistedCase : Art49Facts :=
       ⟨.equipment, .negated, ⟨2027, 6, 30⟩, ⟨2027, 7, 1⟩, .negated, .established⟩
+    let undeterminedListingPreDeadline : Art49Facts :=
+      ⟨.equipment, .undetermined, ⟨2027, 6, 30⟩, ⟨2027, 6, 15⟩, .negated, .established⟩
+    let invalidDateCase : Art49Facts :=
+      ⟨.equipment, .established, ⟨2027, 2, 30⟩, ⟨2027, 6, 15⟩, .negated, .established⟩
     art49TransferBanDualEval.expected preDeadlineCase = ⟨.established, .negated⟩ ∧
     art49TransferBanDualEval.expected postDeadlineCase = ⟨.established, .established⟩ ∧
-    art49TransferBanDualEval.expected unlistedCase = ⟨.negated, .negated⟩ := by
+    art49TransferBanDualEval.expected unlistedCase = ⟨.negated, .negated⟩ ∧
+    art49TransferBanDualEval.expected undeterminedListingPreDeadline = ⟨.undetermined, .negated⟩ ∧
+    art49TransferBanDualEval.expected invalidDateCase = ⟨.established, .undetermined⟩ := by
   decide
 
 /-- 第50条：联合执法、跨区域/流域/海域执法与交叉执法主体授权要件。 -/

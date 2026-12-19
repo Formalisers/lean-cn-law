@@ -109,36 +109,53 @@ theorem art83_mandatory_eia_gate_full_spec (f : Art83Facts) :
   simp [art83MandatoryEiaGate, LegalModel.literal, fs_and_eq_established_iff,
     fs_and_eq_negated_iff, fs_not_eq_established_iff, fs_not_eq_negated_iff]
 
-/-- 第84条：环评客观公开公正原则、生态系统综合考量与多方参与要件。 -/
+/-- 第84条：第1款个案环评客观公开公正与生态系统综合考量要件、第2款国家鼓励多方依法参与要件（分款独立输入）。 -/
 @[legal_model] structure Art84Facts where
   objectiveOpenFair : FactStatus
   considersFactorsAndEcosystemComprehensively : FactStatus
-  encouragesUnitExpertPublicParticipation : FactStatus
+  stateEncouragesUnitExpertPublicParticipation : FactStatus
   deriving DecidableEq, Repr
 
-@[legal_model] def art84EiaPrinciples : LegalModel (Art84Facts → FactStatus) :=
+/-- 第84条双款分立输出：`(第1款个案环评工作符合客观公开公正及生态系统综合考量要求, 第2款国家鼓励有关单位、专家和公众依法参与状态)`。 -/
+@[legal_model] structure Art84Outcome where
+  eiaSubstantivePrinciplesMet : FactStatus
+  stateEncouragementParticipationActive : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art84EiaPrinciples : LegalModel (Art84Facts → Art84Outcome) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 84) "1"
       "生态环境影响评价应当客观、公开、公正，综合考虑规划或者建设项目实施后对各种生态环境因素及其所构成的生态系统可能造成的影响，为决策提供科学依据。")
-    "环评工作须同时做到客观公开公正、综合考量各生态环境因素及其生态系统影响，并鼓励有关单位、专家和公众依法参与。"
-    "具体公众征求意见触发门槛由第90条、第101条及第103条分别规定。"
+    "第84条两款主体与规范强度有别：第1款规定个案环评须客观、公开、公正并综合考量各生态环境因素及其生态系统影响；第2款系国家层面鼓励有关单位、专家和公众依法参与的倡导性规定，二者分立判定，不以第2款国家倡导状态否定第1款个案环评合规。"
+    "规划与建设项目的强制性公众征求意见程序仍分别由第90条、第101条及第103条独立规制。"
     (supporting := [
-      .related (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 84) "2" "国家鼓励有关单位、专家和公众依法参与生态环境影响评价。") "第84条第2款鼓励公众与专家依法参与。"
+      .related (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 84) "2" "国家鼓励有关单位、专家和公众依法参与生态环境影响评价。") "第84条第2款国家鼓励有关单位、专家和公众依法参与的倡导性规定。"
     ])
-    (fun f => fsAnd3 f.objectiveOpenFair f.considersFactorsAndEcosystemComprehensively
-      f.encouragesUnitExpertPublicParticipation)
-    (externalFacts := ["环评是否客观公开公正、综合考虑生态系统影响并鼓励多方依法参与"])
+    (fun f =>
+      ⟨f.objectiveOpenFair.and f.considersFactorsAndEcosystemComprehensively,
+       f.stateEncouragesUnitExpertPublicParticipation⟩)
+    (externalFacts := ["第1款：个案环评是否客观公开公正、是否综合考虑各种生态环境因素及其生态系统影响", "第2款：国家是否采取政策措施鼓励有关单位、专家和公众依法参与生态环境影响评价（国家主体倡导，不影响第1款个案判定）"])
 
 theorem art84_eia_principles_full_spec (f : Art84Facts) :
-    (art84EiaPrinciples.expected f = .established ↔
+    ((art84EiaPrinciples.expected f).eiaSubstantivePrinciplesMet = .established ↔
       f.objectiveOpenFair = .established ∧
-      f.considersFactorsAndEcosystemComprehensively = .established ∧
-      f.encouragesUnitExpertPublicParticipation = .established) ∧
-    (art84EiaPrinciples.expected f = .negated ↔
+      f.considersFactorsAndEcosystemComprehensively = .established) ∧
+    ((art84EiaPrinciples.expected f).eiaSubstantivePrinciplesMet = .negated ↔
       f.objectiveOpenFair = .negated ∨
-      f.considersFactorsAndEcosystemComprehensively = .negated ∨
-      f.encouragesUnitExpertPublicParticipation = .negated) := by
-  simp [art84EiaPrinciples, LegalModel.literal, fsAnd3_est, fsAnd3_neg]
+      f.considersFactorsAndEcosystemComprehensively = .negated) ∧
+    ((art84EiaPrinciples.expected f).stateEncouragementParticipationActive = .established ↔
+      f.stateEncouragesUnitExpertPublicParticipation = .established) ∧
+    ((art84EiaPrinciples.expected f).stateEncouragementParticipationActive = .negated ↔
+      f.stateEncouragesUnitExpertPublicParticipation = .negated) := by
+  simp [art84EiaPrinciples, LegalModel.literal, fs_and_eq_established_iff, fs_and_eq_negated_iff]
+
+/-- 第84条分款独立性定理：第2款国家鼓励参与事实为否或未查明均不改变第1款个案环评实质原则判定。 -/
+theorem art84_para1_independent_of_para2 (a b s : FactStatus) :
+    (art84EiaPrinciples.expected ⟨a, b, s⟩).eiaSubstantivePrinciplesMet =
+      (art84EiaPrinciples.expected ⟨a, b, .established⟩).eiaSubstantivePrinciplesMet ∧
+    (art84EiaPrinciples.expected ⟨a, b, .negated⟩).eiaSubstantivePrinciplesMet = a.and b ∧
+    (art84EiaPrinciples.expected ⟨a, b, .undetermined⟩).eiaSubstantivePrinciplesMet = a.and b := by
+  simp [art84EiaPrinciples, LegalModel.literal]
 
 /-- 第85条：环评基础数据库、评价指标体系与信息共享制度要件。 -/
 @[legal_model] structure Art85Facts where
@@ -510,48 +527,59 @@ theorem art92_review_panel_full_spec (f : Art92Facts) :
 
 /-! ### 第93条：专项规划修改完善、重要决策依据及第3款未采纳“报告书结论以及审查意见”双候选读法 -/
 
-/-- 第93条：审查修改响应与审批采纳核对要件。 -/
+/-- 第93条：第1款编制机关修改说明、第2款审批机关将结论及审查意见分别作为决策重要依据、以及第3款审批采纳与未采纳说明存档要件。 -/
 @[legal_model] structure Art93Facts where
   panelProposedModifications : FactStatus
   draftRevisedAndAdoptionExplained : FactStatus
+  reportConclusionUsedAsImportantBasis : FactStatus
+  reviewOpinionUsedAsImportantBasis : FactStatus
   adoptedReportConclusion : FactStatus
   adoptedReviewOpinion : FactStatus
   nonAdoptionExplainedAndArchived : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第93条第1款与第2款基础合规输出：`(第1款编制机关修改及采纳说明合规, 第2款审批将结论及审查意见均作重要依据)`。 -/
+/-- 第93条第1款与第2款基础合规输出：`(第1款编制机关修改及采纳说明合规, 第2款审批将报告书结论及审查意见均作为决策重要依据)`。 -/
 @[legal_model] structure Art93Outcome where
   draftingModificationMet : FactStatus
-  bothAdoptedInApproval : FactStatus
+  importantDecisionBasisMet : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art93ReviewAdoptionDuty : LegalModel (Art93Facts → Art93Outcome) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 93) "1"
       "审查小组提出修改意见的，专项规划的编制机关应当根据生态环境影响报告书结论和审查意见对规划草案进行修改完善，并对生态环境影响报告书结论和审查意见的采纳情况作出说明；不采纳的，应当说明理由。")
-    "第93条第1款要求审查小组提出修改意见时编制机关修改草案并说明采纳情况（不采纳须说明理由）；第2款要求审批时将报告书结论及审查意见作为重要依据。"
-    "第3款“未采纳生态环境影响报告书结论以及审查意见的”触发说明存档义务究竟为析取（任一未采纳即触发）抑或合取（二者均未采纳始触发），由下方双候选解释显性并列。"
+    "第93条第1款要求审查小组提出修改意见时编制机关修改草案并说明采纳情况（不采纳须说明理由）；第2款要求审批时将报告书结论及审查意见均作为决策的重要依据，该依据义务独立于第3款最终是否实际采纳。"
+    "审批机关认真权衡两项材料作为重要依据后决定不采纳其一并依法说明存档，仍可满足第2款；第3款“未采纳生态环境影响报告书结论以及审查意见的”触发说明存档义务之两种待核读法由下方双候选解释显性并列。"
     (supporting := [
       .related (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 93) "2" "设区的市级以上人民政府或者省级以上人民政府有关部门在审批专项规划草案时，应当将生态环境影响报告书结论以及审查意见作为决策的重要依据。") "第93条第2款重要决策依据要求。",
       .related (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 93) "3" "在审批中未采纳生态环境影响报告书结论以及审查意见的，应当作出说明，并存档备查。") "第93条第3款未采纳说明并存档备查义务。"
     ])
     (fun f =>
       ⟨f.panelProposedModifications.not.or f.draftRevisedAndAdoptionExplained,
-       f.adoptedReportConclusion.and f.adoptedReviewOpinion⟩)
-    (externalFacts := ["审查小组是否提出修改意见", "编制机关修改与说明情况", "审批机关对报告书结论及审查意见的采纳情况"])
+       f.reportConclusionUsedAsImportantBasis.and f.reviewOpinionUsedAsImportantBasis⟩)
+    (externalFacts := ["审查小组是否提出修改意见", "编制机关修改与说明情况", "审批机关是否将报告书结论及审查意见分别作为决策重要依据", "审批机关对报告书结论及审查意见的实际采纳情况（供第3款使用）"])
 
 theorem art93_review_adoption_full_spec (f : Art93Facts) :
     ((art93ReviewAdoptionDuty.expected f).draftingModificationMet = .established ↔
       f.panelProposedModifications = .negated ∨ f.draftRevisedAndAdoptionExplained = .established) ∧
     ((art93ReviewAdoptionDuty.expected f).draftingModificationMet = .negated ↔
       f.panelProposedModifications = .established ∧ f.draftRevisedAndAdoptionExplained = .negated) ∧
-    ((art93ReviewAdoptionDuty.expected f).bothAdoptedInApproval = .established ↔
-      f.adoptedReportConclusion = .established ∧ f.adoptedReviewOpinion = .established) ∧
-    ((art93ReviewAdoptionDuty.expected f).bothAdoptedInApproval = .negated ↔
-      f.adoptedReportConclusion = .negated ∨ f.adoptedReviewOpinion = .negated) := by
+    ((art93ReviewAdoptionDuty.expected f).importantDecisionBasisMet = .established ↔
+      f.reportConclusionUsedAsImportantBasis = .established ∧
+      f.reviewOpinionUsedAsImportantBasis = .established) ∧
+    ((art93ReviewAdoptionDuty.expected f).importantDecisionBasisMet = .negated ↔
+      f.reportConclusionUsedAsImportantBasis = .negated ∨
+      f.reviewOpinionUsedAsImportantBasis = .negated) := by
   simp [art93ReviewAdoptionDuty, LegalModel.literal, fs_and_eq_established_iff,
     fs_and_eq_negated_iff, fs_or_eq_established_iff, fs_or_eq_negated_iff,
     fs_not_eq_established_iff, fs_not_eq_negated_iff]
+
+/-- 第93条第2款与第3款分离定理：改变报告书结论或审查意见的实际采纳结果，不改变第2款“作为决策重要依据”的合规判定。 -/
+theorem art93_basis_independent_of_adoption
+    (pm dr rb ob a1 a2 b1 b2 e1 e2 : FactStatus) :
+    (art93ReviewAdoptionDuty.expected ⟨pm, dr, rb, ob, a1, b1, e1⟩).importantDecisionBasisMet =
+    (art93ReviewAdoptionDuty.expected ⟨pm, dr, rb, ob, a2, b2, e2⟩).importantDecisionBasisMet := by
+  rfl
 
 /-- 第93条第3款“未采纳生态环境影响报告书结论以及审查意见的”双候选触发读法并行输出。 -/
 @[legal_auxiliary "第93条第3款双候选触发读法并行结果结构"]
@@ -565,8 +593,8 @@ structure Art93DualNonAdoptionResult where
     LegalModel (Art93Facts → Art93DualNonAdoptionResult) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_001", "2026-08-15"⟩ (.ordinary 93) "3" "在审批中未采纳生态环境影响报告书结论以及审查意见的，应当作出说明，并存档备查。")
-    "“未采纳生态环境影响报告书结论以及审查意见”在汉语否定辖域上存在两种合法读法：析取触发（报告书结论或审查意见任一未采纳即须说明存档）与合取触发（仅二者均未采纳时始触发）。"
-    "两项读法在候选解释层均标为 `.unverified`，留交法学复核结合《规划环境影响评价条例》第21条实务口径裁断。"
+    "“未采纳生态环境影响报告书结论以及审查意见”在汉语否定辖域上存在两种待核读法：析取触发（报告书结论或审查意见任一未采纳即须说明存档）与合取触发（仅二者均未采纳时始触发）。"
+    "两项读法在候选解释层均标为 `.unverified`，留交法学复核结合《规划环境影响评价条例》第22条实务口径裁断；在双采纳事实均已查明的适用域内，二者严格相反输出精确对应一采一弃，而在未决域则分别依三值强克林逻辑保留 `.undetermined`。"
     (methods := [.literal, .systematic, .purposive])
     (fun f =>
       ⟨f.adoptedReportConclusion.not.or f.adoptedReviewOpinion.not,
@@ -615,42 +643,62 @@ structure Art93DualNonAdoptionResult where
     (methods := [.literal, .systematic, .purposive])
     ⟨art93DisjunctiveNonAdoptionCandidate, art93ConjunctiveNonAdoptionCandidate⟩
 
-/-- 第93条第3款双候选读法全称精确刻画与分歧域定理：精确证出两项候选的成立充要条件与精确分歧充要域
-（恰好发生在“报告书结论与审查意见一采一弃”的混合采纳场景），并附非重言见证（双弃同成、一采一弃分歧、双采同否）。 -/
+/-- 第93条第3款双候选读法全称三态刻画与分歧域定理：从原始采纳事实全称刻画两项输出的成立与否定充要条件（唯一锁定全部 9 种三态组合），
+并明确区分已知适用域（双事实已知且一采一弃时两输出严格相反：`.established` 对 `.negated`）与未决域（至少一项采纳事实 `.undetermined` 时之精确三态分化）。 -/
 theorem art93_non_adoption_dual_disagreement_full_spec (f : Art93Facts) :
-    (art93NonAdoptionCandidates.expected.disjunctiveTrigger.holds f ↔
+    ((art93NonAdoptionDualEval.expected f).triggeredIfEitherRejected = .established ↔
       f.adoptedReportConclusion = .negated ∨ f.adoptedReviewOpinion = .negated) ∧
-    (art93NonAdoptionCandidates.expected.conjunctiveTrigger.holds f ↔
+    ((art93NonAdoptionDualEval.expected f).triggeredIfEitherRejected = .negated ↔
+      f.adoptedReportConclusion = .established ∧ f.adoptedReviewOpinion = .established) ∧
+    ((art93NonAdoptionDualEval.expected f).triggeredOnlyIfBothRejected = .established ↔
       f.adoptedReportConclusion = .negated ∧ f.adoptedReviewOpinion = .negated) ∧
-    (((art93NonAdoptionCandidates.expected.disjunctiveTrigger.holds f ∧
-       ¬ art93NonAdoptionCandidates.expected.conjunctiveTrigger.holds f) ∨
-      (art93NonAdoptionCandidates.expected.conjunctiveTrigger.holds f ∧
-       ¬ art93NonAdoptionCandidates.expected.disjunctiveTrigger.holds f)) ↔
-      (f.adoptedReportConclusion = .negated ∧ f.adoptedReviewOpinion ≠ .negated) ∨
-      (f.adoptedReportConclusion ≠ .negated ∧ f.adoptedReviewOpinion = .negated)) := by
-  have h1 :
-      art93NonAdoptionCandidates.expected.disjunctiveTrigger.holds f ↔
-        f.adoptedReportConclusion = .negated ∨ f.adoptedReviewOpinion = .negated := by
+    ((art93NonAdoptionDualEval.expected f).triggeredOnlyIfBothRejected = .negated ↔
+      f.adoptedReportConclusion = .established ∨ f.adoptedReviewOpinion = .established) ∧
+    ((((art93NonAdoptionDualEval.expected f).triggeredIfEitherRejected = .established ∧
+       (art93NonAdoptionDualEval.expected f).triggeredOnlyIfBothRejected = .negated) ∨
+      ((art93NonAdoptionDualEval.expected f).triggeredIfEitherRejected = .negated ∧
+       (art93NonAdoptionDualEval.expected f).triggeredOnlyIfBothRejected = .established)) ↔
+      (f.adoptedReportConclusion = .established ∧ f.adoptedReviewOpinion = .negated) ∨
+      (f.adoptedReportConclusion = .negated ∧ f.adoptedReviewOpinion = .established)) ∧
+    (((art93NonAdoptionDualEval.expected f).triggeredIfEitherRejected = .established ∧
+      (art93NonAdoptionDualEval.expected f).triggeredOnlyIfBothRejected = .undetermined) ↔
+      (f.adoptedReportConclusion = .negated ∧ f.adoptedReviewOpinion = .undetermined) ∨
+      (f.adoptedReportConclusion = .undetermined ∧ f.adoptedReviewOpinion = .negated)) ∧
+    (((art93NonAdoptionDualEval.expected f).triggeredIfEitherRejected = .undetermined ∧
+      (art93NonAdoptionDualEval.expected f).triggeredOnlyIfBothRejected = .negated) ↔
+      (f.adoptedReportConclusion = .established ∧ f.adoptedReviewOpinion = .undetermined) ∨
+      (f.adoptedReportConclusion = .undetermined ∧ f.adoptedReviewOpinion = .established)) ∧
+    (art93NonAdoptionCandidates.expected.disjunctiveTrigger.applies f →
+      (((art93NonAdoptionCandidates.expected.disjunctiveTrigger.holds f ∧
+         ¬ art93NonAdoptionCandidates.expected.conjunctiveTrigger.holds f) ∨
+        (art93NonAdoptionCandidates.expected.conjunctiveTrigger.holds f ∧
+         ¬ art93NonAdoptionCandidates.expected.disjunctiveTrigger.holds f)) ↔
+        (f.adoptedReportConclusion = .established ∧ f.adoptedReviewOpinion = .negated) ∨
+        (f.adoptedReportConclusion = .negated ∧ f.adoptedReviewOpinion = .established))) := by
+  cases hc : f.adoptedReportConclusion <;> cases hr : f.adoptedReviewOpinion <;>
     simp [art93NonAdoptionCandidates, art93DisjunctiveNonAdoptionCandidate,
-      art93NonAdoptionDualEval, LegalModel.literal, fs_or_eq_established_iff,
-      fs_not_eq_established_iff]
-  have h2 :
-      art93NonAdoptionCandidates.expected.conjunctiveTrigger.holds f ↔
-        f.adoptedReportConclusion = .negated ∧ f.adoptedReviewOpinion = .negated := by
-    simp [art93NonAdoptionCandidates, art93ConjunctiveNonAdoptionCandidate,
-      art93NonAdoptionDualEval, LegalModel.literal, fs_and_eq_established_iff,
-      fs_not_eq_established_iff]
-  refine ⟨h1, h2, ?_⟩
-  rw [h1, h2]
-  cases hc : f.adoptedReportConclusion <;> cases hr : f.adoptedReviewOpinion <;> simp
+      art93ConjunctiveNonAdoptionCandidate, art93NonAdoptionDualEval, LegalModel.literal,
+      hc, hr, FactStatus.not, FactStatus.and, FactStatus.or]
 
 theorem art93_non_adoption_nontautological_witnesses :
-    let mixedCase : Art93Facts := ⟨.negated, .established, .established, .negated, .negated⟩
-    let bothRejectedCase : Art93Facts := ⟨.negated, .established, .negated, .negated, .negated⟩
-    let bothAdoptedCase : Art93Facts := ⟨.negated, .established, .established, .established, .negated⟩
-    art93NonAdoptionDualEval.expected mixedCase = ⟨.established, .negated⟩ ∧
+    let mixedAdoptReportRejectReview : Art93Facts :=
+      ⟨.negated, .established, .established, .established, .established, .negated, .established⟩
+    let mixedRejectReportAdoptReview : Art93Facts :=
+      ⟨.negated, .established, .established, .established, .negated, .established, .established⟩
+    let bothRejectedCase : Art93Facts :=
+      ⟨.negated, .established, .established, .established, .negated, .negated, .negated⟩
+    let bothAdoptedCase : Art93Facts :=
+      ⟨.negated, .established, .established, .established, .established, .established, .negated⟩
+    let undeterminedWithRejected : Art93Facts :=
+      ⟨.negated, .established, .established, .established, .undetermined, .negated, .established⟩
+    let undeterminedWithAdopted : Art93Facts :=
+      ⟨.negated, .established, .established, .established, .established, .undetermined, .established⟩
+    art93NonAdoptionDualEval.expected mixedAdoptReportRejectReview = ⟨.established, .negated⟩ ∧
+    art93NonAdoptionDualEval.expected mixedRejectReportAdoptReview = ⟨.established, .negated⟩ ∧
     art93NonAdoptionDualEval.expected bothRejectedCase = ⟨.established, .established⟩ ∧
-    art93NonAdoptionDualEval.expected bothAdoptedCase = ⟨.negated, .negated⟩ := by
+    art93NonAdoptionDualEval.expected bothAdoptedCase = ⟨.negated, .negated⟩ ∧
+    art93NonAdoptionDualEval.expected undeterminedWithRejected = ⟨.established, .undetermined⟩ ∧
+    art93NonAdoptionDualEval.expected undeterminedWithAdopted = ⟨.undetermined, .negated⟩ := by
   decide
 
 /-- 第94条：对生态环境有重大影响的规划实施后跟踪评价、报告通报及改进措施要件。 -/
