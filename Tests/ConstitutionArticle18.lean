@@ -110,3 +110,24 @@ private def atText (tree : Tree) (path : List Nat) :=
 #guard (sentences.filter (·.legacyDeclarationKey == `entitiesComply)).all fun row =>
   row.tree.subtrees.any (fun node => node.children.map (String.join ∘ Tree.tokens) ==
     ["在中国境内的", "外国企业和其他外国经济组织以及中外合资经营的企业"])
+
+private def scopedPermission (partnerLawfulness : FactStatus) :=
+  permitInvestment.permissionOn .established
+    (fun key => if key == permitInvestment.foreignRelation || key == permitInvestment.investorPerson
+      then .established else .negated)
+    (fun act issuer statute basis =>
+      if issuer == permitInvestment.lawIssuer && statute == permitInvestment.statute &&
+        basis == permitInvestment.investmentLegalBasis then
+        if act == permitInvestment.investment then .established else partnerLawfulness
+      else .negated)
+    (fun _ => .established)
+    (fun _ => .negated)
+    (fun country key aspect =>
+      if country == permitInvestment.partnerCountry && key == permitInvestment.domesticOrganization &&
+        [permitInvestment.cooperationForm, permitInvestment.domesticEconomicDomain].contains aspect
+      then .established else .negated)
+
+#guard scopedPermission .established ==
+  [(.permission, permitInvestment.investment, .negated), (.permission, permitInvestment.cooperation, .established)]
+#guard scopedPermission .undetermined ==
+  [(.permission, permitInvestment.investment, .negated), (.permission, permitInvestment.cooperation, .undetermined)]

@@ -1,6 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：外国投资、经济合作与权益保护
@@ -12,6 +13,7 @@ namespace CnLaw.Semantics.Constitution.ForeignInvestment
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article18
   retained_from .enacted1982
@@ -24,7 +26,9 @@ formalized_article article18
             { explanation := "许可的规范主体，不直接指定准入审批机关。", value := .term state }
     -- AI 层级原文：动词短语｜允许外国的企业和其他经济组织或者个人依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作
     | VERB
-      | VERB "允许"
+      | VERB "允许" =>
+          model_word permissionKind : NKind := .permission =>
+            { explanation := "这是许可，不等于已获个案准入批准。", value := .term permissionKind }
       -- AI 层级原文：从句｜外国的企业和其他经济组织或者个人依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作
       | S
         -- AI 层级原文：名词短语｜外国的企业和其他经济组织或者个人
@@ -45,8 +49,12 @@ formalized_article article18
               | CCONJ "和"
               -- AI 层级原文：名词短语｜其他经济组织
               | NOUN .conj
-                | ADJ "其他"
-                | NOUN "经济"
+                | ADJ "其他" =>
+                    model_word foreignOpenCategory : ObjectId := ⟨"cn.constitution.art18.otherForeignCategory"⟩ =>
+                      { explanation := "企业之外的经济组织是独立备选类别。", value := .term foreignOpenCategory }
+                | NOUN "经济" =>
+                    model_word foreignEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                      { explanation := "限定其他组织须属经济组织。", value := .term foreignEconomicDomain }
                 | NOUN "组织" =>
                     model_word investorOrganization : ObjectId := ⟨"cn.constitution.art18.investorOrganization"⟩ =>
                       { explanation := "许可主体的其他经济组织类别。", value := .term investorOrganization }
@@ -69,8 +77,12 @@ formalized_article article18
                 -- AI 层级原文：名词短语｜中华人民共和国法律
                 | NOUN
                   | PROPN "中华人民共和国" =>
-                      use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
-                  | NOUN "法律"
+                      use_term stateNature.prcTerm =>
+                        model_word lawIssuer : OrgId := stateNature.subject.id =>
+                          { explanation := "中国法源与合作方属国是不同关系。", value := .term lawIssuer }
+                  | NOUN "法律" =>
+                      model_word statute : ObjectId := ⟨"cn.constitution.art18.prcApplicableInvestmentLaw"⟩ =>
+                        { explanation := "两个分支都须有中华人民共和国适用的法律。", value := .term statute }
                 | PART "的"
               | NOUN "规定" =>
                   model_word investmentLegalBasis : ObjectId := ⟨"cn.constitution.art18.investmentLegalBasis"⟩ =>
@@ -100,7 +112,9 @@ formalized_article article18
                 | NOUN
                   -- AI 层级原文：名词短语·修饰｜中国的
                   | NOUN .adjunction
-                    | PROPN "中国"
+                    | PROPN "中国" =>
+                        model_word partnerCountry : OrgId := stateNature.subject.id =>
+                          { explanation := "这里限定合作相对人的属国，不是投资地点。", value := .term partnerCountry }
                     | PART "的"
                   -- AI 层级原文：名词短语｜企业或者其他经济组织
                   | NOUN
@@ -110,22 +124,32 @@ formalized_article article18
                     | CCONJ "或者"
                     -- AI 层级原文：名词短语｜其他经济组织
                     | NOUN .conj
-                      | ADJ "其他"
-                      | NOUN "经济"
+                      | ADJ "其他" =>
+                          model_word domesticOpenCategory : ObjectId := ⟨"cn.constitution.art18.otherChineseCategory"⟩ =>
+                            { explanation := "其他经济组织不是企业的同义反复。", value := .term domesticOpenCategory }
+                      | NOUN "经济" =>
+                          model_word domesticEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                            { explanation := "限定相对方的另一类型是经济组织。", value := .term domesticEconomicDomain }
                       | NOUN "组织" =>
                           model_word domesticOrganization : ObjectId := ⟨"cn.constitution.art18.domesticOrganization"⟩ =>
                             { explanation := "经济合作的另一类中国方面相对人。", value := .term domesticOrganization }
-              | VERB "进行"
+              | VERB "进行" =>
+                  model_word carryOut : ObjectId := ⟨"cn.constitution.art18.carryOutEconomicCooperation"⟩ =>
+                    { explanation := "进行指向下层的经济合作，不把已发生作为一般许可前提。", value := .term carryOut }
               -- AI 层级原文：名词短语｜各种形式的经济合作
               | NOUN
                 -- AI 层级原文：名词短语·修饰｜各种形式的
                 | NOUN .adjunction
                   | DET "各种"
-                  | NOUN "形式"
+                  | NOUN "形式" =>
+                      model_word cooperationForm : ObjectId := ⟨"cn.constitution.art18.cooperationForm"⟩ =>
+                        { explanation := "形式不封闭；不满足法律条件的形式不能从各种二字取得许可。", value := .term cooperationForm }
                   | PART "的"
                 -- AI 层级原文：名词短语｜经济合作
                 | NOUN export_term economicCooperationTerm
-                  | NOUN "经济"
+                  | NOUN "经济" =>
+                      model_word cooperationDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                        { explanation := "此处许可的是经济合作。", value := .term cooperationDomain }
                   | NOUN "合作" =>
                       model_word cooperation : ObjectId := ⟨"cn.constitution.art18.cooperation"⟩ =>
                         { explanation := "与中国企业或其他经济组织的经济合作；形式并不封闭。", value := .term cooperation }
@@ -143,7 +167,7 @@ formalized_article article18
                         (cooperates.and (chineseEnterprise.or chineseEconomicOrg))
                       inScope.and ((investor.and legalBasis).and activity)
                     blocked := fun _ => .negated
-                    effect := .permission } =>
+                    effect := permitInvestment.permissionKind } =>
                 model_phrase root_field permissionFor :
                   (FactStatus → (ObjectId → FactStatus) →
                     (ObjectId → ObjectId → FactStatus) → (ObjectId → FactStatus) →
@@ -164,7 +188,23 @@ formalized_article article18
                      (effective.effect, cooperation, effective.activeStatus
                        (scope, foreign, enterprise, econOrg, person, legal cooperation basis,
                         .negated, .negated, conduct cooperation, context permitInvestment.domesticEnterprise,
-                        context permitInvestment.domesticOrganization))]) => node }
+                        context permitInvestment.domesticOrganization))]) =>
+                model_phrase permissionOn :
+                  (FactStatus → (ObjectId → FactStatus) →
+                    (ObjectId → OrgId → ObjectId → ObjectId → FactStatus) →
+                    (ObjectId → FactStatus) → (ObjectId → FactStatus) →
+                    (OrgId → ObjectId → ObjectId → FactStatus) → List (NKind × ObjectId × FactStatus)) :=
+                  (fun scope classify legal action territory counterpart =>
+                    let law := fun act basis => legal act permitInvestment.lawIssuer permitInvestment.statute basis
+                    let context := fun key =>
+                      if key == permitInvestment.investmentLocation then territory key
+                      else if key == permitInvestment.domesticEnterprise then
+                        counterpart permitInvestment.partnerCountry key permitInvestment.cooperationForm
+                      else if key == permitInvestment.domesticOrganization then
+                        (counterpart permitInvestment.partnerCountry key permitInvestment.cooperationForm).and
+                          (counterpart permitInvestment.partnerCountry key permitInvestment.domesticEconomicDomain)
+                      else .negated
+                    permissionFor scope classify law action context) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜在中国境内的外国企业和其他外国经济组织以及中外合资经营的企业，都必须遵守中华人民共和国的法律。
