@@ -147,6 +147,13 @@ theorem art25_township_organizer_iff (o : RecessOrganizer) (d p : FactStatus) :
       o = .townshipChairOrViceByPresidium ∧ p = .established := by
   cases o <;> cases p <;> simp [art25RecessOrganization]
 
+theorem art25_recess_organization_complete_iff (l : RecessLevel) (o : RecessOrganizer) (d p : FactStatus) :
+    art25RecessOrganization.expected l o d p = .established ↔
+      (l.isCountyPlus = true ∧ o = .sameLevelSc) ∨
+      (l.isPrefecturePlus = true ∧ o = .lowerCountyPlusScByDelegation ∧ d = .established) ∨
+      (l = .township ∧ o = .townshipChairOrViceByPresidium ∧ p = .established) := by
+  cases l <;> cases o <;> cases d <;> cases p <;> decide
+
 /-! ## 第26—28条：集体活动与代表小组、就地就近联系群众 -/
 
 /-- 第26条：闭会期间活动以集体活动为主、以代表小组活动为基本形式，并听取反映选民或原选举单位意见。 -/
@@ -191,8 +198,9 @@ theorem art26_recess_form_iff (f : Art26ActivityFacts) :
      else (.negated, .negated)⟩
 
 theorem art27_county_plus_group_iff (l : RecessLevel) (a c : FactStatus) :
-    (art27DeputyGroups.expected l a c).1 = .established ↔
-      l ≠ .township ∧ a = .established ∧ c = .established := by
+    ((art27DeputyGroups.expected l a c).1 = .established ↔
+      l ≠ .township ∧ a = .established ∧ c = .established) ∧
+    ((art27DeputyGroups.expected l a c).2 = .established ↔ l ≠ .township) := by
   cases l <;> cases a <;> cases c <;> decide
 
 /-- 第28条：县级以上地方常委会与乡镇人大主席团按就地就近原则定期组织协助本行政区域内代表联系群众。 -/
@@ -305,6 +313,32 @@ theorem art29_cross_unit_threshold (l : RecessLevel) (arr area card req heard : 
       arr = .established ∧ area = .established := by
   cases l <;> cases arr <;> cases area <;> simp [art29InspectionAndInterview, RecessLevel.isPrefecturePlus, FactStatus.and]
 
+theorem art29_inspection_and_interview_complete_iff (f : Art29InspectionFacts) :
+    ((art29InspectionAndInterview.expected f).1 = .established ↔
+      match f.mode with
+      | .arrangedGeneral => f.arrangedByCompetentOrgan = .established
+      | .arrangedCrossElectoralUnit =>
+        f.level.isPrefecturePlus = true ∧
+        f.arrangedByCompetentOrgan = .established ∧
+        f.withinAdministrativeArea = .established
+      | .localWithDeputyCard => f.holdsDeputyCard = .established) ∧
+    ((art29InspectionAndInterview.expected f).2 = .established ↔
+      f.mode = .localWithDeputyCard ∨
+      (art29InspectionAndInterview.expected f).1 = .negated ∨
+      f.requestedInterview = .negated ∨
+      f.headOrDelegatedOfficialHeard = .established) := by
+  rcases f with ⟨l, m, arr, area, card, req, heard⟩
+  cases m with
+  | arrangedGeneral =>
+    cases arr <;> cases req <;> cases heard <;>
+      simp [art29InspectionAndInterview, FactStatus.and, FactStatus.or, FactStatus.not]
+  | arrangedCrossElectoralUnit =>
+    cases l <;> cases arr <;> cases area <;> cases req <;> cases heard <;>
+      simp [art29InspectionAndInterview, RecessLevel.isPrefecturePlus,
+        FactStatus.and, FactStatus.or, FactStatus.not]
+  | localWithDeputyCard =>
+    cases card <;> simp [art29InspectionAndInterview]
+
 /-- 第30条：专题调研与跨原选举单位专题调研的相同“设区的市级以上”门槛。 -/
 @[legal_model] def art30ThematicResearch :
     LegalModel (RecessLevel → Bool → FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -325,6 +359,14 @@ theorem art30_cross_unit_research_iff (l : RecessLevel) (arr top area : FactStat
     art30ThematicResearch.expected l true arr top area = .established ↔
       l.isPrefecturePlus = true ∧ arr = .established ∧ top = .established ∧ area = .established := by
   cases l <;> cases arr <;> cases top <;> cases area <;> decide
+
+theorem art30_thematic_research_complete_iff (l : RecessLevel) (cu : Bool) (arr top area : FactStatus) :
+    art30ThematicResearch.expected l cu arr top area = .established ↔
+      if cu then
+        l.isPrefecturePlus = true ∧ arr = .established ∧ top = .established ∧ area = .established
+      else
+        arr = .established ∧ top = .established := by
+  cases cu <;> cases l <;> cases arr <;> cases top <;> cases area <;> decide
 
 /-! ## 第31条：报告转交反馈与“不直接处理问题”禁止边界 -/
 
@@ -357,6 +399,14 @@ theorem art31_direct_handling_prohibited (fwd fb adv : FactStatus) :
     (art31ReportAndNoDirectHandling.expected ⟨fwd, fb, adv, .established⟩).2 = .negated ∧
     (art31ReportAndNoDirectHandling.expected ⟨fwd, fb, adv, .negated⟩).2 = .established := by
   exact ⟨rfl, rfl⟩
+
+theorem art31_report_and_no_direct_handling_complete_iff (f : Art31Facts) :
+    ((art31ReportAndNoDirectHandling.expected f).1 = .established ↔
+      f.reportForwardedByCompetentBody = .established ∧ f.timelyFeedbackToDeputy = .established) ∧
+    (art31ReportAndNoDirectHandling.expected f).2 = f.attemptedDirectCaseHandling.not := by
+  rcases f with ⟨fwd, fb, adv, dir⟩
+  refine ⟨?_, rfl⟩
+  cases fwd <;> cases fb <;> simp [art31ReportAndNoDirectHandling, FactStatus.and]
 
 /-! ## 第32—37条：临时召集提议、跨级列席与乡镇闭会活动 -/
 
@@ -394,6 +444,11 @@ theorem art32_all_levels_eligible (l : RecessLevel) (p : FactStatus) :
 theorem art33_township_no_sc_attendance (inv arr : FactStatus) :
     art33CommitteeAttendanceAndInspection.expected .township inv arr = (.negated, arr) := by
   rfl
+
+theorem art33_committee_attendance_complete (l : RecessLevel) (inv arr : FactStatus) :
+    art33CommitteeAttendanceAndInspection.expected l inv arr =
+      if l.isCountyPlus then (inv, arr) else (.negated, arr) := by
+  cases l <;> rfl
 
 /-- 第34条明列的下级列席会议对象类别。 -/
 @[legal_model, legal_non_action] inductive LowerMeetingKind where
@@ -459,6 +514,19 @@ theorem art34_county_vs_township_split (m : LowerMeetingKind) (inv : FactStatus)
     (art34CrossLevelAttendance.expected .county m inv = .established ↔
       m = .originalConstituencyTownshipCongress) := by
   cases m <;> simp [art34CrossLevelAttendance]
+
+theorem art34_cross_level_attendance_complete (l : RecessLevel) (m : LowerMeetingKind) (inv : FactStatus) :
+    art34CrossLevelAttendance.expected l m inv =
+      match l, m with
+      | .national, .originalElectoralUnitCongress
+      | .provincial, .originalElectoralUnitCongress
+      | .prefectureWithDistricts, .originalElectoralUnitCongress => .established
+      | .national, .originalElectoralUnitSc
+      | .provincial, .originalElectoralUnitSc
+      | .prefectureWithDistricts, .originalElectoralUnitSc => inv
+      | .county, .originalConstituencyTownshipCongress => .established
+      | _, _ => .negated := by
+  cases l <;> cases m <;> rfl
 
 /-- 第35条：县级以上代表根据本级人大或本级常委会的决定，参加特定问题调查委员会。 -/
 @[legal_model] def art35JoinInquiryCommittee :

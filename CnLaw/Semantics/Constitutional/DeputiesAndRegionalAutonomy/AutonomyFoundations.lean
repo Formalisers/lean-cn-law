@@ -137,8 +137,9 @@ theorem art3_centralism_iff (e d : FactStatus) :
      (dualOk, prefectureCityEquiv)⟩
 
 theorem art4_prefecture_city_equivalence_iff (l : AutonomousAreaLevel) (a b : FactStatus) :
-    (art4DualCompetence.expected l a b).2 = .established ↔
-      l = .autonomousPrefecture ∧ a = .established ∧ b = .established := by
+    ((art4DualCompetence.expected l a b).1 = .established ↔ a = .established ∧ b = .established) ∧
+    ((art4DualCompetence.expected l a b).2 = .established ↔
+      l = .autonomousPrefecture ∧ a = .established ∧ b = .established) := by
   cases l <;> cases a <;> cases b <;> decide
 
 /-! ## 第5—7条：国家统一底线、特殊政策合法性边界与整体利益优先 -/
@@ -190,6 +191,15 @@ theorem art5_unity_iff (u g : FactStatus) :
 theorem art6_contravening_law_barred (loc dev plan : FactStatus) :
     art6SpecialPolicies.expected ⟨loc, .negated, dev, plan⟩ = .negated := by
   cases loc <;> cases dev <;> cases plan <;> decide
+
+theorem art6_special_policies_complete_iff (f : Art6PolicyFacts) :
+    art6SpecialPolicies.expected f = .established ↔
+      f.basedOnLocalConditions = .established ∧
+      f.doesNotContraveneConstitutionOrLaw = .established ∧
+      f.promotesEconomicAndCulturalDev = .established ∧
+      f.underStatePlanGuidance = .established := by
+  rcases f with ⟨a, b, c, d⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> decide
 
 /-- 第7条：把国家的整体利益放在首位，积极完成上级国家机关交给的各项任务。 -/
 @[legal_model] def art7NationalInterestFirst : LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -244,6 +254,14 @@ theorem art9_prohibitions_absolute (u : FactStatus) :
     art9EthnicEqualityAndAntiSeparatism.expected ⟨u, .established, .negated⟩ = .negated ∧
     art9EthnicEqualityAndAntiSeparatism.expected ⟨u, .negated, .established⟩ = .negated := by
   cases u <;> decide
+
+theorem art9_ethnic_equality_complete_iff (f : Art9EthnicUnityFacts) :
+    art9EthnicEqualityAndAntiSeparatism.expected f = .established ↔
+      f.upholdsEqualUnitedMutualRelations = .established ∧
+      f.commitsDiscriminationOrOppression = .negated ∧
+      f.underminesUnityOrCreatesSeparatism = .negated := by
+  rcases f with ⟨a, b, c⟩
+  cases a <;> cases b <;> cases c <;> decide
 
 /-- 第10条：各民族使用和发展本民族语言文字的自由、保持或者改革自己风俗习惯的自由。 -/
 @[legal_model] def art10LanguageAndCustomFreedom : LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -364,6 +382,19 @@ theorem art11_regime_iff (f : Art11ReligiousFacts) :
 theorem art12_zero_minority_compact_rejected (ev ne inc : FactStatus) (hn hi : Bool) :
     art12EstablishmentCriteria.expected ⟨0, ev, hn, ne, hi, inc⟩ = .negated := by
   cases ev <;> cases hn <;> cases ne <;> cases hi <;> cases inc <;> decide
+
+theorem art12_establishment_criteria_complete_iff (f : Art12EstablishmentFacts) :
+    art12EstablishmentCriteria.expected f = .established ↔
+      1 ≤ f.minorityCompactCount ∧
+      f.evaluatedRelationsEconomyHistory = .established ∧
+      (f.hasOtherNestedMinorityCompact = true → f.nestedAutonomousOrEthnicTownshipEstablished = .established) ∧
+      (f.includesHanOrOtherResidentialAreas = true → f.inclusionMatchesLocalReality = .established) := by
+  rcases f with ⟨n, ev, hn, ne, hi, inc⟩
+  by_cases h1 : 1 ≤ n
+  · cases ev <;> cases hn <;> cases ne <;> cases hi <;> cases inc <;>
+      simp [art12EstablishmentCriteria, h1, FactStatus.ofBool, FactStatus.all, FactStatus.and]
+  · cases ev <;> cases hn <;> cases ne <;> cases hi <;> cases inc <;>
+      simp [art12EstablishmentCriteria, h1, FactStatus.ofBool, FactStatus.all, FactStatus.and]
 
 /-- 第13条明列的名称组成三要素。 -/
 @[legal_model, legal_non_action] inductive NameComponent where

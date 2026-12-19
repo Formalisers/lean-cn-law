@@ -44,6 +44,11 @@ theorem art54_directive_suitability_iff (s : FactStatus) :
     art54SuperiorDirectiveSuitability.expected .established s = s := by
   cases s <;> rfl
 
+theorem art54_directive_suitability_complete_iff (c s : FactStatus) :
+    art54SuperiorDirectiveSuitability.expected c s = .established ↔
+      c = .negated ∨ s = .established := by
+  cases c <;> cases s <;> decide
+
 /-- 第55条：上级国家机关帮助指导发展战略、五要素支持、国家优惠引资政策及国民经济计划照顾。 -/
 @[legal_model] structure Art55SupportFacts where
   guidesStrategyAndFiveFactorAid : FactStatus
@@ -108,6 +113,14 @@ theorem art56_matching_funds_relief_triggered (p t r : FactStatus) :
       FactStatus.all [p, r, t] := by
   cases p <;> cases r <;> cases t <;> rfl
 
+theorem art56_infrastructure_complete_iff (f : Art56InfraFacts) :
+    art56InfrastructureAndMatchingRelief.expected f = .established ↔
+      f.priorityProjectAndIncreasedShares = .established ∧
+      (f.requiresLocalMatchingFunds = .negated ∨ f.matchingFundsReducedOrExempted = .established) ∧
+      f.techTransferAndSuitableEquipment = .established := by
+  rcases f with ⟨p, req, red, t⟩
+  cases p <;> cases req <;> cases red <;> cases t <;> decide
+
 /-- 第57条：综合运用货币市场与资本市场加大金融扶持、金融机构对符合国家产业政策企业合理资金需求重点扶持及商业银行信贷支持。 -/
 @[legal_model] def art57FinancialSupport :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -127,6 +140,11 @@ theorem art56_matching_funds_relief_triggered (p t r : FactStatus) :
 theorem art57_eligible_enterprise_supported (f : FactStatus) :
     art57FinancialSupport.expected .established .established f = f := by
   cases f <;> rfl
+
+theorem art57_financial_support_complete_iff (p n f : FactStatus) :
+    art57FinancialSupport.expected p n f = .established ↔
+      p = .negated ∨ n = .negated ∨ f = .established := by
+  cases p <;> cases n <;> cases f <;> decide
 
 /-- 第58条：上级国家机关从财政、金融、人才等方面帮助企业技术创新与产业升级，并组织发达地区与自治地方企业人才双向交流。 -/
 @[legal_model] def art58EnterpriseUpgradeAndExchange :
@@ -222,6 +240,15 @@ theorem art59_positive_offset_violates_and_reduces (nb sf off : Nat)
   · simp [Nat.ne_of_gt hoff]
   · omega
 
+theorem art59_special_fund_complete (e : Art59FundExecution) :
+    ((art59SpecialFundRingFencing.expected e).1 = true ↔
+      e.deductedFen = 0 ∧ e.withheldFen = 0 ∧
+      e.misappropriatedFen = 0 ∧ e.offsetNormalBudgetFen = 0) ∧
+    (art59SpecialFundRingFencing.expected e).2 =
+      (e.normalBudgetFen + e.specialFundAllocationFen) -
+      (e.deductedFen + e.withheldFen + e.misappropriatedFen + e.offsetNormalBudgetFen) := by
+  refine ⟨by simp [art59SpecialFundRingFencing], rfl⟩
+
 /-! ## 第60—66条：民贸扶持、外贸、四渠道转移支付、对口支援与资源生态利益补偿 -/
 
 /-- 第60条：根据国家民族贸易政策和当地需要，对商业、供销、医药企业从投资、金融、税收方面扶持。 -/
@@ -237,6 +264,11 @@ theorem art59_positive_offset_violates_and_reduces (nb sf off : Nat)
 theorem art60_trade_support_iff (s : FactStatus) :
     art60EthnicTradeSupport.expected .established s = s := by
   cases s <;> rfl
+
+theorem art60_trade_support_complete_iff (e s : FactStatus) :
+    art60EthnicTradeSupport.expected e s = .established ↔
+      e = .negated ∨ s = .established := by
+  cases e <;> cases s <;> decide
 
 /-- 第61条：国家扶持外贸、扩大生产企业外贸经营自主权、鼓励优势产品出口与优惠边境贸易政策。 -/
 @[legal_model] def art61ForeignTradePreference : LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -290,6 +322,10 @@ theorem art61_foreign_trade_iff (e b : FactStatus) :
 theorem art62_growth_requires_increase (c : TransferPaymentChannel) (p n : Nat) :
     art62ProgressiveTransfer.expected c true p n = true ↔ p < n := by
   cases c <;> simp [art62ProgressiveTransfer, art62ChannelList]
+
+theorem art62_progressive_transfer_complete_iff (c : TransferPaymentChannel) (g : Bool) (p n : Nat) :
+    art62ProgressiveTransfer.expected c g p n = true ↔ (g = true → p < n) := by
+  cases c <;> cases g <;> simp [art62ProgressiveTransfer, art62ChannelList]
 
 /-- 第63条：投资金融税收扶持农牧林业生产条件、基础设施及地方工业与少数民族特需商品传统手工业品生产。 -/
 @[legal_model] def art63ProductionAndSpecialtyGoods :
@@ -350,6 +386,13 @@ theorem art65_export_triggers_compensation (d a c : FactStatus) :
       (d.not.or a).and c := by
   cases d <;> cases a <;> cases c <;> rfl
 
+theorem art65_resource_export_complete_iff (f : Art65ResourceCompFacts) :
+    art65ResourceExportCompensation.expected f = .established ↔
+      (f.stateDevelopsResourcesInArea = .negated ∨ f.accommodatesLocalInterestAndLivelihood = .established) ∧
+      (f.areaExportsNaturalResources = .negated ∨ f.benefitCompensationProvided = .established) := by
+  rcases f with ⟨d, a, e, c⟩
+  cases d <;> cases a <;> cases e <;> cases c <;> decide
+
 /-- 第66条：重大生态治理工程纳入国家计划、生态环保贡献利益补偿，以及一切开发建设主体采取有效环保防污措施的普遍义务。 -/
 @[legal_model] structure Art66EcologyFacts where
   majorEcoProjectIncludedInNationalPlan : FactStatus
@@ -383,6 +426,14 @@ theorem art66_developer_env_duty_universal (p c comp : FactStatus) :
     art66EcologicalCompensationAndDuty.expected ⟨p, c, comp, .established, .negated⟩ = .negated := by
   cases p <;> cases c <;> cases comp <;> decide
 
+theorem art66_ecological_complete_iff (f : Art66EcologyFacts) :
+    art66EcologicalCompensationAndDuty.expected f = .established ↔
+      f.majorEcoProjectIncludedInNationalPlan = .established ∧
+      (f.areaContributesToNationalEcology = .negated ∨ f.ecoCompensationProvided = .established) ∧
+      (f.developingOrConstructingInArea = .negated ∨ f.effectiveEnvProtectionAndPollutionControl = .established) := by
+  rcases f with ⟨p, c, comp, dev, env⟩
+  cases p <;> cases c <;> cases comp <;> cases dev <;> cases env <;> decide
+
 /-! ## 第67条与第68条：上级隶属企事业本地守法优先招工、企业隶属同意门禁与 11 条张力线索消解 -/
 
 /-- 第67条：上级国家机关隶属在民族自治地方的企事业优先招收当地少数民族人员，并须尊重自治权、遵守自治/单行条例及地方性法规规章、接受当地自治机关监督。 -/
@@ -414,6 +465,14 @@ theorem art66_developer_env_duty_universal (p c comp : FactStatus) :
 theorem art67_must_obey_local_ordinances (r p s : FactStatus) :
     art67SuperiorEnterpriseCompliance.expected ⟨r, p, .negated, s⟩ = .negated := by
   cases r <;> cases p <;> cases s <;> decide
+
+theorem art67_superior_enterprise_complete_iff (f : Art67SuperiorEnterpriseFacts) :
+    art67SuperiorEnterpriseCompliance.expected f = .established ↔
+      (f.recruiting = .negated ∨ f.prioritizesLocalMinorities = .established) ∧
+      f.respectsAutonomyAndObeysLocalOrdinances = .established ∧
+      f.acceptsLocalAutonomousSupervision = .established := by
+  rcases f with ⟨r, p, o, s⟩
+  cases r <;> cases p <;> cases o <;> cases s <;> decide
 
 /-- 第68条企业隶属关系变更同意门禁与上级帮扶义务联合核验事实。 -/
 @[legal_model] structure Art68AffiliationFacts where
@@ -451,6 +510,17 @@ theorem art68_compatible_with_superior_aid_duties (consent : FactStatus) :
       (.established, .established) := by
   cases consent <;> decide
 
+theorem art68_affiliation_consent_gate_complete_iff (f : Art68AffiliationFacts) :
+    ((art68AffiliationConsentGate.expected f).1 = .established ↔
+      f.enterpriseSubordinateToAutonomousArea = .negated ∨
+      f.superiorAttemptsToAlterAffiliation = .negated ∨
+      f.autonomousOrganConsented = .established) ∧
+    ((art68AffiliationConsentGate.expected f).2 = .established ↔
+      f.superiorFulfillsChapter6AidDuties = .established ∧
+      (art68AffiliationConsentGate.expected f).1 = .established) := by
+  rcases f with ⟨sub, aid, att, con⟩
+  cases sub <;> cases aid <;> cases att <;> cases con <;> decide
+
 /-! ## 第69—72条：扶贫、人才调派照顾、民族高等教育与政策检查 -/
 
 /-- 第69条：国家和上级人民政府从财政、金融、物资、技术、人才五方面加大对贫困地区扶持力度。 -/
@@ -468,6 +538,11 @@ theorem art69_poverty_aid_iff (s : FactStatus) :
     art69PovertyAlleviationAid.expected .established s = s := by
   cases s <;> rfl
 
+theorem art69_poverty_aid_complete_iff (h s : FactStatus) :
+    art69PovertyAlleviationAid.expected h s = .established ↔
+      h = .negated ∨ s = .established := by
+  cases h <;> cases s <;> decide
+
 /-- 第70条：帮助培养当地干部专业人才及依需要调派教师、医生、科技和经营管理人员并照顾其生活待遇。 -/
 @[legal_model] def art70TalentSecondmentCare :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -483,6 +558,11 @@ theorem art69_poverty_aid_iff (s : FactStatus) :
 theorem art70_secondment_requires_care (t c : FactStatus) :
     art70TalentSecondmentCare.expected t .established c = t.and c := by
   cases t <;> cases c <;> rfl
+
+theorem art70_secondment_complete_iff (t s c : FactStatus) :
+    art70TalentSecondmentCare.expected t s c = .established ↔
+      t = .established ∧ (s = .negated ∨ c = .established) := by
+  cases t <;> cases s <;> cases c <;> decide
 
 /-- 第71条民族高等教育、招生放宽与人口特少少数民族考生特殊照顾核验事实。 -/
 @[legal_model] structure Art71HigherEduFacts where
@@ -521,6 +601,15 @@ theorem art71_small_minority_special_care_triggered (inv rel t s : FactStatus) :
     art71NationalEducationSupport.expected ⟨inv, rel, .established, s, t⟩ =
       FactStatus.all [inv, rel, s, t] := by
   cases inv <;> cases rel <;> cases s <;> cases t <;> rfl
+
+theorem art71_national_education_complete_iff (f : Art71HigherEduFacts) :
+    art71NationalEducationSupport.expected f = .established ↔
+      f.increasedEducationInvestment = .established ∧
+      f.admissionStandardsRelaxedForMinorities = .established ∧
+      (f.verySmallPopulationMinorityCandidate = .negated ∨ f.specialCareProvided = .established) ∧
+      f.teacherTrainingAndIncentives = .established := by
+  rcases f with ⟨i, r, v, s, t⟩
+  cases i <;> cases r <;> cases v <;> cases s <;> cases t <;> decide
 
 /-- 第72条：上级国家机关对各民族干部群众加强民族政策教育并经常检查民族政策和有关法律的遵守和执行。 -/
 @[legal_model] def art72PolicyEducationAndInspection : LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -588,6 +677,14 @@ theorem art73_province_requires_autonomous_subdivision (sc : FactStatus) :
     (art73ImplementingAuthority.expected sc .municipality .established .established).2 = .established := by
   exact ⟨rfl, rfl, rfl, rfl⟩
 
+theorem art73_implementing_authority_complete_iff
+    (sc : FactStatus) (u : ProvincialUnitKind) (g f : FactStatus) :
+    (art73ImplementingAuthority.expected sc u g f).1 = sc ∧
+    ((art73ImplementingAuthority.expected sc u g f).2 = .established ↔
+      f = .established ∧ (u ≠ .autonomousRegion → g = .established)) := by
+  refine ⟨rfl, ?_⟩
+  cases u <;> cases g <;> cases f <;> simp [art73ImplementingAuthority, FactStatus.and]
+
 /-- 第74条：历史留存原制定施行日（`1984-10-01`）与2001年修正施行日（`2001-02-28`）的时间界分规则。
 2001年修正后的现行文本第74条仍保留原制定日期“自1984年10月1日起施行”，实际修正内容依2001年修正决定自 `2001-02-28` 施行。 -/
 @[legal_model] def art74HistoricalEnactmentVsAmendmentDate :
@@ -611,5 +708,13 @@ theorem art74_historical_date_retention_window :
     art74HistoricalEnactmentVsAmendmentDate.expected ⟨2001, 2, 27⟩ = .determined (true, false) ∧
     art74HistoricalEnactmentVsAmendmentDate.expected ⟨2001, 2, 28⟩ = .determined (true, true) := by
   decide
+
+theorem art74_historical_date_complete (q : Ymd) :
+    (q.valid = false → art74HistoricalEnactmentVsAmendmentDate.expected q = .unknown .invalidDate) ∧
+    (q.valid = true →
+      art74HistoricalEnactmentVsAmendmentDate.expected q =
+        .determined ((Ymd.mk 1984 10 1).le q, (Ymd.mk 2001 2 28).le q)) := by
+  refine ⟨fun h => by simp [art74HistoricalEnactmentVsAmendmentDate, h],
+    fun h => by simp [art74HistoricalEnactmentVsAmendmentDate, h]⟩
 
 end CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans

@@ -497,12 +497,19 @@ theorem art8_compatible_with_art38_and_nonmeeting_breach :
   decide
 
 theorem art8_all_obligations_iff (c : ObligationCompliance) :
-    (art8ComplianceAndImmunityBoundary.expected c).1 = .established ↔
-      ∀ o ∈ art8ObligationList.expected, c.complied o = .established := by
+    ((art8ComplianceAndImmunityBoundary.expected c).1 = .established ↔
+      ∀ o ∈ art8ObligationList.expected, c.complied o = .established) ∧
+    ((art8ComplianceAndImmunityBoundary.expected c).2 = .established ↔
+      (art8ComplianceAndImmunityBoundary.expected c).1 = .negated ∧
+      c.inCongressMeetingSpeechOrVote = .negated) := by
   rcases c with ⟨f, m⟩
-  simp only [art8ComplianceAndImmunityBoundary, art8ObligationList, List.foldr,
-    List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-    FactStatus.and_eq_established_iff, and_true]
+  constructor
+  · simp only [art8ComplianceAndImmunityBoundary, art8ObligationList, List.foldr,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+      FactStatus.and_eq_established_iff, and_true]
+  · simp only [art8ComplianceAndImmunityBoundary]
+    generalize art8ObligationList.expected.foldr (fun o acc => (f o).and acc) .established = allOk
+    cases allOk <;> cases m <;> decide
 
 /-! ## 第9条：执行代表职务的范围、保障与优先履职规则 -/
 
@@ -563,6 +570,14 @@ theorem art9_priority_when_scheduled (p : DutyPhase) (u w pr : FactStatus) :
     (art9PerformingDuty.expected ⟨p, u, .established, w, pr⟩).2 = .established ↔
       w = .established ∧ pr = .established := by
   cases p <;> cases w <;> cases pr <;> simp [art9PerformingDuty, FactStatus.or, FactStatus.not, FactStatus.and]
+
+theorem art9_performing_duty_complete_iff (f : Art9DutyFacts) :
+    (art9PerformingDuty.expected f).1 = f.underThisLaw ∧
+    ((art9PerformingDuty.expected f).2 = .established ↔
+      f.attendingSessionOrOrganizedRecess = .negated ∨
+      (f.arrangedOwnWork = .established ∧ f.prioritizedDeputyDuty = .established)) := by
+  rcases f with ⟨p, u, a, w, pr⟩
+  cases p <;> cases u <;> cases a <;> cases w <;> cases pr <;> decide
 
 /-! ## 第10—12条：选民/选举单位监督、机关联系义务与代表工作委员会设置 -/
 
@@ -688,6 +703,11 @@ theorem art12_committee_required_iff (t : OrganTier) (e : FactStatus) :
 theorem art12_township_exempt (e : FactStatus) :
     art12DeputyWorkCommittee.expected .township e = (.negated, .negated) := by
   rfl
+
+theorem art12_deputy_work_committee_complete (t : OrganTier) (e : FactStatus) :
+    art12DeputyWorkCommittee.expected t e =
+      if t.isCountyPlus then (.established, e) else (.negated, .negated) := by
+  cases t <;> rfl
 
 -- 回归检验
 example : art2CalendarFiveYearEnd.expected ⟨2025, 3, 12⟩ = .determined ⟨2030, 3, 12⟩ := by decide

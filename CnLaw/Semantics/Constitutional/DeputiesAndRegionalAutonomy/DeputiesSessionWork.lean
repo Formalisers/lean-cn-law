@@ -133,6 +133,14 @@ theorem art14_discipline_iff (f : Art14Facts) :
   rcases f with ⟨l, n, d, a, i, r⟩
   cases a <;> cases r <;> simp [art14SessionParticipation, FactStatus.and]
 
+theorem art14_session_participation_complete (f : Art14Facts) :
+    art14SessionParticipation.expected f =
+      (if f.level.isCountyPlus then f.delegationFormed
+       else f.delegationFormed.not.or f.actualNeedForTownshipDelegation,
+       f.attendedArrangedForum.and f.onTopicAndFollowsRules,
+       f.electedOrInvitedToPresidiumOrCommittee) := by
+  rfl
+
 /-! ## 第16条：全国人大代表专属修宪议案权 -/
 
 /-- 第16条：仅全国人大代表有权依照宪法规定程序向全国人大提出修改宪法的议案。 -/
@@ -284,6 +292,16 @@ theorem art17_nomination_asymmetry (p : FactStatus) :
       (.established, .established) := by
   exact ⟨rfl, rfl, rfl⟩
 
+theorem art17_election_participation_complete (l : SessionLevel) (t : ElectionTarget) (p : FactStatus) :
+    art17ElectionParticipation.expected l t p =
+      match l, t with
+      | .national, .npcPresidiumNominees => (.negated, .established)
+      | .localCountyPlus, .localCountyPlusOfficesAndHigherDeputies => (p, .established)
+      | .township, .townshipChairAndGovLeaders => (p, .established)
+      | _, .sameLevelPresidium => (.negated, .established)
+      | _, _ => (.negated, .negated) := by
+  cases l <;> cases t <;> rfl
+
 /-- 第17条第6款：选举选票中“另选他人”的精确法定边界——仅在投反对票时允许另选他人；
 投赞成票或弃权票时附带另选他人不符合本款规定。 -/
 @[legal_model] def art17ElectionBallotValid : LegalModel (BallotChoice → Bool → Bool) :=
@@ -366,12 +384,17 @@ theorem art17_vs_art23_writein_boundary (c : BallotChoice) :
      (dutyTriggered, compliant)⟩
 
 theorem art19_inquiry_duty_iff (f : Art19InquiryFacts) :
-    (art19DeliberationInquiry.expected f).1 = .established ↔
+    ((art19DeliberationInquiry.expected f).1 = .established ↔
       f.duringBillOrReportDeliberation = .established ∧
       f.sameLevelRelevantOrgan = .established ∧
-      f.inquiryRaised = .established := by
+      f.inquiryRaised = .established) ∧
+    ((art19DeliberationInquiry.expected f).2 = .established ↔
+      f.duringBillOrReportDeliberation = .negated ∨
+      f.sameLevelRelevantOrgan = .negated ∨
+      f.inquiryRaised = .negated ∨
+      f.answeredByHeadOrResponsibleOfficial = .established) := by
   rcases f with ⟨d, s, i, a⟩
-  cases d <;> cases s <;> cases i <;> simp [art19DeliberationInquiry, FactStatus.all, FactStatus.and]
+  cases d <;> cases s <;> cases i <;> cases a <;> decide
 
 /-! ## 第21条：三级罢免案对象清单与理由要件 -/
 
@@ -472,6 +495,15 @@ theorem art21_township_scope_iff (t : RecallTarget) (p r : FactStatus) :
       (t = .townshipCongressChairOrVice ∨ t = .townshipGovLeaders) ∧
       p = .established ∧ r = .established := by
   cases t <;> cases p <;> cases r <;> decide
+
+theorem art21_recall_motion_complete_iff (l : SessionLevel) (t : RecallTarget) (p r : FactStatus) :
+    art21RecallMotion.expected l t p r = .established ↔
+      ((match l with
+        | .national => art21NpcTargets.expected.contains t
+        | .localCountyPlus => art21LocalTargets.expected.contains t
+        | .township => art21TownshipTargets.expected.contains t) = true) ∧
+      p = .established ∧ r = .established := by
+  cases l <;> cases t <;> cases p <;> cases r <;> decide
 
 /-! ## 第22条与第24条：特定问题调查委员会提议权与会期建议批评意见 -/
 

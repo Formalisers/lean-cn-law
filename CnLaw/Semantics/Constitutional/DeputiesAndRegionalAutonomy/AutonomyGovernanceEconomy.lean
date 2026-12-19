@@ -72,6 +72,12 @@ theorem art21_requires_at_least_one_language (o : FactStatus) (p : Bool) :
     art21OfficialLanguage.expected ⟨2, .established, p⟩ = .established := by
   exact ⟨rfl, rfl⟩
 
+theorem art21_official_language_complete_iff (f : Art21LanguageFacts) :
+    art21OfficialLanguage.expected f = .established ↔
+      1 ≤ f.localCommonLanguageCount ∧ f.followsAutonomousOrdinance = .established := by
+  rcases f with ⟨n, o, p⟩
+  by_cases h : 1 ≤ n <;> simp [art21OfficialLanguage, h]
+
 /-- 第22条第1—3款：培养当地少数民族干部人才及妇女干部、录用工作人员时对自治民族及其他少数民族人员给予适当照顾。 -/
 @[legal_model] structure Art22StaffingFacts where
   trainsLocalCadresAndMinorityWomen : FactStatus
@@ -99,6 +105,13 @@ theorem art21_requires_at_least_one_language (o : FactStatus) (p : Bool) :
 theorem art22_recruiting_requires_care (t c : FactStatus) :
     art22CadreAndRecruitmentCare.expected ⟨t, .established, c⟩ = t.and c := by
   cases t <;> cases c <;> rfl
+
+theorem art22_cadre_and_recruitment_complete_iff (f : Art22StaffingFacts) :
+    art22CadreAndRecruitmentCare.expected f = .established ↔
+      f.trainsLocalCadresAndMinorityWomen = .established ∧
+      (f.civilServiceRecruiting = .negated ∨ f.appropriateCareForMinorities = .established) := by
+  rcases f with ⟨t, r, c⟩
+  cases t <;> cases r <;> cases c <;> decide
 
 /-- 第23条：民族自治地方企业、事业单位依照国家规定招收人员时优先招收少数民族人员（含允许从农村和牧区少数民族人口招收）。 -/
 @[legal_model] def art23EnterprisePriorityHiring :
@@ -132,6 +145,11 @@ theorem art23_priority_iff (s p r : FactStatus) :
 theorem art24_state_council_approval_mandatory (m n : FactStatus) :
     art24PublicSecurityForces.expected m n .negated = .negated := by
   cases m <;> cases n <;> decide
+
+theorem art24_public_security_forces_complete_iff (m n a : FactStatus) :
+    art24PublicSecurityForces.expected m n a = .established ↔
+      m = .established ∧ n = .established ∧ a = .established := by
+  cases m <;> cases n <;> cases a <;> decide
 
 /-! ## 第25—30条：经济计划、所有制、草原森林禁令、自然资源与地方企事业 -/
 
@@ -208,6 +226,14 @@ theorem art27_destruction_or_reclamation_barred (r : FactStatus) :
     art27PastureAndForestProtection.expected ⟨r, .negated, .established⟩ = .negated := by
   cases r <;> decide
 
+theorem art27_pasture_and_forest_complete_iff (f : Art27PastureForestFacts) :
+    art27PastureAndForestProtection.expected f = .established ↔
+      f.rightsDeterminedByLaw = .established ∧
+      f.destroysPastureOrForest = .negated ∧
+      f.reclaimsFarmlandByDestroyingGrassOrForest = .negated := by
+  rcases f with ⟨r, d, rec⟩
+  cases r <;> cases d <;> cases rec <;> decide
+
 /-- 第28条：依法管理和保护本地自然资源，并在法律和国家统一规划下对可由本地开发的资源优先合理开发利用。 -/
 @[legal_model] structure Art28ResourceFacts where
   managedAndProtectedByLaw : FactStatus
@@ -233,11 +259,13 @@ theorem art27_destruction_or_reclamation_barred (r : FactStatus) :
       FactStatus.all [f.eligibleForLocalDevelopment, f.followsLawAndNationalPlan, f.rationalUtilization])⟩
 
 theorem art28_local_priority_requires_plan (f : Art28ResourceFacts) :
-    (art28NaturalResourcePriority.expected f).2 = .established ↔
+    (art28NaturalResourcePriority.expected f).1 = f.managedAndProtectedByLaw ∧
+    ((art28NaturalResourcePriority.expected f).2 = .established ↔
       f.eligibleForLocalDevelopment = .established ∧
       f.followsLawAndNationalPlan = .established ∧
-      f.rationalUtilization = .established := by
+      f.rationalUtilization = .established) := by
   rcases f with ⟨m, e, p, r⟩
+  refine ⟨rfl, ?_⟩
   cases e <;> cases p <;> cases r <;> simp [art28NaturalResourcePriority, FactStatus.all, FactStatus.and]
 
 /-- 第29条：在国家计划指导下根据本地财力、物力和其他具体条件自主安排地方基本建设项目。 -/
@@ -330,6 +358,14 @@ theorem art31_border_trade_requires_border_and_approval (s b a : FactStatus) :
       s = .established ∧ b = .established ∧ a = .established := by
   cases s <;> cases b <;> cases a <;> decide
 
+theorem art31_foreign_and_border_trade_complete_iff (act : ForeignTradeActivity) (s b a : FactStatus) :
+    art31ForeignAndBorderTrade.expected act s b a = .established ↔
+      match act with
+      | .generalForeignTrade => s = .established
+      | .openForeignTradePort => s = .established ∧ a = .established
+      | .borderTrade => s = .established ∧ b = .established ∧ a = .established := by
+  cases act <;> cases s <;> cases b <;> cases a <;> decide
+
 /-! ## 第32条：财政自治与预备费比例严格高于一般地区精确不等式 -/
 
 /-- 第32条财政预算与预备费比例核验记录（精确自然数分子/分母，无浮点近似）。 -/
@@ -385,6 +421,36 @@ theorem art32_higher_reserve_ratio_passes :
     art32FiscalAutonomy.expected ⟨2, 100, 2, 100, true, true, true⟩ = some false ∧
     art32FiscalAutonomy.expected ⟨3, 0, 2, 100, true, true, true⟩ = none := by
   decide
+
+theorem art32_fiscal_autonomy_complete_iff (r : Art32FiscalRecord) :
+    (art32FiscalAutonomy.expected r = none ↔
+      r.autonomousBudget = 0 ∨ r.generalBudget = 0 ∨
+      r.autonomousReserve > r.autonomousBudget ∨ r.generalReserve > r.generalBudget) ∧
+    (art32FiscalAutonomy.expected r = some true ↔
+      r.autonomousBudget ≠ 0 ∧ r.generalBudget ≠ 0 ∧
+      r.autonomousReserve ≤ r.autonomousBudget ∧ r.generalReserve ≤ r.generalBudget ∧
+      r.hasContingencyFund = true ∧
+      r.autonomousControlsLocalRevenueAndSurplus = true ∧
+      r.receivesTransferPaymentCare = true ∧
+      r.generalReserve * r.autonomousBudget < r.autonomousReserve * r.generalBudget) := by
+  rcases r with ⟨ar, ab, gr, gb, hc, ha, ht⟩
+  by_cases hbad : ab = 0 ∨ gb = 0 ∨ ar > ab ∨ gr > gb
+  · have hcond : ((ab == 0) || (gb == 0) || decide (ar > ab) || decide (gr > gb)) = true := by
+      rcases hbad with h | h | h | h <;> simp [h]
+    refine ⟨?_, ?_⟩
+    · simp only [art32FiscalAutonomy, hcond, ↓reduceIte, true_iff]
+      exact hbad
+    · simp only [art32FiscalAutonomy, hcond, ↓reduceIte, reduceCtorEq, false_iff]
+      rintro ⟨hab, hgb, har, hgr, _⟩
+      omega
+  · have hab : ab ≠ 0 := by omega
+    have hgb : gb ≠ 0 := by omega
+    have har : ar ≤ ab := by omega
+    have hgr : gr ≤ gb := by omega
+    refine ⟨by simp [art32FiscalAutonomy, hab, hgb, Nat.not_lt.mpr har, Nat.not_lt.mpr hgr], ?_⟩
+    by_cases hlt : gr * ab < ar * gb <;>
+      cases hc <;> cases ha <;> cases ht <;>
+      simp [art32FiscalAutonomy, hab, hgb, har, hgr, hlt]
 
 /-! ## 第33条与第34条：开支定额分级报备/报批 与 税收减免跨级不对称 -/
 
@@ -448,6 +514,15 @@ theorem art33_vs_art34_tier_asymmetry (t : FiscalTier) (l w a : FactStatus) :
     art34LocalTaxExemption.expected ⟨.autonomousPrefecture, false, .established, .established, .negated⟩ = .negated ∧
     art34LocalTaxExemption.expected ⟨.autonomousCounty, false, .established, .established, .negated⟩ = .negated := by
   cases t <;> cases l <;> cases w <;> cases a <;> decide
+
+theorem art34_local_tax_exemption_complete_iff (f : Art34TaxFacts) :
+    art34LocalTaxExemption.expected f = .established ↔
+      f.reservedForNationalUnifiedApproval = false ∧
+      f.belongsToLocalFiscalRevenue = .established ∧
+      f.warrantsTaxPreference = .established ∧
+      (f.tier ≠ .autonomousRegion → f.approvedByProvincialGov = .established) := by
+  rcases f with ⟨t, r, l, w, a⟩
+  cases t <;> cases r <;> cases l <;> cases w <;> cases a <;> decide
 
 /-! ## 第35条：地方商业银行与城乡信用合作组织 -/
 

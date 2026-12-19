@@ -154,6 +154,11 @@ theorem art44_township_recess_duty (m l : FactStatus) :
     art44ContactMechanism.expected .township m .established l = l := by
   cases l <;> rfl
 
+theorem art44_contact_mechanism_complete (level : GuaranteeLevel) (m r l : FactStatus) :
+    art44ContactMechanism.expected level m r l =
+      if level.hasStandingCommittee then m else r.not.or l := by
+  cases level <;> rfl
+
 /-- 第45条：县级以上地方常委会联系本行政区域内代表并提供必要条件（义务）；县级以上常委会可建代表履职网络平台（许可）。 -/
 @[legal_model] def art45ConditionsAndPlatform :
     LegalModel (GuaranteeLevel → FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -180,6 +185,14 @@ theorem art45_local_duty_vs_platform_auth (c p : FactStatus) :
     (art45ConditionsAndPlatform.expected .national c p).2 = .established ∧
     (art45ConditionsAndPlatform.expected .township c p).2 = .negated := by
   cases c <;> cases p <;> decide
+
+theorem art45_conditions_and_platform_complete (l : GuaranteeLevel) (c p : FactStatus) :
+    art45ConditionsAndPlatform.expected l c p =
+      match l with
+      | .localCountyPlus => (c, .established)
+      | .national => (.negated, .established)
+      | .township => (.negated, .negated) := by
+  cases l <;> cases c <;> cases p <;> decide
 
 /-! ## 第46条：知情权通报与第2款乡镇人大常委会统筹前提落空（复核线索 `585d3bbcd547`） -/
 
@@ -303,6 +316,14 @@ theorem art47_township_dual_organizer_iff (f : Art47TrainingFacts) :
   rcases f with ⟨l, s, u, d, a⟩
   cases u <;> cases d <;> cases a <;> simp [art47TrainingCompliance, GuaranteeLevel.hasStandingCommittee, FactStatus.all, FactStatus.and]
 
+theorem art47_training_compliance_complete_iff (f : Art47TrainingFacts) :
+    art47TrainingCompliance.expected f = .established ↔
+      (if f.level.hasStandingCommittee then f.sameLevelScOrganized else f.upperScAndPresidiumOrganized) = .established ∧
+      f.deputyStudiedConstitutionAndLaw = .established ∧
+      f.deputyAttendedTraining = .established := by
+  rcases f with ⟨l, s, u, d, a⟩
+  cases l <;> cases s <;> cases u <;> cases d <;> cases a <;> decide
+
 /-- 第48条：县级以上人大常委会办事机构和工作机构作为代表执行代表职务的集体服务机构提供服务保障。 -/
 @[legal_model] def art48CollectiveServiceOrgan :
     LegalModel (GuaranteeLevel → FactStatus → FactStatus) :=
@@ -363,6 +384,16 @@ theorem art50_referred_requires_three_steps (l : GuaranteeLevel) (hl : l ≠ .to
   cases l with
   | township => contradiction
   | _ => cases c <;> cases h <;> cases t <;> decide
+
+theorem art50_special_committee_complete_iff (f : Art50BillDeliberationFacts) :
+    art50SpecialCommitteeCommunication.expected f = .established ↔
+      f.level ≠ .township ∧
+      (f.referredByPresidium = .negated ∨
+       (f.communicatedWithDeputy = .established ∧
+        f.heardOpinionsFully = .established ∧
+        f.notifiedProgressTimely = .established)) := by
+  rcases f with ⟨l, r, c, h, t⟩
+  cases l <;> cases r <;> cases c <;> cases h <;> cases t <;> decide
 
 /-! ## 第51条与第52条：三个月/六个月精确公历月期限、延期主体空白与重点督办 -/
 
@@ -468,6 +499,14 @@ theorem art51_disclosure_mandatory (f : Art51ReportFacts) :
   rcases f with ⟨l, s, t, _⟩
   cases l <;> cases s <;> cases t <;> simp [art51ReportingAndDisclosure, GuaranteeLevel.hasStandingCommittee, FactStatus.and]
 
+theorem art51_reporting_and_disclosure_complete_iff (f : Art51ReportFacts) :
+    art51ReportingAndDisclosure.expected f = .established ↔
+      (if f.level.hasStandingCommittee then f.reportedToScAndPrintedNextSession
+       else f.reportedToTownshipCongress) = .established ∧
+      f.madePublic = .established := by
+  rcases f with ⟨l, s, t, p⟩
+  cases l <;> cases s <;> cases t <;> cases p <;> decide
+
 /-- 第52条：督促办理义务（全部层级）与重点督办确定权限（全国由委员长会议、地方由主任会议）。 -/
 @[legal_model] def art52SupervisionAndKeySuggestions :
     LegalModel (GuaranteeLevel → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -490,8 +529,10 @@ theorem art51_disclosure_mandatory (f : Art51ReportFacts) :
      (supervised, keyDesignated)⟩
 
 theorem art52_key_designation_split (l : GuaranteeLevel) (s c d : FactStatus) :
-    (art52SupervisionAndKeySuggestions.expected l s c d).2 = .established ↔
-      (l = .national ∧ c = .established) ∨ (l = .localCountyPlus ∧ d = .established) := by
+    (art52SupervisionAndKeySuggestions.expected l s c d).1 = s ∧
+    ((art52SupervisionAndKeySuggestions.expected l s c d).2 = .established ↔
+      (l = .national ∧ c = .established) ∨ (l = .localCountyPlus ∧ d = .established)) := by
+  refine ⟨rfl, ?_⟩
   cases l <;> cases c <;> cases d <;> simp [art52SupervisionAndKeySuggestions]
 
 /-! ## 第53—56条：特殊保障照顾、三档法律责任不对称与典型宣传 -/
@@ -512,6 +553,11 @@ theorem art53_care_required_iff (c : FactStatus) :
     art53EthnicMinorityCare.expected .established .established c = c := by
   cases c <;> rfl
 
+theorem art53_ethnic_minority_care_complete_iff (m d c : FactStatus) :
+    art53EthnicMinorityCare.expected m d c = .established ↔
+      m = .negated ∨ d = .negated ∨ c = .established := by
+  cases m <;> cases d <;> cases c <;> decide
+
 /-- 第54条：身体残疾或其他行动不便代表履职时的必要帮助和照顾义务。 -/
 @[legal_model] def art54DisabilityCare :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -527,6 +573,11 @@ theorem art53_care_required_iff (c : FactStatus) :
 theorem art54_care_when_needed (c : FactStatus) :
     art54DisabilityCare.expected .established .established .established c = c := by
   cases c <;> rfl
+
+theorem art54_disability_care_complete_iff (m d n c : FactStatus) :
+    art54DisabilityCare.expected m d n c = .established ↔
+      m = .negated ∨ d = .negated ∨ n = .negated ∨ c = .established := by
+  cases m <;> cases d <;> cases n <;> cases c <;> decide
 
 /-- 第55条第2—4款违法行为类别。 -/
 @[legal_model, legal_non_action] inductive Art55ViolationKind where
@@ -578,14 +629,23 @@ theorem art54_care_when_needed (c : FactStatus) :
   constitutesCrime : Bool
   deriving DecidableEq, Repr
 
-/-- 第55条法定责任后果结构。 -/
+/-- 第55条法定责任后果结构。
+注意：各布尔分量刻画的是“本条明示可适用/可走的法定责任路径”，而非当然同时叠加科处。
+特别是第 3 款“根据情节，由所在单位或者有关机关给予处分，或者适用《中华人民共和国治安管理处罚法》的有关规定给予处罚”，
+`criticismOrRectificationOrDiscipline = true` 与 `publicSecurityPenaltyRoute = true` 共同为真仅表示
+这两条路径均属第 3 款按情节可选的法定处分/处罚路径，不可解读为对同一行为必然同时科处两项制裁。 -/
 @[legal_model] structure Art55LiabilityOutcome where
+  /-- 第 2 款批评教育/处分、第 3 款按情节可走的处分路径、第 4 款责令改正/处分路径是否属本款明示路径。 -/
   criticismOrRectificationOrDiscipline : Bool
+  /-- 第 3 款按情节可走的治安管理处罚路径是否属本款明示路径（与处分路径系“或者”择一/按情节适用关系，非必然同时科处）。 -/
   publicSecurityPenaltyRoute : Bool
+  /-- 本条自身是否明示触发“依照刑法有关规定追究刑事责任”（第 3 款不限主体、第 4 款限国家工作人员且构成犯罪）。 -/
   expressCriminalClauseTriggered : Bool
   deriving DecidableEq, Repr
 
-/-- 第55条第1—4款三档法律责任模型：精确区分行政/处分救济、治安管理处罚与条文明示刑事责任条款触发条件。 -/
+/-- 第55条第1—4款三档法律责任模型：精确区分行政/处分救济、治安管理处罚与条文明示刑事责任条款触发条件。
+第 3 款前两分量同时为真表示“根据情节”可分别走处分路径或者治安管理处罚路径，不可将两个 `true` 误读为同时科处；
+第 4 款前段责令改正或处分不要求构罪，后段明示追刑须同时满足“国家工作人员”与“构成犯罪”两项要件。 -/
 @[legal_model] def art55LiabilityMatrix :
     LegalModel (Art55LiabilityFacts → Art55LiabilityOutcome) :=
   ⟨{ source := .inEdition ⟨"cn_02_023", "2025-03-12"⟩ (.ordinary 55) "3"
@@ -597,8 +657,8 @@ theorem art54_care_when_needed (c : FactStatus) :
         .relatedProvision, "第1款确立一切组织和个人尊重支持代表的普遍义务。"⟩,
        ⟨art55RefuseList.reading.source, .relatedProvision, "第2款规定拒绝协助的批评教育至处分。"⟩,
        ⟨art55RetaliateList.reading.source, .relatedProvision, "第4款规定打击报复的责令改正、处分及国家工作人员刑事责任。"⟩]
-     conclusion := "暴力或威胁阻碍对任何行为人均触发第3款刑事责任条款；而第4款打击报复的明示刑事责任条款限定主体为“国家工作人员”（对应刑法第254条报复陷害罪），非国家工作人员实施打击报复若构成其他犯罪须另依刑法普通罪名追责。"
-     scopeNote := "仅忠实刻画第55条自身明示的责任路径，不否定非国家工作人员打击报复构成其他普通犯罪时直接适用刑法。"
+     conclusion := "第3款前两路为按情节可走的处分或者治安管理处罚路径（两个true表示法定可选路径而非必然同时科处），暴力或威胁阻碍构成犯罪时对任何行为人均触发第3款明示刑责条款；第4款打击报复前段责令改正或处分不以构罪为前提，后段明示刑责条款须同时具备“国家工作人员”与“构成犯罪”两项要件（对应刑法第254条报复陷害罪），非国家工作人员实施打击报复若构成其他犯罪须另依刑法普通罪名追责。"
+     scopeNote := "仅忠实刻画第55条自身明示的可走责任路径：第3款两项true系“根据情节，……或者……”之可选路径，不等于同时科处；亦不否定非国家工作人员打击报复构成其他普通犯罪时直接适用刑法。"
      externalFacts := ["行为类别、行为人是否为国家工作人员、行为是否构成犯罪。"] },
    fun f =>
      match f.kind with
@@ -608,11 +668,42 @@ theorem art54_care_when_needed (c : FactStatus) :
      | .retaliateAgainstLawfulDuty => ⟨true, false, f.isStateFunctionary && f.constitutesCrime⟩⟩
 
 /-- 第55条第3款与第4款刑责主体不对称定理：对非国家工作人员且构成犯罪的情形，暴力威胁阻碍触发第3款明示刑责条款，
-而打击报复不触发第4款明示刑责条款（仅国家工作人员触发第4款刑责条款）。 -/
+而打击报复不触发第4款明示刑责条款（仅国家工作人员且构成犯罪时触发第4款刑责条款）。 -/
 theorem art55_criminal_subject_asymmetry :
     (art55LiabilityMatrix.expected ⟨.obstructByViolenceOrThreat, false, true⟩).expressCriminalClauseTriggered = true ∧
     (art55LiabilityMatrix.expected ⟨.retaliateAgainstLawfulDuty, false, true⟩).expressCriminalClauseTriggered = false ∧
     (art55LiabilityMatrix.expected ⟨.retaliateAgainstLawfulDuty, true, true⟩).expressCriminalClauseTriggered = true := by
+  decide
+
+/-- 第55条四种行为、两种主体与构罪与否完整三分量矩阵全称定理：
+全称锁定全部 4×2×2 = 16 种输入组合下的完整三分量结果；第 3 款两个 `true` 仅表示按情节可走的处分或治安处罚路径（非同时科处）；
+同时严格证出第 4 款打击报复的明示追刑须同时满足 `isStateFunctionary = true` 且 `constitutesCrime = true`——
+仅保留主体（国家工作人员但尚不构罪）或仅保留构罪（非国家工作人员但构罪）均被拒绝（三分量均为 `(true, false, false)`）。 -/
+theorem art55_liability_matrix_complete (f : Art55LiabilityFacts) :
+    art55LiabilityMatrix.expected f =
+      (match f.kind with
+       | .refuseObligatedAssistance => ⟨true, false, false⟩
+       | .obstructLawfulDuty => ⟨true, true, false⟩
+       | .obstructByViolenceOrThreat => ⟨true, true, f.constitutesCrime⟩
+       | .retaliateAgainstLawfulDuty => ⟨true, false, f.isStateFunctionary && f.constitutesCrime⟩) ∧
+    (art55LiabilityMatrix.expected f).criticismOrRectificationOrDiscipline = true ∧
+    ((art55LiabilityMatrix.expected f).publicSecurityPenaltyRoute = true ↔
+      f.kind = .obstructLawfulDuty ∨ f.kind = .obstructByViolenceOrThreat) ∧
+    ((art55LiabilityMatrix.expected f).expressCriminalClauseTriggered = true ↔
+      (f.kind = .obstructByViolenceOrThreat ∧ f.constitutesCrime = true) ∨
+      (f.kind = .retaliateAgainstLawfulDuty ∧ f.isStateFunctionary = true ∧ f.constitutesCrime = true)) := by
+  rcases f with ⟨k, s, c⟩
+  cases k <;> cases s <;> cases c <;> decide
+
+/-- 第55条第4款双要件反事实复验定理：显性核验国家工作人员构罪、国家工作人员尚不构罪、非国家工作人员构罪及非国家工作人员不构罪四点完整三分量，
+排斥仅保留主体或仅保留构罪的错误实现。 -/
+theorem art55_retaliation_conjunction_counterfactuals :
+    art55LiabilityMatrix.expected ⟨.retaliateAgainstLawfulDuty, true, true⟩ = ⟨true, false, true⟩ ∧
+    art55LiabilityMatrix.expected ⟨.retaliateAgainstLawfulDuty, true, false⟩ = ⟨true, false, false⟩ ∧
+    art55LiabilityMatrix.expected ⟨.retaliateAgainstLawfulDuty, false, true⟩ = ⟨true, false, false⟩ ∧
+    art55LiabilityMatrix.expected ⟨.retaliateAgainstLawfulDuty, false, false⟩ = ⟨true, false, false⟩ ∧
+    art55LiabilityMatrix.expected ⟨.obstructByViolenceOrThreat, false, true⟩ = ⟨true, true, true⟩ ∧
+    art55LiabilityMatrix.expected ⟨.obstructByViolenceOrThreat, false, false⟩ = ⟨true, true, false⟩ := by
   decide
 
 /-- 第56条：县级以上常委会与乡镇主席团宣传代表依法履职典型事迹义务。 -/
@@ -700,6 +791,15 @@ theorem art58_national_disclosure_asymmetry (o : FactStatus) :
     (art58SupervisionAndDisclosure.expected ⟨.township, .established, .established, o⟩) = (.established, o) := by
   exact ⟨rfl, rfl, rfl⟩
 
+theorem art58_supervision_and_disclosure_complete (f : Art58SupervisionFacts) :
+    art58SupervisionAndDisclosure.expected f =
+      (f.heardPublicOpinionsAndAnsweredInquiries.and f.deputyReportedPerformance,
+       match f.level with
+       | .national => .negated
+       | .localCountyPlus | .township => f.organRecordedOrganizedAndDisclosed) := by
+  rcases f with ⟨l, h, r, o⟩
+  cases l <;> rfl
+
 /-- 第59条禁止行为与第9条第3款个人职业/优先履职联合核验事实。 -/
 @[legal_model] structure Art59ConflictFacts where
   engagesInPersonalProfession : FactStatus
@@ -735,6 +835,16 @@ theorem art59_compatible_with_personal_work_and_forbids_abuse (p : FactStatus) :
     art59ProhibitedAbuse.expected ⟨p, .established, .negated, .established, .negated⟩ = .negated ∧
     art59ProhibitedAbuse.expected ⟨p, .established, .negated, .negated, .established⟩ = .negated := by
   cases p <;> decide
+
+theorem art59_prohibited_abuse_complete_iff (f : Art59ConflictFacts) :
+    art59ProhibitedAbuse.expected f = .established ↔
+      f.prioritizesDeputyDutyWhenScheduled = .established ∧
+      f.intervenesInEnforcementOrJudicialCase = .negated ∧
+      f.meddlesInBiddingOrEconomicActivity = .negated ∧
+      f.disguisedCommerceForPersonalGain = .negated := by
+  rcases f with ⟨e, p, i, m, d⟩
+  cases p <;> cases i <;> cases m <;> cases d <;>
+    simp [art59ProhibitedAbuse, FactStatus.all, FactStatus.and, FactStatus.not]
 
 /-- 第60条：选民/选举单位依法罢免权及被提议罢免代表的口头出席申辩或书面申辩选择权。 -/
 @[legal_model] structure Art60RecallDefenseFacts where
@@ -852,6 +962,15 @@ theorem art65_promulgation_day_boundary :
     art65CommencementRule.expected ⟨2025, 3, 12⟩ ⟨2025, 3, 11⟩ = .determined false ∧
     art65CommencementRule.expected ⟨2025, 3, 12⟩ ⟨2025, 3, 12⟩ = .determined true := by
   decide
+
+theorem art65_commencement_rule_complete (p q : Ymd) :
+    ((p.valid = false ∨ q.valid = false) → art65CommencementRule.expected p q = .unknown .invalidDate) ∧
+    (p.valid = true → q.valid = true → art65CommencementRule.expected p q = .determined (p.le q)) := by
+  constructor
+  · rintro (hp | hq)
+    · simp [art65CommencementRule, hp]
+    · simp [art65CommencementRule, hq]
+  · intro hp hq; simp [art65CommencementRule, hp, hq]
 
 -- 回归检验
 example : art42ActivityBudget.expected .established .negated = .negated := by decide

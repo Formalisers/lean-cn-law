@@ -167,6 +167,22 @@ theorem art37_nine_year_and_subsidy_trigger (y : Nat) (s p t : FactStatus) :
     (art37EthnicEducationAndSubsidy.expected ⟨9, .negated, .established, .negated, s, .established, .established⟩).1 = .established := by
   cases s <;> exact ⟨rfl, rfl, rfl⟩
 
+theorem art37_ethnic_education_complete_iff (f : Art37EducationFacts) :
+    ((art37EthnicEducationAndSubsidy.expected f).1 = .established ↔
+      9 ≤ f.compulsoryYears ∧
+      f.promotesPutonghuaAndStandardChars = .established ∧
+      f.fiscalSupportForMinorityTextbooks = .established) ∧
+    ((art37EthnicEducationAndSubsidy.expected f).2 = .established ↔
+      f.pastoralOrDifficultMountainArea = .negated ∨
+      (f.boardingAndGrantSchoolsEstablished = .established ∧
+       (f.localFinanceDifficult = .negated ∨ f.superiorFinanceSubsidized = .established))) := by
+  rcases f with ⟨y, pm, bg, lf, sf, pu, tb⟩
+  constructor
+  · by_cases hy : 9 ≤ y <;> cases pu <;> cases tb <;>
+      simp [art37EthnicEducationAndSubsidy, hy, FactStatus.ofBool, FactStatus.all, FactStatus.and]
+  · cases pm <;> cases bg <;> cases lf <;> cases sf <;>
+      simp [art37EthnicEducationAndSubsidy, FactStatus.or, FactStatus.not, FactStatus.and]
+
 /-- 第38条：自主发展民族文化事业、加大投入、收集整理翻译出版民族历史文化书籍及保护名胜古迹文物遗产。 -/
 @[legal_model] def art38CultureAndHeritage : LegalModel (FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_02_009", "2001-02-28"⟩ (.ordinary 38) "2"
@@ -261,6 +277,11 @@ theorem art42_county_excluded_from_foreign_exchange (s : FactStatus) :
     art42DomesticAndForeignExchange.expected .autonomousRegion true .established = .established ∧
     art42DomesticAndForeignExchange.expected .autonomousPrefecture true .established = .established := by
   cases s <;> decide
+
+theorem art42_domestic_and_foreign_exchange_complete_iff (t : ExchangeTier) (isF : Bool) (s : FactStatus) :
+    art42DomesticAndForeignExchange.expected t isF s = .established ↔
+      isF = false ∨ (t ≠ .autonomousCounty ∧ s = .established) := by
+  cases t <;> cases isF <;> cases s <;> decide
 
 /-- 第43条：根据法律规定制定管理流动人口的办法。 -/
 @[legal_model] def art43FloatingPopulationMeasures : LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -365,6 +386,18 @@ theorem art46_court_vs_procuratorate_asymmetry (hp : FactStatus) :
       ⟨.peoplesProcuratorate, .established, .established, .leadership, .established, .established⟩ = .established := by
   cases hp <;> decide
 
+theorem art46_judicial_accountability_complete_iff (f : Art46JudicialFacts) :
+    art46JudicialAccountabilityAndStaffing.expected f = .established ↔
+      f.accountableToLocalCongressAndSc = .established ∧
+      f.leadershipIncludesAutonomousEthnic = .established ∧
+      f.staffIncludesAutonomousEthnic = .established ∧
+      ((f.organ = .peoplesCourt ∧ f.higherRelation = .supervision) ∨
+       (f.organ = .peoplesProcuratorate ∧
+        f.accountableToHigherProcuratorate = .established ∧
+        f.higherRelation = .leadership)) := by
+  rcases f with ⟨o, al, ah, hr, le, st⟩
+  cases o <;> cases al <;> cases ah <;> cases hr <;> cases le <;> cases st <;> decide
+
 /-- 第47条司法语言与强制翻译保障核验事实。 -/
 @[legal_model] structure Art47LitigationLanguageFacts where
   usesLocalCommonLanguage : FactStatus
@@ -391,6 +424,15 @@ theorem art46_court_vs_procuratorate_asymmetry (hp : FactStatus) :
 theorem art47_missing_translation_breaches (u b c : FactStatus) :
     art47JudicialLanguageAndTranslation.expected ⟨u, b, .established, .negated, c⟩ = .negated := by
   cases u <;> cases b <;> cases c <;> decide
+
+theorem art47_judicial_language_complete_iff (f : Art47LitigationLanguageFacts) :
+    art47JudicialLanguageAndTranslation.expected f = .established ↔
+      f.usesLocalCommonLanguage = .established ∧
+      f.bilingualStaffReasonablyEquipped = .established ∧
+      (f.participantNotProficientInLocalLanguage = .negated ∨ f.translationProvided = .established) ∧
+      f.citizenOwnEthnicLanguageGuaranteed = .established := by
+  rcases f with ⟨u, b, p, t, c⟩
+  cases u <;> cases b <;> cases p <;> cases t <;> cases c <;> decide
 
 /-! ## 第48—53条：自治地方内民族关系、双语奖励阈值与特殊问题强制协商 -/
 
@@ -476,6 +518,11 @@ theorem art51_special_issue_requires_consultation (c r : FactStatus) :
     art51MandatoryEthnicConsultation.expected .established c r = .established ↔
       c = .established ∧ r = .established := by
   cases c <;> cases r <;> decide
+
+theorem art51_mandatory_ethnic_consultation_complete_iff (s c r : FactStatus) :
+    art51MandatoryEthnicConsultation.expected s c r = .established ↔
+      s = .negated ∨ (c = .established ∧ r = .established) := by
+  cases s <;> cases c <;> cases r <;> decide
 
 /-- 第52条：保障本地方内各民族公民享有宪法规定的公民权利并教育其履行公民应尽义务。 -/
 @[legal_model] def art52CitizenRightsAndDuties : LegalModel (FactStatus → FactStatus → FactStatus) :=
