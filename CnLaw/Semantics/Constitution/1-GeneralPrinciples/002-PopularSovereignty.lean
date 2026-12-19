@@ -542,6 +542,12 @@ open CnLaw.Objects
 
 private def managementRule := publicManagement.model.expected
 
+-- A change of matter cannot admit a different holder, whatever the evidence.
+example (actor action matter : ObjectId) (facts : ObjectId → ObjectId → FactStatus)
+    (outside : (actor == publicManagement.actor) = false) :
+    publicManagement.managementInputsFor actor action matter facts = none := by
+  simp [publicManagement.managementInputsFor, outside]
+
 -- Independent source keys and arbitrary facts detect cross-matter reads,
 -- even when a finite sample has equal values for two matters.
 private def localEvidence (matter : ObjectId) (facts : ObjectId → ObjectId → FactStatus) : Prop :=
