@@ -432,6 +432,8 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",49,0,"4","禁止破坏婚姻自由，禁止虐待老人、妇女和儿童。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»"],"spans":[[0,8],[9,15],[16,21]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",50,0,"1","中华人民共和国保护华侨的正当的权利和利益，保护归侨和侨眷的合法的权利和利益。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«050-OverseasChinese»"],"spans":[[0,20],[21,37]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",57,0,"1","中华人民共和国全国人民代表大会是最高国家权力机关。它的常设机关是全国人民代表大会常务委员会。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],"spans":[[0,24],[25,45]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",58,0,"1","全国人民代表大会和全国人民代表大会常务委员会行使国家立法权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers"],"spans":[[0,29]],"unmappedClauses":[]}
