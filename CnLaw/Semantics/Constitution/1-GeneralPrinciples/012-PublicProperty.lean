@@ -135,7 +135,13 @@ formalized_article article12
         | VERB
           -- AI 层级原文：介词短语·修饰｜用任何手段
           | ADP .adjunction
-            | ADP "用"
+            | ADP "用" =>
+                model_word byMeans :
+                  (ObjectId → ScopeQuantifier → List ObjectId →
+                    PropertyAttribution ObjectId (ScopeQuantifier × List ObjectId)) :=
+                  (fun means quantifier actions => ⟨means, (quantifier, actions)⟩) =>
+                  { explanation := "将手段限定分别连到侵占和破坏；「任何」不增加指定手段的证据条件。",
+                    value := .term byMeans }
             -- AI 层级原文：名词短语｜任何手段
             | NOUN
               | DET "任何" =>
@@ -192,12 +198,18 @@ formalized_article article12
                     ((encroaches.or damages).and (stateAsset.or collectiveAsset)))
                 blocked := fun _ => .negated
                 effect := prohibitPropertyHarm.prohibitionKind } =>
+            model_phrase root_field coveredMeans :
+              (PropertyAttribution ObjectId (ScopeQuantifier × List ObjectId)) :=
+              (prohibitPropertyHarm.byMeans prohibitPropertyHarm.means prohibitPropertyHarm.anyMeans
+                [prohibitPropertyHarm.encroach, prohibitPropertyHarm.destroy]) =>
             model_phrase root_field decision :
               (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
                 (ObjectId → FactStatus) → Option (FactStatus × NKind)) :=
               (fun inScope actor conduct ownership => do
                 guard (prohibitPropertyHarm.anyActor == .universal &&
-                  prohibitPropertyHarm.anyMeans == .universal)
+                  (coveredMeans).subject == prohibitPropertyHarm.means &&
+                  (coveredMeans).property.1 == .universal &&
+                  (coveredMeans).property.2 == [prohibitPropertyHarm.encroach, prohibitPropertyHarm.destroy])
                 let rule := prohibitPropertyHarm.rule
                 return (rule.activeStatus
                   (inScope, actor prohibitPropertyHarm.organization, actor prohibitPropertyHarm.person,
@@ -324,4 +336,7 @@ private def damageOn (actual : ObjectId) : ObjectId → FactStatus :=
 #guard prohibitPropertyHarm.decisionOnAsset .established
     (exact prohibitPropertyHarm.person .established) none damageOn (titleOn house)
   == some (.undetermined, .prohibition)
+#guard prohibitPropertyHarm.coveredMeans.subject == prohibitPropertyHarm.means
+#guard prohibitPropertyHarm.coveredMeans.property ==
+  (.universal, [prohibitPropertyHarm.encroach, prohibitPropertyHarm.destroy])
 CNLAW-END-TESTS -/
