@@ -66,10 +66,10 @@ class ConformanceTest(unittest.TestCase):
             cls.catalogs[literal] = target
         return cls.catalogs[literal]
 
-    def audit(self, body, discover=False, strict_validity=False, extra_modules=(), structures=None, complete_sources=None, new_gate_advisory=False, registered_catalog=None, anti_bypass_advisory=False):
+    def audit(self, body, discover=False, strict_validity=False, extra_modules=(), structures=None, complete_sources=None, new_gate_advisory=False, registered_catalog=None, anti_bypass_advisory=False, module=MODULE):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            source = root / (MODULE.replace(".", "/") + ".lean")
+            source = root / (module.replace(".", "/").replace("«", "").replace("»", "") + ".lean")
             source.parent.mkdir(parents=True)
             for entry in (ROOT / ".lake/build/lib/lean/CnLaw").iterdir():
                 if entry.name != "Semantics":
@@ -108,11 +108,11 @@ class ConformanceTest(unittest.TestCase):
                 shutil.copy2(self.catalog_module(registered_catalog), root / "AuditCatalog.olean")
                 catalog_import = "import AuditCatalog\n"
                 registered_catalog = "AuditCatalog.entries"
-            driver.write_text("import " + MODULE + "\n" +
+            driver.write_text("import " + module + "\n" +
                               "import CnLawNormVerify.Discovery\n#eval discoverNormVerify\n" if discover else
-                              "import " + MODULE + "\n" +
+                              "import " + module + "\n" +
                               "import CnLawNormVerify.Conformance\n" + catalog_import +
-                              f'\n#eval auditSemantics ["{MODULE}"] {json.dumps(str(root.as_posix()))}' + (" true true" if strict_validity else " false false" if structures is not None else "")
+                              f'\n#eval auditSemantics ["{module}"] {json.dumps(str(root.as_posix()))}' + (" true true" if strict_validity else " false false" if structures is not None else "")
                               + (" " + structures if structures is not None else "")
                               + (" " + complete_sources if complete_sources is not None else "")
                               + (" [] [] true" if new_gate_advisory else "")
@@ -122,6 +122,13 @@ class ConformanceTest(unittest.TestCase):
             env["LEAN_PATH"] = tmp + os.pathsep + self.lean_path
             return subprocess.run(["lean", str(driver)], cwd=ROOT, env=env,
                                   capture_output=True, text=True, encoding="utf-8")
+
+    def test_numbered_module_reads_source_and_still_checks_authored_declarations(self):
+        result = self.audit("namespace Probe\ndef unbound : Nat := 3\nend Probe\n",
+                            module="CnLaw.Semantics.Shared.«001-ArchitectureTestFixture»")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Probe.unbound: unclassified", result.stdout)
+        self.assertNotIn("no such file", result.stdout)
 
     def test_printed_items_keep_exact_delimiters_and_reject_combined_quotations(self):
         source = """import CnLawNormVerify.Comparison

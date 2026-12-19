@@ -1484,7 +1484,8 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
     -- Follow the actual per-module import DAG, not the union across unrelated
     -- modules in a full inventory.
     let mut imports := moduleIndex.getD m #[]
-    if let some idx := imports[0]?.bind env.getModuleIdx? then
+    let #[ownerModule] := imports | throwError "expected one imported module for {m}"
+    if let some idx := env.getModuleIdx? ownerModule then
       for imp in env.header.moduleData[idx]!.imports do
         if let some depIdx := env.getModuleIdx? imp.module then
           if (env.getDeprecatedModuleByIdx? depIdx).isSome then
@@ -1507,7 +1508,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       if let some idx := env.getModuleIdx? dep then
         imports := imports ++ (env.header.moduleData[idx]!.imports.map (·.module))
 
-    let src ← IO.FS.readFile (sourceRoot ++ "/" ++ m.replace "." "/" ++ ".lean")
+    let src ← IO.FS.readFile (Lean.modToFilePath ⟨sourceRoot⟩ ownerModule "lean")
     let fmap := src.toFileMap
     for (n, c) in byModule.getD m #[] do
       unless (match c with | .defnInfo _ | .inductInfo _ | .opaqueInfo _ | .thmInfo _ => true | _ => false) do continue
