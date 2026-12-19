@@ -178,12 +178,10 @@ formalized_article article6
     | NOUN
       | NOUN "社会主义" =>
           use_term stateNature.socialismTerm =>
-            model_word retainedIdeology : ObjectId := stateNature.ideology
-              at_slot ⟨`retainedIdeology, .nominal⟩ =>
+            model_word retainedIdeology : ObjectId := stateNature.ideology =>
                 { explanation := "复用第一条的社会主义，只限定本句公有制。", value := .term retainedIdeology }
       | NOUN "公有制" =>
-          model_word owner : ObjectId := publicOwnershipFoundation.publicOwnership
-            at_slot ⟨`owner, .nominal⟩ =>
+          model_word owner : ObjectId := publicOwnershipFoundation.publicOwnership =>
             { explanation := "沿用首句所说的公有制，两项谓语均属于这个制度层次。",
               value := .term owner }
     -- AI 层级原文：动词短语｜消灭人剥削人的制度，实行各尽所能，按劳分配的原则
@@ -191,8 +189,7 @@ formalized_article article6
       -- AI 层级原文：动词短语｜消灭人剥削人的制度
       | VERB
         | VERB "消灭" =>
-            model_word abolish : ObjectId := ⟨"cn.constitution.art6.eliminateExploitationSystem"⟩
-              at_slot ⟨`abolish, .predicate⟩ =>
+            model_word abolish : ObjectId := ⟨"cn.constitution.art6.eliminateExploitationSystem"⟩ =>
               { explanation := "本句以「人剥削人的制度」为对象，不由此推断个案没有剥削事实。",
                 value := .term abolish }
         -- AI 层级原文：名词短语｜人剥削人的制度
@@ -202,35 +199,29 @@ formalized_article article6
             -- AI 层级原文：动词短语｜人剥削人
             | VERB bind_selected exploitationRoles := (exploiterKind, exploitedKind, exploitationAct)
               | NOUN "人" =>
-                  model_word exploiterKind : (Lean.Name × UD.DepRel) := (`person, .nsubj)
-                    at_slot ⟨`exploiterKind, .predicate⟩ =>
+                  model_word exploiterKind : (Lean.Name × UD.DepRel) := (`person, .nsubj) =>
                       { explanation := "剥削关系的行为主体类别；不指认现实个人。"
                         value := .term exploiterKind }
               | VERB "剥削" =>
-                  model_word exploitationAct : ObjectId := ⟨"cn.constitution.art6.exploitationRelation"⟩
-                    at_slot ⟨`exploitationAct, .predicate⟩ =>
+                  model_word exploitationAct : ObjectId := ⟨"cn.constitution.art6.exploitationRelation"⟩ =>
                       { explanation := "制度限定所指的关系；本句不据此认定个案的事实或制裁。"
                         value := .term exploitationAct }
               | NOUN "人" =>
-                  model_word exploitedKind : (Lean.Name × UD.DepRel) := (`person, .obj)
-                    at_slot ⟨`exploitedKind, .predicate⟩ =>
+                  model_word exploitedKind : (Lean.Name × UD.DepRel) := (`person, .obj) =>
                       { explanation := "受剥削的一方属于人的类别；不等同于前面的行为主体。"
                         value := .term exploitedKind }
             | PART "的" =>
-                model_word systemModifier : UD.DepRel := .acl
-                  at_slot ⟨`systemModifier, .modifier⟩ =>
+                model_word systemModifier : UD.DepRel := .acl =>
                   { explanation := "人剥削人整个关系限定制度。", value := .term systemModifier }
           | NOUN "制度" =>
-              model_word exploitation : ObjectId := ⟨"cn.constitution.art6.systemOfExploitation"⟩
-                at_slot ⟨`exploitation, .nominal⟩ =>
+              model_word exploitation : ObjectId := ⟨"cn.constitution.art6.systemOfExploitation"⟩ =>
                 { explanation := "被说明的对象是制度，不把两个「人」当成已经指明的现实个人。",
                   value := .term exploitation }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜实行各尽所能，按劳分配的原则
       | VERB .conj
         | VERB "实行" =>
-            model_word implement : ObjectId := ⟨"cn.constitution.art6.implementDistributionPrinciples"⟩
-              at_slot ⟨`implement, .predicate⟩ =>
+            model_word implement : ObjectId := ⟨"cn.constitution.art6.implementDistributionPrinciples"⟩ =>
               { explanation := "作用于两个并列成分所限定的原则，不与消灭制度合成同一行为。",
                 value := .term implement }
         -- AI 层级原文：名词短语｜各尽所能，按劳分配的原则
@@ -240,23 +231,19 @@ formalized_article article6
             -- AI 层级原文：动词短语｜各尽所能
             | VERB bind_selected contributionRule := (eachContributor, contribution, ability)
               | ADV "各" =>
-                  model_word eachContributor : CnLaw.LegalModel.ScopeQuantifier := .universal
-                    at_slot ⟨`eachContributor, .predicate⟩ =>
+                  model_word eachContributor : CnLaw.LegalModel.ScopeQuantifier := .universal =>
                     { explanation := "分指各自所能，不把个人能力换成统一标准。", value := .term eachContributor }
               | VERB "尽" =>
-                  model_word contribution : ObjectId := ⟨"cn.constitution.art6.contributeAccordingToAbility"⟩
-                    at_slot ⟨`contribution, .predicate⟩ =>
+                  model_word contribution : ObjectId := ⟨"cn.constitution.art6.contributeAccordingToAbility"⟩ =>
                     { explanation := "贡献一侧的原则，不能从能力推定具体贡献数额。",
                       value := .term contribution }
               -- AI 层级原文：名词短语｜所能
               | NOUN
                 | PART "所" =>
-                    model_word nominalizer : UD.DepRel := .obj
-                      at_slot ⟨`nominalizer, .nominal⟩ =>
+                    model_word nominalizer : UD.DepRel := .obj =>
                       { explanation := "所能整体作尽的宾语，能力归于各自。", value := .term nominalizer }
                 | AUX "能" =>
-                    model_word ability : ObjectId := ⟨"cn.constitution.art6.individualAbility"⟩
-                      at_slot ⟨`ability, .nominal⟩ =>
+                    model_word ability : ObjectId := ⟨"cn.constitution.art6.individualAbility"⟩ =>
                       { explanation := "所能指各自的能力，不是分配数额的依据。", value := .term ability }
             | PUNCT "，" through .amended1993
             | PUNCT "、" retained_from .amended1999
@@ -266,27 +253,22 @@ formalized_article article6
               -- AI 层级原文：介词短语·修饰｜按劳
               | ADP .adjunction
                 | ADP "按" =>
-                    model_word byLabour : UD.DepRel := .advmod
-                      at_slot ⟨`byLabour, .modifier⟩ =>
+                    model_word byLabour : UD.DepRel := .advmod =>
                       { explanation := "按劳修饰分配，不修饰尽所能。", value := .term byLabour }
                 | NOUN "劳" =>
-                    model_word distributionLabour : ObjectId := ⟨"cn.constitution.art6.distributionLabour"⟩
-                      at_slot ⟨`distributionLabour, .modifier⟩ =>
+                    model_word distributionLabour : ObjectId := ⟨"cn.constitution.art6.distributionLabour"⟩ =>
                         { explanation := "「按」所引出的劳动依据；本句不定计量方法或比例。",
                           value := .term distributionLabour }
               | VERB "分配" =>
-                  model_word distribution : ObjectId := ⟨"cn.constitution.art6.distributeAccordingToWork"⟩
-                    at_slot ⟨`distribution, .predicate⟩ =>
+                  model_word distribution : ObjectId := ⟨"cn.constitution.art6.distributeAccordingToWork"⟩ =>
                     { explanation := "分配一侧的原则；1999 年的顿号使并列读法更明确，但不独自证明法律含义变更。",
                       value := .term distribution }
               , { description := "「按劳」限定整个分配原则；本层导出术语，版次模型由「分配」的类型化节点提供。" }
             | PART "的" =>
-                model_word principleModifier : UD.DepRel := .acl
-                  at_slot ⟨`principleModifier, .coordination⟩ =>
+                model_word principleModifier : UD.DepRel := .acl =>
                   { explanation := "两项并列内容共同限定原则。", value := .term principleModifier }
           | NOUN "原则" =>
-              model_word principle : ObjectId := ⟨"cn.constitution.art6.contributionAndDistributionPrinciple"⟩
-                at_slot ⟨`principle, .nominal⟩ =>
+              model_word principle : ObjectId := ⟨"cn.constitution.art6.contributionAndDistributionPrinciple"⟩ =>
                   { explanation := "同时承接各尽所能与按劳分配，不以一项代替另一项。"
                     value := .term principle }
     | PUNCT "。"
@@ -508,6 +490,23 @@ open CnLaw.Generated.Constitution.RetainedParagraphs
 
 private def editions : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
+
+-- Independent role and order oracle for the public readers across all six printings.
+#guard editions.all fun edition =>
+  ((publicOwnershipPrinciples.retainedSyntax edition).join).any fun tree =>
+    let expected : List (PhraseKind × List Lean.Name) :=
+      [(.nominal, [`retainedIdeology, `owner]),
+       (.predicate, [`abolish, `exploiterKind, `exploitationAct, `exploitedKind]),
+       (.modifier, [`systemModifier]),
+       (.nominal, [`exploitation]),
+       (.predicate, [`implement, `eachContributor, `contribution]),
+       (.nominal, [`nominalizer, `ability]),
+       (.modifier, [`byLabour, `distributionLabour]),
+       (.predicate, [`distribution]),
+       (.coordination, [`principleModifier]),
+       (.nominal, [`principle])]
+    tree.layout.requiredAnchors == expected.flatMap fun (role, keys) =>
+      keys.map fun key => ⟨key, role⟩
 
 private def rows := article6.reviewProjection.sentences
 

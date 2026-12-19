@@ -1163,6 +1163,23 @@ def ClauseTree.boundWordValueAt (node : ClauseTree Component)
     guard (word.text == spelling)
     return some bound
 
+/-- Read only a direct lexical child of its actual parent. A missing
+versioned word is absent, but a duplicated or misattached occurrence is invalid. -/
+def ClauseTree.localValueAt (tree : ClauseTree Component) (anchor : Anchor) (value : Value) :
+    Option (Option Value) := do
+  let hits := tree.subtrees.flatMap fun parent =>
+    parent.children.filterMap fun child =>
+      if child.value.cat.anchor.any (·.slot == anchor.slot) then
+        some (child.value.cat.anchor, ClauseTree.reviewPhraseKind parent.value
+          (parent.children.any (·.value.cat.dependency == some .conj)))
+      else none
+  match hits with
+  | [] => return none
+  | [(some actual, some role)] =>
+    guard (actual == anchor && role == anchor.role)
+    return some value
+  | _ => none
+
 def ClauseTree.components (node : ClauseTree Component) : List (SourceComponent Component) :=
   PhraseStructure.Tree.yield node
 
@@ -2904,6 +2921,10 @@ private def directPhraseRelation (line : TSyntax `articleIndentedLine) : Option 
 
 private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   match line with
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? retained_from $_start:term
+      $[through $_end:term]? $[=> $_review:term]?) => dep.any (·.getId == `conj)
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? through $_end:term
+      $[=> $_review:term]?) => dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]?) => dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? , $_note:term) =>
     dep.any (·.getId == `conj)
@@ -3171,6 +3192,31 @@ private partial def relationAnchors (subjects : Array Name) (s : Syntax) : Macro
   match s with
   | .node info k args => return .node info k (← args.mapM (relationAnchors subjects))
   | _ => return s
+
+/-- A selected word inherits its immediate phrase, never an adjacent
+phrase's role. The checked source projection independently verifies the
+actual parent in each printing, including optional conjuncts. -/
+private partial def selectedAnchors (role : TSyntax `term) (s : Syntax) : MacroM Syntax := do
+  if let `(model_word $id:ident : $ty:term := $v:term => $body:term) :=
+      (⟨s⟩ : TSyntax `term) then
+    let key := quote id.getId
+    return (← `(model_word $id:ident : $ty:term := $v:term at_slot (⟨$key, $role⟩ : Anchor) => $body)).raw
+  match s with
+  | .node info k args => return .node info k (← args.mapM (selectedAnchors role))
+  | _ => return s
+
+private partial def anchorSelectedLine (parent : TSyntax `term)
+    (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `articleIndentedLine) := do
+  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line |
+    return ⟨← selectedAnchors parent line.raw⟩
+  let role ← if tag.getId == `S then `(PhraseKind.sentence)
+    else if children.any directConjunct then `(PhraseKind.coordination)
+    else if marks.any (·.getId == `adjunction) then `(PhraseKind.modifier)
+    else if [`NOUN, `PROPN].contains tag.getId then `(PhraseKind.nominal)
+    else if [`VERB, `AUX, `ADJ].contains tag.getId then `(PhraseKind.predicate)
+    else pure parent
+  let nested ← children.mapM (anchorSelectedLine role)
+  `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
 
 private partial def selectedWords (s : Syntax) : Array Name :=
   if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
@@ -3538,7 +3584,7 @@ macro_rules
             for child in children do
               let (child, bindings) ← selectedPhrases child selected
               selected := bindings
-              prepared := prepared.push child
+              prepared := prepared.push (← anchorSelectedLine (← `(PhraseKind.sentence)) child)
           else if let some first := children[0]? then
             let (subject, groups) ← selectedPhrases first #[]
             if let #[group] := groups then
@@ -3566,10 +3612,11 @@ macro_rules
               def $bound : $nodeType := $nodeValue))
             if let some anchor := word.anchor then
               let atNode := mkIdentFrom bound (bound.getId.appendAfter "AtNode")
+              let read ← if inlineModel then `(ClauseTree.localValueAt) else `(ClauseTree.boundValueAt)
               clauseCommands := clauseCommands.push (← `(
                 @[legal_auxiliary "AI: edition-local access to this typed retained node"]
                 def $atNode (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) :=
-                  ClauseTree.boundValueAt tree $anchor $bound))
+                  $read tree $anchor $bound))
           if let some group := subjectGroup then
             let collection := mkIdentFrom group.name (mapping.getId ++ group.name.getId)
             let readers := group.members.map fun key =>
