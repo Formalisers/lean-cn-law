@@ -384,6 +384,19 @@ theorem art41WorkDualPermit_requires_both :
     (art41WorkDualPermit.expected ⟨.established, .negated, .negated, .established⟩).employerHiringLawful = .established := by
   decide
 
+/-- 第41条全分量全称刻画：对任意工作事实与三项证件三态，完整锁定双证要件与用人单位聘用合法性（含第48条永久居留例外）。 -/
+theorem art41WorkDualPermit_spec (r : ForeignerWorkPermitInput) :
+    ((art41WorkDualPermit.expected r).dualPermitSatisfied = .established ↔
+      r.foreignerWorkingInChina = .established ∧
+      r.holdsWorkPermit = .established ∧ r.holdsWorkResidencePermit = .established) ∧
+    ((art41WorkDualPermit.expected r).employerHiringLawful = .established ↔
+      r.foreignerWorkingInChina = .established ∧
+      ((r.holdsWorkPermit = .established ∧ r.holdsWorkResidencePermit = .established) ∨
+        r.holdsPermanentResidencePermit = .established)) := by
+  refine ⟨?_, ?_⟩
+  · simp [art41WorkDualPermit, whenConfirmed_iff, both_iff]
+  · simp [art41WorkDualPermit, whenConfirmed_iff, either_iff, both_iff]
+
 /-- 第42条：工作指导目录与外国留学生勤工助学管理制度制定权限。 -/
 @[legal_model] structure WorkGuidanceSystemInput where
   hrssAndForeignExpertsJointCatalogue : FactStatus

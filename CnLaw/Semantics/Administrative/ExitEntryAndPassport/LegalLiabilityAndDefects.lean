@@ -165,6 +165,26 @@ theorem art71_serious_optional_fine_floor_below_normal :
     normal.fineMaxFen < serious.fineMaxFen := by
   decide
 
+/-- 第71条全分量全称刻画：对任意四项行为三态与严重情节标志，完整锁定触发判定及一般/严重两档全部罚则字段。 -/
+theorem art71IllegalCrossingPenalty_spec (r : Art71IllegalCrossingInput) :
+    ((art71IllegalCrossingPenalty.expected r).liabilityTriggered = .established ↔
+      r.usedForgedAlteredOrFraudDoc = .established ∨ r.impersonatedOthersDoc = .established ∨
+      r.evadedBorderInspection = .established ∨ r.otherIllegalCrossing = .established) ∧
+    (r.seriousCircumstances = false →
+      (art71IllegalCrossingPenalty.expected r).band =
+        { mandatoryFineMinFen := 100_000, statedFineMinFen := 100_000, fineMaxFen := 500_000,
+          detentionMinDays := 0, detentionMaxDays := 0,
+          includesWarning := false, confiscateIllegalGains := false }) ∧
+    (r.seriousCircumstances = true →
+      (art71IllegalCrossingPenalty.expected r).band =
+        { mandatoryFineMinFen := 0, statedFineMinFen := 200_000, fineMaxFen := 1_000_000,
+          detentionMinDays := 5, detentionMaxDays := 10,
+          includesWarning := false, confiscateIllegalGains := false }) := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [art71IllegalCrossingPenalty, either_iff, or_assoc]
+  · intro h; simp [art71IllegalCrossingPenalty, h]
+  · intro h; simp [art71IllegalCrossingPenalty, h]
+
 /-! ## 第72条：协助他人非法出境入境（个人一般/严重与单位双罚） -/
 
 @[legal_model] structure DualSubjectLiabilityOutcome where
@@ -525,6 +545,16 @@ theorem art78_saturation_competence_and_guardian_boundaries (days : Nat) (hSat :
   simp [art78IllegalStayPenalty, Nat.min_def]
   omega
 
+/-- 第78条全分量全称刻画：对任意非法居留日数、周岁选项及监护失职三态，完整锁定按日计罚封顶公式、严重档拘留上下界、监护人罚款上限及监护责任触发三态。 -/
+theorem art78IllegalStayPenalty_spec (days : Nat) (ageYears : Option Nat) (guardianNeglect : FactStatus) :
+    let out := art78IllegalStayPenalty.expected days ageYears guardianNeglect
+    out.seriousFineFen = Nat.min (50_000 * days) 1_000_000 ∧
+    out.seriousDetentionMinDays = 5 ∧
+    out.seriousDetentionMaxDays = 15 ∧
+    out.guardianFineMaxFen = 100_000 ∧
+    out.guardianPenaltyApplies = (test? ageYears (fun a => decide (a < 16))).and guardianNeglect := by
+  simp [art78IllegalStayPenalty]
+
 /-! ## 第79条：容留藏匿、协助逃避检查及为非法居留外国人违法提供证件 -/
 
 @[legal_model] def art79HarboringIllegalForeigner :
@@ -571,11 +601,12 @@ theorem art79_tiers_and_comparison_with_art72 :
   introducerIndividualFineFen : Nat
   introducerUnitFineFen : Nat
   employerFineFen : Nat
-  introducerAndEmployerConfiscateGains : Bool
+  /-- 第80条第2款、第3款“有违法所得的，没收违法所得”：按是否查明违法所得三态输出，不推定已有所得。 -/
+  introducerAndEmployerConfiscateGains : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art80IllegalEmploymentPenalties :
-    LegalModel (Bool → Nat → Art80IllegalWorkOutcome) :=
+    LegalModel (Bool → Nat → FactStatus → Art80IllegalWorkOutcome) :=
   ⟨{ source := ⟨⟨.registered "cn_04_058", "2013-07-01", ArticleId.ordinary 80, "1"⟩,
         "外国人非法就业的，处五千元以上二万元以下罚款；情节严重的，处五日以上十五日以下拘留，并处五千元以上二万元以下罚款。"⟩
      methods := [.literal, .systematic]
@@ -587,11 +618,11 @@ theorem art79_tiers_and_comparison_with_art72 :
          "非法聘用外国人的，处每非法聘用一人一万元，总额不超过十万元的罚款；有违法所得的，没收违法所得。"⟩,
         .relatedProvision, "第80条第3款规定非法聘用每人1万元、总额封顶10万元及没收违法所得。"⟩
      ]
-     conclusion := "外国人非法就业一般与情节严重档罚款区间均为5,000至20,000元（严重档新增5至15日拘留）；介绍非法就业每人5,000元（个人10人封顶5万元、单位20人封顶10万元）；非法聘用每人10,000元（10人封顶10万元）；介绍与聘用均没收违法所得。"
-     scopeNote := "精确刻画个人/单位介绍在1–10人区间数额完全相等、第11人起分化，及单人聘用定额（1万元）低于非法就业者个人上限（2万元）的结构特征。"
+     conclusion := "外国人非法就业一般与情节严重档罚款区间均为5,000至20,000元（严重档新增5至15日拘留）；介绍非法就业每人5,000元（个人10人封顶5万元、单位20人封顶10万元）；非法聘用每人10,000元（10人封顶10万元）；介绍与聘用有违法所得的，没收违法所得（无所得或不明确时不推定已有所得）。"
+     scopeNote := "精确刻画个人/单位介绍在1–10人区间数额完全相等、第11人起分化，及单人聘用定额（1万元）低于非法就业者个人上限（2万元）的结构特征；没收违法所得严格以违法所得三态为前提。"
      assumptions := ["金额以整数分计：5,000元 = 500,000分，10,000元 = 1,000,000分，50,000元 = 5,000,000分，100,000元 = 10,000,000分。"]
-     externalFacts := ["外国人非法就业是否情节严重及非法介绍/聘用人数。"] },
-   fun workerSerious persons =>
+     externalFacts := ["外国人非法就业是否情节严重、非法介绍/聘用人数及是否存在违法所得。"] },
+   fun workerSerious persons hasIllegalGains =>
      { workerBand :=
          { mandatoryFineMinFen := 500_000, statedFineMinFen := 500_000, fineMaxFen := 2_000_000,
            detentionMinDays := if workerSerious then 5 else 0,
@@ -600,26 +631,68 @@ theorem art79_tiers_and_comparison_with_art72 :
        introducerIndividualFineFen := Nat.min (500_000 * persons) 5_000_000
        introducerUnitFineFen := Nat.min (500_000 * persons) 10_000_000
        employerFineFen := Nat.min (1_000_000 * persons) 10_000_000
-       introducerAndEmployerConfiscateGains := true }⟩
+       introducerAndEmployerConfiscateGains := hasIllegalGains }⟩
 
-/-- 精确算术定理（第80条饱和阈值、1–10人个人/单位等额段与1人聘用低于就业上限反差）：
-1. `persons ≤ 10` 时，介绍个人与介绍单位罚款完全相等；`11 ≤ persons` 时单位罚款严格大于个人；
-2. 介绍个人满10人（5万元）、介绍单位满20人（10万元）、非法聘用满10人（10万元）后边际罚款均为0；
-3. 当 `persons = 1` 时，非法聘用定额罚款（10,000元）严格低于非法就业外国人个人罚款上限（20,000元）。 -/
-theorem art80_saturation_and_single_person_contrast (n : Nat) :
-    (n ≤ 10 → (art80IllegalEmploymentPenalties.expected false n).introducerIndividualFineFen =
-      (art80IllegalEmploymentPenalties.expected false n).introducerUnitFineFen) ∧
-    (11 ≤ n → (art80IllegalEmploymentPenalties.expected false n).introducerIndividualFineFen <
-      (art80IllegalEmploymentPenalties.expected false n).introducerUnitFineFen) ∧
-    (20 ≤ n → (art80IllegalEmploymentPenalties.expected false n).introducerUnitFineFen = 10_000_000) ∧
-    (10 ≤ n → (art80IllegalEmploymentPenalties.expected false n).employerFineFen = 10_000_000) ∧
-    (art80IllegalEmploymentPenalties.expected false 1).employerFineFen <
-      (art80IllegalEmploymentPenalties.expected false 1).workerBand.fineMaxFen := by
-  refine ⟨?_, ?_, ?_, ?_, by decide⟩
+/-- 第80条全分量全称刻画与饱和阈值/单人反差定理：
+对任意严重情节标志 `workerSerious`、任意人数 `n : Nat` 与任意违法所得三态 `hasIllegalGains`，同时锁定：
+1. 三项按人乘算取封顶的完整等式：介绍个人 `min(500,000 * n, 5,000,000)`、介绍单位 `min(500,000 * n, 10,000,000)`、
+   非法聘用 `min(1,000,000 * n, 10,000,000)`（排除 11 人起个人上限下移至 4.5 万元或聘用 2 人少计为 1 万元等错接）；
+2. 非法就业者一般档（罚款 5,000–20,000 元、拘留 0 日）与严重档（罚款 5,000–20,000 元不变、拘留 5–15 日）的完整罚幅（排除拘留恒 0）；
+3. 没收违法所得严格依 `hasIllegalGains` 三态决定（无所得为 `.negated`、未明为 `.undetermined`，绝不推定已有所得），就业者本人无没收配置；
+4. 原饱和与比较结论：`n ≤ 10` 时介绍个人与单位等额、`11 ≤ n` 时单位严格大于个人，三项分别满 10/20/10 人后封顶，
+   且单人聘用（1 万元）严格低于非法就业者个人上限（2 万元）。 -/
+theorem art80_saturation_and_single_person_contrast
+    (workerSerious : Bool) (n : Nat) (hasIllegalGains : FactStatus) :
+    let out := art80IllegalEmploymentPenalties.expected workerSerious n hasIllegalGains
+    out.introducerIndividualFineFen = Nat.min (500_000 * n) 5_000_000 ∧
+    out.introducerUnitFineFen = Nat.min (500_000 * n) 10_000_000 ∧
+    out.employerFineFen = Nat.min (1_000_000 * n) 10_000_000 ∧
+    out.workerBand.mandatoryFineMinFen = 500_000 ∧
+    out.workerBand.statedFineMinFen = 500_000 ∧
+    out.workerBand.fineMaxFen = 2_000_000 ∧
+    out.workerBand.includesWarning = false ∧
+    out.workerBand.confiscateIllegalGains = false ∧
+    (workerSerious = false → out.workerBand.detentionMinDays = 0 ∧ out.workerBand.detentionMaxDays = 0) ∧
+    (workerSerious = true → out.workerBand.detentionMinDays = 5 ∧ out.workerBand.detentionMaxDays = 15) ∧
+    out.introducerAndEmployerConfiscateGains = hasIllegalGains ∧
+    (n ≤ 10 → out.introducerIndividualFineFen = out.introducerUnitFineFen) ∧
+    (11 ≤ n → out.introducerIndividualFineFen < out.introducerUnitFineFen) ∧
+    (10 ≤ n → out.introducerIndividualFineFen = 5_000_000) ∧
+    (20 ≤ n → out.introducerUnitFineFen = 10_000_000) ∧
+    (10 ≤ n → out.employerFineFen = 10_000_000) ∧
+    (art80IllegalEmploymentPenalties.expected workerSerious 1 hasIllegalGains).employerFineFen <
+      (art80IllegalEmploymentPenalties.expected workerSerious 1 hasIllegalGains).workerBand.fineMaxFen := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro h; simp [art80IllegalEmploymentPenalties, h]
+  · intro h; simp [art80IllegalEmploymentPenalties, h]
   · intro h; simp only [art80IllegalEmploymentPenalties, Nat.min_def]; split <;> split <;> omega
   · intro h; simp only [art80IllegalEmploymentPenalties, Nat.min_def]; split <;> split <;> omega
   · intro h; simp only [art80IllegalEmploymentPenalties, Nat.min_def]; split <;> omega
   · intro h; simp only [art80IllegalEmploymentPenalties, Nat.min_def]; split <;> omega
+  · intro h; simp only [art80IllegalEmploymentPenalties, Nat.min_def]; split <;> omega
+  · simp [art80IllegalEmploymentPenalties]
+
+/-- 第80条关键边界跃迁与反模型排错校验：
+显性复验 10→11 人、19→20 人、聘用 2 人（区分有/无/未明违法所得）及仅翻转严重位（一般档→严重档），
+排除 11 人起个人上限错降 4.5 万元、拘留恒 0、聘用 2 人错计 1 万元与无所得时误推没收四种偏差。 -/
+theorem art80_boundary_transitions_and_severe_toggle :
+    (art80IllegalEmploymentPenalties.expected false 10 .negated).introducerIndividualFineFen = 5_000_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 11 .negated).introducerIndividualFineFen = 5_000_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 10 .negated).introducerUnitFineFen = 5_000_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 11 .negated).introducerUnitFineFen = 5_500_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 10 .negated).introducerAndEmployerConfiscateGains = .negated ∧
+    (art80IllegalEmploymentPenalties.expected false 19 .negated).introducerUnitFineFen = 9_500_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 20 .negated).introducerUnitFineFen = 10_000_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 2 .established).employerFineFen = 2_000_000 ∧
+    (art80IllegalEmploymentPenalties.expected false 2 .established).introducerAndEmployerConfiscateGains = .established ∧
+    (art80IllegalEmploymentPenalties.expected false 2 .undetermined).introducerAndEmployerConfiscateGains = .undetermined ∧
+    (art80IllegalEmploymentPenalties.expected false 1 .negated).workerBand.detentionMinDays = 0 ∧
+    (art80IllegalEmploymentPenalties.expected false 1 .negated).workerBand.detentionMaxDays = 0 ∧
+    (art80IllegalEmploymentPenalties.expected true 1 .negated).workerBand.mandatoryFineMinFen = 500_000 ∧
+    (art80IllegalEmploymentPenalties.expected true 1 .negated).workerBand.fineMaxFen = 2_000_000 ∧
+    (art80IllegalEmploymentPenalties.expected true 1 .negated).workerBand.detentionMinDays = 5 ∧
+    (art80IllegalEmploymentPenalties.expected true 1 .negated).workerBand.detentionMaxDays = 15 := by
+  decide
 
 /-! ## 第81条：限期出境、公安部驱逐出境（最终决定）与精确公历10年不准入境 -/
 
@@ -771,6 +844,21 @@ theorem art83_para2_unbounded_linear_growth (n : Nat) (h : 21 ≤ n) :
   simp [art83TransportPenalties]
   omega
 
+/-- 第83条全分量全称刻画：对任意违规输入与载运人数，完整锁定第1款触发与罚幅、第2款按人线性上下界及合理预防免减标志。 -/
+theorem art83TransportPenalties_spec (r : Art83TransportPenaltyInput) :
+    let out := art83TransportPenalties.expected r
+    (out.para1Triggered = .established ↔
+      r.unauthorizedCrossingOrPortChange = .established ∨
+      r.untruthfulDeclOrRefusedAssistance = .established ∨
+      r.unlawfulEmbarkDisembarkOrLoadUnload = .established) ∧
+    out.para1FineMinFen = 500_000 ∧
+    out.para1FineMaxFen = 5_000_000 ∧
+    out.para2UnmitigatedFineMinFen = 500_000 * r.barredPersonsCarried ∧
+    out.para2UnmitigatedFineMaxFen = 1_000_000 * r.barredPersonsCarried ∧
+    out.eligibleForMitigationOrExemption = r.provedReasonablePrecautions := by
+  refine ⟨?_, rfl, rfl, rfl, rfl, rfl⟩
+  simp [art83TransportPenalties, either_iff]
+
 /-! ## 第84条：船舶搭靠、路线航线与驶入非开放口岸罚则 -/
 
 @[legal_model] structure Art84VesselRouteOffenseInput where
@@ -891,7 +979,7 @@ theorem art86_on_site_500yuan_reachability (organ : FactStatus) (fineFen : Nat) 
     art86BorderOnSiteDecision.expected .established
       ((art78IllegalStayPenalty.expected 2 none .negated).seriousFineFen) = .negated ∧
     art86BorderOnSiteDecision.expected .established
-      ((art80IllegalEmploymentPenalties.expected false 1).workerBand.mandatoryFineMinFen) = .negated ∧
+      ((art80IllegalEmploymentPenalties.expected false 1 .negated).workerBand.mandatoryFineMinFen) = .negated ∧
     art86BorderOnSiteDecision.expected .established
       ((art84VesselRoutePenalties.expected ⟨.established, .negated, .negated⟩).fineMinFen) = .negated := by
   refine ⟨?_, ?_, ?_, by decide, by decide, by decide, by decide, by decide,
