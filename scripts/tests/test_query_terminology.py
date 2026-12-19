@@ -76,6 +76,31 @@ class TerminologyLookup(unittest.TestCase):
             {"id": "second.term", "term": "同名", "models": []},
         ]}
 
+    def test_same_declaration_moves_without_selecting_a_homonym_or_a_use(self):
+        row = self.index["entries"][0]
+        row.update(source="law:v1:5:2", printedSources=["law:v1:5:2", "law:v2:6:3"],
+                   occurrences=[{"source": "law:v2:7:1"}],
+                   recordedWindows=[{"edition": "v1", "window": {"from": 20000101, "until": 20100101}},
+                                    {"edition": "v2", "window": {"from": 20100101, "until": None}}])
+        def select(day=None, edition=None):
+            return MODULE.lookup(self.index, "同名", day, edition=edition)["matches"][0]
+        self.assertEqual(select()["selectionStatus"], "not-requested")
+        self.assertEqual(select("2009-12-31")["selectedDefinition"]["source"], "law:v1:5:2")
+        self.assertEqual(select("2010-01-01")["selectedDefinition"]["source"], "law:v2:6:3")
+        self.assertEqual(select(edition="v1")["selectedDefinition"]["source"], "law:v1:5:2")
+        self.assertEqual(select(edition="absent")["selectionStatus"], "unavailable")
+        with self.assertRaises(ValueError):
+            select("2010-01-01", "v1")
+        row["recordedWindows"][0]["window"]["until"] = None
+        self.assertEqual(select("2010-01-01")["selectionStatus"], "ambiguous")
+        row["recordedWindows"][0]["window"] = None
+        self.assertEqual(select("2010-01-01")["selectionStatus"], "unknown")
+        row["printedSources"].pop()
+        self.assertEqual(select(edition="v2")["selectionStatus"], "unavailable")
+        del row["printedSources"]
+        self.assertEqual(select(edition="v2")["selectedDefinition"]["locationStatus"], "unrecorded")
+        self.assertNotIn("source", select(edition="v2")["selectedDefinition"])
+
     def test_homonyms_and_competing_models_are_not_merged(self):
         result = MODULE.lookup(self.index, "同名")
         self.assertEqual([2, 0], [term["candidateCount"] for term in result["matches"]])

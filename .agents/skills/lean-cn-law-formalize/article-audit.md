@@ -42,3 +42,9 @@ article_lineage mixed from earlierSide to laterSide where
 ```
 
 运行 `lake build CnLaw.Syntax.Continuity` 及测试所导入的条文模块，再运行 `lake env lean Tests/Constitution/ConstitutionSourceRelocation.lean`。在副本中删去上面的拆分关系，保留其余标记，`mixed.complete` 应失败。另试重复标父子、错版、路径越界和缺档。该宏在声明处检查两侧原文覆盖，不判断拆分的法律含义。仍需用独立的版次清单核对是否少交整组，以及是否漏掉受影响的条文。第一条的五次相邻版次检查在条末，不能据此推定其他条已核。
+
+## 查术语的各版出处
+
+用 `python3 scripts/query_terminology.py --index .lake/terminology-catalogue.sqlite --require-full-at <索引提交> 法律` 查看每个声明的 `definitionHistory`。同名分列，引用另见 `occurrences`。需要指定底本时加 `--edition 2018-03-11`，按案件日期查则加 `--at 1999-03-15`，两者只选一个。日期只在生效窗口唯一且没有未知窗口时自动选版。例中 1999 年 3 月 14 日对应第五条第二款，次日对应第三款。
+
+先核 `selectionStatus`，再读 `selectedDefinition`。版次唯一也可能只有沿用窗口，`locationStatus` 为 `unrecorded` 时回查该版档案，不把首版条号当作本版出处。声明沿用不证明解释当然适用。跨声明的拆分、合并须另查树上的沿革标记，不能按同名归并。

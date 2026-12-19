@@ -177,12 +177,60 @@ def lexical_match(definition: dict, query: str) -> bool:
                              definition.get("english"), definition.get("chinese")))
 
 
+def definition_history(entry: dict, day: int | None, edition: str | None) -> dict:
+    """One declaration, its recorded windows, and only its defining locations."""
+    origins = entry.get("printedDefinitions")
+    if origins is None:
+        origins = [{**entry, "source": source} for source in
+                   entry.get("printedSources", [entry.get("source", "")])]
+    by_edition = {}
+    for origin in origins:
+        parts = origin["source"].rsplit(":", 3)
+        if len(parts) == 4 and parts[0] == entry.get("source", "").rsplit(":", 3)[0]:
+            by_edition.setdefault(parts[1], []).append(origin)
+    history = []
+    for record in entry.get("recordedWindows", []):
+        key = record.get("edition")
+        locations = by_edition.get(key, [])
+        item = {**record, "locationStatus": "unique" if len(locations) == 1 else
+                "ambiguous" if locations else "unrecorded"}
+        if len(locations) == 1:
+            item.update({field: locations[0][field] for field in
+                         ("source", "quotation", "firstToken", "tokenCount", "sourceSegments")
+                         if field in locations[0]})
+        history.append(item)
+    if edition is None and day is None:
+        return {"definitionHistory": history, "selectionStatus": "not-requested"}
+    if edition is not None:
+        candidates = [item for item in history if item["edition"] == edition]
+        status = "unavailable"
+    else:
+        candidates = [item for item in history if item["window"] is not None and
+                      item["window"]["from"] <= day and
+                      (item["window"]["until"] is None or day < item["window"]["until"])]
+        if len(candidates) <= 1 and (not history or any(item["window"] is None for item in history)):
+            return {"definitionHistory": history, "selectionStatus": "unknown"}
+        status = "outside-recorded-windows"
+    if len(candidates) > 1 or (candidates and candidates[0]["locationStatus"] == "ambiguous"):
+        status = "ambiguous"
+    elif candidates and (not candidates[0].get("edition") or
+                         (candidates[0]["locationStatus"] != "unique" and
+                          ("printedSources" in entry or "printedDefinitions" in entry))):
+        status = "unavailable"
+    elif candidates:
+        return {"definitionHistory": history, "selectionStatus": "unique",
+                "selectedDefinition": candidates[0]}
+    return {"definitionHistory": history, "selectionStatus": status}
+
+
 def lookup(index: dict, term: str, effective_on: str | None = None, *,
            country: str | None = None, department: str | None = None,
-           law: str | None = None, article: str | None = None,
+           law: str | None = None, article: str | None = None, edition: str | None = None,
            page: int = 1, page_size: int = 20) -> dict:
     if page < 1 or not 1 <= page_size <= 100:
         raise ValueError("page must be positive and page size must be between 1 and 100")
+    if edition is not None and effective_on is not None:
+        raise ValueError("choose either an edition or an effective date")
     matches = [entry for entry in index["entries"]
                if term in (entry["term"], entry["id"], entry.get("definition"))
                or lexical_match(entry.get("lexical", {}), term)]
@@ -215,6 +263,7 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
                                **({"occurrences": occurrences} if "occurrences" in row else {})})
         matches = scoped
     def page_occurrences(row: dict) -> dict:
+        row = {**row, **definition_history(row, day, edition)}
         if "occurrences" not in row:
             return row
         start = (page - 1) * page_size
@@ -225,10 +274,12 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
     result = {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
               "query": term, "found": bool(matches or definitions), **filters,
               **({"lexicalDefinitions": definitions} if definitions else {})}
+    day = date_key(effective_on) if effective_on is not None else None
+    if edition is not None:
+        result["edition"] = edition
     if effective_on is None:
         return {**result, "matches": [page_occurrences({**row, "candidateCount": len(row["models"])})
                                       for row in matches]}
-    day = date_key(effective_on)
     dated = []
     for row in matches:
         models = [{**m, "recordedSourceStatus": source_status(m, day)} for m in row["models"]]
@@ -461,7 +512,7 @@ def main() -> None:
     parser.add_argument("--also", action="append", default=[], metavar="TERM",
                         help="search an additional candidate in the same pass (repeatable)")
     parser.add_argument("--edition", metavar="YYYY-MM-DD",
-                        help="exact archived edition for --before-article")
+                        help="exact definition edition or archive edition for --before-article")
     parser.add_argument("--compiled-syntax", type=Path, action="append", default=[],
                         help="optional compiled sentence JSON for exact node locations")
     parser.add_argument("--refresh", action="store_true", help="rebuild and export an index")
@@ -525,8 +576,10 @@ def main() -> None:
         except (OSError, AssertionError, ValueError, KeyError, TypeError) as error:
             parser.error(str(error) or "registered archive failed verification")
         return
-    if args.edition or args.compiled_syntax or args.also or args.before_paragraph is not None:
-        parser.error("--edition, --compiled-syntax, --also and --before-paragraph require --before-article")
+    if args.edition is not None and (not args.edition or not args.term or args.at or args.source_search):
+        parser.error("--edition requires an indexed term and cannot be combined with --at or --source-search")
+    if args.compiled_syntax or args.also or args.before_paragraph is not None:
+        parser.error("--compiled-syntax, --also and --before-paragraph require --before-article")
     if args.source_search:
         if args.term is None or any((
                 args.require_full_at, args.refresh, args.module, args.from_compiled, args.check_new_against,
@@ -559,7 +612,7 @@ def main() -> None:
         try:
             answer = lookup_database(args.index, args.require_full_at, args.term, args.at,
                                      country=args.country, department=args.department, law=args.law,
-                                     article=args.article, page=args.page, page_size=args.page_size)
+                                     article=args.article, edition=args.edition, page=args.page, page_size=args.page_size)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         print(json.dumps(answer, ensure_ascii=False, indent=2))
@@ -614,7 +667,7 @@ def main() -> None:
                          "or --refresh to build a compiled index")
         print(json.dumps(lookup(snapshot or json.loads(args.index.read_text(encoding="utf-8")), args.term, args.at,
                                 country=args.country, department=args.department, law=args.law,
-                                article=args.article, page=args.page, page_size=args.page_size),
+                                article=args.article, edition=args.edition, page=args.page, page_size=args.page_size),
                          ensure_ascii=False, indent=2))
     elif not args.refresh and not args.check_new_against:
         parser.error("provide a term or --refresh")
