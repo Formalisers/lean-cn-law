@@ -94,3 +94,25 @@ private def inspectedOrgan : ObjectId := ⟨"case.organ"⟩
     if action == serveAndAnswer.maintainContact && qual == serveAndAnswer.closeContact then .undetermined
     else .established)).filter (·.2.2 == .undetermined)
   == [(serveAndAnswer.maintainContact, serveAndAnswer.contact, .undetermined)]
+
+private def official : ObjectId := ⟨"case.public-official"⟩
+private def thisAppointment : ObjectId := ⟨"case.exact-thisAppointment"⟩
+private def otherAppointment : ObjectId := ⟨"case.unrelated-thisAppointment"⟩
+
+private def verifiedOath (forAppointment : ObjectId) (publicEvidence : FactStatus) :=
+  constitutionalOath.assessOccurrence .established official thisAppointment
+    (fun who whereId job cls => if who == official && whereId == constitutionalOath.staffState &&
+      job == constitutionalOath.staffWork && cls == constitutionalOath.stateWorker then .established else .negated)
+    (fun who key act time => if who == official && key == thisAppointment && act == constitutionalOath.takingOffice &&
+      time == constitutionalOath.officeMoment then .established else .negated)
+    (fun _ _ law rule => if law == constitutionalOath.statute && rule == constitutionalOath.procedureSource
+      then .established else .negated)
+    (fun who key performance oath document => if who == official && key == forAppointment &&
+      performance == constitutionalOath.perform && oath == constitutionalOath.swearOath &&
+      document == constitutionalOath.constitution then .established else .negated)
+    (fun who key method => if who == official && key == forAppointment && method == constitutionalOath.publicly
+      then publicEvidence else .negated)
+
+#guard verifiedOath thisAppointment .established == (.established, .established, .established)
+#guard verifiedOath thisAppointment .undetermined == (.established, .established, .undetermined)
+#guard verifiedOath otherAppointment .established == (.established, .established, .negated)

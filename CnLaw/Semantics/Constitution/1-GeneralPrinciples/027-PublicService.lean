@@ -352,9 +352,15 @@ formalized_article article27
   | S constitutionalOath source 27 "3" retained_from .amended2018
     -- AI 层级原文：名词短语｜国家工作人员
     | NOUN
-      | NOUN "国家"
-      | NOUN "工作"
-      | NOUN "人员"
+      | NOUN "国家" =>
+          model_word staffState : OrgId := widerEducation.staffState =>
+            { explanation := "限定国家工作人员身份，不直接指定某一职务。", value := .term staffState }
+      | NOUN "工作" =>
+          model_word staffWork : ObjectId := widerEducation.publicWork =>
+            { explanation := "与国家工作人员的工作限定一致。", value := .term staffWork }
+      | NOUN "人员" =>
+          model_word stateWorker : ObjectId := widerEducation.stateStaff =>
+            { explanation := "复用第十九条，不另起一组适用人员。", value := .term stateWorker }
       , { formalization := fun node => use_term widerEducation.stateWorkerTerm => node }
     -- AI 层级原文：动词短语｜就职时应当依照法律规定公开进行宪法宣誓
     | VERB
@@ -363,9 +369,13 @@ formalized_article article27
         | VERB "就职" =>
             model_word takingOffice : ObjectId := ⟨"cn.constitution.art27.takingOffice"⟩ =>
               { explanation := "宪法义务的时点条件，不是全体在职者每一时刻都宣誓。", value := .term takingOffice }
-        | NOUN "时"
+        | NOUN "时" =>
+            model_word officeMoment : ObjectId := ⟨"cn.constitution.art27.takingOfficeTime"⟩ =>
+              { explanation := "约束的是就职时点，而不是任职期间任一时刻。", value := .term officeMoment }
         , { description := "明确时间条件是就职时，不把任何在职期间都当作发生了新的宣誓义务。" }
-      | AUX "应当"
+      | AUX "应当" =>
+          model_word dutyKind : NKind := .duty =>
+            { explanation := "公开宣誓是就职义务，不由此认定未宣誓的任职效力。", value := .term dutyKind }
       -- AI 层级原文：介词短语·修饰｜依照法律规定
       | ADP .adjunction
         | ADP "依照" =>
@@ -376,7 +386,9 @@ formalized_article article27
                 value := .term procedureEvidence }
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
-          | NOUN "法律"
+          | NOUN "法律" =>
+              model_word statute : ObjectId := ⟨"cn.constitution.art27.oathProcedureStatute"⟩ =>
+                { explanation := "具体程序依据在适用的法律中查证，不以宪法条文代替程序细则。", value := .term statute }
           | NOUN "规定" =>
               model_word procedureSource : ObjectId := ⟨"cn.constitution.art27.procedureSource"⟩ =>
                 { explanation := "依法适用的程序依据与任命途径分别核定。", value := .term procedureSource }
@@ -384,10 +396,14 @@ formalized_article article27
       | ADV "公开" =>
           model_word publicly : ObjectId := ⟨"cn.constitution.art27.publicly"⟩ =>
             { explanation := "履行方式，不是义务发生的前提。", value := .term publicly }
-      | VERB "进行"
+      | VERB "进行" =>
+          model_word perform : ObjectId := ⟨"cn.constitution.art27.performOath"⟩ =>
+            { explanation := "与实际公开宣誓事实关联，不能用另一人的行为充数。", value := .term perform }
       -- AI 层级原文：名词短语｜宪法宣誓
       | NOUN export_term constitutionalOathTerm
-        | NOUN "宪法"
+        | NOUN "宪法" =>
+            model_word constitution : ObjectId := ⟨"cn.constitution.art27.constitutionForOath"⟩ =>
+              { explanation := "是宣誓所指的宪法，不等同于规范办事程序的依据。", value := .term constitution }
         | VERB "宣誓" =>
             model_word swearOath : ObjectId := ⟨"cn.constitution.art27.swearOath"⟩ =>
               { explanation := "依法公开完成的宣誓事实，另于义务判断。", value := .term swearOath }
@@ -398,17 +414,33 @@ formalized_article article27
               { applies := fun (constitutionalInForce, stateWorker, takingOffice) =>
                   constitutionalInForce.and (stateWorker.and takingOffice)
                 blocked := fun _ => .negated
-                effect := .duty } =>
+                effect := constitutionalOath.dutyKind } =>
             model_phrase root_field assessment :
               (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
                 FactStatus → (ObjectId → FactStatus) → FactStatus × FactStatus × FactStatus) :=
               (fun inForce who event route act =>
                 let duty := constitutionalOath.oath.activeStatus
-                  (inForce, who widerEducation.stateStaff, event constitutionalOath.takingOffice)
+                  (inForce, who constitutionalOath.stateWorker, event constitutionalOath.takingOffice)
                 let procedure := constitutionalOath.procedureEvidence
                   (act constitutionalOath.procedureSource, route)
                 let publicOath := (act constitutionalOath.swearOath).and (act constitutionalOath.publicly)
-                (duty, procedure, duty.and (procedure.and publicOath))) => node }
+                (duty, procedure, duty.and (procedure.and publicOath))) =>
+            model_phrase assessOccurrence :
+              (FactStatus → ObjectId → ObjectId → (ObjectId → OrgId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                FactStatus × FactStatus × FactStatus) :=
+              (fun scope who selectedAppointment classify takingOffice legal sworn publication =>
+                let duty := constitutionalOath.oath.activeStatus
+                  (scope, classify who constitutionalOath.staffState constitutionalOath.staffWork constitutionalOath.stateWorker,
+                   takingOffice who selectedAppointment constitutionalOath.takingOffice constitutionalOath.officeMoment)
+                let procedure := legal who selectedAppointment constitutionalOath.statute constitutionalOath.procedureSource
+                let performed := sworn who selectedAppointment constitutionalOath.perform constitutionalOath.swearOath
+                  constitutionalOath.constitution
+                let openToPeople := publication who selectedAppointment constitutionalOath.publicly
+                (duty, procedure, duty.and (procedure.and (performed.and openToPeople)))) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.PublicService
