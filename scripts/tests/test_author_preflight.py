@@ -61,7 +61,8 @@ class AuthorPreflightChecks(unittest.TestCase):
             run.assert_not_called()
             embedded.assert_not_called()
             article.write_text("def exampleValue := 1", encoding="utf-8")
-            self.assertEqual(preflight.main(aliases), 0)
+            with patch.object(preflight, "embedded_imports", return_value=[]):
+                self.assertEqual(preflight.main(aliases), 0)
             run.assert_called_once()
             embedded.assert_called_once_with(path)
 
@@ -82,6 +83,27 @@ class AuthorPreflightChecks(unittest.TestCase):
                 article.write_text("def lemma := 1\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "expected exactly one"):
                     preflight.run_selected_embedded_article(path)
+
+    def test_embedded_imports_are_built_once_including_test_only_dependencies(self):
+        root = preflight.ROOT
+        article = preflight.ARTICLE_ROOT + "1-GeneralPrinciples/031-SpecialAdministrativeRegions.lean"
+        test_only = "CnLaw/Semantics/Constitution/StateInstitutions/InstitutionalPowers.lean"
+        national = "CnLawNational/N/Constitution/S001/Part001.lean"
+        deps = [article, test_only, national, national, ".lake/packages/External/Helper.lean"]
+        with patch.object(preflight, "baseline_sha", return_value="base"), \
+                patch.object(preflight, "check_term_dependencies"), \
+                patch.object(preflight.subprocess, "check_output",
+                             return_value="\n".join(str(root / dep) for dep in deps)) as read, \
+                patch.object(preflight, "run") as build, \
+                patch.object(preflight, "run_selected_embedded_article") as embedded:
+            self.assertEqual(preflight.main([article]), 0)
+            build.assert_called_once_with("lake", "build",
+                "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»",
+                "CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers",
+                "CnLawNational.N.Constitution.S001.Part001")
+            self.assertIn("import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers",
+                          read.call_args.kwargs["input"])
+            embedded.assert_called_once_with(article)
 
     def test_unregistered_embedded_test_must_not_be_skipped(self):
         path = preflight.ARTICLE_ROOT + "Example.lean"

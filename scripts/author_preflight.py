@@ -93,6 +93,22 @@ def selected_embedded_articles(paths: set[str]) -> list[str]:
     return result
 
 
+def embedded_imports(path: str) -> list[str]:
+    """Ask Lean for direct source dependencies even before any objects exist."""
+    files = subprocess.check_output(
+        ["lake", "env", "lean", "--src-deps", "--stdin"], cwd=ROOT,
+        input=read_embedded_article_tests(ROOT / path), encoding="utf-8")
+    modules = []
+    for name in files.splitlines():
+        source = (ROOT / name).resolve()
+        if not source.is_relative_to(ROOT):
+            continue
+        relative = source.relative_to(ROOT)
+        if relative.parts and relative.parts[0] in {"CnLaw", "CnLawNormVerify", "CnLawNational", "CnLawNorm"}:
+            modules.append(module_name_for_path(PurePosixPath(relative.as_posix())))
+    return modules
+
+
 def run_selected_embedded_article(path: str) -> None:
     print(f"Embedded article tests: {path}", flush=True)
     subprocess.run(["lake", "env", "lean", "--stdin"], cwd=ROOT, check=True,
@@ -184,12 +200,12 @@ def main(argv: list[str] | None = None) -> int:
             fix=args.fix_term_imports,
         )
         embedded_articles = selected_embedded_articles(paths)
-        for command in quick_commands(modules, tests):
+        for path in embedded_articles:
+            modules.extend(EMBEDDED_TEST_DEPENDENCIES.get(path.removeprefix(ARTICLE_ROOT), ()))
+            modules.extend(embedded_imports(path))
+        for command in quick_commands(list(dict.fromkeys(modules)), tests):
             run(*command)
         for path in embedded_articles:
-            prerequisites = EMBEDDED_TEST_DEPENDENCIES.get(path.removeprefix(ARTICLE_ROOT), ())
-            if prerequisites:
-                run("lake", "build", *prerequisites)
             run_selected_embedded_article(path)
         if args.terminology or args.base_index:
             if REGRESSION not in tests:
