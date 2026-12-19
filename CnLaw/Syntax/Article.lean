@@ -3116,8 +3116,27 @@ private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyn
 private def temporalRoot (word : NamedModelWord) : Bool :=
   word.role.any (fun role => role.raw[0].getAtomVal == "root_time_field")
 
-/-- AI: Compile the actual root fields. References to earlier sibling word
-values are made available once, not copied into another model. -/
+/-- A phrase can depend on root fields of its own children. Schedule only
+qualified references within this sentence. The constructor below still uses
+the original field order. -/
+private partial def scheduleModelNode (words : Array NamedModelWord) (node : NamedModelWord)
+    (active : NameSet) (done : NameSet) (order : Array NamedModelWord) :
+    MacroM (NameSet × Array NamedModelWord) := do
+  let key := node.name.getId
+  if done.contains key then return (done, order)
+  if active.contains key then
+    Macro.throwErrorAt node.name "cyclic dependency between typed sentence nodes"
+  let mut seen := done
+  let mut scheduled := order
+  for child in words do
+    if !seen.contains child.name.getId &&
+        (mentionsBinding child.bound.getId node.value.raw ||
+         mentionsBinding child.bound.getId node.type.raw) then
+      let (next, earlier) ← scheduleModelNode words child (active.insert key) seen scheduled
+      seen := next
+      scheduled := earlier
+  return (seen.insert key, scheduled.push node)
+
 private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Array NamedModelWord)
     (initial : Array (TSyntax `command)) :
     MacroM (TSyntax `term × TSyntax `ident × TSyntax `ident × NameSet × Array (TSyntax `command)) := do
@@ -3131,27 +3150,20 @@ private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Arr
   let mut boundWords : NameSet := {}
   let mut fields : Array Syntax := #[]
   let mut values : Array (TSyntax `term) := #[]
-  for node in roots do
-    let slot := node.name
+  let mut order := #[]
+  for root in roots do
+    let (seen, scheduled) ← scheduleModelNode words root {} boundWords order
+    boundWords := seen
+    order := scheduled
+  for node in order do
     let (bound, nodeType, nodeValue) := (node.bound, node.type, node.value)
-    -- A root phrase wraps children in the lowered syntax, so those children
-    -- may follow it in traversal order even though they supply its operands.
-    -- Root-to-root dependencies still require declaration order.
-    for dependency in words do
-      if dependency.role.isSome then continue
-      if !boundWords.contains dependency.name.getId &&
-          (mentionsBinding dependency.bound.getId nodeValue.raw ||
-           mentionsBinding dependency.bound.getId nodeType.raw) then
-        let (dep, depType, depValue) := (dependency.bound, dependency.type, dependency.value)
-        boundWords := boundWords.insert dependency.name.getId
-        commands := commands.push (← `(@[formalized_node_payload,
-            legal_auxiliary "AI: typed source node referenced by a later root field"]
-          def $dep : $depType := $depValue))
-    unless boundWords.contains slot.getId do
-      boundWords := boundWords.insert slot.getId
-      commands := commands.push (← `(@[formalized_node_payload,
-          legal_auxiliary "AI: typed value of the named syntax node"]
-        def $bound : $nodeType := $nodeValue))
+    let description := Syntax.mkStrLit (if node.role.isSome then
+      "AI: typed value of the named syntax node"
+      else "AI: typed source node referenced by a later root field")
+    commands := commands.push (← `(@[formalized_node_payload, legal_auxiliary $description:str]
+      def $bound : $nodeType := $nodeValue))
+  for node in roots do
+    let (slot, bound, nodeType) := (node.name, node.bound, node.type)
     let (fieldType, fieldValue) ← if temporalRoot node then
       pure (← `(composedFieldAt $bound $timeParam), ← `($bound $timeParam))
       else pure (nodeType, ← `($bound))

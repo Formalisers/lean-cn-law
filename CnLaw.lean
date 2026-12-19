@@ -21,6 +21,7 @@ import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.LegalModel.Builders
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.Lexical
+import CnLaw.Kernel.LegalModel.MediatedAction
 import CnLaw.Kernel.LegalModel.NormProjection
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery

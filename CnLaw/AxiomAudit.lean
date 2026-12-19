@@ -179,6 +179,9 @@ DO NOT hand-edit; regenerate with:
 -- CnLaw.Kernel.LegalModel
 #print axioms CnLaw.LegalModel.TemporalFactRelation.asProperty_toRelation
 #print axioms CnLaw.LegalModel.supportedEdition_hasRule
+-- CnLaw.Kernel.LegalModel.MediatedAction
+#print axioms CnLaw.LegalModel.MediatedAction.needsEvidence
+#print axioms CnLaw.LegalModel.MediatedAction.sameScope
 -- CnLaw.Kernel.LegalModel.TemporalQuery
 #print axioms CnLaw.LegalModel.ClassificationEvidence.judgesObjectAt_unique
 #print axioms CnLaw.LegalModel.ObjectClassificationQuery.classifiesAt_of_selected
