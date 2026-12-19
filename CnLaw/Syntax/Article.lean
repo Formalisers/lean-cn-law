@@ -1781,8 +1781,10 @@ def RetainedSource.fromPrintedTree {Edition Value : Type} {Component : Type u} [
 Only absent left slots can be omitted; every relation word and reference must
 be present, and the references must point to the same typed endpoint.
 When supplied, each relation must also bind its own source-level role; the
-ordered role projections are applied only after resolving the edition tree. -/
-def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [DecidableEq Right]
+ordered role projections witness the selected endpoint and predicate. A
+reader that substitutes either field invalidates the entire binding. -/
+def RetainedSource.binaryRelations {Edition Left Right Relation : Type}
+    [DecidableEq Right] [DecidableEq Relation]
     (sourceAt : Edition → Option CnLaw.LawSource.SourceText)
     (conclusion scopeNote : String)
     (lefts : List (ClauseTree ReviewTypeBinding → Option (Option Left)))
@@ -1811,9 +1813,10 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [Decidab
       else do
         guard (roles.length == modes.length)
         let functions ← roles.mapM (fun bind => (bind tree).join)
-        pure ((functions.zip modes).map fun (role, mode) =>
+        (functions.zip modes).mapM fun (role, mode) => do
           let linked := role endpoint mode
-          (linked.subject, linked.property))
+          guard (linked.subject == endpoint && linked.property == mode)
+          return (linked.subject, linked.property)
       return selected.flatMap fun subject => pairs.map fun (right, relation) =>
         ⟨fun isLeft => if isLeft then .inl subject else .inr right, relation⟩⟩
 

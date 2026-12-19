@@ -812,6 +812,20 @@ private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier)
     stateOrganAccountability.oversightThroughAtNode]).isNone
 
 
+-- Role readers witness the source pair. A reader can typecheck yet replace
+-- either field because the predicate and endpoint both use ObjectId.
+private def firstRoleAccepted
+    (bind : CnLaw.Objects.ObjectId → CnLaw.Objects.ObjectId →
+      CnLaw.Objects.PropertyAttribution CnLaw.Objects.ObjectId CnLaw.Objects.ObjectId) : Bool :=
+  (withThirdQuantifier (some .universal)
+    [fun _ => some (some bind), stateOrganAccountability.responsibilityTowardsAtNode,
+      stateOrganAccountability.oversightThroughAtNode]).isSome
+
+#guard firstRoleAccepted (fun congress formation => ⟨congress, formation⟩)
+#guard !firstRoleAccepted (fun congress formation => ⟨formation, congress⟩)
+#guard !firstRoleAccepted (fun _ formation => ⟨popularSovereignty.holder, formation⟩)
+#guard !firstRoleAccepted (fun congress _ => ⟨congress, stateOrganAccountability.supervision⟩)
+
 -- The optional typed word is bound once, and is not available in earlier
 -- editions merely because its stable declaration exists.
 #guard ((stateOrganAccountability.retainedSyntax .enacted1982).join.bind
