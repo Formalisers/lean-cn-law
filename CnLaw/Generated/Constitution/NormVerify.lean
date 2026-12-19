@@ -228,9 +228,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",16,0,"2","国有企业依照法律规定，通过职工代表大会和其他形式，实行民主管理。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»"],"spans":[[0,10],[11,24],[25,31]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",17,0,"1","集体经济组织在遵守有关法律的前提下，有独立进行经济活动的自主权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»"],"spans":[[0,6],[7,13],[14,16],[18,19],[21,27],[28,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",17,0,"1","集体经济组织在遵守有关法律的前提下，有独立进行经济活动的自主权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»"],"spans":[[0,17],[18,31]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",17,0,"2","集体经济组织实行民主管理，依照法律规定选举和罢免管理人员，决定经营管理的重大问题。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»"],"spans":[[0,12],[15,21],[22,28],[29,35],[36,40]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",17,0,"2","集体经济组织实行民主管理，依照法律规定选举和罢免管理人员，决定经营管理的重大问题。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»"],"spans":[[0,12],[13,28],[29,40]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"1","中华人民共和国允许外国的企业和其他经济组织或者个人依照中华人民共和国法律的规定在中国投资，同中国的企业或者其他经济组织进行各种形式的经济合作。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,11],[12,14],[15,21],[23,25],[27,36],[37,39],[40,44],[46,48],[49,51],[53,61],[63,65],[66,70]],"unmappedClauses":[]}
 
