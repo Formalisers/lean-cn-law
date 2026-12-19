@@ -59,3 +59,23 @@ private def regimePath := prescribeSpecialRegionSystem.model.expected.legislativ
 #guard establishSpecialRegion.termEntries.any (fun e => e.declaresTerm && e.spelling == "特别行政区")
 #guard prescribeSpecialRegionSystem.termEntries.any (fun e =>
   !e.declaresTerm && e.spelling == "特别行政区")
+
+private def proposedRegion : ObjectId := ⟨"case.proposed-region"⟩
+private def anotherRegion : ObjectId := ⟨"case.other-region"⟩
+private def draftRegime : ObjectId := ⟨"case.proposed-regime"⟩
+
+#guard establishSpecialRegion.establishmentOn establishSpecialRegion.state .specialAdministrativeRegion proposedRegion
+  (fun id category qualifier => if id == proposedRegion && category == .specialAdministrativeRegion &&
+    qualifier == establishSpecialRegion.specialCategory then .established else .negated)
+  (fun id _ _ => if id == anotherRegion then .established else .undetermined) == .undetermined
+
+private def proposedLaw (scope : ObjectId) :=
+  prescribeSpecialRegionSystem.legislationOn prescribeSpecialRegionSystem.legislator .specialAdministrativeRegion
+    prescribeSpecialRegionSystem.law proposedRegion draftRegime
+    (fun id category qualifier => if id == proposedRegion && category == .specialAdministrativeRegion &&
+      qualifier == establishSpecialRegion.specialCategory then .established else .negated)
+    (fun id proposal condition kind => if id == scope && proposal == draftRegime &&
+      condition == prescribeSpecialRegionSystem.circumstances && kind == prescribeSpecialRegionSystem.particular
+      then .established else .negated)
+#guard proposedLaw proposedRegion == .established
+#guard proposedLaw anotherRegion == .negated

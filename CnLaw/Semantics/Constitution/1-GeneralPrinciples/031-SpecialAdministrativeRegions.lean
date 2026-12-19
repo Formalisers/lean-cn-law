@@ -46,7 +46,9 @@ formalized_article article31
             { explanation := "设立不同于规定区内制度。", value := .term establish }
       -- AI 层级原文：名词短语｜特别行政区
       | NOUN export_term specialRegionTerm
-        | ADJ "特别"
+        | ADJ "特别" =>
+            model_word root_field specialCategory : ObjectId := ⟨"cn.constitution.art31.specialCharacter"⟩ =>
+              { explanation := "特区的类别性质，不适用一般行政分类的当然推定。", value := .term specialCategory }
         | NOUN "行政区" =>
             model_word region : Unit := .specialAdministrativeRegion =>
               { explanation := "特别行政区类别，不是某个具体地区的设立决定。",
@@ -58,6 +60,12 @@ formalized_article article31
               (fun who region evidence =>
                 if who == establishSpecialRegion.state && region == establishSpecialRegion.region
                 then establishSpecialRegion.necessity (evidence establishSpecialRegion.requirement) else .negated) =>
+            model_phrase establishmentOn :
+              (OrgId → Unit → ObjectId → (ObjectId → Unit → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun who category proposed qualify necessary =>
+                (qualify proposed category establishSpecialRegion.specialCategory).and
+                  (establishment who category (fun need => necessary proposed establishSpecialRegion.establish need))) =>
               node }
     | PUNCT "。"
 
@@ -72,13 +80,17 @@ formalized_article article31
           | ADP "在"
           -- AI 层级原文：名词短语｜特别行政区
           | NOUN
-            | ADJ "特别"
+            | ADJ "特别" =>
+                model_word specialCategory : ObjectId := establishSpecialRegion.specialCategory =>
+                  { explanation := "沿用首句的特区类别性质，不确认制度已经实施。", value := .term specialCategory }
             | NOUN "行政区" =>
                 model_word root_field region : Unit := establishSpecialRegion.region =>
                   { explanation := "复用首句类别；这里限定区内实行的制度。", value := .term region }
             , { formalization := fun node => use_term establishSpecialRegion.specialRegionTerm => node }
           | ADP "内"
-        | VERB "实行"
+        | VERB "实行" =>
+            model_word implementedRegime : ObjectId := ⟨"cn.constitution.art31.regionImplementation"⟩ =>
+              { explanation := "制度在本区实行是客体限定，不表示立法已经完成。", value := .term implementedRegime }
         | PART "的"
       | NOUN "制度" =>
           model_word regime : ObjectId := ⟨"cn.constitution.art31.regionRegime"⟩ =>
@@ -91,7 +103,9 @@ formalized_article article31
         | ADP "按照"
         -- AI 层级原文：名词短语｜具体情况
         | NOUN
-          | ADJ "具体"
+          | ADJ "具体" =>
+              model_word particular : ObjectId := ⟨"cn.constitution.art31.particularCircumstances"⟩ =>
+                { explanation := "针对该特区及其制度方案的具体情况。", value := .term particular }
           | NOUN "情况" =>
               model_word circumstances : ObjectId := ⟨"cn.constitution.art31.specificCircumstances"⟩ =>
                 { explanation := "只限定后句规定区内制度，不与前句必要性混同。"
@@ -128,7 +142,17 @@ formalized_article article31
                     (.ofBool (who == prescribeSpecialRegionSystem.legislator),
                      .ofBool (form == prescribeSpecialRegionSystem.law),
                      evidence prescribeSpecialRegionSystem.circumstances)
-                else .negated) => node }
+                else .negated) =>
+            model_phrase legislationOn :
+              (OrgRef → Unit → ObjectId → ObjectId → ObjectId →
+               (ObjectId → Unit → ObjectId → FactStatus) →
+               (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+               FactStatus) :=
+              (fun who region form regionId proposal classify context =>
+                let target := classify regionId region prescribeSpecialRegionSystem.specialCategory
+                let specific := fun circumstances => context regionId proposal circumstances
+                  prescribeSpecialRegionSystem.particular
+                target.and (legislativePath who region form specific)) => node }
     | PUNCT "。"
 
 /-- 旧投影所用首款读法由两个已核实的原文句子组成。 -/
