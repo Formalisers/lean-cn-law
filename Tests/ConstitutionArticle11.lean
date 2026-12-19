@@ -138,3 +138,23 @@ private def withoutLegalMarker (tree : ClauseTree ReviewTypeBinding) : ClauseTre
     (fun key => if key == branch then .established else .negated) == .established)
 #guard permitPrivateEconomy.permissionFromSource permitPrivateEconomy.permittingState .established
   (fun _ => .established) (fun _ _ _ => .undetermined) (fun _ => .established) == .undetermined
+
+#guard marketComponent.componentTarget.subject == marketComponent.marketEconomy
+#guard marketComponent.componentTarget.property.2.1 != individualSupplement.supplementRelation
+#guard marketComponent.componentFromSource .established
+  (fun head character =>
+    if head == marketComponent.nonPublicEconomy && character == marketComponent.nonPublicCharacter
+      then .established else .negated)
+  (fun statute provision scope =>
+    if statute == marketComponent.marketScopeLaw && provision == marketComponent.marketScopeProvision &&
+        scope == marketComponent.marketScope then .established else .negated) == .established
+#guard marketComponent.componentFromSource .established
+  (fun head character =>
+    if head == marketComponent.listedPrivateHead && character == marketComponent.listedPrivateCharacter
+      then .established else .negated)
+  (fun _ _ _ => .undetermined) == .undetermined
+#guard marketComponent.componentFromSource .established
+  (fun head character =>
+    if head == marketComponent.listedPrivateHead && character == marketComponent.listedIndividualCharacter
+      then .established else .negated)
+  (fun _ _ _ => .established) == .negated

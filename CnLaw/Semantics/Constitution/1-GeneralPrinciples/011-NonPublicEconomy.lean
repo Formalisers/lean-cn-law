@@ -189,9 +189,15 @@ formalized_article article11
         | ADP "在"
         -- AI 层级原文：名词短语｜法律规定范围
         | NOUN
-          | NOUN "法律"
-          | NOUN "规定"
-          | NOUN "范围"
+          | NOUN "法律" =>
+              model_word marketScopeLaw : ObjectId := ⟨"cn.constitution.art11.marketScopeLaw"⟩ =>
+                { explanation := "指规范同一非公有制经济活动的法律。", value := .term marketScopeLaw }
+          | NOUN "规定" =>
+              model_word marketScopeProvision : ObjectId := ⟨"cn.constitution.art11.marketScopeProvision"⟩ =>
+                { explanation := "须有该法律规定的具体范围依据。", value := .term marketScopeProvision }
+          | NOUN "范围" =>
+              model_word marketScope : ObjectId := ⟨"cn.constitution.art11.marketScope"⟩ =>
+                { explanation := "同时限定个体、私营和列举之外的非公有制经济。", value := .term marketScope }
         | ADP "内"
         | PART "的"
       -- AI 层级原文：名词短语｜个体经济、私营经济等非公有制经济
@@ -200,23 +206,35 @@ formalized_article article11
         | NOUN .adjunction
           -- AI 层级原文：名词短语｜个体经济
           | NOUN
-            | ADJ "个体"
-            | NOUN "经济"
+            | ADJ "个体" =>
+                model_word listedIndividualCharacter : ObjectId := individualSupplement.individualCharacter =>
+                  { explanation := "复用本条旧句的个体性质，不能据此推出劳动者身份。", value := .term listedIndividualCharacter }
+            | NOUN "经济" =>
+                model_word listedIndividualHead : ObjectId := individualSupplement.individualEconomy =>
+                  { explanation := "是列举中的个体经济一支。", value := .term listedIndividualHead }
             , { formalization := fun node => use_term individualSupplement.individualEconomyTerm => node }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜私营经济
           | NOUN .conj
-            | ADJ "私营"
-            | NOUN "经济"
+            | ADJ "私营" =>
+                model_word listedPrivateCharacter : ObjectId := permitPrivateEconomy.privateCharacter =>
+                  { explanation := "复用同条旧句的私营性质。", value := .term listedPrivateCharacter }
+            | NOUN "经济" =>
+                model_word listedPrivateHead : ObjectId := permitPrivateEconomy.privateEconomy =>
+                  { explanation := "是列举中的私营经济一支。", value := .term listedPrivateHead }
             , { formalization := fun node => use_term permitPrivateEconomy.privateEconomyTerm => node }
           | PART "等"
         -- AI 层级原文：名词短语｜非公有制经济
         | NOUN export_term nonPublicEconomyTerm
-          | ADJ "非公有制"
-          | NOUN "经济"
+          | ADJ "非公有制" =>
+              model_word nonPublicCharacter : ObjectId := ⟨"cn.constitution.art11.nonPublicOwnershipCharacter"⟩ =>
+                { explanation := "是未封闭列举的上位所有制性质，不表示任何不属于公有的对象都是经济活动。", value := .term nonPublicCharacter }
+          | NOUN "经济" =>
+              model_word nonPublicHead : ObjectId := ⟨"cn.constitution.art11.nonPublicEconomy"⟩ =>
+                { explanation := "整个主语归在非公有制经济下。", value := .term nonPublicHead }
           , { formalization := fun node =>
                 model_phrase root_field nonPublicEconomy : ObjectId :=
-                  ⟨"cn.constitution.art11.nonPublicEconomy"⟩ => node }
+                  marketComponent.nonPublicHead => node }
       , { description := "「等」不封闭非公有制经济的范围；其他类别仍须有证据，法律范围限定整个类目。",
           formalization := fun node =>
             model_phrase root_field component :
@@ -231,16 +249,42 @@ formalized_article article11
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜社会主义市场经济
         | NOUN export_term marketEconomyTerm
-          | NOUN "社会主义"
-          | NOUN "市场"
-          | NOUN "经济"
+          | NOUN "社会主义" =>
+              model_word marketSocialistQualifier : ObjectId := stateNature.ideology =>
+                { explanation := "修饰市场经济，不能以此取代市场机制的含义。", value := .term marketSocialistQualifier }
+          | NOUN "市场" =>
+              model_word marketMechanism : ObjectId := ⟨"cn.constitution.art11.marketMechanism"⟩ =>
+                { explanation := "标明体制中的市场机制，不表示个体或私营经济的个案许可。", value := .term marketMechanism }
+          | NOUN "经济" =>
+              model_word marketEconomyHead : ObjectId := ⟨"cn.constitution.art11.socialistMarketEconomy"⟩ =>
+                { explanation := "这是组成关系指向的经济体制，不是组成部分。", value := .term marketEconomyHead }
           , { formalization := fun node =>
                 model_phrase root_field marketEconomy : ObjectId :=
-                  ⟨"cn.constitution.art11.socialistMarketEconomy"⟩ => node }
+                  marketComponent.marketEconomyHead => node }
         | PART "的"
-      | ADJ "重要" .amod
-      | VERB "组成"
-      | NOUN "部分"
+      | ADJ "重要" .amod =>
+          model_word importance : ObjectId := ⟨"cn.constitution.art11.importantComponent"⟩ =>
+            { explanation := "重要评价修饰组成部分；不据此决定具体政策或审批。", value := .term importance }
+      | VERB "组成" =>
+          model_word composition : ObjectId := ⟨"cn.constitution.art11.constitutesPart"⟩ =>
+            { explanation := "以整体和组成部分为两端的关系，异于旧文的补充。", value := .term composition }
+      | NOUN "部分" =>
+          model_word componentRole : ObjectId := ⟨"cn.constitution.art11.componentRole"⟩ =>
+            { explanation := "主语在总体经济体制中的部分地位，不是该体制的全部。", value := .term componentRole }
+      , { formalization := fun node =>
+            model_phrase componentTarget :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+              ⟨marketComponent.marketEconomy, (marketComponent.importance,
+                marketComponent.composition, marketComponent.componentRole)⟩ =>
+            model_phrase componentFromSource :
+              (FactStatus → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun force qualifies covered =>
+                (force.and ((qualifies marketComponent.listedIndividualHead marketComponent.listedIndividualCharacter).or
+                  ((qualifies marketComponent.listedPrivateHead marketComponent.listedPrivateCharacter).or
+                    (qualifies marketComponent.nonPublicEconomy marketComponent.nonPublicCharacter)))).and
+                (covered marketComponent.marketScopeLaw marketComponent.marketScopeProvision
+                  marketComponent.marketScope)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保护个体经济的合法的权利和利益。
