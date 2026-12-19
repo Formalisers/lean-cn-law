@@ -135,6 +135,12 @@
     "law_id": "cn_02_023",
     "article": "17",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesSessionWork",
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesSessionWork.art17_election_ballot_complete"
+  },
+  {
+    "law_id": "cn_02_023",
+    "article": "17",
+    "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesSessionWork",
     "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesSessionWork.art17_vs_art23_writein_boundary"
   },
   {
@@ -333,6 +339,12 @@
     "law_id": "cn_02_023",
     "article": "51",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision",
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art51_both_readings_complete"
+  },
+  {
+    "law_id": "cn_02_023",
+    "article": "51",
+    "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision",
     "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art51_extension_authority_divergence"
   },
   {
@@ -363,7 +375,7 @@
     "law_id": "cn_02_023",
     "article": "55",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision",
-    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art55_criminal_subject_asymmetry"
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art55_liability_matrix_complete"
   },
   {
     "law_id": "cn_02_023",
@@ -387,7 +399,7 @@
     "law_id": "cn_02_023",
     "article": "59",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision",
-    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art59_compatible_with_personal_work_and_forbids_abuse"
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art9_and_art59_joint_compatibility_and_counterfactual"
   },
   {
     "law_id": "cn_02_023",
@@ -406,6 +418,12 @@
     "article": "64",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision",
     "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art64_provincial_only_iff"
+  },
+  {
+    "law_id": "cn_02_023",
+    "article": "65",
+    "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision",
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.DeputiesGuaranteesSupervision.art65_commencement_rule_complete"
   },
   {
     "law_id": "cn_02_023",
@@ -717,7 +735,7 @@
     "law_id": "cn_02_009",
     "article": "57",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans",
-    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans.art57_eligible_enterprise_supported"
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans.art57_financial_support_complete_iff"
   },
   {
     "law_id": "cn_02_009",
@@ -753,7 +771,7 @@
     "law_id": "cn_02_009",
     "article": "62",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans",
-    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans.art62_growth_requires_increase"
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans.art62_progressive_transfer_complete"
   },
   {
     "law_id": "cn_02_009",
@@ -789,7 +807,7 @@
     "law_id": "cn_02_009",
     "article": "68",
     "module": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans",
-    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans.art68_compatible_with_superior_aid_duties"
+    "theorem": "CnLaw.Semantics.Constitutional.DeputiesAndRegionalAutonomy.AutonomySuperiorOrgans.art68_joint_compatibility_with_all_11_superior_aid_pairs"
   },
   {
     "law_id": "cn_02_009",

@@ -156,29 +156,34 @@ theorem art25_recess_organization_complete_iff (l : RecessLevel) (o : RecessOrga
 
 /-! ## 第26—28条：集体活动与代表小组、就地就近联系群众 -/
 
-/-- 第26条：闭会期间活动以集体活动为主、以代表小组活动为基本形式，并听取反映选民或原选举单位意见。 -/
+/-- 第26条：闭会期间活动形式要求（以集体活动为主、以代表小组活动为基本形式）与“可以通过多种方式听取、反映意见要求”的许可路径分立核验。 -/
 @[legal_model] structure Art26ActivityFacts where
   primarilyCollective : FactStatus
   usesDeputyGroupAsBasicForm : FactStatus
   hearsAndReflectsConstituentViews : FactStatus
   deriving DecidableEq, Repr
 
-@[legal_model] def art26RecessForm : LegalModel (Art26ActivityFacts → FactStatus) :=
+/-- 第26条核验结果：第一项核查活动组织形式（以集体活动为主且以代表小组活动为基本形式）；
+第二项独立记录该次活动是否行使第2句“可以通过多种方式听取、反映原选区选民或者原选举单位意见和要求”的许可途径。
+单次集体活动未当场开展听取反映意见，不因此否定第一项活动形式合规性（代表可在其他履职活动中履行第8条一般联系群众义务）。 -/
+@[legal_model] def art26RecessForm : LegalModel (Art26ActivityFacts → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_02_023", "2025-03-12"⟩ (.ordinary 26) "1"
        "代表在闭会期间的活动以集体活动为主，以代表小组活动为基本形式。代表可以通过多种方式听取、反映原选区选民或者原选举单位的意见和要求。"
      methods := [.literal]
-     conclusion := "闭会期间活动应以集体活动为主、以代表小组活动为基本形式，并结合多种方式听取和反映原选区选民或原选举单位意见要求。"
-     scopeNote := "“以集体活动为主”不禁止第29条第3款持代表证就地视察等个别活动。"
-     externalFacts := ["活动是否以集体和代表小组形式为主，以及听取反映意见情况。"] },
-   fun f => FactStatus.all [f.primarilyCollective, f.usesDeputyGroupAsBasicForm, f.hearsAndReflectsConstituentViews]⟩
+     conclusion := "第一项核查闭会期间活动以集体活动为主、以代表小组活动为基本形式；第二项独立反映代表通过多种方式听取反映意见要求的许可行使情况，不将单次活动听取反映意见强加为集体活动形式合规的前提条件。"
+     scopeNote := "“以集体活动为主”不禁止第29条第3款持代表证就地视察等个别活动；第2句系“可以”许可条款，区别于第8条全任期密切联系群众义务。"
+     externalFacts := ["活动是否以集体和代表小组形式为主，以及本次活动是否开展了听取反映意见。"] },
+   fun f => (f.primarilyCollective.and f.usesDeputyGroupAsBasicForm, f.hearsAndReflectsConstituentViews)⟩
 
 theorem art26_recess_form_iff (f : Art26ActivityFacts) :
-    art26RecessForm.expected f = .established ↔
+    ((art26RecessForm.expected f).1 = .established ↔
       f.primarilyCollective = .established ∧
-      f.usesDeputyGroupAsBasicForm = .established ∧
-      f.hearsAndReflectsConstituentViews = .established := by
+      f.usesDeputyGroupAsBasicForm = .established) ∧
+    (art26RecessForm.expected f).2 = f.hearsAndReflectsConstituentViews ∧
+    (art26RecessForm.expected ⟨.established, .established, .negated⟩).1 = .established := by
   rcases f with ⟨a, b, c⟩
-  cases a <;> cases b <;> cases c <;> decide
+  refine ⟨?_, rfl, rfl⟩
+  cases a <;> cases b <;> simp [art26RecessForm, FactStatus.and]
 
 /-- 第27条：县级以上代表组建代表小组及参加下级代表小组活动权（乡镇代表小组另由第37条规定）。 -/
 @[legal_model] def art27DeputyGroups :

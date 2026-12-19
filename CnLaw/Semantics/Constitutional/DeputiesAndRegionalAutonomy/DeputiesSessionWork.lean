@@ -347,18 +347,33 @@ theorem art18_competence_iff (l : SessionLevel) (t : ElectionTarget) :
      scopeNote := "仅核表决表示方式，不涉及通过票数比例。" },
    fun _ writeInOther => !writeInOther⟩
 
+/-- 第17条第6款 3×2 全组合边界定理：
+1. 三种票（赞成、反对、弃权）不另选他人时一律合法；
+2. 另选他人严格以投反对票为前提，赞成或弃权均不得另选他人。 -/
+theorem art17_election_ballot_complete (c : BallotChoice) (w : Bool) :
+    (art17ElectionBallotValid.expected c w = true ↔ w = false ∨ c = .oppose) ∧
+    art17ElectionBallotValid.expected .approve false = true ∧
+    art17ElectionBallotValid.expected .oppose false = true ∧
+    art17ElectionBallotValid.expected .abstain false = true ∧
+    art17ElectionBallotValid.expected .approve true = false ∧
+    art17ElectionBallotValid.expected .oppose true = true ∧
+    art17ElectionBallotValid.expected .abstain true = false := by
+  cases c <;> cases w <;> decide
+
 /-- 选举与一般表决核心边界定理：
-1. 选举中允许另选他人当且仅当表示反对；
+1. 选举中不另选时三票皆合法，另选他人当且仅当表示反对；
 2. 表示反对并另选他人在第17条第6款选举中合法，但在第23条一般表决中不合法。 -/
 theorem art23_general_vote_no_writein (c : BallotChoice) (w : Bool) :
     art23GeneralVoteValid.expected c w = true ↔ w = false := by
   cases c <;> cases w <;> decide
 
-theorem art17_vs_art23_writein_boundary (c : BallotChoice) :
+theorem art17_vs_art23_writein_boundary (c : BallotChoice) (w : Bool) :
+    (art17ElectionBallotValid.expected c w = true ↔ w = false ∨ c = .oppose) ∧
     (art17ElectionBallotValid.expected c true = true ↔ c = .oppose) ∧
+    art17ElectionBallotValid.expected c false = true ∧
     art23GeneralVoteValid.expected c true = false ∧
     art17ElectionBallotValid.expected .oppose true = true := by
-  cases c <;> decide
+  cases c <;> cases w <;> decide
 
 /-! ## 第19条：审议期间询问与机关答复义务 -/
 
@@ -550,6 +565,9 @@ theorem art24_suggestion_iff (f : Art24SuggestionFacts) :
 
 -- 回归检验
 example : art16ConstitutionalAmendment.expected .localCountyPlus .established .established = .negated := by decide
+example : art17ElectionBallotValid.expected .approve false = true := by decide
+example : art17ElectionBallotValid.expected .oppose false = true := by decide
+example : art17ElectionBallotValid.expected .abstain false = true := by decide
 example : art17ElectionBallotValid.expected .approve true = false := by decide
 example : art17ElectionBallotValid.expected .abstain true = false := by decide
 example : art17ElectionBallotValid.expected .oppose true = true := by decide

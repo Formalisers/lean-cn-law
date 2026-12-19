@@ -159,16 +159,26 @@ theorem art5_unity_iff (u g : FactStatus) :
       u = .established ∧ g = .established := by
   cases u <;> cases g <;> decide
 
-/-- 第6条特殊政策与灵活措施合法性核验事实。 -/
+/-- 第6条第2款特殊政策与灵活措施授权及第3款计划指导下发展生产力义务分立核验事实。 -/
 @[legal_model] structure Art6PolicyFacts where
   basedOnLocalConditions : FactStatus
   doesNotContraveneConstitutionOrLaw : FactStatus
-  promotesEconomicAndCulturalDev : FactStatus
+  promotesEconomicOrCulturalDev : FactStatus
   underStatePlanGuidance : FactStatus
+  developsProductivityAndMaterialLiving : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第6条（第1—4款）：在不违背宪法和法律的原则下采取特殊政策和灵活措施加速经济文化发展；违背宪法或法律原则者一律不合法。 -/
-@[legal_model] def art6SpecialPolicies : LegalModel (Art6PolicyFacts → FactStatus) :=
+/-- 第6条分款输出：分别刻画第2款特殊政策和灵活措施授权与第3款在国家计划指导下发展生产力义务，
+不将第3款“国家计划指导”前移为第2款全部经济、文化措施（特别是文化建设措施）的授权前提。 -/
+@[legal_model] structure Art6PolicyOutcome where
+  para2SpecialPolicyAuthorized : FactStatus
+  para3ProductivityUnderPlanFulfilled : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第6条（第1—4款）：分别输出第2款特殊政策与灵活措施授权和第3款在国家计划指导下发展生产力义务；
+违背宪法或法律原则的措施在第2款下绝对拒绝；符合本地实际、不违背宪法法律并促进经济或文化建设事业发展的措施，
+不因未纳入第3款生产力建设计划指导而当然丧失第2款授权。 -/
+@[legal_model] def art6SpecialPolicies : LegalModel (Art6PolicyFacts → Art6PolicyOutcome) :=
   ⟨{ source := .inEdition ⟨"cn_02_009", "2001-02-28"⟩ (.ordinary 6) "2"
        "民族自治地方的自治机关根据本地方的情况，在不违背宪法和法律的原则下，有权采取特殊政策和灵活措施，加速民族自治地方经济、文化建设事业的发展。"
      methods := [.literal, .systematic]
@@ -178,28 +188,41 @@ theorem art5_unity_iff (u g : FactStatus) :
         .relatedProvision, "第1款明确社会主义现代化建设目标。"⟩,
        ⟨.inEdition ⟨"cn_02_009", "2001-02-28"⟩ (.ordinary 6) "3"
           "民族自治地方的自治机关在国家计划的指导下，从实际出发，不断提高劳动生产率和经济效益，发展社会生产力，逐步提高各民族的物质生活水平。",
-        .relatedProvision, "第3款规定在国家计划指导下发展生产力。"⟩,
+        .relatedProvision, "第3款专门规定在国家计划指导下提高劳动生产率与经济效益、发展社会生产力，独立输出而非第2款文化措施的当然前置要件。"⟩,
        ⟨.inEdition ⟨"cn_02_009", "2001-02-28"⟩ (.ordinary 6) "4"
           "民族自治地方的自治机关继承和发扬民族文化的优良传统，建设具有民族特点的社会主义精神文明，不断提高各民族人民的社会主义觉悟和科学文化水平。",
-        .relatedProvision, "第4款规定民族文化与精神文明建设。"⟩]
-     conclusion := "特殊政策与灵活措施必须严格满足“不违背宪法和法律的原则”底线，同时结合本地实际并在国家计划指导下服务经济文化发展。"
-     scopeNote := "违背宪法和法律原则的所谓特殊政策绝对无效。"
-     externalFacts := ["是否结合本地情况、是否违背宪法法律原则、是否服务经济文化发展及符合国家计划指导。"] },
-   fun f => FactStatus.all [f.basedOnLocalConditions, f.doesNotContraveneConstitutionOrLaw,
-     f.promotesEconomicAndCulturalDev, f.underStatePlanGuidance]⟩
+        .relatedProvision, "第4款规定民族文化与精神文明建设，进一步印证文化措施与第3款经济生产力计划义务的分立。"⟩]
+     conclusion := "第一项核查第2款授权（结合本地方情况、不违背宪法和法律原则、加速经济或文化建设事业发展），违背宪法法律原则一律否定；第二项独立核查第3款在国家计划指导下从实际出发发展社会生产力、提高物质生活水平的整体履职义务。体系读法下涉及国民经济计划的具体经济建设事项（参见第25、29条）须同时遵循国家计划指导，但不得据此将第3款直接前移为否定第2款合法文化建设措施授权的条件。"
+     scopeNote := "违背宪法和法律原则的所谓特殊政策绝对无效；第2款授权与第3款义务分立输出，避免以经济计划指导要件错误否决文化建设等灵活措施。"
+     externalFacts := ["是否结合本地情况、是否违背宪法法律原则、是否促进经济或文化建设、是否在国家计划指导下开展生产力建设。"] },
+   fun f =>
+     { para2SpecialPolicyAuthorized :=
+         FactStatus.all [f.basedOnLocalConditions, f.doesNotContraveneConstitutionOrLaw,
+           f.promotesEconomicOrCulturalDev]
+       para3ProductivityUnderPlanFulfilled :=
+         FactStatus.all [f.basedOnLocalConditions, f.underStatePlanGuidance,
+           f.developsProductivityAndMaterialLiving] }⟩
 
-theorem art6_contravening_law_barred (loc dev plan : FactStatus) :
-    art6SpecialPolicies.expected ⟨loc, .negated, dev, plan⟩ = .negated := by
-  cases loc <;> cases dev <;> cases plan <;> decide
+theorem art6_contravening_law_barred (loc dev plan prod : FactStatus) :
+    (art6SpecialPolicies.expected ⟨loc, .negated, dev, plan, prod⟩).para2SpecialPolicyAuthorized = .negated := by
+  cases loc <;> cases dev <;> rfl
+
+theorem art6_cultural_measure_independent_of_plan_guidance (prod : FactStatus) :
+    (art6SpecialPolicies.expected ⟨.established, .established, .established, .negated, prod⟩).para2SpecialPolicyAuthorized = .established ∧
+    (art6SpecialPolicies.expected ⟨.established, .established, .established, .negated, prod⟩).para3ProductivityUnderPlanFulfilled = .negated := by
+  cases prod <;> decide
 
 theorem art6_special_policies_complete_iff (f : Art6PolicyFacts) :
-    art6SpecialPolicies.expected f = .established ↔
+    ((art6SpecialPolicies.expected f).para2SpecialPolicyAuthorized = .established ↔
       f.basedOnLocalConditions = .established ∧
       f.doesNotContraveneConstitutionOrLaw = .established ∧
-      f.promotesEconomicAndCulturalDev = .established ∧
-      f.underStatePlanGuidance = .established := by
-  rcases f with ⟨a, b, c, d⟩
-  cases a <;> cases b <;> cases c <;> cases d <;> decide
+      f.promotesEconomicOrCulturalDev = .established) ∧
+    ((art6SpecialPolicies.expected f).para3ProductivityUnderPlanFulfilled = .established ↔
+      f.basedOnLocalConditions = .established ∧
+      f.underStatePlanGuidance = .established ∧
+      f.developsProductivityAndMaterialLiving = .established) := by
+  rcases f with ⟨a, b, c, d, e⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> decide
 
 /-- 第7条：把国家的整体利益放在首位，积极完成上级国家机关交给的各项任务。 -/
 @[legal_model] def art7NationalInterestFirst : LegalModel (FactStatus → FactStatus → FactStatus) :=
