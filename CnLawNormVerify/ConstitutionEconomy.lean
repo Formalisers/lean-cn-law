@@ -30,9 +30,9 @@ private def project (owner : Lean.Name) (sentence : SentenceProjection) (kind : 
     link.value.cat.slot == some `protectedAspects && secure.value.cat.slot == some `secure &&
     conjunction.value.cat.slot == some `aspectPair && Tree.tokens conjunction == ["和"] && develop.value.cat.slot == some `develop &&
     develop.value.cat.dependency == some .conj)
-  match shared.value with
-  | .phrase _ .adjunction => simplePredication sentence kind
-  | _ => none
+  match shared.value, pair.value with
+  | .phrase _ .adjunction, .phrase _ .projection => simplePredication sentence kind
+  | _, _ => none
 
 def compareArticle (snapshot : Snapshot) (articles : List CompiledArticle) (payloads : List CompiledModality) :=
   let effects := match payloads.filter (·.sentence == (``protectEconomy.guarantee).getPrefix) with

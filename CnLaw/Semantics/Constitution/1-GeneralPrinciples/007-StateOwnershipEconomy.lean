@@ -26,6 +26,7 @@ formalized_article article7
            let [mode] := copula ++ apposition | none
            guard (head == ownershipEconomyHead && allPeopleHolder == publicOwnershipFoundation.allPeopleOwner &&
              socialist == stateNature.ideology && nationalScope == stateNature.subject.id)
+           guard (scopedForce.property.2 == leadingCharacter)
            let relation := withinEconomy scopedForce.subject scopedForce.property.1 leadershipLink
            return (subject, mode, ownership, (relation.subject, relation.property.1, relation.property.2)) })
     -- AI 层级原文：名词短语｜国营经济
@@ -313,6 +314,9 @@ private def beforeChange (e : Edition) := e == .enacted1982 || e == .amended1988
       directParts u [] ["国家", "保障" ++ economy ++ "的巩固和发展", "。"] &&
       directParts u [1, 1] [economy ++ "的", "巩固和发展"] &&
       directParts u [1, 1, 1] ["巩固", "和", "发展"] &&
+      (u.atPath? [1, 1, 1]).any (fun n => match n.value with
+        | .phrase _ .projection => true
+        | _ => false) &&
       (u.atPath? [1, 1, 1, 2]).any (·.value.cat.dependency == some .conj) &&
       (u.atPath? [1, 1, 0]).any (fun n => match n.value with
         | .phrase _ .adjunction => true
