@@ -437,6 +437,10 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         def full(rows):
             return next(r for r in rows if r["key"][-1] == parent)
         old = inventory(a,b)
+        from generation.build_norm_verify import resolve_discovered
+        realized = dict(b, kind="realized_positions", directModel=False)
+        self.assertEqual(inventory(a, realized), old)
+        self.assertEqual(resolve_discovered([realized], {}, {"groups": []}), {})
         self.assertEqual(full(old)["spans"], [[0,1],[3,4]])
         self.assertEqual(full(old)["directCoverage"]["spans"], [])
         from generation.build_norm_verify import full_article_conclusion

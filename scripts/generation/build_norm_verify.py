@@ -364,7 +364,7 @@ def discover_bindings(registrations: dict, all_models: bool = False,
     print(f"NormVerify discovery: {len(bindings)} binding(s), {len(declarations)} declared legal source(s) in "
           f"{len(marked)} module(s); {len(set(model_modules) - marked)} consulted model/import candidates unclassified "
           "(informational, not a coverage denominator).")
-    return bindings + [r for r in records if r["kind"] in {"edition_family", "historical_projection"}]
+    return bindings + [r for r in records if r["kind"] in {"edition_family", "historical_projection", "realized_positions"}]
 
 
 def load_national_index() -> list[dict]:
@@ -660,11 +660,16 @@ def newly_unmapped_clauses(previous: list[dict], current: list[dict],
     return result
 
 
+def position_source(binding):
+    return (binding.get("directModel") or binding.get("kind") == "realized_positions") and (
+        binding["registration"] == "registered")
+
+
 def ordered_paragraphs(bindings, sources):
     """Locate split sentence models in independently pinned paragraph text."""
     from verification.check_semantics_conformance import complete_source_articles
     anchors = {tuple(b[k] for k in ("law","edition","article","suffix","paragraph"))
-               for b in bindings if b.get("directModel") and b["registration"] == "registered"
+               for b in bindings if position_source(b)
                and any(m.get("kind") == "ordered" for m in b.get("mappedText", []))}
     result, parsed = {}, {}
     for anchor in anchors:
@@ -684,7 +689,7 @@ def text_mapping_inventory(bindings: list[dict], include_terms: bool = False, *,
                            paragraphs=None) -> list[dict]:
     groups = {}
     for b in bindings:
-        if not b.get("directModel") or b["registration"] != "registered":
+        if not position_source(b):
             continue
         key = tuple(b[k] for k in ("law","edition","article","suffix","paragraph","quotation"))
         group = groups.setdefault(key, {"owners":set(),"terms":[],"models":[],"positions":set()})
@@ -919,6 +924,8 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
     reviewed = {regression_key(c) for c in json.loads(REQUIRED_REGRESSIONS.read_text(encoding="utf-8"))}
     seen: dict[tuple, list[set[str]]] = {}
     for b in bindings:
+        if b.get("kind") == "realized_positions":
+            continue
         if b.get("kind") == "historical_projection":
             for i, claim in enumerate(b["sources"]):
                 if (claim["registration"] != "registered" or type(claim["article"]) is not int

@@ -1,3 +1,4 @@
+import CnLaw.Syntax.Article
 import CnLaw.Kernel.LegalModel.Attributes
 import Lean.Meta.Eval
 import Lean.Meta.Reduce
@@ -105,9 +106,9 @@ private unsafe def evalRows (α : Type) (type : Expr) (rows : Array Expr) : Meta
 
 /-- AI: Keep positions from the proof of exact concatenation. A literal
 writtenToken carries only a String. It cannot certify a semantic binding. -/
-private unsafe def orderedReviewPieces (decl : Name) : MetaM Json := do
+private unsafe def reviewPieces (decl : Name) (components : Expr) : MetaM Json := do
   let mut pieces := #[]
-  let mut xs ← Meta.mkAppM ``OrderedSourceMapping.components #[mkConst decl]
+  let mut xs := components
   repeat
     let node ← Meta.whnf xs
     if node.isAppOf ``List.nil then break
@@ -138,12 +139,76 @@ private unsafe def orderedReviewPieces (decl : Name) : MetaM Json := do
     xs := node.getAppArgs[2]!
   return Json.arr pieces
 
+/-- Read the anchor and the payload of the actual generated accessor. A slot
+name by itself is not evidence of a binding. -/
+private unsafe def retainedAnchors (owner : Name) (i : ModuleIdx) : MetaM (List CnLaw.Syntax.Anchor) := do
+  let env ← getEnv
+  let mut result := []
+  for name in CnLaw.Syntax.formalizedNodePayloadTag.ext.getModuleEntries env i do
+    unless name.getPrefix == owner do continue
+    let ty ← Meta.whnf (← getConstInfo name).type
+    if ty.isConstOf ``String || ty.isConstOf ``Unit then continue
+    let some reader := env.find? (name.appendAfter "AtNode") | continue
+    let some (.lam _ _ body _) := reader.value? | continue
+    let args := body.getAppArgs
+    unless body.isAppOf ``CnLaw.Syntax.ClauseTree.boundValueAt && args.size >= 3 &&
+        args.back!.isConstOf name && args[args.size - 3]! == mkBVar 0 do continue
+    let anchor ← Meta.evalExpr CnLaw.Syntax.Anchor (mkConst ``CnLaw.Syntax.Anchor) args[args.size - 2]!
+    result := anchor :: result
+  return result
+
+/-- Edition-local trees have no single OrderedSourceMapping template. Only
+count a unique terminal with the exact role of its typed reader. These rows
+supply positions only and never register a semantic comparison. -/
+private unsafe def realizedMappings (i : ModuleIdx) : MetaM Unit := do
+  let env ← getEnv
+  for decl in CnLaw.Syntax.articleProjectionTag.ext.getModuleEntries env i do
+    let article ← Meta.evalExpr CnLaw.Syntax.ArticleProjection
+      (mkConst ``CnLaw.Syntax.ArticleProjection) (mkConst decl)
+    for sentence in article.sentences do
+      let owner := decl.getPrefix.getPrefix ++ sentence.legacyDeclarationKey
+      let tree := sentence.tree
+      let src := sentence.source
+      unless String.join tree.tokens == src.quotation do
+        throwError "Inconsistent realized source for {owner}"
+      let pieces ← do
+        -- A fixed tree can have different printed paragraph numbers. Use its
+        -- checked view for the position and the very same syntax for values.
+        let fixed := owner.str "retainedSyntax"
+        let authored := owner.str "syntax"
+        if let some value := (env.find? fixed).bind (·.value?) then
+          if value.isAppOf ``CnLaw.Syntax.RetainedNode.fixedFor && value.getAppArgs.back!.isConstOf authored then
+            let components ← Meta.mkAppM ``CnLaw.Syntax.ClauseTree.components #[mkConst authored]
+            pure (← reviewPieces authored components)
+          else
+            let readers ← retainedAnchors owner i
+            if readers.isEmpty then continue
+            let anchors := tree.anchors
+            let cells := (PhraseStructure.Tree.terminals tree).map fun (cat, text) =>
+              let bound := cat.slot.any fun slot =>
+                let matchesSlot := fun a : CnLaw.Syntax.Anchor => a.slot == slot
+                match anchors.filter matchesSlot, readers.filter matchesSlot with
+                | [actual], [expected] => actual == expected
+                | _, _ => false
+              Json.arr #[toJson text, toJson bound]
+            pure (toJson cells)
+        else continue
+      let p := src.provision
+      IO.println (Json.mkObj (identityFields p.law ++ [
+        ("kind", toJson "realized_positions"), ("declaration", toJson decl.toString),
+        ("module", toJson env.header.moduleNames[i]!.toString),
+        ("edition", toJson p.edition), ("article", articleJson p.article),
+        ("suffix", articleSuffixJson p.article), ("paragraph", toJson p.paragraph),
+        ("quotation", toJson src.quotation), ("mappedText", Json.arr #[Json.mkObj [
+          ("kind", toJson "ordered"), ("terms", Json.arr #[]), ("pieces", toJson pieces)]])])).compress
+
 private unsafe def discoverNormVerifyCore (targetModules? : Option (List String) := none) : MetaM Unit := do
   let env ← getEnv
   for i in [:env.header.moduleNames.size] do
     if let some targets := targetModules? then
       unless targets.contains env.header.moduleNames[i]!.toString do
         continue
+    realizedMappings i
     for decl in editionFamilyTag.ext.getModuleEntries env i do
       let names ← Meta.evalExpr (List CnLaw.Edition.NamedReference)
         (mkApp (mkConst ``List [0]) (mkConst ``CnLaw.Edition.NamedReference))
@@ -184,7 +249,7 @@ private unsafe def discoverNormVerifyCore (targetModules? : Option (List String)
           info.value?.any (fun e => e.getUsedConstants.any (fun name => (versionedComponentsTag.getParam? env name).isSome)) then
         if let some target := ty.getAppArgs[1]!.constName? then
           mappedText := mappedText.push (target, Json.mkObj [("mapping",toJson decl.toString),
-            ("kind",toJson "ordered"), ("terms", Json.arr #[]), ("pieces", ← orderedReviewPieces decl)])
+            ("kind",toJson "ordered"), ("terms", Json.arr #[]), ("pieces", ← reviewPieces decl (← Meta.mkAppM ``OrderedSourceMapping.components #[mkConst decl]))])
       if ty.isAppOf ``LegalModel.EnumerationMapping then
         if let some target := ty.getAppArgs.back?.bind Expr.constName? then
           mappings := mappings.push (target, decl)
