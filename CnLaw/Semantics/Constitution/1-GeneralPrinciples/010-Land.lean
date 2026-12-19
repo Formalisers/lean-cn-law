@@ -501,7 +501,7 @@ formalized_article article10
             use_term urbanLand.landTerm =>
               model_word landObject : ObjectId := urbanLand.land =>
                 { explanation := "复用土地术语，但在这里限定使用权的客体。", value := .term landObject }
-        | PART "的"
+        | PART "的" []
       -- AI 层级原文：名词短语｜使用权
       | NOUN
         | VERB "使用" =>
@@ -523,7 +523,12 @@ formalized_article article10
               value := .term modality }
       -- AI 层级原文：介词短语·修饰｜依照法律的规定
       | ADP .adjunction
-        | ADP "依照"
+        | ADP "依照" =>
+            model_word conformingTo :
+              ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → FactStatus) :=
+              (fun evidence law provision => evidence law provision) =>
+              { explanation := "查明适用的法律及该项规定对所问使用权转让的约束，不以土地权属事实替代。",
+                value := .term conformingTo }
         -- AI 层级原文：名词短语｜法律的规定
         | NOUN
           -- AI 层级原文：名词短语·修饰｜法律的
@@ -531,7 +536,7 @@ formalized_article article10
             | NOUN "法律" =>
                 model_word transferLaw : ObjectId := ⟨"cn.constitution.art10.applicableLandUseTransferLaw"⟩ =>
                   { explanation := "指对使用权转让适用的法源，不以已有使用权代替。", value := .term transferLaw }
-            | PART "的"
+            | PART "的" []
           | NOUN "规定" =>
               model_word root_field legalBasis : ObjectId := ⟨"cn.constitution.art10.landUseTransferLegalBasis"⟩ =>
                 { explanation := "对使用权转让适用的法律依据，不能用存在使用权代替。"
@@ -555,7 +560,13 @@ formalized_article article10
                 if transferLandUse.modality == .permission then
                   rule.activeStatus (force, action transferLandUse.action transferLandUse.landUse,
                     basis transferLandUse.legalBasis)
-                else .undetermined) => node }
+                else .undetermined) =>
+            model_phrase transferStatusFromSource :
+              (FactStatus → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun force action sourced =>
+                transferStatus force action (fun provision =>
+                  transferLandUse.conformingTo sourced transferLandUse.transferLaw provision)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切使用土地的组织和个人必须合理地利用土地。

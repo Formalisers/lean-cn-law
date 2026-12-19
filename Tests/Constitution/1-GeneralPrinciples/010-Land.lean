@@ -185,3 +185,24 @@ private def hasCompensationAction (edition : Edition) : Bool :=
 #guard transferLandUse.landUseCharacter.property.1 == urbanLand.land
 #guard transferLandUse.landUse != urbanLand.land
 #guard transferLandUse.transferBasisCharacter.subject == transferLandUse.legalBasis
+
+private def transferWithSource (object law provision : CnLaw.Objects.ObjectId)
+    (effect : Organization.FactStatus) :=
+  transferLandUse.transferStatusFromSource .established
+    (fun action target =>
+      if action == transferLandUse.action && target == object then .established else .negated)
+    (fun statute rule =>
+      if statute == law && rule == provision then effect else .undetermined)
+
+#guard transferWithSource transferLandUse.landUse transferLandUse.transferLaw
+  transferLandUse.legalBasis .established == .established
+#guard transferWithSource transferLandUse.landUse transferLandUse.transferLaw
+  transferLandUse.legalBasis .negated == .negated
+#guard transferWithSource transferLandUse.landUse transferLandUse.transferLaw
+  transferLandUse.legalBasis .undetermined == .undetermined
+#guard transferWithSource transferLandUse.landUse ⟨"case.unrelated-statute"⟩
+  transferLandUse.legalBasis .established == .undetermined
+#guard transferWithSource transferLandUse.landUse transferLandUse.transferLaw
+  ⟨"case.unrelated-provision"⟩ .established == .undetermined
+#guard transferWithSource urbanLand.land transferLandUse.transferLaw
+  transferLandUse.legalBasis .established == .negated
