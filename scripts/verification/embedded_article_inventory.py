@@ -1,6 +1,7 @@
 """Shared inventory of Constitution regressions run separately from production."""
 
 EARLY_ARTICLE_TESTS = (
+    "1-GeneralPrinciples/001-StateNature.lean",
     "1-GeneralPrinciples/002-PopularSovereignty.lean",
     "2-FundamentalRightsAndDuties/038-PersonalityDignity.lean",
     "2-FundamentalRightsAndDuties/039-DwellingInviolability.lean",

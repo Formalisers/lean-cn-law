@@ -165,9 +165,11 @@ formalized_article article1
                           formalization := fun node => export_term workerPeasantAllianceTerm models
                               [CnLaw.Syntax.Terminology.Offer.simple
                                 ``stateNature.alliance
-                              "联盟是独立对象；工人与农民限定其构成方向，不直接认定任何个人参与。"] =>
+                              "联盟是独立对象；工人与农民限定其构成方向，不据此认定全员参加、排除其他参与者或认定个案成员。"] =>
+                              model_phrase root_field allianceComposition : (PropertyCoordination ObjectId TemporalPersonStatus) :=
+                                ⟨stateNature.allianceHead, stateNature.workerStatus, stateNature.peasantStatus⟩ =>
                               model_phrase root_time_field alliance : ((Time : Type) → TemporalConcept ObjectId) :=
-                                (fun _ => ⟨stateNature.allianceHead,
+                                (fun _ => ⟨stateNature.allianceComposition.subject,
                                   stateNature.reading.retained⟩) =>
                                 node }
                     | VERB "为" [] at_slot foundationLink
@@ -666,3 +668,60 @@ formalized_article article1
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.StateInstitutions
+
+/- CNLAW-EMBEDDED-TESTS
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+
+namespace CnLaw.ConstitutionArticle1Checks
+open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Syntax
+
+private def nature := "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
+private def system := "社会主义制度是中华人民共和国的根本制度。"
+private def feature := "中国共产党领导是中国特色社会主义最本质的特征。"
+private def ban := "禁止任何组织或者个人破坏社会主义制度。"
+
+private def rows := article1.reviewProjection.sentences
+
+#guard rows.length == 19
+#guard ["1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15", "2004-03-14",
+    "2018-03-11"].all fun edition =>
+  let sentences := rows.filter (·.source.provision.edition == edition)
+  sentences.map (·.source.quotation) ==
+    [nature, system] ++ (if edition == "2018-03-11" then [feature] else []) ++ [ban]
+
+-- Check immediate parents, including the two different levels of coordination.
+private def children (row : SentenceProjection) (parent : String) (expected : List String) :=
+  let parts := row.tree.constituentSpans
+  let slice := fun (span : Nat × Nat) =>
+    ((row.source.quotation.drop span.1).take (span.2 - span.1)).toString
+  parts.any fun p => p.phrase && slice p.span == parent &&
+    ((parts.filter (·.parent == some p.id)).map fun c => slice c.span) == expected
+
+#guard rows.all fun row =>
+  String.join row.tree.tokens == row.source.quotation &&
+  (let q := row.source.quotation
+   if q == nature then
+      children row "工农联盟" ["工农", "联盟"] && children row "工农" ["工", "农"] &&
+      children row "工人阶级领导的、以工农联盟为基础的人民民主专政"
+        ["工人阶级领导的、以工农联盟为基础的", "人民民主专政"] &&
+      children row "工人阶级领导的、以工农联盟为基础的" ["工人阶级领导的", "、", "以工农联盟为基础的"]
+   else if q == system then children row "中华人民共和国的根本制度" ["中华人民共和国的", "根本制度"]
+   else if q == feature then children row "最本质的特征" ["最本质的", "特征"]
+   else children row "禁止任何组织或者个人破坏社会主义制度" ["禁止", "任何组织或者个人破坏社会主义制度"] &&
+      children row "任何组织或者个人" ["任何", "组织或者个人"] &&
+      children row "组织或者个人" ["组织", "或者", "个人"])
+
+example (t : Type) : (stateNature.model t).expected.allianceComposition =
+    ⟨(stateNature.foundationRef.project t).2.id, stateNature.workerStatus, stateNature.peasantStatus⟩ := rfl
+example : stateNature.workerStatus.id = .worker := rfl
+example : stateNature.peasantStatus.id = .peasant := rfl
+example (t : Type) : (stateNature.foundationRef.project t).1 =
+    (stateNature.leadershipRef.project t).2.2.id := rfl
+example (t : Type) : (stateNature.foundationRef.project t).1 = stateNature.regime.id := rfl
+example : prohibitUndermine.model.expected.modality = .prohibition := rfl
+example : prohibitUndermine.model.expected.subjectQuantifier = .universal := rfl
+example : partyLeadership.leading.id ≠ stateNature.leading.id := by decide
+
+end CnLaw.ConstitutionArticle1Checks
+CNLAW-END-TESTS -/
