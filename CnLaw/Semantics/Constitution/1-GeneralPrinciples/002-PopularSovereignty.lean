@@ -460,6 +460,33 @@ private def exactParts (row : SentenceProjection) : Bool :=
   siblings row "机关" "人民行使国家权力的"
 
 
+-- Test the modifier and coordination roles, including the level at which
+-- each attaches. A lost adjunct label leaves both spelling and spans intact.
+private def modifierOf (tree : Tree) (path : ChildPath) (text : String) : Bool :=
+  (tree.atPath? path).any fun child =>
+    String.join child.tokens == text && match child.value with
+    | .phrase _ .adjunction => true
+    | _ => false
+
+private def coordinated (tree : Tree) (path : ChildPath) (parts : List String)
+    (joined : Nat) : Bool :=
+  (tree.atPath? path).any fun group =>
+    group.children.map (String.join ∘ Tree.tokens) == parts &&
+    (group.children[joined]?).any fun child => child.value.cat.dependency == some .conj
+
+#guard rows.all fun row =>
+  let t := row.tree
+  match row.source.provision.paragraph with
+  | "1" => modifierOf t [0, 0] "中华人民共和国的" &&
+      (t.atPath? [0, 1]).any (fun part => part.tokens == ["一切", "权力"])
+  | "2" => modifierOf t [0, 0] "人民行使国家权力的" &&
+      coordinated t [2] ["全国人民代表大会", "和", "地方各级人民代表大会"] 2 &&
+      modifierOf t [2, 2, 0] "地方各级" &&
+      (t.atPath? [2, 2, 0, 1]).any (fun part => part.tokens == ["各", "级"])
+  | "3" => coordinated t [1, 2, 1] ["各种", "途径", "和", "形式"] 3 &&
+      coordinated t [1, 4, 2, 1] ["经济", "和", "文化", "事业"] 2
+  | _ => false
+
 private def managementGroup := "管理国家事务，管理经济和文化事业，管理社会事务"
 
 -- The selected leaves expose their direct grammatical owner, not a legal model
@@ -565,6 +592,16 @@ private def declaredTerms := publicManagement.termEntries.filter (·.declaresTer
 #guard declaredTerms.map (fun row => row.sourceSegments.map (·.text)) ==
   [["经济", "事业"], ["文化", "事业"]]
 #guard declaredTerms.all (fun row => row.tokenCount == 0)
+-- A shared head does not collapse its two distinct modifiers.
+#guard publicManagement.economyFacet != publicManagement.cultureFacet
+#guard publicManagement.affairsDomains.lookup publicManagement.model.expected.economyCulture ==
+  some [publicManagement.economyFacet, publicManagement.cultureFacet]
+#guard powerOrgans.localLevelAxes ==
+  (powerOrgans.localLevel, powerOrgans.level, .universal)
+open CnLaw CnLaw.Semantics.OrganizationAuthority CnLaw.Semantics.Constitution.LocalOrgans in
+#guard powerOrgans.identificationOf ==
+  (.definition, stateNature.subject.id, powerOrgans.model.expected.statePower,
+    [.organization npcOrgId, .organizationType localCongressType])
 #guard publicManagement.manageEconomy == publicManagement.model.expected.action
 #guard publicManagement.manageSociety == publicManagement.model.expected.action
 
