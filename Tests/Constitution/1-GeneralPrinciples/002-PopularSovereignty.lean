@@ -68,6 +68,11 @@ private def managementScopeMatches (row : SentenceProjection) : Bool :=
 
 #guard (rows.filter (·.source.quotation == quotations[2]!)).all managementScopeMatches
 
+#guard publicManagement.meansScope.subject == publicManagement.channels
+#guard publicManagement.meansScope.property == publicManagement.openMeansScope
+#guard publicManagement.openMeansScope != publicManagement.legalBasis
+
+
 -- The selected edition yields six links, keyed by predicate occurrence, not
 -- by the shared lexeme or the common action ID. The middle predicate stays one.
 private def managementPredicates :=
@@ -191,3 +196,23 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
     (fun channel forms =>
       if channel == publicManagement.channel && forms == publicManagement.channels then .undetermined else .negated)
   == .undetermined
+
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun legal =>
+  ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun method =>
+    publicManagement.managementContext
+      (fun law rule =>
+        if law == publicManagement.statute && rule == publicManagement.legalBasis then legal else .negated)
+      (fun channel forms =>
+        if channel == publicManagement.channel && forms == publicManagement.channels then method else .negated)
+      == legal.and method))
+
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard ([.stateAffairs, .economyCulture, .socialAffairs] : List PublicManagementMatter).all (fun matter =>
+  ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun legal =>
+    ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun method =>
+      publicManagementRequirementsFromEvidence matter
+        (fun key =>
+          if key == publicManagement.legalBasis then legal
+          else if key == publicManagement.channels then method else .negated) ==
+        some (legal.and method))))

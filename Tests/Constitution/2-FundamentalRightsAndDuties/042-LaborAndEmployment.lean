@@ -1,9 +1,11 @@
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»
 import CnLawNational.N.Constitution.S001.Part001
+import CnLaw.Syntax.SharedAdjunct
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
 open CnLaw.Semantics.Constitution.LaborAndEmployment
 open CnLaw.Semantics.Constitution
+open CnLaw.Semantics.Constitution.StateEnterprise
 
 private def sentences := article42.reviewProjection.sentences
 #guard sentences.length == 42
@@ -38,23 +40,40 @@ private def state (id : OrgId) : FactStatus :=
 #guard qualified.activeStatus (.established, state, fun id =>
   if id == employmentMeasures.productionBasis then .established else .negated) == .established
 
+private def methodStatus := employmentMeasures.model.expected.measureMethodStatus
+private def evidenceStates : List FactStatus := [.established, .negated, .undetermined]
+#guard base.effect.2.all (fun target => evidenceStates.all (fun status =>
+  methodStatus target (fun object channel =>
+    if object == target && channel == employmentMeasures.channels then status else .negated) == status))
+#guard base.effect.2.all (fun target => methodStatus target
+  (fun _ channel => if channel == employmentMeasures.channels then .negated else .established) == .negated)
+#guard (sentences.filter (·.source.provision.paragraph == "2")).all (fun row =>
+  row.sharedAdjunctAttachments.length == 3 &&
+    row.sharedAdjunctAttachments.all (·.distribution == .distributive))
+#guard employmentMeasures.channelScope.subject == employmentMeasures.channels
+
 #guard capableLabor.capacityDuty.activeStatus (.established, .established, fun _ => .negated) == .negated
 #guard capableLabor.capacityDuty.activeStatus (.established, .established, fun _ => .undetermined) == .undetermined
 #guard capableLabor.capacityDuty.activeStatus (.established, .established, fun _ => .established)
   == .established
 
-private def stateEmployment (kind : ObjectId) : FactStatus :=
-  if kind == conductAtWork.stateEnterpriseNew then .established else .negated
-private def collectiveEmployment (kind : ObjectId) : FactStatus :=
-  if kind == conductAtWork.collectiveOrganization then .established else .negated
-#guard (conductAtWork.modelAt .enacted1982).any (fun m =>
-  m.expected.activeStatus (.established, .established, stateEmployment) == .established)
-#guard (conductAtWork.modelAt .amended1993).any (fun m =>
-  m.expected.activeStatus (.established, .established, collectiveEmployment) == .established)
-#guard (conductAtWork.modelAt .amended2018).any (fun m =>
-  m.expected.activeStatus (.established, .established, fun _ => .undetermined) == .undetermined)
-#guard (conductAtWork.modelAt .amended2018).any (fun m =>
-  m.expected.activeStatus (.established, .established, fun _ => .negated) == .negated)
+private def statuses : List FactStatus := [.established, .negated, .undetermined]
+
+private def employerAt (edition : Edition) (run owned collective : FactStatus) : Bool :=
+  let expected := if edition == .enacted1982 || edition == .amended1988 then run else owned
+  (conductAtWork.modelAt edition).any fun m =>
+    m.expected.activeStatus (.established, .established,
+      fun enterprise nature =>
+        if enterprise != operateAutonomously.runEnterprise then .negated
+        else if nature == operateAutonomously.stateRun then run
+        else if nature == operateAutonomously.stateOwned then owned
+        else .negated,
+      fun id => if id == conductAtWork.collectiveOrganization then collective else .negated)
+      == expected.or collective
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  (fun e => statuses.all fun run => statuses.all fun owned =>
+    statuses.all fun collective => employerAt e run owned collective)
 
 #guard promoteVolunteering.encouragementRule.effect.1 == .other
 #guard promoteVolunteering.encouragementRule.effect.2 != firstRule.effect.2
@@ -89,6 +108,13 @@ private def current := (sentences.filter (·.source.provision.edition == "2018-0
 
 private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
   ((row.source.quotation.drop span.1).take (span.2 - span.1)).toString
+#guard (sentences.filter (·.source.provision.paragraph == "1")).all fun row =>
+  row.source.quotation.endsWith "。" &&
+  row.tree.constituentSpans.any (fun modifier =>
+    spanText row modifier.span == "劳动的" && modifier.parent.isSome &&
+    ["权利", "义务"].all (fun term => row.tree.constituentSpans.any fun member =>
+      spanText row member.span == term && member.parent == modifier.parent))
+
 #guard (sentences.filter (·.source.provision.paragraph == "2")).all fun row =>
   row.tree.constituentSpans.any fun foundation =>
     spanText row foundation.span == "在发展生产的基础上" &&

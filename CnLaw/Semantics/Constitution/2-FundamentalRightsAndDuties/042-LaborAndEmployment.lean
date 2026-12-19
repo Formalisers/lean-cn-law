@@ -44,12 +44,12 @@ formalized_article article42
           | NOUN "劳动" export_term laborTerm =>
               model_word labor : ObjectId := ⟨"cn.constitution.art42.labor"⟩ =>
                 { explanation := "本条针对公民劳动，与劳动者身份、就业阶段分别核对。", value := .term labor }
-          | PART "的"
+          | PART "的" []
         | NOUN "权利" =>
             model_word laborRight : NKind := .right =>
               { explanation := "确认公民有劳动的权利。", value := .term laborRight }
-        | CCONJ "和"
-        | NOUN "义务" =>
+        | CCONJ "和" []
+        | NOUN "义务" .conj =>
             model_word laborDuty : NKind := .duty =>
               { explanation := "确认原则性义务，不得从本句推出强制方法或处罚。", value := .term laborDuty }
       , { formalization := fun node =>
@@ -64,68 +64,82 @@ formalized_article article42
     | NOUN "国家" =>
         model_word government : OrgId := stateNature.subject.id =>
           { explanation := "国家是本句的规范主体，不由此指定具体实施机关。", value := .term government }
-    -- AI 层级原文：名词短语｜通过各种途径
-    | NOUN
-      | ADP "通过"
-      | DET "各种"
-      | NOUN "途径" =>
-          model_word channels : ObjectId := ⟨"cn.constitution.art42.channels"⟩ =>
-            { explanation := "一般性途径限定，不指定唯一措施。", value := .term channels }
-    | PUNCT "，"
-    -- AI 层级原文：动词短语｜创造劳动就业条件，加强劳动保护，改善劳动条件
+    -- AI 层级原文：动词短语｜通过各种途径，创造劳动就业条件，加强劳动保护，改善劳动条件
     | VERB
-      -- AI 层级原文：动词短语｜创造劳动就业条件
-      | VERB
-        | VERB "创造" =>
-            model_word measureDuty : NKind := .duty =>
-              { explanation := "国家创造就业条件，不预先判定某人已获工作。", value := .term measureDuty }
-        -- AI 层级原文：名词短语｜劳动就业条件
+      -- AI 层级原文：介词短语·修饰｜通过各种途径
+      | ADP .adjunction
+        | ADP "通过" []
+        -- AI 层级原文：名词短语｜各种途径
         | NOUN
-          | NOUN "劳动" =>
-              use_term laborRights.laborTerm =>
-                model_word employmentLabor : ObjectId := laborRights.labor =>
-                  { explanation := "复用本条劳动概念。", value := .term employmentLabor }
-          | NOUN "就业" export_term employmentTerm =>
-              model_word employment : ObjectId := ⟨"cn.constitution.art42.employment"⟩ =>
-                { explanation := "与就业相关的制度环境，不同于单笔雇佣。", value := .term employment }
-          | NOUN "条件" =>
-              model_word employmentConditions : ObjectId := ⟨"cn.constitution.art42.employmentConditions"⟩ =>
-                { explanation := "就业条件作为国家措施的对象。", value := .term employmentConditions }
+          | DET "各种" =>
+              model_word openChannelScope : ObjectId := ⟨"cn.constitution.art42.openChannelScope"⟩ =>
+                { explanation := "途径为开放范围，不列举或限定单一方式。", value := .term openChannelScope }
+          | NOUN "途径" =>
+              model_word channels : ObjectId := ⟨"cn.constitution.art42.channels"⟩ =>
+                { explanation := "核对具体措施采用的途径，不能用来判定义务是否存在。", value := .term channels }
+          , { formalization := fun node => model_phrase channelScope : (PropertyAttribution ObjectId ObjectId) :=
+                ⟨employmentMeasures.channels, employmentMeasures.openChannelScope⟩ => node }
+        , { description := "通过各种途径直接统领以下三项措施；不指定唯一途径，也不预断措施已实施。"
+            adjunctDistribution := .distributive }
       | PUNCT "，"
-      -- AI 层级原文：动词短语｜加强劳动保护
+      -- AI 层级原文：动词短语｜创造劳动就业条件，加强劳动保护，改善劳动条件
       | VERB
-        | VERB "加强" =>
-            model_word strengthen : ObjectId := ⟨"cn.constitution.art42.strengthen"⟩ =>
-              { explanation := "加强劳动保护是单独提出的措施。", value := .term strengthen }
-        -- AI 层级原文：名词短语｜劳动保护
-        | NOUN
-          | NOUN "劳动" =>
-              use_term laborRights.laborTerm =>
-                model_word protectedLabor : ObjectId := laborRights.labor =>
-                  { explanation := "与本条第一款劳动相连。", value := .term protectedLabor }
-          | NOUN "保护" =>
-              model_word laborProtection : ObjectId := ⟨"cn.constitution.art42.laborProtection"⟩ =>
-                { explanation := "劳动保护，不等同于改善所有工作条件。", value := .term laborProtection }
-      | PUNCT "，"
-      -- AI 层级原文：动词短语｜改善劳动条件
-      | VERB
-        | VERB "改善" =>
-            model_word improve : ObjectId := ⟨"cn.constitution.art42.improve"⟩ =>
-              { explanation := "劳动条件改善独立于前两项。", value := .term improve }
-        -- AI 层级原文：名词短语｜劳动条件
-        | NOUN
-          | NOUN "劳动" =>
-              use_term laborRights.laborTerm =>
-                model_word conditionsLabor : ObjectId := laborRights.labor =>
-                  { explanation := "与第一款劳动同义。", value := .term conditionsLabor }
-          | NOUN "条件" =>
-              model_word workingConditions : ObjectId := ⟨"cn.constitution.art42.workingConditions"⟩ =>
-                { explanation := "这里是从事劳动的工作条件。", value := .term workingConditions }
-      , { formalization := fun node =>
-          model_phrase root_field unconditionalMeasures : (CnLaw.RulePair.Rule (FactStatus × (OrgId → FactStatus)) (NKind × List ObjectId) FactStatus) :=
-            { applies := fun (scope, actor) => scope.and (actor employmentMeasures.government)
-              blocked := fun _ => .negated
-              effect := (employmentMeasures.measureDuty, [employmentMeasures.employmentConditions, employmentMeasures.laborProtection, employmentMeasures.workingConditions]) } => node }
+        -- AI 层级原文：动词短语｜创造劳动就业条件
+        | VERB
+          | VERB "创造" =>
+              model_word measureDuty : NKind := .duty =>
+                { explanation := "国家创造就业条件，不预先判定某人已获工作。", value := .term measureDuty }
+          -- AI 层级原文：名词短语｜劳动就业条件
+          | NOUN
+            | NOUN "劳动" =>
+                use_term laborRights.laborTerm =>
+                  model_word employmentLabor : ObjectId := laborRights.labor =>
+                    { explanation := "复用本条劳动概念。", value := .term employmentLabor }
+            | NOUN "就业" export_term employmentTerm =>
+                model_word employment : ObjectId := ⟨"cn.constitution.art42.employment"⟩ =>
+                  { explanation := "与就业相关的制度环境，不同于单笔雇佣。", value := .term employment }
+            | NOUN "条件" =>
+                model_word employmentConditions : ObjectId := ⟨"cn.constitution.art42.employmentConditions"⟩ =>
+                  { explanation := "就业条件作为国家措施的对象。", value := .term employmentConditions }
+        | PUNCT "，" []
+        -- AI 层级原文：动词短语｜加强劳动保护
+        | VERB .conj
+          | VERB "加强" =>
+              model_word strengthen : ObjectId := ⟨"cn.constitution.art42.strengthen"⟩ =>
+                { explanation := "加强劳动保护是单独提出的措施。", value := .term strengthen }
+          -- AI 层级原文：名词短语｜劳动保护
+          | NOUN
+            | NOUN "劳动" =>
+                use_term laborRights.laborTerm =>
+                  model_word protectedLabor : ObjectId := laborRights.labor =>
+                    { explanation := "与本条第一款劳动相连。", value := .term protectedLabor }
+            | NOUN "保护" =>
+                model_word laborProtection : ObjectId := ⟨"cn.constitution.art42.laborProtection"⟩ =>
+                  { explanation := "劳动保护，不等同于改善所有工作条件。", value := .term laborProtection }
+        | PUNCT "，" []
+        -- AI 层级原文：动词短语｜改善劳动条件
+        | VERB .conj
+          | VERB "改善" =>
+              model_word improve : ObjectId := ⟨"cn.constitution.art42.improve"⟩ =>
+                { explanation := "劳动条件改善独立于前两项。", value := .term improve }
+          -- AI 层级原文：名词短语｜劳动条件
+          | NOUN
+            | NOUN "劳动" =>
+                use_term laborRights.laborTerm =>
+                  model_word conditionsLabor : ObjectId := laborRights.labor =>
+                    { explanation := "与第一款劳动同义。", value := .term conditionsLabor }
+            | NOUN "条件" =>
+                model_word workingConditions : ObjectId := ⟨"cn.constitution.art42.workingConditions"⟩ =>
+                  { explanation := "这里是从事劳动的工作条件。", value := .term workingConditions }
+        , { formalization := fun node =>
+            model_phrase root_field unconditionalMeasures : (CnLaw.RulePair.Rule (FactStatus × (OrgId → FactStatus)) (NKind × List ObjectId) FactStatus) :=
+              { applies := fun (scope, actor) => scope.and (actor employmentMeasures.government)
+                blocked := fun _ => .negated
+                effect := (employmentMeasures.measureDuty, [employmentMeasures.employmentConditions, employmentMeasures.laborProtection, employmentMeasures.workingConditions]) } =>
+            model_phrase root_field measureMethodStatus : (ObjectId → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun target evidence => if unconditionalMeasures.effect.2.contains target then
+                  evidence target employmentMeasures.channels
+                else .undetermined) => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜并在发展生产的基础上，提高劳动报酬和福利待遇
     | VERB
@@ -237,18 +251,18 @@ formalized_article article42
           fun edition tree => do
             let old ← tree.boundWordValueAt ⟨`stateEnterpriseOld, .nominal⟩ "国营企业" stateEnterpriseOld
             let new ← tree.boundWordValueAt ⟨`stateEnterpriseNew, .nominal⟩ "国有企业" stateEnterpriseNew
-            let [enterprise] := [old, new].filterMap id | none
+            let [(enterprise, ownership)] := [old, new].filterMap id | none
             let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
             guard (new.isSome == modern && old.isSome != modern)
             let collective ← (tree.boundWordValueAt ⟨`collectiveOrganization, .nominal⟩ "集体经济组织" collectiveOrganization).join
             let modality ← (tree.boundWordValueAt ⟨`workDuty, .predicate⟩ "应当" workDuty).join
             let requiredAttitude ← (tree.boundWordValueAt ⟨`attitude, .nominal⟩ "态度" attitude).join
             return ({
-              applies := fun (scope, worker, employerEvidence) =>
-                scope.and (worker.and ((employerEvidence enterprise).or (employerEvidence collective)))
+              applies := fun (scope, worker, enterpriseEvidence, collectiveEvidence) =>
+                scope.and (worker.and ((enterpriseEvidence enterprise ownership).or (collectiveEvidence collective)))
               blocked := fun _ => FactStatus.negated
               effect := (modality, requiredAttitude) } : CnLaw.RulePair.Rule
-                (FactStatus × FactStatus × (ObjectId → FactStatus)) (NKind × ObjectId) FactStatus)⟩)
+                (FactStatus × FactStatus × (ObjectId → ObjectId → FactStatus) × (ObjectId → FactStatus)) (NKind × ObjectId) FactStatus)⟩)
     -- AI 层级原文：名词短语｜国营企业和城乡集体经济组织的劳动者
     | NOUN
       -- AI 层级原文：名词短语·修饰｜国营企业和城乡集体经济组织的
@@ -258,17 +272,19 @@ formalized_article article42
           | ([node_version retained_from .enacted1982 through .amended1988 =>
                 (| NOUN
                   | NOUN "国营企业" =>
-                      model_word stateEnterpriseOld : ObjectId := operateAutonomously.runEnterprise
+                      model_word stateEnterpriseOld : ObjectId × ObjectId :=
+                        (operateAutonomously.runEnterprise, operateAutonomously.stateRun)
                         at_slot ⟨`stateEnterpriseOld, .nominal⟩ =>
                           { explanation := "1982 与 1988 版的国营企业；须按当版标准识别。",
-                            value := .term stateEnterpriseOld }),
+                            value := .term stateEnterpriseOld.2 }),
               node_version retained_from .amended1993 =>
                 (| NOUN
                   | NOUN "国有企业" =>
-                      model_word stateEnterpriseNew : ObjectId := operateAutonomously.ownedEnterprise
+                      model_word stateEnterpriseNew : ObjectId × ObjectId :=
+                        (operateAutonomously.ownedEnterprise, operateAutonomously.stateOwned)
                         at_slot ⟨`stateEnterpriseNew, .nominal⟩ =>
                           { explanation := "1993 年采用国有企业。与第十六条保持同一类别标识，认定由实际版次和证据决定。",
-                            value := .term stateEnterpriseNew })])
+                            value := .term stateEnterpriseNew.2 })])
           | CCONJ "和"
           -- AI 层级原文：名词短语｜城乡集体经济组织
           | NOUN .conj

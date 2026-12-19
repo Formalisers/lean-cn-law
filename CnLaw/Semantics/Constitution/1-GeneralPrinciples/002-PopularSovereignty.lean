@@ -183,9 +183,10 @@ formalized_article article2
     | VERB
       -- AI 层级原文：介词短语·修饰｜依照法律规定
       | ADP .adjunction
-        | ADP "依照"
-          , { explanation := "「依照」引出管理活动必须遵循的法律依据，是条件而非独立的目的。"
-              value := .fromSyntax }
+        | ADP "依照" =>
+            model_word accordingTo : ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → FactStatus) :=
+              (fun evidence statute basis => evidence statute basis) =>
+              { explanation := "引出三个管理分支共同适用的具体法律依据，不作授权结论。", value := .term accordingTo }
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
           | NOUN "法律" =>
@@ -201,14 +202,16 @@ formalized_article article2
       | PUNCT "，"
       -- AI 层级原文：介词短语·修饰｜通过各种途径和形式
       | ADP .adjunction
-        | ADP "通过"
-          , { explanation := "「通过」引出管理活动可以采用的途径和形式，不是仅限一种单一方式。"
-              value := .fromSyntax }
+        | ADP "通过" =>
+            model_word throughMeans : ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → FactStatus) :=
+              (fun evidence channel form => evidence channel form) =>
+              { explanation := "引出管理活动的实际途径和形式，不把原文的开放范围当成已给证据。", value := .term throughMeans }
         -- AI 层级原文：名词短语｜各种途径和形式
         | NOUN
-          | DET "各种"
-            , { explanation := "「各种」表示途径和形式的开放性，不把本款读成穷尽列举；具体边界仍受法律规定约束。"
-                value := .fromSyntax }
+          | DET "各种" =>
+              model_word openMeansScope : ObjectId := ⟨"cn.constitution.art2.openMeansScope"⟩ =>
+                { explanation := "限定整个「途径和形式」组合为开放范围，不豁免法律对具体方式的要求。",
+                  value := .term openMeansScope }
           | NOUN "途径" =>
               model_word channel : ObjectId := ⟨"cn.constitution.art2.channel"⟩ =>
                 { explanation := "表示人民参与管理的途径，不替代法律依据。", value := .term channel }
@@ -290,11 +293,14 @@ formalized_article article2
               (CnLaw.Organization.FactStatus → CnLaw.Organization.FactStatus →
                 CnLaw.Organization.FactStatus) :=
               CnLaw.Organization.FactStatus.and =>
+            model_phrase meansScope : (PropertyAttribution ObjectId ObjectId) :=
+              ⟨publicManagement.channels, publicManagement.openMeansScope⟩ =>
             model_phrase managementContext :
               ((ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
               (fun statute channels =>
-                managementConditions (statute publicManagement.statute publicManagement.legalBasis)
-                  (channels publicManagement.channel publicManagement.channels)) =>
+                managementConditions
+                  (publicManagement.accordingTo statute publicManagement.statute publicManagement.legalBasis)
+                  (publicManagement.throughMeans channels publicManagement.channel meansScope.subject)) =>
             model_phrase affairsDomains : (List (ObjectId × List ObjectId)) :=
               [(publicManagement.economyCulture, [publicManagement.economyFacet, publicManagement.cultureFacet]),
                (publicManagement.socialAffairs, [publicManagement.socialFacet])] => node }
@@ -378,13 +384,12 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
 
 /-- Read the two shared conditions from the fact context by their source-bound
 model identities. A missing syntax binding must not certify the management act. -/
-def publicManagementRequirementsFromEvidence (matter : PublicManagementMatter)
+def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
     (evidence : CnLaw.Objects.ObjectId → FactStatus) : Option FactStatus := do
   unless [`legalBasis, `channels].all
       (CnLaw.Syntax.SemanticCompleteness.hasUniqueInputLeaf publicManagement.syntax) do
     none
-  let m := publicManagement.model.expected
-  return publicManagementRequirements matter (evidence m.legalBasis) (evidence m.channels)
+  return publicManagement.managementContext (fun _ key => evidence key) (fun _ key => evidence key)
 
 @[legal_model] def publicManagementRequirementsBinding :
     LegalModel (PublicManagementMatter → FactStatus → FactStatus → FactStatus) :=
