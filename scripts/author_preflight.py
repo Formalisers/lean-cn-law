@@ -93,11 +93,11 @@ def selected_embedded_articles(paths: set[str]) -> list[str]:
     return result
 
 
-def embedded_imports(path: str) -> list[str]:
+def test_imports(source_text: str) -> list[str]:
     """Ask Lean for direct source dependencies even before any objects exist."""
     files = subprocess.check_output(
         ["lake", "env", "lean", "--src-deps", "--stdin"], cwd=ROOT,
-        input=read_embedded_article_tests(ROOT / path), encoding="utf-8")
+        input=source_text, encoding="utf-8")
     modules = []
     for name in files.splitlines():
         source = (ROOT / name).resolve()
@@ -202,15 +202,16 @@ def main(argv: list[str] | None = None) -> int:
         embedded_articles = selected_embedded_articles(paths)
         for path in embedded_articles:
             modules.extend(EMBEDDED_TEST_DEPENDENCIES.get(path.removeprefix(ARTICLE_ROOT), ()))
-            modules.extend(embedded_imports(path))
+            modules.extend(test_imports(read_embedded_article_tests(ROOT / path)))
+        if (args.terminology or args.base_index) and REGRESSION not in tests:
+            tests.append(REGRESSION)
+        for path in tests:
+            modules.extend(test_imports((ROOT / path).read_text(encoding="utf-8")))
         for command in quick_commands(list(dict.fromkeys(modules)), tests):
             run(*command)
         for path in embedded_articles:
             run_selected_embedded_article(path)
         if args.terminology or args.base_index:
-            if REGRESSION not in tests:
-                run("lake", "build", "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»")
-                run("lake", "env", "lean", REGRESSION)
             terminology(base, args.base_index.resolve() if args.base_index else None)
         else:
             print("NOT RUN: full terminology comparison. Add --terminology for new or renamed terms, or new competing interpretations.")

@@ -61,7 +61,8 @@ class AuthorPreflightChecks(unittest.TestCase):
             run.assert_not_called()
             embedded.assert_not_called()
             article.write_text("def exampleValue := 1", encoding="utf-8")
-            with patch.object(preflight, "embedded_imports", return_value=[]):
+            with patch.object(preflight, "test_imports", return_value=[]), patch.object(
+                    preflight, "read_embedded_article_tests", return_value="import Init"):
                 self.assertEqual(preflight.main(aliases), 0)
             run.assert_called_once()
             embedded.assert_called_once_with(path)
@@ -83,6 +84,23 @@ class AuthorPreflightChecks(unittest.TestCase):
                 article.write_text("def lemma := 1\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "expected exactly one"):
                     preflight.run_selected_embedded_article(path)
+
+    def test_terminology_preflight_builds_real_regression_dependencies(self):
+        paths = ["CnLaw/Semantics/Shared/PoliticalOrganizations.lean",
+                 "CnLaw/Semantics/Shared/StateOrganizations.lean"]
+        with patch.object(preflight, "baseline_sha", return_value="base"), \
+                patch.object(preflight, "changed_files", return_value=set()), \
+                patch.object(preflight.subprocess, "check_output",
+                             return_value="\n".join(str(preflight.ROOT / p) for p in paths)) as deps, \
+                patch.object(preflight, "run") as run, patch.object(preflight, "terminology"):
+            self.assertEqual(preflight.main(["--terminology"]), 0)
+            self.assertIn("import CnLaw.Semantics.Shared.PoliticalOrganizations",
+                          deps.call_args.kwargs["input"])
+            self.assertEqual(run.call_args_list[0].args, ("lake", "build",
+                "CnLaw.Semantics.Shared.PoliticalOrganizations",
+                "CnLaw.Semantics.Shared.StateOrganizations"))
+            self.assertEqual(run.call_args_list[1].args,
+                             ("lake", "env", "lean", preflight.REGRESSION))
 
     def test_embedded_imports_are_built_once_including_test_only_dependencies(self):
         root = preflight.ROOT
