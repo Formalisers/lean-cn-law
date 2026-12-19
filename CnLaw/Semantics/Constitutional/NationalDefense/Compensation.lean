@@ -113,6 +113,16 @@ theorem unknown_level (p c : Affected → FactStatus) (d : FactStatus) :
   simp [duty_iff]
   rfl
 
+/-- 层级未明而其余实体要件均已证成时，补偿义务保持待定而非直接否定。 -/
+theorem unknown_level_undetermined (p c : Affected → FactStatus)
+    (h : (p .expropriated = .established ∧ c .expropriated = .established) ∨
+         (p .requisitioned = .established ∧ c .requisitioned = .established)) :
+    duty.expected none p c .established = .undetermined := by
+  simp only [duty, affectedParties, anyFact, List.map, List.foldr, or_negated]
+  rcases h with ⟨hp, hc⟩ | ⟨hp, hc⟩
+  · simp [hp, hc, FactStatus.and, FactStatus.or]
+  · cases p .expropriated <;> cases c .expropriated <;> simp [hp, hc, FactStatus.and, FactStatus.or]
+
 -- 身份和原因分属不同事件，即使达到县级也不能拼接。
 example : duty.expected (some .county)
     (fun a => .ofBool (a == .expropriated)) (fun a => .ofBool (a == .requisitioned))
@@ -274,7 +284,7 @@ example :
      quotation := "国家和社会保障其享有相应的待遇，按照有关规定对其实行抚恤优待。" } :
       LawSource.SourceText).literalModel
     "国家和社会保障前述人员享有相应待遇，并按有关规定实行抚恤优待。"
-    "对应第58条第1款后半句，不计算待遇或抚恤标准。"
+    "对应第58条第1款后半句，回指前句所述依法参加军事训练或担负列明任务人员，不可脱离前句参与要件作无条件给付；不计算待遇或抚恤标准。"
     [.participantTreatment]
 
 @[legal_model] def art58p1TreatmentMapping : LegalModel.EnumerationMapping art58p1TreatmentScope :=

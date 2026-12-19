@@ -263,6 +263,7 @@ example :
 @[legal_model] def art21p2Mapping : LegalModel.EnumerationMapping art21p2Scope :=
   art21p2Scope.mapSingle "经全国人民代表大会常务委员会审查和批准的国家发展规划调整方案应当及时公布，并向全国人民代表大会下次会议报告"
 
+/-- 对应第21条第2款抽取投影；本款原文未明写公布与报告主体，此处“国务院”系沿用上游规范抽取的体系推定，不缩小法定适用范围。 -/
 @[norm_projection] def art21p2Projection : LegalModel.EnumerationProjection art21p2Scope :=
   art21p2Mapping.statement .duty "国务院"
     (decode := art21p2Mapping.decodeExact
