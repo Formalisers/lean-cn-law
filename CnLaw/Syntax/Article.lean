@@ -1837,6 +1837,24 @@ def RetainedSource.fromPrintedTree {Edition Value : Type} {Component : Type u} [
       return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote },
    evaluate⟩
 
+/-- Without a fixed sentence anchor the registered archive must identify
+one article by exact text at every selected date. Do not guess from names. -/
+def RetainedNode.printedArticle? {Edition : Type} [DecidableEq Edition]
+    (family : CnLaw.Edition.Family Edition) (archive : CnLaw.LawSource.PrintedSentenceIndex)
+    (editions : List Edition) (syntaxAt : RetainedNode Edition ReviewTypeBinding) :
+    Option CnLaw.ArticleId := do
+  let articles ← editions.mapM fun edition => do
+    let reference ← family.reference? edition
+    let some tree := (syntaxAt edition).join | none
+    let text := String.join (tree.components.map SourceComponent.text)
+    let [(article, _)] := archive.rows.filter (fun (_, sentences) =>
+      sentences.any fun (quote, places) =>
+        quote == text && places.any (fun (dates, _) => dates.contains reference.key)) | none
+    let _ ← archive.find? reference article text
+    pure article
+  let [article] := articles.eraseDups | none
+  return article
+
 /-- AI: Bind explicit terms in a versioned tree to a shared right endpoint.
 Only absent left slots can be omitted; every relation word and reference must
 be present, and the references must point to the same typed endpoint.
@@ -3175,7 +3193,7 @@ macro_rules
 
 /-- Derive the article from sibling source anchors. No name or quotation guessing. -/
 private def sourceArticle (items : Array (TSyntax `articleSentenceSpec))
-    (here : TSyntax `ident) : MacroM (TSyntax `num) := do
+    (here : TSyntax `ident) : MacroM (Option (TSyntax `num)) := do
   let mut numbers := #[]
   for item in items do
     let s := item.raw
@@ -3183,11 +3201,10 @@ private def sourceArticle (items : Array (TSyntax `articleSentenceSpec))
       numbers := numbers.push s[4]
     else if s.isOfKind `CnLaw.Syntax.articleSourceAddressAtRoot then
       numbers := numbers.push s[5]
-  let some n := numbers[0]? |
-    Macro.throwErrorAt here "a versioned sentence needs an article source anchor"
+  let some n := numbers[0]? | return none
   unless numbers.all (fun other => other.isNatLit? == n.isNatLit?) do
     Macro.throwErrorAt here "ambiguous article source anchors"
-  return ⟨n⟩
+  return some ⟨n⟩
 
 /-- Check resolved locals, so a global or shadowing binder with the same spelling is legal. -/
 elab "selected_scope% " "[" forbidden:ident,* "] " value:term : term => do
@@ -3202,6 +3219,7 @@ private structure SelectedPhrase where
   name : TSyntax `ident
   value : Option (TSyntax `term)
   members : Array Name
+  windows : Array (Option (TSyntax `term) × Option (TSyntax `term))
 
 -- A distributed binary relation requires coordinated subjects and a
 -- distributive marker. Endpoint, predicate and role readers belong to each
@@ -3250,24 +3268,26 @@ private partial def selectedWords (s : Syntax) : Array Name :=
 /-- Collect phrase bindings in dependency order before lowering the native tree.
 A collection owns its lexical children, including version-specific alternatives. -/
 private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
-    (bindings : Array SelectedPhrase) :
+    (bindings : Array SelectedPhrase)
+    (windows : Array (Option (TSyntax `term) × Option (TSyntax `term)) := #[]) :
     MacroM (TSyntax `articleIndentedLine × Array SelectedPhrase) := do
   let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
+  let windows := if first.isSome || last.isSome then windows.push (first, last) else windows
   let start := bindings.size
   let mut bindings := bindings
   let mut nested := #[]
   for child in children do
-    let (child, more) ← selectedPhrases child bindings
+    let (child, more) ← selectedPhrases child bindings windows
     nested := nested.push child
     bindings := more
   let mut keep := #[]
   for spec in exports do
     match spec with
     | `(articlePhraseExport| collect_selected $id:ident) =>
-      bindings := bindings.push ⟨id, none, selectedWords line.raw⟩
+      bindings := bindings.push ⟨id, none, selectedWords line.raw, windows⟩
     | `(articlePhraseExport| bind_selected $id:ident := $value:term) =>
       let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
-      bindings := bindings.push ⟨id, some value, members⟩
+      bindings := bindings.push ⟨id, some value, members, windows⟩
     | _ => keep := keep.push spec
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
@@ -3298,10 +3318,11 @@ def RetainedSource.forGrammar {Edition Value : Type} {Component : Type u}
 
 /-- A required node must be present. A collection discards only absent branches;
 a repeated slot or a role mismatch fails the entire evaluation. -/
-private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedModelWord) (phrases : Array SelectedPhrase)
+private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `ident) (words : Array NamedModelWord) (phrases : Array SelectedPhrase)
     (result : TSyntax `term) : MacroM (TSyntax `term) := do
   let tree ← MonadQuotation.addMacroScope `selectedTree
   let tree := mkIdent tree
+  let edition := mkIdent (← MonadQuotation.addMacroScope `selectedEdition)
   let mut body := result
   let mut names := NameSet.empty
   let mut grouped := NameSet.empty
@@ -3325,9 +3346,18 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
         grouped := grouped.insert key
         let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
         readers := readers.push (← `($reader $tree))
+      let mut active ← `(true)
+      for (first, last) in phrase.windows do
+        let lo ← match first with
+          | some x => `(List.idxOf $x $editions)
+          | none => `(0)
+        let hi ← match last with
+          | some x => `(List.idxOf $x $editions)
+          | none => `(List.length $editions - 1)
+        active ← `($active && decide ($lo ≤ List.idxOf $edition $editions ∧ List.idxOf $edition $editions ≤ $hi))
       body ← `(do
         let $id ← ([$readers,*].mapM id).map List.reduceOption
-        guard (!List.isEmpty $id)
+        guard ((!List.isEmpty $id) == $active)
         ($body:term))
   for word in words.reverse do
     if grouped.contains word.name.getId then continue
@@ -3337,8 +3367,8 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
     body ← `(do
       let $id ← ($reader $tree).join
       ($body:term))
-  `(fun edition $tree => do
-      guard ((($syntaxAt edition).join).any fun expected =>
+  `(fun $edition $tree => do
+      guard ((($syntaxAt $edition).join).any fun expected =>
         expected.layout.requiredAnchors == ($tree).layout.requiredAnchors &&
         ClauseTree.grammar expected == ClauseTree.grammar $tree)
       ($body:term))
@@ -3549,6 +3579,7 @@ macro_rules
     let mut inheritedChecks : Array (TSyntax `term) := #[]
     let mut insertions : Array (TSyntax `term) := #[]
     let mut branches : Array (TSyntax `term) := #[]
+    let mut inferredArticle : Option (TSyntax `ident) := none
     for authoredItem in items do
       -- All sentence forms put the optional edition scope before the children.
       -- Keep the event on its own edition while reusing the retained window.
@@ -3682,9 +3713,26 @@ macro_rules
               let [(owner, [])] ← Macro.resolveGlobalName registry |
                 Macro.throwErrorAt mapping "cannot resolve a unique edition registry"
               let archive := mkCIdentFrom mapping (owner.getPrefix.str "articleSentenceIndex")
-              let evaluate ← selectedEvaluator retainedSyntax words selected model
-              `(RetainedSource.fromPrintedTree $family $archive (.ordinary $article)
-                $retainedSyntax $conclusion $scope $evaluate)
+              let evaluate ← selectedEvaluator editions retainedSyntax words selected model
+              if let some n := article then
+                `(RetainedSource.fromPrintedTree $family $archive (.ordinary $n)
+                  $retainedSyntax $conclusion $scope $evaluate)
+              else
+                -- Opaque legacy alternatives still require an explicit source.
+                for child in children do
+                  if let `(articleIndentedLine| | ([$_branches:term,*])) := child then
+                    Macro.throwErrorAt mapping "a versioned sentence needs an article source anchor"
+                let found := mkIdentFrom mapping (mapping.getId.str "printedArticle")
+                clauseCommands := clauseCommands.push (← `(
+                  private def $found := RetainedNode.printedArticle? $family $archive $editions $retainedSyntax))
+                let anchor := inferredArticle.getD found
+                inferredArticle := some anchor
+                clauseCommands := clauseCommands.push (← `(
+                  run_cmd do
+                    unless ($found).isSome && $found == $anchor do
+                      throwError "missing, ambiguous or inconsistent printed article source"))
+                `(RetainedSource.fromPrintedTree $family $archive (($found).get (by decide +kernel))
+                  $retainedSyntax $conclusion $scope $evaluate)
             | _ =>
               if subjectGroup.isSome then
                 `(RetainedSource.forGrammar $retainedSyntax $history)
