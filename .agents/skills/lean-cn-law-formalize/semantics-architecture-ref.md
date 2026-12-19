@@ -154,7 +154,7 @@ python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-d
 
 - **语义模块路径**：`CnLaw/Semantics/<Dept>/<Topic>/<Module>.lean`
   - 可用 `<Dept>` 目录：`Constitution`（宪法本典）、`Constitutional`、`CivilCommercial`、`Administrative`、`Economic`、`Social`、`Ecology`、`Criminal`、`Procedural`、`Shared`（或全网扫描证明置于 `CnLaw/Findings/...`）。
-- **全国法律专题的双语分片映射**（需要登记专题时成对提供）：
+- **全国法律专题的双语分片映射**（需要登记专题时成对提供，头部注明精确模块与命名空间，如 `模块 CnLaw.Semantics.<Dept>.<Topic>.<Module>，命名空间 <ActualNamespace>`。提交后用 `python scripts/theorem_map_build.py --check-topic --base "<base-ref>"` 核查绑定）：
   - 中文：`docs/mapping/<dept>/<topic>.md`
   - 英文：`docs/en/mapping/<dept>/<topic>.md`
   - `<dept>` 对应目录：`constitutional`、`civil-commercial`、`administrative`、`economic`、`social`、`ecology`、`criminal`、`procedural`、`cross-department`。
