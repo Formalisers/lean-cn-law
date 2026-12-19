@@ -700,7 +700,7 @@ def text_mapping_inventory(bindings: list[dict], include_terms: bool = False, *,
         if not position_source(b):
             continue
         key = tuple(b[k] for k in ("law","edition","article","suffix","paragraph","quotation"))
-        group = groups.setdefault(key, {"owners":set(),"terms":[],"models":[],"positions":set()})
+        group = groups.setdefault(key, {"owners":set(),"terms":[],"models":[],"positions":set(),"boundPieces":set()})
         group["owners"].add(b["module"])
         group["models"].append(b["declaration"])
         for mapping in b.get("mappedText", []):
@@ -713,13 +713,15 @@ def text_mapping_inventory(bindings: list[dict], include_terms: bool = False, *,
                     raise ValueError(f"Invalid ordered mapping for {key} at {offset}")
                 if bound:
                     group["positions"].update(range(offset, offset+len(text)))
+                    if include_terms:
+                        group["boundPieces"].add((offset, text))
                 offset += len(text)
             if offset != len(key[-1]):
                 raise ValueError(f"Incomplete ordered mapping for {key}")
     # Reconstruct only the pinned parent for the baseline. Its direct coverage
     # stays empty unless a genuine model also binds that entire quotation.
     for anchor, text in (paragraphs or {}).items():
-        groups.setdefault((*anchor,text), {"owners":set(),"terms":[],"models":[],"positions":set()})
+        groups.setdefault((*anchor,text), {"owners":set(),"terms":[],"models":[],"positions":set(),"boundPieces":set()})
     # A paragraph model may bind the full text while other models bind exact
     # smaller records in that same paragraph. Merge only their independently
     # mapped coordinates when the smaller quote has one exact location.
@@ -770,6 +772,7 @@ def text_mapping_inventory(bindings: list[dict], include_terms: bool = False, *,
             # Preserve only this bound quotation's actual registered mapping terms;
             # child excerpts are independently examined with their own anchors.
             row["mappedTerms"] = sorted(set(group["terms"]))
+            row["boundPieces"] = sorted(group["boundPieces"])
         result.append(row)
     return result
 
@@ -1619,10 +1622,15 @@ def full_article_conclusion(units: dict[str,str], mappings: list[dict], records:
         return "".join(c for c in value if not c.isspace() and c not in "，。；：、！？（）,.!?;:")
     for mapping in mappings:
         path, quote = mapping["key"][4], mapping["key"][-1]
+        # Ordered pieces already have a validated, sentence-local offset.
+        # Unpositioned terms still need a unique occurrence in the quotation.
+        located_terms = {(start, term) for start, term in mapping.get("boundPieces", [])
+                         if term and start >= 0 and quote.startswith(term, start)}
         for term in mapping.get("mappedTerms", []):
             offset = quote.find(term)
-            if not term or offset < 0 or offset != quote.rfind(term):
-                continue
+            if term and offset >= 0 and offset == quote.rfind(term):
+                located_terms.add((offset, term))
+        for offset, term in sorted(located_terms):
             pos = positions(path, quote, [[offset, offset+len(term)]]) & material
             if not pos or not pos <= (mapped-extracted) or pos & possible:
                 continue
@@ -1797,11 +1805,15 @@ def report_article_coverage(bindings, discovered, sources, base, conclusions_out
         verdict = full_article_conclusion(units,[r for r in mappings if r["key"][:4] == key],row["records"],
                                           [r for r in verified_mappings if r["key"][:4] == key],
                                           [r for r in intro_mappings if r["key"][:4] == key])
+        counts = Counter((f["path"], f["sourceTerm"]) for f in verdict.get("normExtractionReview", []))
         for finding in verdict.get("normExtractionReview", []):
             if finding["category"] != "normExtractionOmissionCandidate":
                 continue
+            identity = [key, finding["path"], finding["sourceTerm"]]
+            if counts[finding["path"], finding["sourceTerm"]] > 1:
+                identity.extend([finding["start"], finding["end"]])
             finding_id = "norm-extraction-review:" + hashlib.sha256(
-                json.dumps([key,finding["path"],finding["sourceTerm"]],ensure_ascii=False).encode()).hexdigest()
+                json.dumps(identity,ensure_ascii=False).encode()).hexdigest()
             target = {"provision":{"law":{"registered":key[0]},"edition":key[1],
                 "article":{"base":key[2],"extension":key[3]},"paragraph":finding["path"]},
                 "revision":revision,"subject":{"verificationFinding":{"findingId":finding_id,"relatedReadingId":None}}}

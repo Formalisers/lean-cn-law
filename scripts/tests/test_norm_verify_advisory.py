@@ -542,6 +542,25 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertEqual(full_article_conclusion(units,mappings,records,mappings[:1])["status"],"partial")
 
 
+    def test_ordered_terms_are_reviewed_by_offset_without_granting_coverage(self):
+        from generation.build_norm_verify import text_mapping_inventory, full_article_conclusion
+        quote = "甲保障乙保障丙保障。"
+        pairs = [["甲", True], ["保障", True], ["乙", True], ["保障", False],
+                 ["丙", True], ["保障", True], ["。", False]]
+        model = dict(law="fixture", edition="v1", article=7, suffix=0, paragraph="1", quotation=quote,
+                     registration="registered", module="A", declaration="tree", kind="realized_positions",
+                     mappedText=[dict(kind="ordered", terms=[], pieces=pairs)])
+        mappings = text_mapping_inventory([model, model], include_terms=True)
+        def result(text):
+            record = dict(path="1", quote=quote, verified=False, structured=dict(who="甲", what=text))
+            return full_article_conclusion({"0":quote,"1":quote}, mappings, [record], [])
+        present, missing = result("保障乙丙"), result("乙丙")
+        self.assertFalse(present["normExtractionReview"])
+        self.assertEqual([(r["sourceTerm"], r["start"]) for r in missing["normExtractionReview"]],
+                         [("保障", 1), ("保障", 7)])
+        for row in (present, missing):
+            self.assertEqual((row["mapped"], row["extracted"], row["status"]), (7, 0, "partial"))
+
     def test_extraction_review_distinguishes_structured_omission_from_projection_gap(self):
         from generation.build_norm_verify import full_article_conclusion
         quote = "甲应当办理事项，依法核查条件。"
