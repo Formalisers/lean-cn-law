@@ -7,13 +7,33 @@
 
 ## 2026-12-19 · 超时静默开放 PR（含未保留草稿）6 小时维护者接力代修与改后独立复审合入机制
 
-- **主导/共识**：`@YinkaiYu` 针对高并发社区节奏确立长期协作机制，并全仓联动宪法、双语协作手册、官方 Agent Skills、PR 模板与 RSI 巡检脚本
+- **主导/共识**：`@YinkaiYu` 针对高并发社区节奏确立长期协作机制，结合 `@zaenzhang` 与 `@Acfufu` 的审查边界校准（明确非终态 CI 不计为失败、锚定实际阻塞时间并豁免作者回复/排期、四渠道扫描保留声明并过滤机器人提醒词）全仓联动宪法、双语协作手册、官方 Agent Skills、PR 模板、协作体检与草稿提醒脚本
 - **决定**：
-  1. **6 小时超时接力代修（不让贡献卡死在队列中）**：在日均数十至百余份 PR 的高速推进节奏下，许多通过三句话提示词入口进入的社区贡献者在完成一两次提交后不会持续守候评审通知。凡处于修改请求（`CHANGES_REQUESTED` / `VERDICT: CHANGES_REQUIRED`）、CI 失败或合并冲突状态的 Ready PR，若超过 **6 小时**无作者新提交且无回复（且作者未说明排期），任意维护者及其授权 Agent 均可直接接力修复——即使原始实现较粗糙、存在证明约束缺口或语义偏差，也直接按最新标准彻底改好，避免冷冰冰关闭消耗贡献热情。
-  2. **静默草稿同样适用 6 小时窗口，保留明确声明的草稿例外**：对超过 **6 小时**无作者提交或评论、且标题/正文/评论中**未明确声明保留**（如负控测试、开发中勿接管、明确前置依赖）的 `Draft` PR，维护者及其授权 Agent 可直接接力补齐至当前标准，核验通过后转为 `Ready for review` 送入独立审查；凡明确标注保留或仍在 6 小时内活跃推进的 `Draft` PR 仍须严格尊重，严禁擅自转 Ready、接管或合入。
-  3. **完整保留原作者署名与外部 Fork 安全底线**：接力代修前须先通读外部 Fork 完整 diff 排查安全风险；原分支开启 `Allow edits by maintainers` 时，在原提交之上追加普通提交推回原分支（严禁 `force-push` 覆写原作者历史）并礼貌留言说明修改；关闭维护者编辑权限或原 Fork 已删时，新建续接 PR 并在提交说明中保留 `Co-authored-by:` 原作者署名与原 PR 链接，合入后在原 PR 致谢再关闭。
+  1. **6 小时超时接力代修（不让贡献卡死在队列中）**：在日均数十至百余份 PR 的高速推进节奏下，许多通过三句话提示词入口进入的社区贡献者在完成一两次提交后不会持续守候评审通知。凡处于修改请求（`CHANGES_REQUESTED` / `VERDICT: CHANGES_REQUIRED`）、**已确认失败的必需 CI**（排除仍在排队或运行中的非终态检查）或合并冲突状态的 Ready PR，若自阻塞实际发生起满 **6 小时**无作者新提交且无评论回复（且未声明排期），经维护者实时核实阻塞仍存在后，任意维护者及其授权 Agent 均可直接接力修复——即使原始实现较粗糙、存在证明约束缺口或语义偏差，也直接按最新标准彻底改好，避免冷冰冰关闭消耗贡献热情。
+  2. **静默草稿同样适用 6 小时窗口，四渠道保留声明严格豁免**：对满 **6 小时**无作者提交或评论、且在**标题、正文、标签与非机器人评论**中均未明确声明保留（如负控测试、开发中勿接管、明确前置依赖）的 `Draft` PR，经维护者核实后可直接接力补齐至当前标准，核验通过后转为 `Ready for review` 送入独立审查；凡明确标注保留或仍在 6 小时内活跃推进的 `Draft` PR 仍须严格尊重，严禁擅自转 Ready、接管或合入。自动巡检队列与草稿提醒仅作为维护者核查候选，不替代动手前的实时核实。
+  3. **完整保留原作者署名与外部 Fork 安全底线**：接力代修前须先通读外部 Fork 完整 diff 排查安全与注入风险，在隔离无凭证环境中验证；原分支开启 `Allow edits by maintainers` 时，在原提交之上追加普通提交推回原分支（严禁 `force-push` 覆写原作者历史）并礼貌留言说明修改；关闭维护者编辑权限或原 Fork 已删时，新建续接 PR 并在提交说明中保留 `Co-authored-by:` 原作者署名与原 PR 链接，合入后在原 PR 致谢再关闭。
   4. **改完必审、审过即合（严守代修者与审查者角色分离）**：凡参与接力代修写入实质代码、模型、证明或文档的维护者与 Agent，不得自行对该 PR 出具 `VERDICT: CONVERGED` 或跳过复审直接合入，须交由未参与本次代修的独立审查者（优先通知原审查者或另派维护者）复核最新 40 位提交收敛后立即执行审合一体合入；挂有 `needs-legal-review` 或 `needs-owner-decision` 时，维护者可先补齐工程与证明底座并整理争点对照表，实质法学定性与重大方向仍交对应维护者拍板。
 - **理由 / 适用范围**：匹配本仓库极快迭代速度，将偶发贡献者与首单新人的有效探索转化为高质量主干成果，同时守住纯内核严标、独立审查与原作者平等署名底线。适用于 `AGENTS.md`、`GOVERNANCE.md`、`docs/{,en/}maintainer-playbook.md`、`CONTRIBUTING*.md`、`.github/PULL_REQUEST_TEMPLATE.md`、`.agents/skills/`、`scripts/repo_rsi_digest.py` 与 `scripts/nudge_stale_drafts.py`。
+- **出处**：[维护者 6 小时接力代修机制 PR #3065](https://github.com/lean-cn-law/lean-cn-law/pull/3065)
+
+## 2026-12-19 · 根目录 `ARCHITECTURE.md` 目录契约、CI 布局适应度门禁与分期清债棘轮
+
+- **主导/共识**：仓库架构治理提案 [Discussion #3149](https://github.com/lean-cn-law/lean-cn-law/discussions/3149)（衔接 `@crazywoola` 全仓目录审计与测试分片修复）
+- **决定**：
+  1. **确立顶层命名铁律与正交产物分工**：根目录仅 `lakefile.toml` 声明的 3 个 Lake Lean 库（`CnLaw/`、`CnLawNational/`、`CnLawNormVerify/`）使用 PascalCase，其余全部非库顶层目录（含统一后的小写 `tests/`）一律全小写；全仓严禁大小写折叠冲突。终局撤除顶层 `reports/`，数据、产物与文档正交收敛为 `corpus/`（不可变原文）、`data/`（手工结构化输入）、`results/`（纯机器 JSON/JSONL/CSV 与 `SCHEMA.md`）、`docs/`（一切人类可读 Markdown，按 `runbooks/`、`tooling/`、`review/`、`reports/`、`mapping/`、`topics/`、`research/`、`en/` 分子目录）与 `site/`（双语静态门户）。
+  2. **新增根目录 `ARCHITECTURE.md`（中文单语，< 180 行）与零重复分工**：作为目录契约、跨层导入边界与架构不变量的唯一权威地图，纳入 `.github/CODEOWNERS`（`@lean-cn-law/governance`）、`scripts/verification/ci_scope.py` 文档白名单与高影响基建审查范围；同步精简 `docs/{,en/}developer-guide.md` 中已漂移的目录树指向它，并将 `.github/national-z3-replay.md` 迁至 `docs/runbooks/national-z3-replay.md`、4 份 `scripts/*.md` 迁至 `docs/{review,tooling}/`。
+  3. **上线 CI 布局适应度门禁与只减不增单向棘轮**：新增 `scripts/verification/repo_layout.py`、`scripts/verification/repo_layout_ratchet.json` 与 `scripts/tests/test_repo_layout.py`（同时接入全量回归与 `docs_only` 快速通道），零例外拦截大小写冲突、未声明顶层条目、`.github/` 非平台文件、`scripts/` 散落 Markdown 及 `ARCHITECTURE.md` 漏列顶层目录；以路径级单向棘轮冻结 `reports/` 禁新增、`results/` 越界后缀、`data/` 生成快照、`docs/` 历史 `.lean`、`docs/{,en/}` 根目录扁平 Markdown，以及正式生产脚本读取测试样本目录（`scripts/tests/` 或 `tests/`），并相对目标分支 `HEAD^1` 的棘轮做子集比较（L11），同一 PR 新增白名单条目即失败，后续拆为独立小 PR 逐批清零。
+- **理由 / 适用范围**：在多 Agent 高并发 PR 节奏下仅靠静态说明文档无法阻止目录漂移与跨平台冲突，必须将目录契约编译为确定性 CI 适应度检查，同时以单向棘轮保护 50+ 个在途 PR 与自动同步工作流不被一次性重构打断。适用于全仓目录结构、`ARCHITECTURE.md`、`scripts/verification/repo_layout.py`、`.github/workflows/ci.yml`、`.github/CODEOWNERS` 与 `.agents/skills/`。
+- **出处**：[Discussion #3149](https://github.com/lean-cn-law/lean-cn-law/discussions/3149)
+
+## 2026-12-19 · 治理架构升级第二批：GitHub Teams 分工与 CODEOWNERS 精简
+
+- **主导/共识**：治理架构升级提案 [Discussion #2739](https://github.com/lean-cn-law/lean-cn-law/discussions/2739) 经社区讨论对齐（含 Teams 名单细化）后进入第二批落地
+- **决定**：
+  1. **建立 16 个 GitHub Teams 承接分工**：`governance`、`maintainers`、`triage-reviewers`、`kernel-and-ci`、`site-and-docs`、`engineering`、`community-ops`、`legal-review` 与 8 个 `dept-*` 部门团队；`.github/CODEOWNERS` 只引用具备仓库 write 权限的守门组（`kernel-and-ci`、`governance`、`site-and-docs`）。
+  2. **精简 `.github/CODEOWNERS` 为 Teams 路由**：核心 Lean 内核、校验脚本、工作流与 actions 路由 `@lean-cn-law/kernel-and-ci`；宪法与治理文件、`.github/` 与 `.agents/skills/` 路由 `@lean-cn-law/governance`；双语官网页路由 `@lean-cn-law/site-and-docs`（两张微信群二维码另保留社区负责人）。不再为八大法律部门语义子树、生成骨架、示例、findings、语料、`/docs/` 与 `docs/mapping/` 设置个人 Owner，日常路径改由自动打标与开放审查池承接；继续禁止全局 `*` 通配符。
+- **理由 / 适用范围**：减少 CODEOWNERS 对具体个人的依赖与分配不均，高影响路径由可轮换的团队按负载均衡指派。`scripts/tests/test_triage_and_rsi.py` 与 `scripts/tests/test_repo_infra.py` 锁定新路由表，`docs/{,en/}maintainer-playbook.md` 同步更新；规则集拆分与 `require_code_owner_review` 等门禁在第二批后续 PR 另行落地。
+- **出处**：[Discussion #2739](https://github.com/lean-cn-law/lean-cn-law/discussions/2739)
 
 ## 2026-12-17 · 跨学科社区最宽松平等署名原则（恢复 Issue / Discussion / 评论全渠道纳入贡献者墙）
 

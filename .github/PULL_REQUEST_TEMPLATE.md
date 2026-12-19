@@ -1,6 +1,6 @@
 ## 变更摘要 / Summary
-请站在**未看过你前序聊天的独立审查者视角**简要说明本 PR 的目标、关联来源（[Project #1 看板](https://github.com/orgs/lean-cn-law/projects/1) / Issue / Discussion）及可核验的验收边界，**勿在标题或正文中遗留私聊临时方案代号（如孤立的“方案 A / 方案 1”“刚才说的”）或未附语境的裸 `#编号`**；若触及高影响基建路径（`.github/workflows/`、`scripts/verify*`、`scripts/check_*`、`scripts/verification/`、`scripts/sync_registry.py`、`CnLaw/Kernel/`、`.agents/skills/` 或目录结构调整），请一并写明**对在途开放 PR 的影响评估**与过渡/迁移说明。
-Write for a cold reviewer who has **not** seen your private chat: state the goal, linked source (Project #1 / Issue / Discussion), and falsifiable acceptance boundary, and **never leave orphan chat-menu labels (such as "Option A / Plan 1" or "as discussed above") or bare `#number` references without context**. If touching high-impact infrastructure paths (`.github/workflows/`, `scripts/verify*`, `scripts/check_*`, `scripts/verification/`, `scripts/sync_registry.py`, `CnLaw/Kernel/`, `.agents/skills/`, or layout), include an **in-flight PR impact assessment** and transition/migration plan.
+请站在**未看过你前序聊天的独立审查者视角**简要说明本 PR 的目标、关联来源（[Project #1 看板](https://github.com/orgs/lean-cn-law/projects/1) / Issue / Discussion）及可核验的验收边界，**勿在标题或正文中遗留私聊临时方案代号（如孤立的“方案 A / 方案 1”“刚才说的”）或未附语境的裸 `#编号`**；若本 PR 是完整解决某一开放 Issue 的最终交付，请显式写明 `Closes #<Issue编号>`（阶段性进展或长期跟踪帖请勿写 `Closes`，合入后回原 Issue 留言同步即可）；若触及高影响基建路径（`.github/workflows/`、`scripts/verify*`、`scripts/check_*`、`scripts/verification/`、`scripts/sync_registry.py`、`CnLaw/Kernel/`、`.agents/skills/` 或目录结构调整），请一并写明**对在途开放 PR 的影响评估**与过渡/迁移说明。
+Write for a cold reviewer who has **not** seen your private chat: state the goal, linked source (Project #1 / Issue / Discussion), and falsifiable acceptance boundary, and **never leave orphan chat-menu labels (such as "Option A / Plan 1" or "as discussed above") or bare `#number` references without context**. If this PR is the final delivery that fully resolves an open Issue, explicitly include `Closes #<issue>` (for partial progress or ongoing tracker issues, omit `Closes` and post a progress comment after merge). If touching high-impact infrastructure paths (`.github/workflows/`, `scripts/verify*`, `scripts/check_*`, `scripts/verification/`, `scripts/sync_registry.py`, `CnLaw/Kernel/`, `.agents/skills/`, or layout), include an **in-flight PR impact assessment** and transition/migration plan.
 
 <!-- 仅法律专题保留此段，其他 PR 可删除至下一节。For other PRs, remove this block up to PR Category. -->
 ### 全国法律专题审查导航 / National Statute Review Guide
@@ -54,10 +54,10 @@ Select all that apply. Link key claims to primary sources and checks in the summ
 ## 送审状态 / Ready-for-Review Status
 
 > [!IMPORTANT]
-> **完成本地自检后请直接以 Ready 提交**，勿顺手挂 `--draft`；如使用草稿模式开发，推送完成后请及时运行 `gh pr ready` 或点击 **Ready for review**。如希望长期维持草稿状态不触发提醒与接力，请在标题或正文中显式标注保留标记；否则按 [`AGENTS.md`](https://github.com/lean-cn-law/lean-cn-law/blob/main/AGENTS.md) 第四条第 2 款，静默超过 **6 小时**的阻塞 Ready PR 与未声明保留的 Draft PR 可由维护者直接接力补齐完善（完整保留您的署名）、转为 Ready 并交由未参与代修的独立审查者复审合入。
+> **完成本地自检后请直接以 Ready 提交**，勿顺手挂 `--draft`；如使用草稿模式开发，推送完成后请及时运行 `gh pr ready` 或点击 **Ready for review**。如希望长期维持草稿状态不触发提醒与接力，请在标题、正文、标签或评论中显式标注保留标记；否则按 [`AGENTS.md`](https://github.com/lean-cn-law/lean-cn-law/blob/main/AGENTS.md) 第四条第 2 款，满 **6 小时**无作者动静的阻塞 Ready PR 与未声明保留的 Draft PR 经维护者核实后可直接接力补齐完善（完整保留您的署名）、转为 Ready 并交由未参与代修的独立审查者复审合入。
 >
-> Open completed PRs directly as Ready instead of passing `--draft`. If you intentionally prefer to keep a PR in draft without reminders or maintainer relay, add an explicit hold marker in the title or body; otherwise, per `AGENTS.md` Art. 4.2, blocked Ready PRs and unreserved Drafts idle for more than **6 hours** may be rescued and upgraded by maintainers (preserving your full attribution), marked Ready, independently re-reviewed, and merged.
-<!-- 如需显式声明保留草稿（避免自动提醒与 6 小时接力），可在标题、正文或标签中使用：WIP / DO NOT MERGE / keep-draft / negative-control / 负控 / 保留草稿 / 请勿接管 -->
+> Open completed PRs directly as Ready instead of passing `--draft`. If you intentionally prefer to keep a PR in draft without reminders or maintainer relay, add an explicit hold marker in the title, body, labels, or comments; otherwise, per `AGENTS.md` Art. 4.2, blocked Ready PRs and unreserved Drafts idle for at least **6 hours** may be verified, rescued and upgraded by maintainers (preserving your full attribution), marked Ready, independently re-reviewed, and merged.
+<!-- 如需显式声明保留草稿（避免自动提醒与 6 小时接力），可在标题、正文、标签或评论中使用：WIP / DO NOT MERGE / keep-draft / negative-control / 负控 / 保留草稿 / 请勿接管 -->
 
 - [ ] **已确认送审状态**（Ready for review）：完成本地自检后已直接以 Ready 提交，或已将草稿转为 `Ready for review`
 

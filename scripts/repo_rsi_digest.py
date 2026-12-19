@@ -28,13 +28,18 @@ import argparse
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
+import errno
 from functools import cache
+from http.client import BadStatusLine, HTTPException, IncompleteRead
 import json
 import os
 from pathlib import Path
 import re
+import socket
+import ssl
 import subprocess
 import sys
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -68,16 +73,63 @@ LABEL_OWNER_DECISION = "needs-owner-decision"
 LABEL_LEGAL_REVIEW = "needs-legal-review"
 LABEL_GOOD_FIRST_REVIEW = "good-first-review"
 
+# Automation accounts excluded from human review, author and WIP statistics.
+# GraphQL can report bot logins without the REST `[bot]` suffix.
+IGNORED_BOT_LOGINS: frozenset[str] = frozenset(
+    {
+        "copilot-pull-request-reviewer",
+        "copilot-pull-request-reviewer[bot]",
+        "github-actions",
+        "github-actions[bot]",
+    }
+)
+
+
+def _is_ignored_bot_login(login: Any) -> bool:
+    return isinstance(login, str) and login.strip().casefold() in IGNORED_BOT_LOGINS
+
+
+def _normalize_author_login(item: dict[str, Any]) -> tuple[str, str]:
+    """Return ``(casefold_key, display_candidate)`` for an issue/PR author."""
+    raw_author = item.get("author") or (item.get("user") or {}).get("login")
+    author = raw_author.strip() if isinstance(raw_author, str) and raw_author.strip() else "unknown"
+    key = author.casefold()
+    if key == "unknown":
+        return "unknown", "unknown"
+    return key, author
+
+
+def _record_author_display(display_map: dict[str, str], key: str, candidate: str) -> None:
+    """Keep a deterministic display spelling independent of snapshot item order."""
+    prev = display_map.get(key)
+    if prev is None or candidate < prev:
+        display_map[key] = candidate
+
 # Actionable PR backlog triage thresholds and transition-window manifests
 REREVIEW_WAIT_HOURS = 12
 STALE_CONFLICT_HOURS = 24
 STALE_RELAY_HOURS = 6
 TRANSITION_EXPIRY_WARNING_DAYS = 7
 _HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?-->")
+_NUDGE_MARKER_PREFIX = "<!-- lean-cn-law-draft-nudge:v1"
+_BOT_COMMENT_LOGINS: frozenset[str] = IGNORED_BOT_LOGINS | frozenset(
+    {
+        "dependabot",
+        "dependabot[bot]",
+        "renovate",
+        "renovate[bot]",
+    }
+)
 _DRAFT_RESERVED_RE = re.compile(
     r"负控|(?<![A-Za-z0-9])negative[\s_-]+control(?![A-Za-z0-9])|请勿接管|勿接管|保留草稿|开发中勿"
-    r"|(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|merge|ready)(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|(?:mark[\s-]+)?ready|merge)(?![A-Za-z0-9])"
     r"|(?<![A-Za-z0-9])keep[\s-]+draft(?![A-Za-z0-9])|(?<![A-Za-z0-9])wip(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+_AUTHOR_SCHEDULE_RE = re.compile(
+    r"明晚|明天|后天|周末|下周|稍后|晚点|晚些|抽空|有空再|我来改|我来修|我会改|我会修|自己改|自己修|自行处理|请勿接管|勿接管"
+    r"|(?<![A-Za-z0-9])(?:will\s+(?:fix|update|address|revise)|tomorrow|tonight|this\s+weekend|next\s+week|later\s+today"
+    r"|do[\s-]+not[\s-]+take[\s-]*over)(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 TRANSITION_WINDOW_FILES: tuple[tuple[str, str], ...] = (
@@ -103,6 +155,7 @@ CONSTITUTIONAL_PATHS: frozenset[str] = frozenset(
 # `needs-owner-decision` while remaining auditable for non-author convergence.
 HIGH_IMPACT_INFRA_EXACT: frozenset[str] = frozenset(
     {
+        "ARCHITECTURE.md",
         "scripts/sync_registry.py",
     }
 )
@@ -682,6 +735,9 @@ class RSIMetrics:
     stale_conflicting_prs: list[int] = field(default_factory=list)
     expiring_transition_prs: list[dict[str, Any]] = field(default_factory=list)
     ready_prs_by_author: list[tuple[str, int]] = field(default_factory=list)
+    wip_prs_by_author: list[tuple[str, int, int]] = field(default_factory=list)
+    automation_prs_excluded: int = 0
+    fair_queue: list[dict[str, Any]] = field(default_factory=list)
     recommendations: list[str] = field(default_factory=list)
     queue_changes: dict[str, Any] = field(default_factory=dict)
 
@@ -874,8 +930,102 @@ def _load_transition_windows(snapshot: dict[str, Any], repo: str) -> list[dict[s
     return _normalize_transition_windows(loaded)
 
 
+def _is_bot_comment_actor(actor: Any) -> bool:
+    if not isinstance(actor, dict):
+        return False
+    if str(actor.get("__typename") or "") == "Bot":
+        return True
+    login = str(actor.get("login") or "").strip().casefold()
+    return bool(login) and (login.endswith("[bot]") or login in _BOT_COMMENT_LOGINS)
+
+
+def _iter_pr_comments(raw_comments: Any) -> tuple[list[dict[str, Any]], bool | None]:
+    """Normalize PR comments from GraphQL connection or flat list with completeness flag."""
+    if isinstance(raw_comments, dict):
+        nodes = raw_comments.get("nodes")
+        page_info = raw_comments.get("pageInfo")
+        complete: bool | None = None
+        if isinstance(page_info, dict) and isinstance(page_info.get("hasPreviousPage"), bool):
+            complete = not page_info["hasPreviousPage"]
+        return ([c for c in (nodes or []) if isinstance(c, dict)], complete)
+    if isinstance(raw_comments, list):
+        return ([c for c in raw_comments if isinstance(c, dict)], True)
+    return ([], None)
+
+
+def _comment_triggers_draft_reservation(comment: dict[str, Any]) -> bool:
+    """Return True when a non-bot human comment (excluding nudge bot markers) declares a Draft hold."""
+    if _is_bot_comment_actor(comment.get("author")):
+        return False
+    raw_body = comment.get("body")
+    if not isinstance(raw_body, str) or _NUDGE_MARKER_PREFIX in raw_body:
+        return False
+    visible = _HTML_COMMENT_RE.sub(" ", raw_body)
+    return bool(_DRAFT_RESERVED_RE.search(visible))
+
+
+def _extract_comment_signals(
+    comments: list[dict[str, Any]],
+    author_login: str | None,
+    *,
+    reviews: list[dict[str, Any]] | None = None,
+    head_commit_utc: datetime | None = None,
+) -> tuple[bool, datetime | None, bool]:
+    """Return ``(draft_reserved_in_comments, latest_author_comment_utc, author_schedule_declared)``."""
+    draft_reserved = False
+    author_times: list[datetime] = []
+    schedule_declared = False
+    author_key = author_login.strip().casefold() if isinstance(author_login, str) and author_login.strip() else ""
+
+    for comment in comments:
+        if _comment_triggers_draft_reservation(comment):
+            draft_reserved = True
+        actor = comment.get("author")
+        if _is_bot_comment_actor(actor):
+            continue
+        raw_body = comment.get("body")
+        if not isinstance(raw_body, str) or _NUDGE_MARKER_PREFIX in raw_body:
+            continue
+        login = str(actor.get("login") or "").strip().casefold() if isinstance(actor, dict) else ""
+        if not author_key or login != author_key:
+            continue
+        dt = _parse_iso_dt(comment.get("createdAt") or comment.get("created_at"))
+        dt_utc = dt.astimezone(timezone.utc) if dt is not None and dt.tzinfo is not None else None
+        if dt_utc is not None:
+            author_times.append(dt_utc)
+        if head_commit_utc is None or (dt_utc is not None and dt_utc >= head_commit_utc):
+            visible = _HTML_COMMENT_RE.sub(" ", raw_body)
+            if _AUTHOR_SCHEDULE_RE.search(visible):
+                schedule_declared = True
+
+    for review in reviews or ():
+        if not isinstance(review, dict) or review.get("state") == "PENDING":
+            continue
+        actor = review.get("author")
+        if _is_bot_comment_actor(actor):
+            continue
+        login = str(actor.get("login") or "").strip().casefold() if isinstance(actor, dict) else ""
+        if not author_key or login != author_key:
+            continue
+        dt = _parse_iso_dt(review.get("submittedAt") or review.get("submitted_at"))
+        dt_utc = dt.astimezone(timezone.utc) if dt is not None and dt.tzinfo is not None else None
+        if dt_utc is not None:
+            author_times.append(dt_utc)
+        raw_body = review.get("body")
+        if isinstance(raw_body, str) and _NUDGE_MARKER_PREFIX not in raw_body:
+            visible = _HTML_COMMENT_RE.sub(" ", raw_body)
+            if _DRAFT_RESERVED_RE.search(visible):
+                draft_reserved = True
+            if head_commit_utc is None or (dt_utc is not None and dt_utc >= head_commit_utc):
+                if _AUTHOR_SCHEDULE_RE.search(visible):
+                    schedule_declared = True
+
+    latest_author_utc = max(author_times) if author_times else None
+    return (draft_reserved, latest_author_utc, schedule_declared)
+
+
 def _is_reserved_draft(pr: dict[str, Any], excluded_negative_controls: set[int]) -> bool:
-    """Return True when a Draft PR is explicitly reserved (negative control / WIP)."""
+    """Return True when a Draft PR is explicitly reserved (title, visible body, labels, or non-bot comments)."""
     num = pr.get("number")
     if type(num) is int and num in excluded_negative_controls:
         return True
@@ -885,7 +1035,10 @@ def _is_reserved_draft(pr: dict[str, Any], excluded_negative_controls: set[int])
     label_text = "\n".join(str(lbl) for lbl in labels if isinstance(lbl, str))
     visible_body = _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
     text = f"{pr.get('title') or ''}\n{visible_body}\n{label_text}"
-    return bool(_DRAFT_RESERVED_RE.search(text))
+    if _DRAFT_RESERVED_RE.search(text):
+        return True
+    comments, _ = _iter_pr_comments(pr.get("comments"))
+    return any(_comment_triggers_draft_reservation(c) for c in comments)
 
 
 def classify_backlog_triage(
@@ -921,12 +1074,36 @@ def classify_backlog_triage(
             pr.get("earliest_unanswered_cr_at"),
             f"open_prs[{index}].earliest_unanswered_cr_at",
         )
+        ci_failed_dt = _parse_snapshot_timestamp(
+            pr.get("ci_failed_at"),
+            f"open_prs[{index}].ci_failed_at",
+        )
+        latest_author_comment_dt = _parse_snapshot_timestamp(
+            pr.get("latest_author_comment_at"),
+            f"open_prs[{index}].latest_author_comment_at",
+        )
         updated_dt = _parse_snapshot_timestamp(
             pr.get("updated_at"), f"open_prs[{index}].updated_at"
         )
         created_dt = _parse_snapshot_timestamp(
             pr.get("created_at"), f"open_prs[{index}].created_at"
         )
+
+        raw_comments_list, inferred_comments_complete = _iter_pr_comments(pr.get("comments"))
+        comments_complete = pr.get("comments_complete")
+        if comments_complete is None:
+            comments_complete = inferred_comments_complete
+        author_login = pr.get("author") or (pr.get("user") or {}).get("login")
+        _, inline_author_comment_dt, inline_schedule = _extract_comment_signals(
+            raw_comments_list,
+            author_login if isinstance(author_login, str) else None,
+            head_commit_utc=head_revised_dt,
+        )
+        if inline_author_comment_dt is not None and (
+            latest_author_comment_dt is None or inline_author_comment_dt > latest_author_comment_dt
+        ):
+            latest_author_comment_dt = inline_author_comment_dt
+        author_schedule_declared = bool(pr.get("author_schedule_declared", False)) or inline_schedule
 
         num = pr.get("number")
         if type(num) is not int or num <= 0:
@@ -955,14 +1132,16 @@ def classify_backlog_triage(
 
         if bool(pr.get("draft", False)):
             draft_activity_dt = max(
-                (dt for dt in (head_revised_dt, updated_dt) if dt is not None),
+                (dt for dt in (head_revised_dt, latest_author_comment_dt, updated_dt) if dt is not None),
                 default=created_dt,
             )
             if (
                 no_escalation_label
+                and comments_complete is not False
+                and not author_schedule_declared
                 and not _is_reserved_draft(pr, excluded_negative_controls)
                 and draft_activity_dt is not None
-                and (ref_now - draft_activity_dt) > timedelta(hours=STALE_RELAY_HOURS)
+                and (ref_now - draft_activity_dt) >= timedelta(hours=STALE_RELAY_HOURS)
             ):
                 stale_unreserved_draft_for_relay.append(num)
             continue
@@ -1033,6 +1212,10 @@ def classify_backlog_triage(
             stale_conflicting_prs.append(num)
 
         relay_cr_dt = earliest_unanswered_cr_dt or latest_cr_dt
+        author_recently_active = (
+            latest_author_comment_dt is not None
+            and (ref_now - latest_author_comment_dt) < timedelta(hours=STALE_RELAY_HOURS)
+        )
         unanswered_cr_stale = (
             not has_head_positive
             and pr.get("changes_requested") is True
@@ -1041,14 +1224,34 @@ def classify_backlog_triage(
                 not stale_cr_only
                 or (head_revised_dt is not None and head_revised_dt <= relay_cr_dt)
             )
-            and (ref_now - relay_cr_dt) > timedelta(hours=STALE_RELAY_HOURS)
+            and (latest_author_comment_dt is None or latest_author_comment_dt < relay_cr_dt)
+            and (ref_now - relay_cr_dt) >= timedelta(hours=STALE_RELAY_HOURS)
         )
-        failing_ci_or_conflict_stale = (
-            (is_conflicting or checks_detail in {"OTHER", "FAILURE", "ERROR"})
-            and stale_ref_dt is not None
-            and (ref_now - stale_ref_dt) > timedelta(hours=STALE_RELAY_HOURS)
+        # Only unambiguous settled required-check failure (checks_detail == "FAILURE") with an
+        # explicit failure completion timestamp counts as failing CI; OTHER/PENDING/QUEUED/RUNNING/
+        # CANCELLED/UNKNOWN/MISSING/ACTION_REQUIRED never qualify.
+        failing_ci_stale = (
+            checks_detail == "FAILURE"
+            and ci_failed_dt is not None
+            and (head_revised_dt is None or head_revised_dt <= ci_failed_dt)
+            and (latest_author_comment_dt is None or latest_author_comment_dt < ci_failed_dt)
+            and (ref_now - ci_failed_dt) >= timedelta(hours=STALE_RELAY_HOURS)
         )
-        if no_escalation_label and (unanswered_cr_stale or failing_ci_or_conflict_stale):
+        conflict_activity_dt = max(
+            (dt for dt in (head_revised_dt, latest_author_comment_dt) if dt is not None),
+            default=(updated_dt or created_dt),
+        )
+        conflicting_stale = (
+            is_conflicting
+            and conflict_activity_dt is not None
+            and (ref_now - conflict_activity_dt) >= timedelta(hours=STALE_RELAY_HOURS)
+        )
+        if (
+            no_escalation_label
+            and not author_schedule_declared
+            and not author_recently_active
+            and (unanswered_cr_stale or failing_ci_stale or conflicting_stale)
+        ):
             stale_blocked_ready_for_relay.append(num)
 
     expiring_transition_prs.sort(
@@ -1125,16 +1328,26 @@ def compute_rsi_metrics(
     unknown = 0
     single_pr_count = 0
     ready_author_counter: Counter[str] = Counter()
+    draft_author_counter: Counter[str] = Counter()
+    author_display: dict[str, str] = {}
+    automation_prs_excluded = 0
+    ready_records: list[tuple[int, str, str, datetime | None, bool]] = []
 
-    for pr in open_prs:
+    for index, pr in enumerate(open_prs):
         is_draft = bool(pr.get("draft", False))
         if is_draft:
             draft_count += 1
         else:
             ready_count += 1
-            raw_author = pr.get("author") or (pr.get("user") or {}).get("login")
-            pr_author = raw_author.strip() if isinstance(raw_author, str) and raw_author.strip() else "unknown"
-            ready_author_counter[pr_author] += 1
+        author_key, pr_author = _normalize_author_login(pr)
+        if _is_ignored_bot_login(pr_author):
+            automation_prs_excluded += 1
+        else:
+            _record_author_display(author_display, author_key, pr_author)
+            if is_draft:
+                draft_author_counter[author_key] += 1
+            else:
+                ready_author_counter[author_key] += 1
         labels = _extract_label_names(pr)
         if not labels:
             unlabeled_prs += 1
@@ -1146,7 +1359,18 @@ def compute_rsi_metrics(
         if mergeable not in {"CONFLICTING", "FALSE", "MERGEABLE", "TRUE"}:
             unknown += 1
         if "number" in pr:
-            queue.setdefault(review_stage(pr), []).append(int(pr["number"]))
+            stage = review_stage(pr)
+            queue.setdefault(stage, []).append(int(pr["number"]))
+            if not is_draft and not _is_ignored_bot_login(pr_author):
+                created_dt = _parse_snapshot_timestamp(
+                    pr.get("created_at"), f"open_prs[{index}].created_at"
+                )
+                has_head_review_block = bool(
+                    pr.get("has_current_head_objection") or pr.get("current_head_audit_converged")
+                )
+                ready_records.append(
+                    (int(pr["number"]), author_key, stage, created_dt, has_head_review_block)
+                )
         if is_single_article_pr(pr):
             single_pr_count += 1
         for fpath in pr.get("files", []):
@@ -1166,11 +1390,15 @@ def compute_rsi_metrics(
     ]
     known_hits = sum(count for path, count in hotspot_counter.items() if path in KNOWN_HOTSPOT_FILES)
 
+    merged_author_display: dict[str, str] = {}
+    for pr in merged_recent:
+        merged_key, merged_author = _normalize_author_login(pr)
+        if _is_ignored_bot_login(merged_author):
+            continue
+        _record_author_display(merged_author_display, merged_key, merged_author)
     merged_authors = sorted(
-        {
-            str(pr.get("author") or (pr.get("user") or {}).get("login") or "unknown")
-            for pr in merged_recent
-        }
+        merged_author_display.values(),
+        key=lambda name: (name.casefold(), name),
     )
 
     repo_name = str(snapshot.get("repo", DEFAULT_REPO))
@@ -1181,9 +1409,51 @@ def compute_rsi_metrics(
         transition_windows=transition_windows,
     )
     ready_prs_by_author = sorted(
-        ready_author_counter.items(),
+        ((author_display[key], count) for key, count in ready_author_counter.items()),
         key=lambda item: (-item[1], item[0].casefold(), item[0]),
     )
+    wip_prs_by_author = sorted(
+        (
+            (author_display[key], ready_author_counter.get(key, 0), draft_author_counter.get(key, 0))
+            for key in set(ready_author_counter) | set(draft_author_counter)
+        ),
+        key=lambda row: (-(row[1] + row[2]), -row[1], row[0].casefold(), row[0]),
+    )
+    wip_totals = {
+        key: ready_author_counter.get(key, 0) + draft_author_counter.get(key, 0)
+        for key in set(ready_author_counter) | set(draft_author_counter)
+    }
+    merged_author_keys = set(merged_author_display)
+    fair_queue_rows = []
+    for number, author_key, stage, created_dt, has_head_review_block in ready_records:
+        # Newcomer: a known author with no merged PR in the lookback window.
+        newcomer = author_key != "unknown" and author_key not in merged_author_keys
+        fair_queue_rows.append(
+            (
+                0 if newcomer else 1,
+                wip_totals[author_key],
+                created_dt or datetime.max.replace(tzinfo=timezone.utc),
+                number,
+                author_display[author_key],
+                newcomer,
+                wip_totals[author_key],
+                stage,
+                created_dt,
+                has_head_review_block,
+            )
+        )
+    fair_queue_rows.sort(key=lambda row: row[:4])
+    fair_queue = [
+        {
+            "number": number,
+            "author": author,
+            "newcomer": newcomer,
+            "author_wip": author_wip,
+            "stage": stage,
+            "created_at": created_dt.isoformat().replace("+00:00", "Z") if created_dt else None,
+        }
+        for _, _, _, number, author, newcomer, author_wip, stage, created_dt, _ in fair_queue_rows
+    ]
 
     issue_ratio = (single_issue_count / len(open_issues)) if open_issues else 0.0
     pr_ratio = (single_pr_count / len(open_prs)) if open_prs else 0.0
@@ -1235,6 +1505,20 @@ def compute_rsi_metrics(
         recs.append(
             f"Ready PR concentration: `@{top_author}` holds {top_count}/{ready_count} ({top_count / ready_count:.0%}) Ready PRs; encourage per-department batching and cross-author review before submitting new batches."
         )
+    # The full queue shows all stages. First-review advice is actionable only
+    # for PRs that do not already have a review, an uncleared current-HEAD
+    # objection (including COMMENTED verdicts), or another prerequisite.
+    awaiting_review = [
+        entry
+        for entry, row in zip(fair_queue, fair_queue_rows)
+        if entry["stage"] == "Independent review" and not row[-1]
+    ]
+    newcomer_queue = [entry for entry in awaiting_review if entry["newcomer"]]
+    if newcomer_queue and len(newcomer_queue) < len(awaiting_review):
+        lead = ", ".join(f"#{entry['number']}" for entry in newcomer_queue[:5])
+        recs.append(
+            f"{len(newcomer_queue)} Ready PR(s) from newcomer authors (no merged PR in the last {window_hours}h) lead the Fair Queueing first-review order ({lead}): prioritize their first review."
+        )
     if known_hits >= 3:
         recs.append(
             f"Global hotspot churn detected ({known_hits} touches across known hotspot files): verify `--check-topic` isolation and guide PRs to sharded paths."
@@ -1278,6 +1562,9 @@ def compute_rsi_metrics(
         stale_conflicting_prs=stale_conflicting_prs,
         expiring_transition_prs=expiring_transition_prs,
         ready_prs_by_author=ready_prs_by_author,
+        wip_prs_by_author=wip_prs_by_author,
+        automation_prs_excluded=automation_prs_excluded,
+        fair_queue=fair_queue,
         open_issues_total=len(open_issues),
         merged_prs_window=len(merged_recent),
         merged_pr_authors=merged_authors,
@@ -1393,8 +1680,8 @@ def render_rsi_markdown(metrics: RSIMetrics) -> str:
             f"- **`author_revised_waiting_rereview` ({len(b2)})**: Ready `CHANGES_REQUESTED` PRs with a newer HEAD commit (`committedDate`) waiting >{REREVIEW_WAIT_HOURS}h for re-review — {_pr_links(b2)}",
             f"- **`external_fork_awaiting_ci` ({len(b3)})**: Ready cross-repo PRs with `action_required` or missing check runs awaiting security diff review and CI approval — {_pr_links(b3)}",
             f"- **`stale_conflicting_or_expiring` ({len(b4)})**: Ready conflicting PRs stale >{STALE_CONFLICT_HOURS}h since latest commit/update ({len(metrics.stale_conflicting_prs)}) and transition-window PRs expiring within {TRANSITION_EXPIRY_WARNING_DAYS}d ({expiring_unique_count}) — {_pr_links(b4)}",
-            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Ready PRs blocked by unanswered `CHANGES_REQUESTED`, merge conflicts, or failing CI for >{STALE_RELAY_HOURS}h (excluding `needs-legal-review`/`needs-owner-decision`) — relay-fix via `maintainer-finish.md` and route to independent re-review — {_pr_links(b5)}",
-            f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Unreserved Draft PRs idle >{STALE_RELAY_HOURS}h (excluding explicitly reserved WIP/negative-control drafts) — relay-fix, mark Ready via `maintainer-finish.md`, and route to independent review — {_pr_links(b6)}",
+            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked by unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`, excluding queued/running `OTHER`), or merge conflicts for >= {STALE_RELAY_HOURS}h with no subsequent author commit, reply, or schedule (excluding `needs-legal-review`/`needs-owner-decision`); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
+            f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Maintainer verification candidates — Unreserved Draft PRs idle >= {STALE_RELAY_HOURS}h (excluding drafts reserved in title, visible body, labels, or non-bot comments, and drafts with incomplete comment history); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b6)}",
         ]
     )
     if metrics.expiring_transition_prs:
@@ -1423,8 +1710,60 @@ def render_rsi_markdown(metrics: RSIMetrics) -> str:
             lines.append(
                 f"| _{others_authors} other author(s)_ | {others_prs} | {others_prs / metrics.open_prs_ready:.1%} |"
             )
+    elif metrics.open_prs_ready:
+        lines.append("- No human-authored Ready PRs right now.")
     else:
         lines.append("- No Ready open PRs right now.")
+
+    lines.extend(["", "### WIP Exposure by Author (Ready + Draft)", ""])
+    if metrics.wip_prs_by_author and metrics.open_prs_total > 0:
+        lines.append("| Author | Ready PRs | Draft PRs | Total WIP | Share of Open PRs |")
+        lines.append("| --- | ---: | ---: | ---: | ---: |")
+        for author, ready, draft in metrics.wip_prs_by_author[:10]:
+            total = ready + draft
+            share = total / metrics.open_prs_total
+            author_cell = "未知作者" if author == "unknown" else f"`@{author}`"
+            lines.append(f"| {author_cell} | {ready} | {draft} | {total} | {share:.1%} |")
+        if len(metrics.wip_prs_by_author) > 10:
+            others_authors = len(metrics.wip_prs_by_author) - 10
+            others_total = sum(ready + draft for _, ready, draft in metrics.wip_prs_by_author[10:])
+            lines.append(
+                f"| _{others_authors} other author(s)_ | | | {others_total} | {others_total / metrics.open_prs_total:.1%} |"
+            )
+        if metrics.automation_prs_excluded:
+            lines.append("")
+            lines.append(
+                f"Excludes {metrics.automation_prs_excluded} open PR(s) authored by automation accounts."
+            )
+    elif metrics.open_prs_total > 0:
+        lines.append("- No human-authored open PRs right now.")
+        if metrics.automation_prs_excluded:
+            lines.append(
+                f"Excludes {metrics.automation_prs_excluded} open PR(s) authored by automation accounts."
+            )
+    else:
+        lines.append("- No open PRs right now.")
+
+    lines.extend(["", "### Fair Queueing Review Order (newcomer & low-WIP first)", ""])
+    if metrics.fair_queue:
+        lines.append("| # | PR | Author | Newcomer | Author WIP | Created (UTC) | Stage |")
+        lines.append("| ---: | --- | --- | :---: | ---: | --- | --- |")
+        for rank, entry in enumerate(metrics.fair_queue[:15], start=1):
+            num = entry["number"]
+            author = entry["author"]
+            author_cell = "未知作者" if author == "unknown" else f"`@{author}`"
+            newcomer = "YES" if entry.get("newcomer") else "no"
+            created = entry.get("created_at") or "unknown"
+            lines.append(
+                f"| {rank} | [#{num}](https://github.com/{metrics.repo}/pull/{num}) | {author_cell} | "
+                f"{newcomer} | {entry.get('author_wip', 0)} | {created} | {entry.get('stage', '')} |"
+            )
+        if len(metrics.fair_queue) > 15:
+            lines.append(f"… (+{len(metrics.fair_queue) - 15} more Ready PR(s) in the same order.)")
+    elif metrics.open_prs_ready:
+        lines.append("- No human-authored Ready PRs right now.")
+    else:
+        lines.append("- No Ready PRs right now.")
 
     lines.append("")
     lines.extend(["## Review queue", "", "Refresh CI, threads and head SHA before merging.", ""])
@@ -1482,12 +1821,71 @@ def _resolve_github_token() -> str:
     return ""
 
 
+_GH_REQUEST_TIMEOUT_SECONDS = 30
+_GH_RETRY_ATTEMPTS = 4
+_GH_RETRY_BASE_SECONDS = 1.0
+_TRANSIENT_SSL_ERRORS: tuple[type[BaseException], ...] = (
+    ssl.SSLEOFError,
+    ssl.SSLSyscallError,
+    ssl.SSLZeroReturnError,
+    ssl.SSLWantReadError,
+    ssl.SSLWantWriteError,
+)
+_TRANSIENT_HTTP_ERRORS: tuple[type[BaseException], ...] = (
+    IncompleteRead,
+    BadStatusLine,
+)
+_TRANSIENT_ERRNOS: frozenset[int] = frozenset(
+    code
+    for name in ("EHOSTUNREACH", "ENETUNREACH", "ENETDOWN")
+    if (code := getattr(errno, name, None)) is not None
+)
+_EAI_AGAIN: int | None = getattr(socket, "EAI_AGAIN", None)
+
+
+def _is_transient_network_error(exc: BaseException) -> bool:
+    """Return True only for transient connection/TLS drops worth retrying.
+
+    Deterministic configuration or TLS verification failures (such as
+    ``ssl.SSLCertVerificationError``, ``http.client.InvalidURL``, or
+    string-reason ``URLError`` like ``unknown url type``) return False.
+    """
+    seen: set[int] = set()
+    cur: BaseException = exc
+    while isinstance(cur, URLError):
+        if isinstance(cur, HTTPError) or id(cur) in seen:
+            return False
+        seen.add(id(cur))
+        reason = cur.reason
+        if not isinstance(reason, BaseException):
+            return False
+        cur = reason
+    if isinstance(cur, ssl.SSLError):
+        return isinstance(cur, _TRANSIENT_SSL_ERRORS)
+    if isinstance(cur, (ConnectionError, TimeoutError)):
+        return True
+    if isinstance(cur, _TRANSIENT_HTTP_ERRORS):
+        return True
+    if isinstance(cur, socket.gaierror):
+        return _EAI_AGAIN is not None and cur.errno == _EAI_AGAIN
+    if isinstance(cur, OSError):
+        return cur.errno in _TRANSIENT_ERRNOS
+    return False
+
+
 def _gh_request(
     method: str,
     url: str,
     token: str,
     payload: dict[str, Any] | None = None,
 ) -> tuple[Any, dict[str, str]]:
+    """Send a GitHub REST/GraphQL request with bounded retries on transient drops.
+
+    ``_GH_REQUEST_TIMEOUT_SECONDS`` (30s) is a per-attempt socket timeout, not an
+    overall request deadline. Retryable reads (``GET`` and read-only GraphQL
+    queries) may run up to ``_GH_RETRY_ATTEMPTS`` (4) attempts with 1s/2s/4s
+    backoff (worst-case wall-clock 4 * 30s + 7s = 127s). Write requests run once.
+    """
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -1500,17 +1898,46 @@ def _gh_request(
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json; charset=utf-8"
 
-    req = Request(url, data=data, headers=headers, method=method)
-    try:
-        with urlopen(req, timeout=30) as resp:
-            raw = resp.read().decode("utf-8")
-            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            return (json.loads(raw) if raw else None), resp_headers
-    except HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"GitHub API {method} {url} failed ({exc.code}): {body}") from exc
-    except URLError as exc:
-        raise RuntimeError(f"GitHub API network error on {url}: {exc}") from exc
+    # A write may have succeeded even if its response never arrived. A second
+    # label POST could undo a maintainer's intervening removal.
+    query = (payload or {}).get("query")
+    graphql_read = (
+        method == "POST" and url == f"{API_BASE}/graphql"
+        and isinstance(query, str) and re.match(r"\s*query\b", query)
+        and "operationName" not in (payload or {})
+    )
+    attempts = _GH_RETRY_ATTEMPTS if method == "GET" or graphql_read else 1
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        req = Request(url, data=data, headers=headers, method=method)
+        try:
+            # Per-attempt socket timeout (30s); cumulative retry duration can reach
+            # attempts * _GH_REQUEST_TIMEOUT_SECONDS + sum(backoff delays).
+            with urlopen(req, timeout=_GH_REQUEST_TIMEOUT_SECONDS) as resp:
+                raw = resp.read().decode("utf-8")
+                resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                return (json.loads(raw) if raw else None), resp_headers
+        except HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"GitHub API {method} {url} failed ({exc.code}): {body}") from exc
+        except (URLError, OSError, HTTPException) as exc:
+            if not _is_transient_network_error(exc):
+                if isinstance(exc, URLError):
+                    raise RuntimeError(f"GitHub API network error on {url}: {exc}") from exc
+                raise
+            # Transient TLS/network drops (e.g. ssl.SSLEOFError, IncompleteRead) are
+            # retried with exponential backoff before reporting the request as failed.
+            last_error = exc
+            if attempt == attempts:
+                break
+            delay = _GH_RETRY_BASE_SECONDS * (2 ** (attempt - 1))
+            print(
+                f"GitHub API {method} {url} transient error (attempt {attempt}/{attempts}): "
+                f"{exc}; retrying in {delay:g}s",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
+    raise RuntimeError(f"GitHub API network error on {url}: {last_error}") from last_error
 
 
 def _gh_paginate(url: str, token: str, *, updated_since: datetime | None = None) -> list[Any]:
@@ -1691,10 +2118,14 @@ query($owner:String!, $name:String!, $cursor:String) {
           pageInfo { hasNextPage }
           nodes { isResolved }
         }
+        comments(last:50) {
+          pageInfo { hasPreviousPage }
+          nodes { body createdAt author { login __typename } }
+        }
         commits(last:1) { nodes { commit { oid committedDate statusCheckRollup {
           state contexts(first:50) {
             pageInfo { hasNextPage }
-            nodes { ... on CheckRun { name conclusion status } }
+            nodes { ... on CheckRun { name conclusion status completedAt } }
           }
         } } } }
       }
@@ -2130,11 +2561,13 @@ def _evaluate_head_reviews(
         state = review["state"]
         if (
             reviewer.get("__typename") != "User" or not login or login.casefold() == author.casefold()
+            or _is_ignored_bot_login(login)
             or state == "PENDING" or (review.get("commit") or {}).get("oid") != head
         ):
             continue
         key = login.casefold()
-        if state == "COMMENTED":
+        # Parse an audit independently of the formal approval bit.
+        if state in ("COMMENTED", "APPROVED"):
             verdict, proto, hi_ok = _audit_details(review.get("body") or "", head)
         else:
             verdict, proto, hi_ok = ("", None, False)
@@ -2159,12 +2592,11 @@ def _evaluate_head_reviews(
     if not converged_entries:
         return (False, False, None, False, "NOT_APPLICABLE", False)
 
+    # A legacy audit from another reviewer cannot erase verified high-impact evidence.
+    if any(hi_ok for _, hi_ok in converged_entries):
+        return (True, True, "v2", True, "VERIFIED", False)
     if any(proto == "v1" for proto, _ in converged_entries):
         return (True, True, "v1", False, "NOT_APPLICABLE", False)
-
-    hi_verified = any(hi_ok for _, hi_ok in converged_entries)
-    if hi_verified:
-        return (True, True, "v2", True, "VERIFIED", False)
     if high_impact_needed is False:
         return (True, True, "v2", False, "NOT_REQUIRED", False)
     if high_impact_needed is True:
@@ -2191,6 +2623,36 @@ def _independent_converged_head(
     return _independent_audit_state(node, author, high_impact_needed=high_impact_needed)[0]
 
 
+def _required_checks_failed(context_nodes: list[dict[str, Any]]) -> bool:
+    """Only classify one settled, unambiguous result per required check."""
+    required = {"verify", "verify-national"}
+    runs = [c for c in context_nodes if c.get("name") in required]
+    if len(runs) != len(required) or {c["name"] for c in runs} != required:
+        return False
+    failures = {"FAILURE", "TIMED_OUT"}
+    outcomes = {c.get("conclusion") for c in runs}
+    return (
+        all(c.get("status") == "COMPLETED" for c in runs)
+        and outcomes <= failures | {"SUCCESS"}
+        and bool(outcomes & failures)
+    )
+
+
+def _extract_ci_failed_at(context_nodes: list[dict[str, Any]]) -> str | None:
+    """Return the settled completion timestamp of a confirmed required-check failure, or None."""
+    required = {"verify", "verify-national"}
+    runs = [c for c in context_nodes if c.get("name") in required]
+    if len(runs) != len(required) or {c["name"] for c in runs} != required:
+        return None
+    completed_times: list[datetime] = []
+    for run in runs:
+        dt = _parse_iso_dt(run.get("completedAt"))
+        if dt is None or dt.tzinfo is None:
+            return None
+        completed_times.append(dt.astimezone(timezone.utc))
+    return max(completed_times).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
 def _review_metadata(
     node: dict[str, Any],
     *,
@@ -2212,6 +2674,7 @@ def _review_metadata(
         r for r in reviews["nodes"]
         if r.get("author")
         and r["author"]["__typename"] == "User"
+        and not _is_ignored_bot_login(r["author"].get("login"))
         and (not author or r["author"]["login"].casefold() != author.casefold())
     ]
     approvals = [r for r in opinions if r["state"] == "APPROVED"]
@@ -2235,10 +2698,16 @@ def _review_metadata(
             for c in context_nodes
         )
     )
+    head_oid = node.get("headRefOid")
+    valid_head_oid = isinstance(head_oid, str) and bool(head_oid)
+    commit_matches_head = valid_head_oid and commit_obj.get("oid") == head_oid
     if has_action_required:
         checks_detail = "ACTION_REQUIRED"
     elif passed:
         checks_detail = "SUCCESS"
+    elif (complete and commit_matches_head and _AUDIT_HEAD_SHA.fullmatch(head_oid)
+          and rollup.get("state") == "FAILURE" and _required_checks_failed(context_nodes)):
+        checks_detail = "FAILURE"
     elif rollup_present and (
         rollup is None
         or (
@@ -2270,9 +2739,11 @@ def _review_metadata(
     else:
         converged, text_converged, proto, hi_verified, hi_state = (False, False, None, False, "NOT_APPLICABLE")
 
-    head_oid = node.get("headRefOid")
-    valid_head_oid = isinstance(head_oid, str) and bool(head_oid)
-    all_cr_reviews = [r for r in reviews["nodes"] if r.get("state") == "CHANGES_REQUESTED"]
+    all_cr_reviews = [
+        r for r in reviews["nodes"]
+        if r.get("state") == "CHANGES_REQUESTED"
+        and not _is_ignored_bot_login((r.get("author") or {}).get("login"))
+    ]
     cr_all_stale_sha = (
         opinions_complete
         and valid_head_oid
@@ -2286,7 +2757,6 @@ def _review_metadata(
     )
     # Bind the new triage buckets to the commit supplying both the CI rollup and
     # revision time, without changing the existing review_stage contract.
-    commit_matches_head = valid_head_oid and commit_obj.get("oid") == head_oid
     stale_changes_requested_only = bool(
         changes_requested and cr_all_stale_sha and not head_has_objection and commit_matches_head
     )
@@ -2316,8 +2786,32 @@ def _review_metadata(
         if head_commit_utc is not None
         else None
     )
+    ci_failed_at = _extract_ci_failed_at(context_nodes) if checks_detail == "FAILURE" else None
+
+    comment_nodes, comments_complete = _iter_pr_comments(node.get("comments"))
+    raw_review_nodes = (
+        (node.get("reviews") or {}).get("nodes")
+        if isinstance(node.get("reviews"), dict)
+        else None
+    )
+    draft_reserved_in_comments, latest_author_comment_utc, author_schedule_declared = (
+        _extract_comment_signals(
+            comment_nodes,
+            author if isinstance(author, str) else None,
+            reviews=raw_review_nodes if isinstance(raw_review_nodes, list) else None,
+            head_commit_utc=head_commit_utc,
+        )
+    )
+    latest_author_comment_at = (
+        latest_author_comment_utc.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        if latest_author_comment_utc is not None
+        else None
+    )
     unanswered_cr_times = [
-        dt for dt in cr_times if head_commit_utc is None or dt >= head_commit_utc
+        dt
+        for dt in cr_times
+        if (head_commit_utc is None or dt >= head_commit_utc)
+        and (latest_author_comment_utc is None or dt > latest_author_comment_utc)
     ]
     earliest_unanswered_cr_at = (
         min(unanswered_cr_times).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -2346,6 +2840,16 @@ def _review_metadata(
         meta["latest_changes_requested_at"] = latest_cr_at
     if earliest_unanswered_cr_at is not None:
         meta["earliest_unanswered_cr_at"] = earliest_unanswered_cr_at
+    if ci_failed_at is not None:
+        meta["ci_failed_at"] = ci_failed_at
+    if latest_author_comment_at is not None:
+        meta["latest_author_comment_at"] = latest_author_comment_at
+    if author_schedule_declared:
+        meta["author_schedule_declared"] = True
+    if draft_reserved_in_comments:
+        meta["draft_reserved"] = True
+    if comments_complete is not None:
+        meta["comments_complete"] = comments_complete
     if head_revised_at is not None:
         meta["head_revised_at"] = head_revised_at
     if isinstance(node.get("isCrossRepository"), bool):

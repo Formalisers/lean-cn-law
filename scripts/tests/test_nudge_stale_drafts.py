@@ -106,6 +106,11 @@ class OptOutGuardTests(unittest.TestCase):
             ("test: 负控验证门禁行为", "", []),
             ("normal title", "正在修改中，请勿接管。", []),
             ("normal title", "本 PR 保留草稿用于对照测试。", []),
+            ("保留草稿，等待复核", "", []),
+            ("normal title", "请勿接管，作者自行处理", []),
+            ("normal title", "", ["do-not-take-over"]),
+            ("normal title", "", ["负控"]),
+            ("normal title", "Do not mark ready", []),
         ]
         for title, body, labels in cases:
             with self.subTest(title=title, body=body, labels=labels):
@@ -113,6 +118,72 @@ class OptOutGuardTests(unittest.TestCase):
                 decision = nudge.evaluate_draft_pr(pr, now=NOW)
                 self.assertEqual(decision.action, "skip")
                 self.assertEqual(decision.reason, "opt_out")
+
+    def test_reminder_describes_elapsed_time_without_inferring_author_silence(self) -> None:
+        pr = _make_pr(hours_ago=24, ci_state="PENDING")
+        pr["updatedAt"] = _iso(NOW)
+        decision = nudge.evaluate_draft_pr(pr, now=NOW)
+        self.assertEqual(decision.action, "nudge")
+        body = decision.comment_body or ""
+        self.assertIn("24 小时", body)
+        self.assertIn("进行中", body)
+        self.assertNotIn("静默", body)
+        self.assertIn("不授权接管", body)
+
+    def test_non_bot_comment_opt_out_and_bot_nudge_non_self_exemption(self) -> None:
+        # Human comment declaring hold suppresses nudging.
+        for comment_body in ("请勿接管，周末我自己改完", "本草稿保留草稿做对照", "WIP, waiting for upstream"):
+            with self.subTest(comment_body=comment_body):
+                pr = _make_pr(
+                    hours_ago=48.0,
+                    ci_state="SUCCESS",
+                    comments=[
+                        {
+                            "body": comment_body,
+                            "createdAt": _iso(NOW - timedelta(hours=20)),
+                            "author": {"login": "alice", "__typename": "User"},
+                        }
+                    ],
+                )
+                decision = nudge.evaluate_draft_pr(pr, now=NOW)
+                self.assertEqual(decision.action, "skip")
+                self.assertEqual(decision.reason, "opt_out")
+                self.assertIn("comment:", decision.detail)
+
+        # Actual bot reminder comment quotes opt-out keywords and MUST NOT self-exempt the PR.
+        reminder_body = nudge.build_nudge_comment(
+            repo=nudge.DEFAULT_REPO,
+            number=101,
+            author="alice",
+            head_sha8="deadbeef",
+            trigger="stale",
+            age_hours=6.0,
+            ci_state="PENDING",
+            mergeable="MERGEABLE",
+        )
+        self.assertIn("保留草稿", reminder_body)
+        self.assertIn("请勿接管", reminder_body)
+        for actor in (
+            {"login": "github-actions", "__typename": "Bot"},
+            {"login": "maint-pat", "__typename": "User"},
+        ):
+            with self.subTest(actor=actor["login"]):
+                pr = _make_pr(
+                    head_oid="cafebabe" + "1" * 32,
+                    hours_ago=6.0,
+                    created_hours_ago=100.0,
+                    ci_state="SUCCESS",
+                    comments=[
+                        {
+                            "body": reminder_body,
+                            "createdAt": _iso(NOW - timedelta(hours=80)),
+                            "author": actor,
+                        }
+                    ],
+                )
+                decision = nudge.evaluate_draft_pr(pr, now=NOW)
+                self.assertEqual(decision.action, "nudge")
+                self.assertEqual(decision.reason, "ci_green_forgotten")
 
     def test_word_boundaries_and_html_comments_do_not_false_opt_out(self) -> None:
         # Words containing 'wip' as substring and HTML template comments must not opt out.

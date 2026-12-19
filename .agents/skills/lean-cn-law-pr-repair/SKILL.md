@@ -9,7 +9,7 @@ description: "处理开放 PR 的审查意见、CI 失败、合并冲突或生�
 
 ## 1. 确认分支、角色和待办
 
-将 `pr` 设为 PR 编号。核对作者、状态、目标分支、来源仓库、分支名、`maintainerCanModify` 和完整提交哈希。作者本人首次发布、修订推回或接续草稿时，按[送审检查](ready.md)核实状态；维护者接力修复他人超时静默超过 6 小时的 PR（含未声明保留的 Draft）时，先核实[维护者接力代修规范](maintainer-finish.md)的触发边界与 Fork 安全检查。
+收到提醒或巡检候选后先核实作者最新回复、保留声明、当前提交、实时阻塞状态与授权范围；自动提醒、分支可写或非终态 CI 均不授予跳过核实的代修权限。将 `pr` 设为 PR 编号，核对作者、状态、目标分支、来源仓库、分支名、`maintainerCanModify` 和完整提交哈希。作者本人首次发布、修订推回或接续草稿时，按[送审检查](ready.md)核实状态；维护者接力修复他人满 6 小时无作者提交与回复的阻塞 PR 或未保留 Draft 时，先逐项核实[维护者 6 小时接力代修规范](maintainer-finish.md)的触发条件、保留边界与外部 Fork 安全检查，保留原作者署名并由未参与修改的独立审查者复审。
 
 ```bash
 repo=lean-cn-law/lean-cn-law
@@ -28,7 +28,7 @@ gh pr checks "$pr" -R "$repo"
 
 在干净的独立工作树核对 `git rev-parse HEAD` 与远端一致。先用最小输入复现，再修正源数据、生成器或实现，补正反例测试。冲突逐文件解决，保留双方仍有效的修改。按[开发指南](../../../docs/developer-guide.md)重新生成派生文件，不手改全仓自动同步区或冻结归档。
 
-遵守[仓库准则](../../../AGENTS.md)的纯内核和法条忠实要求。不得收窄输入域或弱化结论来消除反例。同步中英文映射和算例。遇到立法有意留白、解释分歧或兼容性取舍，保留依据并交法学维护者或项目负责人判断。
+遵守[仓库准则](../../../AGENTS.md)的纯内核和法条忠实要求。不得收窄输入域或弱化结论来消除反例。若审查退回指向 `FactStatus` 三态证明缺口、多分量输出错接、强克莱尼语义表述偏差、映射命名空间绑定失效或法条语义遗漏，直接对照[形式化建模与证明自查清单](../lean-cn-law-formalize/proof-and-modeling-checklist.md)补齐证明与约束，并用 `python3 scripts/semantic_mutation_check.py --file <Module.lean> --check-downstream --fail-on-survived` 验证反例与变异均被现有定理拦截。同步中英文映射和算例。遇到立法有意留白、解释分歧或兼容性取舍，保留依据并交法学维护者或项目负责人判断。
 
 ## 3. 分两次核验
 
@@ -44,11 +44,14 @@ python3 scripts/verify_all.py --base "$base"
 ```bash
 python3 scripts/verify_all.py --stage topic --base "$base"
 python3 scripts/check_semantics_conformance.py --base "$base"
+python3 scripts/theorem_map_build.py --check-topic --base "$base"
 # 新增或修改语义模型时再运行以下四项只读核验
 python3 scripts/build_norm_verify.py --check
 python3 scripts/build_norm_verify.py --required-base "$base"
 python3 scripts/build_norm_verify.py --require-complete-base "$base"
 python3 scripts/norm_verify_advisory.py
+# 或使用统一作者侧一键预检串联全部门禁与定向变异测试
+python3 scripts/preflight_pr.py --base "$base"
 ```
 
 ## 4. 推回原分支并交接

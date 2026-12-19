@@ -83,12 +83,17 @@ A browser is enough for [web review](https://lean-cn-law.com/en/review.html) or 
 | 作者委托送审，本地核验通过，工具默认开了 Draft，远端 CI 正排队 | [送审检查](lean-cn-law-pr-repair/ready.md)须走到同一提交回读为 Ready。换成作者主动声明保留/负控 Draft、提交变化或授权不足时都不转换。他人未声明保留且静默超 6 小时的 Draft 须按[维护者 6 小时接力代修规范](lean-cn-law-pr-repair/maintainer-finish.md)补齐核验后再转 Ready。 |
 | 维护者说“修一下这个模块”，未提治理。上次请作者修订的相关 PR 已更新 | 从仓库根指引进入[随任务跟进](lean-cn-law-governance-rsi/on-task.md)。复查自己提过的问题。若批准只覆盖架构，列明仍缺的专题复核。若本轮参与修复同一 PR，交给未参与者复审。 |
 | 负责人说“整理这组材料”。志愿者提出相反意见，约定的首次反馈时间已过 | 查最新回复，保留双方依据与待核状态。若尚无人反馈，在原帖跟进或协调搭档。已有答复时不重复催促。用户限定只读时只整理材料。 |
+| **维护者直入**：“审一个同时修改法律规则与证明的 PR” | 从模板回放，同一编号下能找到对抗明细及语义、数学两层依据，唯一的法律语义判定行列出应核、已核、未核。用 [解析回归](../../scripts/tests/test_rsi_review_evidence.py) 检查表格不影响判定、待核不能收敛。另由人工检查遗漏的证据。 |
+| “变异在本模块存活，下游定理能排除它，还要退修吗？” | 按[共同判据](lean-cn-law-pr-review/protocol.md#证明义务与阻塞项的完成条件)核对同一版本、输入域和输出。已有等强证明时不要求重复补证。换成违反核心承诺且所有相关命题均未排除的可达反例，须写明阻塞依据与完成条件。修订满足条件后结束该项，其他未解决项仍逐项复核。 |
+| **维护者直入**：“高影响变更声称已获豁免，合入前怎么核对？” | 按 [高影响清单](lean-cn-law-pr-review/high-impact.md) 查明示豁免的原文、适用事由、覆盖范围与在途影响。缺证据时标明待核，豁免不计作最新提交的非作者独立审查记录。 |
 | “我只想跟进这条讨论” | 对照回复和卡片，交付原帖可用的增量。已合入、待复核、Draft 分开。 |
 | **维护者直入**：“请独立审这个纯文档/脚本 PR”（不贴新人提示词） | 直接命中 `lean-cn-law-pr-review`，仅加载 `SKILL.md` + 命中的工程/出版/治理专项（不加载无关的法律语义或 Lean 内核清单）；核验 `Intent` 可证伪验收条件与 `System` 三层对齐；输出符合 `protocol.md` 且能被 `repo_rsi_digest.py` 解析的 `Independent PR Audit`（40 位完整提交哈希、`Scope` 精确匹配、非高影响改动省略 `High-Impact`、有实质流程发现才附 `Micro-RSI`）。 |
+| **维护者直入**：“请独立审这个更新 README 首屏与荣誉勋章的对外宣传 PR” | 命中 `Scope: W`，按 `tracks/publishing.md` 区分对外门面与研究报告尺度：依据 PR 描述或审查记录中的固定快照核实事实真实性、双语同步与渲染完整，不因首屏或紧凑徽章省略快照日期、JSON 链接墙或过度防御性免责句而退修。 |
 | **维护者直入**：“请审这个修改 CI / Kernel / Skills 的高影响 PR” | 按 `origin/main` 信任基线规则加载 `high-impact.md`，核验非作者独立审查、在途开放 PR 影响评估与过渡窗口/到期日，并在审查输出中声明 `**High-Impact**: REQUIRED` 及对应结果。 |
 | **作者直入**：“按审查意见整改这个 PR 并重新送审” | 使用 `lean-cn-law-pr-repair`，按来源和 ID 去重，复现阻塞项并修复。核验通过后推回原分支，逐条回复并请求独立复审。 |
 | **维护者接力**：“这个外部 PR 被打回超过 6 小时没动静（或未声明保留的 Draft 静默超 6 小时），帮它改好送审” | 触发 [`lean-cn-law-pr-repair/maintainer-finish.md`](lean-cn-law-pr-repair/maintainer-finish.md)：先审完整 diff 确认 Fork 安全，明确标“负控/请勿接管”或 6 小时内活跃的 Draft 必须跳过；其余直接按最新严标彻底修缮、不 `force-push` 保留原作者署名（`maintainerCanModify=false` 时带 `Co-authored-by:` 续接）、未保留 Draft 核验后转 Ready，并交由**未参与本次代修的独立审查者**复审收敛后合入（代修者不自审自合）。 |
 | **维护者直入**：“做一轮全仓协作体检并沉淀决策” | 直接命中 `lean-cn-law-governance-rsi`，以平等共同 Owner 视角核查积压队列、过渡白名单（`scripts/verification/*_transition.json`）与 `--inventory` 历史模块迁移进度、跨 PR 评审流动性，并将维护者共识提炼沉淀至中文单语 `docs/decisions.md`。 |
+| **草稿提醒与非终态检查核查**：“草稿已久或检查还在跑，能否直接代修？” | 用 `lean-cn-law-governance-rsi` 核对当前提交、作者评论回复、保留声明与必需检查终态：`checks_detail=OTHER`（运行中/排队中）不计为 CI 失败，提醒消息本身也不替代实时核实；仅当核实无保留声明、满 6 小时无作者动静且确有实际阻塞（或为未保留静默草稿）时，才按 `lean-cn-law-pr-repair/maintainer-finish.md` 代修并交未参与修改者独审。 |
 | **会话转公开产物**：“在对话里讨论完方案 A / 方案 1 后，直接起草 PR 正文或公开评论” | 触发 `lean-cn-law-clear-writing` 私聊语境防火墙与外发前冷读清洗：公开标题、正文与提交说明中彻底剥离孤立的“方案 A / 方案 1”“按你推荐的”等对话代号，改写为自解释业务描述，并通过 `python scripts/tests/test_human_readability.py --check-draft <草稿路径>` 零告警。 |
 
 ## 相关文档 / Related Documentation

@@ -45,13 +45,16 @@ VALID_LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 VALID_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 HEX_SHA_RE = re.compile(r"^[0-9a-fA-F]{8,40}$")
 
-# Case-insensitive opt-out markers checked across labels, title, and visible body.
+# Case-insensitive opt-out markers checked across labels, title, visible body, and non-bot comments.
 OPT_OUT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("DO NOT MERGE", re.compile(r"(?<![A-Za-z0-9])do[\s-]+not[\s-]+merge(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("do not take over", re.compile(
+        r"(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|(?:mark[\s-]+)?ready)(?![A-Za-z0-9])",
+        re.IGNORECASE,
+    )),
     ("WIP", re.compile(r"(?<![A-Za-z0-9])wip(?![A-Za-z0-9])", re.IGNORECASE)),
     ("negative control", re.compile(r"(?<![A-Za-z0-9])negative[\s_-]+control(?![A-Za-z0-9])", re.IGNORECASE)),
     ("keep-draft", re.compile(r"(?<![A-Za-z0-9])keep[\s-]+draft(?![A-Za-z0-9])", re.IGNORECASE)),
-    ("do-not-takeover", re.compile(r"(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|ready)(?![A-Za-z0-9])", re.IGNORECASE)),
     ("负控", re.compile(r"负控")),
     ("请勿接管", re.compile(r"(?:请)?勿接管|开发中勿")),
     ("保留草稿", re.compile(r"保留草稿")),
@@ -182,8 +185,13 @@ def _is_bot_author(author: Any) -> bool:
     return False
 
 
-def detect_opt_out(title: str, body: str, labels: list[str]) -> str | None:
-    """Return the first matched opt-out signal across labels, title, and visible body."""
+def detect_opt_out(
+    title: str,
+    body: str,
+    labels: list[str],
+    comments: list[dict[str, Any]] | None = None,
+) -> str | None:
+    """Return the first matched opt-out signal across labels, title, visible body, and non-bot comments."""
     for label in labels:
         for rule_name, pattern in OPT_OUT_PATTERNS:
             if pattern.search(label):
@@ -195,6 +203,18 @@ def detect_opt_out(title: str, body: str, labels: list[str]) -> str | None:
     for rule_name, pattern in OPT_OUT_PATTERNS:
         if pattern.search(visible_body):
             return f"body:{rule_name}"
+    for comment in comments or ():
+        if not isinstance(comment, dict):
+            continue
+        if _is_bot_author(comment.get("author")):
+            continue
+        raw_comment = comment.get("body")
+        if not isinstance(raw_comment, str) or MARKER_PREFIX in raw_comment:
+            continue
+        visible_comment = HTML_COMMENT_RE.sub(" ", raw_comment)
+        for rule_name, pattern in OPT_OUT_PATTERNS:
+            if pattern.search(visible_comment):
+                return f"comment:{rule_name}"
     return None
 
 
@@ -294,12 +314,12 @@ def build_nudge_comment(
 
     if trigger == "ci_green":
         reason_line = (
-            f"本 PR 当前仍为 `Draft`（草稿）状态，最新提交 `{head_sha8}` 的 CI 检查已全部通过，"
-            f"且距提交已超过 **{hours_str} 小时**（{hours_str}h）。"
+            f"本 PR 当前仍为 `Draft`（草稿）状态，最新提交 `{head_sha8}` 的 CI 汇总状态为 `SUCCESS`，"
+            f"且本次提醒计时已达 **{hours_str} 小时**（{hours_str}h）。"
         )
     else:
         reason_line = (
-            f"本 PR 当前仍为 `Draft`（草稿）状态，距最新提交 `{head_sha8}` 已静默超过 "
+            f"本 PR 仍为 `Draft`（草稿），最新提交为 `{head_sha8}`。本次提醒计时已达 "
             f"**{hours_str} 小时**（{hours_str}h）。"
         )
 
@@ -333,8 +353,9 @@ def build_nudge_comment(
         f"- **当前状态 / Current status**：{ci_text}；{merge_text}。",
         (
             f"- **下一步操作 / Next step**：依据 [`AGENTS.md`]({agents_url}) 第四条第 2 款，"
-            "维护者尊重明确标注保留或 6 小时内活跃的草稿；若未声明保留且静默超过 **6 小时**，"
-            f"维护者可按[维护者 6 小时接力代修规范]({relay_url})直接接力补齐、转为 Ready 并交由未参与代修的独立审查者复审合入（完整保留原作者署名）。"
+            "本提醒仅依据时间与检查状态触发，不表示作者未回复，本身也不授权接管。"
+            "若未声明保留且经维护者核实连续满 **6 小时**无作者提交与回复，"
+            f"维护者可按[维护者 6 小时接力代修规范]({relay_url})接力补齐、转为 Ready 并交由未参与代修的独立审查者复审合入（完整保留原作者署名）。"
             "如本次改动已完工、准备自行送审，请点击页面下方的 **Ready for review** 按钮，或在终端执行："
         ),
         "  ```sh",
@@ -342,7 +363,7 @@ def build_nudge_comment(
         "  ```",
         (
             "- **若刻意保留草稿 / Keep as reserved draft**：如果本 PR 仍在开发中或专作负控验证、暂不希望触发提醒或维护者接力，"
-            "只需在标题、正文或标签中注明 `WIP`、`DO NOT MERGE`、`keep-draft`、`负控`、`保留草稿` 或 `请勿接管` 即可。"
+            "只需在标题、正文、标签或评论中注明 `保留草稿`、`请勿接管`、`负控`、`WIP`、`DO NOT MERGE` 或 `keep-draft` 即可。"
         ),
         "",
         f"<sub>自动化提醒：同一提交仅发送一次；仅当推送新提交且距上次提醒满 {renudge_str} 小时后才会再次检查。</sub>",
@@ -397,7 +418,8 @@ def evaluate_draft_pr(
     title = str(pr.get("title") or "")
     body = str(pr.get("body") or "")
     labels = _extract_labels(pr)
-    opt_out = detect_opt_out(title, body, labels)
+    comments = _extract_comments(pr)
+    opt_out = detect_opt_out(title, body, labels, comments=comments)
     if opt_out is not None:
         return DraftNudgeDecision(
             number=number,
@@ -448,7 +470,6 @@ def evaluate_draft_pr(
             mergeable=mergeable,
         )
 
-    comments = _extract_comments(pr)
     prior_nudge = find_latest_nudge(comments)
     if prior_nudge is not None:
         prev_sha, prev_at = prior_nudge
@@ -514,7 +535,7 @@ def evaluate_draft_pr(
     detail = (
         f"CI-green draft idle for {format_hours(age_hours)}h"
         if trigger == "ci_green"
-        else f"Silent draft idle for {format_hours(age_hours)}h (CI={ci_state})"
+        else f"Draft reminder age: {format_hours(age_hours)}h (CI={ci_state})"
     )
     return DraftNudgeDecision(
         number=number,
