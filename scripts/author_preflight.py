@@ -164,13 +164,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         base = baseline_sha(args.base)
         print(f"Baseline: {base}", flush=True)
-        paths = set(args.paths) if args.paths else changed_files(base)
+        paths = set() if args.paths else changed_files(base)
         for path in args.paths:
             parsed = PurePosixPath(path)
             if (parsed.is_absolute() or ".." in parsed.parts or parsed.suffix != ".lean"
                     or parsed.parts[0] not in {"CnLaw", "CnLaw.lean", "CnLawNorm", "CnLawNormVerify", "Tests"}
                     or not (ROOT / path).is_file()):
                 raise ValueError(f"Expected an existing repository-relative Lean file: {path}")
+            paths.add(parsed.as_posix())
         modules, tests = check_scope(paths)
         if not modules and not tests and not (args.full or args.terminology or args.base_index):
             raise ValueError("No changed Lean module or test. Use --full for non-Lean changes.")

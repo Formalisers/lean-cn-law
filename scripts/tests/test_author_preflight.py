@@ -45,6 +45,26 @@ class AuthorPreflightChecks(unittest.TestCase):
         self.assertEqual(preflight.main([]), 1)
         run.assert_not_called()
 
+    @patch.object(preflight, "baseline_sha", return_value="base")
+    @patch.object(preflight, "run")
+    @patch.object(preflight, "run_selected_embedded_article")
+    def test_relative_aliases_preserve_term_checks_and_embedded_selection(self, embedded, run, _base):
+        path = preflight.ARTICLE_ROOT + preflight.ARTICLE_TESTS[0]
+        aliases = [path, "./" + path, path.replace("/", "//")]
+        with tempfile.TemporaryDirectory() as directory, patch.object(preflight, "ROOT", Path(directory)):
+            article = Path(directory) / path
+            article.parent.mkdir(parents=True)
+            article.write_text("use_term stateNature.prcTerm => node", encoding="utf-8")
+            for alias in aliases:
+                with self.subTest(alias=alias):
+                    self.assertEqual(preflight.main([alias]), 1)
+            run.assert_not_called()
+            embedded.assert_not_called()
+            article.write_text("def exampleValue := 1", encoding="utf-8")
+            self.assertEqual(preflight.main(aliases), 0)
+            run.assert_called_once()
+            embedded.assert_called_once_with(path)
+
     def test_selected_embedded_test_runs_with_original_line_numbers(self):
         path = preflight.ARTICLE_ROOT + preflight.ARTICLE_TESTS[0]
         with tempfile.TemporaryDirectory() as directory:
