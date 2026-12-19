@@ -3192,7 +3192,9 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
       ($body:term))
   `(fun edition $tree => do
       guard ((($syntaxAt edition).join).any fun expected =>
-        expected.layout.requiredAnchors == ($tree).layout.requiredAnchors)
+        expected.layout.requiredAnchors == ($tree).layout.requiredAnchors &&
+        (ClauseTree.components expected).map (·.text) ==
+          (ClauseTree.components $tree).map (·.text))
       ($body:term))
 
 -- Prototype: lower only the changed native spine. Unaffected children still

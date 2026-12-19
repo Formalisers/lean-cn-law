@@ -153,24 +153,10 @@ formalized_article article6
 
   -- AI 层级原文：句子｜社会主义公有制消灭人剥削人的制度，实行各尽所能，按劳分配的原则。
   | S publicOwnershipPrinciples source
-      (open publicOwnershipPrinciples in
-        RetainedSource.fromPrintedTree editionFamily
-          CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex (.ordinary 6) retainedSyntax
-          "同一公有制说明消灭人剥削人的制度，并实行各尽所能、按劳分配的原则。"
-          "不把制度层面的表述作为个案事实；本句没有具体分配率。"
-          (fun _ tree => do
-            let owner ← (ownerAtNode tree).join
-            let ideology ← (retainedIdeologyAtNode tree).join
-            let labour ← (distributionLabourAtNode tree).join
-            unless ideology == stateNature.ideology && labour == distributionLabour do none
-            let [abolish, exploitation, exploitationAct, implement, principle, contribution, distribution] ←
-              [abolishAtNode, exploitationAtNode, exploitationActAtNode, implementAtNode,
-                principleAtNode, contributionAtNode, distributionAtNode].mapM
-                (fun read => (read tree).join) | none
-            let subject ← (exploiterKindAtNode tree).join
-            let object ← (exploitedKindAtNode tree).join
-            return (owner, (abolish, exploitation, (subject, object, exploitationAct)),
-              (implement, principle, [contribution, distribution]))))
+      ({ conclusion := "同一公有制说明消灭人剥削人的制度，并实行各尽所能、按劳分配的原则。",
+         scopeNote := "不把制度层面的表述作为个案事实；本句没有具体分配率。",
+         value := some ((retainedIdeology, owner), (abolish, exploitation, exploitationRoles),
+           (implement, principle, contributionRule, distributionRule)) })
     -- AI 层级原文：名词短语｜社会主义公有制
     | NOUN
       | NOUN "社会主义" =>
@@ -197,9 +183,9 @@ formalized_article article6
           -- AI 层级原文：动词短语·修饰｜人剥削人的
           | VERB .adjunction
             -- AI 层级原文：动词短语｜人剥削人
-            | VERB
+            | VERB bind_selected exploitationRoles := (exploiterKind, exploitedKind, exploitationAct)
               | NOUN "人" =>
-                  model_word exploiterKind : Lean.Name := `person
+                  model_word exploiterKind : (Lean.Name × UD.DepRel) := (`person, .nsubj)
                     at_slot ⟨`exploiterKind, .predicate⟩ =>
                       { explanation := "剥削关系的行为主体类别；不指认现实个人。"
                         value := .term exploiterKind }
@@ -209,7 +195,7 @@ formalized_article article6
                       { explanation := "制度限定所指的关系；本句不据此认定个案的事实或制裁。"
                         value := .term exploitationAct }
               | NOUN "人" =>
-                  model_word exploitedKind : Lean.Name := `person
+                  model_word exploitedKind : (Lean.Name × UD.DepRel) := (`person, .obj)
                     at_slot ⟨`exploitedKind, .predicate⟩ =>
                       { explanation := "受剥削的一方属于人的类别；不等同于前面的行为主体。"
                         value := .term exploitedKind }
@@ -232,8 +218,11 @@ formalized_article article6
           -- AI 层级原文：动词短语·修饰｜各尽所能，按劳分配的
           | VERB .adjunction
             -- AI 层级原文：动词短语｜各尽所能
-            | VERB
-              | ADV "各"
+            | VERB bind_selected contributionRule := (eachContributor, contribution, ability)
+              | ADV "各" =>
+                  model_word eachContributor : CnLaw.LegalModel.ScopeQuantifier := .universal
+                    at_slot ⟨`eachContributor, .predicate⟩ =>
+                    { explanation := "分指各自所能，不把个人能力换成统一标准。", value := .term eachContributor }
               | VERB "尽" =>
                   model_word contribution : ObjectId := ⟨"cn.constitution.art6.contributeAccordingToAbility"⟩
                     at_slot ⟨`contribution, .predicate⟩ =>
@@ -242,13 +231,15 @@ formalized_article article6
               -- AI 层级原文：名词短语｜所能
               | NOUN
                 | PART "所"
-                | AUX "能"
-            | ([node_version retained_from .enacted1982 through .amended1993 =>
-                  ClauseTree.writtenToken .PUNCT "，",
-                node_version retained_from .amended1999 =>
-                  ClauseTree.writtenToken .PUNCT "、"])
+                | AUX "能" =>
+                    model_word ability : ObjectId := ⟨"cn.constitution.art6.individualAbility"⟩
+                      at_slot ⟨`ability, .nominal⟩ =>
+                      { explanation := "所能指各自的能力，不是分配数额的依据。", value := .term ability }
+            | PUNCT "，" through .amended1993
+            | PUNCT "、" retained_from .amended1999
             -- AI 层级原文：动词短语｜按劳分配
             | VERB .conj export_term workBasedDistributionTerm
+              bind_selected distributionRule := (distributionLabour, distribution)
               -- AI 层级原文：介词短语·修饰｜按劳
               | ADP .adjunction
                 | ADP "按"
@@ -491,6 +482,14 @@ private def rows := article6.reviewProjection.sentences
   m.reading.source.provision.paragraph == (if old then "2" else "1") &&
     (m.reading.source.quotation.splitOn (if old then "各尽所能，" else "各尽所能、")).length == 2)
 
+-- Retain the identity of the sentence without accepting the other printing.
+#guard (rows.filter (·.legacyDeclarationKey == `publicOwnershipPrinciples)).length == 6
+#guard editions.all fun requested => editions.all fun supplied =>
+  ((publicOwnershipPrinciples.retainedSyntax supplied).join).any fun tree =>
+    let before := fun e => [Edition.enacted1982, .amended1988, .amended1993].contains e
+    (publicOwnershipPrinciples.retainedSource.evaluate requested tree).isSome ==
+      (before requested == before supplied)
+
 private def archiveSupport (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
   RetainedSource.fromPrintedTree editionFamily archive (.ordinary 6)
     publicOwnershipPrinciples.retainedSyntax "核验同句移位" "" (fun _ _ => some ())
@@ -504,13 +503,18 @@ private def archiveSupport (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
 
 #guard editions.all fun edition =>
   (publicOwnershipPrinciples.modelAt edition).any fun model =>
-    let (owner, (abolish, system, (subject, object, act)), (implement, principle, facets)) := model.expected
+    let ((ideology, owner), (abolish, system, (subject, object, act)),
+         (implement, principle, (scope, contribute, ability), (basis, distribute))) := model.expected
+    ideology == StateInstitutions.stateNature.ideology &&
     owner == publicOwnershipFoundation.publicOwnership &&
     abolish == publicOwnershipPrinciples.abolish && system == publicOwnershipPrinciples.exploitation &&
     subject == publicOwnershipPrinciples.exploiterKind && object == publicOwnershipPrinciples.exploitedKind &&
+    subject == (`person, .nsubj) && object == (`person, .obj) &&
     act == publicOwnershipPrinciples.exploitationAct &&
     implement == publicOwnershipPrinciples.implement && principle == publicOwnershipPrinciples.principle &&
-    facets == [publicOwnershipPrinciples.contribution, publicOwnershipPrinciples.distribution]
+    scope == .universal && contribute == publicOwnershipPrinciples.contribution &&
+    ability == publicOwnershipPrinciples.ability && basis == publicOwnershipPrinciples.distributionLabour &&
+    ability != basis && distribute == publicOwnershipPrinciples.distribution
 
 #guard (rows.filter (·.source.quotation.startsWith "社会主义公有制消灭")).all fun row =>
   row.tree.subtrees.any fun node =>
