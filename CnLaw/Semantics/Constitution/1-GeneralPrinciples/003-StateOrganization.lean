@@ -660,6 +660,43 @@ private def wrongOrganScope (duplicate : Bool)
 #guard !organScopeAccepts (wrongOrganScope false) .amended2018 .amended2018
 #guard !organScopeAccepts (wrongOrganScope true) .amended2018 .amended2018
 
+private def organEditions : List CnLaw.Semantics.Constitution.Edition :=
+  [.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018]
+
+private abbrev OrganTree := ClauseTree CnLaw.LegalModel.ReviewTypeBinding
+
+-- Borrow only the 2018 commission category. The original court token,
+-- surface text, number of subject words and dependency all stay intact.
+private def borrowedCommission (tree : OrganTree) : OrganTree := Id.run do
+  let some latest := (stateOrganAccountability.retainedSyntax .amended2018).join | return tree
+  let some member := latest.children.head?.bind (·.children[2]?) | return tree
+  let .terminal category _ := member.value | return tree
+  return tree.fold fun label children =>
+    match label with
+    | .terminal _ word =>
+      if word.text == "审判机关" then RoseTree.node (.terminal category word) children
+      else RoseTree.node label children
+    | _ => RoseTree.node label children
+
+#guard organEditions.all fun e =>
+  (stateOrganAccountability.retainedSyntax e).join.any fun tree =>
+    let changed := borrowedCommission tree
+    (changed.components.map (·.text)) == (tree.components.map (·.text)) &&
+    ClauseTree.grammar changed != ClauseTree.grammar tree &&
+    !organScopeAccepts borrowedCommission e e
+
+#guard organEditions.all fun requested => organEditions.all fun supplied =>
+  organScopeAccepts id requested supplied ==
+    ((requested == .amended2018) == (supplied == .amended2018))
+
+private def coversOrgans (change : OrganTree → OrganTree)
+    (requested : CnLaw.Semantics.Constitution.Edition) :=
+  ArticleSentence.retainedCoverage `stateOrganAccountability
+    CnLaw.Semantics.Constitution.editionFamily [requested] stateOrganAccountability.retainedSource
+    fun e => (stateOrganAccountability.retainedSyntax e).map (·.map change)
+
+#guard organEditions.all fun e => coversOrgans id e && !coversOrgans borrowedCommission e
+
 private abbrev ThirdRoleReader :=
   ClauseTree CnLaw.LegalModel.ReviewTypeBinding →
     Option (Option (CnLaw.Objects.ObjectId → CnLaw.Objects.ObjectId →
@@ -686,6 +723,10 @@ run_cmd do
       result := name :: result
       rest := rest.getAppArgs[2]!
     return if rest.isAppOf ``List.nil then some result else none
+  unless actual.isAppOf ``CnLaw.Syntax.RetainedSource.forGrammar &&
+      actual.getAppArgs[actual.getAppArgs.size - 2]!.isConstOf ``stateOrganAccountability.retainedSyntax do
+    throwError "Article 3(3) must select bindings from its own edition tree"
+  let actual := actual.getAppArgs.back!
   unless actual.isAppOf ``CnLaw.Syntax.RetainedSource.binaryRelations &&
       (names expected).isSome && names actual.getAppArgs.back! == names expected do
     throwError "Article 3(3) needs the distinct role readers in predicate order"

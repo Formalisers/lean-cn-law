@@ -3262,6 +3262,17 @@ def ClauseTree.grammar {Component : Type u} (tree : ClauseTree Component) :=
     (node, children.length, label.cat.linguistic, label.cat.dependency,
       label.cat.kind, label.cat.anchor) :: children.flatten
 
+/-- A distributed relation may reuse a printing only when the supplied
+tree has the requested subject bindings, dependencies and word order.
+Equal printings can share a tree across editions. -/
+def RetainedSource.forGrammar {Edition Value : Type} {Component : Type u}
+    (syntaxAt : RetainedNode Edition Component) (source : RetainedSource Edition Component Value) :
+    RetainedSource Edition Component Value :=
+  { source with evaluate := fun edition tree => do
+      guard (((syntaxAt edition).join).any fun expected =>
+        ClauseTree.grammar expected == ClauseTree.grammar tree)
+      source.evaluate edition tree }
+
 /-- A required node must be present. A collection discards only absent branches;
 a repeated slot or a role mismatch fails the entire evaluation. -/
 private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedModelWord) (phrases : Array SelectedPhrase)
@@ -3649,7 +3660,10 @@ macro_rules
               let evaluate ← selectedEvaluator retainedSyntax words selected model
               `(RetainedSource.fromPrintedTree $family $archive (.ordinary $article)
                 $retainedSyntax $conclusion $scope $evaluate)
-            | _ => pure history
+            | _ =>
+              if subjectGroup.isSome then
+                `(RetainedSource.forGrammar $retainedSyntax $history)
+              else pure history
           let retainedSource := mkIdentFrom mapping (mapping.getId.str "retainedSource")
           clauseCommands := clauseCommands.push (← `(
             @[legal_auxiliary "AI: one retained source and evaluation for all article projections"]
