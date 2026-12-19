@@ -1,3 +1,4 @@
+import CnLaw.Kernel.LegalModel.MediatedAction
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
@@ -165,17 +166,17 @@ formalized_article article2
         , { formalization := fun node =>
               model_phrase root_field localCongress : CnLaw.Organization.OrgRef :=
                 powerOrgans.localCongressHead => node }
-      , { description := "全国人大与地方各级人大在谓项并列；各机关的具体职权由有关条文另定。"
+      , { description := "「是」界定机关范围。两类人大同为人民行使国家权力的机关，不据此断定个案发生或合法。"
           formalization := fun node =>
-            model_phrase organs : (List CnLaw.Organization.OrgRef) :=
-              [powerOrgans.npc, powerOrgans.localCongress] =>
+            model_phrase root_field exercise : (MediatedAction OrgRef) :=
+              ⟨powerOrgans.actor, powerOrgans.action, powerOrgans.statePower,
+                [powerOrgans.npc, powerOrgans.localCongress]⟩ =>
+            model_phrase organs : (List OrgRef) := exercise.channels =>
             model_phrase identificationOf :
               (NKind × OrgId × ObjectId × List OrgRef) :=
-              (powerOrgans.identification, powerOrgans.powerState.id, powerOrgans.statePower, organs) =>
+              (powerOrgans.identification, powerOrgans.powerState.id, exercise.target, organs) =>
             model_phrase exerciseThrough : (ObjectId → ObjectId → ObjectId → OrgRef → Bool) :=
-              (fun actor action power organ =>
-                actor == powerOrgans.actor && action == powerOrgans.action &&
-                power == powerOrgans.statePower && organs.contains organ) => node }
+              exercise.matchesRoles => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
@@ -326,6 +327,7 @@ end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLawNormVerify.ArticleAlignment
+import CnLawNormVerify.ConstitutionSovereignty
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
@@ -727,14 +729,68 @@ private def sharedExerciseFields (r : Norm) : Bool := Id.run do
   let [modifier, _] := subject.children | return false
   let [_, action, power, _] := modifier.children | return false
   let m := organs.expected
-  return r.who == String.join (Tree.tokens organsPhrase) &&
-    r.what == String.join (Tree.tokens action ++ Tree.tokens power) && r.cond.isEmpty &&
-    [m.npc, m.localCongress].all (powerOrgans.exerciseThrough principle.expected.holder m.action m.statePower)
+  return r.kind == .power && r.who == String.join (Tree.tokens organsPhrase) &&
+    r.what == String.join (Tree.tokens action ++ Tree.tokens power) && r.quote == s.source.quotation &&
+    r.cond.isEmpty && r.exc.isEmpty && r.scope.isEmpty && r.«when».isEmpty && r.amt.isEmpty &&
+    r.refs.isEmpty && m.exercise.channels == [m.npc, m.localCongress] &&
+    m.exercise.channels.all (m.exercise.matchesRoles principle.expected.holder m.action m.statePower)
 
 #guard match align snapshot [article2.reviewProjection] organs.reading.source with
   | .aligned [r] => sharedExerciseFields r && !sharedExerciseFields { r with who := r.what } &&
-      !sharedExerciseFields { r with what := r.who }
+      !sharedExerciseFields { r with what := r.who } &&
+      !sharedExerciseFields { r with kind := .definition } &&
+      !sharedExerciseFields { r with exc := ["unsupported"] }
   | _ => false
+
+-- Both questions are asked of one edition and reading. A reader cannot
+-- silently change the set of organs when switching to the exercise relation.
+open CnLaw.Organization CnLaw.LegalModel
+
+example (ref : OrgRef) :
+    (organs.expected.exercise.via? ref).isSome = powerOrgans.identificationOf.2.2.2.contains ref :=
+  organs.expected.exercise.sameScope ref
+
+#guard powerOrgansHistory.supported.length == 6
+#guard powerOrgansHistory.supported.all fun edition =>
+  (powerOrgansHistory.ruleAt? edition).any fun model =>
+    let route := model.expected.exercise
+    let channels : List OrgRef := [.organization npcOrgId, .organizationType localCongressType]
+    route.channels == channels &&
+    channels.all (fun ref => route.includes ref && (route.via? ref).any fun link =>
+      link.participants true == principle.expected.holder &&
+      link.participants false == ⟨"cn.constitution.statePower"⟩ &&
+      link.property == ⟨"cn.constitution.art2.exerciseStatePower"⟩) &&
+    !route.includes (.organization stateCouncilOrgId) &&
+    (route.via? (.organization stateCouncilOrgId)).isNone && (route.via? .unidentified).isNone
+
+#guard (powerOrgansHistory.ruleAt? .amended1980).isNone
+
+-- Keep the edition and reading fixed. Reject a changed holder, a wrong organ
+-- and a relation that silently omits one of the named channels.
+#guard
+  let m := organs.expected
+  let route := m.exercise
+  [{ route with actor := ⟨"case.individual"⟩ },
+   { route with channels := [m.npc, .organization stateCouncilOrgId] },
+   { route with channels := [m.npc] }].all fun wrong =>
+    let invalid := { organs with expected := { m with exercise := wrong } }
+    (CnLawNormVerify.ConstitutionSovereignty.organs.select invalid.expected).isEmpty &&
+    (CnLawNormVerify.ConstitutionSovereignty.exercise.select invalid.expected).isEmpty
+
+-- The case still needs its own evidence even for a listed organ.
+private def allegedVote (ref : OrgRef) :=
+  MediatedAction.occurrence organs (·.exercise) "vote-1" ref
+
+#guard match allegedVote (.organization npcOrgId) with
+  | .requires request => request.event == "vote-1" && request.channel == .organization npcOrgId &&
+      request.reading.source == organs.reading.source &&
+      request.relation.participants true == principle.expected.holder
+  | _ => false
+#guard match allegedVote (.organization stateCouncilOrgId) with
+  | .excluded => true
+  | _ => false
+example : ¬ (allegedVote (.organization npcOrgId)).afterEvidence (fun _ => False) :=
+  fun h => h
 
 private def individual : CnLaw.Objects.ObjectId := ⟨"case.individual"⟩
 

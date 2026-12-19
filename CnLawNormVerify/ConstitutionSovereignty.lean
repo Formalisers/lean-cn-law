@@ -30,8 +30,10 @@ def organs : Aspect second OrgRef where
   select m :=
     if m.actor == first.expected.holder && m.statePower.key == "cn.constitution.statePower" &&
         powerOrgans.levelQuantifier == .universal &&
+        m.exercise.actor == m.actor && m.exercise.action == m.action &&
+        m.exercise.target == m.statePower && m.exercise.channels == [m.npc, m.localCongress] &&
         powerOrgans.identificationOf == (.definition, stateNature.subject.id, m.statePower, [m.npc, m.localCongress])
-    then [m.npc, m.localCongress] else []
+    then m.exercise.channels else []
   mapping := { entries := [("全国人民代表大会",[.organization npcOrgId]),
     ("地方各级人民代表大会",[.organizationType localCongressType])] }
   compare mapping :=
@@ -39,8 +41,10 @@ def organs : Aspect second OrgRef where
       decode := decodeCoveredClauses "和" mapping.decode }
 
 def exercise : Aspect second (OrgRef × ObjectId) where
-  select m := (organs.select m).filterMap fun ref =>
-    if powerOrgans.exerciseThrough m.actor m.action m.statePower ref then some (ref, m.action) else none
+  select m := (organs.select m).filterMap fun ref => do
+    let link ← m.exercise.via? ref
+    guard (link.participants true == first.expected.holder && link.participants false == m.statePower)
+    return (ref, link.property)
   mapping := { entries := [(String.join (powerOrgans.components.dropLast.map (·.text)),
                  [(.organization npcOrgId, ⟨"cn.constitution.art2.exerciseStatePower"⟩),
                   (.organizationType localCongressType, ⟨"cn.constitution.art2.exerciseStatePower"⟩)])]
