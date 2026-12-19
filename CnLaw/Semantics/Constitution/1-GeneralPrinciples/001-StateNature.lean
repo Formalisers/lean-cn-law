@@ -728,5 +728,41 @@ example : prohibitUndermine.model.expected.modality = .prohibition := rfl
 example : prohibitUndermine.model.expected.subjectQuantifier = .universal := rfl
 example : partyLeadership.leading.id ≠ stateNature.leading.id := by decide
 
+-- The article's restricted identity readings use different relations. These
+-- synthetic records test evidence handling, not registration or citizenship law.
+open CnLaw.Organization CnLaw.Objects CnLaw.Semantics.Shared.LegalIdentityRelations
+
+private def sampleOrg : OrgId := ⟨"test-organization"⟩
+private def samplePerson : PersonId := ⟨"test-person"⟩
+
+private def identityAnswer (organization restricted : Bool) (recorded : Option Bool)
+    (accepted current : Bool) : Option Bool :=
+  let org := prohibitUndermine.organizationInterpretations
+  let person := prohibitUndermine.personInterpretations
+  let scope := if organization then (if restricted then org.second else org.first).2.scope
+    else (if restricted then person.second else person.first).2.scope
+  let source := prohibitUndermine.model.reading.source
+  let history : IdentityHistory Bool LawSource.SourceText :=
+    ⟨recorded.toList.map fun answer =>
+        ⟨samplePerson, (), stateNature.subject.id, ⟨id⟩, .recorded source, !answer⟩,
+     recorded.toList.map fun answer =>
+        ⟨sampleOrg, (), stateNature.subject.id, ⟨id⟩, .recorded source, answer⟩⟩
+  let facts : DatedActorObservation Bool Unit LawSource.SourceText :=
+    ⟨if organization then .inl sampleOrg else .inr samplePerson, (), current,
+      ⟨fun _ => 20180311⟩, history, fun _ _ => accepted⟩
+  match facts.condition scope with
+  | .established => some true
+  | .excluded => some false
+  | .requires _ => none
+
+#guard [true, false].all fun organization =>
+  [some true, some false, none].all fun recorded =>
+    [true, false].all fun accepted =>
+      [true, false].all fun current =>
+        identityAnswer organization false recorded accepted current == some true &&
+        identityAnswer organization true recorded accepted current ==
+          (if accepted && current then recorded.map (fun value => if organization then value else !value)
+           else none)
+
 end CnLaw.ConstitutionArticle1Checks
 CNLAW-END-TESTS -/
