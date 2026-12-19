@@ -58,14 +58,17 @@ private def project (name : Lean.Name) (sentence : SentenceProjection) (kind : N
 two coordinated freedoms supply one effect only if both branches resolve. -/
 def compareArticle (snapshot : Snapshot) (articles : List CompiledArticle)
     (payloads : List CompiledModality) :=
-  let select := fun (name : Lean.Name) (branches : Nat) (effect : Option NKind) => do
+  let select := fun (first : Lean.Name) (others : List Lean.Name) (effect : Option NKind) => do
     let kind ← effect
-    let seen := payloads.filter (·.sentence == name)
-    guard (seen.length == branches && seen.all (·.effect == kind))
-    return (⟨name, kind⟩ : CompiledModality)
+    let seen := payloads.filter (·.sentence == first.getPrefix)
+    let required := first :: others
+    guard (seen.length == required.length && required.all fun name =>
+      (seen.filter (·.declaration == name)).length == 1)
+    guard (seen.all (·.effect == kind))
+    seen.head?
   let effects := [
-    select (``autonomousAreasInState.classification).getPrefix 1 areaEffect,
-    select (``culturalFreedoms.languageModality).getPrefix 2 freedomEffect
+    select ``autonomousAreasInState.classification [] areaEffect,
+    select ``culturalFreedoms.languageModality [``culturalFreedoms.customsModality] freedomEffect
   ].filterMap id
   let results := comparePayloads snapshot articles effects project
   let expected := article4.reviewProjection.sentences.filter

@@ -920,12 +920,12 @@ private def compareRelations (base : Snapshot) (models : List CompiledRelation)
 #guard (compareArticle snapshot (compiled ++ compiled) effects relations).map Prod.snd ==
   List.replicate 4 .unavailable
 #guard (compareArticle snapshot compiled effects
-  (⟨`CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism, ⟨.purpose, none⟩⟩ ::
+  (⟨`CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism.syntheticRelation, ⟨.purpose, none⟩⟩ ::
     relations)).map Prod.snd == [.unavailable, .agrees, .agrees, .agrees]
 
 -- Matching subject and predicate strings cannot establish the three relations.
 private def simpleThird : CompiledEffect :=
-  ⟨`CnLaw.Semantics.Constitution.StateInstitutions.stateOrganAccountability, ⟨.procedure⟩⟩
+  ⟨`CnLaw.Semantics.Constitution.StateInstitutions.stateOrganAccountability.syntheticEffect, ⟨.procedure⟩⟩
 
 #guard results snapshot (simpleThird :: effects) ==
   [.agrees, .unavailable, .agrees, .unavailable]

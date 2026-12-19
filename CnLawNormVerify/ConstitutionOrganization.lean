@@ -126,8 +126,8 @@ def compareArticle (snapshot : NormSemanticsPilot.Snapshot) (articles : List Com
     (simple : List CompiledEffect) (relations : List CompiledRelation)
     (fields : Fields := .extraction) : List (LawSource.SourceText × Result) :=
   let bindings : List (CompiledPayload (SimpleNormEffect ⊕ RelationalNormEffect)) :=
-    (simple.map fun r => ⟨r.sentence, .inl r.effect⟩) ++
-    (relations.map fun r => ⟨r.sentence, .inr r.effect⟩)
+    (simple.map fun r => ⟨r.declaration, .inl r.effect⟩) ++
+    (relations.map fun r => ⟨r.declaration, .inr r.effect⟩)
   let rows := comparePayloads snapshot articles bindings fun name row effect => do
     guard (snapshot.edition == "2018-03-11" && snapshot.law == "cn_01_001")
     match effect with

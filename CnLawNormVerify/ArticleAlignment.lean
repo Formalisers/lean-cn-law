@@ -77,8 +77,12 @@ structure CompiledArticle where
   projection : ArticleProjection
 
 structure CompiledPayload (α : Type) where
-  sentence : Lean.Name
+  /-- Keep node identity until the comparison has checked all branches. -/
+  declaration : Lean.Name
   effect : α
+
+def CompiledPayload.sentence (row : CompiledPayload α) : Lean.Name :=
+  row.declaration.getPrefix
 
 abbrev CompiledModality := CompiledPayload CnLaw.NKind
 abbrev CompiledEffect := CompiledPayload CnLaw.LegalModel.SimpleNormEffect
@@ -103,8 +107,8 @@ private def discoverEffects (payload row : Name) : TermElabM Expr := do
       formalizedNodePayloadTag.hasTag env name then some name else none).mergeSort Name.quickLt
   let rows ← names.toArray.mapM fun n => do
     let ref := mkIdent n
-    let owner := quote n.getPrefix
-    `((⟨$owner, $ref⟩ : $(mkIdent row)))
+    let declaration := quote n
+    `((⟨$declaration, $ref⟩ : $(mkIdent row)))
   elabTerm (← `([$rows,*])) (some (mkApp (mkConst ``List [.zero]) (mkConst row)))
 
 /-- A bare modality needs a separate role projection before comparison. -/

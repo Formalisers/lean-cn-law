@@ -106,6 +106,18 @@ private def verdicts4 (base : Snapshot) (articles : List CompiledArticle) :=
 #guard verdicts4 source compiled4 == List.replicate 5 .unavailable ++ [.agrees, .agrees]
 #guard (compareArticle source compiled4 []).all (·.2 == .unavailable)
 #guard (compareArticle source compiled4 (modalities4 ++ modalities4)).all (·.2 == .unavailable)
+-- Even a matching count and kind cannot substitute one branch for the other.
+private def repeatedBranch (name : Lean.Name) (count : Nat) :=
+  let others := modalities4.filter (·.sentence != name.getPrefix)
+  let branch := modalities4.filter (·.declaration == name)
+  (compareArticle source compiled4 (others ++ (List.replicate count branch).flatten)).map Prod.snd
+
+#guard [``culturalFreedoms.languageModality, ``culturalFreedoms.customsModality].all fun name =>
+  [1, 2, 3].all fun n => repeatedBranch name n ==
+    List.replicate 5 .unavailable ++ [.agrees, .unavailable]
+#guard (compareArticle source compiled4 modalities4.reverse).map Prod.snd ==
+  List.replicate 5 .unavailable ++ [.agrees, .agrees]
+
 #guard verdicts4 source [] == List.replicate 7 .unavailable
 #guard verdicts4 source (compiled4 ++ compiled4) == List.replicate 7 .unavailable
 #guard verdicts4 { source with edition := "2004-03-14" } compiled4 == List.replicate 7 .unavailable
