@@ -27,7 +27,9 @@ formalized_article article42
     -- AI 层级原文：名词短语｜中华人民共和国公民
     | NOUN
       | PROPN "中华人民共和国" =>
-          use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+          use_term stateNature.prcTerm =>
+            model_word country : OrgId := stateNature.subject.id =>
+              { explanation := "本句所指国籍。", value := .term country }
       | NOUN "公民" =>
           use_term protectListedOwnership.citizenTerm =>
             model_word root_field workerCitizen : ObjectId := protectListedOwnership.citizen =>
@@ -44,11 +46,13 @@ formalized_article article42
           | NOUN "劳动" export_term laborTerm =>
               model_word labor : ObjectId := ⟨"cn.constitution.art42.labor"⟩ =>
                 { explanation := "本条针对公民劳动，与劳动者身份、就业阶段分别核对。", value := .term labor }
-          | PART "的" []
+          | PART "的",
+            { explanation := "劳动同时限定权利与义务。", value := .term laborRights.labor }
         | NOUN "权利" =>
             model_word laborRight : NKind := .right =>
               { explanation := "确认公民有劳动的权利。", value := .term laborRight }
-        | CCONJ "和" []
+        | CCONJ "和",
+          { explanation := "两项并存。", value := .term laborRights.links }
         | NOUN "义务" .conj =>
             model_word laborDuty : NKind := .duty =>
               { explanation := "确认原则性义务，不得从本句推出强制方法或处罚。", value := .term laborDuty }
@@ -56,9 +60,14 @@ formalized_article article42
           model_phrase root_field rightAndDuty : (CnLaw.RulePair.Rule (FactStatus × FactStatus) (List NKind × ObjectId) FactStatus) :=
             { applies := fun (scope, citizen) => laborRights.links scope citizen
               blocked := fun _ => .negated
-              effect := ([laborRights.laborRight, laborRights.laborDuty], laborRights.labor) } => node }
+              effect := ([laborRights.laborRight, laborRights.laborDuty], laborRights.labor) } =>
+          model_phrase statusFor :=
+            (fun (who : ObjectId) (scope : FactStatus) (identity : ObjectId → OrgId → ObjectId → FactStatus)
+                (evidence : ObjectId → NKind → ObjectId → FactStatus) =>
+              let applies := rightAndDuty.activeStatus (scope, identity who country workerCitizen)
+              rightAndDuty.effect.1.map fun kind =>
+                (kind, applies, evidence who kind rightAndDuty.effect.2)) => node }
     | PUNCT "。"
-
   -- AI 层级原文：句子｜国家通过各种途径，创造劳动就业条件，加强劳动保护，改善劳动条件，并在发展生产的基础上，提高劳动报酬和福利待遇。
   | S employmentMeasures source 42 "2"
     | NOUN "国家" =>
@@ -68,7 +77,8 @@ formalized_article article42
     | VERB
       -- AI 层级原文：介词短语·修饰｜通过各种途径
       | ADP .adjunction
-        | ADP "通过" []
+        | ADP "通过",
+          { explanation := "开放的途径用于下列三项。", value := .term employmentMeasures.channels }
         -- AI 层级原文：名词短语｜各种途径
         | NOUN
           | DET "各种" =>
@@ -83,18 +93,18 @@ formalized_article article42
             adjunctDistribution := .distributive }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜创造劳动就业条件，加强劳动保护，改善劳动条件
-      | VERB
+      | VERB collect_selected measures
         -- AI 层级原文：动词短语｜创造劳动就业条件
         | VERB
           | VERB "创造" =>
-              model_word measureDuty : NKind := .duty =>
-                { explanation := "国家创造就业条件，不预先判定某人已获工作。", value := .term measureDuty }
+              model_word create : ObjectId := ⟨"cn.constitution.art42.create"⟩ =>
+                { explanation := "国家创造就业条件，不预先判定某人已获工作。", value := .term create }
           -- AI 层级原文：名词短语｜劳动就业条件
           | NOUN
             | NOUN "劳动" =>
                 use_term laborRights.laborTerm =>
-                  model_word employmentLabor : ObjectId := laborRights.labor =>
-                    { explanation := "复用本条劳动概念。", value := .term employmentLabor }
+
+                  ClauseTree.word { explanation := "复用本条劳动概念。", value := .term laborRights.labor }
             | NOUN "就业" export_term employmentTerm =>
                 model_word employment : ObjectId := ⟨"cn.constitution.art42.employment"⟩ =>
                   { explanation := "与就业相关的制度环境，不同于单笔雇佣。", value := .term employment }
@@ -132,34 +142,47 @@ formalized_article article42
                 model_word workingConditions : ObjectId := ⟨"cn.constitution.art42.workingConditions"⟩ =>
                   { explanation := "这里是从事劳动的工作条件。", value := .term workingConditions }
         , { formalization := fun node =>
+            model_phrase root_field measureDuty : NKind := .duty =>
             model_phrase root_field unconditionalMeasures : (CnLaw.RulePair.Rule (FactStatus × (OrgId → FactStatus)) (NKind × List ObjectId) FactStatus) :=
               { applies := fun (scope, actor) => scope.and (actor employmentMeasures.government)
                 blocked := fun _ => .negated
-                effect := (employmentMeasures.measureDuty, [employmentMeasures.employmentConditions, employmentMeasures.laborProtection, employmentMeasures.workingConditions]) } =>
+                effect := (employmentMeasures.measureDuty, employmentMeasures.measures.map (·.2.2)) } =>
             model_phrase root_field measureMethodStatus : (ObjectId → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
               (fun target evidence => if unconditionalMeasures.effect.2.contains target then
                   evidence target employmentMeasures.channels
-                else .undetermined) => node }
+                else .undetermined) =>
+            model_phrase measuresAt :=
+              (fun (event : ObjectId) (scope : FactStatus) (actor : OrgId → FactStatus)
+                  (evidence : ObjectId → OrgId → ObjectId → ObjectId → ObjectId → FactStatus) =>
+                let duty := unconditionalMeasures.activeStatus (scope, actor)
+                employmentMeasures.measures.map fun (action, _, object) =>
+                  (object, duty, measureMethodStatus object (evidence event government action))) => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜并在发展生产的基础上，提高劳动报酬和福利待遇
     | VERB
-      | ADV "并"
-      -- AI 层级原文：名词短语｜在发展生产的基础上
-      | NOUN .advmod
-        | ADP "在"
-        -- AI 层级原文：动词短语·修饰｜发展生产的
-        | VERB .adjunction
-          | VERB "发展" =>
-              model_word developProduction : ObjectId := ⟨"cn.constitution.art42.developProduction"⟩ =>
-                { explanation := "生产发展属于提高待遇的基础。", value := .term developProduction }
-          | NOUN "生产" =>
-              model_word production : ObjectId := ⟨"cn.constitution.art42.production"⟩ =>
-                { explanation := "社会生产；不能把另一阶段或无关产业的记录直接作为本项证据。", value := .term production }
-          | PART "的"
-        | NOUN "基础" =>
-            model_word productionBasis : ObjectId := ⟨"cn.constitution.art42.productionBasis"⟩ =>
-              { explanation := "限定提高劳动报酬和福利待遇，不及前列三个动词。", value := .term productionBasis }
-        | ADP "上"
+      | ADV "并",
+        { explanation := "另列有前提的提高待遇措施。", value := .term employmentMeasures.raise }
+      -- AI 层级原文：介词短语·修饰｜在发展生产的基础上
+      | ADP .adjunction .advmod
+        | ADP "在",
+          { explanation := "提高待遇的前提。", value := .term employmentMeasures.productionBasis }
+        -- AI 层级原文：名词短语｜发展生产的基础
+        | NOUN
+          -- AI 层级原文：动词短语·修饰｜发展生产的
+          | VERB .adjunction
+            | VERB "发展" =>
+                model_word developProduction : ObjectId := ⟨"cn.constitution.art42.developProduction"⟩ =>
+                  { explanation := "生产发展属于提高待遇的基础。", value := .term developProduction }
+            | NOUN "生产" =>
+                model_word production : ObjectId := ⟨"cn.constitution.art42.production"⟩ =>
+                  { explanation := "社会生产；不能把另一阶段或无关产业的记录直接作为本项证据。", value := .term production }
+            | PART "的",
+              { explanation := "以发展生产为基础。", value := .term employmentMeasures.developProduction }
+          | NOUN "基础" =>
+              model_word productionBasis : ObjectId := ⟨"cn.constitution.art42.productionBasis"⟩ =>
+                { explanation := "限定提高劳动报酬和福利待遇，不及前列三个动词。", value := .term productionBasis }
+        | ADP "上",
+          { explanation := "前提到此为止。", value := .term employmentMeasures.productionBasis }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜提高劳动报酬和福利待遇
       | VERB
@@ -167,7 +190,7 @@ formalized_article article42
             model_word raise : ObjectId := ⟨"cn.constitution.art42.raise"⟩ =>
               { explanation := "两个待遇对象共享提高这一措施。", value := .term raise }
         -- AI 层级原文：名词短语｜劳动报酬和福利待遇
-        | NOUN
+        | NOUN collect_selected improvements
           -- AI 层级原文：名词短语｜劳动报酬
           | NOUN
             | NOUN "劳动" =>
@@ -177,7 +200,7 @@ formalized_article article42
             | NOUN "报酬" =>
                 model_word remuneration : ObjectId := ⟨"cn.constitution.art42.remuneration"⟩ =>
                   { explanation := "劳动报酬，独立于福利待遇。", value := .term remuneration }
-          | CCONJ "和"
+          | CCONJ "和" []
           -- AI 层级原文：名词短语｜福利待遇
           | NOUN .conj
             | NOUN "福利" =>
@@ -191,9 +214,16 @@ formalized_article article42
             { applies := fun (scope, actor, evidence) => scope.and ((actor employmentMeasures.government).and
                 (evidence employmentMeasures.productionBasis))
               blocked := fun _ => .negated
-              effect := (employmentMeasures.measureDuty, [employmentMeasures.remuneration, employmentMeasures.benefits]) } => node }
+              effect := (employmentMeasures.measureDuty, employmentMeasures.improvements.map Prod.snd) } =>
+          model_phrase improvementAt :=
+            (fun (event : ObjectId) (scope : FactStatus) (actor : OrgId → FactStatus)
+                (foundation : ObjectId → ObjectId → ObjectId → ObjectId → FactStatus)
+                (performance : ObjectId → OrgId → ObjectId → ObjectId → FactStatus) =>
+              let due := qualifiedImprovement.activeStatus
+                (scope, actor, foundation event developProduction production)
+              qualifiedImprovement.effect.2.map fun object =>
+                (object, due, performance event government employmentMeasures.raise object)) => node }
     | PUNCT "。"
-
   -- AI 层级原文：句子｜劳动是一切有劳动能力的公民的光荣职责。
   | S capableLabor source 42 "3"
     | NOUN "劳动" =>
@@ -205,27 +235,35 @@ formalized_article article42
           { explanation := "把劳动归为适格公民的职责。", value := .term links }
     -- AI 层级原文：名词短语｜一切有劳动能力的公民的光荣职责
     | NOUN
-      | DET "一切"
-      -- AI 层级原文：动词短语·修饰｜有劳动能力的
-      | VERB .adjunction
-        | VERB "有" =>
-            model_word capacityPossession : ObjectId := ⟨"cn.constitution.art42.capacityPossession"⟩ =>
-              { explanation := "核实同一个公民的劳动能力。", value := .term capacityPossession }
-        -- AI 层级原文：名词短语｜劳动能力
+      -- AI 层级原文：名词短语·修饰｜一切有劳动能力的公民的
+      | NOUN .adjunction
+        -- AI 层级原文：名词短语｜一切有劳动能力的公民
         | NOUN
-          | NOUN "劳动" =>
-              use_term laborRights.laborTerm =>
-                model_word capacityLabor : ObjectId := laborRights.labor =>
-                  { explanation := "劳动是能力的具体领域。", value := .term capacityLabor }
-          | NOUN "能力" =>
-              model_word capacity : ObjectId := ⟨"cn.constitution.art42.capacity"⟩ =>
-                { explanation := "劳动能力须依证据判断，不因国籍或年龄自动推出。", value := .term capacity }
-        | PART "的"
-      | NOUN "公民" =>
-          use_term protectListedOwnership.citizenTerm =>
-            model_word root_field citizen : ObjectId := protectListedOwnership.citizen =>
-              { explanation := "复用公民身份；不把劳动资格等同于国籍。", value := .term citizen }
-      | PART "的"
+          | DET "一切" =>
+              model_word everyone : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+                { explanation := "统摄本短语所列范围。", value := .term everyone }
+          -- AI 层级原文：动词短语·修饰｜有劳动能力的
+          | VERB .adjunction
+            | VERB "有" =>
+                model_word capacityPossession : ObjectId := ⟨"cn.constitution.art42.capacityPossession"⟩ =>
+                  { explanation := "核实同一个公民的劳动能力。", value := .term capacityPossession }
+            -- AI 层级原文：名词短语｜劳动能力
+            | NOUN
+              | NOUN "劳动" =>
+                  use_term laborRights.laborTerm =>
+                    model_word capacityLabor : ObjectId := laborRights.labor =>
+                      { explanation := "劳动是能力的具体领域。", value := .term capacityLabor }
+              | NOUN "能力" =>
+                  model_word capacity : ObjectId := ⟨"cn.constitution.art42.capacity"⟩ =>
+                    { explanation := "劳动能力须依证据判断，不因国籍或年龄自动推出。", value := .term capacity }
+            | PART "的",
+              { explanation := "限定具备劳动能力者。", value := .term capableLabor.capacity }
+          | NOUN "公民" =>
+              use_term protectListedOwnership.citizenTerm =>
+                model_word root_field citizen : ObjectId := protectListedOwnership.citizen =>
+                  { explanation := "复用公民身份；不把劳动资格等同于国籍。", value := .term citizen }
+        | PART "的",
+          { explanation := "职责属于这里限定的公民。", value := .term capableLabor.citizen }
       | ADJ "光荣" =>
           model_word honorable : ObjectId := ⟨"cn.constitution.art42.honorable"⟩ =>
             { explanation := "职责的价值表达，不推出处罚。", value := .term honorable }
@@ -234,105 +272,133 @@ formalized_article article42
             { explanation := "有劳动能力的公民的职责。", value := .term capacityModality }
       , { formalization := fun node =>
           model_phrase root_field capacityDuty : (CnLaw.RulePair.Rule (FactStatus × FactStatus × (ObjectId → FactStatus)) (NKind × ObjectId) FactStatus) :=
-            { applies := fun (scope, citizen, facts) => capableLabor.links scope (citizen.and (facts capableLabor.capacity))
+            { applies := fun (scope, citizen, facts) =>
+                if capableLabor.everyone == .universal then capableLabor.links scope (citizen.and (facts capableLabor.capacity))
+                else .undetermined
               blocked := fun _ => .negated
-              effect := (capableLabor.capacityModality, capableLabor.coveredLabor) } => node }
+              effect := (capableLabor.capacityModality, capableLabor.coveredLabor) } =>
+          model_phrase capacityFor :=
+            (fun (person : ObjectId) (scope : FactStatus) (classify : ObjectId → ObjectId → FactStatus)
+                (ability : ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) =>
+              capacityDuty.activeStatus (scope, classify person citizen,
+                ability person capacityPossession capacityLabor)) => node }
     | PUNCT "。"
-
   -- AI 层级原文：句子｜国营企业和城乡集体经济组织的劳动者都应当以国家主人翁的态度对待自己的劳动。
   | S conductAtWork source
-      (open conductAtWork in
-        ⟨fun edition => do
-            let ref ← editionFamily.reference? edition
-            let source ← fullStopSentenceAt? ref 42 3 1
-            return { source := source, methods := [.literal]
-                     conclusion := "核当版所列两类组织的劳动者对待本人劳动的态度。"
-                     scopeNote := "1993 年把国营企业改为国有企业，不自动认定任何具体企业。" },
-          fun edition tree => do
-            let old ← tree.boundWordValueAt ⟨`stateEnterpriseOld, .nominal⟩ "国营企业" stateEnterpriseOld
-            let new ← tree.boundWordValueAt ⟨`stateEnterpriseNew, .nominal⟩ "国有企业" stateEnterpriseNew
-            let [(enterprise, ownership)] := [old, new].filterMap id | none
-            let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
-            guard (new.isSome == modern && old.isSome != modern)
-            let collective ← (tree.boundWordValueAt ⟨`collectiveOrganization, .nominal⟩ "集体经济组织" collectiveOrganization).join
-            let modality ← (tree.boundWordValueAt ⟨`workDuty, .predicate⟩ "应当" workDuty).join
-            let requiredAttitude ← (tree.boundWordValueAt ⟨`attitude, .nominal⟩ "态度" attitude).join
-            return ({
-              applies := fun (scope, worker, enterpriseEvidence, collectiveEvidence) =>
-                scope.and (worker.and ((enterpriseEvidence enterprise ownership).or (collectiveEvidence collective)))
-              blocked := fun _ => FactStatus.negated
-              effect := (modality, requiredAttitude) } : CnLaw.RulePair.Rule
-                (FactStatus × FactStatus × (ObjectId → ObjectId → FactStatus) × (ObjectId → FactStatus)) (NKind × ObjectId) FactStatus)⟩)
+      ({ conclusion := "核当版两类组织劳动者对待本人劳动的态度。",
+         scopeNote := "1993 年国营改国有。组织性质和劳动关系分别取证，不从职责推定履行。",
+         value := do
+           let [(enterprise, nature)] := [earlier, later].reduceOption | none
+           let duty : CnLaw.RulePair.Rule
+               (FactStatus × FactStatus × (ObjectId → ObjectId → FactStatus) × (ObjectId → FactStatus))
+               (NKind × ObjectId) FactStatus := {
+             applies := fun (scope, person, employer, collective) =>
+               if allWorkers == .universal then
+                 scope.and (person.and (eitherEmployer (employer enterprise nature) (collective collectiveOrganization)))
+               else .undetermined
+             blocked := fun _ => .negated
+             effect := (workDuty, attitude) }
+           return (duty, fun (person employer : ObjectId) (scope : FactStatus)
+               (works : ObjectId → PropertyAttribution ObjectId ObjectId → FactStatus)
+               (classify : ObjectId → ObjectId → ObjectId → FactStatus)
+               (observed : ObjectId → PropertyAttribution ObjectId (ObjectId × ObjectId) →
+                   PropertyAttribution ObjectId (PropertyAttribution ObjectId (OrgId × ObjectId)) → FactStatus) =>
+             let applies := duty.activeStatus (scope, works person (employmentOf worker employer),
+               classify employer, fun kind => classify employer kind urbanRural)
+             (applies, observed person (laborOf ownLabor (person, self))
+               (mannerOf treat (roleOf attitude (country, master))))) })
     -- AI 层级原文：名词短语｜国营企业和城乡集体经济组织的劳动者
     | NOUN
       -- AI 层级原文：名词短语·修饰｜国营企业和城乡集体经济组织的
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜国营企业和城乡集体经济组织
         | NOUN
-          | ([node_version retained_from .enacted1982 through .amended1988 =>
-                (| NOUN
-                  | NOUN "国营企业" =>
-                      model_word stateEnterpriseOld : ObjectId × ObjectId :=
-                        (operateAutonomously.runEnterprise, operateAutonomously.stateRun)
-                        at_slot ⟨`stateEnterpriseOld, .nominal⟩ =>
-                          { explanation := "1982 与 1988 版的国营企业；须按当版标准识别。",
-                            value := .term stateEnterpriseOld.2 }),
-              node_version retained_from .amended1993 =>
-                (| NOUN
-                  | NOUN "国有企业" =>
-                      model_word stateEnterpriseNew : ObjectId × ObjectId :=
-                        (operateAutonomously.ownedEnterprise, operateAutonomously.stateOwned)
-                        at_slot ⟨`stateEnterpriseNew, .nominal⟩ =>
-                          { explanation := "1993 年采用国有企业。与第十六条保持同一类别标识，认定由实际版次和证据决定。",
-                            value := .term stateEnterpriseNew.2 })])
-          | CCONJ "和"
+          -- AI 层级原文：名词短语｜国营企业
+          | NOUN through .amended1988 bind_selected earlier := (runEnterprise, stateRun)
+            | NOUN "国营" =>
+                model_word stateRun : ObjectId := operateAutonomously.stateRun =>
+                  { explanation := "旧版按国营性质核对。", value := .term stateRun }
+            | NOUN "企业" =>
+                model_word runEnterprise : ObjectId := operateAutonomously.runEnterprise =>
+                  { explanation := "沿用第十六条的企业类别。", value := .term runEnterprise }
+            , { formalization := fun node => use_term operateAutonomously.stateRunTerm => node }
+          -- AI 层级原文：名词短语｜国有企业
+          | NOUN retained_from .amended1993 bind_selected later := (ownedEnterprise, stateOwned)
+            | NOUN "国有" =>
+                model_word stateOwned : ObjectId := operateAutonomously.stateOwned =>
+                  { explanation := "新版按国有性质核对。", value := .term stateOwned }
+            | NOUN "企业" =>
+                model_word ownedEnterprise : ObjectId := operateAutonomously.ownedEnterprise =>
+                  { explanation := "企业同类不代表性质相同。", value := .term ownedEnterprise }
+            , { formalization := fun node => use_term operateAutonomously.stateOwnedTerm => node }
+          | CCONJ "和" =>
+              model_word eitherEmployer : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                { explanation := "两类均列入，个别劳动者所属组织符合其中一类即可。", value := .term eitherEmployer }
           -- AI 层级原文：名词短语｜城乡集体经济组织
           | NOUN .conj
             | NOUN "城乡" =>
                 model_word urbanRural : ObjectId := ⟨"cn.constitution.art42.urbanRural"⟩ =>
                   { explanation := "同时指城镇和乡村，不限农村。", value := .term urbanRural }
             | NOUN "集体经济组织" =>
-                model_word collectiveOrganization : ObjectId := ⟨"cn.constitution.art42.collectiveOrganization"⟩ at_slot ⟨`collectiveOrganization, .nominal⟩ =>
+                model_word collectiveOrganization : ObjectId := ⟨"cn.constitution.art42.collectiveOrganization"⟩ =>
                   { explanation := "另一并列机构类别；须核劳动者与该组织的关系。", value := .term collectiveOrganization }
-        | PART "的"
+        | PART "的" =>
+            model_word employmentOf : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk =>
+                { explanation := "确定劳动关系归属。", value := .term employmentOf }
       | NOUN "劳动者" =>
           model_word worker : ObjectId := ⟨"cn.constitution.art42.worker"⟩ =>
             { explanation := "限定为在上述两类组织劳动的人。", value := .term worker }
     -- AI 层级原文：动词短语｜都应当以国家主人翁的态度对待自己的劳动
     | VERB
-      | ADV "都"
+      | ADV "都" =>
+          model_word allWorkers : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+            { explanation := "职责及于两类组织的劳动者。", value := .term allWorkers }
       | AUX "应当" =>
-          model_word workDuty : NKind := .duty at_slot ⟨`workDuty, .predicate⟩ =>
+          model_word workDuty : NKind := .duty =>
             { explanation := "保留该职责的规范表达，不另设处罚。", value := .term workDuty }
-      -- AI 层级原文：名词短语｜以国家主人翁的态度
-      | NOUN .advmod
-        | ADP "以"
-        | NOUN "国家" =>
-            model_word country : OrgId := stateNature.subject.id =>
-              { explanation := "主人翁所指的国家。", value := .term country }
-        | NOUN "主人翁" =>
-            model_word master : ObjectId := ⟨"cn.constitution.art42.master"⟩ =>
-              { explanation := "态度措辞不同于生产资产所有权。", value := .term master }
-        | PART "的"
-        | NOUN "态度" =>
-            model_word attitude : ObjectId := ⟨"cn.constitution.art42.attitude"⟩ at_slot ⟨`attitude, .nominal⟩ =>
-              { explanation := "本句描述对待劳动的态度。", value := .term attitude }
+      -- AI 层级原文：介词短语·修饰｜以国家主人翁的态度
+      | ADP .adjunction .advmod
+        | ADP "以" =>
+            model_word mannerOf : (ObjectId → (PropertyAttribution ObjectId (OrgId × ObjectId)) → PropertyAttribution ObjectId (PropertyAttribution ObjectId (OrgId × ObjectId))) :=
+              PropertyAttribution.mk =>
+                { explanation := "对待劳动所持的态度。", value := .term mannerOf }
+        -- AI 层级原文：名词短语｜国家主人翁的态度
+        | NOUN
+          -- AI 层级原文：名词短语·修饰｜国家主人翁的
+          | NOUN .adjunction
+            | NOUN "国家" =>
+                model_word country : OrgId := stateNature.subject.id =>
+                  { explanation := "主人翁所指的国家。", value := .term country }
+            | NOUN "主人翁" =>
+                model_word master : ObjectId := ⟨"cn.constitution.art42.master"⟩ =>
+                  { explanation := "态度措辞不同于生产资产所有权。", value := .term master }
+            | PART "的" =>
+                model_word roleOf : (ObjectId → (OrgId × ObjectId) → PropertyAttribution ObjectId (OrgId × ObjectId)) :=
+                  PropertyAttribution.mk =>
+                    { explanation := "主人翁修饰态度，不认定所有权。", value := .term roleOf }
+          | NOUN "态度" =>
+              model_word attitude : ObjectId := ⟨"cn.constitution.art42.attitude"⟩ =>
+                { explanation := "本句描述对待劳动的态度。", value := .term attitude }
       | VERB "对待" =>
           model_word treat : ObjectId := ⟨"cn.constitution.art42.treat"⟩ =>
             { explanation := "对待自己的劳动。", value := .term treat }
       -- AI 层级原文：名词短语｜自己的劳动
       | NOUN
-        | PRON "自己" =>
-            model_word self : ObjectId := ⟨"cn.constitution.art42.self"⟩ =>
-              { explanation := "指当前劳动者本人。", value := .term self }
-        | PART "的"
+        -- AI 层级原文：名词短语·修饰｜自己的
+        | NOUN .adjunction
+          | PRON "自己" =>
+              model_word self : ObjectId := ⟨"cn.constitution.art42.self"⟩ =>
+                { explanation := "指当前劳动者本人。", value := .term self }
+          | PART "的" =>
+              model_word laborOf : (ObjectId → (ObjectId × ObjectId) → PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                PropertyAttribution.mk =>
+                  { explanation := "劳动属于同一劳动者。", value := .term laborOf }
         | NOUN "劳动" =>
             use_term laborRights.laborTerm =>
               model_word ownLabor : ObjectId := laborRights.labor =>
                 { explanation := "同一劳动概念。", value := .term ownLabor }
-
     | PUNCT "。"
-
   -- AI 层级原文：句子｜国家提倡社会主义劳动竞赛，奖励劳动模范和先进工作者。
   | S promoteAndReward source 42 "3"
     | NOUN "国家" =>
@@ -368,22 +434,26 @@ formalized_article article42
           model_word reward : NKind := .other =>
             { explanation := "国家奖励的另一规范，不是参加竞赛即当然得奖。", value := .term reward }
       -- AI 层级原文：名词短语｜劳动模范和先进工作者
-      | NOUN
+      | NOUN collect_selected recipients
         | NOUN "劳动模范" =>
             model_word modelWorker : ObjectId := ⟨"cn.constitution.art42.modelWorker"⟩ =>
               { explanation := "奖励所列主体之一。", value := .term modelWorker }
-        | CCONJ "和"
+        | CCONJ "和" []
         | NOUN "先进工作者" .conj =>
             model_word advancedWorker : ObjectId := ⟨"cn.constitution.art42.advancedWorker"⟩ =>
               { explanation := "独立并列，不要求兼为劳动模范。", value := .term advancedWorker }
       , { formalization := fun node =>
           model_phrase root_field awards : (CnLaw.RulePair.Rule (FactStatus × (OrgId → FactStatus) × (ObjectId → FactStatus)) NKind FactStatus) :=
             { applies := fun (scope, actor, qualifying) => scope.and ((actor promoteAndReward.government).and
-                ((qualifying promoteAndReward.modelWorker).or (qualifying promoteAndReward.advancedWorker)))
+                (FactStatus.any (promoteAndReward.recipients.map qualifying)))
               blocked := fun _ => .negated
-              effect := promoteAndReward.reward } => node }
+              effect := promoteAndReward.reward } =>
+          model_phrase awardAt :=
+            (fun (event person : ObjectId) (scope : FactStatus) (actor : OrgId → FactStatus)
+                (qualifies : ObjectId → ObjectId → ObjectId → FactStatus)
+                (awarded : ObjectId → OrgId → ObjectId → FactStatus) =>
+              (awards.activeStatus (scope, actor, qualifies event person), awarded event government person)) => node }
     | PUNCT "。"
-
   -- AI 层级原文：句子｜国家提倡公民从事义务劳动。
   | S promoteVolunteering source 42 "3"
     | NOUN "国家" =>
@@ -416,7 +486,6 @@ formalized_article article42
               blocked := fun _ => .negated
               effect := (promoteVolunteering.encouragement, promoteVolunteering.voluntaryCharacter) } => node }
     | PUNCT "。"
-
   -- AI 层级原文：句子｜国家对就业前的公民进行必要的劳动就业训练。
   | S preEmploymentTraining source 42 "4"
     | NOUN "国家" =>
@@ -424,23 +493,27 @@ formalized_article article42
           { explanation := "国家是本句的规范主体，不由此指定具体实施机关。", value := .term government }
     -- AI 层级原文：动词短语｜对就业前的公民进行必要的劳动就业训练
     | VERB
-      -- AI 层级原文：名词短语｜对就业前的公民
-      | NOUN
-        | ADP "对"
-        -- AI 层级原文：名词短语·修饰｜就业前的
-        | NOUN .adjunction
-          | NOUN "就业" =>
-              use_term employmentMeasures.employmentTerm =>
-                model_word employment : ObjectId := employmentMeasures.employment =>
-                  { explanation := "就业阶段的参照。", value := .term employment }
-          | NOUN "前" =>
-              model_word beforeEmployment : ObjectId := ⟨"cn.constitution.art42.beforeEmployment"⟩ =>
-                { explanation := "核定该公民在所问时点尚处于就业前。", value := .term beforeEmployment }
-          | PART "的"
-        | NOUN "公民" =>
-            use_term protectListedOwnership.citizenTerm =>
-              model_word root_field trainee : ObjectId := protectListedOwnership.citizen =>
-                { explanation := "复用公民身份；不把劳动资格等同于国籍。", value := .term trainee }
+      -- AI 层级原文：介词短语·修饰｜对就业前的公民
+      | ADP .adjunction
+        | ADP "对",
+          { explanation := "训练对象。", value := .term preEmploymentTraining.trainee }
+        -- AI 层级原文：名词短语｜就业前的公民
+        | NOUN
+          -- AI 层级原文：名词短语·修饰｜就业前的
+          | NOUN .adjunction
+            | NOUN "就业" =>
+                use_term employmentMeasures.employmentTerm =>
+                  model_word employment : ObjectId := employmentMeasures.employment =>
+                    { explanation := "就业阶段的参照。", value := .term employment }
+            | NOUN "前" =>
+                model_word beforeEmployment : ObjectId := ⟨"cn.constitution.art42.beforeEmployment"⟩ =>
+                  { explanation := "核定该公民在所问时点尚处于就业前。", value := .term beforeEmployment }
+            | PART "的",
+              { explanation := "限定该公民的就业阶段。", value := .term preEmploymentTraining.beforeEmployment }
+          | NOUN "公民" =>
+              use_term protectListedOwnership.citizenTerm =>
+                model_word root_field trainee : ObjectId := protectListedOwnership.citizen =>
+                  { explanation := "复用公民身份；不把劳动资格等同于国籍。", value := .term trainee }
       | VERB "进行" =>
           model_word trainingDuty : NKind := .duty =>
             { explanation := "实施必要的就业训练。", value := .term trainingDuty }
@@ -451,24 +524,32 @@ formalized_article article42
           | ADJ "必要" =>
               model_word necessary : ObjectId := ⟨"cn.constitution.art42.necessary"⟩ =>
                 { explanation := "训练须对该对象为必要。", value := .term necessary }
-          | PART "的"
-        | NOUN "劳动" =>
-            use_term laborRights.laborTerm =>
-              model_word trainingLabor : ObjectId := laborRights.labor =>
-                { explanation := "第一款的劳动概念。", value := .term trainingLabor }
-        | NOUN "就业" =>
-            use_term employmentMeasures.employmentTerm =>
-              model_word trainingEmployment : ObjectId := employmentMeasures.employment =>
-                { explanation := "就业为训练目的。", value := .term trainingEmployment }
-        | NOUN "训练" =>
-            model_word training : ObjectId := ⟨"cn.constitution.art42.training"⟩ =>
-              { explanation := "劳动就业训练的行为。", value := .term training }
+          | PART "的",
+            { explanation := "训练须有必要性。", value := .term preEmploymentTraining.necessary }
+        -- AI 层级原文：名词短语｜劳动就业训练
+        | NOUN
+          | NOUN "劳动" =>
+              use_term laborRights.laborTerm =>
+                model_word trainingLabor : ObjectId := laborRights.labor =>
+                  { explanation := "第一款的劳动概念。", value := .term trainingLabor }
+          | NOUN "就业" =>
+              use_term employmentMeasures.employmentTerm =>
+                model_word trainingEmployment : ObjectId := employmentMeasures.employment =>
+                  { explanation := "就业为训练目的。", value := .term trainingEmployment }
+          | NOUN "训练" =>
+              model_word training : ObjectId := ⟨"cn.constitution.art42.training"⟩ =>
+                { explanation := "劳动就业训练的行为。", value := .term training }
       , { formalization := fun node =>
           model_phrase root_field trainingRule : (CnLaw.RulePair.Rule (FactStatus × (OrgId → FactStatus) × FactStatus × (ObjectId → FactStatus)) (NKind × ObjectId) FactStatus) :=
             { applies := fun (scope, actor, citizen, evidence) => scope.and ((actor preEmploymentTraining.government).and
                 (citizen.and ((evidence preEmploymentTraining.beforeEmployment).and (evidence preEmploymentTraining.necessary))))
               blocked := fun _ => .negated
-              effect := (preEmploymentTraining.trainingDuty, preEmploymentTraining.training) } => node }
+              effect := (preEmploymentTraining.trainingDuty, preEmploymentTraining.training) } =>
+          model_phrase trainingFor :=
+            (fun (person event : ObjectId) (scope : FactStatus) (actor : OrgId → FactStatus)
+                (classify : ObjectId → ObjectId → FactStatus)
+                (condition : ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) =>
+              trainingRule.activeStatus (scope, actor, classify person trainee, condition event person training)) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.LaborAndEmployment
@@ -538,7 +619,7 @@ private def statuses : List FactStatus := [.established, .negated, .undetermined
 private def employerAt (edition : Edition) (run owned collective : FactStatus) : Bool :=
   let expected := if edition == .enacted1982 || edition == .amended1988 then run else owned
   (conductAtWork.modelAt edition).any fun m =>
-    m.expected.activeStatus (.established, .established,
+    m.expected.1.activeStatus (.established, .established,
       fun enterprise nature =>
         if enterprise != operateAutonomously.runEnterprise then .negated
         else if nature == operateAutonomously.stateRun then run
@@ -609,4 +690,93 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
 #guard laborRights.termEntries.any (fun r => r.spelling == "劳动" && r.declaresTerm)
 #guard employmentMeasures.termEntries.any (fun r => r.spelling == "劳动" && !r.declaresTerm)
 #guard preEmploymentTraining.termEntries.any (fun r => r.spelling == "就业" && !r.declaresTerm)
+
+-- 独立列出各措施的取证键，避免用被测清单本身生成预期。
+private def targets42 : List ObjectId :=
+  [⟨"cn.constitution.art42.employmentConditions"⟩, ⟨"cn.constitution.art42.laborProtection"⟩,
+   ⟨"cn.constitution.art42.workingConditions"⟩]
+private def benefits42 : List ObjectId :=
+  [⟨"cn.constitution.art42.remuneration"⟩, ⟨"cn.constitution.art42.benefits"⟩]
+#guard base.effect.2 == targets42 && qualified.effect.2 == benefits42
+#guard benefits42.all fun o => methodStatus o (fun _ _ => .established) == .undetermined
+#guard national1[0]!.kind == .right
+
+private def worker42 : ObjectId := ⟨"worker"⟩
+private def firm42 : ObjectId := ⟨"employer"⟩
+private def event42 : ObjectId := ⟨"event"⟩
+private def fact42 (b : Bool) : FactStatus := if b then .established else .undetermined
+#guard laborRights.statusFor worker42 .established
+  (fun p c k => fact42 (p == worker42 && c == employmentMeasures.government && k == laborRights.workerCitizen))
+  (fun p k o => fact42 (p == worker42 && k == .right && o == laborRights.labor)) ==
+  [(.right, .established, .established), (.duty, .established, .undetermined)]
+#guard capableLabor.capacityFor worker42 .established (fun _ _ => .established)
+  (fun p a l k => fact42 (p == worker42 && a == capableLabor.capacityPossession &&
+    l == laborRights.labor && k == capableLabor.capacity)) == .established
+#guard capableLabor.capacityFor firm42 .established (fun _ _ => .established)
+  (fun p _ _ _ => fact42 (p == worker42)) == .undetermined
+#guard employmentMeasures.measuresAt event42 .established state
+  (fun e g a o c => fact42 (e == event42 && g == employmentMeasures.government &&
+    c == employmentMeasures.channels && [(employmentMeasures.create, targets42[0]),
+      (employmentMeasures.strengthen, targets42[1]), (employmentMeasures.improve, targets42[2])].contains (a,o))) ==
+  targets42.map (fun o => (o, FactStatus.established, FactStatus.established))
+#guard statuses.all fun basis =>
+  employmentMeasures.improvementAt event42 .established state
+    (fun e a o k => if e == event42 && a == employmentMeasures.developProduction &&
+      o == employmentMeasures.production && k == employmentMeasures.productionBasis then basis else .negated)
+    (fun e g a o => fact42 (e == event42 && g == employmentMeasures.government &&
+      a == employmentMeasures.raise && o == benefits42[0])) ==
+    [(benefits42[0], basis, .established), (benefits42[1], basis, .undetermined)]
+
+private def employment42 (e : Edition) : Bool :=
+  let old := e == .enacted1982 || e == .amended1988
+  let nature := if old then operateAutonomously.stateRun else operateAutonomously.stateOwned
+  let term := if old then operateAutonomously.stateRunTerm else operateAutonomously.stateOwnedTerm
+  let refs := (conductAtWork.termOccurrencesAt e).filter fun r =>
+    r.term == operateAutonomously.stateRunTerm || r.term == operateAutonomously.stateOwnedTerm
+  refs.length == 1 && refs.all (fun r => !r.declaresTerm && r.term == term) &&
+    (conductAtWork.modelAt e).any fun m =>
+      let check := fun employer =>
+        m.expected.2 worker42 employer .established
+          (fun p job => fact42 (p == worker42 && job.property == firm42 && job.subject == conductAtWork.worker))
+          (fun f k n => fact42 (f == firm42 && k == operateAutonomously.runEnterprise && n == nature))
+          (fun p work act =>
+            fact42 (p == worker42 && work.subject == laborRights.labor &&
+              work.property == (worker42, conductAtWork.self) && act.subject == conductAtWork.treat &&
+              act.property.subject == conductAtWork.attitude &&
+              act.property.property == (employmentMeasures.government, conductAtWork.master)))
+      check firm42 == (.established, .established) && (check event42).1 == .undetermined
+
+#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
+  employment42
+
+#guard statuses.all fun received =>
+  let check := fun e p => promoteAndReward.awardAt e p .established state
+    (fun incident who kind => fact42 (incident == event42 && who == worker42 && kind == promoteAndReward.modelWorker))
+    (fun incident g who => if incident == event42 && g == employmentMeasures.government && who == worker42
+      then received else .undetermined)
+  check event42 worker42 == (.established, received) &&
+    check firm42 worker42 == (.undetermined, .undetermined) &&
+    check event42 firm42 == (.undetermined, .undetermined)
+#guard
+  let check := fun p e => preEmploymentTraining.trainingFor p e .established state
+    (fun who k => fact42 (who == worker42 && k == preEmploymentTraining.trainee))
+    (fun incident who what k => fact42 (incident == event42 && who == worker42 &&
+      what == preEmploymentTraining.training &&
+      [preEmploymentTraining.beforeEmployment, preEmploymentTraining.necessary].contains k))
+  check worker42 event42 == .established && check worker42 firm42 == .undetermined &&
+    check firm42 event42 == .undetermined
+
+#guard sentences.all fun row =>
+  let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
+  let text := row.source.quotation
+  if text.startsWith "国家通过" then
+    groups.contains ["通过各种途径", "，", "创造劳动就业条件，加强劳动保护，改善劳动条件"] &&
+    groups.contains ["并", "在发展生产的基础上", "，", "提高劳动报酬和福利待遇"]
+  else if text.startsWith "劳动是" then groups.contains ["一切有劳动能力的公民的", "光荣", "职责"]
+  else if text.endsWith "自己的劳动。" then
+    let old := ["1982-12-04", "1988-04-12"].contains row.source.provision.edition
+    groups.contains [if old then "国营企业" else "国有企业", "和", "城乡集体经济组织"] &&
+    groups.contains ["自己的", "劳动"]
+  else if text.contains "奖励" then groups.contains ["劳动模范", "和", "先进工作者"]
+  else true
 CNLAW-END-TESTS -/
