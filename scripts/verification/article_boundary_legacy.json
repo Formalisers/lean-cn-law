@@ -1,11 +1,48 @@
 {
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/007-StateOwnershipEconomy.lean": [
+    "71fb05eea97a541c234946065d911389a06c8ce232ab17ca48ad0509717ad958",
+    "36198045f92a0d0404ba25ff1514a505f9590bb13f736eee696dfd5a947e5746",
+    "6906a2c14f218b62923bf6a3f0d73d1c90aea85e370d30585388b1d37278a2c1"
+  ],
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/008-CollectiveEconomy.lean": [
+    "8f31e475cb933a1cfdac221df1db51ac739f42551a3508dcb2ae9b2238bcc4a4",
+    "500ec7bd14a79c11f41f9825b35a96a621e30e2106e118519ecf057cfbd6cb05"
+  ],
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/010-Land.lean": [
+    "d7ad20d7e6dc84b6166843f65a029ae248a7aa96afb6f3b8d7e8de0b6ef0d90a",
+    "e2dfe51cd242a48c157a3d270b262c9390ecddd6a68cfba6e4cd632233adc93b"
+  ],
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/011-NonPublicEconomy.lean": [
+    "19c9943f91f89855730c5c31b84454e491c8f959018a47086bde4a3af5544822",
+    "61bef5eafef8a673e7f6ce57a758e775ffb637b305b2a3dd7a6464307196d88b"
+  ],
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/013-PrivateProperty.lean": [
+    "1452ab03e32e0409e30957fd6a302c23555cad4d048dd4f5d04aee19d6889436"
+  ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/014-EconomicDevelopment.lean": [
     "fae3cd499db30b2ddf0cca6563f8721c90ffb271523bc355ef89ce4b63098840",
     "813dc372687895ad8f9112cbf6076b7dc1bd8ee975f5b141f7db5fa2d39a980c"
   ],
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/015-EconomicOrder.lean": [
+    "bf43cd10a5625e3df18019e1f6a06ef1efb23d5104840ad9715290ff55f98923",
+    "e7ed6c0c588471dec1a9db8060ec242df936f8438ceecc0f29f3442af3e85a70",
+    "06f559e5ae3ac19082545ec2598c85b1bcb74fef5d74656ebf3a28b6d1f80caf",
+    "e1ff83356a16ac9673c1db332f98e5791b6f3671da01b7fb6e628b61a746833b",
+    "5e809a4c8b8ef5f320b2d83f9c7d6f0d6bdfcc74cc5b38efbed88f66b52489b5"
+  ],
+  "CnLaw/Semantics/Constitution/1-GeneralPrinciples/016-StateEnterprise.lean": [
+    "d635c44ff29326172a2ca7506a03670d6e022dfbd4c92347114251eaf20a3939",
+    "a53336eebd24c5612a8e742be64ef2bbcb44c58d3485b8387a48370f09c300ca",
+    "137c22fb453c728869c9b948a2966dfcddc42673817e319d4f2130aa6884eb80",
+    "b92df9db1d5c34cbf74fcba1694191a216a38ec78a9535654f1c2d89e93ecc02"
+  ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/017-CollectiveEnterprise.lean": [
     "fbb718a2aa5f6a7dfdc2e7f46d4928a226159a7f8a183b9c31c660d47cf1fc0f",
-    "c160b99e23f4977ef9bc8603fe8223e3e033d2ac607689c8b7b2ef3371395f42"
+    "c160b99e23f4977ef9bc8603fe8223e3e033d2ac607689c8b7b2ef3371395f42",
+    "d123a4aafcec26b62c384ba25a6a4125b5db08bc085952a0fbd7633d7a8d8c5b",
+    "07f68f9b659b907aa14e0fec363cb0b84abdb87b6b2aeb902226262b09cfa7f3",
+    "725c60ed5d4e1582abc19b16b3e28b87326550f96d472f3e8a47881d771b7f8e",
+    "dfa955494d25e312167e171981c93cc5291fe20ba51d25413330af374d81010c"
   ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/022-CultureAndHeritage.lean": [
     "099316140241e55209943e2fe6d6f642edffa02261a98b048a99b568f2e2a65b",
@@ -15,14 +52,17 @@
     "841d3138141b228f1ded4e97374289042cae0fd31b000cadf2eeddfda9a00550"
   ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/024-CivicEducation.lean": [
-    "f855f4d4786695649f732042401fda2c641abe662793da28e556871a578b87df"
+    "f855f4d4786695649f732042401fda2c641abe662793da28e556871a578b87df",
+    "19698cac37fb4a352aa72e0a2fc80c0daa6117426f12571ccd1beb2cbff7707f"
   ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/025-PopulationPolicy.lean": [
     "559d090dce21183f0db17428b8958b99783b2447c666bd62f05abc3e9bc45992",
     "ded676483289e587464f31cb52f10a0fa05aa021ba6e5b5294913e0617d6f433"
   ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/028-PublicOrder.lean": [
-    "0a2d1d69bfb2546bfca4e11a1e03703f986f1d500a6191f7633654429165da10"
+    "0a2d1d69bfb2546bfca4e11a1e03703f986f1d500a6191f7633654429165da10",
+    "d952feda39f77491edcf0d7bc528106168266cbaa282f36f7d81951a33b952c2",
+    "e6c0e4a6f3064bcb24f71b125a7d7abf8b8027eb732b42a7d647f9d5d67301e3"
   ],
   "CnLaw/Semantics/Constitution/1-GeneralPrinciples/030-AdministrativeDivisions.lean": [
     "1c35b4bd9df5c8f30de92baded9b4bb7ebb824f6a40212ae78adda784eb3e092",
@@ -93,6 +133,9 @@
   ],
   "CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/041-CivicSupervision.lean": [
     "4f26de7208e01c8636b623e11d7a6b47f85a5c2f8ea35aa67ead997c04ff5794"
+  ],
+  "CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/042-LaborAndEmployment.lean": [
+    "af8c12d2418230c213eac2bce474ce698d4d570cca4d318465e90de8a65d19ba"
   ],
   "CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/047-CreativeFreedom.lean": [
     "85e47e091dd169f1a638259893a33042facc2a1e14a9fd4fcd0f8a9944f50408"

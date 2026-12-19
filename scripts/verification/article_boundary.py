@@ -45,7 +45,10 @@ def violations(rows, legacy):
         if allowed[key]:
             allowed[key] -= 1
             continue
-        yield f'{row["path"]}:{row["line"]}: command outside formalized_article: {row["command"][:90]}'
+        issue = ("put retained_from / through on the phrase root and indent its children"
+                 if row["command"].startswith(("|", "(|", "node_version")) else
+                 "command outside formalized_article")
+        yield f'{row["path"]}:{row["line"]}: {issue}: {row["command"][:90]}'
 
 
 def check_article_boundary(paths, root=ROOT):

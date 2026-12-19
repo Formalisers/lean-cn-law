@@ -381,3 +381,53 @@ formalized_article archived retained_from .amended2004 where
   (varied.readingAt edition).any (·.source.provision.paragraph == "1")
 
 end IndexShadow
+
+namespace ReorderedModifiers
+
+-- Synthetic readings on two registered test dates only. No constitutional text is changed.
+private def evidenceAt (e : Edition) : Option ConceptReading := do
+  let ref ← editionFamily.reference? e
+  let text := if e == .amended2004 then "平等团结互助和谐关系。" else "平等互助团结和谐关系。"
+  pure { source := LawSource.SourceText.inEdition ref 4 "1" text
+         methods := [.literal], conclusion := "测试换序", scopeNote := "隔离示例" }
+
+private def archive : RetainedSource Edition ReviewTypeBinding (List Terminology.TermId) :=
+  ⟨evidenceAt, fun e tree => do
+    let reading ← evidenceAt e
+    let [noun, _] := tree.children | none
+    let [modifier, _] := noun.children | none
+    let .phrase { linguistic := some (.lex .NOUN), .. } .adjunction := modifier.value | none
+    return (ClauseTree.termEntries reading.source 0 modifier).2.map (·.term)⟩
+
+formalized_article reordered retained_from .amended2004 where
+  | S qualities source archive
+    | NOUN
+      | NOUN .adjunction retained_from .amended2004 through .amended2004
+        | ADJ "平等" export_term equal =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.equal }
+        | NOUN "团结" .conj export_term unity =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.unity }
+        | NOUN "互助" .conj export_term aid =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.aid }
+        | ADJ "和谐" .conj export_term harmony =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.harmony }
+      | NOUN .adjunction retained_from .amended2018
+        | ADJ "平等" => use_term qualities.equal =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.equal }
+        | NOUN "互助" .conj => use_term qualities.aid =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.aid }
+        | NOUN "团结" .conj => use_term qualities.unity =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.unity }
+        | ADJ "和谐" .conj => use_term qualities.harmony =>
+            ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.harmony }
+      | NOUN "关系"
+    | PUNCT "。"
+
+#guard (qualities.modelAt .amended2004).map (·.expected) ==
+  some [qualities.equal, qualities.unity, qualities.aid, qualities.harmony]
+#guard (qualities.modelAt .amended2018).map (·.expected) ==
+  some [qualities.equal, qualities.aid, qualities.unity, qualities.harmony]
+#guard (qualities.termOccurrencesAt .amended2004).all (·.declaresTerm)
+#guard (qualities.termOccurrencesAt .amended2018).all (!·.declaresTerm)
+
+end ReorderedModifiers

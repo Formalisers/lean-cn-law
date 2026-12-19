@@ -50,3 +50,58 @@ class ArticleBoundary(unittest.TestCase):
             rows = outside_commands(paths, root)
             self.assertEqual([(r["path"], r["line"]) for r in rows],
                              [(directory + "002-Query.lean", 3) for directory in CHAPTERS])
+
+    def test_production_requires_indented_subtrees(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = CHAPTERS[0] + "Fixture.lean"
+            (root / path).parent.mkdir(parents=True)
+            lines = [
+                "| ([node_version retained_from .amended2004 => hidden])",
+                "| ((| NOUN\n        | ADJ \"平等\"))",
+                "| (hidden)",
+            ]
+            (root / path).write_text(
+                "import CnLaw.Syntax.Article\nformalized_article demo retained_from .amended2004 where\n"
+                "  | S sample source archive\n    | NOUN .adjunction through .amended2004\n"
+                '      | ADJ "平等"\n    | NOUN .adjunction retained_from .amended2018\n'
+                '      | ADJ "平等"\n    ' + "\n    ".join(lines) + "\n"
+                "/- CNLAW-EMBEDDED-TESTS\n    | (hidden)\nCNLAW-END-TESTS -/\n")
+            rows = outside_commands([path], root)
+            self.assertEqual([row["command"] for row in rows], lines)
+            self.assertEqual(len(list(violations(rows, {}))), 3)
+
+    def test_phrase_windows_against_independent_printings(self):
+        subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
+                        "CnLaw.Generated.Constitution.RetainedParagraphs",
+                        "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"], cwd=ROOT, check=True)
+        src = (ROOT / "Tests/RetainedTree.lean").read_text()
+        body = src.split("namespace ReorderedModifiers\n", 1)[1].split("end ReorderedModifiers", 1)[0]
+        declaration = body.split("#guard", 1)[0]
+        header = src.split("private def fixed", 1)[0]
+        first = "retained_from .amended2004 through .amended2004"
+        second = "retained_from .amended2018"
+        cases = {
+            "Correct": body,
+            "ShortEnd": body.replace(first, "through .amended2004"),
+            "Coexist": body.replace('      | NOUN "关系"', '      | NOUN through .amended2018\n        | NOUN "关系"'),
+            "Overlap": declaration.replace(first, "retained_from .amended2004"),
+            "Gap": declaration.replace("reordered retained_from .amended2004",
+                                       "reordered retained_from .amended1993"),
+            "WrongEdition": declaration.replace(first, "LATER").replace(second, first).replace("LATER", second),
+            "BadAttachment": declaration.replace(".adjunction " + second, ".projection " + second),
+        }
+        # Compile each namespace in one Lean process. Every error must be the
+        # coverage proof in that namespace, never a parsing or import error.
+        driver, expected = header, []
+        for name, text in cases.items():
+            driver += f"\nnamespace {name}\n"
+            if name not in ("Correct", "ShortEnd", "Coexist"):
+                expected.append(driver.count("\n") + text.split("formalized_article", 1)[0].count("\n") + 1)
+            driver += text + f"\nend {name}\n"
+        result = subprocess.run(["lake", "env", "lean", "--stdin"], input=driver, cwd=ROOT,
+                                text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        messages = [line for line in result.stdout.splitlines() if ": error" in line]
+        self.assertEqual([int(line.split(":")[1]) for line in messages], expected, result.stdout)
+        self.assertTrue(all("Tactic `decide` proved" in line for line in messages), result.stdout)

@@ -864,11 +864,11 @@ def RetainedNode.byEdition [DecidableEq Edition] (defaults : CnLaw.Edition.Artic
       | [(_, child)] => some child
       | _ => none
 
-/-- A terminal interval is relative to its sentence. Only a verified edition
+/-- A node interval is relative to its sentence. Only a verified edition
 outside the interval is absent. Unknown or reversed bounds fail selection. -/
-def RetainedNode.during [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleDefaults Edition)
+def RetainedNode.within [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleDefaults Edition)
     (editions : List Edition) (first last : Option Edition)
-    (node : ClauseTree Component)
+    (node : RetainedNode Edition Component)
     (_window : (defaults.family.retainedWindow? defaults.windows editions).isSome = true := by decide) :
     RetainedNode Edition Component :=
   let start := (first.map editions.idxOf).getD 0
@@ -876,7 +876,13 @@ def RetainedNode.during [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleD
   fun edition =>
     let index := editions.idxOf edition
     if stop >= editions.length || start > stop || index >= editions.length then none
-    else some (if start <= index && index <= stop then some node else none)
+    else if start <= index && index <= stop then node edition else some none
+
+def RetainedNode.during [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleDefaults Edition)
+    (editions : List Edition) (first last : Option Edition) (node : ClauseTree Component)
+    (window : (defaults.family.retainedWindow? defaults.windows editions).isSome = true := by decide) :
+    RetainedNode Edition Component :=
+  within defaults editions first last (fixed node) window
 
 /-- AI: Assemble the children only after edition selection. A missing or
 ambiguous child fails assembly; only an explicitly absent child is omitted.
@@ -2712,7 +2718,7 @@ syntax " inserted_from " term:max (&" through " term:max)? : articleEditionScope
 syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 declare_syntax_cat articleIndentedLine
-syntax "|" "(" term ")" : articleIndentedLine
+syntax (name := articleOpaqueLine) "|" "(" term ")" : articleIndentedLine
 syntax (name := articleWindowedLeaf) "|" ident str ("." ident)?
   " retained_from " term:max (&" through " term:max)? (" => " term)? : articleIndentedLine
 syntax (name := articleEndingLeaf) "|" ident str ("." ident)?
@@ -2740,7 +2746,8 @@ syntax "collect_selected " ident : articlePhraseExport
 syntax "bind_selected " ident " := " term:max : articlePhraseExport
 syntax &"export_term " ident ("[" str,+ "]")? : articlePhraseExport
 syntax (name := articleIndentedPhrase) withPosition(
-  "|" ident ("." ident)* articlePhraseExport* ("(" ident " := " term ")")? ("[" ident "]")?
+  "|" ident ("." ident)* (" retained_from " term:max)? (&" through " term:max)?
+  articlePhraseExport* ("(" ident " := " term ")")? ("[" ident "]")?
   colGt many1Indent(ppLine colEq articleIndentedLine)
   (colGt "," term:max)?) : articleIndentedLine
 
@@ -3055,9 +3062,10 @@ private partial def lowerNestedIndentedTerms (tree : Syntax) : MacroM Syntax := 
       return .node info kind (← children.mapM lowerNestedIndentedTerms)
     | other => pure other
 
-private partial def containsVersionedTerminal (stx : Syntax) : Bool :=
+private partial def containsVersionedNode (stx : Syntax) : Bool :=
   stx.isOfKind `CnLaw.Syntax.articleWindowedLeaf || stx.isOfKind `CnLaw.Syntax.articleEndingLeaf ||
-    stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedTerminal
+    (stx.isOfKind `CnLaw.Syntax.articleIndentedPhrase && (!stx[3].getArgs.isEmpty || !stx[4].getArgs.isEmpty)) ||
+    stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedNode
 
 syntax (name := articleSourceAddressAtRoot) withPosition(
   "|" &"S" ident &" source " term:max num str (articleEditionScope)? (&"lineage" term:max)?
@@ -3129,7 +3137,7 @@ A collection owns its lexical children, including version-specific alternatives.
 private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
     (bindings : Array SelectedPhrase) :
     MacroM (TSyntax `articleIndentedLine × Array SelectedPhrase) := do
-  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
+  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
   let start := bindings.size
   let mut bindings := bindings
   let mut nested := #[]
@@ -3146,7 +3154,7 @@ private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
       let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
       bindings := bindings.push ⟨id, some value, members⟩
     | _ => keep := keep.push spec
-  let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
+  let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
 
 /-- A required node must be present. A collection discards only absent branches;
@@ -3197,11 +3205,11 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
           (ClauseTree.components $tree).map (·.text))
       ($body:term))
 
--- Prototype: lower only the changed native spine. Unaffected children still
+-- Lower only the changed native spine. Unaffected children still
 -- use the ordinary authoring pipeline. The independent quotation is bound later.
 private partial def lowerRetainedLine (defaults editions : TSyntax `term)
     (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `term) := do
-  if !containsVersionedTerminal line.raw then
+  if !containsVersionedNode line.raw then
     let child ← lowerIndentedLine line
     return ← `(RetainedNode.fixed (ltree% $child))
   let terminal (tag : TSyntax `ident) (text : TSyntax `str) (dep : Option (TSyntax `ident))
@@ -3222,10 +3230,19 @@ private partial def lowerRetainedLine (defaults editions : TSyntax `term)
     terminal tag text dep review (← `(some $start)) last
   | `(articleIndentedLine| | ([$branches:term,*])) =>
     for branch in branches.getElems do
-      unless containsVersionedTerminal branch.raw do
+      unless containsVersionedNode branch.raw do
         Macro.throwErrorAt branch "all alternatives must specify an edition range"
     `(RetainedNode.byEdition $defaults [$branches,*])
-  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) => do
+  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) => do
+    if first.isSome || last.isSome then
+      let bound := fun x => match x with
+        | some (e : TSyntax `term) => `(some $e)
+        | none => `(none)
+      let plain ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?)
+      let child ← lowerRetainedLine defaults editions plain
+      let lo ← bound first
+      let hi ← bound last
+      return ← `(RetainedNode.within $defaults $editions $lo $hi $child)
     unless exports.isEmpty && name.isNone && relation.isNone && pair.isNone do
       Macro.throwErrorAt line "edition-dependent export or model binding is not yet supported on the varied parent"
     let (kinds, relations) := marks.partition fun mark => [`adjunction, `projection].contains mark.getId
@@ -3245,7 +3262,7 @@ private partial def lowerRetainedLine (defaults editions : TSyntax `term)
     let built ← attachPhraseReview built review
     let retained ← children.mapM (lowerRetainedLine defaults editions)
     `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
-  | _ => Macro.throwErrorAt line "put all retained alternatives in one list on the changed tree line"
+  | _ => Macro.throwErrorAt line "put the edition range on the changed word or phrase"
 
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
@@ -3437,7 +3454,7 @@ macro_rules
       -- source-address branch below continues to reject unchecked alternatives.
       if let `(articleSentenceSpec| | S $mapping:ident source $history:term
           $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) := authoredItem then
-        if children.any (fun node => containsVersionedTerminal node.raw) then
+        if children.any (fun node => containsVersionedNode node.raw) then
           if locator.isSome then
             Macro.throwErrorAt authoredItem "a whole-article printed source lookup currently requires fixed sentence wording"
           let some (family, windows) := articleWindows |
@@ -3565,7 +3582,7 @@ macro_rules
             $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) => do
           let some family := retainedFamily |
             Macro.throwErrorAt authoredItem "a compact source requires the article's registered family"
-          if children.any (fun node => containsVersionedTerminal node.raw) then
+          if children.any (fun node => containsVersionedNode node.raw) then
             Macro.throwErrorAt authoredItem "give a version-specific source for a tree with textual alternatives"
           let text := String.join (children.toList.map (fun node => writtenQuotation node.raw))
           if text.isEmpty then
