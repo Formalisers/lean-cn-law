@@ -67,3 +67,17 @@ private def educationFor (eligible : ObjectId) (status : FactStatus) :=
 #guard promotePutonghua.model.expected.policy promotePutonghua.state ==
   some (.duty, promotePutonghua.promote, promotePutonghua.putonghua)
 #guard (promotePutonghua.model.expected.policy ⟨"other"⟩).isNone
+
+#guard (educationalStages.stageEvidence .established educationalStages.state (fun _ _ => .established)
+    (fun action target facet =>
+      if action == educationalStages.universalize && target == educationalStages.compulsoryPrimary &&
+         facet == educationalStages.compulsoryCharacter then .undetermined else .established)).filter
+      (fun entry => entry.2.2 == .undetermined) ==
+  [(educationalStages.universalize, educationalStages.compulsoryPrimary, .undetermined)]
+#guard (developEducation.dutiesWithFacets developEducation.state
+    (fun _ _ aspect => if aspect == developEducation.cultureAspect then .undetermined else .established)).map
+      (·.2.2) == [.established, .undetermined]
+#guard (widerEducation.scopeByObject .established widerEducation.state (fun _ => .negated)
+    (fun _ _ _ => .established)).1.all (·.2 == .established)
+#guard (widerEducation.scopeByObject .established widerEducation.state (fun _ => .negated)
+    (fun _ _ _ => .established)).2.all (·.2 == .negated)

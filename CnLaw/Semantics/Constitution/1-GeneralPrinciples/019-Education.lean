@@ -34,11 +34,15 @@ formalized_article article19
         | NOUN
           -- AI 层级原文：名词短语·修饰｜社会主义的
           | NOUN .adjunction
-            | NOUN "社会主义"
+            | NOUN "社会主义" =>
+                model_word socialistEducationCharacter : ObjectId := stateNature.ideology =>
+                  { explanation := "说明教育事业的限定方式。", value := .term socialistEducationCharacter }
             | PART "的"
           -- AI 层级原文：名词短语｜教育事业
           | NOUN
-            | NOUN "教育"
+            | NOUN "教育" =>
+                model_word educationDomain : ObjectId := ⟨"cn.constitution.art19.educationDomain"⟩ =>
+                  { explanation := "中心概念限定为教育。", value := .term educationDomain }
             | NOUN "事业" =>
                 model_word education : ObjectId := ⟨"cn.constitution.art19.socialistEducation"⟩ =>
                   { explanation := "本款规定发展这一教育事业；下款具体教育措施另列。",
@@ -55,14 +59,20 @@ formalized_article article19
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜全国人民
             | NOUN
-              | NOUN "全国"
+              | NOUN "全国" =>
+                  model_word countrywide : ObjectId := ⟨"cn.constitution.art19.countrywide"⟩ =>
+                    { explanation := "限定所称人民为全国范围，不限于某个教育阶段。", value := .term countrywide }
               | NOUN "人民" =>
                   use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
             | PART "的"
           -- AI 层级原文：名词短语｜科学文化水平
           | NOUN
-            | NOUN "科学"
-            | NOUN "文化"
+            | NOUN "科学" =>
+                model_word scienceAspect : ObjectId := ⟨"cn.constitution.art19.scientificLiteracyAspect"⟩ =>
+                  { explanation := "提高的是科学水平方面。", value := .term scienceAspect }
+            | NOUN "文化" =>
+                model_word cultureAspect : ObjectId := ⟨"cn.constitution.art19.culturalLiteracyAspect"⟩ =>
+                  { explanation := "文化方面不由科学方面的证据代替。", value := .term cultureAspect }
             | NOUN "水平" =>
                 model_word literacy : ObjectId := ⟨"cn.constitution.art19.scientificCulturalLiteracy"⟩ =>
                   { explanation := "全民科学文化水平是提高的对象，不是已完成的指标或一个学历条件。",
@@ -73,12 +83,22 @@ formalized_article article19
               (OrgId → List (NKind × ObjectId × ObjectId)) :=
               (fun who => if who == developEducation.state then
                 [(.duty, developEducation.expansion, developEducation.education),
-                 (.duty, developEducation.advanceLiteracy, developEducation.literacy)] else []) => node }
+                 (.duty, developEducation.advanceLiteracy, developEducation.literacy)] else []) =>
+            model_phrase dutiesWithFacets :
+              (OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
+              (fun who evidence => (duties who).map fun (_, act, object) =>
+                let aspects := if act == developEducation.expansion then
+                  [developEducation.socialistEducationCharacter, developEducation.educationDomain]
+                else [developEducation.countrywide, developEducation.scienceAspect, developEducation.cultureAspect]
+                (act, object, aspects.foldl
+                  (fun status aspect => status.and (evidence act object aspect)) .established)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家举办各种学校，普及初等义务教育，发展中等教育、职业教育和高等教育，并且发展学前教育。
   | S educationalStages source 19 "2"
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "各教育阶段措施的共同主体。", value := .term state }
     -- AI 层级原文：动词短语｜举办各种学校，普及初等义务教育，发展中等教育、职业教育和高等教育，并且发展学前教育
     | VERB
       -- AI 层级原文：动词短语｜举办各种学校
@@ -100,8 +120,12 @@ formalized_article article19
               { explanation := "所普及者只有初等义务教育。", value := .term universalize }
         -- AI 层级原文：名词短语｜初等义务教育
         | NOUN export_term compulsoryPrimaryTerm
-          | ADJ "初等"
-          | NOUN "义务"
+          | ADJ "初等" =>
+              model_word primaryLevel : ObjectId := ⟨"cn.constitution.art19.primaryEducationalStage"⟩ =>
+                { explanation := "限定普及所对应的阶段。", value := .term primaryLevel }
+          | NOUN "义务" =>
+              model_word compulsoryCharacter : ObjectId := ⟨"cn.constitution.art19.compulsoryCharacter"⟩ =>
+                { explanation := "并非所有初等教育名称都当然满足本项。", value := .term compulsoryCharacter }
           | NOUN "教育" =>
               model_word compulsoryPrimary : ObjectId := ⟨"cn.constitution.art19.compulsoryPrimary"⟩ =>
                 { explanation := "普及所指为初等义务教育，不能由此把以后各项都当作义务教育。",
@@ -116,21 +140,27 @@ formalized_article article19
         | NOUN
           -- AI 层级原文：名词短语｜中等教育
           | NOUN export_term secondaryEducationTerm
-            | ADJ "中等"
+            | ADJ "中等" =>
+                model_word secondaryLevel : ObjectId := ⟨"cn.constitution.art19.secondaryEducationalStage"⟩ =>
+                  { explanation := "不同于初等或高等。", value := .term secondaryLevel }
             | NOUN "教育" =>
                 model_word secondary : ObjectId := ⟨"cn.constitution.art19.secondaryEducation"⟩ =>
                   { explanation := "发展共有三类列举对象之一：中等教育。", value := .term secondary }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜职业教育
           | NOUN .conj export_term vocationalEducationTerm
-            | NOUN "职业"
+            | NOUN "职业" =>
+                model_word vocationalNature : ObjectId := ⟨"cn.constitution.art19.vocationalEducationalKind"⟩ =>
+                  { explanation := "这里按性质区分，不把职业教育强划到一个阶段。", value := .term vocationalNature }
             | NOUN "教育" =>
                 model_word vocational : ObjectId := ⟨"cn.constitution.art19.vocationalEducation"⟩ =>
                   { explanation := "发展共有三类列举对象之一：职业教育。", value := .term vocational }
           | CCONJ "和"
           -- AI 层级原文：名词短语｜高等教育
           | NOUN .conj export_term higherEducationTerm
-            | ADJ "高等"
+            | ADJ "高等" =>
+                model_word higherLevel : ObjectId := ⟨"cn.constitution.art19.higherEducationalStage"⟩ =>
+                  { explanation := "与中等、职业并列列为发展对象。", value := .term higherLevel }
             | NOUN "教育" =>
                 model_word higher : ObjectId := ⟨"cn.constitution.art19.higherEducation"⟩ =>
                   { explanation := "发展共有三类列举对象之一：高等教育。", value := .term higher }
@@ -143,7 +173,9 @@ formalized_article article19
               { explanation := "并且另列发展学前教育。", value := .term expandPreschool }
         -- AI 层级原文：名词短语｜学前教育
         | NOUN export_term preschoolEducationTerm
-          | ADJ "学前"
+          | ADJ "学前" =>
+              model_word preschoolLevel : ObjectId := ⟨"cn.constitution.art19.preschoolEducationalStage"⟩ =>
+                { explanation := "单列学前，不能据此当作初等义务。", value := .term preschoolLevel }
           | NOUN "教育" =>
               model_word preschool : ObjectId := ⟨"cn.constitution.art19.preschoolEducation"⟩ =>
                 { explanation := "学前教育是另外明列的发展职责，并非初等义务教育。",
@@ -156,21 +188,41 @@ formalized_article article19
                (educationalStages.expandFurtherEducation, educationalStages.secondary),
                (educationalStages.expandFurtherEducation, educationalStages.vocational),
                (educationalStages.expandFurtherEducation, educationalStages.higher),
-               (educationalStages.expandPreschool, educationalStages.preschool)] => node }
+               (educationalStages.expandPreschool, educationalStages.preschool)] =>
+            model_phrase stageEvidence :
+              (FactStatus → OrgId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
+              (fun inScope who observe feature =>
+                let scope := if who == educationalStages.state then inScope else .negated
+                priorities.map fun (act, target) =>
+                  let facets := if target == educationalStages.compulsoryPrimary then
+                    [educationalStages.primaryLevel, educationalStages.compulsoryCharacter]
+                  else if target == educationalStages.secondary then [educationalStages.secondaryLevel]
+                  else if target == educationalStages.vocational then [educationalStages.vocationalNature]
+                  else if target == educationalStages.higher then [educationalStages.higherLevel]
+                  else if target == educationalStages.preschool then [educationalStages.preschoolLevel] else []
+                  let tested := facets.foldl (fun status aspect => status.and (feature act target aspect)) .established
+                  (act, target, (scope.and (observe act target)).and tested)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家发展各种教育设施，扫除文盲，对工人、农民、国家工作人员和其他劳动者进行政治、文化、科学、技术、业务的教育，鼓励自学成才。
   | S widerEducation source 19 "3"
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "四项政策的共同主体，不据此指定个案学校。", value := .term state }
     -- AI 层级原文：动词短语｜发展各种教育设施，扫除文盲，对工人、农民、国家工作人员和其他劳动者进行政治、文化、科学、技术、业务的教育，鼓励自学成才
     | VERB
       -- AI 层级原文：动词短语｜发展各种教育设施
       | VERB
-        | VERB "发展"
+        | VERB "发展" =>
+            model_word expandFacilities : ObjectId := ⟨"cn.constitution.art19.expandFacilities"⟩ =>
+              { explanation := "制定发展教育设施的职责，不要求受教育者先属于所列劳动类别。", value := .term expandFacilities }
         -- AI 层级原文：名词短语｜各种教育设施
         | NOUN
           | DET "各种"
-          | NOUN "教育"
+          | NOUN "教育" =>
+              model_word facilitiesPurpose : ObjectId := ⟨"cn.constitution.art19.educationDomain"⟩ =>
+                { explanation := "设施就是教育用途，非任意建筑。", value := .term facilitiesPurpose }
           | NOUN "设施" =>
               model_word facilities : ObjectId := ⟨"cn.constitution.art19.educationFacilities"⟩ =>
                 { explanation := "教育设施发展是一项独立职责，不限于后段列举的劳动者。",
@@ -182,7 +234,9 @@ formalized_article article19
             model_word removeIlliteracy : ObjectId := ⟨"cn.constitution.art19.removeIlliteracy"⟩ =>
               { explanation := "扫除文盲是职责，不由条文认定个人或群体识字情况。",
                 value := .term removeIlliteracy }
-        | NOUN "文盲"
+        | NOUN "文盲" =>
+            model_word illiteracy : ObjectId := ⟨"cn.constitution.art19.illiteracy"⟩ =>
+              { explanation := "指要减少的不识字状态，不是扫除具有该状态的人。", value := .term illiteracy }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜对工人、农民、国家工作人员和其他劳动者进行政治、文化、科学、技术、业务的教育
       | VERB .conj
@@ -205,20 +259,28 @@ formalized_article article19
             | PUNCT "、"
             -- AI 层级原文：名词短语｜国家工作人员
             | NOUN .conj export_term stateWorkerTerm
-              | NOUN "国家"
-              | NOUN "工作"
+              | NOUN "国家" =>
+                  model_word staffState : OrgId := stateNature.subject.id =>
+                    { explanation := "说明从属的国家工作，并非任意工作人员。", value := .term staffState }
+              | NOUN "工作" =>
+                  model_word publicWork : ObjectId := ⟨"cn.constitution.art19.publicWork"⟩ =>
+                    { explanation := "限定工作人员所从事的工作。", value := .term publicWork }
               | NOUN "人员" =>
                   model_word stateStaff : ObjectId := ⟨"cn.constitution.art19.stateStaff"⟩ =>
                     { explanation := "这个完整短语指国家工作人员。", value := .term stateStaff }
             | CCONJ "和"
             -- AI 层级原文：名词短语｜其他劳动者
             | NOUN .conj
-              | ADJ "其他"
+              | ADJ "其他" =>
+                  model_word otherEmployment : ObjectId := ⟨"cn.constitution.art19.openWorkerCategory"⟩ =>
+                    { explanation := "列举不封闭；仍须证成劳动者身份。", value := .term otherEmployment }
               | NOUN "劳动者" =>
                   model_word otherWorkers : ObjectId := ⟨"cn.constitution.art19.otherWorkers"⟩ =>
                     { explanation := "此外的劳动者；不把四项当作同时成立。", value := .term otherWorkers }
           , { description := "四类对象仅限定「进行……的教育」；不要求同一人兼具各类身份。" }
-        | VERB "进行"
+        | VERB "进行" =>
+            model_word provideInstruction : ObjectId := ⟨"cn.constitution.art19.provideInstruction"⟩ =>
+              { explanation := "支配下层五类教育内容。", value := .term provideInstruction }
         -- AI 层级原文：名词短语｜政治、文化、科学、技术、业务的教育
         | NOUN
           -- AI 层级原文：名词短语·修饰｜政治、文化、科学、技术、业务的
@@ -245,14 +307,20 @@ formalized_article article19
                   model_word professionalSkills : ObjectId := ⟨"cn.constitution.art19.professionalSkills"⟩ =>
                     { explanation := "业务教育内容。", value := .term professionalSkills }
             | PART "的"
-          | NOUN "教育"
+          | NOUN "教育" =>
+              model_word instruction : ObjectId := ⟨"cn.constitution.art19.instruction"⟩ =>
+                { explanation := "此处是给予列明对象的教育，而非主持学校或发展设施。", value := .term instruction }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜鼓励自学成才
       | VERB .conj
-        | VERB "鼓励"
+        | VERB "鼓励" =>
+            model_word encourageLearning : ObjectId := ⟨"cn.constitution.art19.encourageLearning"⟩ =>
+              { explanation := "是鼓励，不规定每个人必须参与自学。", value := .term encourageLearning }
         -- AI 层级原文：动词短语｜自学成才
         | VERB
-          | VERB "自学"
+          | VERB "自学" =>
+              model_word learningMode : ObjectId := ⟨"cn.constitution.art19.selfDirectedMeans"⟩ =>
+                { explanation := "鼓励的方式是自学，不另设法定资格。", value := .term learningMode }
           | VERB "成才" =>
               model_word selfStudy : ObjectId := ⟨"cn.constitution.art19.selfDirectedStudy"⟩ =>
                 { explanation := "鼓励自学成才另成一项，不被前一项的教育对象倒挂限制。",
@@ -270,7 +338,23 @@ formalized_article article19
                   (widerEducation.selfStudy, scope)],
                  [widerEducation.politics, widerEducation.culture, widerEducation.science,
                   widerEducation.technology, widerEducation.professionalSkills].map fun topic =>
-                    (topic, scope.and participants))) => node }
+                    (topic, scope.and participants))) =>
+            model_phrase scopeByObject :
+              (FactStatus → OrgId → (ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                List (ObjectId × FactStatus) × List (ObjectId × FactStatus)) :=
+              (fun inScope who classify applies =>
+                let scope := if who == widerEducation.state then inScope else .negated
+                let (_, topics) := programs scope classify
+                ([(widerEducation.facilities, scope.and (applies widerEducation.expandFacilities
+                     widerEducation.facilities widerEducation.facilitiesPurpose)),
+                  (widerEducation.removeIlliteracy, scope.and (applies widerEducation.removeIlliteracy
+                     widerEducation.illiteracy widerEducation.illiteracy)),
+                  (widerEducation.selfStudy, scope.and (applies widerEducation.encourageLearning
+                     widerEducation.selfStudy widerEducation.learningMode))],
+                 topics.map fun (topic, evidence) =>
+                   (topic, evidence.and (applies widerEducation.provideInstruction widerEducation.instruction topic)))) =>
+              node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家鼓励集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业。
