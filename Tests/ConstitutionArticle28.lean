@@ -67,7 +67,7 @@ private def eraseCrimeModel (tree : ClauseTree ReviewTypeBinding) : ClauseTree R
   (maintainPublicOrder.retainedSource.evaluate .amended1999 bad).isNone
 #guard !(maintainPublicOrder.termOccurrencesAt .amended1993).any (·.spelling == "国家安全")
 #guard (maintainPublicOrder.termOccurrencesAt .amended1999).any (fun t =>
-  t.declaresTerm && t.spelling == "国家安全")
+  !t.declaresTerm && t.spelling == "国家安全")
 
 private def caseId : ObjectId := ⟨"case.reviewed-record"⟩
 private def misalignedCase : ObjectId := ⟨"case.other-record"⟩

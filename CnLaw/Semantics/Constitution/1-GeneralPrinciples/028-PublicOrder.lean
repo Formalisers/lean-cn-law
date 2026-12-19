@@ -1,4 +1,5 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
@@ -13,6 +14,7 @@ namespace CnLaw.Semantics.Constitution.PublicOrder
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
+open CnLaw.Semantics.Constitution.CommunicationsProtection
 open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article28
@@ -130,9 +132,9 @@ formalized_article article28
                             model_word securityCountry : OrgId := stateNature.subject.id =>
                               { explanation := "国家安全中的归属方，并非个案行为主体。", value := .term securityCountry }
                         | NOUN "安全" =>
-                            model_word nationalSecurity : ObjectId := ⟨"cn.constitution.art28.nationalSecurity"⟩ =>
+                            model_word nationalSecurity : ObjectId := noCommunicationInterference.nationalSecurity =>
                               { explanation := "现代分支的安全客体，须另有犯罪证据。", value := .term nationalSecurity }
-                        , { formalization := fun node => export_term nationalSecurityTerm => node }
+                        , { formalization := fun node => use_term nationalSecurityTerm => node }
                       | PART "的")])
           | ([node_version retained_from .enacted1982 through .amended1993 =>
                   (ClauseTree.writtenTokenUsing .NOUN "活动" fun spelling =>
