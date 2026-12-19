@@ -236,10 +236,16 @@ private abbrev firstClauseWords := stateNature.components
 #guard ((Terminology.lookup terminology_index "社会主义国家").map fun (term, _) =>
   (term.firstToken, term.tokenCount)) == [(17, 2)]
 
--- The lexical heads take their role from syntax; each complete phrase owns its object.
-#guard ((firstClauseWords.filter fun word => match word.value with
+-- The binding is local to each lexical head; it is not merely inferred from syntax.
+#guard (firstClauseWords.filter fun word => match word.value with
   | .fromSyntax => true
-  | _ => false).map (·.text)) == ["阶级", "联盟"]
+  | _ => false).isEmpty
+#guard ((firstClauseWords.filter fun word => ["阶级", "联盟"].contains word.text).filterMap
+  fun word => match word.value with
+  | .term _ => some word.text
+  | _ => none) == ["阶级", "联盟"]
+example : stateNature.workerClassHead = `socialClass := rfl
+example : stateNature.allianceHead = (stateNature.alliance Unit).id := rfl
 example : (stateNature.alliance Unit).id.key =
     "cn.constitution.workerPeasantAlliance" := rfl
 #guard (Terminology.lookup terminology_index "工农联盟").any fun (entry, _) =>
