@@ -999,10 +999,11 @@ theorem art37_protection_iff (f : Art37OverseasFacts) :
     [("外国人", .foreignIndividual),
      ("外国组织", .foreignOrganization)]
 
-/-- 第38条三款核对事实。 -/
+/-- 第38条三款核对事实（显性区分主体位于中国境内 `inChinaTerritory` 与涉案活动发生在中国境内 `activityInChinaTerritory`）。 -/
 @[legal_model] structure Art38Facts where
   subject : Art38ForeignSubject
   inChinaTerritory : FactStatus
+  activityInChinaTerritory : FactStatus
   rightsAreLawful : FactStatus
   compliesChineseLaw : FactStatus
   endangersNationalSecurity : FactStatus
@@ -1020,7 +1021,7 @@ theorem art37_protection_iff (f : Art37OverseasFacts) :
 
 /-- 第38条三款规则：
 - 第1款：位于中国境内且权利利益合法时受依法保护；
-- 第2款：入境停留居留准许/拒绝权能针对外国人，境内活动依法管理针对中国境内的外国组织；
+- 第2款：入境停留居留准许/拒绝权能针对外国人；外国组织活动管理严格锚定“在境内的活动”（`activityInChinaTerritory`），不因该组织在华设有机构而自动扩展至其境外独立举办的活动；
 - 第3款：境内外国人与外国组织须遵守中国法律，且不得危害国家安全、损害社会公共利益、破坏社会公共秩序。 -/
 @[legal_model] def art38Evaluate (f : Art38Facts) : Art38Outcome :=
   { para1LawfulRightsProtected := f.inChinaTerritory.and f.rightsAreLawful
@@ -1030,7 +1031,7 @@ theorem art37_protection_iff (f : Art37OverseasFacts) :
       | .foreignOrganization => .negated
     para2DomesticOrgManagementApplies :=
       match f.subject with
-      | .foreignOrganization => f.inChinaTerritory
+      | .foreignOrganization => f.activityInChinaTerritory
       | .foreignIndividual => .negated
     para3DomesticComplianceMet :=
       FactStatus.all
@@ -1040,18 +1041,18 @@ theorem art37_protection_iff (f : Art37OverseasFacts) :
 @[legal_model] def art38Model : LegalModel (Art38Facts → Art38Outcome) :=
   LegalModel.literal
     art38ForeignSubjects.reading.source
-    "第38条分别确立中国境内外国人和外国组织合法权益保护、外国人入境停留居留管辖与外国组织境内活动管理，以及境内守法与三项禁止红线。"
-    "具体出境入境管理与境外非政府组织境内活动管理规则另见对应单行法律。"
+    "第38条分别确立中国境内外国人和外国组织合法权益保护、外国人入境停留居留管辖与外国组织在境内活动管理，以及境内守法与三项禁止红线。"
+    "第2款外国组织管理权限以活动发生地（`activityInChinaTerritory`）为准，不因在华设有机构即推论对该组织境外独立活动具本款管理权；具体出境入境管理与境外非政府组织境内活动管理规则另见对应单行法律。"
     art38Evaluate
     (methods := [.literal, .systematic])
     (supporting :=
       [.related ⟨⟨.registered "cn_02_051", "2023-07-01", .ordinary 38, "2"⟩,
         "国家有权准许或者拒绝外国人入境、停留居留，依法对外国组织在境内的活动进行管理。"⟩
-        "第38条第2款区分外国人入境停留居留权能与外国组织境内活动管理。",
+        "第38条第2款区分外国人入境停留居留权能与外国组织在境内活动管理。",
        .related ⟨⟨.registered "cn_02_051", "2023-07-01", .ordinary 38, "3"⟩,
         "在中国境内的外国人和外国组织应当遵守中国法律，不得危害中国国家安全、损害社会公共利益、破坏社会公共秩序。"⟩
         "第38条第3款规定守法义务与三项禁止红线。"])
-    (externalFacts := ["主体类别、是否位于中国境内、权益是否合法、是否守法及是否触犯三项禁止红线。"])
+    (externalFacts := ["主体类别、主体是否位于中国境内、涉案活动是否发生在中国境内、权益是否合法、是否守法及是否触犯三项禁止红线。"])
 
 theorem art38_para3_compliance_iff (f : Art38Facts) :
     ((art38Evaluate f).para1LawfulRightsProtected = .established ↔
@@ -1084,8 +1085,10 @@ theorem art38_para2_subject_asymmetry (f : Art38Facts) :
     ((art38Evaluate { f with subject := .foreignIndividual }).para2EntryStayAuthorityApplies = .established ∧
      (art38Evaluate { f with subject := .foreignIndividual }).para2DomesticOrgManagementApplies = .negated) ∧
     ((art38Evaluate { f with subject := .foreignOrganization }).para2EntryStayAuthorityApplies = .negated ∧
-     (art38Evaluate { f with subject := .foreignOrganization }).para2DomesticOrgManagementApplies = f.inChinaTerritory) := by
-  exact ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩
+     (art38Evaluate { f with subject := .foreignOrganization }).para2DomesticOrgManagementApplies = f.activityInChinaTerritory) ∧
+    -- 在华设有机构的外国组织在境外独立举办活动时，不触发第2款“在境内的活动”管理权限
+    ((art38Evaluate { f with subject := .foreignOrganization, inChinaTerritory := .established, activityInChinaTerritory := .negated }).para2DomesticOrgManagementApplies = .negated) := by
+  exact ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩, rfl⟩
 
 /-! ### 第39条：对外法治对话与执法、司法领域国际合作 -/
 

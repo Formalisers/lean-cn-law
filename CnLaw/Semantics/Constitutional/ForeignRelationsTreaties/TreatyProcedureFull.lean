@@ -47,28 +47,75 @@ private theorem fs_all_eq_negated_iff : ∀ (xs : List FactStatus),
     simp only [FactStatus.all, fs_and_eq_negated_iff, List.mem_cons, exists_eq_or_imp,
       fs_all_eq_negated_iff]
 
-/-! ## 第1条：宪法依据 -/
+/-! ## 第1条：本法自身制定依据（中华人民共和国宪法） -/
 
-/-- 第1条制定依据核对输入。 -/
+/-- 第1条所陈述的规范身份（本法 vs 其他规范性文件）。 -/
+@[legal_model, legal_non_action] inductive Art1StatuteIdentity where
+  | treatyProcedureLaw
+  | otherNormativeInstrument
+  deriving DecidableEq, Repr
+
+attribute [legal_auxiliary "用于区分非《缔结条约程序法》本法的其他规范性文件，验证第1条陈述的是本法自身的制定依据"]
+  Art1StatuteIdentity.otherNormativeInstrument
+
+/-- 第1条所陈述的制定依据（中华人民共和国宪法 vs 其他规范依据如部门通知等）。 -/
+@[legal_model, legal_non_action] inductive Art1EnactingBasis where
+  | prcConstitution
+  | otherNormativeBasis
+  deriving DecidableEq, Repr
+
+attribute [legal_auxiliary "用于区分非《中华人民共和国宪法》的其他规范依据（如部门通知等），验证第1条宪法依据边界"]
+  Art1EnactingBasis.otherNormativeBasis
+
+@[legal_model] def art1StatuteIdentities : LegalModel (List Art1StatuteIdentity) :=
+  LegalModel.ofAtoms
+    (Reading.literal
+      ⟨⟨.registered "cn_02_020", "1990-12-28", .ordinary 1, "1"⟩,
+       "根据中华人民共和国宪法，制定本法。"⟩
+      "第1条明确“本法”（《中华人民共和国缔结条约程序法》）自身的制定依据为“中华人民共和国宪法”。"
+      "仅刻画本法与宪法之间的法定制定依据关系；其他规范性文件或非宪法依据（如部门通知）均不满足本条陈述。")
+    [("本法", .treatyProcedureLaw)]
+
+@[legal_model] def art1StatuteIdentityMapping :
+    LegalModel.EnumerationMapping art1StatuteIdentities :=
+  art1StatuteIdentities.mapAtoms [("本法", .treatyProcedureLaw)]
+
+@[legal_model] def art1EnactingBases : LegalModel (List Art1EnactingBasis) :=
+  LegalModel.ofAtoms
+    (Reading.literal
+      art1StatuteIdentities.reading.source
+      "第1条确立本法唯一明列的制定依据为中华人民共和国宪法。"
+      "具体宪法条约职权条款另见宪法第67、81、89条。")
+    [("中华人民共和国宪法", .prcConstitution)]
+
+@[legal_model] def art1EnactingBasisMapping :
+    LegalModel.EnumerationMapping art1EnactingBases :=
+  art1EnactingBases.mapAtoms [("中华人民共和国宪法", .prcConstitution)]
+
+/-- 第1条制定依据核对输入（以可区分的规范身份与依据关系表达本法固定事实）。 -/
 @[legal_model] structure Art1BasisFacts where
-  constitutionalBasis : FactStatus
+  statute : Art1StatuteIdentity
+  enactingBasis : Art1EnactingBasis
   deriving DecidableEq, Repr
 
 @[legal_model] def art1BasisValid (f : Art1BasisFacts) : FactStatus :=
-  f.constitutionalBasis
+  match f.statute, f.enactingBasis with
+  | .treatyProcedureLaw, .prcConstitution => .established
+  | _, _ => .negated
 
 @[legal_model] def art1BasisModel : LegalModel (Art1BasisFacts → FactStatus) :=
-  LegalModel.literal
-    ⟨⟨.registered "cn_02_020", "1990-12-28", .ordinary 1, "1"⟩,
-     "根据中华人民共和国宪法，制定本法。"⟩
-    "第1条确立本法以中华人民共和国宪法为制定依据。"
-    "仅表达宪法授权依据，具体宪法条约条款另见宪法第67、81、89条。"
-    art1BasisValid
-    (externalFacts := ["待核程序或规范是否具备中华人民共和国宪法依据。"])
+  art1StatuteIdentities.withExpected art1BasisValid
+    "第1条陈述固定规范关系：仅当规范为《缔结条约程序法》（本法）且制定依据为中华人民共和国宪法时成立；替换为其他规范或部门通知等非宪法依据时返回否定。"
+    "不替代合宪性审查程序，亦不将本法制定依据泛化至其他规范性文件。"
 
 theorem art1_basis_iff (f : Art1BasisFacts) :
-    art1BasisValid f = f.constitutionalBasis :=
-  rfl
+    (art1BasisValid f = .established ↔
+      f.statute = .treatyProcedureLaw ∧ f.enactingBasis = .prcConstitution) ∧
+    (art1BasisValid f = .negated ↔
+      f.statute = .otherNormativeInstrument ∨ f.enactingBasis = .otherNormativeBasis) := by
+  cases f with
+  | mk s b =>
+    cases s <;> cases b <;> decide
 
 /-! ## 第2条：适用范围（双边/多边 × 三类文书） -/
 
@@ -493,28 +540,70 @@ attribute [legal_auxiliary "第6条第2款四项以外的人员身份，用于�
   partiesOrCharterProvidedOtherwise : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第6条第2款免具全权证书判定：
+/-- 第6条第2款第4项关于国际会议/国际组织代表签署阶段是否免具全权证书的两种未核验读法：
+- `stageNegotiationOnly`（阶段限定读法）：第4项字面仅写“参加条约、协定谈判的代表”，故豁免仅限于谈判阶段，签署不豁免；
+- `identityQualifiedNegotiator`（身份限定读法）：统领句同时列明“谈判、签署”，第4项用“参加条约、协定谈判”限定代表身份，亲自参加该谈判的代表在无相反约定时谈判与签署均豁免。 -/
+@[legal_auxiliary "用于并列对照第6条第2款第4项的阶段限定读法与身份限定读法，非条文明列枚举"]
+inductive Art6Item4Reading where
+  | stageNegotiationOnly
+  | identityQualifiedNegotiator
+  deriving DecidableEq, Repr
+
+/-- 第6条第2款在给定第4项解释读法下的免具全权证书判定：
 - 第1项（总理、外交部长）：谈判、签署一律无须出具全权证书，无“另有约定”但书；
 - 第2、3项（使馆馆长对驻在国、部门首长对本部门协定）：谈判与签署在无相反约定时豁免；
-- 第4项（派往国际会议/组织代表）：**仅限谈判（`negotiate`）**在无会议相反约定或组织章程相反规定时豁免，**签署（`sign`）不豁免**！ -/
-@[legal_model] def art6ExemptFromFullPowers (c : Art6ExemptionCase) : FactStatus :=
+- 第4项（派往国际会议/组织代表）：谈判在无相反约定或章程规定时两读法均豁免；签署阶段在阶段限定读法下为 `.negated`，在身份限定读法下为 `partiesOrCharterProvidedOtherwise.not`。 -/
+@[legal_model] def art6ExemptUnderReading (r : Art6Item4Reading) (c : Art6ExemptionCase) : FactStatus :=
   match c.person, c.stageAction with
   | .premier, _ => .established
   | .foreignMinister, _ => .established
   | .embassyHeadForHostStateTreaty, _ => c.partiesOrCharterProvidedOtherwise.not
   | .deptHeadForDeptAgreement, _ => c.partiesOrCharterProvidedOtherwise.not
   | .delegateInIntlConferenceOrOrg, .negotiate => c.partiesOrCharterProvidedOtherwise.not
-  | .delegateInIntlConferenceOrOrg, .sign => .negated
+  | .delegateInIntlConferenceOrOrg, .sign =>
+      match r with
+      | .stageNegotiationOnly => .negated
+      | .identityQualifiedNegotiator => c.partiesOrCharterProvidedOtherwise.not
   | .otherPerson, _ => .negated
 
-@[legal_model] def art6ExemptionModel : LegalModel (Art6ExemptionCase → FactStatus) :=
-  art6ExemptPersons.withExpected art6ExemptFromFullPowers
-    "第6条第2款第1项无条件免具全权证书；第2、3项受各方另有约定但书限制；第4项仅豁免在国际会议或组织内的谈判，不豁免签署。"
-    "与《维也纳条约法公约》第7条第2款（丙）项仅限通过条约约文的结构一致。"
+/-- 第6条第2款阶段限定读法（`stageNegotiationOnly`）入口；与身份限定读法的对照见 `art6ExemptUnderReading` 与 `art6Item4Candidate`。 -/
+@[legal_model] def art6ExemptFromFullPowers (c : Art6ExemptionCase) : FactStatus :=
+  art6ExemptUnderReading .stageNegotiationOnly c
 
-/-- 关键边界与全分支三态刻画定理：对全部人员类别（含 `otherPerson`）与全部阶段动作（`negotiate` 与 `sign`）
-完整刻画第6条第2款免具全权证书的 `= .established` 与 `= .negated` 充要条件（并由此锁定第2至4项在但书未决时保持 `.undetermined`），
-同时显性证出第4项对国际会议/组织代表仅豁免谈判、不豁免签署。 -/
+@[legal_model] def art6ExemptionModel : LegalModel (Art6Item4Reading → Art6ExemptionCase → FactStatus) :=
+  art6ExemptPersons.withExpected art6ExemptUnderReading
+    "第6条第2款第1项无条件免具全权证书；第2、3项受各方另有约定但书限制；第4项对国际会议/组织代表的签署阶段存在阶段限定读法与身份限定读法分歧，均标为 `unverified` 交法学复核。"
+    "注意《维也纳条约法公约》第7条第2款（丙）项仅指“议定条约约文”，不能直接等同于一般谈判；本模型不宣称已排除统领句的身份限定读法。"
+
+@[legal_model] def art6StageExemptionModel : LegalModel (Art6ExemptionCase → FactStatus) :=
+  art6ExemptPersons.withExpected art6ExemptFromFullPowers
+    "第6条第2款第4项阶段限定读法的单函数视图（与身份限定读法的并列对照见 art6ExemptionModel 与 art6Item4Candidate）。"
+    "仅代表阶段限定读法，不预先排除统领句的身份限定读法。"
+
+@[legal_model] def art6Item4Candidate (r : Art6Item4Reading) :
+    Interpretation.Candidate Art6ExemptionCase where
+  id := match r with
+    | .stageNegotiationOnly => "treaty_procedure.art6p2_item4.stageNegotiationOnly"
+    | .identityQualifiedNegotiator => "treaty_procedure.art6p2_item4.identityQualifiedNegotiator"
+  provisionId := "cn_02_020#6.2"
+  methods := [.literal, .systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《缔结条约程序法》第6条第2款第4项谈判与签署豁免范围对照（待法学复核）"
+    scopeNote := "对照阶段限定读法（仅豁免谈判）与统领句身份限定读法（参加谈判之代表谈判签署均受但书约束）；参考《维也纳条约法公约》第7条第2款（丙）项议定约文规则"
+  }
+  status := .unverified
+  applies := fun c =>
+    c.person = .delegateInIntlConferenceOrOrg ∧ c.partiesOrCharterProvidedOtherwise = .negated
+  holds := fun c => art6ExemptUnderReading r c = .established
+
+@[legal_model] def art6Item4CandidateModel :
+    LegalModel (Art6Item4Reading → Interpretation.Candidate Art6ExemptionCase) :=
+  art6ExemptPersons.withExpected art6Item4Candidate
+    "并列登记第6条第2款第4项的阶段限定与身份限定两种未核验读法，交法学复核。"
+    "不预先裁断签署阶段是否必然排除豁免。"
+
+/-- 阶段限定读法全分支三态刻画定理：在 `stageNegotiationOnly` 读法下完整刻画全部人员与阶段动作边界。 -/
 theorem art6_item4_negotiate_only_asymmetry (optOut : FactStatus) :
     art6ExemptFromFullPowers ⟨.delegateInIntlConferenceOrOrg, .sign, optOut⟩ = .negated ∧
     art6ExemptFromFullPowers ⟨.delegateInIntlConferenceOrOrg, .negotiate, optOut⟩ = optOut.not ∧
@@ -529,6 +618,32 @@ theorem art6_item4_negotiate_only_asymmetry (optOut : FactStatus) :
     art6ExemptFromFullPowers ⟨.otherPerson, .sign, optOut⟩ = .negated ∧
     art6ExemptFromFullPowers ⟨.otherPerson, .negotiate, optOut⟩ = .negated := by
   cases optOut <;> decide
+
+/-- 第6条第2款第4项双读法全称刻画与形式化分歧定理（留交法学复核）：
+两读法在非第4项人员及第4项谈判阶段完全一致；仅在国际会议/组织代表签署阶段且无相反约定时，
+阶段限定读法为 `.negated`、身份限定读法为 `.established`，构成非空真 `Interpretation.DisagreeOn`。 -/
+theorem art6_item4_dual_reading_disagree (c : Art6ExemptionCase) :
+    (art6ExemptUnderReading .identityQualifiedNegotiator c = .established ↔
+      c.person = .premier ∨ c.person = .foreignMinister ∨
+      ((c.person = .embassyHeadForHostStateTreaty ∨ c.person = .deptHeadForDeptAgreement ∨
+        c.person = .delegateInIntlConferenceOrOrg) ∧
+       c.partiesOrCharterProvidedOtherwise = .negated)) ∧
+    (art6ExemptUnderReading .identityQualifiedNegotiator c = .negated ↔
+      c.person = .otherPerson ∨
+      ((c.person = .embassyHeadForHostStateTreaty ∨ c.person = .deptHeadForDeptAgreement ∨
+        c.person = .delegateInIntlConferenceOrOrg) ∧
+       c.partiesOrCharterProvidedOtherwise = .established)) ∧
+    Interpretation.DisagreeOn
+      (fun x : Art6ExemptionCase =>
+        x.person = .delegateInIntlConferenceOrOrg ∧ x.partiesOrCharterProvidedOtherwise = .negated)
+      (art6Item4Candidate .stageNegotiationOnly).holds
+      (art6Item4Candidate .identityQualifiedNegotiator).holds := by
+  refine ⟨?_, ?_, ?_⟩
+  · cases c with | mk p act opt => cases p <;> cases act <;> cases opt <;> decide
+  · cases c with | mk p act opt => cases p <;> cases act <;> cases opt <;> decide
+  · refine ⟨⟨.delegateInIntlConferenceOrOrg, .sign, .negated⟩, ⟨rfl, rfl⟩, Or.inr ⟨?_, ?_⟩⟩
+    · simp only [art6Item4Candidate]; decide
+    · simp only [art6Item4Candidate]; decide
 
 theorem art6_exemption_full_characterization (c : Art6ExemptionCase) :
     (art6ExemptFromFullPowers c = .established ↔
@@ -612,45 +727,123 @@ theorem art6_credential_full_characterization (c : Art6CredentialCase) :
   notesHandledByMFA : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第10条规则：双方国内生效程序不同时，须双方均完成各自国内程序、以外交照会方式相互通知且由外交部办理通知照会手续，方依本条生效。 -/
-@[legal_model] def art10EffectiveByExchangeOfNotes (f : Art10Facts) : FactStatus :=
+/-- 第10条两款分开输出：
+- `para1EntryIntoForceMet`（第1款生效事实）：双方国内程序不同、均完成各自国内法律程序并以外交照会方式相互通知；
+- `para2MfaNotesHandlingMet`（第2款办理职责）：通知照会手续是否由外交部办理；
+- `combinedSystematicCompliant`（体系综合读法）：将第2款外交部办理手续并入第1款生效事实的合取（是否影响条约生效须另行法学复核）。 -/
+@[legal_model] structure Art10Outcome where
+  para1EntryIntoForceMet : FactStatus
+  para2MfaNotesHandlingMet : FactStatus
+  combinedSystematicCompliant : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第10条第1款生效事实与第2款办理机关职责的两种未核验读法对照。 -/
+@[legal_auxiliary "用于并列对照第10条第1款生效事实独立判定与将第2款办理机关合取入生效前提的体系读法，非条文明列枚举"]
+inductive Art10EffectReading where
+  | para1FactsSufficientForEntry
+  | systematicRequiresMfaHandling
+  deriving DecidableEq, Repr
+
+/-- 第10条规则：分开判定第1款生效事实（不因办理机关材料待核而变待）与第2款外交部办理职责，并给出体系综合合取结果供对照。 -/
+@[legal_model] def art10Evaluate (f : Art10Facts) : Art10Outcome :=
   let _ := f.domesticStep
-  FactStatus.all
+  let p1 := FactStatus.all
     [f.partiesDomesticProceduresDiffer,
      f.chinaCompletedApplicableStep,
      f.otherPartyCompletedDomesticStep,
-     f.mutualDiplomaticNotesExchanged,
-     f.notesHandledByMFA]
+     f.mutualDiplomaticNotesExchanged]
+  { para1EntryIntoForceMet := p1
+    para2MfaNotesHandlingMet := f.notesHandledByMFA
+    combinedSystematicCompliant := p1.and f.notesHandledByMFA }
 
-@[legal_model] def art10Model : LegalModel (Art10Facts → FactStatus) :=
+/-- 在给定读法下判定第10条生效结果。 -/
+@[legal_model] def art10EffectiveUnderReading (r : Art10EffectReading) (f : Art10Facts) : FactStatus :=
+  match r with
+  | .para1FactsSufficientForEntry => (art10Evaluate f).para1EntryIntoForceMet
+  | .systematicRequiresMfaHandling => (art10Evaluate f).combinedSystematicCompliant
+
+@[legal_model] def art10Model : LegalModel (Art10Facts → Art10Outcome) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_020", "1990-12-28", .ordinary 10, "1"⟩,
      "缔约双方为使同一条约、协定生效需要履行的国内法律程序不同的，该条约、协定于缔约双方完成各自法律程序并以外交照会方式相互通知后生效。"⟩
-    "第10条要求异种国内程序条约在双方分别完成国内程序并经外交部办理外交照会相互通知后生效；仅一方完成或未相互通知均未生效。"
-    "条约本身对生效日期另有延迟约定的，另依条约原文确定。"
-    art10EffectiveByExchangeOfNotes
+    "第10条第1款规定双方完成各自国内法律程序并以外交照会相互通知即生效，第2款分配外交部办理通知照会手续职责；模型将两款分开输出，并列第1款独立生效与体系综合合规两种读法。"
+    "将第2款办理机关程序合法性作为第1款条约生效前提需另行体系解释依据，留交法学复核；条约本身对生效日期另有延迟约定的，另依条约原文确定。"
+    art10Evaluate
     (methods := [.literal, .systematic])
     (supporting := [.related art10DomesticSteps.reading.source "第10条第2款规定国内步骤分流及外交部办理通知照会。"])
     (externalFacts := ["双方国内程序是否不同、各自程序是否完成、是否以外交照会相互通知及是否由外交部办理。"])
 
+@[legal_model] def art10EffectCandidate (r : Art10EffectReading) :
+    Interpretation.Candidate Art10Facts where
+  id := match r with
+    | .para1FactsSufficientForEntry => "treaty_procedure.art10.para1FactsSufficient"
+    | .systematicRequiresMfaHandling => "treaty_procedure.art10.systematicRequiresMfa"
+  provisionId := "cn_02_020#10.1"
+  methods := [.literal, .systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《缔结条约程序法》第10条第1款生效事实与第2款办理职责关系对照（待法学复核）"
+    scopeNote := "对照第1款生效事实独立齐备与将第2款外交部办理作为生效前提的体系读法"
+  }
+  status := .unverified
+  applies := fun f =>
+    f.partiesDomesticProceduresDiffer = .established ∧
+    f.chinaCompletedApplicableStep = .established ∧
+    f.otherPartyCompletedDomesticStep = .established ∧
+    f.mutualDiplomaticNotesExchanged = .established
+  holds := fun f => art10EffectiveUnderReading r f = .established
+
+@[legal_model] def art10EffectCandidateModel :
+    LegalModel (Art10EffectReading → Interpretation.Candidate Art10Facts) :=
+  art10Model.withExpected art10EffectCandidate
+    "并列登记第10条第1款独立生效与体系合并第2款办理职责两种未核验读法，交法学复核。"
+    "不预先裁断程序办理瑕疵对条约国际法/国内法生效的效力后果。"
+
 theorem art10_effective_iff (f : Art10Facts) :
-    (art10EffectiveByExchangeOfNotes f = .established ↔
+    ((art10Evaluate f).para1EntryIntoForceMet = .established ↔
+      f.partiesDomesticProceduresDiffer = .established ∧
+      f.chinaCompletedApplicableStep = .established ∧
+      f.otherPartyCompletedDomesticStep = .established ∧
+      f.mutualDiplomaticNotesExchanged = .established) ∧
+    ((art10Evaluate f).para1EntryIntoForceMet = .negated ↔
+      f.partiesDomesticProceduresDiffer = .negated ∨
+      f.chinaCompletedApplicableStep = .negated ∨
+      f.otherPartyCompletedDomesticStep = .negated ∨
+      f.mutualDiplomaticNotesExchanged = .negated) ∧
+    ((art10Evaluate f).para2MfaNotesHandlingMet = f.notesHandledByMFA) ∧
+    ((art10Evaluate f).combinedSystematicCompliant = .established ↔
       f.partiesDomesticProceduresDiffer = .established ∧
       f.chinaCompletedApplicableStep = .established ∧
       f.otherPartyCompletedDomesticStep = .established ∧
       f.mutualDiplomaticNotesExchanged = .established ∧
       f.notesHandledByMFA = .established) ∧
-    (art10EffectiveByExchangeOfNotes f = .negated ↔
+    ((art10Evaluate f).combinedSystematicCompliant = .negated ↔
       f.partiesDomesticProceduresDiffer = .negated ∨
       f.chinaCompletedApplicableStep = .negated ∨
       f.otherPartyCompletedDomesticStep = .negated ∨
       f.mutualDiplomaticNotesExchanged = .negated ∨
-      f.notesHandledByMFA = .negated) := by
-  constructor
-  · simp only [art10EffectiveByExchangeOfNotes, FactStatus.all_eq_established_iff,
+      f.notesHandledByMFA = .negated) ∧
+    Interpretation.DisagreeOn
+      (fun x : Art10Facts =>
+        x.partiesDomesticProceduresDiffer = .established ∧
+        x.chinaCompletedApplicableStep = .established ∧
+        x.otherPartyCompletedDomesticStep = .established ∧
+        x.mutualDiplomaticNotesExchanged = .established)
+      (art10EffectCandidate .para1FactsSufficientForEntry).holds
+      (art10EffectCandidate .systematicRequiresMfaHandling).holds := by
+  refine ⟨?_, ?_, rfl, ?_, ?_, ?_⟩
+  · simp only [art10Evaluate, FactStatus.all_eq_established_iff,
       List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  · simp only [art10EffectiveByExchangeOfNotes, fs_all_eq_negated_iff,
+  · simp only [art10Evaluate, fs_all_eq_negated_iff,
       List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+  · simp only [art10Evaluate, FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, and_assoc]
+  · simp only [art10Evaluate, fs_and_eq_negated_iff, fs_all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left, or_assoc]
+  · refine ⟨⟨.established, .ratificationArt7, .established, .established, .established, .undetermined⟩,
+      ⟨rfl, rfl, rfl, rfl⟩, Or.inl ⟨?_, ?_⟩⟩
+    · simp only [art10EffectCandidate]; decide
+    · simp only [art10EffectCandidate]; decide
 
 /-! ## 第11条：加入多边条约和协定的双轨决定权与外交部长统一签署加入书 -/
 
@@ -751,16 +944,31 @@ theorem art11_item2_requires_state_council_and_fm_signature (f : Art11AccessionF
       exists_eq_or_imp, exists_eq_left]
     cases f.instrumentSigner <;> simp
 
+/-- 第11条范围待核分支的全称三态充要定理（不预设审查建议或其他前提为已核定）：
+对任意满足 `f.withinArt7Para2Scope = .undetermined` 的输入：
+1. 返回 `.negated` 当且仅当多边性、审查建议、外交部长签署或外交部办理四项中任一明确失败；
+2. 其余全部组合（含范围与审查建议同时待核的见证）均返回 `.undetermined`；
+3. 永不返回 `.established`（绝不绕过范围审查直接走国务院轨或常委会轨）。 -/
 theorem art11_unknown_scope_never_collapses_to_state_council_track (f : Art11AccessionFacts)
-    (hMulti : f.isMultilateral = .established)
-    (hRev : f.mfaReviewedAndProposed = .established)
-    (hScope : f.withinArt7Para2Scope = .undetermined)
-    (hSign : f.instrumentSigner = .foreignMinister)
-    (hMFA : f.handledByMFA = .established) :
-    art11AccessionValid f = .undetermined := by
-  unfold art11AccessionValid
-  rw [hMulti, hRev, hScope, hSign, hMFA]
-  rfl
+    (hScope : f.withinArt7Para2Scope = .undetermined) :
+    (art11AccessionValid f = .negated ↔
+      f.isMultilateral = .negated ∨
+      f.mfaReviewedAndProposed = .negated ∨
+      f.instrumentSigner ≠ .foreignMinister ∨
+      f.handledByMFA = .negated) ∧
+    (art11AccessionValid f = .undetermined ↔
+      f.isMultilateral ≠ .negated ∧
+      f.mfaReviewedAndProposed ≠ .negated ∧
+      f.instrumentSigner = .foreignMinister ∧
+      f.handledByMFA ≠ .negated) ∧
+    (art11AccessionValid f ≠ .established) := by
+  cases f with
+  | mk multi scope rev scRev npcsc scDec sgn mfa =>
+    dsimp at hScope
+    subst hScope
+    unfold art11AccessionValid
+    dsimp
+    cases multi <;> cases rev <;> cases sgn <;> cases mfa <;> decide
 
 /-! ## 第13条：双边条约、协定的作准文字及单一通用文字例外 -/
 
@@ -789,71 +997,150 @@ theorem art11_unknown_scope_never_collapses_to_state_council_track (f : Art11Acc
      ("起参考作用的非正式文本", .referenceOnlyUnofficial),
      ("解释发生分歧时，以该第三种文本为准", .prevailingOnDivergence)]
 
-/-- 第13条作准文字合规审查输入。 -/
+/-- 第13条作准文字、附加第三国文字及优先约定与单一通用文字例外审查输入。 -/
 @[legal_model] structure Art13LanguageFacts where
   hasChineseAndOtherOfficialEquallyAuthentic : FactStatus
   usesSingleWidelyUsedIntlLanguageOnly : FactStatus
   isSpecificBusinessAgreement : FactStatus
   isTreatyWithIntlOrg : FactStatus
   agreedByPartiesOrIOCharter : FactStatus
+  necessityForThirdLanguage : FactStatus
+  partiesConsentAddThirdLanguage : FactStatus
+  thirdLanguageRole : Art13ThirdLanguageRole
+  partiesConsentThirdTextPrevails : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第13条规则：双边条约、协定原则上须以中文和对方官方文字写成且同等作准；
-仅当属于具体业务事项协定或同国际组织缔结的条约、协定，且经双方同意或国际组织章程规定时，方可只使用国际上较通用的一种文字。 -/
-@[legal_model] def art13LanguagePermitted (f : Art13LanguageFacts) : FactStatus :=
+/-- 第13条分开输出：
+- `baseTextOrPara2ExceptionMet`：基本双文本同等作准或第2款单一国际通用文字例外成立；
+- `thirdTextAdditionPermitted`：必要时且经缔约双方同意在双文本基础上附加第三种文字（作为同等作准正式文本或参考非正式文本）；
+- `thirdTextRoleAuthorized`：按 `thirdLanguageRole` 校验所选定位——正式文本或参考文本须满足添加前提，解释分歧优先作准须另具 `partiesConsentThirdTextPrevails`；
+- `thirdTextPrevailingAgreed`：独立核验对解释分歧时以第三种文本为准的专门双方同意（不能由同意添加直接推出优先，证据缺失保留 `.undetermined`）。 -/
+@[legal_model] structure Art13Outcome where
+  baseTextOrPara2ExceptionMet : FactStatus
+  thirdTextAdditionPermitted : FactStatus
+  thirdTextRoleAuthorized : FactStatus
+  thirdTextPrevailingAgreed : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第13条规则：分开判定双文本原则与第2款单语例外、附加第三种文字的必要性与双方同意、正式/参考定位以及解释分歧以第三文本为准的独立双方同意。 -/
+@[legal_model] def art13Evaluate (f : Art13LanguageFacts) : Art13Outcome :=
   let para2Exception :=
     FactStatus.all
       [f.usesSingleWidelyUsedIntlLanguageOnly,
        f.isSpecificBusinessAgreement.or f.isTreatyWithIntlOrg,
        f.agreedByPartiesOrIOCharter]
-  f.hasChineseAndOtherOfficialEquallyAuthentic.or para2Exception
+  let baseOk := f.hasChineseAndOtherOfficialEquallyAuthentic.or para2Exception
+  let addOk := FactStatus.all
+    [f.hasChineseAndOtherOfficialEquallyAuthentic,
+     f.necessityForThirdLanguage,
+     f.partiesConsentAddThirdLanguage]
+  let prevOk := addOk.and f.partiesConsentThirdTextPrevails
+  let roleOk := match f.thirdLanguageRole with
+    | .equallyAuthenticThird | .referenceOnlyUnofficial => addOk
+    | .prevailingOnDivergence => prevOk
+  { baseTextOrPara2ExceptionMet := baseOk
+    thirdTextAdditionPermitted := addOk
+    thirdTextRoleAuthorized := roleOk
+    thirdTextPrevailingAgreed := prevOk }
 
-@[legal_model] def art13LanguageModel : LegalModel (Art13LanguageFacts → FactStatus) :=
+@[legal_model] def art13LanguageModel : LegalModel (Art13LanguageFacts → Art13Outcome) :=
   LegalModel.literal
     art13ThirdLanguageRoles.reading.source
-    "第13条以中文本与缔约另一方官方文字同等作准为原则；单一国际通用文字例外严格限于具体业务事项协定或同国际组织缔结且经双方同意或章程规定。"
-    "不涵盖多边条约由多边文本自身决定的作准文字安排。"
-    art13LanguagePermitted
+    "第13条以中文本与缔约另一方官方文字同等作准为原则；附加第三种文字须具备必要性及双方同意（区分同等作准正式文本与参考非正式文本）；约定解释分歧时以第三种文本为准须另经双方明确同意；第2款单一通用文字例外限于具体业务协定或同国际组织缔结且经同意或章程规定。"
+    "不涵盖多边条约由多边文本自身决定的作准文字安排；同意添加第三种文字不自动推出解释分歧时以该第三种文本为准。"
+    art13Evaluate
     (methods := [.literal, .systematic])
     (supporting :=
       [.related ⟨⟨.registered "cn_02_020", "1990-12-28", .ordinary 13, "2"⟩,
         "某些属于具体业务事项的协定，以及同国际组织缔结的条约、协定，经缔约双方同意或者依照有关国际组织章程的规定，也可以只使用国际上较通用的一种文字。"⟩
         "第13条第2款规定单一国际通用文字的严格例外条件。"])
-    (externalFacts := ["是否具备同等作准的中文和对方官方文本、是否属具体业务协定或同国际组织缔结、是否获双方同意或章程规定。"])
+    (externalFacts := [
+      "是否具备同等作准的中文和对方官方文本",
+      "第2款单语例外：是否属具体业务协定或同国际组织缔结、是否获双方同意或章程规定",
+      "附加第三种文字：是否存在必要、双方是否同意添加、所选定位以及是否另行同意解释分歧时以第三种文本为准"
+    ])
 
 theorem art13_language_iff (f : Art13LanguageFacts) :
-    (art13LanguagePermitted f = .established ↔
+    ((art13Evaluate f).baseTextOrPara2ExceptionMet = .established ↔
       f.hasChineseAndOtherOfficialEquallyAuthentic = .established ∨
       (f.usesSingleWidelyUsedIntlLanguageOnly = .established ∧
        (f.isSpecificBusinessAgreement = .established ∨ f.isTreatyWithIntlOrg = .established) ∧
        f.agreedByPartiesOrIOCharter = .established)) ∧
-    (art13LanguagePermitted f = .negated ↔
+    ((art13Evaluate f).baseTextOrPara2ExceptionMet = .negated ↔
       f.hasChineseAndOtherOfficialEquallyAuthentic = .negated ∧
       (f.usesSingleWidelyUsedIntlLanguageOnly = .negated ∨
        (f.isSpecificBusinessAgreement = .negated ∧ f.isTreatyWithIntlOrg = .negated) ∨
-       f.agreedByPartiesOrIOCharter = .negated)) := by
-  unfold art13LanguagePermitted
-  cases f.hasChineseAndOtherOfficialEquallyAuthentic <;>
-    cases f.usesSingleWidelyUsedIntlLanguageOnly <;>
-    cases f.isSpecificBusinessAgreement <;>
-    cases f.isTreatyWithIntlOrg <;>
-    cases f.agreedByPartiesOrIOCharter <;> decide
+       f.agreedByPartiesOrIOCharter = .negated)) ∧
+    ((art13Evaluate f).thirdTextAdditionPermitted = .established ↔
+      f.hasChineseAndOtherOfficialEquallyAuthentic = .established ∧
+      f.necessityForThirdLanguage = .established ∧
+      f.partiesConsentAddThirdLanguage = .established) ∧
+    ((art13Evaluate f).thirdTextAdditionPermitted = .negated ↔
+      f.hasChineseAndOtherOfficialEquallyAuthentic = .negated ∨
+      f.necessityForThirdLanguage = .negated ∨
+      f.partiesConsentAddThirdLanguage = .negated) ∧
+    ((art13Evaluate f).thirdTextPrevailingAgreed = .established ↔
+      f.hasChineseAndOtherOfficialEquallyAuthentic = .established ∧
+      f.necessityForThirdLanguage = .established ∧
+      f.partiesConsentAddThirdLanguage = .established ∧
+      f.partiesConsentThirdTextPrevails = .established) ∧
+    ((art13Evaluate f).thirdTextPrevailingAgreed = .negated ↔
+      f.hasChineseAndOtherOfficialEquallyAuthentic = .negated ∨
+      f.necessityForThirdLanguage = .negated ∨
+      f.partiesConsentAddThirdLanguage = .negated ∨
+      f.partiesConsentThirdTextPrevails = .negated) ∧
+    ((art13Evaluate f).thirdTextRoleAuthorized =
+      match f.thirdLanguageRole with
+      | .equallyAuthenticThird | .referenceOnlyUnofficial => (art13Evaluate f).thirdTextAdditionPermitted
+      | .prevailingOnDivergence => (art13Evaluate f).thirdTextPrevailingAgreed) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · cases f with
+    | mk bi sng biz io ag _ _ _ _ =>
+      unfold art13Evaluate
+      dsimp
+      cases bi <;> cases sng <;> cases biz <;> cases io <;> cases ag <;> decide
+  · cases f with
+    | mk bi sng biz io ag _ _ _ _ =>
+      unfold art13Evaluate
+      dsimp
+      cases bi <;> cases sng <;> cases biz <;> cases io <;> cases ag <;> decide
+  · simp only [art13Evaluate, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+  · simp only [art13Evaluate, fs_all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+  · simp only [art13Evaluate, FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
+      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, and_assoc]
+  · simp only [art13Evaluate, fs_and_eq_negated_iff, fs_all_eq_negated_iff,
+      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left, or_assoc]
+  · cases hrole : f.thirdLanguageRole <;> simp [art13Evaluate, hrole]
 
 theorem art13_single_language_barred_for_general_bilateral_treaty
-    (agreed : FactStatus) :
-    art13LanguagePermitted ⟨.negated, .established, .negated, .negated, agreed⟩ = .negated := by
-  cases agreed <;> decide
+    (agreed nec addC prevC : FactStatus) (role : Art13ThirdLanguageRole) :
+    (art13Evaluate ⟨.negated, .established, .negated, .negated, agreed, nec, addC, role, prevC⟩).baseTextOrPara2ExceptionMet = .negated ∧
+    -- 固定双文本合格、有必要且双方同意添加第三种文字，优先地位严格随 partiesConsentThirdTextPrevails 变化
+    (art13Evaluate ⟨.established, .negated, .negated, .negated, .negated, .established, .established, .prevailingOnDivergence, prevC⟩).thirdTextPrevailingAgreed = prevC ∧
+    (art13Evaluate ⟨.established, .negated, .negated, .negated, .negated, .established, .established, .prevailingOnDivergence, prevC⟩).thirdTextRoleAuthorized = prevC := by
+  refine ⟨?_, ?_, ?_⟩
+  · unfold art13Evaluate; dsimp; cases agreed <;> decide
+  · unfold art13Evaluate; dsimp; cases prevC <;> decide
+  · unfold art13Evaluate; dsimp; cases prevC <;> decide
 
-/-! ## 第14条：条约、协定正本与核证副本保存机关（及“其他具有条约性质文件”文本缺口） -/
+/-! ## 第14条：条约、协定正本与核证副本保存机关（区分文本资格与“其他具有条约性质文件”文本缺口） -/
 
-/-- 第14条明列的保存机关。 -/
+/-- 第14条保存机关及资格状态输出：严格区分法定明列保存机关、文本不合格（如未签草稿/未经核证复印件）、资格待核及第14条字面未列明对象。 -/
 @[legal_model, legal_non_action] inductive Art14Custodian where
   | ministryOfForeignAffairs
   | concludingDepartment
+  | unqualifiedDocumentCopy
+  | qualificationUndetermined
   | unspecifiedInArt14
   deriving DecidableEq, Repr
 
-attribute [legal_auxiliary "第14条字面未指定保存机关的情形，用于如实刻画文本缺口"]
+attribute [legal_auxiliary "非签字正本（双边）或未经保存国/国际组织核证无误副本（多边），不满足第14条保存文本资格"]
+  Art14Custodian.unqualifiedDocumentCopy
+attribute [legal_auxiliary "文书是否属签字正本或核证无误副本尚待核定，不得直接指定保存机关"]
+  Art14Custodian.qualificationUndetermined
+attribute [legal_auxiliary "第14条字面未指定保存机关的对象类别，用于如实刻画1990年法律文本缺口"]
   Art14Custodian.unspecifiedInArt14
 
 @[legal_model] def art14Custodians : LegalModel (List Art14Custodian) :=
@@ -861,56 +1148,87 @@ attribute [legal_auxiliary "第14条字面未指定保存机关的情形，用�
     (Reading.literal
       ⟨⟨.registered "cn_02_020", "1990-12-28", .ordinary 14, "1"⟩,
        "以中华人民共和国或者中华人民共和国政府名义缔结的双边条约、协定的签字正本，以及经条约、协定的保存国或者国际组织核证无误的多边条约、协定的副本，由外交部保存；以中华人民共和国政府部门名义缔结的双边协定的签字正本，由本部门保存。"⟩
-      "第14条明列外交部与本部门两类保存机关：国家/政府名义双边正本及多边核证副本由外交部保存，部门名义双边协定正本由本部门保存。"
-      "第14条字面仅提“条约、协定”与“双边协定”，未明列第2条所述“其他具有条约、协定性质的文件”。")
+      "第14条明列外交部与本部门两类保存机关：国家/政府名义双边签字正本及经保存国或国际组织核证无误的多边副本由外交部保存，部门名义双边协定签字正本由本部门保存。"
+      "本条对文本资格设“签字正本”或“核证无误的副本”前提，且字面未列明第2条所述“其他具有条约、协定性质的文件”（配套规范《缔结条约管理办法》自2023-01-01施行，第2条统称范围含其他性质文件，第32条涉及送存，故法律未列不推出全法域无保存机关）。")
     [("外交部", .ministryOfForeignAffairs), ("本部门", .concludingDepartment)]
 
 @[legal_model] def art14CustodianMapping : LegalModel.EnumerationMapping art14Custodians :=
   art14Custodians.mapAtoms [("外交部", .ministryOfForeignAffairs), ("本部门", .concludingDepartment)]
 
-/-- 第14条保存机关查询输入。 -/
+/-- 第14条保存机关查询输入（显式加入双边签字正本与多边保存国/国际组织核证无误副本资格核验）。 -/
 @[legal_model] structure Art14CustodyCase where
   partyKind : TreatyPartyKind
   docCategory : TreatyDocCategory
   concludingName : ConcludingName
+  isSignedOriginal : FactStatus
+  isDepositaryCertifiedTrueCopy : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第14条按字面原文确定保存机关。对第2条涵盖但第14条字面未列明之“其他具有条约、协定性质的文件”，
-以及非第4条法定名义情形，如实返回 `unspecifiedInArt14`（反隐藏冲突铁律）。 -/
-@[legal_model] def art14CustodianOf (c : Art14CustodyCase) : Art14Custodian :=
+/-- 第14条综合查询输出：先区分是否属第14条明列对象类别与文本签字/核证资格，再确定保存机关。 -/
+@[legal_model] structure Art14CustodyOutcome where
+  inArt14ListedScope : FactStatus
+  documentCopyQualified : FactStatus
+  custodian : Art14Custodian
+  deriving DecidableEq, Repr
+
+/-- 第14条规则：
+1. 属第2条“其他具有条约、协定性质的文件”或非第14条明列组合（如部门名义双边条约、非法定名义）→ `inArt14ListedScope = .negated`，`custodian = .unspecifiedInArt14`；
+2. 属明列双边组合 → 校验 `isSignedOriginal`（签字正本）：成立归外交部或本部门，否定返回 `unqualifiedDocumentCopy`，待核返回 `qualificationUndetermined`；
+3. 属明列多边组合 → 校验 `isDepositaryCertifiedTrueCopy`（经保存国或国际组织核证无误副本）：成立归外交部，否定返回 `unqualifiedDocumentCopy`，待核返回 `qualificationUndetermined`。 -/
+@[legal_model] def art14Evaluate (c : Art14CustodyCase) : Art14CustodyOutcome :=
+  let resolveCustodian (target : Art14Custodian) (qual : FactStatus) : Art14CustodyOutcome :=
+    match qual with
+    | .established => ⟨.established, .established, target⟩
+    | .negated => ⟨.established, .negated, .unqualifiedDocumentCopy⟩
+    | .undetermined => ⟨.established, .undetermined, .qualificationUndetermined⟩
   match c.docCategory, c.partyKind, c.concludingName with
-  | .otherTreatyNatureDoc, _, _ => .unspecifiedInArt14
-  | _, .bilateral, .prc => .ministryOfForeignAffairs
-  | _, .bilateral, .prcGovernment => .ministryOfForeignAffairs
-  | .agreement, .bilateral, .prcGovernmentDepartment => .concludingDepartment
-  | .treaty, .bilateral, .prcGovernmentDepartment => .unspecifiedInArt14
-  | _, .multilateral, .prc => .ministryOfForeignAffairs
-  | _, .multilateral, .prcGovernment => .ministryOfForeignAffairs
-  | _, .multilateral, .prcGovernmentDepartment => .ministryOfForeignAffairs
-  | _, _, .otherName => .unspecifiedInArt14
+  | .otherTreatyNatureDoc, _, _ => ⟨.negated, .negated, .unspecifiedInArt14⟩
+  | _, .bilateral, .prc => resolveCustodian .ministryOfForeignAffairs c.isSignedOriginal
+  | _, .bilateral, .prcGovernment => resolveCustodian .ministryOfForeignAffairs c.isSignedOriginal
+  | .agreement, .bilateral, .prcGovernmentDepartment => resolveCustodian .concludingDepartment c.isSignedOriginal
+  | .treaty, .bilateral, .prcGovernmentDepartment => ⟨.negated, .negated, .unspecifiedInArt14⟩
+  | _, .multilateral, .prc => resolveCustodian .ministryOfForeignAffairs c.isDepositaryCertifiedTrueCopy
+  | _, .multilateral, .prcGovernment => resolveCustodian .ministryOfForeignAffairs c.isDepositaryCertifiedTrueCopy
+  | _, .multilateral, .prcGovernmentDepartment => resolveCustodian .ministryOfForeignAffairs c.isDepositaryCertifiedTrueCopy
+  | _, _, .otherName => ⟨.negated, .negated, .unspecifiedInArt14⟩
 
-@[legal_model] def art14CustodyModel : LegalModel (Art14CustodyCase → Art14Custodian) :=
-  art14Custodians.withExpected art14CustodianOf
-    "第14条将国家/政府双边正本及多边条约协定核证副本归外交部保存，将部门名义双边协定正本归本部门保存；未就第2条“其他具有条约、协定性质的文件”指定保存机关。"
-    "实务中可能由外交部条法司或部门档案制度补充，此处如实反映1990年法律原文。"
+@[legal_model] def art14CustodyModel : LegalModel (Art14CustodyCase → Art14CustodyOutcome) :=
+  art14Custodians.withExpected art14Evaluate
+    "第14条严格以签字正本（双边）或经保存国/国际组织核证无误的副本（多边）为保存前提：未签草稿、普通复印件或未经核证的多边副本不落入外交部或本部门本条保存义务；同时将资格不合格/待核与第14条字面未列明之“其他具有条约、协定性质的文件”明确区分。"
+    "配套规范《缔结条约管理办法》（2023-01-01施行）第2条统称范围涵盖其他具有条约、协定性质的文件、第32条规定送存保管，故不得由1990年法律第14条字面未列推出全法域无保存机关。"
 
-/-- 反隐藏冲突定理：第2条明确纳入调整范围的“其他具有条约、协定性质的文件”在1990年《缔结条约程序法》
-第14条文本内无指定保存机关（不据此推断全法域缺乏档案保管实务规定，留交法学复核）。 -/
-theorem art14_omits_other_treaty_nature_custodian (p : TreatyPartyKind) (n : ConcludingName) :
+/-- 反隐藏冲突定理：第2条纳入调整范围的“其他具有条约、协定性质的文件”在1990年《缔结条约程序法》
+第14条字面未指定保存机关（与明列对象因缺签字/核证而返回的 `unqualifiedDocumentCopy` 明确分离；全法域实践另查《缔结条约管理办法》第2、32条）。 -/
+theorem art14_omits_other_treaty_nature_custodian (p : TreatyPartyKind) (n : ConcludingName)
+    (sig cert : FactStatus) :
     art2InScope ⟨p, .otherTreatyNatureDoc, .established⟩ = .established ∧
-    art14CustodianOf ⟨p, .otherTreatyNatureDoc, n⟩ = .unspecifiedInArt14 := by
-  exact ⟨rfl, rfl⟩
+    (art14Evaluate ⟨p, .otherTreatyNatureDoc, n, sig, cert⟩).inArt14ListedScope = .negated ∧
+    (art14Evaluate ⟨p, .otherTreatyNatureDoc, n, sig, cert⟩).custodian = .unspecifiedInArt14 := by
+  exact ⟨rfl, rfl, rfl⟩
 
+/-- 第14条全称充要刻画定理：完整锁定部门双边协定签字正本归本部门、国家/政府双边签字正本与多边核证副本归外交部、
+未签/未核证副本返回 `unqualifiedDocumentCopy`、资格待核返回 `qualificationUndetermined` 以及未列明对象返回 `unspecifiedInArt14`。 -/
 theorem art14_custodian_full_characterization (c : Art14CustodyCase) :
-    (art14CustodianOf c = .concludingDepartment ↔
-      c.docCategory = .agreement ∧ c.partyKind = .bilateral ∧ c.concludingName = .prcGovernmentDepartment) ∧
-    (art14CustodianOf c = .ministryOfForeignAffairs ↔
+    ((art14Evaluate c).custodian = .concludingDepartment ↔
+      c.docCategory = .agreement ∧ c.partyKind = .bilateral ∧
+      c.concludingName = .prcGovernmentDepartment ∧ c.isSignedOriginal = .established) ∧
+    ((art14Evaluate c).custodian = .ministryOfForeignAffairs ↔
       c.docCategory ≠ .otherTreatyNatureDoc ∧
-      ((c.partyKind = .bilateral ∧ (c.concludingName = .prc ∨ c.concludingName = .prcGovernment)) ∨
-       (c.partyKind = .multilateral ∧ c.concludingName ≠ .otherName))) := by
+      ((c.partyKind = .bilateral ∧ (c.concludingName = .prc ∨ c.concludingName = .prcGovernment) ∧
+        c.isSignedOriginal = .established) ∨
+       (c.partyKind = .multilateral ∧ c.concludingName ≠ .otherName ∧
+        c.isDepositaryCertifiedTrueCopy = .established))) ∧
+    ((art14Evaluate c).custodian = .unqualifiedDocumentCopy ↔
+      (art14Evaluate c).inArt14ListedScope = .established ∧
+      (art14Evaluate c).documentCopyQualified = .negated) ∧
+    ((art14Evaluate c).custodian = .qualificationUndetermined ↔
+      (art14Evaluate c).inArt14ListedScope = .established ∧
+      (art14Evaluate c).documentCopyQualified = .undetermined) ∧
+    ((art14Evaluate c).custodian = .unspecifiedInArt14 ↔
+      (art14Evaluate c).inArt14ListedScope = .negated) := by
   cases c with
-  | mk p d n =>
-    cases p <;> cases d <;> cases n <;> decide
+  | mk p d n sig cert =>
+    cases p <;> cases d <;> cases n <;> cases sig <;> cases cert <;> decide
 
 /-! ## 第15条至第18条：公报公布、条约集编入、国际登记与同国际组织缔约 -/
 
@@ -1174,12 +1492,11 @@ inductive Art19MirroredAuthority where
 @[legal_model] def art19Model :
     LegalModel (Art19ChangeAction → TreatyEntryTrack → Art19MirroredAuthority) :=
   art19ChangeActions.withExpected art19MirroredAuthority
-    "第19条对修改、废除或者退出统一适用比照原缔结程序原则；因此经第12条国务院接受方式缔结的多边重要条约，其后续修改、废除或退出在字面上亦归入国务院决定路径，而与第7条批准或第11条第2款第1项加入的全国人大常委会路径分歧。"
-    "该传导不对称由第12条未区分第7条第2款重要条约与第19条比照原则共同产生，待法学专家复核定性。"
+    "第19条对修改、废除或者退出统一适用比照原缔结程序原则：给定不同原缔结轨道标签时，经第12条国务院接受标签映射至国务院决定，而第7条批准或第11条第2款第1项加入标签映射至全国人大常委会轨道。"
+    "本函数仅刻画不同原缔结路径标签在文本上的比照路由差异，不证明同一重要条约可任意改走第12条接受轨道（接受须另具备第12条所要求的接受条款及签署或免签前提）；待法学专家复核定性。"
 
-/-- 传导不对称定理：在1990年《缔结条约程序法》本法文本内，同一第7条第2款重要多边条约若经第12条
-国务院接受缔结，则依第19条比照程序其修改、废除或退出绕开全国人大常委会，与经第7条批准或第11条第2款第1项
-加入的退出路径相反（不预断具体条约实务做法，留交法学复核）。 -/
+/-- 文本轨道路由对比定理：在1990年《缔结条约程序法》文本内，比较不同 `TreatyEntryTrack` 标签经第19条比照后的国内主导机关差异
+（限不同已成立缔结轨道的路由输出比较；具体条约能否进入第12条接受轨道须另核第12条规定的接受条款及签署/免签条件，本定理不证明同一重要条约的可达性切换）。 -/
 theorem art19_art12_acceptance_exit_bypasses_npcsc (act : Art19ChangeAction) :
     art19MirroredAuthority act .art7RatificationNPCSC = .npcStandingCommitteeAndPresident ∧
     art19MirroredAuthority act .art11Item1AccessionNPCSC = .npcStandingCommitteeDecision ∧
@@ -1277,7 +1594,11 @@ example :
 
 example :
     art11AccessionValid ⟨.established, .negated, .established, .negated, .negated, .established, .foreignMinister, .established⟩ = .established ∧
-    art11AccessionValid ⟨.established, .established, .established, .established, .established, .negated, .premier, .established⟩ = .negated := by
+    art11AccessionValid ⟨.established, .established, .established, .established, .established, .negated, .premier, .established⟩ = .negated ∧
+    art11AccessionValid ⟨.established, .undetermined, .undetermined, .established, .established, .negated, .foreignMinister, .established⟩ = .undetermined ∧
+    (art14Evaluate ⟨.multilateral, .agreement, .prcGovernment, .negated, .established⟩).custodian = .ministryOfForeignAffairs ∧
+    (art14Evaluate ⟨.multilateral, .agreement, .prcGovernment, .negated, .negated⟩).custodian = .unqualifiedDocumentCopy ∧
+    (art14Evaluate ⟨.multilateral, .agreement, .prcGovernment, .negated, .undetermined⟩).custodian = .qualificationUndetermined := by
   decide
 
 end CnLaw.Semantics.Constitutional.ForeignRelationsTreaties.TreatyProcedureFull

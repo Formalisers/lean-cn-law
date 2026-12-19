@@ -523,57 +523,126 @@ theorem art7_reward_eligible_iff (f : Art7CivicFacts) :
       f.compliesWithStateRewardProvisions = .negated) :=
   ⟨FactStatus.and_eq_established_iff _ _, fs_and_eq_negated_iff _ _⟩
 
-/-! ## 第8条：涉外违法损害国家利益的法律责任 -/
+/-! ## 第8条：涉外违法损害国家利益的法律责任（单法/双法违法双读法） -/
 
-/-- 第8条追责要件输入。 -/
+/-- 第8条“违反本法和有关法律”的两种未核验解释读法：
+- `disjunctiveEitherLaw`（择一集合指称读法）：违反《对外关系法》或者有关法律之一即可满足违法要件；
+- `conjunctiveBothLaws`（累计读法）：须同时违反《对外关系法》与有关法律。 -/
+@[legal_auxiliary "用于并列对照第8条“违反本法和有关法律”的择一读法与累计读法，非条文明列枚举"]
+inductive Art8ViolationReading where
+  | disjunctiveEitherLaw
+  | conjunctiveBothLaws
+  deriving DecidableEq, Repr
+
+/-- 第8条追责要件输入（显性拆分“违反本法”与“违反有关法律”两项事实）。 -/
 @[legal_model] structure Art8LiabilityFacts where
-  violatesThisLawOrRelevantLaw : FactStatus
+  violatesThisLaw : FactStatus
+  violatesRelevantLaw : FactStatus
   inForeignExchanges : FactStatus
   harmsStateInterests : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第8条：任何组织和个人违反本法和有关法律、在对外交往中从事损害国家利益活动的，依法追究法律责任。 -/
-@[legal_model] def art8LiabilityTriggered (f : Art8LiabilityFacts) : FactStatus :=
-  FactStatus.all [f.violatesThisLawOrRelevantLaw, f.inForeignExchanges, f.harmsStateInterests]
+/-- 在给定违法要件读法下判定第8条法律责任是否触发。 -/
+@[legal_model] def art8LiabilityUnderReading (r : Art8ViolationReading) (f : Art8LiabilityFacts) :
+    FactStatus :=
+  let lawBreach := match r with
+    | .disjunctiveEitherLaw => f.violatesThisLaw.or f.violatesRelevantLaw
+    | .conjunctiveBothLaws => f.violatesThisLaw.and f.violatesRelevantLaw
+  FactStatus.all [lawBreach, f.inForeignExchanges, f.harmsStateInterests]
 
-@[legal_model] def art8LiabilityModel : LegalModel (Art8LiabilityFacts → FactStatus) :=
+/-- 第8条（默认择一读法，完整双读法对照见 `art8LiabilityUnderReading` 与 `art8ViolationCandidate`）：
+任何组织和个人违反本法或有关法律、在对外交往中从事损害国家利益活动的，依法追究法律责任。 -/
+@[legal_model] def art8LiabilityTriggered (f : Art8LiabilityFacts) : FactStatus :=
+  art8LiabilityUnderReading .disjunctiveEitherLaw f
+
+@[legal_model] def art8LiabilityModel :
+    LegalModel (Art8ViolationReading → Art8LiabilityFacts → FactStatus) :=
   LegalModel.literal
     ⟨⟨.registered "cn_02_051", "2023-07-01", .ordinary 8, "1"⟩,
      "任何组织和个人违反本法和有关法律，在对外交往中从事损害国家利益活动的，依法追究法律责任。"⟩
-    "第8条追责条款适用于任何组织和个人，要求同时满足违反本法及有关法律、处于对外交往情境、从事损害国家利益活动三项要件。"
-    "本条为转致性责任条款，具体民事、行政或刑事责任构成及量罚须另核有关单行法律。"
-    art8LiabilityTriggered
-    (externalFacts := ["行为是否违法、是否发生在对外交往中及是否损害国家利益。"])
+    "第8条追责条款适用于任何组织和个人，要求满足违法前提、处于对外交往情境、从事损害国家利益活动三项要件；模型拆分“违反本法”与“违反有关法律”并并列择一与累计两种读法。"
+    "仅违反有关法律且其余要件成立时，择一读法返回肯定、累计读法返回否定，两读法均标为 unverified 交法学复核；具体民事、行政或刑事责任构成及量罚须另核有关单行法律。"
+    art8LiabilityUnderReading
+    (methods := [.literal, .systematic])
+    (externalFacts := ["是否违反本法、是否违反有关法律、是否发生在对外交往中及是否损害国家利益。"])
+
+@[legal_model] def art8DisjunctiveModel : LegalModel (Art8LiabilityFacts → FactStatus) :=
+  art8LiabilityModel.withExpected art8LiabilityTriggered
+    "第8条择一违法读法的单函数视图（与累计读法的并列对照见 art8LiabilityModel 与 art8ViolationCandidate）。"
+    "仅代表择一读法，不预先排除累计读法。"
+
+@[legal_model] def art8ViolationCandidate (r : Art8ViolationReading) :
+    Interpretation.Candidate Art8LiabilityFacts where
+  id := match r with
+    | .disjunctiveEitherLaw => "foreign_relations.art8.disjunctiveEitherLaw"
+    | .conjunctiveBothLaws => "foreign_relations.art8.conjunctiveBothLaws"
+  provisionId := "cn_02_051#8.1"
+  methods := [.literal, .systematic]
+  basis := {
+    kind := .doctrinalOpinion
+    sourceTitle := "《对外关系法》第8条“违反本法和有关法律”择一与累计读法对照（待法学复核）"
+    scopeNote := "对照仅违反有关法律（未单独违反本法其他条款）时两读法的分歧"
+  }
+  status := .unverified
+  applies := fun f =>
+    f.inForeignExchanges = .established ∧ f.harmsStateInterests = .established
+  holds := fun f => art8LiabilityUnderReading r f = .established
+
+@[legal_model] def art8ViolationCandidateModel :
+    LegalModel (Art8ViolationReading → Interpretation.Candidate Art8LiabilityFacts) :=
+  art8LiabilityModel.withExpected art8ViolationCandidate
+    "并列登记第8条“违反本法和有关法律”的择一读法与累计读法，均标为 `unverified` 交法学复核。"
+    "不预先裁断唯一有权解释口径。"
 
 theorem art8_liability_iff (f : Art8LiabilityFacts) :
-    (art8LiabilityTriggered f = .established ↔
-      f.violatesThisLawOrRelevantLaw = .established ∧
+    (art8LiabilityUnderReading .disjunctiveEitherLaw f = .established ↔
+      (f.violatesThisLaw = .established ∨ f.violatesRelevantLaw = .established) ∧
       f.inForeignExchanges = .established ∧
       f.harmsStateInterests = .established) ∧
-    (art8LiabilityTriggered f = .negated ↔
-      f.violatesThisLawOrRelevantLaw = .negated ∨
+    (art8LiabilityUnderReading .disjunctiveEitherLaw f = .negated ↔
+      (f.violatesThisLaw = .negated ∧ f.violatesRelevantLaw = .negated) ∨
       f.inForeignExchanges = .negated ∨
-      f.harmsStateInterests = .negated) := by
-  constructor
-  · simp only [art8LiabilityTriggered, FactStatus.all_eq_established_iff,
-      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  · simp only [art8LiabilityTriggered, fs_all_eq_negated_iff,
-      List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+      f.harmsStateInterests = .negated) ∧
+    (art8LiabilityUnderReading .conjunctiveBothLaws f = .established ↔
+      f.violatesThisLaw = .established ∧
+      f.violatesRelevantLaw = .established ∧
+      f.inForeignExchanges = .established ∧
+      f.harmsStateInterests = .established) ∧
+    (art8LiabilityUnderReading .conjunctiveBothLaws f = .negated ↔
+      f.violatesThisLaw = .negated ∨
+      f.violatesRelevantLaw = .negated ∨
+      f.inForeignExchanges = .negated ∨
+      f.harmsStateInterests = .negated) ∧
+    Interpretation.DisagreeOn
+      (fun x : Art8LiabilityFacts =>
+        x.inForeignExchanges = .established ∧ x.harmsStateInterests = .established)
+      (art8ViolationCandidate .disjunctiveEitherLaw).holds
+      (art8ViolationCandidate .conjunctiveBothLaws).holds := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · cases f with | mk v1 v2 ex h => cases v1 <;> cases v2 <;> cases ex <;> cases h <;> decide
+  · cases f with | mk v1 v2 ex h => cases v1 <;> cases v2 <;> cases ex <;> cases h <;> decide
+  · cases f with | mk v1 v2 ex h => cases v1 <;> cases v2 <;> cases ex <;> cases h <;> decide
+  · cases f with | mk v1 v2 ex h => cases v1 <;> cases v2 <;> cases ex <;> cases h <;> decide
+  · refine ⟨⟨.negated, .established, .established, .established⟩, ⟨rfl, rfl⟩, Or.inl ⟨?_, ?_⟩⟩
+    · simp only [art8ViolationCandidate]; decide
+    · simp only [art8ViolationCandidate]; decide
 
-theorem art8_no_harm_negates_liability (f : Art8LiabilityFacts)
+theorem art8_no_harm_negates_liability (r : Art8ViolationReading) (f : Art8LiabilityFacts)
     (h : f.harmsStateInterests = .negated) :
-    art8LiabilityTriggered f = .negated := by
-  unfold art8LiabilityTriggered
+    art8LiabilityUnderReading r f = .negated := by
+  unfold art8LiabilityUnderReading
   apply fs_all_neg_of_mem
   rw [h]
   simp
 
 theorem art8_undetermined_preserves_undetermined (f : Art8LiabilityFacts)
-    (h1 : f.violatesThisLawOrRelevantLaw = .established)
+    (h1 : f.violatesThisLaw = .established)
     (h2 : f.inForeignExchanges = .established)
     (h3 : f.harmsStateInterests = .undetermined) :
     art8LiabilityTriggered f = .undetermined := by
-  simp [art8LiabilityTriggered, h1, h2, h3, FactStatus.all, FactStatus.and]
+  cases f.violatesRelevantLaw <;>
+    simp [art8LiabilityTriggered, art8LiabilityUnderReading, h1, h2, h3,
+      FactStatus.all, FactStatus.and, FactStatus.or]
 
 /-! ## 第二章（第9至15条）：中央与驻外外交机构对外关系职权矩阵 -/
 
@@ -1016,8 +1085,10 @@ example :
   decide
 
 example :
-    art8LiabilityTriggered ⟨.established, .established, .undetermined⟩ = .undetermined ∧
-    art8LiabilityTriggered ⟨.established, .established, .negated⟩ = .negated := by
+    art8LiabilityTriggered ⟨.established, .negated, .established, .undetermined⟩ = .undetermined ∧
+    art8LiabilityTriggered ⟨.established, .negated, .established, .negated⟩ = .negated ∧
+    art8LiabilityUnderReading .disjunctiveEitherLaw ⟨.negated, .established, .established, .established⟩ = .established ∧
+    art8LiabilityUnderReading .conjunctiveBothLaws ⟨.negated, .established, .established, .established⟩ = .negated := by
   decide
 
 example :
