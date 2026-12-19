@@ -80,3 +80,28 @@ private def attachmentText (tree : Tree) (path : List Nat) : Option String :=
   row.sharedAdjunctAttachments.map (fun edge =>
     (attachmentText row.tree edge.source, attachmentText row.tree edge.target, edge.distribution)) ==
   [(some "用任何手段", some "侵占", .distributive), (some "用任何手段", some "破坏", .distributive)]
+
+#guard inviolability.publicPropertyClassification.subject == inviolability.property
+#guard inviolability.publicPropertyClassification.property.1 == inviolability.propertyDomain
+#guard inviolability.inviolableObject.property.2 != prohibitPropertyHarm.encroach
+#guard prohibitPropertyHarm.ownershipObject.subject == inviolability.propertyDomain
+private def house : ObjectId := ⟨"fact.example.house"⟩
+private def otherAsset : ObjectId := ⟨"fact.example.otherAsset"⟩
+
+private def titleOn (expected : ObjectId) (actual domain owner : ObjectId) : FactStatus :=
+  if actual == expected && domain == inviolability.propertyDomain &&
+    owner == prohibitPropertyHarm.collectiveAssets then .established else .negated
+
+private def damageOn (actual : ObjectId) : ObjectId → FactStatus :=
+  if actual == house then exact prohibitPropertyHarm.destroy .established else fun _ => .negated
+
+#guard prohibitPropertyHarm.decisionOnAsset .established
+    (exact prohibitPropertyHarm.person .established) (some house) damageOn (titleOn house)
+  == some (.established, .prohibition)
+-- Ownership evidence for a different asset cannot be combined with this damage.
+#guard prohibitPropertyHarm.decisionOnAsset .established
+    (exact prohibitPropertyHarm.person .established) (some house) damageOn (titleOn otherAsset)
+  == some (.negated, .prohibition)
+#guard prohibitPropertyHarm.decisionOnAsset .established
+    (exact prohibitPropertyHarm.person .established) none damageOn (titleOn house)
+  == some (.undetermined, .prohibition)
