@@ -712,6 +712,11 @@ private def children (row : SentenceProjection) (parent : String) (expected : Li
       children row "任何组织或者个人" ["任何", "组织或者个人"] &&
       children row "组织或者个人" ["组织", "或者", "个人"])
 
+-- A correct declaration can still be attached to the wrong word.
+example : ((stateNature.components.filter fun word =>
+    ["阶级", "联盟"].contains word.text).map (·.value)) =
+    [.term stateNature.workerClassHead, .term stateNature.allianceHead] := rfl
+
 example (t : Type) : (stateNature.model t).expected.allianceComposition =
     ⟨(stateNature.foundationRef.project t).2.id, stateNature.workerStatus, stateNature.peasantStatus⟩ := rfl
 example : stateNature.workerStatus.id = .worker := rfl
