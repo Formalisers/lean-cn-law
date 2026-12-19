@@ -122,3 +122,19 @@ private def withoutLegalMarker (tree : ClauseTree ReviewTypeBinding) : ClauseTre
       (administerIndividual.superviseIndividual, .established)]
 #guard administerIndividual.termEntries.any (fun e =>
   e.declaresTerm && e.spelling == "行政管理" && e.source.provision.edition == "1982-12-04")
+
+#guard individualSupplement.supplementTarget.subject == individualSupplement.individualEconomy
+#guard individualSupplement.supplementWithSource .established (fun _ => .established)
+  (fun _ _ _ => .undetermined) == .undetermined
+#guard individualSupplement.supplementWithSource .established (fun _ => .established)
+  (fun statute rule scope =>
+    if statute == individualSupplement.individualScopeLaw &&
+      rule == individualSupplement.individualScopePrescription && scope == individualSupplement.individualScope
+    then .established else .negated) == .established
+#guard [permitPrivateEconomy.existence, permitPrivateEconomy.development].all (fun branch =>
+  permitPrivateEconomy.permissionFromSource permitPrivateEconomy.permittingState .established
+    (fun key => if key == permitPrivateEconomy.privateEconomy then .established else .negated)
+    (fun _ _ _ => .established)
+    (fun key => if key == branch then .established else .negated) == .established)
+#guard permitPrivateEconomy.permissionFromSource permitPrivateEconomy.permittingState .established
+  (fun _ => .established) (fun _ _ _ => .undetermined) (fun _ => .established) == .undetermined

@@ -1,5 +1,6 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：个体、私营和其他非公有制经济
@@ -11,6 +12,7 @@ namespace CnLaw.Semantics.Constitution.NonPublicEconomy
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.LegalModel CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article11
@@ -25,24 +27,42 @@ formalized_article article11
         | ADP "在"
         -- AI 层级原文：名词短语｜法律规定范围
         | NOUN
-          | NOUN "法律"
-          | NOUN "规定"
-          | NOUN "范围"
+          | NOUN "法律" =>
+              model_word root_field individualScopeLaw : ObjectId := ⟨"cn.constitution.art11.individualScopeLaw"⟩ =>
+                { explanation := "只有适用于该经济活动的法律可以供核对范围。", value := .term individualScopeLaw }
+          | NOUN "规定" =>
+              model_word root_field individualScopePrescription : ObjectId := ⟨"cn.constitution.art11.individualScopePrescription"⟩ =>
+                { explanation := "要求该法律确有相关规定。", value := .term individualScopePrescription }
+          | NOUN "范围" =>
+              model_word root_field individualScope : ObjectId := ⟨"cn.constitution.art11.individualPermittedScope"⟩ =>
+                { explanation := "原文范围限定同一经济活动，不能凭经济类型判断其已在范围内。", value := .term individualScope }
         | ADP "内"
         | PART "的"
       -- AI 层级原文：名词短语｜城乡劳动者个体经济
       | NOUN
         -- AI 层级原文：名词短语·修饰｜城乡劳动者
         | NOUN .adjunction
-          | NOUN "城乡"
-          | NOUN "劳动者"
+          | NOUN "城乡" =>
+              model_word workerAreas : ObjectId := ⟨"cn.constitution.art11.urbanAndRuralWorkers"⟩ =>
+                { explanation := "不只限定城镇或乡村其中之一。", value := .term workerAreas }
+          | NOUN "劳动者" =>
+              model_word individualWorkers : ObjectId := ⟨"cn.constitution.art11.individualEconomyWorkers"⟩ =>
+                { explanation := "限定为劳动者的经济活动，不由其身份自动建立许可。", value := .term individualWorkers }
         -- AI 层级原文：名词短语｜个体经济
         | NOUN export_term individualEconomyTerm
-          | ADJ "个体"
-          | NOUN "经济"
+          | ADJ "个体" =>
+              model_word individualCharacter : ObjectId := ⟨"cn.constitution.art11.individualCharacter"⟩ =>
+                { explanation := "个体性质不同于后来条文中的私营。", value := .term individualCharacter }
+          | NOUN "经济" =>
+              model_word individualHead : ObjectId := ⟨"cn.constitution.art11.individualEconomy"⟩ =>
+                { explanation := "旧版有条件分类的个体经济，不等同于全部非公有制经济。",
+                  value := .term individualHead }
           , { formalization := fun node =>
-                model_phrase root_field individualEconomy : ObjectId :=
-                  ⟨"cn.constitution.art11.individualEconomy"⟩ => node }
+                model_phrase root_field individualEconomy : ObjectId := individualSupplement.individualHead =>
+                model_phrase individualCharacterization :
+                  (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+                  ⟨individualEconomy, (individualSupplement.individualCharacter,
+                    individualSupplement.individualWorkers, individualSupplement.workerAreas)⟩ => node }
       , { description := "在法律规定范围内的限制作用于所说的城乡劳动者个体经济。",
           formalization := fun node =>
             model_phrase root_field supplement :
@@ -57,28 +77,58 @@ formalized_article article11
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜社会主义公有制经济
         | NOUN
-          | NOUN "社会主义"
-          | NOUN "公有制"
-          | NOUN "经济"
+          | NOUN "社会主义" =>
+              use_term stateNature.socialismTerm =>
+                model_word publicIdeology : ObjectId := stateNature.ideology =>
+                  { explanation := "这里修饰被补充的公有制经济。", value := .term publicIdeology }
+          | NOUN "公有制" =>
+              model_word complementedPublic : ObjectId := publicOwnershipFoundation.publicOwnership =>
+                { explanation := "复用第六条的所有制概念，不把经济制度本身当作个体经济。", value := .term complementedPublic }
+          | NOUN "经济" =>
+              model_word publicEconomyHead : ObjectId := publicOwnershipFoundation.economicDomain =>
+                { explanation := "中心词指公有制经济领域，不是该所有制的具体资产。", value := .term publicEconomyHead }
         | PART "的"
-      | NOUN "补充"
+      | NOUN "补充" =>
+          model_word supplementRelation : ObjectId := ⟨"cn.constitution.art11.supplementRelation"⟩ =>
+            { explanation := "这是旧版规定的制度地位，不表示1999年后的组成部分。", value := .term supplementRelation }
+      , { formalization := fun node =>
+            model_phrase supplementTarget :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId × ObjectId)) :=
+              ⟨individualSupplement.individualEconomy, (individualSupplement.supplementRelation,
+                individualSupplement.complementedPublic, individualSupplement.publicEconomyHead,
+                individualSupplement.publicIdeology)⟩ =>
+            model_phrase supplementWithSource :
+              (FactStatus → (ObjectId → FactStatus) → (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun force isIndividual covered =>
+                individualSupplement.supplement (force, isIndividual individualSupplement.individualEconomy,
+                  covered individualSupplement.individualScopeLaw individualSupplement.individualScopePrescription
+                    individualSupplement.individualScope)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家允许私营经济在法律规定的范围内存在和发展。
   | S permitPrivateEconomy source 11 "3" retained_from .amended1988 through .amended1993
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word permittingState : OrgId := stateNature.subject.id =>
+          { explanation := "国家为许可规范的主体；本句不指定审批人员。", value := .term permittingState }
     -- AI 层级原文：动词短语｜允许私营经济在法律规定的范围内存在和发展
     | VERB
-      | VERB "允许"
+      | VERB "允许" =>
+          model_word permissionModality : NKind := .permission =>
+            { explanation := "旧版是有条件允许，不推定个案已经获批。", value := .term permissionModality }
       -- AI 层级原文：从句｜私营经济在法律规定的范围内存在和发展
       | S
         -- AI 层级原文：名词短语｜私营经济
         | NOUN export_term privateEconomyTerm
-          | ADJ "私营"
-          | NOUN "经济"
+          | ADJ "私营" =>
+              model_word privateCharacter : ObjectId := ⟨"cn.constitution.art11.privateCharacter"⟩ =>
+                { explanation := "限定经营形态，不与个体经济同义。", value := .term privateCharacter }
+          | NOUN "经济" =>
+              model_word privateHead : ObjectId := ⟨"cn.constitution.art11.privateEconomy"⟩ =>
+                { explanation := "句中主体的经济类别，与其存在和发展分别核证。", value := .term privateHead }
           , { formalization := fun node =>
-                model_phrase root_field privateEconomy : ObjectId :=
-                  ⟨"cn.constitution.art11.privateEconomy"⟩ => node }
+                model_phrase root_field privateEconomy : ObjectId := permitPrivateEconomy.privateHead =>
+                model_phrase privateCharacterization : (PropertyAttribution ObjectId ObjectId) :=
+                  ⟨privateEconomy, permitPrivateEconomy.privateCharacter⟩ => node }
         -- AI 层级原文：动词短语｜在法律规定的范围内存在和发展
         | VERB
           -- AI 层级原文：介词短语·修饰｜在法律规定的范围内
@@ -90,16 +140,26 @@ formalized_article article11
               | NOUN .adjunction
                 -- AI 层级原文：名词短语｜法律规定
                 | NOUN
-                  | NOUN "法律"
-                  | NOUN "规定"
+                  | NOUN "法律" =>
+                      model_word privateScopeLaw : ObjectId := ⟨"cn.constitution.art11.privateScopeLaw"⟩ =>
+                        { explanation := "须为适用于私营经济活动的法源。", value := .term privateScopeLaw }
+                  | NOUN "规定" =>
+                      model_word privateScopePrescription : ObjectId := ⟨"cn.constitution.art11.privateScopePrescription"⟩ =>
+                        { explanation := "须核对具体规定，不以笼统合法推定范围。", value := .term privateScopePrescription }
                 | PART "的"
-              | NOUN "范围"
+              | NOUN "范围" =>
+                  model_word privateScope : ObjectId := ⟨"cn.constitution.art11.privatePermittedScope"⟩ =>
+                    { explanation := "法律规定范围共同限定存在和发展。", value := .term privateScope }
             | ADP "内"
           -- AI 层级原文：动词短语｜存在和发展
           | VERB
-            | VERB "存在"
+            | VERB "存在" =>
+                model_word existence : ObjectId := ⟨"cn.constitution.art11.privateExistence"⟩ =>
+                  { explanation := "存在是受条件允许的分支之一。", value := .term existence }
             | CCONJ "和"
-            | VERB "发展" .conj
+            | VERB "发展" .conj =>
+                model_word development : ObjectId := ⟨"cn.constitution.art11.privateDevelopment"⟩ =>
+                  { explanation := "发展也在允许的范围内，不增加获得资助的权利。", value := .term development }
       , { description := "存在、发展共受法律范围限制，不替代经营许可或个案审批。",
           formalization := fun node =>
             model_phrase root_field permission :
@@ -108,7 +168,16 @@ formalized_article article11
               { applies := fun (inScope, privateEconomy, withinLaw, exist, develop) =>
                   inScope.and ((privateEconomy.and withinLaw).and (exist.or develop))
                 blocked := fun _ => .negated
-                effect := .permission } => node }
+                effect := permitPrivateEconomy.permissionModality } =>
+            model_phrase permissionFromSource :
+              (OrgId → FactStatus → (ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → (ObjectId → FactStatus) → FactStatus) :=
+              (fun authority force belongs covers act =>
+                if authority != permitPrivateEconomy.permittingState then .negated else
+                permission.activeStatus (force, belongs permitPrivateEconomy.privateEconomy,
+                  covers permitPrivateEconomy.privateScopeLaw permitPrivateEconomy.privateScopePrescription
+                    permitPrivateEconomy.privateScope,
+                  act permitPrivateEconomy.existence, act permitPrivateEconomy.development)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜在法律规定范围内的个体经济、私营经济等非公有制经济，是社会主义市场经济的重要组成部分。
