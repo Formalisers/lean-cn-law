@@ -400,15 +400,15 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",44,0,"1","退休人员的生活受到国家和社会的保障。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»"],"spans":[[0,17]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","中华人民共和国公民在年老、疾病或者丧失劳动能力的情况下，有从国家和社会获得物质帮助的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[7,9],[10,12],[13,23],[24,26],[28,29],[30,32],[33,41],[42,44]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","中华人民共和国公民在年老、疾病或者丧失劳动能力的情况下，有从国家和社会获得物质帮助的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,12],[13,27],[28,44]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","中华人民共和国公民在年老、疾病或者丧失劳动能力的情况下，有从国家和社会获得物质帮助的权利。国家发展为公民享受这些权利所需要的社会保险、社会救济和医疗卫生事业。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[7,9],[10,12],[13,23],[24,26],[28,29],[30,32],[33,41],[42,44],[45,49],[50,54],[56,58],[59,61],[62,66],[67,71],[72,78]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","中华人民共和国公民在年老、疾病或者丧失劳动能力的情况下，有从国家和社会获得物质帮助的权利。国家发展为公民享受这些权利所需要的社会保险、社会救济和医疗卫生事业。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,12],[13,27],[28,44],[45,66],[67,78]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","国家发展为公民享受这些权利所需要的社会保险、社会救济和医疗卫生事业。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,4],[5,9],[11,13],[14,16],[17,21],[22,26],[27,33]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"1","国家发展为公民享受这些权利所需要的社会保险、社会救济和医疗卫生事业。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,21],[22,33]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"2","国家和社会保障残废军人的生活，抚恤烈士家属，优待军人家属。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,2],[3,11],[12,14],[15,21],[22,28]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"2","国家和社会保障残废军人的生活，抚恤烈士家属，优待军人家属。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,14],[15,21],[22,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"3","国家和社会帮助安排盲、聋、哑和其他有残疾的公民的劳动、生活和教育。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,2],[3,10],[11,12],[13,14],[17,20],[21,23],[24,26],[27,29],[30,32]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",45,0,"3","国家和社会帮助安排盲、聋、哑和其他有残疾的公民的劳动、生活和教育。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»"],"spans":[[0,10],[11,12],[13,26],[27,32]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",46,0,"1","中华人民共和国公民有受教育的权利和义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»"],"spans":[[7,13],[14,16],[17,19]],"unmappedClauses":[]}
 
