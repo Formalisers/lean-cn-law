@@ -566,12 +566,13 @@ theorem art59_unconditional_before_agenda_blocked_after :
   art55CodificationNormMapping.statement .purpose "全国人民代表大会及其常务委员会"
     (decode := art55CodificationNormMapping.decodeWrapped "全国人民代表大会及其常务委员会" "")
 
+/-- 说明：第56条第1款区分三层机制：（1）上游 `S035` `sourceQuote` 截断至第1句，`mapSingle` 将3个枚举值锚定到首句（单跑 `Mapping.decode` 不能仅凭首句读出第2、3句内容）；（2）`art56P1PlanNormProjection.decode` 实际比对上游 `S035` 完整的三句拼接 `what` 行为字段（仅传首句返回 `none`）；（3）`art56P1RestUnextracted` 对第2至3句建立独立原文映射。 -/
 @[legal_model] def art56P1PlanNorm : LegalModel (List InterpWorkNormClause) :=
   LegalModel.literal
     (legislationFamily.source .amended2023 (.ordinary 56) "1"
       "全国人民代表大会常务委员会通过立法规划和年度立法计划、专项立法计划等形式，加强对立法工作的统筹安排。")
     "第56条第1款立法规划与年度、专项立法计划统筹安排及结构化三项全句核对。"
-    "上游 `S035` 引文截断至第1句，第2至3句另作原文忠实映射。"
+    "上游 `S035` `sourceQuote` 截断至第1句，但三句完整 `what` 行为字段经下方投影 `decode` 参与比对；第2至3句另作独立原文映射。"
     [.art56CoordinatedPlanning, .art56PlanDraftingCriteria, .art56CouncilApprovePublishPlan]
 @[legal_model] def art56P1PlanNormMapping : LegalModel.EnumerationMapping art56P1PlanNorm :=
   art56P1PlanNorm.mapSingle "全国人民代表大会常务委员会通过立法规划和年度立法计划、专项立法计划等形式，加强对立法工作的统筹安排"
@@ -650,12 +651,13 @@ theorem art59_unconditional_before_agenda_blocked_after :
     (prerequisites := ["法律草案专业性较强"])
     (decode := art57P2ExpertNormMapping.decodeWrapped "专业性较强的法律草案，可以" "")
 
+/-- 说明：第58条区分三层机制：（1）上游 `S035` `sourceQuote` 截断至第1句，`mapSingle` 将3个枚举值锚定到首句（单跑 `Mapping.decode` 不能仅凭首句读出修法对照文本及说明内容）；（2）`art58MaterialsNormProjection.decode` 实际比对上游 `S035` 完整的三句拼接 `what` 行为字段（仅传首句返回 `none`）；（3）`art58RestUnextracted` 对第2至3句建立独立原文映射。 -/
 @[legal_model] def art58MaterialsNorm : LegalModel (List InterpWorkNormClause) :=
   LegalModel.literal
     (legislationFamily.source .amended2023 (.ordinary 58) "1"
       "提出法律案，应当同时提出法律草案文本及其说明，并提供必要的参阅资料。")
     "第58条提出法律案必备文件、修法对照文本与说明内容要求（核对 `S035` 全句 `what` 字段）。"
-    "上游 `S035` 引文截断至第1句，第2至3句另作原文忠实映射。"
+    "上游 `S035` `sourceQuote` 截断至第1句，但三句完整 `what` 行为字段经下方投影 `decode` 参与比对；第2至3句另作独立原文映射。"
     [.art58DraftExplanationMaterials, .art58AmendmentComparisonText, .art58ExplanationRequiredContents]
 @[legal_model] def art58MaterialsNormMapping : LegalModel.EnumerationMapping art58MaterialsNorm :=
   art58MaterialsNorm.mapSingle "提出法律案，应当同时提出法律草案文本及其说明，并提供必要的参阅资料"

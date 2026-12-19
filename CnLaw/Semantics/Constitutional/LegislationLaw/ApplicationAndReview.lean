@@ -1177,11 +1177,22 @@ theorem art118_supervision_regulation_filing_and_review_gap
   art108Item7NormMapping.statement .authority "授权机关"
     (decode := art108Item7NormMapping.decodeWrapped "授权机关" "")
 
+/-- 第109条统领句抽取记录对照（保留与第2、3项省级人大常委会转报主体的对照边界）：
+按法定原文，公布后三十日内报备并不将全部报送主体统一归为制定机关：省级自行制定的地方性法规由省级机关报备，
+而第2项后句设区的市、自治州地方性法规以及第3项前句自治州、自治县自治条例和单行条例，分别法定由
+“省、自治区的人民代表大会常务委员会”和“省、自治区、直辖市的人民代表大会常务委员会”报送备案
+（见下方 `art109Item2MunNormProjection` 与 `art109Item3FilingNormProjection`）。上游
+`CnLawNational.N.Constitutional.S035/Part002.lean` 第109条第1款第1条记录沿用概括主体
+“行政法规、地方性法规、自治条例和单行条例、规章的制定机关”，故下方 `art109IntroNormProjection`
+仅限定为对上游 `S035` 统领抽取记录的字段比对回归，**不证明**各项具体由谁履行转报义务。
+另注：本条5处编号项首句使用项路径 `1.1`–`1.5`，第2至5项的5处续句使用款路径 `1` 对齐上游记录。 -/
 @[legal_model] def art109IntroNorm : LegalModel (List AppReviewStage2NormClause) :=
   LegalModel.literal
     (legislationFamily.source .amended2023 (.ordinary 109) "1"
       "行政法规、地方性法规、自治条例和单行条例、规章应当在公布后的三十日内依照下列规定报有关机关备案：")
-    "第109条公布后三十日内报送备案统领义务。" "对应 `S035` 第109条第1款第1条记录。" [.art109ThirtyDayFilingIntro]
+    "第109条公布后三十日内报送备案统领义务（具体转报主体依各项分列，市州及自治州县条例由省级人大常委会报送）。"
+    "仅限对上游 `S035` 第109条第1款第1条统领抽取记录的字段比对；上游概括主体不涵盖第2、3项省级常委会转报，本投影不证明实际转报主体一致。"
+    [.art109ThirtyDayFilingIntro]
 @[legal_model] def art109IntroNormMapping : LegalModel.EnumerationMapping art109IntroNorm :=
   art109IntroNorm.mapSingle "行政法规、地方性法规、自治条例和单行条例、规章应当在公布后的三十日内依照下列规定报有关机关备案："
 @[norm_projection] def art109IntroNormProjection : LegalModel.EnumerationProjection art109IntroNorm :=

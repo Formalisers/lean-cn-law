@@ -1044,11 +1044,15 @@ example : art10Competence.expected ⟨stateCouncilOrgId, .nonBasicLaw, .establis
 
 /-! ### 第11条 NormVerify 对照（法律保留十一种事项；上游 `S035` 引文截断至统领句） -/
 
+/-- 说明：第11条区分三层机制：（1）上游 `S035` `sourceQuote` 截断至统领句，`art11ExclusiveLawListMapping`
+通过 `mapSingle` 将全部枚举值锚定到统领句（单跑 `Mapping.decode` 仅凭统领句即可返回完整列表，不能从首段文字独立读出犯罪和刑罚等具体事项）；
+（2）`art11ExclusiveLawListProjection.decode` 实际核对上游 `S035` 的完整 `what` 行为字段（含全部11项分号拼接全文，仅传统领句返回 `none`）；
+（3）下方 `art11Item1`–`art11Item11` 对11项正文分别建立独立原文映射而不构造虚假投影。 -/
 @[legal_model] def art11ExclusiveLawList : LegalModel (List GeneralAuthorityNormClause) :=
   LegalModel.literal
     (legislationFamily.source .amended2023 (.ordinary 11) "1" "下列事项只能制定法律：")
     "第11条十一种只能制定法律的事项清单与统领句（对应 `S035` 第11条第1款 `what` 字段）。"
-    "上游 `S035` 记录引文截断至统领句，各项正文另于下方 1.1–1.11 忠实映射。"
+    "上游 `S035` 记录 `sourceQuote` 截断至统领句，但完整 `what` 行为字段经下方投影 `decode` 参与全项比对；各项正文另于下方 1.1–1.11 独立原文映射。"
     [.art11IntroExclusiveLaw, .art11StateSovereignty, .art11StateOrgansOrganization,
      .art11AutonomySystems, .art11CrimeAndPenalty, .art11PoliticalRightsAndLiberty,
      .art11BasicTaxSystem, .art11NonStatePropertyExpropriation, .art11BasicCivilSystem,

@@ -953,11 +953,19 @@ theorem art90_local_outreach_conjunction (e n g : FactStatus) :
     LegalModel.EnumerationMapping art87P2DraftSubjectUnextracted :=
   art87P2DraftSubjectUnextracted.mapSingle "地方性法规草案由"
 
+/-- 第88条第1款抽取记录对照（保留与第2款常委会自行公告的对照边界）：
+按法定原文，省级人民代表大会制定的地方性法规由“大会主席团”发布公告，制定机关与公告机关分离
+（仅第2款省级人大常委会制定时，制定机关与公告机关重合为常委会；既有实体规则
+`art88LocalPromulgationValid` 与定理 `art88_approval_required_before_municipal_or_autonomous_announcement`
+均严格保留“大会主席团”）。上游 `CnLawNational.N.Constitutional.S035/Part002.lean` 第88条第1款记录将
+`actor` 抽取为制定机关“省、自治区、直辖市的人民代表大会”，故下方 `art88P1AnnounceNormProjection`
+仅限定为对上游 `S035` 抽取记录的字段比对回归，**不证明**公告主体与法定“大会主席团”一致。 -/
 @[legal_model] def art88P1AnnounceNorm : LegalModel (List LocalLegStage2NormClause) :=
   LegalModel.literal
     (legislationFamily.source .amended2023 (.ordinary 88) "1"
       "省、自治区、直辖市的人民代表大会制定的地方性法规由大会主席团发布公告予以公布。")
-    "第88条第1款省级人大制定地方性法规由大会主席团公告公布。" "对应 `S035` 第88条第1款。"
+    "第88条第1款省级人大制定地方性法规由大会主席团公告公布（实体规则保留主席团）。"
+    "仅限对上游 `S035` 第88条第1款抽取记录的字段比对；上游 `actor` 记为省级人大而非大会主席团，本投影不证明公告主体忠实。"
     [.art88ProvincialPlenaryAnnouncement]
 @[legal_model] def art88P1AnnounceNormMapping : LegalModel.EnumerationMapping art88P1AnnounceNorm :=
   art88P1AnnounceNorm.mapSingle "省、自治区、直辖市的人民代表大会制定的地方性法规由大会主席团发布公告予以公布"
@@ -967,11 +975,13 @@ theorem art90_local_outreach_conjunction (e n g : FactStatus) :
     (decode := art88P1AnnounceNormMapping.decodeExact
       "发布公告公布地方性法规" "省、自治区、直辖市的人民代表大会制定的地方性法规由大会主席团发布公告予以公布")
 
+/-- 第88条第2款抽取记录对照：省级人大常委会制定的地方性法规由常务委员会自行发布公告，
+制定机关与公告机关重合（与第1款大会制定、主席团公告形成对照）。 -/
 @[legal_model] def art88P2AnnounceNorm : LegalModel (List LocalLegStage2NormClause) :=
   LegalModel.literal
     (legislationFamily.source .amended2023 (.ordinary 88) "2"
       "省、自治区、直辖市的人民代表大会常务委员会制定的地方性法规由常务委员会发布公告予以公布。")
-    "第88条第2款省级人大常委会制定地方性法规由常委会公告公布。" "对应 `S035` 第88条第2款。"
+    "第88条第2款省级人大常委会制定地方性法规由常委会自行公告公布。" "对应 `S035` 第88条第2款（制定机关与公告机关重合，与第1款主席团公告相对照）。"
     [.art88ProvincialScAnnouncement]
 @[legal_model] def art88P2AnnounceNormMapping : LegalModel.EnumerationMapping art88P2AnnounceNorm :=
   art88P2AnnounceNorm.mapSingle "省、自治区、直辖市的人民代表大会常务委员会制定的地方性法规由常务委员会发布公告予以公布"
