@@ -172,9 +172,40 @@ theorem missingDate_status (m w : FactStatus) :
       if m = .negated ∨ w = .negated then .negated else .undetermined := by
   cases m <;> cases w <;> decide
 
+/-- 已按规定标注且按期处理时，书面答复事实未明则整体仍待核。 -/
+theorem markedOnTime (d : Nat) (h : d ≤ 20) (w : FactStatus) :
+    objectionSteps.expected ⟨.established, some d, w⟩ = w := by
+  cases w <;> simp [objectionSteps, h, FactStatus.ofBool, FactStatus.and]
+
 theorem handlingLate (m w : FactStatus) (d : Nat) (h : 20 < d) :
     objectionSteps.expected ⟨m, some d, w⟩ = .negated := by
   cases m <;> cases w <;> simp [objectionSteps, Nat.not_le.mpr h, FactStatus.ofBool, FactStatus.and]
+
+/-- 尚无结论时不列义务，核查后仍不能确认时须同时记载两项。 -/
+theorem followUp_cases :
+    followUp.expected none = none ∧
+    followUp.expected (some .established) = some ⟨true, false, false, false⟩ ∧
+    followUp.expected (some .negated) = some ⟨false, true, false, false⟩ ∧
+    followUp.expected (some .undetermined) = some ⟨false, false, true, true⟩ := by
+  decide
+
+theorem followUp_none_iff (r : Option FactStatus) :
+    followUp.expected r = none ↔ r = none := by
+  cases r with
+  | none => decide
+  | some s => cases s <;> decide
+
+theorem recordFindings_iff (r : Option FactStatus) :
+    (followUp.expected r).map FollowUp.recordFindings = some true ↔ r = some .undetermined := by
+  cases r with
+  | none => decide
+  | some s => cases s <;> decide
+
+theorem recordObjection_iff (r : Option FactStatus) :
+    (followUp.expected r).map FollowUp.recordObjection = some true ↔ r = some .undetermined := by
+  cases r with
+  | none => decide
+  | some s => cases s <;> decide
 
 theorem dualRecord_iff (r : Option FactStatus) :
     (∃ duties, followUp.expected r = some duties ∧ duties.recordFindings = true ∧
