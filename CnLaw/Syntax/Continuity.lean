@@ -5,8 +5,9 @@ import Linglib.Core.Data.RoseTree.ReplaceAt
 Textual/grammatical continuity is not a proof that an interpretation survives. -/
 namespace CnLaw.Syntax
 
-/-- AI: Full ordered shape, including labeled anchors and phrase boundaries. -/
+/-- AI: Full ordered shape, including dependency labels, anchors and phrase boundaries. -/
 inductive ShapeMark where
+  | dependency (relation : UD.DepRel)
   | enter (kind : PhraseKind)
   | leave
   | terminal (text : String) (slot : Option Lean.Name)
@@ -16,7 +17,7 @@ inductive ShapeMark where
 
 def Tree.shape (tree : Tree) : List ShapeMark :=
   tree.fold fun label children =>
-    match label with
+    (label.cat.dependency.toList.map ShapeMark.dependency) ++ match label with
     | .terminal category text => [.terminal text category.slot]
     | .phrase category _ =>
       .enter (category.kind.getD .sentence) :: (children.flatten ++ [.leave])

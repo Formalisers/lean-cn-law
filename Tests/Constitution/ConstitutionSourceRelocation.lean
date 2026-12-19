@@ -381,3 +381,20 @@ article_lineage boundary from lastOld to firstNew where
   [.retained ⟨7, `secondSentence, []⟩ ⟨8, `successorSentence, []⟩]
 #guard !{ boundary with changes := [] }.complete
 #guard !{ boundary with next := { firstNew with projections := [secondOrigin.reviewProjection] } }.complete
+
+-- Same words, slot and phrase boundaries, but a changed dependency.
+private def reattach (projection : ArticleProjection) : ArticleProjection :=
+  ⟨projection.sentences.map fun row =>
+    if row.source.provision.edition != "2018-03-11" then row else
+    { row with tree := RoseTree.map (fun label => match label with
+        | .terminal cat "尊严" => .terminal { cat with dependency := some .conj } "尊严"
+        | other => other) row.tree }⟩
+private def revisedProjection := reattach renumberedFixture.reviewProjection
+#guard !checkLinks [revisedProjection] [.retained moving moved]
+#guard checkLinks [revisedProjection] [.revised moving moved]
+#guard !checkLinks [reattach relocationIndexFixture.reviewProjection] []
+private def revisedTarget : LineageSide := { laterSide with projections := [revisedProjection] }
+#guard !{ changeNumber with next := revisedTarget }.complete
+#guard { changeNumber with
+    next := revisedTarget
+    changes := [.revised (oldNode []) (newNode [])] }.complete
