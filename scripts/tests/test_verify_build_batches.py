@@ -26,7 +26,7 @@ class BuildBatchTests(unittest.TestCase):
         # Do not change the process-wide os.name (pathlib depends on it).
         stack = ExitStack()
         self.addCleanup(stack.close)
-        self.platform = SimpleNamespace(name="nt")
+        self.platform = SimpleNamespace(name="nt", environ={})
         stack.enter_context(patch.object(verify, "os", self.platform))
         stack.enter_context(patch.object(verify, "ROOT", PureWindowsPath("C:/Example User/\U0001f600/repo")))
         self.run = stack.enter_context(patch.object(verify, "run_cmd"))
@@ -110,6 +110,13 @@ class BuildTraceTests(unittest.TestCase):
                 verify.run_cmd(command, stream_build="fixture build")
             self.assertIsNone(run.call_args.kwargs["stdout"])
             self.assertEqual(run.call_args.kwargs["stderr"], subprocess.STDOUT)
+
+    def test_only_shared_ci_builds_keep_the_worker_path(self) -> None:
+        self.platform.name = "posix"
+        command = "lake env lean --stdin"
+        self.assertEqual(verify.lean_cmd(command)[:2], ["bash", "-lc"])
+        self.platform.environ["CNLAW_CI_LAKE"] = "/opt/elan/bin/lake"
+        self.assertEqual(verify.lean_cmd(command), ["bash", "-c", command])
 
 
 class NormVerifyAxiomAuditAndCorpusShardsTests(unittest.TestCase):

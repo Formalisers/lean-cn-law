@@ -180,7 +180,9 @@ SCOPES: dict[str, Scope] = {
             ),
             alternative_check=(
                 "scripts/tests/test_creditor_revocation_deadline.py builds the imported bridge "
-                "and compiles Tests/Semantics/CreditorRevocationDeadline.lean in the CI "
+                "and compiles Tests/Semantics/CreditorRevocationDeadline.lean; "
+                "scripts/tests/test_review_outputs.py builds the dependencies and checks "
+                "Tests/Semantics/ReviewOutputs.lean in the CI "
                 "regression suite; scripts/tests/test_review_proof_bindings.py copies "
                 "tests/fixtures/review-proof/CnLaw/Fixture.lean into a scratch repository. "
                 "The verification runner executes Tests/DerivedTerminology.lean; "
