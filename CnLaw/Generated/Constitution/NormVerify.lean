@@ -98,21 +98,21 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14],[15,19],[20,24],[25,27],[28,30],[31,33],[34,36],[37,39],[40,42],[43,53],[54,56],[57,61],[62,64],[65,67],[68,76],[77,83],[84,86]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14],[15,33],[34,53],[54,67],[68,86]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,4],[5,9],[10,12],[13,15],[16,18],[19,21],[22,24],[25,27],[28,38]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,18],[19,38]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,2],[3,7],[8,10],[11,13],[14,22],[23,29],[30,32]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,13],[14,32]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,2],[5,9],[10,12],[13,15],[16,18],[19,29],[30,32],[33,35]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,15],[16,35]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各少数民族聚居的地方实行区域自治，设立自治机关，行使自治权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,7],[8,16],[17,23],[24,29]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各少数民族聚居的地方实行区域自治，设立自治机关，行使自治权。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,16],[17,23],[24,29]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各少数民族聚居的地方实行区域自治，设立自治机关，行使自治权。各民族自治地方都是中华人民共和国不可分离的部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,7],[8,16],[17,23],[24,29],[31,38],[39,47],[48,50],[51,53]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各少数民族聚居的地方实行区域自治，设立自治机关，行使自治权。各民族自治地方都是中华人民共和国不可分离的部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,16],[17,23],[24,29],[30,53]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,8],[9,17],[18,20],[21,23]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,23]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[1,7],[8,12],[13,17],[18,20],[21,25],[27,31],[32,36],[37,39]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,20],[21,39]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",5,0,"1","中华人民共和国实行依法治国，建设社会主义法治国家。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"],"spans":[[0,9],[10,13],[14,24]],"unmappedClauses":[]}
 
