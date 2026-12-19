@@ -1,3 +1,4 @@
+import CnLaw.Kernel.LegalModel.NormProjection
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
@@ -48,6 +49,7 @@ formalized_article article10
       , { formalization := fun node =>
             model_phrase root_field applies : (FactStatus → FactStatus → FactStatus) :=
               FactStatus.and =>
+            model_phrase normEffect : CnLaw.LegalModel.RelationalNormEffect := ⟨.definition, none⟩ =>
             model_phrase urbanHoldingCharacter :
               (PropertyAttribution OrgId (ObjectId × ObjectId)) :=
               ⟨urbanLand.state, (urbanLand.holdingRelation, urbanLand.holdingMode)⟩ =>
@@ -658,6 +660,8 @@ formalized_article article10
 end CnLaw.Semantics.Constitution.Land
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLawNormVerify.ArticleAlignment
+import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
@@ -874,4 +878,78 @@ private def transferWithSource (object law provision : CnLaw.Objects.ObjectId)
         (.negated, .negated) &&
       m.expected (.established, .established, .established, taking, requisition, .undetermined) ==
         (.established, .undetermined))
+
+namespace UrbanOwnershipChecks
+open CnLawNormVerify.ArticleAlignment CnLaw.Objects NormSemanticsPilot
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+
+private def current := urbanLandHistory.ruleAt ⟨.amended2018, by decide⟩
+private def statute := CnLawNational.S.Constitution.S001.statute
+private def snapshot : Snapshot :=
+  ⟨statute.id, statute.effectiveDate, CnLawNational.N.Constitution.S001.items, []⟩
+#guard snapshotMatchesSource snapshot statute current.provision.edition
+
+private def articles : List CompiledArticle := normverify_compiled_articles
+private def effects : List CompiledRelation := normverify_relational_effects
+
+private abbrev OwnershipQuery :=
+  FactStatus → (ObjectId → FactStatus) → FactStatus × Option OrgId
+
+-- The independent record describes ownership. The three-valued evidence
+-- policy is a separate check of the executable model, including missing facts.
+private def validOwnership (query : OwnershipQuery) : Bool :=
+  let m := current.expected
+  let holding := urbanLand.urbanHoldingCharacter
+  let statuses : List FactStatus := [.established, .negated, .undetermined]
+  m.city.key == "cn.constitution.art10.urbanArea" && m.land.key == "cn.constitution.art10.land" &&
+  m.state == stateNature.subject.id && holding.subject == m.state &&
+  holding.property == (m.holdingRelation, m.holdingMode) &&
+  m.holdingRelation.key == "cn.constitution.art10.urbanLandHolding" &&
+  m.holdingMode.key == "cn.constitution.art10.stateLandOwnership" &&
+  statuses.all fun force => statuses.all fun land => statuses.all fun city =>
+    let facts := fun key => if key == m.land then land else if key == m.city then city else .undetermined
+    let status := FactStatus.all [force, land, city]
+    m.applies force (land.and city) == status &&
+    query force facts == (status, if status == .established then some stateNature.subject.id else none)
+
+-- Select by the model's versioned source and discovered declaration. The
+-- snapshot supplies no input to the model or the subject/predicate split.
+private def compareOwnership (base : Snapshot) (bindings : List CompiledRelation)
+    (query : OwnershipQuery := urbanLand.ownershipFor) :=
+  let results := comparePayloads base articles bindings fun name sentence effect => do
+    guard (sentence.source == current.reading.source &&
+      name == (``urbanLand.ownershipFor).getPrefix && effect.distribution.isNone &&
+      validOwnership query)
+    simplePredication sentence effect.kind
+  results.filter fun (source, _) => source.provision.article == current.provision.article
+
+private def verdict (base : Snapshot) (bindings : List CompiledRelation)
+    (query : OwnershipQuery := urbanLand.ownershipFor) :=
+  (compareOwnership base bindings query).filterMap fun (source, result) =>
+    if source == current.reading.source then some result else none
+
+#guard verdict snapshot effects == [.agrees]
+#guard (compareOwnership snapshot effects) ==
+  (rows.filter (·.source.provision.edition == snapshot.edition)).map fun row =>
+    (row.source, if row.source == current.reading.source then .agrees else .unavailable)
+#guard verdict snapshot [] == [.unavailable]
+#guard verdict snapshot (effects ++ effects) == [.unavailable]
+#guard verdict { snapshot with items := [] } effects == [.unavailable]
+#guard verdict { snapshot with items := snapshot.items ++ snapshot.items } effects == [.unavailable]
+#guard
+  let earlier := compareOwnership { snapshot with edition := "2004-03-14" } effects
+  !earlier.isEmpty && earlier.all (·.2 == .unavailable)
+#guard verdict { snapshot with items := snapshot.items.map fun item =>
+    { item with rules := item.rules.map fun r => { r with who := r.what, what := r.who } } }
+  effects == [.differs]
+#guard verdict snapshot (effects.map fun row =>
+  { row with effect := { row.effect with kind := .power } }) == [.differs]
+
+-- A query that substitutes parcel evidence for location incorrectly awards
+-- ownership outside the city. Its wording and modality are unchanged.
+#guard verdict snapshot effects (fun force classify =>
+  urbanLand.ownershipFor force fun key =>
+    classify (if key == urbanLand.city then urbanLand.land else key)) == [.unavailable]
+
+end UrbanOwnershipChecks
 CNLAW-END-TESTS -/
