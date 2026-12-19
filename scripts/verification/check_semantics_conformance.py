@@ -288,8 +288,7 @@ def changed_modules(base):
         ["git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base, "HEAD", "--", "CnLaw/Semantics"],
         cwd=ROOT,
     )
-    changed = {module_name_for_path(Path(p)) for p in output.decode().split("\0") if p.endswith(".lean")}
-    return sorted(audit_shared_enumerations(changed))
+    return sorted({module_name_for_path(Path(p)) for p in output.decode().split("\0") if p.endswith(".lean")})
 
 
 def scripts_lean_violations(base, root=ROOT, head="HEAD"):
@@ -471,7 +470,7 @@ def main(argv: list[str] | None = None):
                 "New or rewritten Lean is not allowed in scripts; move it to its owning "
                 "Lean library or reviewed test module:\n" + "\n".join(violations)
             )
-        modules = changed_modules(args.base)
+        modules = sorted(audit_shared_enumerations(set(changed_modules(args.base))))
         pr_number = detect_pr_number(args.pr_number)
         advisory_transition, expires_on = is_grandfathered_pr(
             pr_number, manifest_path=args.transition_manifest

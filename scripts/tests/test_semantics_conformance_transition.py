@@ -37,7 +37,9 @@ class SemanticsConformanceTransitionTests(unittest.TestCase):
                                   ([2], [conformance.module_name_for_path(Path(paths[2]))])]:
             diff = "".join(paths[i] + "\0" for i in indices).encode()
             with self.subTest(indices=indices), patch.object(subprocess, "check_output", return_value=diff):
-                self.assertEqual(conformance.changed_modules("base"), expected)
+                changed = conformance.changed_modules("base")
+                self.assertEqual(changed, [conformance.module_name_for_path(Path(paths[i])) for i in indices])
+                self.assertEqual(sorted(conformance.audit_shared_enumerations(set(changed))), expected)
 
     def test_large_catalog_uses_flat_input_in_order(self):
         names = [f"CnLaw.Semantics.Law.M{i}" for i in range(1600)]
