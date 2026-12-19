@@ -102,20 +102,50 @@ private unsafe def retainedAnchors (owner : Name) (i : ModuleIdx) : MetaM (List 
     result := anchor :: result
   return result
 
+/-- Evaluate every checked selection in the reader's own order. A sentence's
+printed position in the article is not its index in this list. -/
+private def selectedSources {α β : Type} {es : List α}
+    (reader : CnLaw.Edition.Selection es → LegalModel β) : List SourceText :=
+  es.attach.map fun e => (reader e).reading.source
+
+private unsafe def retainedSelections (owner : Name) (i : ModuleIdx)
+    (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List SourceText) := do
+  let env ← getEnv
+  let name := owner.str "modelInEdition"
+  let some (.lam _ _ body _) := (env.find? name).bind (·.value?)
+    | throwError "Missing checked edition reader for {owner}"
+  let args := body.getAppArgs
+  unless env.getModuleIdxFor? name == some i &&
+      body.isAppOf ``CnLaw.Syntax.ArticleSentence.checkedRetainedModelAt && args.size >= 4 &&
+      args[args.size - 4]!.isConstOf (owner.str "retainedSource") &&
+      args[args.size - 3]!.isConstOf (owner.str "retainedSyntax") &&
+      args[args.size - 2]! == mkBVar 0 do
+    throwError "Unexpected retained reader for {owner}"
+  let sources ← Meta.evalExpr (List SourceText) (mkApp (mkConst ``List [0]) (mkConst ``SourceText))
+    (← Meta.mkAppM ``selectedSources #[mkConst name])
+  unless sources.length == sentences.length && sources.all (fun src =>
+      (sources.filter (·.provision.edition == src.provision.edition)).length == 1 &&
+      (sentences.filter (·.source == src)).length == 1) do
+    throwError "Missing or ambiguous retained selection for {owner}"
+  return sources
+
 /-- Edition-local trees have no single OrderedSourceMapping template. Only
 count a unique terminal with the exact role of its typed reader. These rows
 supply positions only and never register a semantic comparison. -/
-private unsafe def realizedMappings (i : ModuleIdx) : MetaM Unit := do
+private unsafe def realizedMappings (i : ModuleIdx)
+    (recordRetained : String → Name → SourceText → MetaM Unit) : MetaM Unit := do
   let env ← getEnv
   for decl in CnLaw.Syntax.articleProjectionTag.ext.getModuleEntries env i do
     let article ← Meta.evalExpr CnLaw.Syntax.ArticleProjection
       (mkConst ``CnLaw.Syntax.ArticleProjection) (mkConst decl)
+    let mut selections : NameMap (List SourceText) := {}
     for sentence in article.sentences do
       let owner := decl.getPrefix.getPrefix ++ sentence.legacyDeclarationKey
       let tree := sentence.tree
       let src := sentence.source
       unless String.join tree.tokens == src.quotation do
         throwError "Inconsistent realized source for {owner}"
+      let mut extra : List (String × Json) := []
       let pieces ← do
         -- A fixed tree can have different printed paragraph numbers. Use its
         -- checked view for the position and the very same syntax for values.
@@ -126,8 +156,17 @@ private unsafe def realizedMappings (i : ModuleIdx) : MetaM Unit := do
             let components ← Meta.mkAppM ``CnLaw.Syntax.ClauseTree.components #[mkConst authored]
             pure (← reviewPieces authored components)
           else
+            let sources ← match selections.find? owner with
+              | some cached => pure cached
+              | none => retainedSelections owner i (article.sentences.filter
+                  (·.legacyDeclarationKey == sentence.legacyDeclarationKey))
+            selections := selections.insert owner sources
+            let some index := sources.findIdx? (· == src)
+              | throwError "Missing retained model at {owner}"
+            extra := [("retainedReader", toJson (owner.str "modelInEdition").toString),
+              ("selectionIndex", toJson index)]
             let readers ← retainedAnchors owner i
-            if readers.isEmpty then continue
+            recordRetained env.header.moduleNames[i]!.toString (owner.str "modelInEdition") src
             let anchors := tree.anchors
             let cells := (PhraseStructure.Tree.terminals tree).map fun (cat, text) =>
               let bound := cat.slot.any fun slot =>
@@ -139,7 +178,7 @@ private unsafe def realizedMappings (i : ModuleIdx) : MetaM Unit := do
             pure (toJson cells)
         else continue
       let p := src.provision
-      IO.println (Json.mkObj (identityFields p.law ++ [
+      IO.println (Json.mkObj (identityFields p.law ++ extra ++ [
         ("kind", toJson "realized_positions"), ("sentence", toJson owner.toString), ("declaration", toJson decl.toString),
         ("module", toJson env.header.moduleNames[i]!.toString),
         ("edition", toJson p.edition), ("article", articleJson p.article),
@@ -147,13 +186,14 @@ private unsafe def realizedMappings (i : ModuleIdx) : MetaM Unit := do
         ("quotation", toJson src.quotation), ("mappedText", Json.arr #[Json.mkObj [
           ("kind", toJson "ordered"), ("terms", Json.arr #[]), ("pieces", toJson pieces)]])])).compress
 
-private unsafe def discoverNormVerifyCore (targetModules? : Option (List String) := none) : MetaM Unit := do
+private unsafe def discoverNormVerifyCore (targetModules? : Option (List String))
+    (recordRetained : String → Name → SourceText → MetaM Unit := fun _ _ _ => pure ()) : MetaM Unit := do
   let env ← getEnv
   for i in [:env.header.moduleNames.size] do
     if let some targets := targetModules? then
       unless targets.contains env.header.moduleNames[i]!.toString do
         continue
-    realizedMappings i
+    realizedMappings i recordRetained
     for decl in editionFamilyTag.ext.getModuleEntries env i do
       let names ← Meta.evalExpr (List CnLaw.Edition.NamedReference)
         (mkApp (mkConst ``List [0]) (mkConst ``CnLaw.Edition.NamedReference))
@@ -353,5 +393,6 @@ unsafe def discoverNormVerify : MetaM Unit :=
   discoverNormVerifyCore none
 
 /-- 按指定模块名白名单输出已编译标记声明，同时保留完整导入环境以解析跨文件模型与类型引用。 -/
-unsafe def discoverNormVerifyFor (targetModules : List String) : MetaM Unit :=
-  discoverNormVerifyCore (some targetModules)
+unsafe def discoverNormVerifyFor (targetModules : List String)
+    (recordRetained : String → Name → SourceText → MetaM Unit := fun _ _ _ => pure ()) : MetaM Unit :=
+  discoverNormVerifyCore (some targetModules) recordRetained

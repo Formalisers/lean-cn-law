@@ -1392,6 +1392,11 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
 # Elaborate the record serializer once per driver. Each article still evaluates
 # its own typed evidence, coverage, review targets and projection diagnoses.
 ARTICLE_PRINTER = """
+private def selectRetained {α β : Type} {editions : List α}
+    (reader : CnLaw.Edition.Selection editions → CnLaw.LegalModel β) (index : Nat)
+    (valid : index < editions.attach.length := by decide) :=
+  reader editions.attach[index]
+
 private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article : CnLaw.ArticleId)
     (rows : List CnLawNormVerify.RecordCoverageRow) (title key : String)
     (verifiedModels verifiedIntroductions : List (String × Bool)) : IO Unit := do
@@ -1413,6 +1418,18 @@ private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article 
 """
 
 
+def coverage_model(binding: dict) -> str:
+    """Specialize only the checked reader paired with this realized sentence."""
+    if binding.get("kind") != "realized_positions":
+        return lean_name(binding["declaration"])
+    reader = lean_name(binding["retainedReader"])
+    index = binding.get("selectionIndex")
+    if (reader != binding["sentence"] + ".modelInEdition"
+            or type(index) is not int or index < 0):
+        raise ValueError(f"Invalid retained model selection: {reader}")
+    return f"(selectRetained {reader} {index})"
+
+
 def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dict]],
                             sources: dict[str, dict], changed: set[str], revision: str = "") -> tuple[str, list[str], int]:
     """Actual extracted-record coverage, not official-text completeness or a
@@ -1421,7 +1438,19 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
     def article_key(b):
         return (b["law"], b["edition"], b["article"], b["suffix"])
 
-    models = [b for b in bindings if b.get("directModel") and b["registration"] == "registered"]
+    # Scoped readers supply quotation evidence only. A position by itself
+    # cannot select a model or contribute any verified semantic evidence.
+    models = [b for b in bindings if (b.get("directModel") or
+              (b.get("kind") == "realized_positions" and "retainedReader" in b))
+              and b["registration"] == "registered"]
+    selected = set()
+    for b in models:
+        if b.get("kind") != "realized_positions":
+            continue
+        identity = (b["module"], b["retainedReader"], b["edition"])
+        if identity in selected:
+            raise ValueError(f"Ambiguous retained model selection: {identity}")
+        selected.add(identity)
     touched = {article_key(b) for b in models if b["module"] in changed}
     by_identity = {}
     for source in sources.values():
@@ -1451,9 +1480,11 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
         verified_introductions = []
         diagnoses = []
         for b in rows:
-            model = lean_name(b["declaration"])
+            model = coverage_model(b)
             imports.append(module_import(b["module"]))
             claims.append(f"(CnLawNormVerify.quotationEvidence ({model}.reading.source) {name})")
+            if b.get("kind") == "realized_positions":
+                continue
             for check in projections.get(model, []):
                 if check["arguments"][-1]["declaration"] != name:
                     continue
@@ -1480,16 +1511,16 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                 diagnoses.append((diagnosis, model, prop))
         count += 1
         title = json.dumps(f"COVERAGE [actual records] {key}: ", ensure_ascii=False)
-        expr = f'CnLawNormVerify.articleRecordCoverage {name} ({lean_name(rows[0]["declaration"])}.provision.article)'
+        expr = f'CnLawNormVerify.articleRecordCoverage {name} ({coverage_model(rows[0])}.provision.article)'
         report.extend(["", f"private def reportCase{count} : IO Unit := do", f"  let rows := {expr}",
                        "    (" + " ++\n     ".join(claims) + ")",
-                       f'  printArticleCoverage {name} ({lean_name(rows[0]["declaration"])}.provision.article) rows',
+                       f'  printArticleCoverage {name} ({coverage_model(rows[0])}.provision.article) rows',
                        f'    {title} {json.dumps(json.dumps(list(key), ensure_ascii=False), ensure_ascii=False)}',
                        f'    [{", ".join(verified_bindings)}] [{", ".join(verified_introductions)}]'])
         if revision:
             encoded_revision = json.dumps(revision, ensure_ascii=False)
             report.extend([f"  let targets := rows.filterMap (fun row => CnLawNormVerify.RecordCoverageRow.reviewTarget? row {name}",
-                           f"    ({lean_name(rows[0]['declaration'])}.provision.article) {encoded_revision})",
+                           f"    ({coverage_model(rows[0])}.provision.article) {encoded_revision})",
                            '  unless targets.isEmpty do IO.println ("REVIEW TARGETS " ++ reprStr targets)'])
             for diagnosis, model, prop in diagnoses:
                 reading_id = json.dumps(model, ensure_ascii=False)

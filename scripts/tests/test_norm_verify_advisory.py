@@ -747,6 +747,30 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertNotIn("Fixture.Comparator.checkedEvidence Fixture.second", driver)
         self.assertNotIn("Fixture.Comparator.checkedEvidence Fixture.other", driver)
 
+    def test_coverage_specializes_compiled_retained_reader_without_awarding_a_verdict(self):
+        from generation.build_norm_verify import render_article_coverage
+        row = dict(kind="realized_positions", registration="registered", law="fixture",
+                   edition="v2", article=1, suffix=0, module="Fixture.Owner", sentence="Fixture.line",
+                   declaration="Fixture.article.reviewProjection", retainedReader="Fixture.line.modelInEdition",
+                   selectionIndex=1)
+        source = dict(declaration="Fixture.snapshot", law="fixture", edition="v2", effective="2000-01-01",
+                      sha256="1"*64, items="Fixture.N.items", statute="Fixture.S.statute", fingerprint="Fixture.S.sha256")
+        def report(*rows):
+            return render_article_coverage(rows, {}, {"Fixture.snapshot":source}, {row["module"]})
+        driver, _, count = report(row, dict(row, edition="v1", selectionIndex=0))
+        self.assertEqual(count, 1)
+        self.assertIn("quotationEvidence ((selectRetained Fixture.line.modelInEdition 1).reading.source)", driver)
+        self.assertNotIn("selectRetained Fixture.line.modelInEdition 0", driver)
+        self.assertNotIn("checkedEvidence", driver)
+        self.assertNotIn("reviewProjection.reading", driver)
+        self.assertEqual(report({k:v for k,v in row.items() if k != "retainedReader"})[2], 0)
+        for bad in (dict(row, retainedReader="Other.line.modelInEdition"),
+                    dict(row, selectionIndex=True), dict(row, selectionIndex=-1)):
+            with self.assertRaises(ValueError):
+                report(bad)
+        with self.assertRaises(ValueError):
+            report(row, row)
+
     def test_article_two_node_identities_preserve_one_exact_enumeration_each(self):
         from generation import build_norm_verify as v
         owner = v.SOVEREIGNTY_OWNER
