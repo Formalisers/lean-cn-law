@@ -1,5 +1,6 @@
 """Author and CI boundary for production article commands."""
 import sys
+import os
 import json
 import subprocess
 import tempfile
@@ -91,6 +92,53 @@ class ArticleBoundary(unittest.TestCase):
             self.assertTrue(all("[]" in msg for msg in errors[:2]))
             self.assertIn("inline source", errors[2])
             self.assertIn("extend kernel inference", errors[2])
+
+    def test_first_conjunct_enters_and_leaves_the_export(self):
+        # Use the real archive and real compiled payload reader. A word still
+        # printed outside a closed window must not inherit its expired binding.
+        subprocess.run(["lake", "build", "CnLawNormVerify.Discovery",
+                        "CnLaw.Generated.Constitution.RetainedParagraphs",
+                        "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],
+                       cwd=ROOT, check=True)
+        source = (ROOT / "Tests/RetainedTree.lean").read_text(encoding="utf-8")
+        header = source.split("private def fixed", 1)[0]
+        fixture = source.split("namespace IndexShadow\n", 1)[1].split("end IndexShadow", 1)[0]
+        reverse = fixture.split('    | NOUN "团结"', 1)[0] + r'''    | NOUN collect_selected qualities
+      | NOUN "团结" =>
+          model_word unity : CnLaw.Objects.ObjectId := ⟨"unity"⟩ =>
+            { explanation := "共同首项。", value := .term unity }
+      | PUNCT "、" through .amended2004
+      | NOUN "互助" .conj through .amended2004 =>
+          model_word aid : CnLaw.Objects.ObjectId := ⟨"aid"⟩ =>
+            { explanation := "仅旧版参与本组。", value := .term aid }
+    | NOUN "互助" retained_from .amended2018
+    | ADJ "和谐" retained_from .amended2018
+    | NOUN "关系"
+    | PUNCT "。"
+#guard (varied.modelAt .amended2004).any (·.expected == [⟨"unity"⟩, ⟨"aid"⟩])
+#guard (varied.modelAt .amended2018).any (·.expected == [⟨"unity"⟩])
+'''
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "WindowExport.lean"
+            path.write_text(header + "namespace Entering\n" + fixture + "\nend Entering\n"
+                            + "namespace Leaving\n" + reverse + "\nend Leaving\n", encoding="utf-8")
+            subprocess.run(["lake", "env", "lean", f"--root={folder}", "-o",
+                            str(path.with_suffix(".olean")), str(path)], cwd=ROOT, check=True)
+            env = os.environ.copy()
+            env["LEAN_PATH"] = os.pathsep.join(filter(None, [folder, env.get("LEAN_PATH")]))
+            result = subprocess.run(["lake", "env", "lean", "--stdin"], cwd=ROOT, env=env,
+                                    input='import WindowExport\nimport CnLawNormVerify.Discovery\n'
+                                          '#eval show Lean.MetaM Unit from discoverNormVerifyFor ["WindowExport"]\n',
+                                    stdout=subprocess.PIPE, encoding="utf-8", check=True)
+        rows = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
+        selected = [(r["sentence"], r["edition"], [text for text, bound in r["mappedText"][0]["pieces"] if bound])
+                    for r in rows if r["kind"] == "realized_positions" and r["sentence"].endswith(".varied")]
+        self.assertCountEqual(selected, [
+            ("Entering.varied", "2004-03-14", ["互助"]),
+            ("Entering.varied", "2018-03-11", ["互助", "和谐"]),
+            ("Leaving.varied", "2004-03-14", ["团结", "互助"]),
+            ("Leaving.varied", "2018-03-11", ["团结"]),
+        ])
 
     def test_phrase_windows_against_independent_printings(self):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
