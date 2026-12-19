@@ -301,25 +301,35 @@ theorem art52_penalty_iff (p : LawyerPenaltyProposal) :
 @[legal_model] def art53PenaltyValid : LegalModel (LawyerPenaltyProposal → Bool) :=
   ⟨{ source := art53Violations.reading.source
      methods := [.literal]
-     conclusion := "非情节严重由市/区部门处 6–12 个月停业、≤ 5000000 分罚款并没收违法所得；情节严重须由省级部门吊销律师执业证书。"
-     scopeNote := "仅核第 53 条第 1 款行政处罚权限与幅度，刑事责任另依刑法。"
+     conclusion := "非情节严重由市/区部门处 6–12 个月停业、≤ 5000000 分罚款并没收违法所得；情节严重由省级部门吊销律师执业证书、没收违法所得，且方案所列罚款亦不得超过 5000000 分法定上限。"
+     scopeNote := "仅核第 53 条第 1 款行政处罚权限与幅度，刑事责任另依刑法；情节严重吊证分支不再要求警告或停业月数，但仍拒绝超过 5000000 分（5 万元）的超限罚款。"
      externalFacts := ["处罚机关层级、情节严重认定、罚没金额、停业月数及是否吊证。"] },
    fun p =>
      if p.severe then
-       p.organ == .provincial && p.revocationOrdered && p.confiscatedGainFen == p.illegalGainFen
+       p.organ == .provincial && p.revocationOrdered &&
+       p.fineFen ≤ 5_000_000 && p.confiscatedGainFen == p.illegalGainFen
      else
        p.organ == .municipalOrDistrict && !p.revocationOrdered &&
        6 ≤ p.suspensionMonths && p.suspensionMonths ≤ 12 &&
        p.fineFen ≤ 5_000_000 && p.confiscatedGainFen == p.illegalGainFen⟩
 
+/-- 第 53 条第 1 款全称充要定理：分别锁定情节严重（省级吊证 + 罚款 ≤ 5000000 分 + 全额没收）与
+一般情节（市/区级 + 不吊证 + 6–12 月停业 + 罚款 ≤ 5000000 分 + 全额没收）两支，
+并附严重分支零罚款通过与 5,000,001 分超限拒绝、一般分支市/区级合格与超限拒绝的正反对照。 -/
 theorem art53_penalty_iff (p : LawyerPenaltyProposal) :
-    art53PenaltyValid.expected p = true ↔
+    (art53PenaltyValid.expected p = true ↔
       if p.severe then
-        p.organ = .provincial ∧ p.revocationOrdered = true ∧ p.confiscatedGainFen = p.illegalGainFen
+        p.organ = .provincial ∧ p.revocationOrdered = true ∧
+        p.fineFen ≤ 5_000_000 ∧ p.confiscatedGainFen = p.illegalGainFen
       else
         p.organ = .municipalOrDistrict ∧ p.revocationOrdered = false ∧
         6 ≤ p.suspensionMonths ∧ p.suspensionMonths ≤ 12 ∧
-        p.fineFen ≤ 5_000_000 ∧ p.confiscatedGainFen = p.illegalGainFen := by
+        p.fineFen ≤ 5_000_000 ∧ p.confiscatedGainFen = p.illegalGainFen) ∧
+    art53PenaltyValid.expected ⟨.provincial, true, false, 0, 0, true, 0, 0⟩ = true ∧
+    art53PenaltyValid.expected ⟨.provincial, true, false, 5_000_001, 0, true, 0, 0⟩ = false ∧
+    art53PenaltyValid.expected ⟨.municipalOrDistrict, false, false, 5_000_000, 6, false, 0, 0⟩ = true ∧
+    art53PenaltyValid.expected ⟨.municipalOrDistrict, false, false, 5_000_001, 6, false, 0, 0⟩ = false := by
+  refine ⟨?_, by decide, by decide, by decide, by decide⟩
   cases hs : p.severe <;> simp [art53PenaltyValid, hs, and_assoc]
 
 @[legal_model] def art53IntentionalCrimeRevocation :
@@ -411,14 +421,15 @@ theorem art53_intentional_crime_revocation_iff (l c i : FactStatus) (o : Justice
        ⟨.inEdition ⟨"cn_04_027", "2026-09-01"⟩ 54 "2"
         "律师事务所因前款违法行为受到处罚的，对其负责人视情节轻重，给予警告或者处二万元以下的罚款。",
         .relatedProvision, "负责人罚则：警告或 ≤ 2000000 分罚款。"⟩]
-     conclusion := "律所一般处罚限市/区级（警告或 1–6 月停业整顿，≤ 10000000 分罚款），情节特别严重由省级吊证；负责人须在警告或 ≤ 2000000 分罚款范围内择一或并核。"
-     scopeNote := "第一款“警告、停业整顿一个月以上六个月以下”视情节择用其一或合并。"
+     conclusion := "律所一般处罚限市/区级（警告或 1–6 月停业整顿，≤ 10000000 分罚款，全额没收违法所得）；情节特别严重由省级吊证并全额没收，且所列律所罚款亦不得超过 10000000 分上限；负责人须在警告或 ≤ 2000000 分罚款范围内核验。"
+     scopeNote := "第一款“警告、停业整顿一个月以上六个月以下”视情节择用其一或合并；情节特别严重分支不再要求律所警告或停业整顿月数，但仍拒绝超过 10000000 分（10 万元）的超限罚款。"
      externalFacts := ["处罚机关层级、情节特别严重认定、律所及负责人罚没数额与整顿月数。"] },
    fun p =>
      let headOk := (p.headWarningGiven || p.headFineFen > 0) && p.headFineFen ≤ 2_000_000
      let firmOk :=
        if p.especiallySevere then
-         p.organ == .provincial && p.revocationOrdered && p.confiscatedGainFen == p.illegalGainFen
+         p.organ == .provincial && p.revocationOrdered &&
+         p.firmFineFen ≤ 10_000_000 && p.confiscatedGainFen == p.illegalGainFen
        else
          p.organ == .municipalOrDistrict && !p.revocationOrdered &&
          (p.warningGiven || (1 ≤ p.suspensionRectificationMonths && p.suspensionRectificationMonths ≤ 6)) &&
@@ -426,20 +437,40 @@ theorem art53_intentional_crime_revocation_iff (l c i : FactStatus) (o : Justice
          p.firmFineFen ≤ 10_000_000 && p.confiscatedGainFen == p.illegalGainFen
      firmOk && headOk⟩
 
+/-- 第 54 条律所及负责人处罚方案真双条件全称充要定理：
+分别锁定情节特别严重（省级吊证 + 律所罚款 ≤ 10000000 分 + 全额没收）与一般情节（市/区级 + 不吊证 + 警告或 1–6 月停业整顿 + 律所罚款 ≤ 10000000 分 + 全额没收）两支以及负责人罚则，
+并附市/区级一般处罚与省级特别严重零罚款的合格对照及两支超 10 万元一分（10,000,001 分）的越界拒绝。 -/
 theorem art54_firm_and_head_penalty_iff (p : FirmPenaltyProposal) :
-    art54FirmAndHeadPenaltyValid.expected p = true →
-      p.headFineFen ≤ 2_000_000 ∧
-      (p.especiallySevere = true → p.organ = .provincial ∧ p.revocationOrdered = true) ∧
-      (p.especiallySevere = false → p.organ = .municipalOrDistrict ∧ p.firmFineFen ≤ 10_000_000) := by
+    (art54FirmAndHeadPenaltyValid.expected p = true ↔
+      ((p.headWarningGiven = true ∨ 0 < p.headFineFen) ∧ p.headFineFen ≤ 2_000_000) ∧
+      if p.especiallySevere then
+        p.organ = .provincial ∧ p.revocationOrdered = true ∧
+        p.firmFineFen ≤ 10_000_000 ∧ p.confiscatedGainFen = p.illegalGainFen
+      else
+        p.organ = .municipalOrDistrict ∧ p.revocationOrdered = false ∧
+        (p.warningGiven = true ∨ (1 ≤ p.suspensionRectificationMonths ∧ p.suspensionRectificationMonths ≤ 6)) ∧
+        (p.suspensionRectificationMonths = 0 ∨ (1 ≤ p.suspensionRectificationMonths ∧ p.suspensionRectificationMonths ≤ 6)) ∧
+        p.firmFineFen ≤ 10_000_000 ∧ p.confiscatedGainFen = p.illegalGainFen) ∧
+    art54FirmAndHeadPenaltyValid.expected
+      ⟨.municipalOrDistrict, false, true, 0, 10_000_000, false, 0, 0, true, 0⟩ = true ∧
+    art54FirmAndHeadPenaltyValid.expected
+      ⟨.provincial, true, false, 0, 0, true, 0, 0, true, 0⟩ = true ∧
+    art54FirmAndHeadPenaltyValid.expected
+      ⟨.provincial, true, false, 0, 10_000_001, true, 0, 0, true, 0⟩ = false ∧
+    art54FirmAndHeadPenaltyValid.expected
+      ⟨.municipalOrDistrict, false, true, 0, 10_000_001, false, 0, 0, true, 0⟩ = false := by
+  refine ⟨?_, by decide, by decide, by decide, by decide⟩
   cases hs : p.especiallySevere with
   | true =>
-    simp only [art54FirmAndHeadPenaltyValid, hs, ite_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, true_implies, Bool.true_eq_false, false_implies, and_true]
-    intro h
-    exact ⟨h.2.2, h.1.1.1, h.1.1.2⟩
+    simp only [art54FirmAndHeadPenaltyValid, hs, ite_true, Bool.and_eq_true, Bool.or_eq_true,
+      beq_iff_eq, decide_eq_true_eq, gt_iff_lt]
+    exact ⟨fun ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5, h6⟩ => ⟨⟨h5, h6⟩, h1, h2, h3, h4⟩,
+           fun ⟨⟨h5, h6⟩, h1, h2, h3, h4⟩ => ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5, h6⟩⟩
   | false =>
-    simp only [art54FirmAndHeadPenaltyValid, hs, Bool.false_eq_true, ite_false, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, false_implies, true_implies, true_and]
-    intro h
-    exact ⟨h.2.2, h.1.1.1.1.1.1, h.1.1.2⟩
+    simp only [art54FirmAndHeadPenaltyValid, hs, Bool.false_eq_true, ite_false, Bool.and_eq_true,
+      Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq, decide_eq_true_eq, gt_iff_lt]
+    exact ⟨fun ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7, h8⟩ => ⟨⟨h7, h8⟩, h1, h2, h3, h4, h5, h6⟩,
+           fun ⟨⟨h7, h8⟩, h1, h2, h3, h4, h5, h6⟩ => ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7, h8⟩⟩
 
 /-! ## 第 55 条：累犯升级规则（精确公历期间）与停业期内再犯字面盲区 -/
 
@@ -572,33 +603,76 @@ theorem art56_county_referral_only_iff (w : FactStatus) :
       ("三年内未受过停止执业处罚", [.fromImpositionDate]),
       ("处罚期满未逾三年", [.fromExpirationDate])] }
 
+/-- 第 57 条第 1 款六个月以上停止执业期满未逾三年禁任合伙人（显式接入处罚决定日 `impositionDate : Option Ymd`）：
+- 停业月数 `< 6`：不触发本款（`.negated`）；
+- 缺少处罚决定日（`none`）、日期非法或期满日早于决定日（`expirationDate < impositionDate`）：fail-closed 保留 `.undetermined`；
+- 决定前（`evalDate < impositionDate`）：尚未受该次处罚，返回 `.negated`（杜绝将未来处罚回溯适用）；
+- 执行中（`impositionDate ≤ evalDate < expirationDate`）：停业尚未期满，本模型按执行期亦不得担任合伙人口径返回 `.established`（执行期解释差异不改变决定前反例）；
+- 期满后（`expirationDate ≤ evalDate`）：精确按 `expirationDate` 起算 3 公历年，未逾三年返回 `.established`，届满后返回 `.negated`。 -/
 @[legal_model] def art57PartnerBar :
-    LegalModel (Nat → Ymd → Ymd → FactStatus) :=
+    LegalModel (Nat → Option Ymd → Ymd → Ymd → FactStatus) :=
   ⟨{ source := threeYearAnchorReadings.reading.source
      methods := [.literal]
-     conclusion := "停止执业达到 6 个月以上（含 6 个月），且评估日处于处罚期满后 3 公历年以内（含届满日），禁止担任合伙人。"
-     scopeNote := "日期非法或早于期满日时，若评估日处于停业执行中亦未逾三年；此处以合法期满日与评估日为前提。"
-     externalFacts := ["停止执业月数、处罚期满日与拟任合伙人评估日。"] },
-   fun suspensionMonths expirationDate evalDate =>
+     conclusion := "停止执业达到 6 个月以上（含 6 个月）时，须核验处罚决定日：缺证保留未定；评估日早于处罚决定日（尚未受罚）不触发禁任；停业执行中（决定日至期满日前）与期满后 3 公历年内（含届满日）禁止担任合伙人；逾三年解禁。"
+     scopeNote := "执行中采用“停业尚未期满亦受限”口径（若另作严格字面仅核期满后之解释，不影响决定前必然不触发之反例）；缺失处罚决定日或日期时序倒置一律返回 undetermined。"
+     externalFacts := ["停止执业月数、处罚决定日（缺证为 none）、处罚期满日与拟任合伙人评估日。"] },
+   fun suspensionMonths impositionDate expirationDate evalDate =>
      if suspensionMonths < 6 then .negated
      else if !expirationDate.valid || !evalDate.valid then .undetermined
-     else if evalDate.lt expirationDate then .established
      else
-       match calendarPeriodEnd expirationDate (.years 3) with
-       | .determined endDay => .ofBool (evalDate.le endDay)
-       | .unknown _ => .undetermined⟩
+       match impositionDate with
+       | none => .undetermined
+       | some impDate =>
+         if !impDate.valid || expirationDate.lt impDate then .undetermined
+         else if evalDate.lt impDate then .negated
+         else if evalDate.lt expirationDate then .established
+         else
+           match calendarPeriodEnd expirationDate (.years 3) with
+           | .determined endDay => .ofBool (evalDate.le endDay)
+           | .unknown _ => .undetermined⟩
 
-theorem art57_partner_bar_iff (m : Nat) (expDate evalDate endDay : Ymd)
-    (hvalid : expDate.valid = true ∧ evalDate.valid = true ∧ evalDate.lt expDate = false)
+/-- 第 57 条第 1 款四阶段全称边界定理（缺证、决定前、执行中、期满后）：
+1. 缺证（`impositionDate = none`）且 `6 ≤ m`、日期有效时，恒返回 `.undetermined`；
+2. 决定前（`evalDate < impDate`）不论月数多少均返回 `.negated`（复验 2028-01-01 决定、2028-07-01 期满、2027-12-01 评估返回 `.negated`）；
+3. 执行中（`impDate ≤ evalDate < expDate`）返回 `.established` 当且仅当 `6 ≤ m`（复验 2028-04-01 返回 `.established`）；
+4. 期满后（`expDate ≤ evalDate`）返回 `.established` 当且仅当 `6 ≤ m ∧ evalDate ≤ endDay`（复验 2028-08-01 返回 `.established`、2031-07-02 返回 `.negated`）。 -/
+theorem art57_partner_bar_iff (m : Nat) (impDate expDate evalDate endDay : Ymd)
+    (hvalid : impDate.valid = true ∧ expDate.valid = true ∧ evalDate.valid = true)
+    (horder : expDate.lt impDate = false)
     (hend : calendarPeriodEnd expDate (.years 3) = .determined endDay) :
-    art57PartnerBar.expected m expDate evalDate = .established ↔
-      6 ≤ m ∧ evalDate.le endDay = true := by
-  by_cases hm : m < 6
-  · simp [art57PartnerBar, hm]; omega
-  · simp only [art57PartnerBar, hm, ite_false, hvalid.1, hvalid.2.1, hvalid.2.2,
-      Bool.not_true, Bool.false_or, hend]
-    have hge : 6 ≤ m := by omega
-    cases hle : evalDate.le endDay <;> simp [FactStatus.ofBool, hge]
+    ((6 ≤ m → art57PartnerBar.expected m none expDate evalDate = .undetermined) ∧
+     (evalDate.lt impDate = true → art57PartnerBar.expected m (some impDate) expDate evalDate = .negated) ∧
+     (evalDate.lt impDate = false → evalDate.lt expDate = true →
+       (art57PartnerBar.expected m (some impDate) expDate evalDate = .established ↔ 6 ≤ m)) ∧
+     (evalDate.lt impDate = false → evalDate.lt expDate = false →
+       (art57PartnerBar.expected m (some impDate) expDate evalDate = .established ↔
+         6 ≤ m ∧ evalDate.le endDay = true))) ∧
+    art57PartnerBar.expected 6 none ⟨2028, 7, 1⟩ ⟨2027, 12, 1⟩ = .undetermined ∧
+    art57PartnerBar.expected 6 (some ⟨2028, 1, 1⟩) ⟨2028, 7, 1⟩ ⟨2027, 12, 1⟩ = .negated ∧
+    art57PartnerBar.expected 6 (some ⟨2028, 1, 1⟩) ⟨2028, 7, 1⟩ ⟨2028, 4, 1⟩ = .established ∧
+    art57PartnerBar.expected 6 (some ⟨2028, 1, 1⟩) ⟨2028, 7, 1⟩ ⟨2028, 8, 1⟩ = .established ∧
+    art57PartnerBar.expected 6 (some ⟨2028, 1, 1⟩) ⟨2028, 7, 1⟩ ⟨2031, 7, 2⟩ = .negated := by
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, by decide, by decide, by decide, by decide, by decide⟩
+  · intro hge
+    have hnot : ¬ (m < 6) := by omega
+    simp [art57PartnerBar, hnot, hvalid.2.1, hvalid.2.2]
+  · intro hpre
+    by_cases hm : m < 6
+    · simp [art57PartnerBar, hm]
+    · simp [art57PartnerBar, hm, hvalid.1, hvalid.2.1, hvalid.2.2, horder, hpre]
+  · intro hnotPre hdur
+    by_cases hm : m < 6
+    · have hlt : ¬ (6 ≤ m) := by omega
+      simp [art57PartnerBar, hm, hlt]
+    · have hge : 6 ≤ m := by omega
+      simp [art57PartnerBar, hm, hge, hvalid.1, hvalid.2.1, hvalid.2.2, horder, hnotPre, hdur]
+  · intro hnotPre hnotDur
+    by_cases hm : m < 6
+    · simp [art57PartnerBar, hm]; omega
+    · simp only [art57PartnerBar, hm, ite_false, hvalid.1, hvalid.2.1, hvalid.2.2, horder,
+        hnotPre, hnotDur, Bool.not_true, Bool.false_or, hend]
+      have hge : 6 ≤ m := by omega
+      cases hle : evalDate.le endDay <;> simp [FactStatus.ofBool, hge]
 
 /-- 按第 17 条第（三）项与第 57 条第 1 款不同起算点计算三年窗口内是否受限。
 若任一日期非法或期满日早于处罚决定日（`expirationDate.lt impositionDate`），返回 `.undetermined`；
@@ -641,8 +715,8 @@ theorem art52_art53_art57_six_month_boundary_and_start_point_divergence :
     let p6Art53 : LawyerPenaltyProposal := ⟨.municipalOrDistrict, false, false, 0, 6, false, 0, 0⟩
     art52PenaltyValid.expected p6Art52 = true ∧
     art53PenaltyValid.expected p6Art53 = true ∧
-    art57PartnerBar.expected 6 ⟨2027, 1, 1⟩ ⟨2029, 6, 1⟩ = .established ∧
-    art57PartnerBar.expected 5 ⟨2027, 1, 1⟩ ⟨2027, 6, 1⟩ = .negated ∧
+    art57PartnerBar.expected 6 (some ⟨2026, 7, 1⟩) ⟨2027, 1, 1⟩ ⟨2029, 6, 1⟩ = .established ∧
+    art57PartnerBar.expected 5 (some ⟨2026, 8, 1⟩) ⟨2027, 1, 1⟩ ⟨2027, 6, 1⟩ = .negated ∧
     founderThreeYearWindow.expected .fromImpositionDate 5 ⟨2026, 8, 1⟩ ⟨2027, 1, 1⟩ ⟨2027, 6, 1⟩ = .established ∧
     founderThreeYearWindow.expected .fromImpositionDate 12 ⟨2026, 1, 1⟩ ⟨2027, 1, 1⟩ ⟨2029, 6, 1⟩ = .negated ∧
     founderThreeYearWindow.expected .fromExpirationDate 12 ⟨2026, 1, 1⟩ ⟨2027, 1, 1⟩ ⟨2029, 6, 1⟩ = .established := by
@@ -734,14 +808,54 @@ theorem art58_civil_liability_and_ordinary_negligence_shield :
     let grossFault : FirmCivilLiabilityFacts :=
       ⟨.negated, .established, .established, .established, .negated, .established⟩
     art58FirmLiabilityAndRecourse.expected ordinaryFault = (.established, .negated) ∧
-    art58FirmLiabilityAndRecourse.expected grossFault = (.established, .established) := by
-  decide
+    art58FirmLiabilityAndRecourse.expected grossFault = (.established, .established) ∧
+    (∀ f : FirmCivilLiabilityFacts,
+      ((art58FirmLiabilityAndRecourse.expected f).1 = .established ↔
+        (f.unlawfulPractice = .established ∨ f.lawyerFault = .established) ∧
+        f.causedClientLoss = .established) ∧
+      ((art58FirmLiabilityAndRecourse.expected f).2 = .established ↔
+        (f.unlawfulPractice = .established ∨ f.lawyerFault = .established) ∧
+        f.causedClientLoss = .established ∧
+        f.firmCompensated = .established ∧
+        (f.lawyerIntentional = .established ∨ f.lawyerGrossNegligence = .established))) := by
+  refine ⟨by decide, by decide, ?_⟩
+  intro f
+  simp [art58FirmLiabilityAndRecourse, FactStatus.and_eq_established_iff, fs_or_eq_established,
+    and_assoc]
 
-/-- 第 59 条无证人员以律师名义从事法律服务业务的行政处罚与违法所得 1–5 倍罚款。 -/
+/-- 第 59 条“所在地的县级以上地方人民政府司法行政部门”处罚权限层级（含非县级以上对照层级）。 -/
+@[legal_model, legal_non_action] inductive Art59OrganTier where
+  | belowCounty | county | municipalOrDistrict | provincial
+  deriving DecidableEq, Repr
+
+attribute [legal_auxiliary "非县级以上地方人民政府司法行政部门的对照层级，用于检验第 59 条县级以上权限门槛"] Art59OrganTier.belowCounty
+
+@[legal_model] def art59CompetentOrgans : LegalModel (List Art59OrganTier) :=
+  ⟨{ source := .inEdition ⟨"cn_04_027", "2026-09-01"⟩ 59 "1"
+        "没有取得律师执业证书的人员以律师名义从事法律服务业务的，由所在地的县级以上地方人民政府司法行政部门责令停止非法执业，没收违法所得，处违法所得一倍以上五倍以下的罚款。"
+     methods := [.literal, .systematic]
+     supporting := [⟨justiceAdminLevels.reading.source, .relatedProvision,
+       "对照第 56 条：县级司法行政部门对执业律师和律所仅具建议权、无直接处罚权，但在第 59 条下属“县级以上地方人民政府司法行政部门”，享有直接处罚权。"⟩]
+     conclusion := "第 59 条的直接处罚主体为所在地的县级以上地方人民政府司法行政部门，涵盖县级、设区的市级/直辖市区级与省级，排除县级以下层级。"
+     scopeNote := "独立刻画第 59 条行政处罚层级权限，与第 56 条形成直接权限对照。" },
+   [.county, .municipalOrDistrict, .provincial]⟩
+
+@[legal_model] def art59CompetentOrgansTerms :
+    LegalModel.EnumerationMapping art59CompetentOrgans :=
+  { entries := [
+      ("县级以上地方人民政府司法行政部门", [.county, .municipalOrDistrict, .provincial])] }
+
+@[legal_model] def art59OrganCompetence : LegalModel (Art59OrganTier → FactStatus) :=
+  ⟨art59CompetentOrgans.reading,
+   fun tier =>
+     match tier with
+     | .belowCounty => .negated
+     | .county | .municipalOrDistrict | .provincial => .established⟩
+
+/-- 第 59 条无证人员以律师名义从事法律服务业务的行为构成与违法所得 1–5 倍罚款核验输入。 -/
 @[legal_model] structure Art59UnlicensedSanctionFacts where
   hasLawyerCertificate : FactStatus
   usesLawyerTitleForLegalService : FactStatus
-  organ : JusticeAdminLevel
   illegalGainFen : Nat
   fineFen : Nat
 
@@ -750,9 +864,9 @@ theorem art58_civil_liability_and_ordinary_negligence_shield :
   ⟨{ source := .inEdition ⟨"cn_04_027", "2026-09-01"⟩ 59 "1"
         "没有取得律师执业证书的人员以律师名义从事法律服务业务的，由所在地的县级以上地方人民政府司法行政部门责令停止非法执业，没收违法所得，处违法所得一倍以上五倍以下的罚款。"
      methods := [.literal]
-     conclusion := "县级以上（含县级、市/区级、省级）地方司法行政部门对无证以律师名义从事法律服务者责令停止、没收违法所得，并处违法所得 1–5 倍罚款；原文未设无违法所得时的定额罚款兜底。"
-     scopeNote := "输出（是否触发本条处罚构成要件，所拟罚款是否落在法定 1–5 倍闭区间内）。"
-     externalFacts := ["是否持律师证、是否以律师名义从事法律服务、处罚机关、违法所得数额（分）与罚款数额（分）。"] },
+     conclusion := "对无证以律师名义从事法律服务者责令停止、没收违法所得，并处违法所得 1–5 倍罚款；原文未设无违法所得时的定额罚款兜底。机关权限另由 `art59OrganCompetence` 独立判定。"
+     scopeNote := "输出（是否触发本条处罚构成要件，所拟罚款是否落在法定 1–5 倍闭区间内）；处罚机关层级权限由 `art59OrganCompetence` 单独核验。"
+     externalFacts := ["是否持律师证、是否以律师名义从事法律服务、违法所得数额（分）与罚款数额（分）。"] },
    fun f =>
      let triggered := f.hasLawyerCertificate.not.and f.usesLawyerTitleForLegalService
      let fineInRange := f.illegalGainFen ≤ f.fineFen && f.fineFen ≤ 5 * f.illegalGainFen
@@ -773,10 +887,10 @@ theorem art59_unlicensed_penalty_iff (f : Art59UnlicensedSanctionFacts) :
       f.hasLawyerCertificate = .negated ∧
       f.usesLawyerTitleForLegalService = .established ∧
       f.illegalGainFen ≤ f.fineFen ∧ f.fineFen ≤ 5 * f.illegalGainFen) ∧
-    art59UnlicensedPenalty.expected ⟨.negated, .established, f.organ, 100, 501⟩ = (.established, false) ∧
-    art59UnlicensedPenalty.expected ⟨.negated, .established, f.organ, 100, 500⟩ = (.established, true) ∧
-    art59UnlicensedPenalty.expected ⟨.negated, .established, f.organ, 100, 99⟩ = (.established, false) ∧
-    art59UnlicensedPenalty.expected ⟨.undetermined, .established, f.organ, 100, 200⟩ = (.undetermined, true) := by
+    art59UnlicensedPenalty.expected ⟨.negated, .established, 100, 501⟩ = (.established, false) ∧
+    art59UnlicensedPenalty.expected ⟨.negated, .established, 100, 500⟩ = (.established, true) ∧
+    art59UnlicensedPenalty.expected ⟨.negated, .established, 100, 99⟩ = (.established, false) ∧
+    art59UnlicensedPenalty.expected ⟨.undetermined, .established, 100, 200⟩ = (.undetermined, true) := by
   refine ⟨?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl⟩
   · simp only [art59UnlicensedPenalty, FactStatus.and_eq_established_iff, fs_not_eq_established]
   · simp only [art59UnlicensedPenalty]
@@ -787,10 +901,10 @@ theorem art59_unlicensed_penalty_iff (f : Art59UnlicensedSanctionFacts) :
 
 /-- 缺陷证明 L2（对应审计线索 `6fd77daaf6cb`）：第 59 条仅以违法所得 1–5 倍计罚而无定额兜底，
 零违法所得时任何合法罚款均被迫归零（`fineFen = 0`），1 元（100 分）所得时罚款上限仅 5 元（500 分）。 -/
-theorem art59_zero_gain_forces_zero_fine (org : JusticeAdminLevel) (fineFen : Nat) :
-    ((art59UnlicensedPenalty.expected ⟨.negated, .established, org, 0, fineFen⟩).2 = true ↔
+theorem art59_zero_gain_forces_zero_fine (fineFen : Nat) :
+    ((art59UnlicensedPenalty.expected ⟨.negated, .established, 0, fineFen⟩).2 = true ↔
       fineFen = 0) ∧
-    ((art59UnlicensedPenalty.expected ⟨.negated, .established, org, 100, fineFen⟩).2 = true →
+    ((art59UnlicensedPenalty.expected ⟨.negated, .established, 100, fineFen⟩).2 = true →
       fineFen ≤ 500) := by
   constructor
   · simp [art59UnlicensedPenalty]
@@ -801,23 +915,28 @@ theorem art59_zero_gain_forces_zero_fine (org : JusticeAdminLevel) (fineFen : Na
 /-- 缺陷证明 L3（第 16 条与第 59 条无证代理覆盖断层）：
 无证人员未冒用“律师”名义，在无法定例外情形下从事诉讼代理或辩护，明确违反第 16 条后段禁令，
 却不满足第 59 条“以律师名义从事法律服务业务”的处罚要件。 -/
-theorem art16_vs_art59_unlicensed_litigation_without_title_gap (org : JusticeAdminLevel) :
+theorem art16_vs_art59_unlicensed_litigation_without_title_gap :
     let conduct : UnlicensedConduct := ⟨.negated, .negated, .established, .negated⟩
-    let sanctionInput : Art59UnlicensedSanctionFacts := ⟨.negated, .negated, org, 100_000, 100_000⟩
+    let sanctionInput : Art59UnlicensedSanctionFacts := ⟨.negated, .negated, 100_000, 100_000⟩
     (unlicensedProhibition.expected conduct).2 = .established ∧
     (art59UnlicensedPenalty.expected sanctionInput).1 = .negated := by
-  cases org <;> decide
+  decide
 
 /-- 缺陷证明 L6（县级权限不对称与第 57 条第 2 款吊销/撤销用语不对称）：
-（1）县级司法行政部门无权直接处罚执业律师（第 56 条仅能建议），却可直接处罚无证执业者（第 59 条）；
+（1）直接指向两项权限判断模型：`art56CountySupervision` 对县级执业律师监管仅给建议权、无直接处罚权（`.negated`），
+而 `art59OrganCompetence` 对县级及以上（含县级、市/区级、省级）均赋直接处罚权（`.established`）、仅排除县级以下（`.negated`），并附第 59 条构成与金额算例；
 （2）依第 12 条被撤销并注销证书而非被“吊销”者，不落入第 57 条第 2 款字面禁令。 -/
 theorem art56_art59_county_competence_and_art57_revocation_asymmetry :
-    (art56CountySupervision.expected .county .established).2 = .negated ∧
-    (art59UnlicensedPenalty.expected ⟨.negated, .established, .county, 100_000, 200_000⟩) =
+    (art56CountySupervision.expected .county .established) = (.established, .negated) ∧
+    art59OrganCompetence.expected .county = .established ∧
+    art59OrganCompetence.expected .belowCounty = .negated ∧
+    (∀ t : Art59OrganTier, art59OrganCompetence.expected t = .established ↔ t ≠ .belowCounty) ∧
+    (art59UnlicensedPenalty.expected ⟨.negated, .established, 100_000, 200_000⟩) =
       (.established, true) ∧
     art57RevokedLitigationBar.expected ⟨.negated, .established, .negated, .negated, .established⟩ =
       .negated := by
-  decide
+  refine ⟨rfl, rfl, rfl, ?_, rfl, rfl⟩
+  intro t; cases t <;> decide
 
 /-- 第 60 条司法行政部门工作人员滥用职权、玩忽职守的刑事与处分双轨追责。 -/
 @[legal_model] def art60JusticeStaffLiability :

@@ -242,15 +242,19 @@ theorem art29_verification_duty_iff (f : VerificationDutyFacts) :
    none⟩
 
 /-- 缺陷证明 N1（对应既有待证账本线索 `6b004423f5a0`）：
-（1）对任意大的目标总经过工作日数 `extraDays : Nat`，存在 `countableWorkdays = 15` 且总经过工作日达到
-`15 + extraDays` 的情形，在《公证法》第 30 条字面规则下仍判定为“未超过 15 个工作日期限”；
-（2）第 31 条对不予办理决定未设任何法定期限（`none`），与第 30 条无上限排除叠加后，申请人可能长期既拿不到公证书也等不到拒绝决定。 -/
+（1）对任意计入工作日数 `c`、排除工作日数 `e` 及是否存在第 31 条不予办理事由 `r`，全称证成第 30 条时限判定返回 `true` 当且仅当 `c ≤ 15`（故计入 15 日伴任意长排除期仍未超期，而计入 16 日即判定超期）；
+（2）第 31 条模型返回 `none` 仅表示《公证法》第 31 条条内未对作出不予办理决定设定法定工作日上限，不单独证明公证机构在实务中必然不作拒绝决定。 -/
 theorem art30_art31_unbounded_exclusion_and_missing_refusal_deadline (extraDays : Nat) :
     let st : IssuanceTimelineState := ⟨15, extraDays, false⟩
     art30IssuanceWithinLimit.expected st = true ∧
+    art30IssuanceWithinLimit.expected ⟨16, extraDays, false⟩ = false ∧
     st.countableWorkdays + st.excludedWorkdays = 15 + extraDays ∧
-    art31RefusalStatutoryDeadline.expected = none := by
-  refine ⟨by simp [art30IssuanceWithinLimit], rfl, rfl⟩
+    art31RefusalStatutoryDeadline.expected = none ∧
+    (∀ (c e : Nat) (r : Bool),
+      art30IssuanceWithinLimit.expected ⟨c, e, r⟩ = true ↔ c ≤ 15) := by
+  refine ⟨by simp [art30IssuanceWithinLimit], by simp [art30IssuanceWithinLimit], rfl, rfl, ?_⟩
+  intro c e r
+  simp [art30IssuanceWithinLimit]
 
 /-- 第 32 条公证书格式、签章生效要件及民族自治地方文字规则。 -/
 @[legal_model] structure NotarialCertificateFormFacts where
