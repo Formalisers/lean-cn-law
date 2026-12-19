@@ -57,3 +57,24 @@ private def compliance := territorial.complianceFor
 #guard decision.grantFor ⟨"other"⟩ .established (fun _ => .established) == .negated
 #guard decision.conferredFor asylum.state .established (fun key =>
   if key == asylum.decision then .undetermined else .established) == .undetermined
+
+private def claimant : ObjectId := ⟨"case.claimant"⟩
+private def requestOne : ObjectId := ⟨"case.request-one"⟩
+private def requestTwo : ObjectId := ⟨"case.request-two"⟩
+
+private def linkedRequest (motivatedRequest effectiveGrant : ObjectId) :=
+  asylum.considerRequest asylum.state .established claimant requestOne
+    (fun person category aspect => if person == claimant && category == asylum.applicant &&
+      aspect == asylum.applicantForeignLink then .established else .negated)
+    (fun person request action objective =>
+      if person == claimant && request == requestOne && action == asylum.asylumRequest && objective == asylum.refuge
+        then .established else .negated)
+    (fun person request action reason nature =>
+      if person == claimant && request == motivatedRequest && action == asylum.asylumRequest &&
+        reason == asylum.politicalGround && nature == asylum.political then .established else .undetermined)
+    (fun person request act content right =>
+      if person == claimant && request == effectiveGrant && act == asylum.decision &&
+        content == asylum.shelter && right == asylum.right then .established else .undetermined)
+#guard linkedRequest requestOne requestOne == (.established, .established)
+#guard linkedRequest requestTwo requestOne == (.undetermined, .undetermined)
+#guard linkedRequest requestOne requestTwo == (.established, .undetermined)
