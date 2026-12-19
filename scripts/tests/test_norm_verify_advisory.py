@@ -939,6 +939,32 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             v.sentence_projection(dict(model, selectionIndex=4), "Fixture.snapshot")
 
+    def test_collective_comparisons_do_not_promote_the_operating_system(self):
+        from generation import build_norm_verify as v
+        ns = "CnLaw.Semantics.Constitution.CollectiveEconomy."
+        binding = dict(module=v.COLLECTIVE_OWNER, directModel=True, registration="registered",
+                       law="cn_01_001", edition="2018-03-11", article=8, suffix=0,
+                       paragraph="1", quotation="fixture", declaration="Fixture.rule",
+                       mappedText=[{"kind": "ordered"}])
+        for name, target in (("boundedRuralRights", "rights"), ("urbanCooperatives", "urban"),
+                             ("protectAndSupport", "protection")):
+            row = dict(binding, models=[ns + name + "History"])
+            check = v.sentence_projection(row, "Fixture.snapshot")
+            self.assertEqual(check["arguments"][1]["declaration"], v.COLLECTIVE_CHECK + "." + target)
+            self.assertIn(check["function"], v.REQUIRED_PROJECTION_FUNCTIONS)
+            for change in (dict(edition="2004-03-14"), dict(models=row["models"] * 2), dict(article=7)):
+                self.assertIsNone(v.sentence_projection(dict(row, **change), "Fixture.snapshot"))
+        self.assertIsNone(v.sentence_projection(
+            dict(binding, models=[ns + "ruralOperatingSystemHistory"]), "Fixture.snapshot"))
+        sentence = ns + "ruralCooperatives"
+        row = dict(binding, kind="realized_positions", directModel=False, sentence=sentence,
+                   declaration=ns + "article8.reviewProjection", retainedReader=sentence + ".modelInEdition",
+                   selectionIndex=5, selectionEditions=["v1", "v2", "v3", "v4", "2004-03-14", "2018-03-11"])
+        check = v.sentence_projection(row, "Fixture.snapshot")
+        self.assertEqual(check["arguments"][1]["declaration"], v.COLLECTIVE_CHECK + ".rural")
+        with self.assertRaises(ValueError):
+            v.sentence_projection(dict(row, selectionIndex=4), "Fixture.snapshot")
+
     def test_new_sentence_checks_are_scoped_without_legacy_substitutions(self):
         from generation import build_norm_verify as v
         table = v.SENTENCE_CHECKS[v.ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0]

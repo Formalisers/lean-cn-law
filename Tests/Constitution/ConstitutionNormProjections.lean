@@ -1,3 +1,4 @@
+import CnLawNormVerify.ConstitutionCollective
 import CnLawNormVerify.ConstitutionEconomy
 import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
@@ -737,6 +738,42 @@ private def compareGuarantee (payloads : List CompiledModality) (snapshot : Snap
 #guard compareGuarantee [duty] { source with items := source.items.map fun item =>
   { item with rules := item.rules.map fun rule => { rule with who := "其他" } } } == [.unavailable, .differs]
 #guard (CheckedSentence.regressions guarantee source evidence).all id
+end
+
+section
+open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionCollective
+open CnLaw.Semantics.Constitution.CollectiveEconomy
+private def collectiveVerdicts (snapshot : Snapshot) :=
+  (ConstitutionCollective.results snapshot).map (·.2)
+
+#guard collectiveVerdicts source == [.unavailable, .agrees, .agrees, .agrees, .agrees]
+#guard collectiveVerdicts { source with edition := "2004-03-14" } == List.replicate 5 .unavailable
+#guard collectiveVerdicts { source with items := [] } == List.replicate 5 .unavailable
+
+private def rightsVerdict (change : List CnLaw.Norm → List CnLaw.Norm) :=
+  collectiveVerdicts { source with items := source.items.map fun item =>
+    if item.loc.sec.articleId == rights.provision.article && item.loc.path == rights.provision.paragraph
+    then { item with rules := change item.rules } else item }
+private def editRight (change : CnLaw.Norm → CnLaw.Norm) :=
+  rightsVerdict (List.map fun rule => if rule.quote == rights.quotation then change rule else rule)
+private def missingRight : List Result := [.unavailable, .agrees, .unavailable, .agrees, .agrees]
+private def differentRight : List Result := [.unavailable, .agrees, .differs, .agrees, .agrees]
+#guard rightsVerdict (List.filter fun rule => rule.quote != rights.quotation) == missingRight
+#guard rightsVerdict (List.flatMap fun rule =>
+  if rule.quote == rights.quotation then [rule,rule] else [rule]) == missingRight
+#guard editRight (fun rule => { rule with cond := [] }) == differentRight
+#guard editRight (fun rule => { rule with who := "农村集体经济组织" }) == differentRight
+#guard editRight (fun rule => { rule with kind := .power }) == differentRight
+
+private def withoutRight := (normverify_modalities : List CompiledModality).filter
+  (·.declaration != ``boundedRuralRights.modality)
+private def withRight (added : List CompiledModality) :=
+  (ConstitutionCollective.compareArticle source normverify_compiled_articles
+    (added ++ withoutRight)).map (·.2)
+#guard withRight [] == missingRight
+#guard withRight (List.replicate 2 ⟨``boundedRuralRights.modality, .right⟩) == missingRight
+#guard withRight [⟨``boundedRuralRights.modality, .duty⟩] == missingRight
+#guard withRight [⟨``boundedRuralRights.holder, .right⟩] == missingRight
 end
 
 end CnLawNormVerify.ConstitutionProjectionTests

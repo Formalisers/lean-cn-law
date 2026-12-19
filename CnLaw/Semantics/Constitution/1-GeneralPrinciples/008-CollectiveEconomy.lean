@@ -282,6 +282,9 @@ formalized_article article8
       | NOUN "经济" =>
           model_word economicCategoryHead : ObjectId := publicOwnershipFoundation.economicDomain =>
               { explanation := "所分类的是经济，不能把属性当作主体资格。", value := .term economicCategoryHead }
+      , { description := "界定农村合作经济的所有制类别，不认定个案财产归属。"
+          formalization := fun node =>
+            model_phrase classification : NKind := .definition => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。
@@ -560,6 +563,7 @@ formalized_article article8
               { explanation := "分类结果是经济领域的所有制类别。", value := .term urbanClassHead }
       , { description := "未列名行业不能仅凭不在清单中而排除；仍须核实是城镇合作经济。"
           formalization := fun node =>
+            model_phrase classification : NKind := .definition =>
             model_phrase classifiedFormCharacter :
               (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
               ⟨urbanCooperatives.form, (urbanCooperatives.industryDomain,
@@ -715,6 +719,9 @@ formalized_article article8
                 ((protectAndSupport.supportActions protectAndSupport.encourage protectAndSupport.guide protectAndSupport.assist).map
                   (fun action => ⟨fun isState => if isState then .inl protectAndSupport.state
                     else .inr protectAndSupport.development, action⟩)) => node }
+      , { description := "国家承担保护和促进职责，两个分支共享主体，保护范围不延伸到发展行为。"
+          formalization := fun node =>
+            model_phrase responsibility : NKind := .duty => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.CollectiveEconomy
@@ -734,6 +741,9 @@ private def textOfRight := boundedRuralRights.model.reading.source.quotation
 private def paragraphOne (edition : String) := rows.filter fun row =>
   row.source.provision.edition == edition && row.source.provision.paragraph == "1"
 
+#guard ruralCooperatives.classification == .definition
+#guard urbanCooperatives.classification == .definition
+#guard protectAndSupport.responsibility == .duty
 #guard rows.length == 27
 #guard editions.all fun edition =>
   (editionFamily.reference? edition).any fun ref =>

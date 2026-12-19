@@ -34,6 +34,7 @@ import CnLawNormVerify.ConstitutionStateNature
 import CnLawNormVerify.ConstitutionSovereignty
 import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
+import CnLawNormVerify.ConstitutionCollective
 import CnLawNormVerify.ConstitutionRuleOfLaw
 import CnLawNormVerify.ConstitutionEconomy
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
@@ -63,6 +64,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalWork
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
@@ -7542,6 +7544,30 @@ end
     CnLawNormVerify.ConstitutionEthnicRelations.freedoms
     NormSemanticsPilot.constitution)
 
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。","CnLawNormVerify.ConstitutionCollective.protection","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionCollective.regressions
+    CnLaw.Semantics.Constitution.CollectiveEconomy.protectAndSupportHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionCollective.protection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"2","城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。","CnLawNormVerify.ConstitutionCollective.urban","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionCollective.regressions
+    CnLaw.Semantics.Constitution.CollectiveEconomy.urbanCooperativesHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionCollective.urban
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"1","参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。","CnLawNormVerify.ConstitutionCollective.rights","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionCollective.regressions
+    CnLaw.Semantics.Constitution.CollectiveEconomy.boundedRuralRightsHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionCollective.rights
+    NormSemanticsPilot.constitution)
+
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","CnLawNormVerify.ConstitutionOrganization.classes","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
@@ -9034,4 +9060,12 @@ end
   (CnLawNormVerify.ConstitutionEconomy.regressions
     (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelInEdition 5)
     CnLawNormVerify.ConstitutionEconomy.guarantee
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"1","农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。","CnLawNormVerify.ConstitutionCollective.rural","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionCollective.regressions
+    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.CollectiveEconomy.ruralCooperatives.modelInEdition 5)
+    CnLawNormVerify.ConstitutionCollective.rural
     NormSemanticsPilot.constitution)
