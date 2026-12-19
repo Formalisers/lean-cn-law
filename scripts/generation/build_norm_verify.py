@@ -17,6 +17,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
+from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
+
 REGISTRATIONS = ROOT / "scripts/norm_verify_registrations.json"
 REQUIRED_REGRESSIONS = ROOT / "scripts/tests/fixtures/norm_verify_required_regressions.json"
 WITNESSES = ROOT / "scripts/norm_verify_witnesses.lean"
@@ -29,6 +31,12 @@ HEADER = ["-- @norm-verify-advisory",
 def lean_name(value: str) -> str:
     if not LEAN_NAME.fullmatch(value):
         raise ValueError(f"Invalid Lean declaration or module: {value!r}")
+    return value
+
+
+def module_import(value: str) -> str:
+    if "." not in value or not valid_module_name(value):
+        raise ValueError(f"Invalid Lean module: {value!r}")
     return value
 
 
@@ -253,7 +261,7 @@ def discover_bindings(registrations: dict, all_models: bool = False,
         from sync_registry import discover_cnlaw_modules
         model_modules = [m for m in discover_cnlaw_modules(ROOT) if m.startswith("CnLaw.Semantics.")]
     else:
-        model_modules = sorted({lean_name(i) for group in registrations["groups"] for i in group["imports"]
+        model_modules = sorted({module_import(i) for group in registrations["groups"] for i in group["imports"]
                                 if i.startswith("CnLaw.Semantics.")})
     # Edition owners are independent model metadata; discover them even
     # when no article-specific review imports the common module yet.
@@ -261,7 +269,7 @@ def discover_bindings(registrations: dict, all_models: bool = False,
     # Explicit projection metadata is an import hint only. Discovery reads the
     # compiled attribute and source binding, so authors do not edit a manual
     # imports list when introducing a new reviewed aspect.
-    projection_candidates = {".".join(p.relative_to(ROOT).with_suffix("").parts)
+    projection_candidates = {module_name_for_path(p.relative_to(ROOT))
                              for p in (ROOT / "CnLaw/Semantics").rglob("*.lean")
                              if "norm_projection" in p.read_text(encoding="utf-8")}
     model_modules = sorted(set(model_modules) | edition_owner_candidates(ROOT) | organization_owner_candidates(ROOT)
@@ -796,7 +804,7 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                     "arguments": [{"historical_witness": {"projection": lean_name(b["declaration"]), "index": i, "heading": heading}},
                                   {"historical_text": article},
                                   {"historical_extent": historical_quote_extent(claim, heading, article)}],
-                    "ownerImport": lean_name(b["module"])})
+                    "ownerImport": module_import(b["module"])})
                 print(f"MATCHED [historical text: {provenance}] {b['declaration']} {claim['edition']} {claim['article']}.{claim['paragraph']} (not a Norm comparison)")
             continue
         if b.get("kind") == "edition_family":
@@ -812,7 +820,7 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                     "arguments": [{"declaration": lean_name(b["declaration"])},
                                   {"declaration": source["declaration"]},
                                   {"declaration": source["statute"]}],
-                    "ownerImport": lean_name(b["module"])})
+                    "ownerImport": module_import(b["module"])})
                 print(f"MATCHED [edition name evidence] {b['declaration']} {name['edition']} (identity only)")
             continue
         # Distinct typed aspects of one rule may reuse the same model/reading;
@@ -861,7 +869,7 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                             "function": "CnLawNormVerify.TemporalValidity.commencementRegressions",
                             "arguments": [{"declaration": lean_name(b["declaration"])},
                                           {"declaration": source["declaration"]}],
-                            "ownerImport": lean_name(b["module"])})
+                            "ownerImport": module_import(b["module"])})
                         matched_validity = True
                         print(f"MATCHED [commencement projection] {b['declaration']} (only exact whole-instrument date)")
                 for mapping in b.get("organizationActorProjections", []):
@@ -874,7 +882,7 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                         "arguments": [{"declaration": lean_name(b["declaration"])},
                                       {"declaration": lean_name(mapping)},
                                       {"declaration": source["declaration"]}],
-                        "ownerImport": lean_name(b["module"]),
+                        "ownerImport": module_import(b["module"]),
                         "projectionKey": projection_identity(b, "subject")})
                     print(f"MATCHED [organization actor projection] {mapping} (subject identity only)")
                 for projection in b.get("enumerationProjections", []):
@@ -886,7 +894,7 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                              "arguments": [{"declaration": lean_name(b["declaration"])},
                                            {"declaration": lean_name(projection)},
                                            {"declaration": source["declaration"]}],
-                             "ownerImport": lean_name(b["module"]),
+                             "ownerImport": module_import(b["module"]),
                              "projectionKey": projection_identity(b, "enumeration")}
                     checks.setdefault(owner, []).append(check)
                     print(f"MATCHED [enumeration projection] {projection} (primary anchor only)")
@@ -959,7 +967,7 @@ def render(registrations: dict, bindings: list[dict] | None = None) -> dict[Path
                 extra_imports.extend(source[key].rsplit(".", 1)[0] for key in ("items", "statute", "fingerprint"))
             else:
                 extra_imports.append(source["owner"])
-        lines = HEADER + [f"import {lean_name(i)}" for i in dict.fromkeys(imports + extra_imports)]
+        lines = HEADER + [f"import {module_import(i)}" for i in dict.fromkeys(imports + extra_imports)]
         lines.extend(["", "/-! 按法律归属生成的独立核验入口。 -/"])
         for source in owned:
             lines.extend(render_snapshot(source))
@@ -1029,11 +1037,11 @@ def render_required_projections(checks: list[dict], sources: dict[str, dict]) ->
     for check in checks:
         if check["function"] not in REQUIRED_PROJECTION_FUNCTIONS:
             raise ValueError("Non-deterministic projection cannot enter required driver")
-        imports.append(lean_name(check["ownerImport"]))
+        imports.append(module_import(check["ownerImport"]))
         source = sources[check["arguments"][-1]["declaration"]]
         snapshots[source["declaration"]] = source
         imports.extend(source[key].rsplit(".", 1)[0] for key in ("items", "statute", "fingerprint"))
-    lines = [f"import {lean_name(module)}" for module in dict.fromkeys(imports)]
+    lines = [f"import {module_import(module)}" for module in dict.fromkeys(imports)]
     for source in snapshots.values():
         lines.extend(render_snapshot(source))
     for check in checks:
@@ -1050,7 +1058,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     modules = changed_modules(base)
     changed_paths = set(subprocess.check_output(
         ["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"], cwd=ROOT).decode().split("\0"))
-    affected = {p[:-5].replace("/", ".") for p in changed_paths
+    affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
@@ -1173,7 +1181,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
         diagnoses = []
         for b in rows:
             model = lean_name(b["declaration"])
-            imports.append(lean_name(b["module"]))
+            imports.append(module_import(b["module"]))
             claims.append(f"(CnLawNormVerify.quotationEvidence ({model}.reading.source) {name})")
             for check in projections.get(model, []):
                 if check["arguments"][-1]["declaration"] != name:
@@ -1211,7 +1219,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                                f"      {model}.provision {reading_id} {projection_id} {encoded_revision} then",
                                '    IO.println ("REVIEW PROJECTION " ++ reprStr target)'])
     modules = list(dict.fromkeys(imports))
-    lines = [f"import {lean_name(m)}" for m in modules]
+    lines = [f"import {module_import(m)}" for m in modules]
     for source in snapshots.values():
         lines.extend(render_snapshot(source))
     if count:
@@ -1653,7 +1661,7 @@ def verify_complete_articles(registrations: dict, base: str, *, discover=None) -
     changed = set(changed_modules(base))
     paths = subprocess.check_output(["git","diff","--name-only","--no-renames","-z",base,"HEAD"],
                                     cwd=ROOT).decode().split("\0")
-    modified = changed | {p[:-5].replace("/",".") for p in paths
+    modified = changed | {module_name_for_path(Path(p)) for p in paths
                           if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     baseline = subprocess.run(["git","show",f"{base}:reports/norm_verify_article_conclusions.json"],
                               cwd=ROOT,text=True,capture_output=True,check=False)
@@ -1672,7 +1680,7 @@ def verify_complete_articles(registrations: dict, base: str, *, discover=None) -
     if not affected:
         print("Required article coverage: no changed or previously confirmed affected owners (skipped)")
         return
-    modules = {m for m in affected if ROOT.joinpath(*m.split(".")).with_suffix(".lean").is_file()}
+    modules = {m for m in affected if (ROOT / source_path_for_module(m)).is_file()}
     registrations = with_validity_snapshots(registrations)
     sources = registered_sources(registrations)
     bindings = (discover or discover_bindings)(registrations,extra_modules=sorted(modules))

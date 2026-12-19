@@ -5,6 +5,7 @@ import io
 import json
 import pathlib
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -682,6 +683,28 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertNotIn("Fixture.other.reading.source", driver)
         self.assertNotIn("99", driver)
         self.assertIn("CnLaw.Semantics.Shared.Other", modules)
+
+    def test_numbered_projection_owner_matches_the_compiled_import(self):
+        from generation import build_norm_verify as verifier
+        owner = "CnLaw.Semantics.Fixture.«1-Chapter».«003-Article»"
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                verifier, "ROOT", pathlib.Path(directory)), contextlib.redirect_stdout(io.StringIO()):
+            article = verifier.ROOT / "CnLaw/Semantics/Fixture/1-Chapter/003-Article.lean"
+            article.parent.mkdir(parents=True)
+            article.write_text("@[norm_projection] def fixture := 1", encoding="utf-8")
+            imports = []
+            def scan(modules):
+                imports.extend(modules)
+                return ""
+            verifier.discover_bindings({"groups": []}, scan=scan)
+        self.assertIn(owner, imports)
+        self.assertNotIn(owner.replace("«", "").replace("»", ""), imports)
+        self.assertEqual(verifier.module_import(owner), owner)
+        with self.assertRaises(ValueError):
+            verifier.lean_name(owner)
+        for bad in ("Fixture.«unrestricted»", "Fixture.1-Name", "Fixture.X\nimport Other"):
+            with self.assertRaises(ValueError):
+                verifier.module_import(bad)
 
     def test_required_projection_selection_is_incremental_and_not_a_legal_verdict(self):
         from generation.build_norm_verify import select_required_projections, render_required_projections
