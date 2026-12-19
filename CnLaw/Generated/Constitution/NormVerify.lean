@@ -346,11 +346,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"3","禁止非法拘禁和以其他方法非法剥夺或者限制公民的人身自由，禁止非法搜查公民的身体。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,27],[28,39]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[7,9],[10,14],[16,18]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[0,18]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[7,9],[10,14],[16,18],[19,21],[22,26],[27,33],[34,36],[37,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[0,18],[19,33],[34,41]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[0,2],[3,7],[8,14],[15,17],[18,22]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[0,14],[15,22]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[7,9],[10,16]],"unmappedClauses":[]}
 

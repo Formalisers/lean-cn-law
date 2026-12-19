@@ -30,7 +30,9 @@ formalized_article article38
         -- AI 层级原文：名词短语｜中华人民共和国公民
         | NOUN
           | PROPN "中华人民共和国" =>
-              use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+              use_term stateNature.prcTerm =>
+                model_word country : OrgId := defineCitizenship.citizenshipState =>
+                  { explanation := "公民身份所属国家。", value := .term country }
           | NOUN "公民" =>
               use_term protectListedOwnership.citizenTerm =>
                 model_word root_field citizenship :
@@ -38,7 +40,8 @@ formalized_article article38
                   defineCitizenship.model.expected.recognition =>
                   { explanation := "沿用第三十三条第一款的公民认定。",
                     value := .term citizenship }
-        | PART "的"
+        | PART "的",
+          { explanation := "公民是人格尊严的享有者。", value := .term dignityInviolable.citizenship }
       -- AI 层级原文：名词短语｜人格尊严
       | NOUN export_term personalityDignityTerm
         | NOUN "人格" =>
@@ -54,8 +57,10 @@ formalized_article article38
                 ⟨dignityInviolable.dignity, dignityInviolable.personality⟩ => node }
     -- AI 层级原文：动词短语｜不受侵犯
     | VERB
-      | ADV "不"
-      | AUX "受"
+      | ADV "不",
+        { explanation := "否定侵犯，确认权利。", value := .term dignityInviolable.rightModality }
+      | AUX "受",
+        { explanation := "人格尊严是受保护的对象。", value := .term dignityInviolable.dignity }
       | VERB "侵犯" =>
           model_word rightModality : NKind := .right =>
             { explanation := "「不受侵犯」确认受保护的权利，不预判个案。",
@@ -67,7 +72,19 @@ formalized_article article38
               { applies := fun (scope, identity) =>
                   scope.and (dignityInviolable.citizenship.activeStatus identity)
                 blocked := fun _ => .negated
-                effect := (dignityInviolable.rightModality, dignityInviolable.dignity) } => node }
+                effect := (dignityInviolable.rightModality, dignityInviolable.dignity) } =>
+            model_phrase protectedAt :
+              ((Time : Type) → Time → ObjectId → FactStatus → (ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → OrgId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun _ instant person scope classify nationality =>
+                protection.activeStatus (scope, (scope, classify person defineCitizenship.person,
+                  nationality instant person dignityInviolable.country
+                    defineCitizenship.hasNationality defineCitizenship.nationality))) =>
+            model_phrase infringementAt :
+              ((Time : Type) → Time → ObjectId → ObjectId →
+                (Time → ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun _ instant event target evidence =>
+                evidence instant event target dignityScope.subject dignityScope.property) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。
@@ -77,10 +94,10 @@ formalized_article article38
           { explanation := "禁止下列行为，不从本句推出具体处罚。", value := .term banModality }
     -- AI 层级原文：动词短语｜用任何方法对公民进行侮辱、诽谤和诬告陷害
     | VERB
-      -- AI 层级原文：名词短语｜用任何方法
-      | NOUN .advmod
+      -- AI 层级原文：介词短语·修饰｜用任何方法
+      | ADP .adjunction
         | ADP "用"
-          , { explanation := "引出施行方式。", value := .fromSyntax }
+          , { explanation := "引出施行方式。", value := .term prohibitedDignityActs.means }
         -- AI 层级原文：名词短语｜任何方法
         | NOUN
           | DET "任何" =>
@@ -91,10 +108,10 @@ formalized_article article38
               model_word means : ObjectId := ⟨"cn.constitution.art38.means"⟩ =>
                 { explanation := "三项行为共同的手段维度，不是第四种行为。",
                   value := .term means }
-      -- AI 层级原文：名词短语｜对公民
-      | NOUN .advmod
+      -- AI 层级原文：介词短语·修饰｜对公民
+      | ADP .adjunction
         | ADP "对"
-          , { explanation := "引出行为对象。", value := .fromSyntax }
+          , { explanation := "引出行为对象。", value := .term prohibitedDignityActs.targetCitizenship }
         | NOUN "公民" =>
             use_term protectListedOwnership.citizenTerm =>
               model_word targetCitizenship :
@@ -108,17 +125,17 @@ formalized_article article38
             { explanation := "三种行为均须针对同一公民，不另设第四种行为。",
               value := .term directedConduct }
       -- AI 层级原文：名词短语｜侮辱、诽谤和诬告陷害
-      | NOUN
+      | NOUN collect_selected acts
         | VERB "侮辱" =>
             model_word insult : ObjectId := ⟨"cn.constitution.art38.insult"⟩ =>
               { explanation := "独立禁止项；具体事实是否构成侮辱须另有证据。",
                 value := .term insult }
-        | PUNCT "、"
+        | PUNCT "、" []
         | VERB "诽谤" .conj =>
             model_word defamation : ObjectId := ⟨"cn.constitution.art38.defamation"⟩ =>
               { explanation := "独立禁止项，不以同时构成侮辱为必要条件。",
                 value := .term defamation }
-        | CCONJ "和"
+        | CCONJ "和" []
         | VERB "诬告陷害" .conj =>
             model_word falseAccusation : ObjectId :=
               ⟨"cn.constitution.art38.falseAccusation"⟩ =>
@@ -131,14 +148,12 @@ formalized_article article38
                 (FactStatus × FactStatus × (ObjectId → FactStatus))
                 (NKind × List ObjectId) FactStatus) :=
               { applies := fun (scope, identity, evidence) =>
-                  let acted := (evidence prohibitedDignityActs.insult).or
-                    ((evidence prohibitedDignityActs.defamation).or
-                      (evidence prohibitedDignityActs.falseAccusation))
-                  scope.and (prohibitedDignityActs.directedConduct identity acted)
+                  let acted := FactStatus.any (prohibitedDignityActs.acts.map evidence)
+                  if prohibitedDignityActs.allMethods == .universal then
+                    scope.and (prohibitedDignityActs.directedConduct identity acted)
+                  else .undetermined
                 blocked := fun _ => .negated
-                effect := (prohibitedDignityActs.banModality,
-                  [prohibitedDignityActs.insult, prohibitedDignityActs.defamation,
-                   prohibitedDignityActs.falseAccusation]) } =>
+                effect := (prohibitedDignityActs.banModality, prohibitedDignityActs.acts) } =>
             model_phrase prohibitAt :
               ((Time : Type) → Time → ObjectId → ObjectId → FactStatus →
                 (ObjectId → ObjectId → FactStatus) →
@@ -152,6 +167,16 @@ formalized_article article38
                       defineCitizenship.hasNationality defineCitizenship.nationality)
                 prohibition.activeStatus
                   (scope, citizen, actedAgainst instant event target)) =>
+            -- 单项查询只纳入指定行为。其余分支在析取中取中性值，不改变原始证据。
+            model_phrase byActAt :
+              ((Time : Type) → Time → ObjectId → ObjectId → FactStatus →
+                (ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → OrgId → ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × FactStatus)) :=
+              (fun time instant event target scope classify nationality evidence =>
+                prohibition.effect.2.map fun act =>
+                  (act, prohibitAt time instant event target scope classify nationality
+                    (fun t id person key => if key == act then evidence t id person key else .negated))) =>
             node }
     | PUNCT "。"
 
@@ -249,4 +274,60 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
 #print axioms prohibitedDignityActs.prohibitAt
 #print axioms article38.reviewProjection
 #guard prohibitedDignityActs.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")
+
+open CnLaw.Semantics.Constitution
+#guard sentences.all fun row =>
+  let groups := row.tree.subtrees.map fun node => node.children.map (String.join ∘ Tree.tokens)
+  let same := sentences.filter (·.source.provision.edition == row.source.provision.edition)
+  let archived := editionFamily.namedReferences.find? (·.reference.key == row.source.provision.edition)
+  row.source.provision.paragraph == "1" &&
+    (archived >>= fun edition => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
+      edition.reference 38 1).any (·.quotation == String.join (same.map (·.source.quotation))) &&
+    if row.source.quotation.startsWith "禁止" then
+      groups.contains ["用任何方法", "对公民", "进行", "侮辱、诽谤和诬告陷害"] &&
+      row.tree.subtrees.any fun node =>
+        node.children.map (String.join ∘ Tree.tokens) == ["侮辱", "、", "诽谤", "和", "诬告陷害"] &&
+        (node.children.filter (·.value.cat.dependency == some .conj)).map (String.join ∘ Tree.tokens) ==
+          ["诽谤", "诬告陷害"]
+    else
+      groups.contains ["中华人民共和国公民的", "人格尊严"] && groups.contains ["人格", "尊严"]
+
+#guard ban.effect.2 == [⟨"cn.constitution.art38.insult"⟩, ⟨"cn.constitution.art38.defamation"⟩,
+  ⟨"cn.constitution.art38.falseAccusation"⟩]
+#guard prohibitedDignityActs.allMethods == .universal
+private def classify38 (person kind : ObjectId) : FactStatus :=
+  if person == subject && kind == CitizenshipAndRights.defineCitizenship.person
+  then .established else .undetermined
+
+private def nationality38 (day : Nat) (person : ObjectId) (country : OrgId)
+    (relation kind : ObjectId) : FactStatus :=
+  if day == 4 && person == subject && country == StateInstitutions.stateNature.subject.id &&
+    relation == CitizenshipAndRights.defineCitizenship.hasNationality &&
+    kind == CitizenshipAndRights.defineCitizenship.nationality then .established else .undetermined
+
+#guard dignityInviolable.protectedAt Nat 4 subject .established classify38 nationality38 == .established
+#guard dignityInviolable.protectedAt Nat 5 subject .established classify38 nationality38 == .undetermined
+#guard [.established, .negated, .undetermined].all fun status =>
+  dignityInviolable.infringementAt Nat 4 event subject (fun day id who object aspect =>
+    if day == 4 && id == event && who == subject && object == ⟨"cn.constitution.art38.personalityDignity"⟩ &&
+      aspect == ⟨"cn.constitution.art38.personality"⟩ then status else .undetermined) == status
+
+private def incidents38 (day : Nat) (id target act : ObjectId) : FactStatus :=
+  if day != 4 || id != event || target != subject then .undetermined
+  else if act == prohibitedDignityActs.insult then .established
+  else if act == prohibitedDignityActs.defamation then .negated
+  else .undetermined
+
+private def separate38 (day : Nat) (id target : ObjectId) :=
+  prohibitedDignityActs.byActAt Nat day id target .established classify38 nationality38 incidents38
+#guard separate38 4 event subject == [(prohibitedDignityActs.insult, .established),
+  (prohibitedDignityActs.defamation, .negated), (prohibitedDignityActs.falseAccusation, .undetermined)]
+#guard [separate38 5 event subject, separate38 4 secondEvent subject, separate38 4 event other].all
+  (· == ban.effect.2.map (fun act => (act, .undetermined)))
+#guard prohibitedDignityActs.prohibitAt Nat 4 event subject .established classify38 nationality38
+  incidents38 == .established
+#guard ban.effect.2.all fun selected =>
+  let result := prohibitedDignityActs.byActAt Nat 4 event subject .established classify38 nationality38
+    (fun _ _ _ act => if act == selected then .established else .undetermined)
+  result == ban.effect.2.map (fun act => (act, if act == selected then .established else .undetermined))
 CNLAW-END-TESTS -/
