@@ -692,6 +692,26 @@ private def searchBan := thirdSentence.bodySearchBan
 #guard searchBan.activeStatus (.established, .negated, .established, .established)
   == .negated
 
+-- 核三种禁止的外层范围，包含只删搜查适用前提的变异。
+#guard statuses.all fun scope =>
+  (article37ConductStatusForEvidence scope .established (fun _ => .established)).toOption ==
+    some (scope, scope)
+#guard statuses.all fun scope => statuses.all fun citizen =>
+  statuses.all fun search => statuses.all fun unlawful =>
+    searchBan.activeStatus (scope, citizen, search, unlawful) ==
+      (scope.and citizen).and (search.and unlawful)
+
+-- 以逐项析取独立核对两种读法。只有「限制」的方式要求随选择改变。
+#guard [none, some `onlyDeprivation].all fun choice =>
+  (freedomRuleForSyntax choice).toOption.any fun rule =>
+    statuses.all fun scope => statuses.all fun citizen =>
+    statuses.all fun detention => statuses.all fun illegal =>
+    statuses.all fun method => statuses.all fun deprive =>
+    statuses.all fun restrict => statuses.all fun unlawful =>
+      let limited := if choice.isSome then restrict else restrict.and method
+      let other := ((deprive.and method).or limited).and (citizen.and unlawful)
+      rule.activeStatus (scope, citizen, detention, illegal, method, deprive, restrict, unlawful) ==
+        scope.and ((detention.and illegal).or other)
 
 -- Given the same facts, the materialized reading changes the result. A failed
 -- choice cannot silently return the default rule.
