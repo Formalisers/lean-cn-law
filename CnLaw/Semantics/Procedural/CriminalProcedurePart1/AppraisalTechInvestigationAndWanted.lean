@@ -25,7 +25,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 @[legal_model] def art146AppraisalAssignmentModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 146 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 146) "1"
       "为了查明案情，需要解决案件中某些专门性问题的时候，应当指派、聘请有专门知识的人进行鉴定。")
     "为查明案情且存在专门性问题时，必须指派或聘请具有专门知识的人进行鉴定。"
     "无专门知识背景人员实施的鉴定不满足本条法定适格要求。"
@@ -46,13 +46,13 @@ theorem art146_appraisal_assignment_iff (need assig spec : FactStatus) :
 @[legal_model] def art147AppraisalOpinionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 147 "1" "鉴定人进行鉴定后，应当写出鉴定意见，并且签名。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 147) "1" "鉴定人进行鉴定后，应当写出鉴定意见，并且签名。")
     "鉴定意见形式完备须同时具备书面意见与鉴定人签名；鉴定人故意作虚假鉴定的应当承担法律责任。"
     "两项输出区分形式完备与第二款故意虚假鉴定追责。"
     (fun wroteOpinion signedByAppraiser intentionallyFalse =>
       (wroteOpinion.and signedByAppraiser, intentionallyFalse))
     (supporting :=
-      [.related (cplSource 147 "2" "鉴定人故意作虚假鉴定的，应当承担法律责任。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 147) "2" "鉴定人故意作虚假鉴定的，应当承担法律责任。")
         "第二款：鉴定人故意作虚假鉴定的法律责任。"])
     (externalFacts := ["是否写出鉴定意见、鉴定人是否签名、鉴定人是否故意作虚假鉴定。"])
 
@@ -72,7 +72,7 @@ theorem art147_appraisal_opinion_iff (wrote signed falseApp : FactStatus) :
 @[legal_model] def art148AppraisalNoticeModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 148 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 148) "1"
       "侦查机关应当将用作证据的鉴定意见告知犯罪嫌疑人、被害人。如果犯罪嫌疑人、被害人提出申请，可以补充鉴定或者重新鉴定。")
     "凡用作证据的鉴定意见必须同时告知犯罪嫌疑人与被害人；犯罪嫌疑人或被害人提出申请的，可以补充鉴定或者重新鉴定。"
     "两项输出分别核验双向告知程序完备性与补充/重新鉴定申请触发。"
@@ -99,7 +99,7 @@ theorem art148_appraisal_notice_iff (used nSusp nVic app : FactStatus) :
 @[legal_model] def art149PsychiatricAppraisalExclusionModel :
     LegalModel (Bool → Option Nat → Option Nat → Option Nat) :=
   LegalModel.literal
-    (cplSource 149 "1" "对犯罪嫌疑人作精神病鉴定的期间不计入办案期限。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 149) "1" "对犯罪嫌疑人作精神病鉴定的期间不计入办案期限。")
     "仅对犯罪嫌疑人作精神病鉴定的期间不计入办案期限（扣除该段日数）；非精神病鉴定不得依本条扣除；时间数据缺失或鉴定日数大于总经过日数时保持 `none`。"
     "以精确整数减法计算扣除后计入办案日数，避免下溢掩盖输入矛盾。"
     (fun isSuspectPsychiatricAppraisal totalElapsedDays appraisalDays =>
@@ -149,7 +149,7 @@ theorem art149_psychiatric_appraisal_exclusion_spec (isPsych : Bool) (total? app
 /-- 第一百五十条第一款：公安机关技术侦查五类适用案件明列模型。 -/
 @[legal_model] def art150PoliceCaseKindsModel : LegalModel (List Art150PoliceCaseKind) :=
   LegalModel.literal
-    (cplSource 150 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 150) "1"
       "公安机关在立案后，对于危害国家安全犯罪、恐怖活动犯罪、黑社会性质的组织犯罪、重大毒品犯罪或者其他严重危害社会的犯罪案件，根据侦查犯罪的需要，经过严格的批准手续，可以采取技术侦查措施。")
     "完整列明公安机关立案后经严格批准手续可采取技术侦查措施的五类严重犯罪案件范围。"
     "限立案后且经严格批准手续方得启动。"
@@ -181,7 +181,7 @@ theorem art149_psychiatric_appraisal_exclusion_spec (isPsych : Bool) (total? app
 @[legal_model] def art150TechInvestigationModel :
     LegalModel (Art150TechInvFacts → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 150 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 150) "1"
       "公安机关在立案后，对于危害国家安全犯罪、恐怖活动犯罪、黑社会性质的组织犯罪、重大毒品犯罪或者其他严重危害社会的犯罪案件，根据侦查犯罪的需要，经过严格的批准手续，可以采取技术侦查措施。")
     "第一款限公安机关立案后五类严重案件经侦查需要与严格批准手续；第二款限检察院立案后职权严重侵犯公民人身权利重大犯罪且交有关机关执行；第三款限追捕被通缉或批准决定逮捕的在逃人员经批准采取必需措施。"
     "三路径严格隔离，立案前不得适用第一、二款，检察院自侦案件须交有关机关执行。"
@@ -199,10 +199,10 @@ theorem art149_psychiatric_appraisal_exclusion_spec (isPsych : Bool) (total? app
         f.wantedOrArrestAuthorizedFugitive.and f.pursuitNecessaryAndApproved
       (policeTrack, procTrack, pursuitTrack))
     (supporting :=
-      [.related (cplSource 150 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 150) "2"
           "人民检察院在立案后，对于利用职权实施的严重侵犯公民人身权利的重大犯罪案件，根据侦查犯罪的需要，经过严格的批准手续，可以采取技术侦查措施，按照规定交有关机关执行。")
         "第二款：检察院立案后技术侦查及交有关机关执行。",
-       .related (cplSource 150 "3"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 150) "3"
           "追捕被通缉或者批准、决定逮捕的在逃的犯罪嫌疑人、被告人，经过批准，可以采取追捕所必需的技术侦查措施。")
         "第三款：追捕通缉或在逃应捕人员所必需的技术侦查措施。"])
     (externalFacts := ["是否已立案、案件是否属五类严重犯罪或检察职权严重侵犯人身权利重大犯罪、是否出于侦查需要、是否经过严格批准手续、检察案件是否交有关机关执行、是否追捕通缉或批准决定逮捕在逃人员且经批准必需。"])
@@ -251,7 +251,7 @@ theorem art150_tech_investigation_iff (f : Art150TechInvFacts) :
 @[legal_model] def art151InitialThreeMonthExpiryModel :
     LegalModel (Ymd → StartRule → TimeOutcome Ymd) :=
   LegalModel.literal
-    (cplSource 151 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 151) "1"
       "批准决定应当根据侦查犯罪的需要，确定采取技术侦查措施的种类和适用对象。批准决定自签发之日起三个月以内有效。对于不需要继续采取技术侦查措施的，应当及时解除；对于复杂、疑难案件，期限届满仍有必要继续采取技术侦查措施的，经过批准，有效期可以延长，每次不得超过三个月。")
     "技术侦查批准决定自签发之日起按精确公历三个月计算有效期（自动处理闰年与月末截断，不使用 90 日近似）；起算日排除/包含通过 `StartRule` 显式区分。"
     "不假设延长存在节假日顺延，采用 `.noRollover` 精确公历日历算术。"
@@ -264,7 +264,7 @@ theorem art150_tech_investigation_iff (f : Art150TechInvFacts) :
     LegalModel (FactStatus → FactStatus → FactStatus → Option Nat →
       FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 151 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 151) "1"
       "批准决定应当根据侦查犯罪的需要，确定采取技术侦查措施的种类和适用对象。批准决定自签发之日起三个月以内有效。对于不需要继续采取技术侦查措施的，应当及时解除；对于复杂、疑难案件，期限届满仍有必要继续采取技术侦查措施的，经过批准，有效期可以延长，每次不得超过三个月。")
     "不再需要继续采取的应当及时解除；属复杂疑难案件且期满仍有必要并经批准的可以延长，且每次延长不得超过 3 个月（条文正文未明文限定总延长次数上限）。"
     "三项输出分别核验及时解除义务、延长实质与审批要件及单次 3 个月闭上界。"
@@ -312,7 +312,7 @@ theorem art151_renewal_count_unbounded (k : Nat) :
 @[legal_model] def art151WithinValidityModel :
     LegalModel (StartRule → Art151StartDayCase → Bool) :=
   LegalModel.literal
-    (cplSource 151 "1" "批准决定自签发之日起三个月以内有效。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 151) "1" "批准决定自签发之日起三个月以内有效。")
     "判定给定查验日期是否位于签发日期（含）至按对应起算规则算出的三个月精确公历期满日（含）之间。"
     "日期无效时返回 `false`（失败关闭）。"
     (fun rule c =>
@@ -527,7 +527,7 @@ theorem art151_start_day_candidates_disagree_and_leap :
 @[legal_model] def art152TechInvSafeguardsModel :
     LegalModel (Art152SafeguardFacts → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 152 "1" "采取技术侦查措施，必须严格按照批准的措施种类、适用对象和期限执行。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 152) "1" "采取技术侦查措施，必须严格按照批准的措施种类、适用对象和期限执行。")
     "技术侦查合法执行须同时严守批准种类/对象/期限、履行涉密与隐私保密、及时销毁无关材料，且材料仅用于犯罪侦查、起诉与审判；公安机关依法采取技术侦查时有关单位和个人应当配合并保密。"
     "四项实质约束呈合取关系，违反任一项即否定执行合规性。"
     (fun f =>
@@ -536,13 +536,13 @@ theorem art151_start_day_candidates_disagree_and_leap :
           (f.unrelatedMaterialsPromptlyDestroyed.and f.usedOnlyForInvestigationProsecutionTrial)),
        f.lawfulPoliceMeasureActive))
     (supporting :=
-      [.related (cplSource 152 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 152) "2"
           "侦查人员对采取技术侦查措施过程中知悉的国家秘密、商业秘密和个人隐私，应当保密；对采取技术侦查措施获取的与案件无关的材料，必须及时销毁。")
         "第二款：涉密保密与无关材料及时销毁。",
-       .related (cplSource 152 "3"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 152) "3"
           "采取技术侦查措施获取的材料，只能用于对犯罪的侦查、起诉和审判，不得用于其他用途。")
         "第三款：用途严格限定为犯罪侦查、起诉和审判。",
-       .related (cplSource 152 "4"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 152) "4"
           "公安机关依法采取技术侦查措施，有关单位和个人应当配合，并对有关情况予以保密。")
         "第四款：有关单位和个人配合与保密义务。"])
     (externalFacts := ["是否严格按批准种类对象期限执行、是否对秘密与隐私保密、是否及时销毁无关材料、是否仅用于侦查起诉审判、公安是否依法采取措施。"])
@@ -578,7 +578,7 @@ theorem art152_tech_inv_safeguards_iff (f : Art152SafeguardFacts) :
 @[legal_model] def art153UndercoverAndControlledDeliveryModel :
     LegalModel (Art153UndercoverFacts → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 153 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 153) "1"
       "为了查明案情，在必要的时候，经公安机关负责人决定，可以由有关人员隐匿其身份实施侦查。但是，不得诱使他人犯罪，不得采用可能危害公共安全或者发生重大人身危险的方法。")
     "隐匿身份侦查须具备查明案情必要、公安机关负责人决定，且严禁诱使他人犯罪或采用危害公共安全、发生重大人身危险的方法；涉及给付毒品等违禁品或财物的犯罪可根据侦查需要依规定实施控制下交付。"
     "两项禁止红线任一触犯即直接否定隐匿身份侦查合法性。"
@@ -589,7 +589,7 @@ theorem art152_tech_inv_safeguards_iff (f : Art152SafeguardFacts) :
             f.endangersPublicSafetyOrMajorPersonalDanger.not)),
        f.involvesDrugContrabandOrPropertyDelivery.and f.controlledDeliveryNeededPerRegs))
     (supporting :=
-      [.related (cplSource 153 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 153) "2"
           "对涉及给付毒品等违禁品或者财物的犯罪活动，公安机关根据侦查犯罪的需要，可以依照规定实施控制下交付。")
         "第二款：涉及毒品等违禁品或财物的控制下交付。"])
     (externalFacts := ["是否查明案情必要、是否经公安机关负责人决定、是否诱使他人犯罪、是否采用可能危害公共安全或发生重大人身危险方法、是否涉及给付毒品违禁品或财物及依规定需要控制下交付。"])
@@ -619,7 +619,7 @@ theorem art153_undercover_and_controlled_delivery_iff (f : Art153UndercoverFacts
 @[legal_model] def art154TechEvidenceProtectionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 154 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 154) "1"
       "依照本节规定采取侦查措施收集的材料在刑事诉讼中可以作为证据使用。如果使用该证据可能危及有关人员的人身安全，或者可能产生其他严重后果的，应当采取不暴露有关人员身份、技术方法等保护措施，必要的时候，可以由审判人员在庭外对证据进行核实。")
     "依照本节规定收集的材料可在刑事诉讼中作为证据使用；使用可能危及有关人员人身安全或产生其他严重后果的应当采取不暴露身份、技术方法等保护措施；必要时可由审判人员在庭外核实。"
     "三项输出分别刻画证据使用资格、强制保护措施触发与庭外核实权限。"
@@ -652,14 +652,14 @@ theorem art154_tech_evidence_protection_iff (lawf risk nec : FactStatus) :
 @[legal_model] def art155WantedNoticeModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 155 "1" "应当逮捕的犯罪嫌疑人如果在逃，公安机关可以发布通缉令，采取有效措施，追捕归案。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 155) "1" "应当逮捕的犯罪嫌疑人如果在逃，公安机关可以发布通缉令，采取有效措施，追捕归案。")
     "仅对应当逮捕且在逃的犯罪嫌疑人方可由公安机关发布通缉令；本管辖地区以内可直接发布，超出自己管辖地区的必须报请有权决定的上级机关发布。"
     "后两项输出依是否超出本机关管辖地区互斥分流。"
     (fun oughtToBeArrested suspectAtLarge withinOwnJurisdiction =>
       let base := oughtToBeArrested.and suspectAtLarge
       (base, base.and withinOwnJurisdiction, base.and withinOwnJurisdiction.not))
     (supporting :=
-      [.related (cplSource 155 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 155) "2"
           "各级公安机关在自己管辖的地区以内，可以直接发布通缉令；超出自己管辖的地区，应当报请有权决定的上级机关发布。")
         "第二款：本辖区直发与跨辖区报请上级发布的权限划分。"])
     (externalFacts := ["犯罪嫌疑人是否应当逮捕、是否在逃、通缉范围是否在自己管辖地区以内。"])

@@ -8,20 +8,13 @@ import CnLaw.Kernel.Interpretation
 # 《中华人民共和国刑事诉讼法》（第一至一百五十五条未建模条款）共用辅助内核
 
 本文件仅提供《中华人民共和国刑事诉讼法》（2018 年 10 月 26 日修正施行，`cn_09_001`）
-第一编及第二编第一、二章未覆盖条款（共 143 条）的共用纯数学与内联法源辅助工具，
+第一编及第二编第一、二章未覆盖条款（共 143 条）的共用纯数学辅助工具，
 不单独主张任何法条覆盖，也不重复注册独立版别家族，以确保与本法后续分批专题零冲突并存。
 -/
 
 namespace CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 
 open CnLaw CnLaw.LawSource CnLaw.Organization
-
-/-- 内联构造《中华人民共和国刑事诉讼法》（2018-10-26 修正施行，`cn_09_001`）条文定位与逐字引文。 -/
-macro "cplSource" a:term:max p:term:max q:term:max : term =>
-  `(CnLaw.LawSource.SourceText.mk
-      ⟨CnLaw.LawSource.LawIdentity.registered "cn_09_001", "2018-10-26",
-       CnLaw.ArticleId.ordinary $a, $p⟩
-      $q)
 
 /-- 可缺失自然数与闭上界比较：`none` 保留 `.undetermined`，`some n` 判定 `n ≤ cap`。 -/
 @[legal_auxiliary "通用可缺失自然数闭上界比较，不指定具体法律单位或期限"]

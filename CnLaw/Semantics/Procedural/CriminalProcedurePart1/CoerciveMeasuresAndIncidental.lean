@@ -25,7 +25,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 @[legal_model] def art92DisapprovalReviewModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 92 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 92) "1"
       "公安机关对人民检察院不批准逮捕的决定，认为有错误的时候，可以要求复议，但是必须将被拘留的人立即释放。如果意见不被接受，可以向上一级人民检察院提请复核。上级人民检察院应当立即复核，作出是否变更的决定，通知下级人民检察院和公安机关执行。")
     "检察院作出不批捕决定且公安认为有错误时可要求复议，但复议期间不得继续羁押，必须立即释放被拘留人；复议意见不被接受的可向上一级检察院提请复核。"
     "第二输出确保只要检察院不批准逮捕即须立即释放，绝不因公安要求复议而暂缓释放。"
@@ -55,14 +55,14 @@ theorem art92_disapproval_review_iff (disapp err rej : FactStatus) :
 @[legal_model] def art93ArrestExecutionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → Option Nat → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 93 "1" "公安机关逮捕人的时候，必须出示逮捕证。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 93) "1" "公安机关逮捕人的时候，必须出示逮捕证。")
     "执行逮捕必须出示逮捕证并立即送看守所羁押；除无法通知的以外，必须在逮捕后 24 小时以内通知家属（本条不设“有碍侦查”不通知例外）。"
     "与第八十五条拘留通知不同，第九十三条逮捕后 24 小时通知家属仅存在无法通知一项例外。"
     (fun showedArrestWarrant sentImmediatelyToDetention unableToNotifyFamily noticeHours =>
       (showedArrestWarrant.and sentImmediatelyToDetention,
        (withinLimit 24 noticeHours).or unableToNotifyFamily))
     (supporting :=
-      [.related (cplSource 93 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 93) "2"
           "逮捕后，应当立即将被逮捕人送看守所羁押。除无法通知的以外，应当在逮捕后二十四小时以内，通知被逮捕人的家属。")
         "第九十三条第二款：立即送看守所羁押及 24 小时通知家属唯一例外。"])
     (externalFacts := ["是否出示逮捕证、是否立即送看守所羁押、是否无法通知家属、逮捕后至通知家属计入小时数。"])
@@ -84,7 +84,7 @@ theorem art93_arrest_execution_iff (warrant sent unable : FactStatus) (hrs : Opt
 @[legal_model] def art94PostArrestInterrogationModel :
     LegalModel (Option Nat → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 94 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 94) "1"
       "人民法院、人民检察院对于各自决定逮捕的人，公安机关对于经人民检察院批准逮捕的人，都必须在逮捕后的二十四小时以内进行讯问。在发现不应当逮捕的时候，必须立即释放，发给释放证明。")
     "对决定逮捕或批准逮捕的人员均须在逮捕后 24 小时以内进行讯问；发现不应当逮捕的必须立即释放并发给释放证明。"
     "第一输出检验 24 小时闭上界，第二输出检验发现不应逮捕时的立即释放义务。"
@@ -109,7 +109,7 @@ theorem art94_post_arrest_interrogation_iff (hrs : Option Nat) (unwar : FactStat
 @[legal_model] def art95CustodyNecessityReviewModel :
     LegalModel (FactStatus → FactStatus → Option Nat → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 95 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 95) "1"
       "犯罪嫌疑人、被告人被逮捕后，人民检察院仍应当对羁押的必要性进行审查。对不需要继续羁押的，应当建议予以释放或者变更强制措施。有关机关应当在十日以内将处理情况通知人民检察院。")
     "被逮捕后经审查不需要继续羁押的，检察院应当建议释放或变更强制措施；有关机关须在十日以内将处理情况通知人民检察院。"
     "两项输出区分检察院建议释放/变更义务与有关机关十日内反馈合限。"
@@ -135,7 +135,7 @@ theorem art95_custody_necessity_review_iff (arrested nec : FactStatus) (days : O
 @[legal_model] def art96ImproperMeasureRevocationModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 96 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 96) "1"
       "人民法院、人民检察院和公安机关如果发现对犯罪嫌疑人、被告人采取强制措施不当的，应当及时撤销或者变更。公安机关释放被逮捕的人或者变更逮捕措施的，应当通知原批准的人民检察院。")
     "发现强制措施不当应当及时撤销或变更；公安机关释放被逮捕人或变更逮捕措施时，须通知原批准逮捕的人民检察院。"
     "两项输出分别核验撤销变更义务与公安对原批捕检察院的通知义务。"
@@ -161,7 +161,7 @@ theorem art96_improper_measure_revocation_iff (improp polRel origProc : FactStat
     LegalModel (FactStatus → Option Nat → FactStatus → FactStatus → FactStatus →
       FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 97 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 97) "1"
       "犯罪嫌疑人、被告人及其法定代理人、近亲属或者辩护人有权申请变更强制措施。人民法院、人民检察院和公安机关收到申请后，应当在三日以内作出决定；不同意变更强制措施的，应当告知申请人，并说明不同意的理由。")
     "适格申请人有权申请变更强制措施；办案机关收到申请后须在三日以内作出决定；不同意变更的必须同时告知申请人并说明理由。"
     "三项输出分别核验申请主体资格、三日决定期限与不同意时的告知释明双重义务。"
@@ -193,7 +193,7 @@ theorem art97_change_application_iff (elig : FactStatus) (days : Option Nat)
 @[legal_model] def art98OverdueCustodyReleaseModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 98 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 98) "1"
       "犯罪嫌疑人、被告人被羁押的案件，不能在本法规定的侦查羁押、审查起诉、一审、二审期限内办结的，对犯罪嫌疑人、被告人应当予以释放；需要继续查证、审理的，对犯罪嫌疑人、被告人可以取保候审或者监视居住。")
     "被羁押案件不能在各阶段法定期限内办结的应当释放；需要继续查证或审理的可变更适用取保候审或监视居住。"
     "两项输出区分期满释放义务与继续查证审理时的非羁押措施转换资格。"
@@ -219,7 +219,7 @@ theorem art98_overdue_custody_release_iff (cust over cont : FactStatus) :
 @[legal_model] def art99MeasureExpiryModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 99 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 99) "1"
       "人民法院、人民检察院或者公安机关对被采取强制措施法定期限届满的犯罪嫌疑人、被告人，应当予以释放、解除取保候审、监视居住或者依法变更强制措施。犯罪嫌疑人、被告人及其法定代理人、近亲属或者辩护人对于人民法院、人民检察院或者公安机关采取强制措施法定期限届满的，有权要求解除强制措施。")
     "强制措施法定期限届满时，办案机关应当释放、解除或依法变更；犯罪嫌疑人、被告人及其法定代理人、近亲属或辩护人享有要求解除强制措施的权利。"
     "两项输出区分机关法定解除义务与当事人方要求解除权。"
@@ -245,7 +245,7 @@ theorem art99_measure_expiry_iff (under exp req : FactStatus) :
 @[legal_model] def art100ArrestReviewSupervisionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 100 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 100) "1"
       "人民检察院在审查批准逮捕工作中，如果发现公安机关的侦查活动有违法情况，应当通知公安机关予以纠正，公安机关应当将纠正情况通知人民检察院。")
     "审查批准逮捕工作中发现公安侦查活动违法的，检察院应当通知纠正；公安机关接到纠正通知后应当反馈纠正情况。"
     "两项输出区分检察院通知纠正义务与公安机关回复纠正情况义务。"
@@ -283,7 +283,7 @@ theorem art100_arrest_review_supervision_iff (rev ill sent : FactStatus) :
 @[legal_model] def art101IncidentalCivilStandingModel :
     LegalModel (Art101IncidentalCivilFacts → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 101 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 101) "1"
       "被害人由于被告人的犯罪行为而遭受物质损失的，在刑事诉讼过程中，有权提起附带民事诉讼。被害人死亡或者丧失行为能力的，被害人的法定代理人、近亲属有权提起附带民事诉讼。")
     "第一款限定附带民事诉讼须在刑事诉讼过程中因犯罪行为遭受物质损失方得提起，且法定代理人/近亲属诉权以被害人死亡或丧失行为能力为前提；第二款赋予检察院在国家或集体财产受损时于提起公诉之际提起附带民事诉讼的权限。"
     "三路诉权分别独立判定，明确物质损失要件与被害人死亡/失能前提。"
@@ -293,7 +293,7 @@ theorem art100_arrest_review_supervision_iff (rev ill sent : FactStatus) :
        base.and (f.victimDeceasedOrIncapacitated.and f.isStatutoryAgentOrCloseRelative),
        f.stateOrCollectivePropertyLoss.and f.procuratorateFilingPublicProsecution))
     (supporting :=
-      [.related (cplSource 101 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 101) "2"
           "如果是国家财产、集体财产遭受损失的，人民检察院在提起公诉的时候，可以提起附带民事诉讼。")
         "第一百零一条第二款：国家财产、集体财产受损时检察院附带民事诉权。"])
     (externalFacts := ["是否处于刑事诉讼过程、是否因被告人犯罪行为遭受物质损失、主体身份、被害人是否死亡或丧失行为能力、是否涉及国家/集体财产损失及检察院提起公诉。"])
@@ -327,7 +327,7 @@ theorem art101_incidental_civil_standing_iff (f : Art101IncidentalCivilFacts) :
 @[legal_model] def art102PropertyPreservationModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 102 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 102) "1"
       "人民法院在必要的时候，可以采取保全措施，查封、扣押或者冻结被告人的财产。附带民事诉讼原告人或者人民检察院可以申请人民法院采取保全措施。人民法院采取保全措施，适用民事诉讼法的有关规定。")
     "法院在必要时可查封、扣押或冻结被告人财产并适用民事诉讼法有关规定；附带民事诉讼原告人或人民检察院有权提出保全申请。"
     "两项输出区分法院保全程序合规与原告/检察院申请权。"
@@ -353,7 +353,7 @@ theorem art102_property_preservation_iff (nec civPl pl proc : FactStatus) :
 @[legal_model] def art103IncidentalAdjudicationModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 103 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 103) "1"
       "人民法院审理附带民事诉讼案件，可以进行调解，或者根据物质损失情况作出判决、裁定。")
     "法院审理附带民事诉讼案件，可经调解结案，或者根据查明的物质损失情况作出判决或裁定。"
     "任一法定结案路径成立即符合本条审理方式要求。"
@@ -374,7 +374,7 @@ theorem art103_incidental_adjudication_iff (inc med adj : FactStatus) :
 @[legal_model] def art104JointOrDeferredTrialModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 104 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 104) "1"
       "附带民事诉讼应当同刑事案件一并审判，只有为了防止刑事案件审判的过分迟延，才可以在刑事案件审判后，由同一审判组织继续审理附带民事诉讼。")
     "附带民事诉讼原则上与刑事案件一并审判；仅在为防止刑事审判过分迟延且仍由同一审判组织继续审理时，方允许刑先民后分开审理。"
     "分开审理必须同时满足防止过分迟延目的与同一审判组织主体双重约束。"
@@ -402,16 +402,16 @@ theorem art104_joint_or_deferred_trial_iff (joint delay samePanel : FactStatus) 
 @[legal_model] def art105PeriodEndModel :
     LegalModel (Ymd → PeriodSpec → Bool → DaySchedule → TimeOutcome Ymd) :=
   LegalModel.literal
-    (cplSource 105 "1" "期间以时、日、月计算。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "1" "期间以时、日、月计算。")
     "期间以时、日、月精确公历计算，起算当日不计入期间以内；非在押期间最后一日为节假日的顺延至节假日后第一日，在押期间至期满之日为止且不得因节假日延长。"
     "调用内核 `TimePeriod.computePeriodEnd` 精确处理闰年、大小月与节假日顺延，杜绝 30/365 天近似。"
     (fun start spec isCustodyPeriod sched =>
       let policy := if isCustodyPeriod then HolidayPolicy.noRollover else HolidayPolicy.rolloverToNextWorkday
       computePeriodEnd start spec .excludeStartDay policy sched)
     (supporting :=
-      [.related (cplSource 105 "2" "期间开始的时和日不算在期间以内。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "2" "期间开始的时和日不算在期间以内。")
         "第一百零五条第二款：起算时和日不算在期间以内。",
-       .related (cplSource 105 "4"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "4"
           "期间的最后一日为节假日的，以节假日后的第一日为期满日期，但犯罪嫌疑人、被告人或者罪犯在押期间，应当至期满之日为止，不得因节假日而延长。")
         "第一百零五条第四款：节假日顺延原则与在押期间禁止顺延但书。"])
     (externalFacts := ["起算公历日期、法定时/日/月规格、是否属在押期间、适用节假日日历表。"])
@@ -420,7 +420,7 @@ theorem art104_joint_or_deferred_trial_iff (joint delay samePanel : FactStatus) 
 @[legal_model] def art105PostalTimelinessModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 105 "3"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "3"
       "法定期间不包括路途上的时间。上诉状或者其他文件在期满前已经交邮的，不算过期。")
     "文件在期满前已到达或已交邮的，均不算过期；唯二者均否定方构成过期。"
     "直接刻画交邮主义豁免路途延误规则。"
@@ -455,7 +455,7 @@ theorem art105_period_end_spec (start : Ymd) (spec : PeriodSpec) (sched : DaySch
 @[legal_model] def art105HolidayRolloverDualModel :
     LegalModel (Art105HolidayScopeCase → Bool × Bool) :=
   LegalModel.literal
-    (cplSource 105 "4"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "4"
       "期间的最后一日为节假日的，以节假日后的第一日为期满日期，但犯罪嫌疑人、被告人或者罪犯在押期间，应当至期满之日为止，不得因节假日而延长。")
     "本款条文单就字面仅写“节假日”而未区分国家法定节假日与周末休息日：广义读法将普通周末一并顺延，狭义字面读法仅对法定节假日顺延；但二者对在押期间均严格禁止顺延。"
     "两项布尔输出分别为（广义读法是否顺延，狭义读法是否顺延），分歧域留交法学复核。"
@@ -523,7 +523,7 @@ theorem art105_holiday_candidates_unverified_and_disagree :
     LegalModel (FactStatus → FactStatus → FactStatus → Option Nat → FactStatus →
       FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 106 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 106) "1"
       "当事人由于不能抗拒的原因或者有其他正当理由而耽误期限的，在障碍消除后五日以内，可以申请继续进行应当在期满以前完成的诉讼活动。")
     "当事人因不可抗力或其他正当理由耽误期限且在障碍消除后五日以内提出申请的，具备申请资格；是否准许由人民法院裁定。"
     "两项输出区分五日内申请资格与第二款人民法院裁定准许结果。"
@@ -534,7 +534,7 @@ theorem art105_holiday_candidates_unverified_and_disagree :
             (missedDeadline.and (withinLimit 5 daysAfterObstacleCleared)))
       (eligible, eligible.and courtRuledGrant))
     (supporting :=
-      [.related (cplSource 106 "2" "前款申请是否准许，由人民法院裁定。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 106) "2" "前款申请是否准许，由人民法院裁定。")
         "第一百零六条第二款：恢复期间申请由人民法院裁定是否准许。"])
     (externalFacts := ["是否当事人、是否因不可抗力或其他正当理由、是否耽误期限、障碍消除后提出申请日数（未知传 none）、人民法院是否裁定准许。"])
 
@@ -569,7 +569,7 @@ theorem art106_period_restoration_iff (party cause missed : FactStatus) (days : 
 @[legal_model] def art107ServiceOfProcessModel :
     LegalModel (Art107ServiceFacts → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 107 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 107) "1"
       "送达传票、通知书和其他诉讼文件应当交给收件人本人；如果本人不在，可以交给他的成年家属或者所在单位的负责人员代收。")
     "直接送达本人或在本人不在时交成年家属/所在单位负责人员代收均有效；本人或代收人拒收或拒签盖章时，经邀请邻居或其他见证人到场说明情况、留置住处并在送达证记明拒绝事由与日期由送达人签名即视为送达。"
     "三项输出分别刻画直接/代收送达、留置送达与综合送达效力，确保代收须以本人不在为前提。"
@@ -582,7 +582,7 @@ theorem art106_period_restoration_iff (party cause missed : FactStatus) (days : 
           (f.witnessPresentAndExplained.and f.leftAtResidenceAndNotedReceiptSigned)
       (directOrProxy, depositService, directOrProxy.or depositService))
     (supporting :=
-      [.related (cplSource 107 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 107) "2"
           "收件人本人或者代收人拒绝接收或者拒绝签名、盖章的时候，送达人可以邀请他的邻居或者其他见证人到场，说明情况，把文件留在他的住处，在送达证上记明拒绝的事由、送达的日期，由送达人签名，即认为已经送达。")
         "第一百零七条第二款：留置送达的法定程序要件。"])
     (externalFacts := ["是否交给本人、本人是否不在、是否交成年家属或所在单位负责人员代收、是否拒收或拒签盖章、是否邀请邻居或见证人到场说明、是否留置住处并记明事由日期且由送达人签名。"])
@@ -633,7 +633,7 @@ theorem art107_service_of_process_iff (f : Art107ServiceFacts) :
 /-- 第一百零八条第（二）项：六类“当事人”明列模型。 -/
 @[legal_model] def art108PartyRolesModel : LegalModel (List Art108PartyRole) :=
   LegalModel.literal
-    (cplSource 108 "1.2"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1.2"
       "（二）“当事人”是指被害人、自诉人、犯罪嫌疑人、被告人、附带民事诉讼的原告人和被告人；")
     "明确限定刑事诉讼法中“当事人”的六类闭合主体范围。"
     "遵循法律术语相对性，本枚举仅限刑事诉讼法语境。"
@@ -665,7 +665,7 @@ theorem art107_service_of_process_iff (f : Art107ServiceFacts) :
 /-- 第一百零八条第（四）项：七类“诉讼参与人”明列模型。 -/
 @[legal_model] def art108ParticipantRolesModel : LegalModel (List Art108ParticipantRole) :=
   LegalModel.literal
-    (cplSource 108 "1.4"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1.4"
       "（四）“诉讼参与人”是指当事人、法定代理人、诉讼代理人、辩护人、证人、鉴定人和翻译人员；")
     "明确限定刑事诉讼法中“诉讼参与人”的七类主体范围，不包含办案机关工作人员。"
     "遵循法律术语相对性，仅限刑事诉讼法语境。"
@@ -697,7 +697,7 @@ theorem art107_service_of_process_iff (f : Art107ServiceFacts) :
 /-- 第一百零八条第（六）项：刑事诉讼法专属七类“近亲属”明列模型。 -/
 @[legal_model] def art108CloseRelativesModel : LegalModel (List Art108CloseRelative) :=
   LegalModel.literal
-    (cplSource 108 "1.6" "（六）“近亲属”是指夫、妻、父、母、子、女、同胞兄弟姊妹。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1.6" "（六）“近亲属”是指夫、妻、父、母、子、女、同胞兄弟姊妹。")
     "明确限定刑事诉讼法中的“近亲属”仅为夫、妻、父、母、子、女、同胞兄弟姊妹七类，范围窄于民法典近亲属定义。"
     "严格遵循法律术语相对性，不与民法典第 1045 条近亲属外延合并。"
     [.husband, .wife, .father, .mother, .son, .daughter, .fullSibling]
@@ -720,7 +720,7 @@ theorem art107_service_of_process_iff (f : Art107ServiceFacts) :
     LegalModel ((Art108PartyRole → FactStatus) → (Art108ParticipantRole → FactStatus) →
       (Art108CloseRelative → FactStatus) → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 108 "1" "本法下列用语的含意是：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1" "本法下列用语的含意是：")
     "综合第（一）至（六）项定义：第（二）项六类构成当事人，第（四）项七类构成诉讼参与人，第（六）项七类构成刑诉法专属近亲属；第（一）（三）（五）项同步固定侦查、法定代理人与诉讼代理人法源界定。"
     "三项输出严格按本法法定列举范围判定，拒绝越域套用其他部门法定义。"
     (fun partyFn partFn relFn =>
@@ -728,13 +728,13 @@ theorem art107_service_of_process_iff (f : Art107ServiceFacts) :
        anyOf (art108ParticipantRolesModel.expected.map partFn),
        anyOf (art108CloseRelativesModel.expected.map relFn)))
     (supporting :=
-      [.related (cplSource 108 "1.1"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1.1"
           "（一）“侦查”是指公安机关、人民检察院对于刑事案件，依照法律进行的收集证据、查明案情的工作和有关的强制性措施；")
         "第一项：侦查定义。",
-       .related (cplSource 108 "1.3"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1.3"
           "（三）“法定代理人”是指被代理人的父母、养父母、监护人和负有保护责任的机关、团体的代表；")
         "第三项：法定代理人定义。",
-       .related (cplSource 108 "1.5"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 108) "1.5"
           "（五）“诉讼代理人”是指公诉案件的被害人及其法定代理人或者近亲属、自诉案件的自诉人及其法定代理人委托代为参加诉讼的人和附带民事诉讼的当事人及其法定代理人委托代为参加诉讼的人；")
         "第五项：诉讼代理人定义。"])
     (externalFacts := ["主体是否符合当事人、诉讼参与人或近亲属各自法定列举类别。"])

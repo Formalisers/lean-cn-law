@@ -31,7 +31,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 /-- 第一百二十八条：四类勘验检查对象明列模型。 -/
 @[legal_model] def art128InspectionTargetsModel : LegalModel (List Art128InspectionTarget) :=
   LegalModel.literal
-    (cplSource 128 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 128) "1"
       "侦查人员对于与犯罪有关的场所、物品、人身、尸体应当进行勘验或者检查。在必要的时候，可以指派或者聘请具有专门知识的人，在侦查人员的主持下进行勘验、检查。")
     "完整列举与犯罪有关的场所、物品、人身、尸体四类勘验或检查对象。"
     "须与犯罪有关方触发本条勘验检查职责。"
@@ -51,7 +51,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
     LegalModel (FactStatus → (Art128InspectionTarget → FactStatus) → FactStatus → FactStatus →
       FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 128 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 128) "1"
       "侦查人员对于与犯罪有关的场所、物品、人身、尸体应当进行勘验或者检查。在必要的时候，可以指派或者聘请具有专门知识的人，在侦查人员的主持下进行勘验、检查。")
     "与犯罪有关的四类对象之一存在时应当勘验检查；必要时指派或聘请专门知识人员须在侦查人员主持下进行。"
     "两项输出分别核验勘验检查职责触发与专门人员参与合法性。"
@@ -88,7 +88,7 @@ theorem art128_inspection_iff (rel : FactStatus) (t : Art128InspectionTarget →
 @[legal_model] def art129CrimeSceneProtectionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 129 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 129) "1"
       "任何单位和个人，都有义务保护犯罪现场，并且立即通知公安机关派员勘验。")
     "面对犯罪现场，任何单位和个人须同时履行保护现场与立即通知公安机关派员勘验两项义务。"
     "两项义务呈合取关系，缺一即未完整履行本条法定义务。"
@@ -109,7 +109,7 @@ theorem art129_crime_scene_protection_iff (scene prot notif : FactStatus) :
 @[legal_model] def art130InspectionCertificateModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 130 "1" "侦查人员执行勘验、检查，必须持有人民检察院或者公安机关的证明文件。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 130) "1" "侦查人员执行勘验、检查，必须持有人民检察院或者公安机关的证明文件。")
     "执行勘验、检查的合法性以侦查人员身份与持有检察院或公安机关证明文件共同成立为前提。"
     "无证明文件即否定勘验检查执业手续合规性。"
     (fun isInvestigator holdsProcOrPoliceCert => isInvestigator.and holdsProcOrPoliceCert)
@@ -127,7 +127,7 @@ theorem art130_inspection_certificate_iff (inv cert : FactStatus) :
 @[legal_model] def art131AutopsyModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 131 "1" "对于死因不明的尸体，公安机关有权决定解剖，并且通知死者家属到场。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 131) "1" "对于死因不明的尸体，公安机关有权决定解剖，并且通知死者家属到场。")
     "尸体死因不明且由公安机关决定时有权解剖；决定解剖的必须同步履行通知死者家属到场义务。"
     "两项输出区分解剖决定权与通知家属程序完备性。"
     (fun causeOfDeathUnknown decidedByPolice notifiedFamilyToAttend =>
@@ -153,7 +153,7 @@ theorem art131_autopsy_iff (unk police fam : FactStatus) :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus →
       FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 132 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 132) "1"
       "为了确定被害人、犯罪嫌疑人的某些特征、伤害情况或者生理状态，可以对人身进行检查，可以提取指纹信息，采集血液、尿液等生物样本。")
     "人身检查可提取指纹与生物样本；第二款仅授权在犯罪嫌疑人拒绝且侦查人员认为必要时实施强制检查（不适用于被害人）；第三款要求检查妇女身体必须由女工作人员或医师进行。"
     "第一输出严格限定强制检查对象为犯罪嫌疑人，第二输出严格校验妇女检查人员资格。"
@@ -161,9 +161,9 @@ theorem art131_autopsy_iff (unk police fam : FactStatus) :
       (isSuspect.and (refusedExam.and investigatorFindsNecessary),
        isFemale.not.or (byFemaleStaff.or byPhysician)))
     (supporting :=
-      [.related (cplSource 132 "2" "犯罪嫌疑人如果拒绝检查，侦查人员认为必要的时候，可以强制检查。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 132) "2" "犯罪嫌疑人如果拒绝检查，侦查人员认为必要的时候，可以强制检查。")
         "第二款：仅限犯罪嫌疑人拒绝且必要时可强制检查。",
-       .related (cplSource 132 "3" "检查妇女的身体，应当由女工作人员或者医师进行。")
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 132) "3" "检查妇女的身体，应当由女工作人员或者医师进行。")
         "第三款：检查妇女身体须由女工作人员或医师进行。"])
     (externalFacts := ["被检查人是否犯罪嫌疑人、是否拒绝检查、侦查人员是否认为必要、被检查人是否妇女、是否由女工作人员或医师进行。"])
 
@@ -184,7 +184,7 @@ theorem art132_personal_examination_iff (susp ref nec fem femStaff phys : FactSt
 @[legal_model] def art133InspectionRecordModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 133 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 133) "1"
       "勘验、检查的情况应当写成笔录，由参加勘验、检查的人和见证人签名或者盖章。")
     "勘验、检查笔录合法完备须同时满足制作笔录、参加勘验检查人员签章与见证人签章三项要件。"
     "三要件缺一即否定笔录形式合规。"
@@ -204,7 +204,7 @@ theorem art133_inspection_record_iff (rec part wit : FactStatus) :
 @[legal_model] def art134ReinspectionModel :
     LegalModel (FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 134 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 134) "1"
       "人民检察院审查案件的时候，对公安机关的勘验、检查，认为需要复验、复查时，可以要求公安机关复验、复查，并且可以派检察人员参加。")
     "人民检察院在审查案件阶段认为需要复验、复查公安机关勘验检查的，同时享有要求公安复验复查权与派检察人员参加权。"
     "两项权限共享审查案件与认为需要复验复查前提。"
@@ -238,7 +238,7 @@ theorem art134_reinspection_iff (rev need : FactStatus) :
 @[legal_model] def art135InvestigativeExperimentModel :
     LegalModel (Art135ExperimentFacts → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 135 "1" "为了查明案情，在必要的时候，经公安机关负责人批准，可以进行侦查实验。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 135) "1" "为了查明案情，在必要的时候，经公安机关负责人批准，可以进行侦查实验。")
     "侦查实验须具备查明案情必要、公安机关负责人批准、制作笔录并由参加人签章，且严禁任何足以造成危险、侮辱人格或者有伤风化的行为。"
     "三项禁止行为任一成立即构成违法实验并否定整体合规性。"
     (fun f =>
@@ -248,9 +248,9 @@ theorem art134_reinspection_iff (rev need : FactStatus) :
           (f.recordWrittenAndSignedByParticipants.and prohibited.not)),
        prohibited))
     (supporting :=
-      [.related (cplSource 135 "2" "侦查实验的情况应当写成笔录，由参加实验的人签名或者盖章。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 135) "2" "侦查实验的情况应当写成笔录，由参加实验的人签名或者盖章。")
         "第二款：侦查实验笔录与签章义务。",
-       .related (cplSource 135 "3" "侦查实验，禁止一切足以造成危险、侮辱人格或者有伤风化的行为。")
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 135) "3" "侦查实验，禁止一切足以造成危险、侮辱人格或者有伤风化的行为。")
         "第三款：侦查实验三项绝对禁止行为。"])
     (externalFacts := ["是否查明案情必要、是否经公安机关负责人批准、是否成笔录并签章、是否足以造成危险/侮辱人格/有伤风化。"])
 
@@ -282,7 +282,7 @@ theorem art135_investigative_experiment_iff (f : Art135ExperimentFacts) :
 @[legal_model] def art136SearchScopeModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 136 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 136) "1"
       "为了收集犯罪证据、查获犯罪人，侦查人员可以对犯罪嫌疑人以及可能隐藏罪犯或者犯罪证据的人的身体、物品、住处和其他有关的地方进行搜查。")
     "搜查须由侦查人员为收集犯罪证据或查获犯罪人目的，针对犯罪嫌疑人或可能隐藏罪犯、犯罪证据人员的身体、物品、住处及其他有关地方实施。"
     "目的、主体与对象范围三要件合取。"
@@ -302,7 +302,7 @@ theorem art136_search_scope_iff (purp inv targ : FactStatus) :
 @[legal_model] def art137EvidenceSurrenderModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 137 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 137) "1"
       "任何单位和个人，有义务按照人民检察院和公安机关的要求，交出可以证明犯罪嫌疑人有罪或者无罪的物证、书证、视听资料等证据。")
     "检察院或公安机关依法要求，且材料系可证明犯罪嫌疑人有罪或无罪的物证、书证、视听资料等证据时，任何单位和个人负有交出义务。"
     "包含证明无罪的证据，不得仅限有罪证据。"
@@ -322,13 +322,13 @@ theorem art137_evidence_surrender_iff (req prov : FactStatus) :
 @[legal_model] def art138SearchWarrantModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 138 "1" "进行搜查，必须向被搜查人出示搜查证。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 138) "1" "进行搜查，必须向被搜查人出示搜查证。")
     "进行搜查原则上必须向被搜查人出示搜查证；仅在执行逮捕或拘留同时遇有紧急情况时，方可不另用搜查证。"
     "紧急情况脱离执行逮捕/拘留背景，或者执行逮捕/拘留但无紧急情况，均不得免除搜查证。"
     (fun showedSearchWarrant executingArrestOrDetention emergencySituation =>
       showedSearchWarrant.or (executingArrestOrDetention.and emergencySituation))
     (supporting :=
-      [.related (cplSource 138 "2" "在执行逮捕、拘留的时候，遇有紧急情况，不另用搜查证也可以进行搜查。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 138) "2" "在执行逮捕、拘留的时候，遇有紧急情况，不另用搜查证也可以进行搜查。")
         "第二款：执行逮捕、拘留遇紧急情况的无证搜查双要件例外。"])
     (externalFacts := ["是否向被搜查人出示搜查证、是否正在执行逮捕或拘留、是否遇有紧急情况。"])
 
@@ -345,14 +345,14 @@ theorem art138_search_warrant_iff (warrant exec emerg : FactStatus) :
 @[legal_model] def art139SearchPresenceAndFemaleModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 139 "1" "在搜查的时候，应当有被搜查人或者他的家属，邻居或者其他见证人在场。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 139) "1" "在搜查的时候，应当有被搜查人或者他的家属，邻居或者其他见证人在场。")
     "搜查须同时具备被搜查人或其家属在场以及邻居或其他见证人在场；搜查妇女的身体必须由女工作人员进行（本款不规定可由医师替代）。"
     "两项输出分别核验在场见证合规与搜查妇女身体人员限定。"
     (fun searchedOrFamilyPresent neighborOrOtherWitnessPresent isFemaleBodySearch byFemaleStaff =>
       (searchedOrFamilyPresent.and neighborOrOtherWitnessPresent,
        isFemaleBodySearch.not.or byFemaleStaff))
     (supporting :=
-      [.related (cplSource 139 "2" "搜查妇女的身体，应当由女工作人员进行。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 139) "2" "搜查妇女的身体，应当由女工作人员进行。")
         "第二款：搜查妇女身体仅限女工作人员进行。"])
     (externalFacts := ["被搜查人或其家属是否在场、邻居或其他见证人是否在场、是否搜查妇女身体、是否由女工作人员进行。"])
 
@@ -373,7 +373,7 @@ theorem art139_search_presence_and_female_iff (fam wit fem femaleStaff : FactSta
 @[legal_model] def art140SearchRecordModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 140 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 140) "1"
       "搜查的情况应当写成笔录，由侦查人员和被搜查人或者他的家属，邻居或者其他见证人签名或者盖章。如果被搜查人或者他的家属在逃或者拒绝签名、盖章，应当在笔录上注明。")
     "搜查笔录须由侦查人员及邻居/见证人签章，并由被搜查人或其家属签章；仅在被搜查人或其家属在逃或拒签且已在笔录上注明时，方替代其签章。"
     "在逃或拒签而未在笔录上注明的，仍构成搜查笔录程序瑕疵。"
@@ -400,7 +400,7 @@ theorem art140_search_record_iff (inv wit fam ref noted : FactStatus) :
 @[legal_model] def art141SeizureScopeAndCustodyModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 141 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 141) "1"
       "在侦查活动中发现的可用以证明犯罪嫌疑人有罪或者无罪的各种财物、文件，应当查封、扣押；与案件无关的财物、文件，不得查封、扣押。")
     "可用以证明有罪或无罪的财物文件应当查封扣押，与案件无关的不得查封扣押；已查封扣押的财物文件须妥善保管封存且严禁使用、调换或损毁。"
     "前两输出按相关性互斥，第三输出检验第二款妥善保管且未滥用损毁。"
@@ -409,7 +409,7 @@ theorem art140_search_record_iff (inv wit fam ref noted : FactStatus) :
        usableToProveGuiltOrInnocence.not,
        properlyKeptOrSealed.and usedSubstitutedOrDamaged.not))
     (supporting :=
-      [.related (cplSource 141 "2" "对查封、扣押的财物、文件，要妥善保管或者封存，不得使用、调换或者损毁。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 141) "2" "对查封、扣押的财物、文件，要妥善保管或者封存，不得使用、调换或者损毁。")
         "第二款：妥善保管封存与禁止使用、调换或损毁。"])
     (externalFacts := ["财物文件是否可用以证明犯罪嫌疑人有罪或无罪、是否妥善保管或封存、是否被使用/调换/损毁。"])
 
@@ -434,7 +434,7 @@ theorem art141_seizure_scope_and_custody_iff (rel kept abused : FactStatus) :
 @[legal_model] def art142SeizureInventoryModel :
     LegalModel (FactStatus → Option Nat → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 142 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 142) "1"
       "对查封、扣押的财物、文件，应当会同在场见证人和被查封、扣押财物、文件持有人查点清楚，当场开列清单一式二份，由侦查人员、见证人和持有人签名或者盖章，一份交给持有人，另一份附卷备查。")
     "查封扣押清单须会同见证人与持有人查点清楚、当场开列一式二份（精确为 2 份）、由侦查人员/见证人/持有人三方签章，并一份交持有人一份附卷。"
     "清单份数不足或非 2 份直接否定本条形式合规。"
@@ -458,14 +458,14 @@ theorem art142_seizure_inventory_iff (cnt : FactStatus) (copies : Option Nat)
 @[legal_model] def art143MailSeizureModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 143 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 143) "1"
       "侦查人员认为需要扣押犯罪嫌疑人的邮件、电报的时候，经公安机关或者人民检察院批准，即可通知邮电机关将有关的邮件、电报检交扣押。")
     "扣押犯罪嫌疑人邮件、电报须具备侦查需要且经公安机关或人民检察院批准；不再需要继续扣押的，应当立即通知邮电机关解除。"
     "两项输出分别刻画合法通知扣押前提与不再需要时的立即通知义务。"
     (fun needToSeizeMail approvedByPoliceOrProc stillNeeded =>
       (needToSeizeMail.and approvedByPoliceOrProc, stillNeeded.not))
     (supporting :=
-      [.related (cplSource 143 "2" "不需要继续扣押的时候，应即通知邮电机关。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 143) "2" "不需要继续扣押的时候，应即通知邮电机关。")
         "第二款：不需要继续扣押时立即通知邮电机关。"])
     (externalFacts := ["侦查人员是否认为需要扣押邮件电报、是否经公安机关或检察院批准、是否仍需要继续扣押。"])
 
@@ -494,7 +494,7 @@ theorem art143_mail_seizure_iff (need app still : FactStatus) :
 /-- 第一百四十四条第一款：五类金融财产明列模型。 -/
 @[legal_model] def art144FinancialAssetsModel : LegalModel (List Art144FinancialAsset) :=
   LegalModel.literal
-    (cplSource 144 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 144) "1"
       "人民检察院、公安机关根据侦查犯罪的需要，可以依照规定查询、冻结犯罪嫌疑人的存款、汇款、债券、股票、基金份额等财产。有关单位和个人应当配合。")
     "完整列明存款、汇款、债券、股票、基金份额五类典型可查询冻结的金融财产。"
     "条文含“等财产”开放兜底，本枚举仅固定原文显式列举的五类资产。"
@@ -515,7 +515,7 @@ theorem art143_mail_seizure_iff (need app still : FactStatus) :
 @[legal_model] def art144AssetFreezeModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 144 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 144) "1"
       "人民检察院、公安机关根据侦查犯罪的需要，可以依照规定查询、冻结犯罪嫌疑人的存款、汇款、债券、股票、基金份额等财产。有关单位和个人应当配合。")
     "检察院或公安机关因侦查需要依照规定可冻结犯罪嫌疑人相关财产，但已被冻结的财产严禁重复冻结。"
     "第二款绝对禁止重复冻结作为硬性阻却条件直接并入合法冻结输出。"
@@ -523,7 +523,7 @@ theorem art143_mail_seizure_iff (need app still : FactStatus) :
       (neededByProcOrPolice.and (followsRegulations.and alreadyFrozen.not),
        alreadyFrozen))
     (supporting :=
-      [.related (cplSource 144 "2" "犯罪嫌疑人的存款、汇款、债券、股票、基金份额等财产已被冻结的，不得重复冻结。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 144) "2" "犯罪嫌疑人的存款、汇款、债券、股票、基金份额等财产已被冻结的，不得重复冻结。")
         "第二款：已被冻结财产不得重复冻结。"])
     (externalFacts := ["是否检察院或公安机关因侦查犯罪需要、是否依照规定办理、该财产是否已被冻结。"])
 
@@ -544,7 +544,7 @@ theorem art144_asset_freeze_iff (need reg frozen : FactStatus) :
 @[legal_model] def art145UnrelatedAssetReleaseModel :
     LegalModel (FactStatus → Option Nat → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 145 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 145) "1"
       "对查封、扣押的财物、文件、邮件、电报或者冻结的存款、汇款、债券、股票、基金份额等财产，经查明确实与案件无关的，应当在三日以内解除查封、扣押、冻结，予以退还。")
     "经查明确实与案件无关的查封、扣押或冻结财产，必须在查明后三日以内解除措施并予以退还。"
     "两项输出区分解除退还义务触发与三日闭上界时限合规。"

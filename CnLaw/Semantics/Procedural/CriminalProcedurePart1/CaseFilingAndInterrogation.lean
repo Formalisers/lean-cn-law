@@ -24,7 +24,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 @[legal_model] def art109DiscoveryFilingModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 109 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 109) "1"
       "公安机关或者人民检察院发现犯罪事实或者犯罪嫌疑人，应当按照管辖范围，立案侦查。")
     "公安机关或人民检察院发现犯罪事实或犯罪嫌疑人，且属于自身管辖范围的，应当立案侦查。"
     "三要件合取触发依职权立案侦查义务。"
@@ -45,7 +45,7 @@ theorem art109_discovery_filing_iff (org disc jur : FactStatus) :
 @[legal_model] def art110ReportAcceptanceModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 110 "3"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 110) "3"
       "公安机关、人民检察院或者人民法院对于报案、控告、举报，都应当接受。对于不属于自己管辖的，应当移送主管机关处理，并且通知报案人、控告人、举报人；对于不属于自己管辖而又必须采取紧急措施的，应当先采取紧急措施，然后移送主管机关。")
     "无论是否属于本机关管辖，公检法对报案、控告、举报及自首均必须先予接受；不属于自己管辖的须移送主管机关并通知；同时必须采取紧急措施的须先采取紧急措施再移送。"
     "三项输出严格分离普遍接受义务、越权移送通知义务与紧急先置处置义务。"
@@ -53,13 +53,13 @@ theorem art109_discovery_filing_iff (org disc jur : FactStatus) :
       let outside := receivedReportOrSurrender.and withinOwnJurisdiction.not
       (receivedReportOrSurrender, outside, outside.and urgentMeasureNeeded))
     (supporting :=
-      [.related (cplSource 110 "1"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 110) "1"
           "任何单位和个人发现有犯罪事实或者犯罪嫌疑人，有权利也有义务向公安机关、人民检察院或者人民法院报案或者举报。")
         "第一款：单位与个人报案举报权利义务。",
-       .related (cplSource 110 "2"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 110) "2"
           "被害人对侵犯其人身、财产权利的犯罪事实或者犯罪嫌疑人，有权向公安机关、人民检察院或者人民法院报案或者控告。")
         "第二款：被害人报案控告权。",
-       .related (cplSource 110 "4" "犯罪人向公安机关、人民检察院或者人民法院自首的，适用第三款规定。")
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 110) "4" "犯罪人向公安机关、人民检察院或者人民法院自首的，适用第三款规定。")
         "第四款：自首适用第三款接受与移送规则。"])
     (externalFacts := ["是否收到报案/控告/举报或自首、是否属于本机关管辖、是否必须采取紧急措施。"])
 
@@ -86,7 +86,7 @@ theorem art110_report_acceptance_iff (recv jur urg : FactStatus) :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus →
       FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 111 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 111) "1"
       "报案、控告、举报可以用书面或者口头提出。接受口头报案、控告、举报的工作人员，应当写成笔录，经宣读无误后，由报案人、控告人、举报人签名或者盖章。")
     "口头报案控告举报须制作笔录并经宣读无误签章；第二款明确仅在捏造事实或伪造证据时构成诬告，无捏造伪造的错告或事实出入须与诬告严格区分；第三款规定不愿公开姓名及行为时应当保密。"
     "第二输出以捏造事实或伪造证据作为诬告门槛，杜绝将善意错告混淆为诬告。"
@@ -95,10 +95,10 @@ theorem art110_report_acceptance_iff (recv jur urg : FactStatus) :
        fabricatedFacts.or forgedEvidence,
        requestsAnonymity))
     (supporting :=
-      [.related (cplSource 111 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 111) "2"
           "接受控告、举报的工作人员，应当向控告人、举报人说明诬告应负的法律责任。但是，只要不是捏造事实，伪造证据，即使控告、举报的事实有出入，甚至是错告的，也要和诬告严格加以区别。")
         "第二款：诬告与错告的严格界分。",
-       .related (cplSource 111 "3"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 111) "3"
           "公安机关、人民检察院或者人民法院应当保障报案人、控告人、举报人及其近亲属的安全。报案人、控告人、举报人如果不愿公开自己的姓名和报案、控告、举报的行为，应当为他保守秘密。")
         "第三款：安全保障与不愿公开时的保密义务。"])
     (externalFacts := ["是否口头提出、是否捏造事实、是否伪造证据、报案控告举报人是否不愿公开姓名和行为。"])
@@ -124,7 +124,7 @@ theorem art111_report_form_and_confidentiality_iff (oral fab forge anon : FactSt
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus →
       FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 112 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 112) "1"
       "人民法院、人民检察院或者公安机关对于报案、控告、举报和自首的材料，应当按照管辖范围，迅速进行审查，认为有犯罪事实需要追究刑事责任的时候，应当立案；认为没有犯罪事实，或者犯罪事实显著轻微，不需要追究刑事责任的时候，不予立案，并且将不立案的原因通知控告人。控告人如果不服，可以申请复议。")
     "有犯罪事实且需要追究刑事责任时应当立案；无犯罪事实或不需要追究刑事责任时不予立案并通知控告人原因；控告人不服不立案决定的有权申请复议。"
     "两项核心决策互为精确否定互补，且第三输出要求控告人主体且不服。"
@@ -155,7 +155,7 @@ theorem art112_filing_decision_iff (fact liab acc dissat : FactStatus) :
 @[legal_model] def art113FilingSupervisionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 113 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 113) "1"
       "人民检察院认为公安机关对应当立案侦查的案件而不立案侦查的，或者被害人认为公安机关对应当立案侦查的案件而不立案侦查，向人民检察院提出的，人民检察院应当要求公安机关说明不立案的理由。人民检察院认为公安机关不立案理由不能成立的，应当通知公安机关立案，公安机关接到通知后应当立案。")
     "检察院依职权发现或被害人向检察院提出公安应立不立的，检察院应当要求公安说明理由；检察院认为理由不成立的应当通知立案，公安接到通知后必须立案。"
     "两项输出区分启动要求说明理由阶段与强制通知立案阶段。"
@@ -181,7 +181,7 @@ theorem art113_filing_supervision_iff (procFind vicPet unten : FactStatus) :
 @[legal_model] def art114PrivateProsecutionFilingModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 114 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 114) "1"
       "对于自诉案件，被害人有权向人民法院直接起诉。被害人死亡或者丧失行为能力的，被害人的法定代理人、近亲属有权向人民法院起诉。人民法院应当依法受理。")
     "属于自诉案件时，被害人可直接向法院起诉；被害人死亡或丧失行为能力时，其法定代理人、近亲属有权代为起诉，法院应当依法受理。"
     "严格要求法定代理人或近亲属起诉须以被害人死亡或丧失行为能力为前提。"
@@ -207,7 +207,7 @@ theorem art114_private_prosecution_filing_iff (priv vic dead agentRel : FactStat
 @[legal_model] def art115InvestigationDutyModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 115 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 115) "1"
       "公安机关对已经立案的刑事案件，应当进行侦查，收集、调取犯罪嫌疑人有罪或者无罪、罪轻或者罪重的证据材料。对现行犯或者重大嫌疑分子可以依法先行拘留，对符合逮捕条件的犯罪嫌疑人，应当依法逮捕。")
     "对已立案刑事案件应当全面收集有罪无罪及罪轻罪重证据；对现行犯或重大嫌疑分子可依法先行拘留；对符合逮捕条件者应当依法逮捕。"
     "三项输出均以案件已立案为前置基础。"
@@ -237,7 +237,7 @@ theorem art115_investigation_duty_iff (filed flagr arrestCond : FactStatus) :
 @[legal_model] def art116PreliminaryReviewModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 116 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 116) "1"
       "公安机关经过侦查，对有证据证明有犯罪事实的案件，应当进行预审，对收集、调取的证据材料予以核实。")
     "公安机关经侦查且已有证据证明有犯罪事实的，应当进行预审并对收集调取的证据材料予以核实。"
     "经侦查与有证据证明犯罪事实两要件合取触发预审核实义务。"
@@ -258,7 +258,7 @@ theorem art116_preliminary_review_iff (inv ev : FactStatus) :
 @[legal_model] def art118InterrogationConductModel :
     LegalModel (FactStatus → Option Nat → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 118 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 118) "1"
       "讯问犯罪嫌疑人必须由人民检察院或者公安机关的侦查人员负责进行。讯问的时候，侦查人员不得少于二人。")
     "讯问犯罪嫌疑人必须由检察院或公安机关侦查人员进行且不得少于二人；犯罪嫌疑人送交看守所羁押后，讯问必须在看守所内进行。"
     "人数下界为 2（`atLeastLimit 2`），1 人讯问直接否定；送押后在看守所外讯问直接否定。"
@@ -266,7 +266,7 @@ theorem art116_preliminary_review_iff (inv ev : FactStatus) :
       (byProcOrPoliceInvestigators.and (atLeastLimit 2 investigatorCount),
        deliveredToDetentionHouse.not.or insideDetentionHouse))
     (supporting :=
-      [.related (cplSource 118 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 118) "2"
           "犯罪嫌疑人被送交看守所羁押以后，侦查人员对其进行讯问，应当在看守所内进行。")
         "第二款：送交看守所羁押后须在看守所内讯问。"])
     (externalFacts := ["是否由检察院或公安机关侦查人员进行、参与讯问侦查人员人数（未知传 none）、是否已送交看守所羁押、讯问是否在看守所内进行。"])
@@ -290,7 +290,7 @@ theorem art118_interrogation_conduct_iff (byInv : FactStatus) (cnt : Option Nat)
 @[legal_model] def art120InterrogationRulesModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 120 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 120) "1"
       "侦查人员在讯问犯罪嫌疑人的时候，应当首先讯问犯罪嫌疑人是否有犯罪行为，让他陈述有罪的情节或者无罪的辩解，然后向他提出问题。犯罪嫌疑人对侦查人员的提问，应当如实回答。但是对与本案无关的问题，有拒绝回答的权利。")
     "犯罪嫌疑人对与本案有关的提问应当如实回答，对与本案无关的问题享有拒绝回答权；侦查人员讯问时须同时告知诉讼权利与如实供述从宽、认罪认罚法律规定。"
     "前两输出按问题相关性互斥分流，第三输出检验第二款双项告知合取。"
@@ -299,7 +299,7 @@ theorem art118_interrogation_conduct_iff (byInv : FactStatus) (cnt : Option Nat)
        questionRelevantToCase.not,
        informedLitigationRights.and informedLeniencyAndPleaLaw))
     (supporting :=
-      [.related (cplSource 120 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 120) "2"
           "侦查人员在讯问犯罪嫌疑人的时候，应当告知犯罪嫌疑人享有的诉讼权利，如实供述自己罪行可以从宽处理和认罪认罚的法律规定。")
         "第二款：讯问时强制告知诉讼权利与认罪认罚从宽规定。"])
     (externalFacts := ["提问是否与本案有关、是否已告知诉讼权利、是否已告知如实供述从宽处理和认罪认罚法律规定。"])
@@ -321,7 +321,7 @@ theorem art120_interrogation_rules_iff (rel rInf lInf : FactStatus) :
 @[legal_model] def art121DeafMuteInterrogationModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 121 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 121) "1"
       "讯问聋、哑的犯罪嫌疑人，应当有通晓聋、哑手势的人参加，并且将这种情况记明笔录。")
     "非聋哑嫌疑人不触发本条特别要求；属聋、哑犯罪嫌疑人时，必须同时具备通晓手势人员参加并记明笔录两项程序要件方合规。"
     "两项保障缺一即否定讯问程序合规性。"
@@ -351,7 +351,7 @@ theorem art121_deaf_mute_interrogation_iff (dm interp noted : FactStatus) :
 @[legal_model] def art122InterrogationRecordModel :
     LegalModel (Art122RecordFacts → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 122 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 122) "1"
       "讯问笔录应当交犯罪嫌疑人核对，对于没有阅读能力的，应当向他宣读。如果记载有遗漏或者差错，犯罪嫌疑人可以提出补充或者改正。犯罪嫌疑人承认笔录没有错误后，应当签名或者盖章。侦查人员也应当在笔录上签名。犯罪嫌疑人请求自行书写供述的，应当准许。必要的时候，侦查人员也可以要犯罪嫌疑人亲笔书写供词。")
     "笔录须交被讯问人核对（无阅读能力者须向其宣读）、承认无误后签名或盖章且侦查人员签名；请求自行书写供述的应当准许。"
     "无阅读能力时必须经过宣读，不得仅以形式上交付核对替代。"
@@ -386,7 +386,7 @@ theorem art122_interrogation_record_iff (f : Art122RecordFacts) :
 @[legal_model] def art123InterrogationRecordingModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 123 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 123) "1"
       "侦查人员在讯问犯罪嫌疑人的时候，可以对讯问过程进行录音或者录像；对于可能判处无期徒刑、死刑的案件或者其他重大犯罪案件，应当对讯问过程进行录音或者录像。")
     "可能判处无期徒刑、死刑或者其他重大犯罪案件必须录音或录像；凡实施录音录像的，依第二款必须全程进行并保持完整性。"
     "两项输出区分强制录音录像触发范围与第二款全程完整合标性。"
@@ -394,7 +394,7 @@ theorem art122_interrogation_record_iff (f : Art122RecordFacts) :
       (possibleLifeOrDeath.or otherMajorCrime,
        recordedFullProcess.and integrityMaintained))
     (supporting :=
-      [.related (cplSource 123 "2" "录音或者录像应当全程进行，保持完整性。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 123) "2" "录音或者录像应当全程进行，保持完整性。")
         "第二款：录音录像须全程进行且保持完整性。"])
     (externalFacts := ["是否可能判处无期徒刑或死刑、是否属其他重大犯罪案件、是否全程进行录音录像、是否保持完整性。"])
 
@@ -425,7 +425,7 @@ theorem art123_interrogation_recording_iff (lifeDeath major full integ : FactSta
 /-- 第一百二十四条第一款：询问证人五类法定地点明列模型。 -/
 @[legal_model] def art124InquiryLocationsModel : LegalModel (List Art124InquiryLocation) :=
   LegalModel.literal
-    (cplSource 124 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 124) "1"
       "侦查人员询问证人，可以在现场进行，也可以到证人所在单位、住处或者证人提出的地点进行，在必要的时候，可以通知证人到人民检察院或者公安机关提供证言。在现场询问证人，应当出示工作证件，到证人所在单位、住处或者证人提出的地点询问证人，应当出示人民检察院或者公安机关的证明文件。")
     "完整列明询问证人的五类法定地点，不同地点分别对应工作证件、机关证明文件或必要时通知到案要求。"
     "具体证件要求与个别询问强制由下方规则模型联动检验。"
@@ -446,7 +446,7 @@ theorem art123_interrogation_recording_iff (lifeDeath major full integ : FactSta
     LegalModel (Art124InquiryLocation → FactStatus → FactStatus → FactStatus → FactStatus →
       FactStatus) :=
   LegalModel.literal
-    (cplSource 124 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 124) "1"
       "侦查人员询问证人，可以在现场进行，也可以到证人所在单位、住处或者证人提出的地点进行，在必要的时候，可以通知证人到人民检察院或者公安机关提供证言。在现场询问证人，应当出示工作证件，到证人所在单位、住处或者证人提出的地点询问证人，应当出示人民检察院或者公安机关的证明文件。")
     "现场询问须出示工作证件；到证人单位、住处或证人提出地点询问须出示检察院或公安机关证明文件；通知到检察院或公安机关须具备必要情形；且全部地点均须遵守第二款个别询问强制。"
     "单一输出合取地点专项要件与个别询问要件，避免绕过任何一层程序保障。"
@@ -458,7 +458,7 @@ theorem art123_interrogation_recording_iff (lifeDeath major full integ : FactSta
         | .procuratorateOrPoliceOrgan => necessaryToSummon
       locReq.and conductedIndividually)
     (supporting :=
-      [.related (cplSource 124 "2" "询问证人应当个别进行。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 124) "2" "询问证人应当个别进行。")
         "第二款：询问证人必须个别进行。"])
     (externalFacts := ["是否出示工作证件、是否出示检察院或公安机关证明文件、通知到机关是否必要、是否个别进行。"])
 
@@ -484,7 +484,7 @@ theorem art124_witness_inquiry_iff (loc : Art124InquiryLocation)
 @[legal_model] def art125WitnessWarningModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 125 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 125) "1"
       "询问证人，应当告知他应当如实地提供证据、证言和有意作伪证或者隐匿罪证要负的法律责任。")
     "询问证人必须同时履行如实提供证据证言告知与有意作伪证或隐匿罪证法律责任告知两项义务。"
     "两项告知义务呈合取关系，缺一即程序不完备。"
@@ -504,7 +504,7 @@ theorem art125_witness_warning_iff (truth liab : FactStatus) :
 @[legal_model] def art126WitnessRecordCrossRefModel :
     LegalModel (Art122RecordFacts → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 126 "1" "本法第一百二十二条的规定，也适用于询问证人。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 126) "1" "本法第一百二十二条的规定，也适用于询问证人。")
     "询问证人的笔录核对、无阅读能力宣读、补正、签章及自行书写规则与第一百二十二条完全一致。"
     "直接复用第一百二十二条完整规则模型，保持跨条转致精确同步。"
     art122InterrogationRecordModel.expected
@@ -519,7 +519,7 @@ theorem art126_witness_record_cross_ref_eq (f : Art122RecordFacts) :
     LegalModel (Art124InquiryLocation → FactStatus → FactStatus → FactStatus → FactStatus →
       FactStatus → FactStatus → Art122RecordFacts → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 127 "1" "询问被害人，适用本节各条规定。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 127) "1" "询问被害人，适用本节各条规定。")
     "询问被害人完整适用本节第 124 条地点证件与个别询问、第 125 条如实陈述与伪证责任告知及第 126 条（转致第 122 条）笔录核对签章规则。"
     "三项输出分别联结第 124、125、126 条完整模型。"
     (fun loc workId cert nec indiv truth liab rec =>

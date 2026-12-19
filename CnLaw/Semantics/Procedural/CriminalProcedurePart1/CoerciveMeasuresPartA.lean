@@ -32,7 +32,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 /-- 第六十六条：拘传、取保候审、监视居住三类强制措施明列模型。 -/
 @[legal_model] def art66CoerciveMeasuresModel : LegalModel (List Art66CoerciveMeasure) :=
   LegalModel.literal
-    (cplSource 66 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 66) "1"
       "人民法院、人民检察院和公安机关根据案件情况，对犯罪嫌疑人、被告人可以拘传、取保候审或者监视居住。")
     "明确列举公检法可根据案件情况对犯罪嫌疑人、被告人适用的三类非羁押强制措施。"
     "各项措施具体适用门槛依本章对应条款另行核验。"
@@ -50,7 +50,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 @[legal_model] def art66MeasureEligibilityModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 66 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 66) "1"
       "人民法院、人民检察院和公安机关根据案件情况，对犯罪嫌疑人、被告人可以拘传、取保候审或者监视居住。")
     "须同时具备公检法决定主体、对象为犯罪嫌疑人或被告人、且结合案件情况必要三项前提。"
     "不替代具体措施的法定特别条件。"
@@ -75,13 +75,13 @@ theorem art66_measure_eligibility_iff (org subj warranted : FactStatus) :
 /-- 第七十条第一款：保证人两项义务明列模型。 -/
 @[legal_model] def art70GuarantorDutiesModel : LegalModel (List Art70GuarantorDuty) :=
   LegalModel.literal
-    (cplSource 70 "1" "保证人应当履行以下义务：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 70) "1" "保证人应当履行以下义务：")
     "明确列明保证人监督遵守第七十一条规定以及发现可能或已经违反时及时报告执行机关两项义务。"
     "两项义务均以对应项原文支撑。"
     [.superviseComplianceWithArt71, .promptlyReportViolations]
     (supporting :=
-      [.related (cplSource 70 "1.1" "（一）监督被保证人遵守本法第七十一条的规定；") "第一项",
-       .related (cplSource 70 "1.2" "（二）发现被保证人可能发生或者已经发生违反本法第七十一条规定的行为的，应当及时向执行机关报告。") "第二项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 70) "1.1" "（一）监督被保证人遵守本法第七十一条的规定；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 70) "1.2" "（二）发现被保证人可能发生或者已经发生违反本法第七十一条规定的行为的，应当及时向执行机关报告。") "第二项"])
 
 /-- 第七十条第一款保证人义务词项映射。 -/
 @[legal_model] def art70GuarantorDutiesMapping :
@@ -95,7 +95,7 @@ theorem art66_measure_eligibility_iff (org subj warranted : FactStatus) :
 @[legal_model] def art70GuarantorLiabilityModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 70 "2"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 70) "2"
       "被保证人有违反本法第七十一条规定的行为，保证人未履行保证义务的，对保证人处以罚款，构成犯罪的，依法追究刑事责任。")
     "被保证人违反第七十一条且保证人未履行保证义务二者同时成立时，对保证人处以罚款；若进一步构成犯罪的，依法追究刑事责任。"
     "罚款与刑责分别输出，防止仅因被保证人违约而对已尽责保证人施加处罚。"
@@ -121,7 +121,7 @@ theorem art70_guarantor_liability_iff (viol breach crime : FactStatus) :
 @[legal_model] def art72BailDepositModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 72 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 72) "1"
       "取保候审的决定机关应当综合考虑保证诉讼活动正常进行的需要，被取保候审人的社会危险性，案件的性质、情节，可能判处刑罚的轻重，被取保候审人的经济状况等情况，确定保证金的数额。")
     "决定机关须综合考量诉讼需要、社会危险性、案件性质情节、可能刑罚轻重及经济状况确定保证金数额；提供人须存入执行机关指定银行的专门账户。"
     "两项输出分别核验数额综合裁量要件与指定银行专户存管要件。"
@@ -130,7 +130,7 @@ theorem art70_guarantor_liability_iff (viol breach crime : FactStatus) :
       (decidedByDecidingOrgan.and weighedAllStatutoryFactors,
        depositedInDesignatedBankAccount.and isDedicatedAccount))
     (supporting :=
-      [.related (cplSource 72 "2" "提供保证金的人应当将保证金存入执行机关指定银行的专门账户。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 72) "2" "提供保证金的人应当将保证金存入执行机关指定银行的专门账户。")
         "第七十二条第二款：保证金存入执行机关指定银行专门账户。"])
     (externalFacts := ["是否由取保候审决定机关确定、是否综合考量法定五类因素、是否存入执行机关指定银行、是否存入专门账户。"])
 
@@ -158,7 +158,7 @@ theorem art72_bail_deposit_iff (organ factors bank dedicated : FactStatus) :
 /-- 第七十六条：三类折抵刑种明列模型。 -/
 @[legal_model] def art76SentenceKindsModel : LegalModel (List Art76SentenceKind) :=
   LegalModel.literal
-    (cplSource 76 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 76) "1"
       "指定居所监视居住的期限应当折抵刑期。被判处管制的，监视居住一日折抵刑期一日；被判处拘役、有期徒刑的，监视居住二日折抵刑期一日。")
     "明列适用指定居所监视居住折抵规则的管制、拘役、有期徒刑三类主刑。"
     "普通住处监视居住不适用本条折抵规则。"
@@ -176,7 +176,7 @@ theorem art72_bail_deposit_iff (organ factors bank dedicated : FactStatus) :
 @[legal_model] def art76SurveillanceCreditModel :
     LegalModel (Bool → Art76SentenceKind → Option Nat → Option Nat) :=
   LegalModel.literal
-    (cplSource 76 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 76) "1"
       "指定居所监视居住的期限应当折抵刑期。被判处管制的，监视居住一日折抵刑期一日；被判处拘役、有期徒刑的，监视居住二日折抵刑期一日。")
     "仅指定居所监视居住折抵刑期：管制按一日折抵一日（`d`），拘役、有期徒刑按二日折抵一日（`d / 2`）；非指定居所监视居住折抵 0 日；时长未知保持 `none`。"
     "以精确自然数除法建模 2:1 折抵，余 1 日不自动进位。"
@@ -221,18 +221,18 @@ theorem art76_surveillance_credit_spec (desig : Bool) (kind : Art76SentenceKind)
 /-- 第七十七条第一款：被监视居住人六项义务明列模型。 -/
 @[legal_model] def art77SurveillanceDutiesModel : LegalModel (List Art77SurveillanceDuty) :=
   LegalModel.literal
-    (cplSource 77 "1" "被监视居住的犯罪嫌疑人、被告人应当遵守以下规定：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1" "被监视居住的犯罪嫌疑人、被告人应当遵守以下规定：")
     "完整列明被监视居住人须遵守的六项法定行为义务。"
     "六项义务均以对应子项原文支撑。"
     [.noLeaveWithoutApproval, .noMeetOrCommunicateWithoutApproval, .appearPromptlyOnSummons,
      .noInterfereWithWitnesses, .noDestroyForgeOrCollude, .surrenderTravelIdDriverDocs]
     (supporting :=
-      [.related (cplSource 77 "1.1" "（一）未经执行机关批准不得离开执行监视居住的处所；") "第一项",
-       .related (cplSource 77 "1.2" "（二）未经执行机关批准不得会见他人或者通信；") "第二项",
-       .related (cplSource 77 "1.3" "（三）在传讯的时候及时到案；") "第三项",
-       .related (cplSource 77 "1.4" "（四）不得以任何形式干扰证人作证；") "第四项",
-       .related (cplSource 77 "1.5" "（五）不得毁灭、伪造证据或者串供；") "第五项",
-       .related (cplSource 77 "1.6" "（六）将护照等出入境证件、身份证件、驾驶证件交执行机关保存。") "第六项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1.1" "（一）未经执行机关批准不得离开执行监视居住的处所；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1.2" "（二）未经执行机关批准不得会见他人或者通信；") "第二项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1.3" "（三）在传讯的时候及时到案；") "第三项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1.4" "（四）不得以任何形式干扰证人作证；") "第四项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1.5" "（五）不得毁灭、伪造证据或者串供；") "第五项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "1.6" "（六）将护照等出入境证件、身份证件、驾驶证件交执行机关保存。") "第六项"])
 
 /-- 第七十七条第一款六项义务词项映射。 -/
 @[legal_model] def art77SurveillanceDutiesMapping :
@@ -250,7 +250,7 @@ theorem art76_surveillance_credit_spec (desig : Bool) (kind : Art76SentenceKind)
     LegalModel ((Art77SurveillanceDuty → FactStatus) → FactStatus → FactStatus →
       FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 77 "2"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 77) "2"
       "被监视居住的犯罪嫌疑人、被告人违反前款规定，情节严重的，可以予以逮捕；需要予以逮捕的，可以对犯罪嫌疑人、被告人先行拘留。")
     "违反第一款六项义务之一且情节严重的，可以予以逮捕；在需要予以逮捕的前提下，可以对犯罪嫌疑人、被告人先行拘留。"
     "两项输出区分转捕资格与先行拘留资格，防止未达情节严重即直接转捕。"
@@ -304,7 +304,7 @@ theorem art77_surveillance_breach_iff (v : Art77SurveillanceDuty → FactStatus)
 @[legal_model] def art78SurveillanceMonitoringModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 78 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 78) "1"
       "执行机关对被监视居住的犯罪嫌疑人、被告人，可以采取电子监控、不定期检查等监视方法对其遵守监视居住规定的情况进行监督；在侦查期间，可以对被监视居住的犯罪嫌疑人的通信进行监控。")
     "执行机关对被监视居住人可采取电子监控、不定期检查等监督方法；而通信监控明确限定在侦查期间且对象为被监视居住的犯罪嫌疑人。"
     "两项输出凸显通信监控在审查起诉与审判阶段不享有本条直接授权。"
@@ -332,7 +332,7 @@ theorem art78_surveillance_monitoring_iff (exec surv inv : FactStatus) :
 @[legal_model] def art80ArrestAuthorityModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 80 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 80) "1"
       "逮捕犯罪嫌疑人、被告人，必须经过人民检察院批准或者人民法院决定，由公安机关执行。")
     "合法逮捕须同时具备人民检察院批准或人民法院决定任一前置授权，以及由公安机关执行。"
     "检察院批准与法院决定呈析取关系，与公安机关执行呈合取关系。"
@@ -361,18 +361,18 @@ theorem art80_arrest_authority_iff (proc court police : FactStatus) :
 /-- 第八十一条第一款：五项社会危险性情形明列模型。 -/
 @[legal_model] def art81SocialDangersModel : LegalModel (List Art81SocialDanger) :=
   LegalModel.literal
-    (cplSource 81 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1"
       "对有证据证明有犯罪事实，可能判处徒刑以上刑罚的犯罪嫌疑人、被告人，采取取保候审尚不足以防止发生下列社会危险性的，应当予以逮捕：")
     "完整列明逮捕一般条件中五项社会危险性情形。"
     "五项情形均以对应项原文支撑。"
     [.mayCommitNewCrime, .realDangerToSecurityOrOrder, .mayTamperEvidenceOrCollude,
      .mayRetaliateVictimOrReporter, .attemptsSuicideOrFlight]
     (supporting :=
-      [.related (cplSource 81 "1.1" "（一）可能实施新的犯罪的；") "第一项",
-       .related (cplSource 81 "1.2" "（二）有危害国家安全、公共安全或者社会秩序的现实危险的；") "第二项",
-       .related (cplSource 81 "1.3" "（三）可能毁灭、伪造证据，干扰证人作证或者串供的；") "第三项",
-       .related (cplSource 81 "1.4" "（四）可能对被害人、举报人、控告人实施打击报复的；") "第四项",
-       .related (cplSource 81 "1.5" "（五）企图自杀或者逃跑的。") "第五项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1.1" "（一）可能实施新的犯罪的；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1.2" "（二）有危害国家安全、公共安全或者社会秩序的现实危险的；") "第二项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1.3" "（三）可能毁灭、伪造证据，干扰证人作证或者串供的；") "第三项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1.4" "（四）可能对被害人、举报人、控告人实施打击报复的；") "第四项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1.5" "（五）企图自杀或者逃跑的。") "第五项"])
 
 /-- 第八十一条第一款五项社会危险性词项映射。 -/
 @[legal_model] def art81SocialDangersMapping :
@@ -398,7 +398,7 @@ theorem art80_arrest_authority_iff (proc court police : FactStatus) :
 @[legal_model] def art81ArrestConditionsModel :
     LegalModel (Art81ArrestFacts → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 81 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "1"
       "对有证据证明有犯罪事实，可能判处徒刑以上刑罚的犯罪嫌疑人、被告人，采取取保候审尚不足以防止发生下列社会危险性的，应当予以逮捕：")
     "第一款确立一般应当逮捕条件（犯罪事实证据、徒刑以上可能、取保不足以防险、五项社会危险性之一）；第三款确立两类径行应当逮捕条件；第四款确立违反取保候审或监视居住情节严重的可以逮捕条件。"
     "第二款规定评估社会危险性时须考量案件性质情节与认罪认罚等情况，三路结论严格分立输出。"
@@ -413,13 +413,13 @@ theorem art80_arrest_authority_iff (proc court police : FactStatus) :
             (f.possibleImprisonmentOrAbove.and f.priorIntentionalCrimeOrUnknownIdentity))
       (generalMandatory, strictMandatory, f.violatedBailOrSurveillanceSeriously))
     (supporting :=
-      [.related (cplSource 81 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "2"
           "批准或者决定逮捕，应当将犯罪嫌疑人、被告人涉嫌犯罪的性质、情节，认罪认罚等情况，作为是否可能发生社会危险性的考虑因素。")
         "第八十一条第二款：社会危险性评估考量因素。",
-       .related (cplSource 81 "3"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "3"
           "对有证据证明有犯罪事实，可能判处十年有期徒刑以上刑罚的，或者有证据证明有犯罪事实，可能判处徒刑以上刑罚，曾经故意犯罪或者身份不明的，应当予以逮捕。")
         "第八十一条第三款：径行应当逮捕双路径。",
-       .related (cplSource 81 "4"
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 81) "4"
           "被取保候审、监视居住的犯罪嫌疑人、被告人违反取保候审、监视居住规定，情节严重的，可以予以逮捕。")
         "第八十一条第四款：违反取保候审、监视居住情节严重可以逮捕。"])
     (externalFacts := ["有证据证明有犯罪事实、可能判处徒刑以上或十年以上刑罚、取保是否不足以防止危险、五项社会危险性、曾经故意犯罪或身份不明、违反取保/监视居住且情节严重。"])
@@ -475,7 +475,7 @@ theorem art81_arrest_conditions_iff (f : Art81ArrestFacts) :
 /-- 第八十二条：七项先行拘留情形明列模型。 -/
 @[legal_model] def art82DetentionGroundsModel : LegalModel (List Art82DetentionGround) :=
   LegalModel.literal
-    (cplSource 82 "1" "公安机关对于现行犯或者重大嫌疑分子，如果有下列情形之一的，可以先行拘留：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1" "公安机关对于现行犯或者重大嫌疑分子，如果有下列情形之一的，可以先行拘留：")
     "完整列明公安机关对现行犯或重大嫌疑分子可以先行拘留的七项情形。"
     "七项情形均以对应子项原文支撑。"
     [.preparingCommittingOrCaughtImmediately, .identifiedByVictimOrEyewitness,
@@ -483,13 +483,13 @@ theorem art81_arrest_conditions_iff (f : Art81ArrestFacts) :
      .mayTamperEvidenceOrCollude, .falseNameAddressOrUnknownIdentity,
      .majorSuspectItinerantRepeatedOrJoint]
     (supporting :=
-      [.related (cplSource 82 "1.1" "（一）正在预备犯罪、实行犯罪或者在犯罪后即时被发觉的；") "第一项",
-       .related (cplSource 82 "1.2" "（二）被害人或者在场亲眼看见的人指认他犯罪的；") "第二项",
-       .related (cplSource 82 "1.3" "（三）在身边或者住处发现有犯罪证据的；") "第三项",
-       .related (cplSource 82 "1.4" "（四）犯罪后企图自杀、逃跑或者在逃的；") "第四项",
-       .related (cplSource 82 "1.5" "（五）有毁灭、伪造证据或者串供可能的；") "第五项",
-       .related (cplSource 82 "1.6" "（六）不讲真实姓名、住址，身份不明的；") "第六项",
-       .related (cplSource 82 "1.7" "（七）有流窜作案、多次作案、结伙作案重大嫌疑的。") "第七项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.1" "（一）正在预备犯罪、实行犯罪或者在犯罪后即时被发觉的；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.2" "（二）被害人或者在场亲眼看见的人指认他犯罪的；") "第二项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.3" "（三）在身边或者住处发现有犯罪证据的；") "第三项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.4" "（四）犯罪后企图自杀、逃跑或者在逃的；") "第四项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.5" "（五）有毁灭、伪造证据或者串供可能的；") "第五项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.6" "（六）不讲真实姓名、住址，身份不明的；") "第六项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1.7" "（七）有流窜作案、多次作案、结伙作案重大嫌疑的。") "第七项"])
 
 /-- 第八十二条七项拘留情形词项映射。 -/
 @[legal_model] def art82DetentionGroundsMapping :
@@ -507,7 +507,7 @@ theorem art81_arrest_conditions_iff (f : Art81ArrestFacts) :
 @[legal_model] def art82DetentionModel :
     LegalModel (FactStatus → FactStatus → (Art82DetentionGround → FactStatus) → FactStatus) :=
   LegalModel.literal
-    (cplSource 82 "1" "公安机关对于现行犯或者重大嫌疑分子，如果有下列情形之一的，可以先行拘留：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 82) "1" "公安机关对于现行犯或者重大嫌疑分子，如果有下列情形之一的，可以先行拘留：")
     "公安机关须针对现行犯或者重大嫌疑分子，且存在七项法定情形之一，方可以先行拘留。"
     "现行犯/重大嫌疑分子身份与七项情形析取呈合取关系。"
     (fun isPolice isInFlagranteOrMajorSuspect groundStatus =>
@@ -543,7 +543,7 @@ theorem art82_detention_iff (police subj : FactStatus) (g : Art82DetentionGround
 @[legal_model] def art83OutOfJurisdictionExecutionModel :
     LegalModel (FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 83 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 83) "1"
       "公安机关在异地执行拘留、逮捕的时候，应当通知被拘留、逮捕人所在地的公安机关，被拘留、逮捕人所在地的公安机关应当予以配合。")
     "公安机关在异地执行拘留或逮捕的，应当通知所在地公安机关；所在地公安机关接到通知后应当予以配合。"
     "两项输出区分异地通知义务与所在地配合义务。"
@@ -574,15 +574,15 @@ theorem art83_out_of_jurisdiction_execution_iff (outArea notif : FactStatus) :
 /-- 第八十四条：四项公民扭送情形明列模型。 -/
 @[legal_model] def art84CitizenDeliveryGroundsModel : LegalModel (List Art84CitizenDeliveryGround) :=
   LegalModel.literal
-    (cplSource 84 "1" "对于有下列情形的人，任何公民都可以立即扭送公安机关、人民检察院或者人民法院处理：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 84) "1" "对于有下列情形的人，任何公民都可以立即扭送公安机关、人民检察院或者人民法院处理：")
     "完整列明任何公民可立即扭送至公检法的四项法定情形。"
     "四项情形均以对应项原文支撑。"
     [.committingOrCaughtImmediately, .wantedOnRecord, .escapedFromPrison, .beingPursued]
     (supporting :=
-      [.related (cplSource 84 "1.1" "（一）正在实行犯罪或者在犯罪后即时被发觉的；") "第一项",
-       .related (cplSource 84 "1.2" "（二）通缉在案的；") "第二项",
-       .related (cplSource 84 "1.3" "（三）越狱逃跑的；") "第三项",
-       .related (cplSource 84 "1.4" "（四）正在被追捕的。") "第四项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 84) "1.1" "（一）正在实行犯罪或者在犯罪后即时被发觉的；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 84) "1.2" "（二）通缉在案的；") "第二项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 84) "1.3" "（三）越狱逃跑的；") "第三项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 84) "1.4" "（四）正在被追捕的。") "第四项"])
 
 /-- 第八十四条四项扭送情形词项映射。 -/
 @[legal_model] def art84CitizenDeliveryGroundsMapping :
@@ -597,7 +597,7 @@ theorem art83_out_of_jurisdiction_execution_iff (outArea notif : FactStatus) :
 @[legal_model] def art84CitizenDeliveryModel :
     LegalModel ((Art84CitizenDeliveryGround → FactStatus) → FactStatus) :=
   LegalModel.literal
-    (cplSource 84 "1" "对于有下列情形的人，任何公民都可以立即扭送公安机关、人民检察院或者人民法院处理：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 84) "1" "对于有下列情形的人，任何公民都可以立即扭送公安机关、人民检察院或者人民法院处理：")
     "四项法定情形满足任一项，任何公民即可立即扭送公安机关、人民检察院或人民法院处理。"
     "四项情形呈析取关系，任一成立即具扭送权限。"
     (fun groundStatus => anyOf (art84CitizenDeliveryGroundsModel.expected.map groundStatus))
@@ -634,7 +634,7 @@ theorem art84_citizen_delivery_iff (g : Art84CitizenDeliveryGround → FactStatu
 @[legal_model] def art85DetentionProcedureModel :
     LegalModel (Art85DetentionNoticeFacts → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 85 "1" "公安机关拘留人的时候，必须出示拘留证。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 85) "1" "公安机关拘留人的时候，必须出示拘留证。")
     "第一款要求出示拘留证；第二款要求至迟 24 小时送看守所羁押，并原则上在 24 小时内通知家属，仅在无法通知或者涉嫌危害国家安全/恐怖活动犯罪且通知可能有碍侦查时除外；有碍侦查消失后应当立即通知。"
     "普通刑事案件不得以可能有碍侦查规避 24 小时通知家属义务。"
     (fun f =>
@@ -648,7 +648,7 @@ theorem art84_citizen_delivery_iff (g : Art84CitizenDeliveryGround → FactStatu
         f.suspectedNatSecOrTerrorism.and f.hinderingDisappeared
       (warrantAndDeliveryOk, familyNoticeOk, immediatePostHinderDuty))
     (supporting :=
-      [.related (cplSource 85 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 85) "2"
           "拘留后，应当立即将被拘留人送看守所羁押，至迟不得超过二十四小时。除无法通知或者涉嫌危害国家安全犯罪、恐怖活动犯罪通知可能有碍侦查的情形以外，应当在拘留后二十四小时以内，通知被拘留人的家属。有碍侦查的情形消失以后，应当立即通知被拘留人的家属。")
         "第八十五条第二款：24 小时送押、24 小时通知家属及严格例外。"])
     (externalFacts := ["是否出示拘留证、送看守所小时数、是否无法通知家属、是否涉嫌危害国安/恐暴犯罪、通知是否有碍侦查、通知家属小时数、有碍侦查情形是否已消失。"])
@@ -682,7 +682,7 @@ theorem art85_detention_procedure_iff (f : Art85DetentionNoticeFacts) :
 @[legal_model] def art86PostDetentionInterrogationModel :
     LegalModel (Option Nat → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 86 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 86) "1"
       "公安机关对被拘留的人，应当在拘留后的二十四小时以内进行讯问。在发现不应当拘留的时候，必须立即释放，发给释放证明。")
     "被拘留人须在拘留后 24 小时以内接受讯问；一经发现不应当拘留的，必须立即释放并发给释放证明。"
     "两项输出独立核验，发现不应拘留时不因尚在 24 小时内而延迟释放。"
@@ -708,7 +708,7 @@ theorem art86_post_detention_interrogation_iff (hrs : Option Nat) (unwar : FactS
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus →
       FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 87 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 87) "1"
       "公安机关要求逮捕犯罪嫌疑人的时候，应当写出提请批准逮捕书，连同案卷材料、证据，一并移送同级人民检察院审查批准。必要的时候，人民检察院可以派人参加公安机关对于重大案件的讨论。")
     "公安机关提请批捕须写出提请批准逮捕书、附齐案卷材料与证据并移送同级人民检察院；必要时检察院可派人参加公安机关重大案件讨论。"
     "第一输出要求文书、卷证与同级检察院三要件合取，第二输出刻画重大案件必要时的参与权。"
@@ -740,14 +740,14 @@ theorem art87_arrest_request_transfer_iff (req files proc major nec : FactStatus
 @[legal_model] def art88MandatoryGroundsModel :
     LegalModel (List Art88MandatoryInterrogationGround) :=
   LegalModel.literal
-    (cplSource 88 "1" "人民检察院审查批准逮捕，可以讯问犯罪嫌疑人；有下列情形之一的，应当讯问犯罪嫌疑人：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 88) "1" "人民检察院审查批准逮捕，可以讯问犯罪嫌疑人；有下列情形之一的，应当讯问犯罪嫌疑人：")
     "完整列明人民检察院审查批准逮捕时必须讯问犯罪嫌疑人的三项法定情形。"
     "三项情形均以对应子项原文支撑。"
     [.doubtOnArrestConditions, .suspectRequestsFaceToFaceStatement, .possibleMajorIllegalInvestigation]
     (supporting :=
-      [.related (cplSource 88 "1.1" "（一）对是否符合逮捕条件有疑问的；") "第一项",
-       .related (cplSource 88 "1.2" "（二）犯罪嫌疑人要求向检察人员当面陈述的；") "第二项",
-       .related (cplSource 88 "1.3" "（三）侦查活动可能有重大违法行为的。") "第三项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 88) "1.1" "（一）对是否符合逮捕条件有疑问的；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 88) "1.2" "（二）犯罪嫌疑人要求向检察人员当面陈述的；") "第二项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 88) "1.3" "（三）侦查活动可能有重大违法行为的。") "第三项"])
 
 /-- 第八十八条第一款三项情形词项映射。 -/
 @[legal_model] def art88MandatoryGroundsMapping :
@@ -762,14 +762,14 @@ theorem art87_arrest_request_transfer_iff (req files proc major nec : FactStatus
     LegalModel ((Art88MandatoryInterrogationGround → FactStatus) → FactStatus →
       FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 88 "1" "人民检察院审查批准逮捕，可以讯问犯罪嫌疑人；有下列情形之一的，应当讯问犯罪嫌疑人：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 88) "1" "人民检察院审查批准逮捕，可以讯问犯罪嫌疑人；有下列情形之一的，应当讯问犯罪嫌疑人：")
     "三项法定情形之一成立时检察院必须讯问犯罪嫌疑人；辩护律师提出要求时检察院必须听取其意见。"
     "两项强制听取义务分别独立输出。"
     (fun groundStatus defenseLawyerRequested =>
       (anyOf (art88MandatoryGroundsModel.expected.map groundStatus),
        defenseLawyerRequested))
     (supporting :=
-      [.related (cplSource 88 "2"
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 88) "2"
           "人民检察院审查批准逮捕，可以询问证人等诉讼参与人，听取辩护律师的意见；辩护律师提出要求的，应当听取辩护律师的意见。")
         "第八十八条第二款：辩护律师提出要求时应当听取意见。"])
     (externalFacts := ["三项应当讯问情形各自是否成立、辩护律师是否提出听取意见要求。"])
@@ -796,7 +796,7 @@ theorem art88_arrest_review_hearing_iff (g : Art88MandatoryInterrogationGround �
 @[legal_model] def art89ArrestApprovalAuthorityModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 89 "1" "人民检察院审查批准逮捕犯罪嫌疑人由检察长决定。重大案件应当提交检察委员会讨论决定。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 89) "1" "人民检察院审查批准逮捕犯罪嫌疑人由检察长决定。重大案件应当提交检察委员会讨论决定。")
     "一般案件审查批准逮捕由检察长决定；重大案件必须提交检察委员会讨论决定，不得仅由检察长单独径行决定。"
     "重大案件与非重大案件严格分流，防止重大案件绕过检察委员会。"
     (fun isMajorCase decidedByChiefProcurator decidedByProcuratorialCommittee =>
@@ -821,7 +821,7 @@ theorem art89_arrest_approval_authority_iff (major chief comm : FactStatus) :
 @[legal_model] def art90ArrestDecisionFollowupModel :
     LegalModel (FactStatus → FactStatus → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 90 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 90) "1"
       "人民检察院对于公安机关提请批准逮捕的案件进行审查后，应当根据情况分别作出批准逮捕或者不批准逮捕的决定。对于批准逮捕的决定，公安机关应当立即执行，并且将执行情况及时通知人民检察院。对于不批准逮捕的，人民检察院应当说明理由，需要补充侦查的，应当同时通知公安机关。")
     "批准逮捕时公安机关应当立即执行并将执行情况及时通知检察院；不批准逮捕时检察院应当说明理由，需要补充侦查的应当同时通知公安机关。"
     "三项输出分别刻画批捕执行通知义务、不批捕释明理由义务与同步通知补充侦查义务。"

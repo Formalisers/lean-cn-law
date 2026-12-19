@@ -35,7 +35,7 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 @[legal_model] def art19FilingJurisdictionModel :
     LegalModel (Art19FilingFacts → FactStatus × FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 19 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 19) "1"
       "刑事案件的侦查由公安机关进行，法律另有规定的除外。")
     "第一款确立公安机关一般侦查管辖及法律另有规定例外；第二款确立检察院两类并列直接立案侦查路径（其二须经省级以上检察院决定）；第三款确立自诉案件由法院直接受理。"
     "四路输出独立核算，不得将检察院两类直接侦查条件混为一谈或省去省级以上决定要件。"
@@ -47,11 +47,11 @@ open CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
        f.isPrivateProsecutionCase))
     (supporting :=
       [.related
-        (cplSource 19 "2"
+        (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 19) "2"
           "人民检察院在对诉讼活动实行法律监督中发现的司法工作人员利用职权实施的非法拘禁、刑讯逼供、非法搜查等侵犯公民权利、损害司法公正的犯罪，可以由人民检察院立案侦查。对于公安机关管辖的国家机关工作人员利用职权实施的重大犯罪案件，需要由人民检察院直接受理的时候，经省级以上人民检察院决定，可以由人民检察院立案侦查。")
         "第十九条第二款：检察院两类直接立案侦查路径。",
        .related
-        (cplSource 19 "3" "自诉案件，由人民法院直接受理。")
+        (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 19) "3" "自诉案件，由人民法院直接受理。")
         "第十九条第三款：法院直接受理自诉案件。"])
     (externalFacts := ["是否刑事案件、是否法律另有规定、是否系诉讼监督中发现司法工作人员侵权犯罪、是否属国家机关工作人员重大犯罪且需检察院直接受理并经省级以上检察院决定、是否自诉案件。"])
 
@@ -88,7 +88,7 @@ theorem art19_filing_jurisdiction_iff (f : Art19FilingFacts) :
 @[legal_model] def art20BasicCourtJurisdictionModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 20 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 20) "1"
       "基层人民法院管辖第一审普通刑事案件，但是依照本法由上级人民法院管辖的除外。")
     "基层人民法院原则上管辖第一审普通刑事案件，但依法由中级、高级或最高人民法院管辖的案件除外。"
     "限普通刑事案件第一审级别管辖判断，专门法院案件另依第二十八条处理。"
@@ -116,13 +116,13 @@ theorem art20_basic_court_jurisdiction_iff (ord higher : FactStatus) :
 /-- 第二十一条：中级人民法院一审管辖两类案件明列模型。 -/
 @[legal_model] def art21CaseKindsModel : LegalModel (List Art21CaseKind) :=
   LegalModel.literal
-    (cplSource 21 "1" "中级人民法院管辖下列第一审刑事案件：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 21) "1" "中级人民法院管辖下列第一审刑事案件：")
     "中级人民法院管辖危害国家安全、恐怖活动案件以及可能判处无期徒刑、死刑的案件两类第一审刑事案件。"
     "两项案件类别均以对应项原文支撑，满足任一项即落入中级法院管辖范围。"
     [.nationalSecurityOrTerrorism, .possibleLifeOrDeathPenalty]
     (supporting :=
-      [.related (cplSource 21 "1.1" "（一）危害国家安全、恐怖活动案件；") "第一项",
-       .related (cplSource 21 "1.2" "（二）可能判处无期徒刑、死刑的案件。") "第二项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 21) "1.1" "（一）危害国家安全、恐怖活动案件；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 21) "1.2" "（二）可能判处无期徒刑、死刑的案件。") "第二项"])
 
 /-- 第二十一条案件类别词项映射。 -/
 @[legal_model] def art21CaseKindsMapping :
@@ -135,7 +135,7 @@ theorem art20_basic_court_jurisdiction_iff (ord higher : FactStatus) :
 @[legal_model] def art21IntermediateCourtModel :
     LegalModel (FactStatus → (Art21CaseKind → FactStatus) → FactStatus) :=
   LegalModel.literal
-    (cplSource 21 "1" "中级人民法院管辖下列第一审刑事案件：")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 21) "1" "中级人民法院管辖下列第一审刑事案件：")
     "属于第一审刑事案件且落入第（一）项或第（二）项任一类别的，由中级人民法院管辖。"
     "可能判处无期徒刑、死刑由外部依法评估输入，不替代实体量刑判断。"
     (fun isFirstInstance kindStatus =>
@@ -161,7 +161,7 @@ theorem art21_intermediate_court_iff (first : FactStatus) (k : Art21CaseKind →
 @[legal_model] def art22HighCourtModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 22 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 22) "1"
       "高级人民法院管辖的第一审刑事案件，是全省（自治区、直辖市）性的重大刑事案件。")
     "高级人民法院第一审管辖以第一审刑事案件及全省（自治区、直辖市）性重大案件双要件共同成立为前提。"
     "是否达到全省性重大程度属外部事实与司法评价输入。"
@@ -180,7 +180,7 @@ theorem art22_high_court_iff (first provMajor : FactStatus) :
 @[legal_model] def art23SupremeCourtModel :
     LegalModel (FactStatus → FactStatus → FactStatus) :=
   LegalModel.literal
-    (cplSource 23 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 23) "1"
       "最高人民法院管辖的第一审刑事案件，是全国性的重大刑事案件。")
     "最高人民法院第一审管辖须同时满足第一审刑事案件及全国性重大案件两项条件。"
     "是否属全国性重大刑事案件由外部事实评价输入。"
@@ -201,7 +201,7 @@ theorem art23_supreme_court_iff (first natMajor : FactStatus) :
 @[legal_model] def art24UpwardTransferModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 24 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 24) "1"
       "上级人民法院在必要的时候，可以审判下级人民法院管辖的第一审刑事案件；下级人民法院认为案情重大、复杂需要由上级人民法院审判的第一审刑事案件，可以请求移送上一级人民法院审判。")
     "上级法院在必要时可直接审判下级法院管辖的一审案件；下级法院认为案情重大复杂且需上级审判的，可请求移送上一级法院。"
     "两项机制分别输出，不混淆上级提审与下级报请移送的触发要件。"
@@ -228,7 +228,7 @@ theorem art24_upward_transfer_iff (lower nec mc needH : FactStatus) :
 @[legal_model] def art25TerritorialModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 25 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 25) "1"
       "刑事案件由犯罪地的人民法院管辖。如果由被告人居住地的人民法院审判更为适宜的，可以由被告人居住地的人民法院管辖。")
     "犯罪地人民法院享有原则性地域管辖权；被告人居住地人民法院仅在审判更为适宜时可以管辖。"
     "两项输出区分原则管辖与适宜性补充管辖。"
@@ -250,7 +250,7 @@ theorem art25_territorial_iff (crime res suit : FactStatus) :
 @[legal_model] def art26ConcurrentJurisdictionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 26 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 26) "1"
       "几个同级人民法院都有权管辖的案件，由最初受理的人民法院审判。在必要的时候，可以移送主要犯罪地的人民法院审判。")
     "多个同级法院均有管辖权时由最初受理法院审判；必要时可移送主要犯罪地法院审判。"
     "最初受理原则与必要时移送主要犯罪地规则分项输出。"
@@ -275,7 +275,7 @@ theorem art26_concurrent_jurisdiction_iff (multi first nec princ : FactStatus) :
 @[legal_model] def art27DesignatedJurisdictionModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 27 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 27) "1"
       "上级人民法院可以指定下级人民法院审判管辖不明的案件，也可以指定下级人民法院将案件移送其他人民法院审判。")
     "上级人民法院既可针对管辖不明案件指定下级法院审判，也可指定下级法院将案件移送其他法院审判。"
     "两项指定权均以上级法院作出指定为共同前提，彼此独立触发。"
@@ -300,7 +300,7 @@ theorem art27_designated_jurisdiction_iff (higher unclear target : FactStatus) :
 @[legal_model] def art28SpecializedCourtModel :
     LegalModel (FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 28 "1" "专门人民法院案件的管辖另行规定。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 28) "1" "专门人民法院案件的管辖另行规定。")
     "属于专门人民法院案件的，其管辖适用另行规定而非普通级别地域默认规则；非专门法院案件方适用普通默认管辖。"
     "第一输出要求同时核验属专门法院案件与存在另行规定；第二输出刻画排除普通默认规则的边界。"
     (fun isSpecializedCourtCase hasSeparateRule =>
@@ -334,17 +334,17 @@ theorem art28_specialized_court_iff (spec sepRule : FactStatus) :
 /-- 第二十九条：四项法定回避情形明列模型。 -/
 @[legal_model] def art29RecusalGroundsModel : LegalModel (List Art29RecusalGround) :=
   LegalModel.literal
-    (cplSource 29 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 29) "1"
       "审判人员、检察人员、侦查人员有下列情形之一的，应当自行回避，当事人及其法定代理人也有权要求他们回避：")
     "第二十九条第（一）至（四）项完整列明四类法定回避事由，满足其一即产生自行回避义务与申请回避权。"
     "四项事由均以对应子项原文支撑，是否可能影响公正处理属外部事实评价。"
     [.partyOrCloseRelative, .selfOrRelativeHasInterest,
      .servedAsWitnessAppraiserDefenderOrAgent, .otherRelationAffectingFairness]
     (supporting :=
-      [.related (cplSource 29 "1.1" "（一）是本案的当事人或者是当事人的近亲属的；") "第一项",
-       .related (cplSource 29 "1.2" "（二）本人或者他的近亲属和本案有利害关系的；") "第二项",
-       .related (cplSource 29 "1.3" "（三）担任过本案的证人、鉴定人、辩护人、诉讼代理人的；") "第三项",
-       .related (cplSource 29 "1.4" "（四）与本案当事人有其他关系，可能影响公正处理案件的。") "第四项"])
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 29) "1.1" "（一）是本案的当事人或者是当事人的近亲属的；") "第一项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 29) "1.2" "（二）本人或者他的近亲属和本案有利害关系的；") "第二项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 29) "1.3" "（三）担任过本案的证人、鉴定人、辩护人、诉讼代理人的；") "第三项",
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 29) "1.4" "（四）与本案当事人有其他关系，可能影响公正处理案件的。") "第四项"])
 
 /-- 第二十九条四项回避事由词项映射。 -/
 @[legal_model] def art29RecusalGroundsMapping :
@@ -359,7 +359,7 @@ theorem art28_specialized_court_iff (spec sepRule : FactStatus) :
 @[legal_model] def art29RecusalModel :
     LegalModel (FactStatus → (Art29RecusalGround → FactStatus) → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 29 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 29) "1"
       "审判人员、检察人员、侦查人员有下列情形之一的，应当自行回避，当事人及其法定代理人也有权要求他们回避：")
     "审判、检察、侦查人员存在四项法定情形之一的，应当自行回避；当事人及其法定代理人亦有权要求其回避。"
     "两输出分别区分自行回避义务与请求回避主体资格。"
@@ -404,7 +404,7 @@ theorem art29_recusal_iff (officer : FactStatus) (g : Art29RecusalGround → Fac
 @[legal_model] def art30ImproperContactRecusalModel :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 30 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 30) "1"
       "审判人员、检察人员、侦查人员不得接受当事人及其委托的人的请客送礼，不得违反规定会见当事人及其委托的人。")
     "办案人员接受当事人及其委托的人请客送礼，或者违反规定会见当事人及其委托的人，任一行为成立即依法追究法律责任，并赋予当事人及其法定代理人回避请求权。"
     "两项禁止行为按析取触发，与第二款追责及回避请求权直接联动。"
@@ -413,7 +413,7 @@ theorem art29_recusal_iff (officer : FactStatus) (g : Art29RecusalGround → Fac
       (breach, breach.and isPartyOrStatutoryAgent))
     (supporting :=
       [.related
-        (cplSource 30 "2"
+        (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 30) "2"
           "审判人员、检察人员、侦查人员违反前款规定的，应当依法追究法律责任。当事人及其法定代理人有权要求他们回避。")
         "第三十条第二款：违反前款禁令的法律责任与申请回避权。"])
     (externalFacts := ["是否属审判/检察/侦查人员、是否接受请客送礼、是否违反规定会见、申请人是否属当事人或其法定代理人。"])
@@ -445,7 +445,7 @@ theorem art30_improper_contact_recusal_iff (officer gift meet req : FactStatus) 
 /-- 第三十一条第一款：五类被申请回避主体明列模型。 -/
 @[legal_model] def art31RecusalSubjectsModel : LegalModel (List Art31RecusalSubject) :=
   LegalModel.literal
-    (cplSource 31 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 31) "1"
       "审判人员、检察人员、侦查人员的回避，应当分别由院长、检察长、公安机关负责人决定；院长的回避，由本院审判委员会决定；检察长和公安机关负责人的回避，由同级人民检察院检察委员会决定。")
     "第三十一条第一款按被回避人员身份区分五类情形并配对相应决定权主体。"
     "仅限本款明列五类被回避主体，书记员等延伸人员的决定主体另依实务及司法解释适用。"
@@ -473,7 +473,7 @@ theorem art30_improper_contact_recusal_iff (officer gift meet req : FactStatus) 
 /-- 第三十一条第一款：五类回避决定主体明列模型。 -/
 @[legal_model] def art31DecisionMakersModel : LegalModel (List Art31DecisionMaker) :=
   LegalModel.literal
-    (cplSource 31 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 31) "1"
       "审判人员、检察人员、侦查人员的回避，应当分别由院长、检察长、公安机关负责人决定；院长的回避，由本院审判委员会决定；检察长和公安机关负责人的回避，由同级人民检察院检察委员会决定。")
     "明列院长、检察长、公安机关负责人、本院审判委员会与同级人民检察院检察委员会五类法定回避决定主体。"
     "各类决定主体与被回避主体严格一一对应。"
@@ -503,7 +503,7 @@ def art31RequiredMaker : Art31RecusalSubject → Art31DecisionMaker
     LegalModel (Art31RecusalSubject → Art31DecisionMaker → FactStatus → FactStatus → FactStatus →
       Option Nat → FactStatus × FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 31 "1"
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 31) "1"
       "审判人员、检察人员、侦查人员的回避，应当分别由院长、检察长、公安机关负责人决定；院长的回避，由本院审判委员会决定；检察长和公安机关负责人的回避，由同级人民检察院检察委员会决定。")
     "第一款限定五类回避决定主体配对；第二款规定对侦查人员回避作出决定前侦查人员不得停止侦查；第三款限定对驳回决定申请复议以一次为限（此前已复议次数须为 0）。"
     "三项输出分别独立检验决定权限、侦查不停止义务与复议次数上限。"
@@ -512,9 +512,9 @@ def art31RequiredMaker : Art31RecusalSubject → Art31DecisionMaker
        (FactStatus.ofBool (decide (subj = .investigator))).and decisionPending,
        rejected.and (isEligibleApplicant.and (exactCount 0 priorReconsiderations))))
     (supporting :=
-      [.related (cplSource 31 "2" "对侦查人员的回避作出决定前，侦查人员不能停止对案件的侦查。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 31) "2" "对侦查人员的回避作出决定前，侦查人员不能停止对案件的侦查。")
         "第三十一条第二款：侦查人员回避决定作出前不得停止侦查。",
-       .related (cplSource 31 "3" "对驳回申请回避的决定，当事人及其法定代理人可以申请复议一次。")
+       .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 31) "3" "对驳回申请回避的决定，当事人及其法定代理人可以申请复议一次。")
         "第三十一条第三款：对驳回申请回避决定的一次复议权。"])
     (externalFacts := ["回避决定是否尚未作出、回避申请是否被驳回、申请人是否适格、此前已申请复议次数（未知传 none）。"])
 
@@ -546,7 +546,7 @@ theorem art31_recusal_procedure_iff (subj : Art31RecusalSubject) (maker : Art31D
 /-- 第三十二条第一款：三类延伸适用回避人员明列模型。 -/
 @[legal_model] def art32ExtendedRolesModel : LegalModel (List Art32ExtendedRole) :=
   LegalModel.literal
-    (cplSource 32 "1" "本章关于回避的规定适用于书记员、翻译人员和鉴定人。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 32) "1" "本章关于回避的规定适用于书记员、翻译人员和鉴定人。")
     "第三章关于回避的全部规定延伸适用于书记员、翻译人员和鉴定人三类人员。"
     "限本款明列三类人员，不自行扩张至普通证人。"
     [.clerk, .interpreter, .appraiser]
@@ -563,14 +563,14 @@ theorem art31_recusal_procedure_iff (subj : Art31RecusalSubject) (maker : Art31D
 @[legal_model] def art32RecusalExtensionModel :
     LegalModel ((Art32ExtendedRole → FactStatus) → FactStatus → FactStatus → FactStatus × FactStatus) :=
   LegalModel.literal
-    (cplSource 32 "1" "本章关于回避的规定适用于书记员、翻译人员和鉴定人。")
+    (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 32) "1" "本章关于回避的规定适用于书记员、翻译人员和鉴定人。")
     "书记员、翻译人员和鉴定人任一身份成立即适用本章回避规定；辩护人或诉讼代理人任一身份成立即可依法要求回避并申请复议。"
     "第一输出刻画被回避主体延伸，第二输出刻画第二款回避请求与复议主体延伸。"
     (fun roleStatus isDefender isLitigationAgent =>
       (anyOf (art32ExtendedRolesModel.expected.map roleStatus),
        isDefender.or isLitigationAgent))
     (supporting :=
-      [.related (cplSource 32 "2" "辩护人、诉讼代理人可以依照本章的规定要求回避、申请复议。")
+      [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 32) "2" "辩护人、诉讼代理人可以依照本章的规定要求回避、申请复议。")
         "第三十二条第二款：辩护人与诉讼代理人的回避请求权与复议申请权。"])
     (externalFacts := ["人员是否属书记员/翻译人员/鉴定人、申请人是否属辩护人或诉讼代理人。"])
 
