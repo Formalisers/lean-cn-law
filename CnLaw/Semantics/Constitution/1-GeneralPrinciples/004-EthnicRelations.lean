@@ -1215,16 +1215,23 @@ private def freedomEndpoints (holder : CnLaw.Objects.ObjectId) :=
 #guard (culturalFreedoms.freedomsFor (fun _ _ => .undetermined) ⟨"test.groupA"⟩).isNone
 #guard (culturalFreedoms.freedomsFor (fun _ _ => .negated) ⟨"test.groupA"⟩).any List.isEmpty
 
-private def constituentQuery := culturalFreedoms.freedomForConstituent
-private def knownGroup : CnLaw.Objects.ObjectId := ⟨"test.groupC"⟩
-#guard [culturalFreedoms.languageFacet, culturalFreedoms.writingFacet].all (fun key =>
-  constituentQuery (fun _ _ => .established) knownGroup key ==
-    some [freedoms.useLanguage, freedoms.developLanguage])
-#guard [culturalFreedoms.customFacet, culturalFreedoms.practiceFacet].all (fun key =>
-  constituentQuery (fun _ _ => .established) knownGroup key ==
-    some [freedoms.retainCustoms, freedoms.reformCustoms])
-#guard constituentQuery (fun _ _ => .undetermined) knownGroup culturalFreedoms.writingFacet == none
-#guard constituentQuery (fun _ _ => .established) knownGroup ⟨"foreign-facet"⟩ == none
+-- Resolve membership for the holder, never for a facet of the protected object.
+open culturalFreedoms in
+example (membership : ObjectId → ObjectId → FactStatus) (holder : ObjectId) :
+    [languageFacet, writingFacet, customFacet, practiceFacet].map
+      (freedomForConstituent membership holder) =
+    match membership holder holders with
+    | .established =>
+      let language := some [freedoms.useLanguage, freedoms.developLanguage]
+      let customs := some [freedoms.retainCustoms, freedoms.reformCustoms]
+      [language, language, customs, customs]
+    | .negated => List.replicate 4 (some [])
+    | .undetermined => List.replicate 4 none := by
+  simp only [List.map_cons, List.map_nil, freedomForConstituent, freedomsFor]
+  cases membership holder holders <;> rfl
+
+#guard culturalFreedoms.freedomForConstituent (fun _ _ => .established)
+  ⟨"test.groupC"⟩ ⟨"foreign-facet"⟩ == none
 
 end CnLaw.ConstitutionArticle4Checks
 CNLAW-END-TESTS -/
