@@ -68,7 +68,15 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 #guard CnLawNormVerify.snapshotMatchesSource NormSemanticsPilot.constitution CnLawNational.S.Constitution.S001.statute "2018-03-11"
 #guard CnLawNational.S.Constitution.S001.sha256 == "0808e92a746bfe0dd73db6df0ad9bb691cd2fd31aea01d2a0c9f974dfda70edf"
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","中国共产党领导是中国特色社会主义最本质的特征。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,5]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"1","中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,38]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","中国共产党领导是中国特色社会主义最本质的特征。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,22]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","社会主义制度是中华人民共和国的根本制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,19]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","社会主义制度是中华人民共和国的根本制度。中国共产党领导是中国特色社会主义最本质的特征。禁止任何组织或者个人破坏社会主义制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,19],[20,42],[43,61]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","禁止任何组织或者个人破坏社会主义制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,18]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»"],"spans":[[0,16]],"unmappedClauses":[]}
 

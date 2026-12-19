@@ -421,6 +421,37 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertTrue(any(r["text"]=="丙" and not r["mapped"] for r in report["subclauses"]))
         self.assertTrue(any("除外" in r["text"] for r in c["gaps"]))
 
+    def test_ordered_review_preserves_offsets_without_crediting_raw_tokens(self):
+        from generation.build_norm_verify import text_mapping_inventory, missing_text_mapping_spans
+        anchor = ("fixture","v1",1,0,"1")
+        def sentence(pieces):
+            return dict(zip(("law","edition","article","suffix","paragraph"),anchor),
+                        directModel=True, registration="registered", module="Owner", declaration="rule",
+                        quotation="".join(t for t,_ in pieces),
+                        mappedText=[{"kind":"ordered","terms":[],"pieces":pieces}])
+        a = sentence([["甲",True],["甲",False],["。",False]])
+        b = sentence([["乙",True],["。",False]])
+        parent = "甲甲。乙。"
+        def inventory(*rows):
+            return text_mapping_inventory(rows, paragraphs={anchor:parent})
+        def full(rows):
+            return next(r for r in rows if r["key"][-1] == parent)
+        old = inventory(a,b)
+        self.assertEqual(full(old)["spans"], [[0,1],[3,4]])
+        self.assertEqual(full(old)["directCoverage"]["spans"], [])
+        from generation.build_norm_verify import full_article_conclusion
+        report = full_article_conclusion({"0":"乙。","1":"乙。"},text_mapping_inventory([b]),
+                                          [{"path":"1","quote":"乙。","verified":False}],[])
+        self.assertEqual((report["mapped"],report["extracted"],report["status"]), (1,0,"partial"))
+        for other in (dict(b,edition="v2"),dict(b,paragraph="2"),sentence([["乙",False],["。",False]])):
+            lost = missing_text_mapping_spans([full(old)], inventory(a,other), {"Owner"})
+            self.assertEqual(lost[0]["lost"], [{"offset":3,"char":"乙"}])
+        for quote in ("错。","乙。多"):
+            with self.assertRaises(ValueError):
+                inventory(dict(b,quotation=quote))
+        repeat = text_mapping_inventory([b], paragraphs={anchor:"乙。乙。"})
+        self.assertEqual(next(r for r in repeat if r["key"][-1]=="乙。乙。")["spans"],[])
+
     def test_nested_excerpt_coverage_requires_unique_same_anchor_and_preserves_regression(self):
         from generation.build_norm_verify import (text_mapping_inventory,
                                                    missing_text_mapping_spans, newly_unmapped_clauses)

@@ -656,17 +656,53 @@ def newly_unmapped_clauses(previous: list[dict], current: list[dict],
     return result
 
 
-def text_mapping_inventory(bindings: list[dict], include_terms: bool = False) -> list[dict]:
+def ordered_paragraphs(bindings, sources):
+    """Locate split sentence models in independently pinned paragraph text."""
+    from verification.check_semantics_conformance import complete_source_articles
+    anchors = {tuple(b[k] for k in ("law","edition","article","suffix","paragraph"))
+               for b in bindings if b.get("directModel") and b["registration"] == "registered"
+               and any(m.get("kind") == "ordered" for m in b.get("mappedText", []))}
+    result, parsed = {}, {}
+    for anchor in anchors:
+        candidates = [s for s in sources.values() if (s["law"],s["edition"]) == anchor[:2]]
+        if len(candidates) != 1:
+            continue
+        source = candidates[0]
+        if anchor[:2] not in parsed:
+            parsed[anchor[:2]] = complete_source_articles(source)
+        units = independently_pinned_units(source,*anchor[2:4],parsed[anchor[:2]])
+        if text := units.get(anchor[4]):
+            result[anchor] = text
+    return result
+
+
+def text_mapping_inventory(bindings: list[dict], include_terms: bool = False, *,
+                           paragraphs=None) -> list[dict]:
     groups = {}
     for b in bindings:
         if not b.get("directModel") or b["registration"] != "registered":
             continue
         key = tuple(b[k] for k in ("law","edition","article","suffix","paragraph","quotation"))
-        group = groups.setdefault(key, {"owners":set(),"terms":[],"models":[]})
+        group = groups.setdefault(key, {"owners":set(),"terms":[],"models":[],"positions":set()})
         group["owners"].add(b["module"])
         group["models"].append(b["declaration"])
         for mapping in b.get("mappedText", []):
             group["terms"].extend(mapping["terms"])
+            if mapping.get("kind") != "ordered":
+                continue
+            offset = 0
+            for text, bound in mapping["pieces"]:
+                if not text or type(bound) is not bool or not key[-1].startswith(text, offset):
+                    raise ValueError(f"Invalid ordered mapping for {key} at {offset}")
+                if bound:
+                    group["positions"].update(range(offset, offset+len(text)))
+                offset += len(text)
+            if offset != len(key[-1]):
+                raise ValueError(f"Incomplete ordered mapping for {key}")
+    # Reconstruct only the pinned parent for the baseline. Its direct coverage
+    # stays empty unless a genuine model also binds that entire quotation.
+    for anchor, text in (paragraphs or {}).items():
+        groups.setdefault((*anchor,text), {"owners":set(),"terms":[],"models":[],"positions":set()})
     # A paragraph model may bind the full text while other models bind exact
     # smaller records in that same paragraph. Merge only their independently
     # mapped coordinates when the smaller quote has one exact location.
@@ -678,6 +714,9 @@ def text_mapping_inventory(bindings: list[dict], include_terms: bool = False) ->
     for key in ordered_keys:
         group = groups[key]
         raw[key] = mapped_text_coverage(key[-1], group["terms"])
+        if group["positions"]:
+            positions = {i for a,b in raw[key]["spans"] for i in range(a,b)}
+            raw[key]["spans"] = _text_runs(positions | group["positions"])
         by_anchor.setdefault(key[:-1], []).append(key)
     result = []
     for key in ordered_keys:
@@ -948,7 +987,7 @@ def render(registrations: dict, bindings: list[dict] | None = None) -> dict[Path
     bindings = discover_bindings(registrations) if bindings is None else bindings
     discovered = resolve_discovered(bindings, sources, registrations)
     mapped_by_owner = {}
-    for row in text_mapping_inventory(bindings):
+    for row in text_mapping_inventory(bindings, paragraphs=ordered_paragraphs(bindings, sources)):
         # Only previously reviewed exact snapshots form a blocking baseline.
         candidates = [source for source in sources.values()
                       if (source["law"],source["edition"]) == tuple(row["key"][:2])]
@@ -1096,7 +1135,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     sources = registered_sources(registrations)
     bindings = (discover or discover_bindings)(registrations, extra_modules=modules)
     discovered = resolve_discovered(bindings, sources, registrations)
-    current_text = [row for row in text_mapping_inventory(bindings)
+    current_text = [row for row in text_mapping_inventory(bindings, paragraphs=ordered_paragraphs(bindings, sources))
                     if sum((source["law"],source["edition"]) == tuple(row["key"][:2])
                            for source in sources.values()) == 1]
     # The initial rollout has no baseline; report its existing debt first.

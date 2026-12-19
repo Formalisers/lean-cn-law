@@ -1,4 +1,4 @@
-import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Kernel.LegalModel.OrderedCoverage
 import Lean.Meta.Eval
 import Lean.Meta.Reduce
 import Lean.Meta.PPGoal
@@ -103,6 +103,41 @@ private unsafe def evalRows (α : Type) (type : Expr) (rows : Array Expr) : Meta
     values := values ++ result.toArray
   return values
 
+/-- AI: Keep positions from the proof of exact concatenation. A literal
+writtenToken carries only a String. It cannot certify a semantic binding. -/
+private unsafe def orderedReviewPieces (decl : Name) : MetaM Json := do
+  let mut pieces := #[]
+  let mut xs ← Meta.mkAppM ``OrderedSourceMapping.components #[mkConst decl]
+  repeat
+    let node ← Meta.whnf xs
+    if node.isAppOf ``List.nil then break
+    unless node.isAppOf ``List.cons do
+      throwError "Cannot read ordered components for {decl}"
+    let head := node.getAppArgs[1]!
+    let spelling ← Meta.whnf (← Meta.mkAppM ``SourceComponent.text #[head])
+    let text ← match spelling with
+      | .lit (.strVal s) => pure s
+      | _ => Meta.evalExpr String (mkConst ``String) spelling
+    let v ← Meta.whnf (← Meta.mkAppM ``SourceComponent.value #[head])
+    let bound ← do
+      if v.isAppOf ``ReviewTypeBinding.term || v.isAppOf ``ReviewTypeBinding.reducedTerm ||
+          v.isAppOf ``ReviewTypeBinding.termWithExamples then
+        let ty ← Meta.whnf v.getAppArgs[0]!
+        pure (!ty.isConstOf ``String && !ty.isConstOf ``Unit)
+      else if v.isAppOf ``ReviewTypeBinding.polymorphicTerm ||
+          v.isAppOf ``ReviewTypeBinding.alternativePolymorphicTerm ||
+          v.isAppOf ``ReviewTypeBinding.polymorphicTermWithExamples then
+        let name ← Meta.evalExpr Name (mkConst ``Name) v.getAppArgs[0]!
+        pure ((← getEnv).contains name)
+      else
+        pure (v.isAppOf ``ReviewTypeBinding.termAtType ||
+          v.isAppOf ``ReviewTypeBinding.reducedTermAtType ||
+          v.isAppOf ``ReviewTypeBinding.termInContext || v.isAppOf ``ReviewTypeBinding.referent ||
+          v.isAppOf ``ReviewTypeBinding.clauseEnd)
+    pieces := pieces.push (Json.arr #[toJson text, toJson bound])
+    xs := node.getAppArgs[2]!
+  return Json.arr pieces
+
 private unsafe def discoverNormVerifyCore (targetModules? : Option (List String) := none) : MetaM Unit := do
   let env ← getEnv
   for i in [:env.header.moduleNames.size] do
@@ -145,6 +180,11 @@ private unsafe def discoverNormVerifyCore (targetModules? : Option (List String)
         IO.println (Json.mkObj [("module", toJson env.header.moduleNames[i]!.toString),
           ("declaration", toJson decl.toString), ("kind", toJson "versioned_lineage"),
           ("changes", toJson changes)]).compress
+      if ty.isAppOf ``OrderedSourceMapping && ty.getAppArgs[2]!.isConstOf ``ReviewTypeBinding &&
+          info.value?.any (fun e => e.getUsedConstants.any (orderedCoverageTag.hasTag env)) then
+        if let some target := ty.getAppArgs[1]!.constName? then
+          mappedText := mappedText.push (target, Json.mkObj [("mapping",toJson decl.toString),
+            ("kind",toJson "ordered"), ("terms", Json.arr #[]), ("pieces", ← orderedReviewPieces decl)])
       if ty.isAppOf ``LegalModel.EnumerationMapping then
         if let some target := ty.getAppArgs.back?.bind Expr.constName? then
           mappings := mappings.push (target, decl)
