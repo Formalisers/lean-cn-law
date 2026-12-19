@@ -964,6 +964,42 @@ private def changeFields (edit : Norm → Norm) : Snapshot :=
 #guard !(checkedEvidence accountability classes snapshot).isEmpty
 #guard (checkedEvidence accountability classes (changeFields fun r => { r with exc := ["unsupported"] })).isEmpty
 
+-- Keep both deduplicated lists intact while changing one of twelve edges.
+open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
+  CnLaw.Semantics.Constitution.StateInstitutions in
+#guard
+  let edges := accountability.expected
+  let changed := edges.map fun edge =>
+    if edge.participants true == .inl supervisionType &&
+        edge.property == stateOrganAccountability.supervision then
+      { edge with property := stateOrganAccountability.accountability }
+    else edge
+  (edges.zip changed).countP (fun pair => pair.1.property != pair.2.property) == 1 &&
+  (changed.map (·.property)).eraseDups == (edges.map (·.property)).eraseDups &&
+  (changed.map (·.participants true)).eraseDups == (edges.map (·.participants true)).eraseDups &&
+  (classes.select changed).isEmpty && (duties.select changed).isEmpty
+
+private def evidenceState {α β : Type} [DecidableEq β] {model : LegalModel α}
+    (aspect : CnLawNormVerify.CheckedAspect.Aspect model β) (base : Snapshot) :=
+  (!(checkedEvidence model aspect base).isEmpty, (regressions model aspect base).head?)
+
+-- A single bad paragraph must not supply evidence or suppress a sibling.
+#eval show IO Unit from do
+  for paragraph in ["1", "2", "3", "4"] do
+    for edit in [0, 1, 2] do
+      let base := { snapshot with items := snapshot.items.map fun item =>
+        if item.loc.sec.articleId == .ordinary 3 && item.loc.path == paragraph then
+          { item with rules := match edit with
+            | 0 => item.rules.map fun rule => { rule with exc := ["unsupported"] }
+            | 1 => []
+            | _ => item.rules ++ item.rules }
+        else item }
+      let actual := [evidenceState centralism base, evidenceState actors base, evidenceState modes base,
+        evidenceState classes base, evidenceState duties base, evidenceState division base]
+      let expected := ["1", "2", "2", "3", "3", "4"].map fun p => (p != paragraph, some (p != paragraph))
+      unless actual == expected do
+        throw (IO.userError s!"Article 3 paragraph {paragraph}, mutation {edit}: {repr actual}")
+
 -- Earlier editions have a model, but no independent historical snapshot here.
 -- Never treat the current edition's records as proof for a previous version.
 private def organizationRows := Semantics.Constitution.StateInstitutions.article3.reviewProjection.sentences
