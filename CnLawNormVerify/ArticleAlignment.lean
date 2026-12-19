@@ -76,9 +76,12 @@ structure CompiledArticle where
   ownerNamespace : Lean.Name
   projection : ArticleProjection
 
-structure CompiledEffect where
+structure CompiledPayload (α : Type) where
   sentence : Lean.Name
-  effect : CnLaw.LegalModel.SimpleNormEffect
+  effect : α
+
+abbrev CompiledEffect := CompiledPayload CnLaw.LegalModel.SimpleNormEffect
+abbrev CompiledRelation := CompiledPayload CnLaw.LegalModel.RelationalNormEffect
 
 open Lean Elab Term in
 elab "normverify_compiled_articles" : term => do
@@ -92,32 +95,47 @@ elab "normverify_compiled_articles" : term => do
   elabTerm (← `([$rows,*])) (some (mkApp (mkConst ``List [.zero]) (mkConst ``CompiledArticle)))
 
 open Lean Elab Term in
-elab "normverify_simple_effects" : term => do
+private def discoverEffects (payload row : Name) : TermElabM Expr := do
   let env ← getEnv
   let names := (env.constants.toList.filterMap fun (name, info) =>
-    if info.type.isConstOf ``CnLaw.LegalModel.SimpleNormEffect &&
+    if info.type.isConstOf payload &&
       formalizedNodePayloadTag.hasTag env name then some name else none).mergeSort Name.quickLt
   let rows ← names.toArray.mapM fun n => do
     let ref := mkIdent n
     let owner := quote n.getPrefix
-    `((⟨$owner, $ref⟩ : CompiledEffect))
-  elabTerm (← `([$rows,*])) (some (mkApp (mkConst ``List [.zero]) (mkConst ``CompiledEffect)))
+    `((⟨$owner, $ref⟩ : $(mkIdent row)))
+  elabTerm (← `([$rows,*])) (some (mkApp (mkConst ``List [.zero]) (mkConst row)))
+
+elab "normverify_simple_effects" : term =>
+  discoverEffects ``CnLaw.LegalModel.SimpleNormEffect ``CompiledEffect
+
+elab "normverify_relational_effects" : term =>
+  discoverEffects ``CnLaw.LegalModel.RelationalNormEffect ``CompiledRelation
 
 /-- Discover comparisons for all sentences in the snapshot, preserving
 unsupported or ambiguous rows as unavailable rather than counting them. -/
-def compareDiscovered (snapshot : Snapshot) (articles : List CompiledArticle)
-    (effects : List CompiledEffect) : List (SourceText × Result) :=
+def comparePayloads (snapshot : Snapshot) (articles : List CompiledArticle)
+    (effects : List (CompiledPayload α))
+    (project : Lean.Name → SentenceProjection → α → Option Norm) : List (SourceText × Result) :=
   let projections := articles.map (·.projection)
-  (discover snapshot projections).map fun (source, _) =>
+  (discover snapshot projections).map fun (source, aligned) =>
     let candidates := articles.flatMap fun article =>
       (article.projection.sentences.filter (·.source == source)).map fun sentence =>
         (article.ownerNamespace ++ sentence.legacyDeclarationKey, sentence)
     let result := match candidates with
       | [(name, sentence)] =>
         match effects.filter (·.sentence == name) with
-        | [row] => compareSimple snapshot projections sentence row.effect.kind
+        | [row] =>
+          match project name sentence row.effect, aligned with
+          | some expected, .aligned [actual] => if expected == actual then .agrees else .differs
+          | _, _ => .unavailable
         | _ => .unavailable
       | _ => .unavailable
     (source, result)
+
+def compareDiscovered (snapshot : Snapshot) (articles : List CompiledArticle)
+    (effects : List CompiledEffect) : List (SourceText × Result) :=
+  comparePayloads snapshot articles effects fun _ sentence effect =>
+    simplePredication sentence effect.kind
 
 end CnLawNormVerify.ArticleAlignment

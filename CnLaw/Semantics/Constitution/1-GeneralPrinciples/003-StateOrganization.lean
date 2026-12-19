@@ -207,6 +207,7 @@ formalized_article article3
                   scopeFacets := [⟨"关系范围", "「监督」不等于具体罢免或诉讼程序；本款也未限定唯一监督渠道。"⟩] }
       , { description := "「都」把三项关系分别施加于两类人民代表大会；三项各取自己的关系和对象。"
           formalization := fun node =>
+            model_phrase normEffect : RelationalNormEffect := ⟨.procedure, some representativeOrigin.quantifier⟩ =>
             model_phrase representativeRelations :
               (List (CnLaw.Objects.ObjectRelation Bool (OrgRef ⊕ ObjectId) ObjectId)) :=
               (if representativeOrigin.quantifier == .universal then
@@ -231,7 +232,8 @@ formalized_article article3
           [administrationAtNode, supervisionCommissionAtNode, courtAtNode, procuratorateAtNode]
           congressCategoryAtNode [formationAtNode, accountabilityAtNode, supervisionAtNode]
           [pronounResponsibleAtNode, pronounSupervisedAtNode]
-          (some allOrgansAtNode) [formationByAtNode, responsibilityTowardsAtNode, oversightThroughAtNode])
+          (some fun tree => (allOrgansAtNode tree).map (·.bind (·.distribution)))
+          [formationByAtNode, responsibilityTowardsAtNode, oversightThroughAtNode])
     | NOUN
       | NOUN "国家行政机关" =>
           model_word administration : OrgType := stateAdministrativeType
@@ -258,7 +260,7 @@ formalized_article article3
     -- AI 层级原文：动词短语｜都由人民代表大会产生，对它负责，受它监督
     | VERB
       | ADV "都" =>
-          model_word allOrgans : ScopeQuantifier := .universal
+          model_word allOrgans : RelationalNormEffect := ⟨.procedure, some .universal⟩
             at_slot ⟨`allOrgans, .coordination⟩ =>
               { explanation := "「都」使三项关系分别适用于这一版列出的每类机关。"
                 value := .term allOrgans }
@@ -383,7 +385,10 @@ formalized_article article3
                       ⟨"cn.constitution.art3.centralUnifiedLeadership"⟩ =>
                         { explanation := "领导关系由同层的「中央的」限定；不等于对具体行为授权。"
                           value := .term centralLeadership }
-                , { description := "「中央的统一领导」是「在……下」所引出的领导体制限定。" }
+                , { description := "「中央的统一领导」是「在……下」所引出的领导体制限定。"
+                    formalization := fun node =>
+                      model_phrase leadership : (PropertyAttribution ObjectId ObjectId) :=
+                        ⟨leadingTier, centralLeadership⟩ => node }
               | ADP "下" []
                 , { explanation := "与「在」成对，闭合统摄「充分发挥」的领导背景。" }
               , { description := "默认直接限定「充分发挥」；不是独立的授权依据。"
@@ -427,6 +432,10 @@ formalized_article article3
                           { explanation := "「积极性」与「主动性」并列，是同一原则下并列要求充分发挥的另一个面向。"
                             value := .term localEnthusiasm
                             scopeFacets := [⟨"关系范围", "不把两个并列词读成互相替代，也不当成具体职权清单。"⟩] }
+                , { description := "地方的主动性和积极性共同作为发挥的对象。"
+                    formalization := fun node =>
+                      model_phrase localQualities : (PropertyCoordination ObjectId ObjectId) :=
+                        ⟨localActor, localInitiative, localEnthusiasm⟩ => node }
               , { description := "「充分」限定「发挥」；这一活动也是外层领导状语的修饰对象。"
                   syntaxRef := some `localExercisePhrase
                   formalization := fun node =>
@@ -445,6 +454,7 @@ formalized_article article3
                   scopeFacets := [⟨"规范性质", "本款规定划分原则，不自行列举任何机关的权限。"⟩] }
       , { description := "职权划分遵循原文明示的一项复合原则。"
           formalization := fun node =>
+            model_phrase normEffect : RelationalNormEffect := ⟨.purpose, none⟩ =>
             model_phrase allocationRule :
               (CnLaw.Objects.ObjectRelation Bool (ObjectId ⊕ ObjectId) ObjectId) :=
               ⟨(fun isDivision => if isDivision then .inl centralLocalDivision.division
@@ -557,7 +567,7 @@ attribute [deprecated "Legacy Norm list. Read the relevant temporal organization
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLawNormVerify.ArticleAlignment
+import CnLawNormVerify.ConstitutionOrganization
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 
@@ -910,6 +920,67 @@ private def results (base : Snapshot) (models : List CompiledEffect) :=
 #guard results wrongIndependentRoles effects ==
   [.differs, .unavailable, .unavailable, .unavailable]
 #guard results addedReading effects == List.replicate 4 .unavailable
+
+open CnLawNormVerify.ConstitutionOrganization
+
+private def relations : List CompiledRelation := normverify_relational_effects
+
+private def compareRelations (base : Snapshot) (models : List CompiledRelation)
+    (fields : Fields := .extraction) :=
+  (compareArticle base compiled effects models fields).filterMap fun (source, result) =>
+    if source.provision.article == .ordinary 3 && source.provision.paragraph != "1" then
+      some result else none
+
+#guard (compareArticle snapshot compiled effects relations).map Prod.snd == List.replicate 4 .agrees
+#guard (compareArticle { snapshot with edition := "2004-03-14" } compiled effects relations).map
+  Prod.snd == List.replicate 4 .unavailable
+#guard (compareArticle snapshot (compiled ++ compiled) effects relations).map Prod.snd ==
+  List.replicate 4 .unavailable
+#guard (compareArticle snapshot compiled effects
+  (⟨`CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism, ⟨.purpose, none⟩⟩ ::
+    relations)).map Prod.snd == [.unavailable, .agrees, .agrees, .agrees]
+
+-- The literal subject/predicate split differs in paragraphs 2 and 4.
+-- Retain that observation alongside the explicit extractor field convention.
+#guard compareRelations snapshot relations .syntax == [.differs, .agrees, .differs]
+#guard compareRelations snapshot relations == List.replicate 3 .agrees
+#guard compareRelations snapshot [] == List.replicate 3 .unavailable
+#guard compareRelations snapshot (relations ++ relations) == List.replicate 3 .unavailable
+#guard compareRelations addedReading relations == List.replicate 3 .unavailable
+#guard compareRelations { snapshot with items := [] } relations == List.replicate 3 .unavailable
+#guard compareRelations snapshot (relations.map fun row =>
+  { row with effect := { row.effect with kind := .power } }) == List.replicate 3 .differs
+#guard compareRelations snapshot (relations.map fun row =>
+  { row with effect := { row.effect with distribution := some .existential } }) ==
+    List.replicate 3 .unavailable
+
+private def changeFields (edit : Norm → Norm) : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+    if item.loc.sec.articleId == .ordinary 3 then { item with rules := item.rules.map edit }
+    else item }
+
+#guard compareRelations (changeFields fun r => { r with who := r.what }) relations ==
+  List.replicate 3 .differs
+#guard compareRelations (changeFields fun r => { r with what := r.who }) relations ==
+  List.replicate 3 .differs
+#guard compareRelations (changeFields fun r => { r with cond := ["unsupported"] }) relations ==
+  List.replicate 3 .differs
+#guard compareRelations (changeFields fun r => { r with kind := .power }) relations ==
+  List.replicate 3 .differs
+
+-- Earlier editions have a model, but no independent historical snapshot here.
+-- Never treat the current edition's records as proof for a previous version.
+private def organizationRows := Semantics.Constitution.StateInstitutions.article3.reviewProjection.sentences
+#guard organizationRows.all fun row =>
+  if row.source.provision.paragraph == "1" then true else
+    let name := `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey
+    match relations.filter (·.sentence == name) with
+    | [binding] =>
+      (project .extraction name row binding.effect).isSome &&
+      (project .extraction name {row with key := `wrongEvidence} binding.effect).isNone &&
+      (row.source.provision.edition == snapshot.edition ||
+        align snapshot discovered row.source == .positionUnavailable .unavailableEdition)
+    | _ => false
 
 end CnLaw.ConstitutionArticle3NormChecks
 CNLAW-END-TESTS -/

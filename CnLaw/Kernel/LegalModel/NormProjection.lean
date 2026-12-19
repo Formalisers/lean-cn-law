@@ -1,3 +1,4 @@
+import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.Norm
 
 namespace CnLaw.LegalModel
@@ -7,5 +8,11 @@ unconditional subject–predicate norm. Sentences with other shapes need a
 different projection; a generic `NKind` value does not opt in. -/
 structure SimpleNormEffect where
   kind : NKind
+
+/-- A predicate whose participants or scope must be checked before its
+surface wording can be compared. It cannot use simplePredication. -/
+structure RelationalNormEffect where
+  kind : NKind
+  distribution : Option ScopeQuantifier
 
 end CnLaw.LegalModel
