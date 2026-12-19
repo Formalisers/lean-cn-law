@@ -363,11 +363,18 @@ formalized_article article13
           | VERB "征收" =>
               model_word taking : ObjectId := ⟨"cn.constitution.art13.expropriation"⟩ =>
                 { explanation := "私有财产征收；不从土地征收的个案事实推断。", value := .term taking }
-          | CCONJ "或者"
+          | CCONJ "或者" =>
+              model_word alternatives : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                { explanation := "征收、征用各自成立即可，不要求同时具备。",
+                  value := .term alternatives }
           | VERB "征用" .conj =>
               model_word requisition : ObjectId := ⟨"cn.constitution.art13.requisition"⟩ =>
                 { explanation := "私有财产征用；与征收分别核证。", value := .term requisition }
-        | ADV "并"
+        | ADV "并" =>
+            model_word compensationFollows :
+              (FactStatus → FactStatus → FactStatus) := FactStatus.and =>
+              { explanation := "补偿职责跟随有权且实际实行的同一种措施；权力本身不使补偿职责成立。",
+                value := .term compensationFollows }
         -- AI 层级原文：动词短语｜给予补偿
         | VERB
           | VERB "给予" =>
@@ -383,8 +390,9 @@ formalized_article article13
                 FactStatus → FactStatus × FactStatus) :=
               (fun (inScope, citizen, privateAsset, publicNeed, legalBasis, takes, requisitions, occurred) =>
                 let power := inScope.and ((citizen.and privateAsset).and
-                  (publicNeed.and (legalBasis.and (takes.or requisitions))))
-                (power, power.and occurred)) =>
+                  (publicNeed.and (legalBasis.and
+                    (acquirePrivateProperty.alternatives takes requisitions))))
+                (power, acquirePrivateProperty.compensationFollows power occurred)) =>
             model_phrase root_field acquisitionFor :
               (FactStatus → OrgId → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
                 (ObjectId → FactStatus) → (ObjectId → FactStatus) →
@@ -405,7 +413,8 @@ formalized_article article13
                 let (_, requisitionCompensation) := assess .negated requisition
                   (exercised acquirePrivateProperty.requisition)
                 ((acquirePrivateProperty.acquisitionModality, power),
-                  (.duty, acquirePrivateProperty.compensation, takingCompensation.or requisitionCompensation))) =>
+                  (.duty, acquirePrivateProperty.compensation,
+                    acquirePrivateProperty.alternatives takingCompensation requisitionCompensation))) =>
             model_phrase compensationAction : (PropertyAttribution ObjectId ObjectId) :=
               ⟨acquirePrivateProperty.compensation, acquirePrivateProperty.grant⟩ =>
             model_phrase acquisitionForAsset :
@@ -427,11 +436,12 @@ formalized_article article13
                   let allowed := (scope.and qualifyingTitle).and (needed.and
                     ((legal asset act acquirePrivateProperty.statute acquirePrivateProperty.basis).and
                       (authorizes owner asset act)))
-                  (allowed, allowed.and (exercises asset acquirePrivateProperty.implementation act))
+                  (allowed, acquirePrivateProperty.compensationFollows allowed
+                    (exercises asset acquirePrivateProperty.implementation act))
                 let (takePower, takeDuty) := each acquirePrivateProperty.taking
                 let (requestPower, requestDuty) := each acquirePrivateProperty.requisition
-                ((acquirePrivateProperty.acquisitionModality, takePower.or requestPower),
-                 (.duty, acquirePrivateProperty.compensation, takeDuty.or requestDuty))) => node }
+                ((acquirePrivateProperty.acquisitionModality, acquirePrivateProperty.alternatives takePower requestPower),
+                 (.duty, acquirePrivateProperty.compensation, acquirePrivateProperty.alternatives takeDuty requestDuty))) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.PrivateProperty
