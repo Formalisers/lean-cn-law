@@ -127,7 +127,17 @@ def search_many(terms, law, edition, before, *, before_paragraph=None,
 
     export_lookup = {}
     for entry in exports or ():
-        if (entry["term"] not in terms or entry.get("sourceSegments") or entry["tokenCount"] <= 0):
+        if entry["term"] not in terms:
+            continue
+        if "printedDefinitions" in entry:
+            # With variant syntax the token range and even the surrounding
+            # quotation belong to this edition alone. Never borrow a use.
+            selected = [row for row in entry["printedDefinitions"]
+                        if row["source"].rsplit(":", 3)[:2] == [law, edition]]
+            if len(selected) != 1 or entry["source"].rsplit(":", 3)[0] != law:
+                continue
+            entry = {**selected[0], "term": entry["term"], "id": entry["id"]}
+        if entry.get("sourceSegments") or entry["tokenCount"] <= 0:
             continue
         origin = entry["source"].rsplit(":", 3)
         if len(origin) != 4 or origin[0] != law:

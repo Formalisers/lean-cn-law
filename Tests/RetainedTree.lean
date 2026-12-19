@@ -264,3 +264,12 @@ formalized_article invalidSegments retained_from .amended2004 where
         | NOUN "社会"
         | NOUN "关系"
     | PUNCT "。"
+
+-- Per-edition occurrences must reach the actual global discovery path too.
+-- The shared term moves when the preceding modifier appears in 2018.
+private def discoveredRelation := (terminology_index).filter fun entry =>
+  entry.term == clauseSentence.socialRelation
+#guard discoveredRelation.map (fun e => (e.source.provision.edition, e.firstToken)) ==
+  [("2004-03-14", 0), ("2018-03-11", 1)]
+#guard (Terminology.lookup discoveredRelation "社会关系").map (fun (e, _) =>
+  e.recordedWindows.map Prod.fst) == [["2004-03-14", "2018-03-11"]]

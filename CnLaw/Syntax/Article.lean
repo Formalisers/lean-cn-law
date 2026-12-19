@@ -351,6 +351,8 @@ structure Entry where
   /-- One fixed defining tree projected at multiple printed locations. Leave
   all exact edition occurrences in the index for citation resolution. -/
   printedProjection : Option Lean.Name := none
+  /-- Only a checked edition-varying tree can move the token within the quotation. -/
+  varyingTree : Bool := false
 
 /-- AI: Entry dates come from the editions actually retained by the authored sentence.
 Missing or invalid edition evidence remains unknown. The window is textual validity,
@@ -417,10 +419,11 @@ private def declarations (index : List Entry) : List Entry := Id.run do
         if let some first := distinct[pos]? then
           let p := entry.source.provision
           let q := first.source.provision
-          if p.law == q.law &&
-              entry.source.quotation == first.source.quotation && entry.spelling == first.spelling &&
-              entry.firstToken == first.firstToken && entry.tokenCount == first.tokenCount &&
-              entry.sourceSegments == first.sourceSegments &&
+          let sameSpan := entry.source.quotation == first.source.quotation &&
+            entry.firstToken == first.firstToken && entry.tokenCount == first.tokenCount &&
+            entry.sourceSegments == first.sourceSegments
+          if p.law == q.law && entry.spelling == first.spelling &&
+              entry.varyingTree == first.varyingTree && (entry.varyingTree || sameSpan) &&
               entry.recordedWindows.map Prod.fst == [p.edition] &&
               !first.recordedWindows.any (·.1 == p.edition) then
             distinct := distinct.setIfInBounds pos
@@ -567,10 +570,10 @@ def toJson (index : List Entry)
     ("models", .arr (offers.map fun (offer, origin) => offerJson offer origin).toArray)
   ] ++ sourceSegmentsJson entry.sourceSegments ++
     (entry.printedProjection.toList.map fun projection =>
-      ("printedSources", Lean.toJson (sameTerm.filterMap fun (_, origin) =>
-        if origin.declaresTerm && origin.printedProjection == some projection then
-          some (formatLocation origin.source)
-        else none))) ++
+      let origins := sameTerm.filterMap fun (_, origin) =>
+        if origin.declaresTerm && origin.printedProjection == some projection then some origin else none
+      if entry.varyingTree then ("printedDefinitions", .arr (origins.map occurrenceJson).toArray)
+      else ("printedSources", Lean.toJson (origins.map fun origin => formatLocation origin.source))) ++
     (entry.organizationDefinition.toList.map fun definition => ("definition", Lean.toJson (toString definition))) ++
     (entry.organizationKey.toList.map fun key => ("organizationKey", Lean.toJson key)) ++
     (entry.lexicalDefinition.toList.map fun lexical => ("lexical", lexical.toJson)) ++
@@ -1260,11 +1263,11 @@ mutual
         label.cat.terms.map fun (term, declares, models) =>
           ⟨term, text, source, start, last - start, declares, models, [],
             label.cat.ownedOrganization.map Prod.snd, label.cat.lexicalTerm,
-            label.cat.interpretationSources, label.cat.ownedOrganization.map Prod.fst, none, [], none⟩
+            label.cat.interpretationSources, label.cat.ownedOrganization.map Prod.fst, none, [], none, false⟩
       let organizations := label.cat.organizationTerm.toList.map fun (term, definition) =>
-        ⟨term, spelling, source, first, last - first, true, [], [], some definition, none, [], none, none, [], none⟩
+        ⟨term, spelling, source, first, last - first, true, [], [], some definition, none, [], none, none, [], none, false⟩
       let lexical := if !entries.isEmpty then [] else label.cat.lexicalTerm.toList.map fun entry =>
-        ⟨⟨entry.declaration⟩, spelling, source, first, last - first, true, [], [], none, some entry, [], none, none, [], none⟩
+        ⟨⟨entry.declaration⟩, spelling, source, first, last - first, true, [], [], none, some entry, [], none, none, [], none, false⟩
       let derived := if label.terminal?.isSome then [] else
         segmentedEntries source first children label.cat.termParts
       (last, organizations ++ lexical ++ entries ++ derived ++ inner)
@@ -3297,6 +3300,11 @@ macro_rules
           let occurrences := mkIdentFrom mapping (mapping.getId.str "termOccurrencesAt")
           clauseCommands := clauseCommands.push (← `(
             def $occurrences := ArticleSentence.retainedTermEntries $family $windows $retainedSyntax $view))
+          let entries := mkIdentFrom mapping (mapping.getId.str "termEntries")
+          clauseCommands := clauseCommands.push (← `(
+            @[terminology_projection, legal_auxiliary "AI: selected retained trees and edition-local term spans"]
+            def $entries := (($editions).flatMap $occurrences).map fun occurrence =>
+              { occurrence with printedProjection := some $(quote entries.getId), varyingTree := true }))
           views := views.push ⟨view.raw⟩
           inheritedChecks := inheritedChecks.push (← `(
             ArticleSentence.checkProjectedModels $editions

@@ -52,6 +52,13 @@ class EarlierTerms(unittest.TestCase):
                  "printedSources": [f"{self.law}:1982-12-04:1:1", entry["source"]]}
         result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[moved])
         self.assertEqual(result["matches"][0]["nodes"][0]["exports"], ["retained"])
+        variant = {**retained, "firstToken": 0, "quotation": "旧文", "printedDefinitions": [entry]}
+        result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[variant])
+        self.assertEqual(result["matches"][0]["nodes"][0]["exports"], ["retained"])
+        for bad in ([], [entry, entry], [other], [{**entry, "firstToken": 0}]):
+            result = search("地方各级", self.law, self.edition, "3", syntax=[quote],
+                            exports=[{**retained, "printedDefinitions": bad}])
+            self.assertEqual(result["matches"][0]["exportStatus"], "not-in-verified-index")
         for bad in ([], [entry["source"]] * 2, [f"{self.law}:{self.edition}:2:1"]):
             result = search("地方各级", self.law, self.edition, "3", syntax=[quote],
                             exports=[{**retained, "printedSources": bad, "occurrences": [entry]}])
