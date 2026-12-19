@@ -1,5 +1,6 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.LegalModel.EditionBindings
+import CnLaw.Kernel.LegalModel.OrderedCoverage
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.Norm
@@ -671,6 +672,8 @@ formalized_article article1
 @[legal_auxiliary "AI: explicit clause insertion checked against both edition trees"]
 def article1.amendment2018 : List CnLaw.Syntax.ClauseLineage :=
   [.inserted (1, `partyLeadership)]
+
+attribute [legal_ordered_coverage] stateNature fundamentalSystem partyLeadership prohibitUndermine
 
 end CnLaw.Semantics.Constitution.StateInstitutions
 
