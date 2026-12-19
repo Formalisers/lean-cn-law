@@ -253,11 +253,10 @@ def scan_compiled_bindings(model_modules: tuple[str, ...]) -> str:
     """Build and scan one exact import set, returning the immutable JSONL stream."""
     # Comparison descriptors are verifier code. Import them only when their
     # production owner participates, never in the article itself.
-    descriptors = SOVEREIGNTY_ASPECTS if SOVEREIGNTY_OWNER in model_modules else {}
-    if descriptors:
-        model_modules = (*model_modules, SOVEREIGNTY_CHECK)
-    emit = "".join(f'  out.putStrLn ({SOVEREIGNTY_CHECK}.describe "{name}" {name}).compress\n'
-                   for name in descriptors)
+    groups = [group for group in ASPECT_GROUPS if group[0] in model_modules]
+    model_modules = (*model_modules, *(check for _, _, check, _ in groups))
+    emit = "".join(f'  out.putStrLn ({check}.describe "{name}" {name}).compress\n'
+                   for _, _, check, descriptors in groups for name in descriptors)
     subprocess.run(["lake", "build", "CnLawNormVerify.Discovery", *model_modules], cwd=ROOT, check=True)
     # Avoid formatting the entire JSONL stream as a single Lean diagnostic.
     # Keep #eval (MetaM uses the imported environment) and its failure status.
@@ -265,6 +264,7 @@ def scan_compiled_bindings(model_modules: tuple[str, ...]) -> str:
         driver = Path(tmp) / "Discovery.lean"
         output = Path(tmp) / "bindings.jsonl"
         scanner = f"""import CnLawNormVerify.Discovery
+set_option maxRecDepth 2048 in
 set_option maxHeartbeats 4000000 in
 #eval show Lean.MetaM Unit from do
   let out ← IO.FS.Handle.mk {json.dumps(str(output), ensure_ascii=False)} .write
@@ -316,7 +316,8 @@ def discover_bindings(registrations: dict, all_models: bool = False,
                       f"{len(row['before'])} before / {len(row['after'])} after; "
                       "exact registered endpoint evidence is checked by conformance")
     bindings = [r for r in records if r["kind"] in {"scope", "value"}]
-    attach_aspects(bindings, [r for r in records if r["kind"] == "checked_aspect"])
+    attach_aspects(bindings, [r for r in records if r["kind"] == "checked_aspect"],
+                   [r for r in records if r["kind"] == "realized_positions"])
     models = [r for r in records if r["kind"] == "model"]
     model_types = [r for r in records if r["kind"] == "model_type"]
     declarations = [r for r in records if r["kind"] == "source"]
@@ -895,17 +896,51 @@ SOVEREIGNTY_ASPECTS = {
 }
 
 
-def attach_aspects(bindings, rows):
+ORGANIZATION_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"
+ORGANIZATION_CHECK = "CnLawNormVerify.ConstitutionOrganization"
+_RETAINED_MODEL = ORGANIZATION_CHECK + ".accountability"
+ORGANIZATION_ASPECTS = {
+    ORGANIZATION_CHECK + "." + aspect: (history, paragraph, "List " + old_type)
+    for aspect, history, paragraph, old_type in [
+        ("centralism", STATE_NAMESPACE + "democraticCentralismHistory", "1", STATE_NAMESPACE + "StatePrinciple"),
+        ("actors", STATE_NAMESPACE + "representativeOriginHistory", "2", "CnLaw.Organization.OrgRef"),
+        ("modes", STATE_NAMESPACE + "representativeOriginHistory", "2", STATE_NAMESPACE + "RepresentativeOrganRelation"),
+        ("classes", _RETAINED_MODEL, "3", "CnLaw.Organization.OrgType"),
+        ("duties", _RETAINED_MODEL, "3", STATE_NAMESPACE + "RepresentativeOrganRelation"),
+        ("division", STATE_NAMESPACE + "centralLocalDivisionHistory", "4", STATE_NAMESPACE + "StatePrinciple"),
+    ]
+}
+ASPECT_GROUPS = (
+    (SOVEREIGNTY_OWNER, 2, SOVEREIGNTY_CHECK, SOVEREIGNTY_ASPECTS),
+    (ORGANIZATION_OWNER, 3, ORGANIZATION_CHECK, ORGANIZATION_ASPECTS),
+)
+
+
+def attach_aspects(bindings, rows, positions=()):
     """Bind only compiled mappings with a unique exact edition model. The
     generated dependent Lean application checks the model itself as well."""
+    # The compiled edition reader supplies the model. Independently require
+    # one realized tree for exactly that source before attributing its checks.
+    for b in bindings:
+        if b["module"] != ORGANIZATION_CHECK or b["declaration"] != _RETAINED_MODEL:
+            continue
+        keys = ("registration", "law", "title", "edition", "article", "suffix", "paragraph", "quotation")
+        matches = [r for r in positions if r["module"] == ORGANIZATION_OWNER
+                   and r["sentence"] == STATE_NAMESPACE + "stateOrganAccountability"
+                   and all(r[k] == b[k] for k in keys)]
+        if len(matches) != 1:
+            raise ValueError(f"Missing or ambiguous retained tree: {_RETAINED_MODEL}")
+        b["module"] = ORGANIZATION_OWNER
+        b["mappedText"].extend(matches[0]["mappedText"])
     seen = set()
     for row in rows:
         name = row["declaration"]
-        history, paragraph, _ = SOVEREIGNTY_ASPECTS[name]
-        matches = [b for b in bindings if b["module"] == SOVEREIGNTY_OWNER and b.get("directModel")
-                   and b["registration"] == "registered" and b.get("models") == [history]
+        (owner, article, _, aspects), = [g for g in ASPECT_GROUPS if name in g[3]]
+        history, paragraph, _ = aspects[name]
+        matches = [b for b in bindings if b["module"] == owner and b.get("directModel")
+                   and b["registration"] == "registered" and (b["declaration"] == history if history == _RETAINED_MODEL else b.get("models") == [history])
                    and (b["law"], b["edition"], b["article"], b["suffix"], b["paragraph"], b["quotation"])
-                   == ("cn_01_001", "2018-03-11", 2, 0, paragraph, row["quotation"])
+                   == ("cn_01_001", "2018-03-11", article, 0, paragraph, row["quotation"])
                    and sum(m["kind"] == "ordered" for m in b["mappedText"]) == 1]
         if len(matches) != 1 or name in seen or not row["terms"]:
             raise ValueError(f"Missing or ambiguous checked aspect: {name}")
@@ -944,6 +979,11 @@ def missing_projection_inventory(previous: list[dict], current: list[dict],
             # still carry its earlier vocabulary type for the same aspect.
             if not missing[key({"key": k[:6] + [old_type, "enumeration"]})]:
                 old_type = SOVEREIGNTY_REPLACEMENTS.get((paragraph, old_type), old_type)
+        elif (row["owner"] == ORGANIZATION_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 3, 0]
+              and k[-1] == "typedAspect" and k[-2] in ORGANIZATION_ASPECTS):
+            _, paragraph, old_type = ORGANIZATION_ASPECTS[k[-2]]
+            if k[4] != paragraph:
+                continue
         else:
             continue
         legacy = key({"key": k[:6] + [old_type, "enumeration"]})
@@ -1072,10 +1112,10 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                     if source["declaration"] not in groups.get(owner, {}).get("sources", []):
                         raise ValueError(f"Missing reviewed comparison owner: {owner}")
                     checks.setdefault(owner, []).append({
-                        "function": SOVEREIGNTY_CHECK + ".regressions",
+                        "function": name.rsplit(".", 1)[0] + ".regressions",
                         "arguments": [{"declaration": lean_name(b["declaration"])},
                                       {"declaration": name}, {"declaration": source["declaration"]}],
-                        "ownerImport": b["module"], "comparisonImport": SOVEREIGNTY_CHECK,
+                        "ownerImport": b["module"], "comparisonImport": name.rsplit(".", 1)[0],
                         "projectionKey": projection_identity(dict(b, meaningType=name), "typedAspect")})
                 for mapping in b.get("organizationActorProjections", []):
                     owner_group = groups.get(owner)
@@ -1224,6 +1264,7 @@ def render(registrations: dict, bindings: list[dict] | None = None) -> dict[Path
 REQUIRED_PROJECTION_FUNCTIONS = {
     STATE_NATURE_CHECK + ".regressions",
     SOVEREIGNTY_CHECK + ".regressions",
+    ORGANIZATION_CHECK + ".regressions",
     "CnLawNormVerify.enumerationProjectionRegressions",
     "CnLawNormVerify.organizationActorRegressions",
 }
@@ -1275,6 +1316,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
         "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
         "CnLawNormVerify/MeaningReferences.lean", "CnLawNormVerify/ConstitutionSovereignty.lean",
+        "CnLawNormVerify/CheckedAspect.lean", "CnLawNormVerify/ConstitutionOrganization.lean",
         "CnLaw/Kernel/OrganizationIdentity.lean", "CnLaw/Kernel/LegalModel.lean",
         "scripts/generation/build_norm_verify.py", "scripts/norm_verify_registrations.json",
         "scripts/verification/normverify_deferrals.py", "scripts/verification/normverify_deferrals.json"})

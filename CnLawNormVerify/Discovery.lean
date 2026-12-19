@@ -140,7 +140,7 @@ private unsafe def realizedMappings (i : ModuleIdx) : MetaM Unit := do
         else continue
       let p := src.provision
       IO.println (Json.mkObj (identityFields p.law ++ [
-        ("kind", toJson "realized_positions"), ("declaration", toJson decl.toString),
+        ("kind", toJson "realized_positions"), ("sentence", toJson owner.toString), ("declaration", toJson decl.toString),
         ("module", toJson env.header.moduleNames[i]!.toString),
         ("edition", toJson p.edition), ("article", articleJson p.article),
         ("suffix", articleSuffixJson p.article), ("paragraph", toJson p.paragraph),

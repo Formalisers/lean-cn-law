@@ -1,3 +1,4 @@
+import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
@@ -56,13 +57,18 @@ private def passes {α : Type} [DecidableEq α] (model : CnLaw.LegalModel (List 
 
 #guard snapshotMatchesSource source CnLawNational.S.Constitution.S001.statute "2018-03-11"
 
-#guard passes congressAccountableClassesBinding congressAccountableClassesProjection
-#guard passes congressAccountabilityRelations congressAccountabilityRelationsProjection
+open ConstitutionOrganization in
+#guard passes _ (classes.compare classes.mapping)
+open ConstitutionOrganization in
+#guard passes _ (duties.compare duties.mapping)
 
 -- The three Article 3 relations are not interchangeable even on this one source.
-#guard !passes congressAccountabilityRelations { congressAccountabilityRelationsProjection with
-  decode := fun text => (congressAccountabilityRelationsProjection.decode text).map
-    (List.map (fun _ => .accountableToCongress)) }
+open ConstitutionOrganization in
+#guard
+  let projection := duties.compare duties.mapping
+  !passes ⟨accountability.reading, duties.select accountability.expected⟩ { projection with
+    decode := fun text => (projection.decode text).map
+      (List.map (fun _ => stateOrganAccountability.accountability)) }
 
 -- Article 4: the seven exact independent records have the expected text-level
 -- effects. The extracted "who" of the prohibition is its protected target,

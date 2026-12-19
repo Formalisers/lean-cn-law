@@ -1,3 +1,4 @@
+import CnLawNormVerify.CheckedAspect
 import CnLawNormVerify.ArticleAlignment
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 
@@ -131,5 +132,112 @@ def compareArticle (snapshot : NormSemanticsPilot.Snapshot) (articles : List Com
       principle row e
     | .inr e => project fields name row e
   rows.filter fun (source, _) => source.provision.article == .ordinary 3
+
+open CnLawNormVerify.CheckedAspect
+export CnLawNormVerify.CheckedAspect (regressions checkedEvidence describe)
+
+private def first := democraticCentralismHistory.ruleAt ⟨.amended2018, by decide⟩
+private def second := representativeOriginHistory.ruleAt ⟨.amended2018, by decide⟩
+private def fourth := centralLocalDivisionHistory.ruleAt ⟨.amended2018, by decide⟩
+
+/-- Specialize the retained reader without rebuilding its source or its edges. -/
+@[legal_model] def accountability := stateOrganAccountability.modelInEdition ⟨.amended2018, by decide⟩
+
+def centralism : Aspect first ObjectId where
+  select fields :=
+    let link := democraticCentralism.principleRelation
+    if democraticCentralism.normEffect.kind == .purpose &&
+        link.participants true == .inl fields.organs &&
+        link.participants false == .inr fields.principle &&
+        link.property == fields.implementation && fields.implementation == id3 "implementDemocraticCentralism" &&
+        fields.organs == id3 "stateOrgans" then [fields.principle] else []
+  mapping :=
+    { entries := [(String.join (democraticCentralism.components.dropLast.map (·.text)),
+        [⟨"cn.constitution.democraticCentralism"⟩])]
+      termsPresent := by simp; decide }
+  compare mapping :=
+    { relation := .purpose,actor := "中华人民共和国的国家机构",prerequisites := []
+      decode := fun text => mapping.decode ("中华人民共和国的国家机构" ++ text) }
+
+def actors : Aspect second OrgRef where
+  select fields :=
+    if representatives && fields.quantifier == .universal &&
+        representativeOrigin.normEffect.kind == .procedure then
+      [representativeOrigin.npcOrgans, fields.localCongress]
+    else []
+  mapping :=
+    { entries := [("全国人民代表大会", [.organization npcOrgId]),
+        ("地方各级人民代表大会", [.organizationType localCongressType])] }
+  compare mapping :=
+    { relation := .procedure,focus := .subject "由民主选举产生，对人民负责，受人民监督",prerequisites := []
+      decode := decodeCoveredClauses "和" mapping.decode }
+
+def modes : Aspect second ObjectId where
+  select fields :=
+    if representatives && fields.election == id3 "democraticElection" &&
+        fields.people == popularSovereignty.holder && representativeOrigin.normEffect.kind == .procedure then
+      [representativeOrigin.elected, fields.accountability, fields.supervision]
+    else []
+  mapping :=
+    { entries := [(String.join (representativeOrigin.components.dropLast.map (·.text)),
+        [id3 "formedByDemocraticElection", id3 "accountableToPeople", id3 "supervisedByPeople"])] }
+  compare mapping :=
+    { relation := .procedure,actor := "全国人民代表大会和地方各级人民代表大会",prerequisites := [],auditModelOmissions := true
+      decode := fun text => mapping.decode ("全国人民代表大会和地方各级人民代表大会都" ++ text) }
+
+private def currentEdges (edges : List (ObjectRelation Bool (OrgType ⊕ ObjectId) ObjectId)) : Bool :=
+  let congress := id3 "peopleCongress"
+  covers edges [stateAdministrativeType, supervisionType, peopleCourtType, peopleProcuratorateType]
+    [(congress, id3 "formedByCongress"), (congress, id3 "accountableToCongress"),
+     (congress, id3 "supervisedByCongress")]
+
+set_option maxRecDepth 2048 in
+def classes : Aspect accountability OrgType where
+  select edges := if currentEdges edges then
+    (edges.filterMap (fun rel => (rel.participants true).getLeft?)).eraseDups else []
+  mapping :=
+    { entries := [("国家行政机关", [stateAdministrativeType]), ("监察机关", [supervisionType]),
+        ("审判机关", [peopleCourtType]), ("检察机关", [peopleProcuratorateType])] }
+  compare mapping :=
+    { relation := .procedure,focus := .subject "都由人民代表大会产生，对它负责，受它监督"
+      prerequisites := [],decode := decodeCoveredClauses "、" mapping.decode,auditModelOmissions := true }
+
+set_option maxRecDepth 2048 in
+def duties : Aspect accountability ObjectId where
+  select edges := if currentEdges edges then (edges.map (·.property)).eraseDups else []
+  mapping :=
+    { entries := [("都由人民代表大会产生，对它负责，受它监督",
+        [id3 "formedByCongress", id3 "accountableToCongress", id3 "supervisedByCongress"])]
+      complete := List.Perm.refl _ }
+  compare mapping :=
+    { relation := .procedure,actor := "国家行政机关、监察机关、审判机关、检察机关",prerequisites := []
+      decode := mapping.decode,auditModelOmissions := true }
+
+def division : Aspect fourth ObjectId where
+  select fields :=
+    let rule := centralLocalDivision.allocationRule
+    let leadership := centralLocalDivision.leadership
+    let localPair := centralLocalDivision.localQualities
+    let scope := centralLocalDivision.leadershipScope
+    if divisionRoles && centralLocalDivision.normEffect.kind == .purpose &&
+        rule.participants true == .inl fields.division &&
+        rule.participants false == .inr fields.divisionPrinciple &&
+        rule.property == centralLocalDivision.compliance &&
+        leadership.subject == centralLocalDivision.centralTier &&
+        leadership.property == fields.centralLeadership &&
+        scope.subject == fields.localExercise && scope.property == leadership.property &&
+        localPair.subject == centralLocalDivision.localTier &&
+        localPair.previous == fields.localInitiative && localPair.next == fields.localEnthusiasm then
+      [leadership.property, localPair.previous, localPair.next]
+    else []
+  mapping :=
+    { entries := [(String.join (centralLocalDivision.components.dropLast.map (·.text)),
+        [id3 "centralUnifiedLeadership", id3 "localInitiative", id3 "localEnthusiasm"])]
+      termsPresent := by simp; decide }
+  compare mapping :=
+    { relation := .purpose,actor := "中央和地方的国家机构",prerequisites := []
+      decode := fun text => do
+        let clause ← text.dropPrefix? "职权的划分"
+        mapping.decode ("中央和地方的国家机构职权的划分，" ++ clause.toString) }
 
 end CnLawNormVerify.ConstitutionOrganization

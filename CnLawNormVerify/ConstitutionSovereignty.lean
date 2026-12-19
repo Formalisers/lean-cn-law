@@ -1,4 +1,4 @@
-import CnLawNormVerify.Adapter
+import CnLawNormVerify.CheckedAspect
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 /-! Preserve the four reviewed extraction checks on the compiled sentences.
@@ -9,28 +9,8 @@ open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 
-/-- The mapping must independently enumerate exactly the values selected
-from this edition. No new reading, source or legal model is registered. -/
-structure Aspect {α : Type} (sentence : LegalModel α) (β : Type) where
-  select : α → List β
-  mapping : EnumerationMapping ⟨sentence.reading, select sentence.expected⟩
-  compare : EnumerationMapping ⟨sentence.reading, select sentence.expected⟩ →
-    EnumerationProjection ⟨sentence.reading, select sentence.expected⟩
-
-def regressions {α β : Type} [DecidableEq β] (model : LegalModel α)
-    (aspect : Aspect model β) (snapshot : Snapshot) : List Bool :=
-  aspect.mapping.sourceTermsPresent ::
-    enumerationProjectionRegressions _ (aspect.compare aspect.mapping) snapshot
-
-def checkedEvidence {α β : Type} [DecidableEq β] (model : LegalModel α)
-    (aspect : Aspect model β) (snapshot : Snapshot) : List RecordEvidence :=
-  if aspect.mapping.sourceTermsPresent then enumerationEvidence _ (aspect.compare aspect.mapping) snapshot else []
-
-open Lean in
-def describe {α β : Type} {model : LegalModel α} (name : String)
-    (aspect : Aspect model β) : Json :=
-  Json.mkObj [("kind", toJson "checked_aspect"), ("declaration", toJson name),
-    ("quotation", toJson model.quotation), ("terms", toJson aspect.mapping.terms)]
+open CnLawNormVerify.CheckedAspect
+export CnLawNormVerify.CheckedAspect (regressions checkedEvidence describe)
 
 private def first := popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩
 private def second := powerOrgansHistory.ruleAt ⟨.amended2018, by decide⟩

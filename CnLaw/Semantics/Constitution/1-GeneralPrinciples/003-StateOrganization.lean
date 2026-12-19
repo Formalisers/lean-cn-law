@@ -463,147 +463,6 @@ formalized_article article3
                 else .inr centralLocalDivision.divisionPrinciple), centralLocalDivision.compliance⟩ => node }
     | PUNCT "。"
 
-/-! ## 第3条第3款：由人大产生、负责和受监督的机关类别 -/
-
-@[legal_model] def congressAccountableClassesBinding : LegalModel (List OrgType) :=
-  let selected := stateOrganAccountability.modelInEdition ⟨.amended2018, by decide⟩
-  ⟨(stateOrganAccountability.readingAt .amended2018).get (by decide),
-    (selected.expected.filterMap (fun rel => (rel.participants true).getLeft?)).eraseDups⟩
-
-@[legal_model] def congressAccountableClassesMapping : LegalModel.EnumerationMapping congressAccountableClassesBinding :=
-  { entries := [("国家行政机关",[stateAdministrativeType]),("监察机关",[supervisionType]),
-    ("审判机关",[peopleCourtType]),("检察机关",[peopleProcuratorateType])] }
-
-@[legal_model, legal_non_action] inductive StatePrinciple where
-  | democraticCentralism
-  | centralUnifiedLeadership | localInitiative | localEnthusiasm
-  deriving DecidableEq
-
-@[legal_model] def democraticCentralismPrinciple : LegalModel (List StatePrinciple) :=
-  let selected := democraticCentralismHistory.ruleAt ⟨.amended2018, by decide⟩
-  let link := democraticCentralism.principleRelation
-  let fields := selected.expected
-  let principles :=
-    if democraticCentralism.normEffect.kind == .purpose &&
-        link.participants true == .inl fields.organs &&
-        link.participants false == .inr fields.principle &&
-        link.property == fields.implementation &&
-        fields.principle.key == "cn.constitution.democraticCentralism" then
-      [StatePrinciple.democraticCentralism]
-    else []
-  ⟨{ selected.reading with methods := [.literal], conclusion := "国家机构实行民主集中制原则。"
-                           scopeNote := "原则本身不推出具体表决或机构授权程序。" }, principles⟩
-
-@[legal_model] def democraticCentralismMapping : EnumerationMapping democraticCentralismPrinciple :=
-  { entries := [(String.join (democraticCentralism.components.dropLast.map (·.text)),
-      [.democraticCentralism])]
-    termsPresent := by simp; decide }
-
-@[norm_projection] def democraticCentralismProjection : EnumerationProjection democraticCentralismPrinciple :=
-  { relation := .purpose,actor := "中华人民共和国的国家机构",prerequisites := []
-    decode := fun text => democraticCentralismMapping.decode ("中华人民共和国的国家机构" ++ text) }
-
-@[legal_model, legal_non_action] inductive RepresentativeOrganRelation where
-  | democraticallyElected | accountableToPeople | supervisedByPeople
-  | formedByCongress | accountableToCongress | supervisedByCongress
-  deriving DecidableEq
-
-@[legal_model] def representativeOrganRelations : LegalModel (List RepresentativeOrganRelation) :=
-  ⟨{ source := (representativeOriginHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
-     methods := [.literal],conclusion := "各级人大由民主选举产生，并对人民负责、受人民监督。"
-     scopeNote := "产生、负责和监督是三种关系；具体选举程序及监督方式另依法核验。" },
-    (representativeOrigin.representativeRelations.map (·.property)).eraseDups.filterMap fun mode =>
-      if mode == representativeOrigin.elected then some .democraticallyElected
-      else if mode == representativeOrigin.accountability then some .accountableToPeople
-      else if mode == representativeOrigin.supervision then some .supervisedByPeople
-      else none⟩
-
-@[legal_model] def representativeOrganRelationsMapping : EnumerationMapping representativeOrganRelations :=
-  { entries := [(String.join (representativeOrigin.components.dropLast.map (·.text)),
-    [.democraticallyElected,.accountableToPeople,.supervisedByPeople])] }
-
-@[norm_projection] def representativeOrganRelationsProjection : EnumerationProjection representativeOrganRelations :=
-  { relation := .procedure,actor := "全国人民代表大会和地方各级人民代表大会",prerequisites := [],auditModelOmissions := true
-    decode := fun text => representativeOrganRelationsMapping.decode ("全国人民代表大会和地方各级人民代表大会都" ++ text) }
-
-@[legal_model] def representativeOrganActors : LegalModel (List OrgRef) :=
-  ⟨representativeOrganRelations.reading,representativeOrigin.representativeOrgans⟩
-
-@[legal_model] def representativeOrganActorsMapping : EnumerationMapping representativeOrganActors :=
-  { entries := [("全国人民代表大会",[.organization npcOrgId]),("地方各级人民代表大会",[.organizationType localCongressType])] }
-
-@[norm_projection] def representativeOrganActorsProjection : EnumerationProjection representativeOrganActors :=
-  { relation := .procedure,focus := .subject "由民主选举产生，对人民负责，受人民监督",prerequisites := []
-    decode := decodeCoveredClauses "和" representativeOrganActorsMapping.decode }
-
-@[norm_projection] def congressAccountableClassesProjection : EnumerationProjection congressAccountableClassesBinding :=
-  { relation := .procedure,focus := .subject "都由人民代表大会产生，对它负责，受它监督"
-    prerequisites := [],decode := decodeCoveredClauses "、" congressAccountableClassesMapping.decode,auditModelOmissions := true }
-
-@[legal_model] def congressAccountabilityRelations : LegalModel (List RepresentativeOrganRelation) :=
-  let selected := stateOrganAccountability.modelInEdition ⟨.amended2018, by decide⟩
-  let modes := (selected.expected.map (·.property)).eraseDups
-  let decode := fun mode =>
-    if mode == stateOrganAccountability.formation then some RepresentativeOrganRelation.formedByCongress
-    else if mode == stateOrganAccountability.accountability then some .accountableToCongress
-    else if mode == stateOrganAccountability.supervision then some .supervisedByCongress
-    else none
-  ⟨congressAccountableClassesBinding.reading, modes.filterMap decode⟩
-
--- Only the closed reduction of the already checked 2018 model needs extra recursion depth.
-set_option maxRecDepth 2048 in
-@[legal_model] def congressAccountabilityRelationsMapping : EnumerationMapping congressAccountabilityRelations :=
-  { entries := [("都由人民代表大会产生，对它负责，受它监督",[.formedByCongress,.accountableToCongress,.supervisedByCongress])]
-    complete := List.Perm.refl _ }
-
-@[norm_projection] def congressAccountabilityRelationsProjection : EnumerationProjection congressAccountabilityRelations :=
-  { relation := .procedure,actor := "国家行政机关、监察机关、审判机关、检察机关",prerequisites := []
-    decode := congressAccountabilityRelationsMapping.decode,auditModelOmissions := true }
-
-/-- 统一领导和地方的主动性、积极性同时构成职权划分原则，
-本款没有给出某个机关的具体权限清单。 -/
-@[legal_model] def centralLocalDivisionPrinciples : LegalModel (List StatePrinciple) :=
-  let selected := centralLocalDivisionHistory.ruleAt ⟨.amended2018, by decide⟩
-  let fields := selected.expected
-  let rule := centralLocalDivision.allocationRule
-  let leadership := centralLocalDivision.leadership
-  let localPair := centralLocalDivision.localQualities
-  let scope := centralLocalDivision.leadershipScope
-  let principles :=
-    if centralLocalDivision.normEffect.kind == .purpose &&
-        rule.participants true == .inl fields.division &&
-        rule.participants false == .inr fields.divisionPrinciple &&
-        rule.property == centralLocalDivision.compliance &&
-        leadership.subject == centralLocalDivision.centralTier &&
-        leadership.property == fields.centralLeadership &&
-        scope.subject == fields.localExercise && scope.property == leadership.property &&
-        localPair.subject == centralLocalDivision.localTier &&
-        localPair.previous == fields.localInitiative && localPair.next == fields.localEnthusiasm then
-      [leadership.property, localPair.previous, localPair.next].filterMap fun property =>
-        match property.key with
-        | "cn.constitution.art3.centralUnifiedLeadership" => some StatePrinciple.centralUnifiedLeadership
-        | "cn.constitution.art3.localInitiative" => some .localInitiative
-        | "cn.constitution.art3.localEnthusiasm" => some .localEnthusiasm
-        | _ => none
-    else []
-  ⟨{ selected.reading with methods := [.literal], conclusion := "在中央统一领导下发挥地方主动性、积极性。"
-                           scopeNote := "划分原则不自动推出特定机关的权限；各项权限另依法源。" }, principles⟩
-
-@[legal_model] def centralLocalDivisionPrinciplesMapping : EnumerationMapping centralLocalDivisionPrinciples :=
-  { entries := [(String.join (centralLocalDivision.components.dropLast.map (·.text)),
-      [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm])]
-    termsPresent := by simp; decide }
-
-@[norm_projection] def centralLocalDivisionPrinciplesProjection : EnumerationProjection centralLocalDivisionPrinciples :=
-  { relation := .purpose,actor := "中央和地方的国家机构",prerequisites := []
-    decode := fun text => do
-      let clause ← text.dropPrefix? "职权的划分"
-      centralLocalDivisionPrinciplesMapping.decode ("中央和地方的国家机构职权的划分，" ++ clause.toString) }
-
-attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
-  StatePrinciple democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
-  centralLocalDivisionPrinciples centralLocalDivisionPrinciplesMapping centralLocalDivisionPrinciplesProjection
-
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
@@ -668,8 +527,7 @@ private def siblings (row : SentenceProjection) (a b : String) : Bool :=
 private def secondRows := rows.filter (·.source.quotation == secondQuotation)
 
 #guard (secondRows.filter (·.source.provision.edition == "2018-03-11")).map (·.source) ==
-  [representativeOrganRelations.reading.source]
-#guard representativeOrganActors.reading.source == representativeOrganRelations.reading.source
+  [(representativeOriginHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source]
 
 -- The two organ names share the same subject and the three consequence phrases
 -- are coordinated predications, not three separate subjects.
@@ -894,7 +752,7 @@ private def revisedAccountability := accountabilityEdges .amended2018
 #guard article3.reviewProjection.sentences.filter (fun row => row.source.quotation == secondQuotation)
     |>.all (fun row =>
       siblings row "地方各级" "人民代表大会" && siblings row "各" "级")
-#guard representativeOrganActors.expected ==
+#guard representativeOrigin.representativeOrgans ==
   [representativeOrigin.npcOrgans, representativeOrigin.localCongress]
 #guard representativeOrigin.representativeLocalLevel == powerOrgans.localLevel
 #guard representativeOrigin.representativeLocalLevels.1 == powerOrgans.localLevels.1
@@ -939,9 +797,9 @@ private def accountabilityRolesStable (edition : CnLaw.Semantics.Constitution.Ed
     [(.inl organ, .inr representativeOrigin.election, representativeOrigin.elected),
      (.inl organ, .inr representativeOrigin.people, representativeOrigin.accountability),
      (.inl organ, .inr representativeOrigin.supervisingPeople, representativeOrigin.supervision)])
-#guard representativeOrganRelations.expected ==
-  [.democraticallyElected, .accountableToPeople, .supervisedByPeople]
-#guard representativeOrganActors.expected == powerOrgans.organs
+#guard (representativeOrigin.representativeRelations.map (·.property)).eraseDups ==
+  [representativeOrigin.elected, representativeOrigin.accountability, representativeOrigin.supervision]
+#guard representativeOrigin.representativeOrgans == powerOrgans.organs
 
 -- The current article 3(3) relationship roles cannot collapse into the
 -- second paragraph's distinct relations to the people.
@@ -984,22 +842,21 @@ private def articleThree := (discover snapshot discovered).filter
   | .aligned [r] => some r.kind
   | _ => none) == [some .purpose, some .procedure, some .procedure, some .purpose]
 
--- The generated enumeration driver still calls both deprecated projections.
--- Check its field split and ordered values against the same 2018 records.
-open CnLaw.Semantics.Constitution.StateInstitutions in
-set_option linter.deprecated false in
-#guard
-  let compatible := fun (model : LegalModel (List StatePrinciple))
-      (projection : LegalModel.EnumerationProjection model) (values : List StatePrinciple) =>
-    match articleThree.filter (fun row => row.1 == model.reading.source) with
-    | [(_, .aligned [record])] =>
-      record.kind == .purpose && record.who == projection.actor &&
-      projection.decode record.what == some values && model.expected == values &&
-      (projection.decode (record.what ++ "。")).isNone
-    | _ => false
-  compatible democraticCentralismPrinciple democraticCentralismProjection [.democraticCentralism] &&
-  compatible centralLocalDivisionPrinciples centralLocalDivisionPrinciplesProjection
-    [.centralUnifiedLeadership, .localInitiative, .localEnthusiasm]
+open CnLawNormVerify.ConstitutionOrganization CnLaw.Objects
+
+private def compatible {α : Type} {model : LegalModel α}
+    (aspect : CnLawNormVerify.CheckedAspect.Aspect model ObjectId) (values : List ObjectId) : Bool :=
+  let projection := aspect.compare aspect.mapping
+  match articleThree.filter (fun row => row.1 == model.reading.source) with
+  | [(_, .aligned [record])] =>
+    record.kind == .purpose && record.who == projection.actor &&
+    projection.decode record.what == some values && aspect.select model.expected == values &&
+    (projection.decode (record.what ++ "。")).isNone
+  | _ => false
+
+#guard compatible centralism [⟨"cn.constitution.democraticCentralism"⟩]
+#guard compatible division [⟨"cn.constitution.art3.centralUnifiedLeadership"⟩,
+  ⟨"cn.constitution.art3.localInitiative"⟩, ⟨"cn.constitution.art3.localEnthusiasm"⟩]
 
 private def wrongQuotes : Snapshot :=
   { snapshot with items := snapshot.items.map fun item =>

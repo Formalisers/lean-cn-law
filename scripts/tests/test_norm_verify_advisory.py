@@ -770,6 +770,43 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
                         [f"List (CnLaw.Organization.OrgRef × {v._OLD_ACTION})", "enumeration"])
         self.assertEqual(missing([organs, exercise], [organs, organs]), 1)
 
+    def test_retained_comparison_needs_one_realized_tree_and_its_own_reader(self):
+        from generation import build_norm_verify as v
+        owner = v.ORGANIZATION_OWNER
+        anchor = dict(law="cn_01_001", edition="2018-03-11", article=3, suffix=0,
+                      title="宪法", paragraph="3", registration="registered", quotation="fixture")
+        tree = dict(anchor, module=owner, sentence=v.STATE_NAMESPACE + "stateOrganAccountability",
+                    mappedText=[dict(kind="ordered")])
+        model = dict(anchor, module=v.ORGANIZATION_CHECK, directModel=True,
+                     declaration=v.ORGANIZATION_CHECK + ".accountability")
+        rows = [dict(declaration=n, quotation="fixture", terms=["fixture"])
+                for n, (_, paragraph, _) in v.ORGANIZATION_ASPECTS.items() if paragraph == "3"]
+        self.assertEqual(len(rows), 2)
+        for positions in ([], [tree, tree], [dict(tree, sentence="other")], [dict(tree, edition="old")],
+                          [dict(tree, quotation="other")], [dict(tree, paragraph="2")]):
+            with self.assertRaises(ValueError):
+                v.attach_aspects([dict(model, mappedText=[])], rows, positions)
+        with self.assertRaises(ValueError):
+            v.attach_aspects([], rows, [tree])
+        reader = dict(model, mappedText=[])
+        v.attach_aspects([reader], rows, [tree])
+        self.assertEqual(reader["checkedAspects"], [r["declaration"] for r in rows])
+        self.assertEqual(tree["mappedText"], [dict(kind="ordered")])
+
+    def test_six_organization_aspects_replace_only_their_exact_prior_keys(self):
+        from generation import build_norm_verify as v
+        owner = v.ORGANIZATION_OWNER
+        before, after = [], []
+        for name, (_, paragraph, old) in v.ORGANIZATION_ASPECTS.items():
+            prefix = ["cn_01_001", "2018-03-11", 3, 0, paragraph, "fixture"]
+            before.append(dict(owner=owner, key=prefix + [old, "enumeration"]))
+            after.append(dict(owner=owner, key=prefix + [name, "typedAspect"]))
+        self.assertEqual(len(before), 6)
+        self.assertFalse(v.missing_projection_inventory(before, after, {owner}))
+        for i in range(6):
+            self.assertTrue(v.missing_projection_inventory(before, after[:i] + after[i+1:], {owner}))
+            self.assertTrue(v.missing_projection_inventory(before + [before[i]], after, {owner}))
+
     def test_checked_aspects_require_one_edition_binding_and_preserve_distinct_keys(self):
         from generation import build_norm_verify as v
         owner = v.SOVEREIGNTY_OWNER

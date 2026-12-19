@@ -32,6 +32,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Personnel
 import CnLawNormVerify.Adapter
 import CnLawNormVerify.ConstitutionStateNature
 import CnLawNormVerify.ConstitutionSovereignty
+import CnLawNormVerify.ConstitutionOrganization
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
@@ -4552,52 +4553,36 @@ end
     CnLawNormVerify.ConstitutionSovereignty.exercise
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。","List CnLaw.Semantics.Constitution.StateInstitutions.RepresentativeOrganRelation","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。","CnLawNormVerify.ConstitutionOrganization.actors","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.representativeOrganRelations
-    CnLaw.Semantics.Constitution.StateInstitutions.representativeOrganRelationsProjection
+  (CnLawNormVerify.ConstitutionOrganization.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.representativeOriginHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionOrganization.actors
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","List CnLaw.Semantics.Constitution.StateInstitutions.RepresentativeOrganRelation","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。","CnLawNormVerify.ConstitutionOrganization.modes","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.congressAccountabilityRelations
-    CnLaw.Semantics.Constitution.StateInstitutions.congressAccountabilityRelationsProjection
+  (CnLawNormVerify.ConstitutionOrganization.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.representativeOriginHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionOrganization.modes
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"4","中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。","List CnLaw.Semantics.Constitution.StateInstitutions.StatePrinciple","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"4","中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。","CnLawNormVerify.ConstitutionOrganization.division","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.centralLocalDivisionPrinciples
-    CnLaw.Semantics.Constitution.StateInstitutions.centralLocalDivisionPrinciplesProjection
+  (CnLawNormVerify.ConstitutionOrganization.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.centralLocalDivisionHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionOrganization.division
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。","List CnLaw.Organization.OrgRef","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"1","中华人民共和国的国家机构实行民主集中制的原则。","CnLawNormVerify.ConstitutionOrganization.centralism","typedAspect"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.representativeOrganActors
-    CnLaw.Semantics.Constitution.StateInstitutions.representativeOrganActorsProjection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"1","中华人民共和国的国家机构实行民主集中制的原则。","List CnLaw.Semantics.Constitution.StateInstitutions.StatePrinciple","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralismPrinciple
-    CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralismProjection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","List CnLaw.Organization.OrgType","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.StateInstitutions.congressAccountableClassesBinding
-    CnLaw.Semantics.Constitution.StateInstitutions.congressAccountableClassesProjection
+  (CnLawNormVerify.ConstitutionOrganization.regressions
+    CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralismHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionOrganization.centralism
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans","key":["cn_01_001","2018-03-11",29,0,"1","中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。","List CnLaw.Semantics.Constitution.StateInstitutions.ArmedForcesPurpose","enumeration"]}
@@ -7517,6 +7502,22 @@ end
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionEstablishmentAction
     CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionEstablishmentActionProjection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","CnLawNormVerify.ConstitutionOrganization.classes","typedAspect"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionOrganization.regressions
+    CnLawNormVerify.ConstitutionOrganization.accountability
+    CnLawNormVerify.ConstitutionOrganization.classes
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","CnLawNormVerify.ConstitutionOrganization.duties","typedAspect"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionOrganization.regressions
+    CnLawNormVerify.ConstitutionOrganization.accountability
+    CnLawNormVerify.ConstitutionOrganization.duties
     NormSemanticsPilot.constitution)
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
