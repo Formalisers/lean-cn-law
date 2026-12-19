@@ -3,6 +3,7 @@ import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.Norm
+import CnLaw.Kernel.LegalModel.NormProjection
 import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
@@ -91,6 +92,7 @@ formalized_article article3
                 value := .term principleHead }
       , { description := "「实行」连接国家机构与民主集中制组织原则，不是个案授权。"
           formalization := fun node =>
+            model_phrase normEffect : SimpleNormEffect := ⟨.purpose⟩ =>
             model_phrase principleRelation :
               (CnLaw.Objects.ObjectRelation Bool (ObjectId ⊕ ObjectId) ObjectId) :=
               ⟨(fun isOrgan => if isOrgan then .inl democraticCentralism.organs
@@ -555,6 +557,8 @@ attribute [deprecated "Legacy Norm list. Read the relevant temporal organization
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLawNormVerify.ArticleAlignment
+import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 
 /-! Verify Article 3's six registered editions, the 2018 addition of the
@@ -844,4 +848,68 @@ private def declared (entries : List CnLaw.Syntax.Terminology.Entry) :=
 #guard representativeOrigin.model.expected.localCongress == representativeOrigin.representativeLocalCongress
 
 end CnLaw.ConstitutionArticle3Checks
+
+namespace CnLaw.ConstitutionArticle3NormChecks
+
+open CnLaw CnLaw.Syntax CnLaw.LawSource NormSemanticsPilot
+open CnLawNormVerify.ArticleAlignment
+
+private def snapshot : Snapshot :=
+  ⟨"cn_01_001", "2018-03-11", CnLawNational.N.Constitution.S001.items, []⟩
+private def discovered : List ArticleProjection := article_review_projections
+private def articleThree := (discover snapshot discovered).filter
+  (fun row => row.1.provision.article == .ordinary 3)
+
+#guard articleThree.map (fun row => row.1.provision.paragraph) == ["1", "2", "3", "4"]
+#guard articleThree.map (fun row => match row.2 with
+  | .aligned [r] => some r.kind
+  | _ => none) == [some .purpose, some .procedure, some .procedure, some .purpose]
+
+private def wrongQuotes : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 3 then
+        { item with rules := item.rules.map (fun rule => { rule with quote := rule.quote ++ " " }) }
+      else item }
+
+#guard articleThree.all fun row =>
+  align wrongQuotes discovered row.1 == .missingExactQuote &&
+  align { snapshot with edition := "1999-03-15" } discovered row.1 ==
+    .positionUnavailable .unavailableEdition &&
+  align snapshot (discovered ++ discovered) row.1 == .duplicateSentence
+
+-- The extractor may emit two different records on one quote; neither is
+-- silently preferred and neither is counted as agreement by alignment.
+private def addedReading : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 3 then
+        { item with rules := item.rules.flatMap (fun rule => [rule, { rule with kind := .other }]) }
+      else item }
+
+#guard articleThree.all fun row =>
+  match align addedReading discovered row.1 with
+  | .aligned [_, other] => other.kind == .other
+  | _ => false
+
+private def wrongIndependentRoles : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 3 && item.loc.path == "1" then
+        { item with rules := item.rules.map (fun rule => { rule with who := rule.what, what := rule.who }) }
+      else item }
+
+private def compiled : List CompiledArticle := normverify_compiled_articles
+private def effects : List CompiledEffect := normverify_simple_effects
+private def results (base : Snapshot) (models : List CompiledEffect) :=
+  (compareDiscovered base compiled models).filterMap fun (source, result) =>
+    if source.provision.article == .ordinary 3 then some result else none
+
+#guard results snapshot effects == [.agrees, .unavailable, .unavailable, .unavailable]
+#guard results snapshot [] == List.replicate 4 .unavailable
+#guard results snapshot (effects ++ effects) == List.replicate 4 .unavailable
+#guard results snapshot (effects.map fun e => { e with effect := ⟨.power⟩ }) ==
+  [.differs, .unavailable, .unavailable, .unavailable]
+#guard results wrongIndependentRoles effects ==
+  [.differs, .unavailable, .unavailable, .unavailable]
+#guard results addedReading effects == List.replicate 4 .unavailable
+
+end CnLaw.ConstitutionArticle3NormChecks
 CNLAW-END-TESTS -/
