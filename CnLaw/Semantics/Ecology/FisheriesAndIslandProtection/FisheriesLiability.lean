@@ -78,20 +78,32 @@ open CnLaw CnLaw.Organization CnLaw.TimePeriod
      assumptions := ["金额统一以整数分计，50%以 `2 * fineFen ≤ vesselValueFen` 精确判定。"] },
    art68FineCheck⟩
 
-/-- 反隐藏不对称与零值塌缩定理（第68条）：
-1. 第2款在尚未逾期（`overdue = false`）时，承建方不触发罚款（`false`），委托方却直接触发罚款（`true`）；
-2. 50%边界采用精确整数判定：船价101分时50分合法、51分超限；
-3. 当船舶价值为0分时，任意正额罚款在两款四档均非法。 -/
-theorem art68_cure_asymmetry_and_zero_value_collapse (f : Nat) (hPos : 0 < f) :
+/-- 反隐藏不对称、全四档全称判定与零值塌缩定理（第68条）：
+1. 全称锁定两款×两主体×严重/逾期布尔值×任意船价与罚款分值的完整触发条件与上下限；
+2. 第2款未逾期时承建方不触发罚款而委托方直接触发；50%边界在船价101分时容50分、拒51分；
+3. 船舶价值为0分时，两款全部四档对任意正额罚款（含无指标委托方与偏离逾期承建方）均非法。 -/
+theorem art68_cure_asymmetry_and_zero_value_collapse :
     (art68Model.expected false .builderOrModifier false 10_000_000 1_000_000).1 = false ∧
     (art68Model.expected false .entrustingParty false 10_000_000 1_000_000).1 = true ∧
     (art68Model.expected false .entrustingParty false 101 50).2 = true ∧
     (art68Model.expected false .entrustingParty false 101 51).2 = false ∧
-    (art68Model.expected true .builderOrModifier true 0 f).2 = false ∧
-    (art68Model.expected false .entrustingParty true 0 f).2 = false := by
+    (∀ (noQuota : Bool) (role : Art68PartyRole) (ser : Bool) (v f : Nat),
+      ((art68Model.expected noQuota role ser v f).1 = true ↔
+        role = .entrustingParty ∨ ser = true) ∧
+      ((art68Model.expected noQuota role ser v f).2 = true ↔
+        match noQuota, role with
+        | true, .builderOrModifier => 0 < f ∧ f ≤ 2 * v
+        | true, .entrustingParty => 0 < f ∧ f ≤ v
+        | false, .builderOrModifier => 0 < f ∧ f ≤ v
+        | false, .entrustingParty => 0 < f ∧ 2 * f ≤ v)) ∧
+    (∀ (noQuota : Bool) (role : Art68PartyRole) (ser : Bool) (f : Nat),
+      0 < f → (art68Model.expected noQuota role ser 0 f).2 = false) := by
   refine ⟨rfl, rfl, rfl, rfl, ?_, ?_⟩
-  · simp only [art68Model, art68FineCheck, Nat.mul_zero, decide_eq_false_iff_not]; omega
-  · simp only [art68Model, art68FineCheck, decide_eq_false_iff_not]; omega
+  · intro noQuota role ser v f
+    cases noQuota <;> cases role <;> cases ser <;> simp [art68Model, art68FineCheck]
+  · intro noQuota role ser f hPos
+    cases noQuota <;> cases role <;>
+      simp only [art68Model, art68FineCheck, Nat.mul_zero, decide_eq_false_iff_not] <;> omega
 
 /-- 第69条第2款“可以暂扣捕捞许可证六个月以下”的精确公历六个月上限日期（调用 `Kernel.TimePeriod`，拒绝180天近似）。 -/
 @[legal_model] def art69MaxSuspensionEndDate (suspendStart : Ymd) : TimeOutcome Ymd :=
@@ -151,9 +163,9 @@ theorem art68_cure_asymmetry_and_zero_value_collapse (f : Nat) (hPos : 0 < f) :
      assumptions := ["金额以整数分计；六个月暂扣期采用 Kernel.TimePeriod 精确公历月计算。"] },
    art69FineAndSuspensionCheck⟩
 
-/-- 第69条临界端点与精确公历六个月（非180天近似）定理：
-2026-05-01 起暂扣六个月届满日为 2026-11-01（共184天，若硬编码180天将误判2026-10-29超期）；
-2026-11-01 合法，2026-11-02 超限；且四档端点 0/1/10万/20万/100万/200万精确闭合。 -/
+/-- 第69条临界端点与精确公历六个月（非180天近似）全称定理：
+1. 全称锁定四档罚款区间与任意起止日期下第2款普通档暂扣六个月届满日（连接独立 `computePeriodEnd s (.months 6)`、倒序与无效日期分支）；
+2. 2026-05-01 起至 2026-11-01 合法（184天）、11-02 超限；2026-06-01 起至 2026-12-01 合法、12-02 超限；无效日期返回 `.undetermined`。 -/
 theorem art69_bounds_and_six_calendar_months :
     (art69Model.expected .unlicensedOrdinary 0 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = false ∧
     (art69Model.expected .unlicensedOrdinary 20_000_000 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = true ∧
@@ -161,17 +173,31 @@ theorem art69_bounds_and_six_calendar_months :
     (art69Model.expected .unlicensedSerious 200_000_001 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = false ∧
     (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 5, 1⟩ ⟨2026, 11, 1⟩) = (true, .established) ∧
     (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 5, 1⟩ ⟨2026, 11, 2⟩) = (true, .negated) ∧
+    (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 6, 1⟩ ⟨2026, 12, 1⟩) = (true, .established) ∧
+    (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 6, 1⟩ ⟨2026, 12, 2⟩) = (true, .negated) ∧
+    (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 2, 30⟩ ⟨2026, 12, 1⟩).2 = .undetermined ∧
+    (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 6, 1⟩ ⟨2026, 2, 30⟩).2 = .undetermined ∧
     (art69Model.expected .breachTermsSerious 10_000_000 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = true ∧
     (art69Model.expected .breachTermsSerious 100_000_000 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = true ∧
     (∀ (t : Art69Tier) (f : Nat) (s e : Ymd),
-      (art69Model.expected t f s e).1 = true ↔
+      ((art69Model.expected t f s e).1 = true ↔
         match t with
         | .unlicensedOrdinary => 0 < f ∧ f ≤ 20_000_000
         | .unlicensedSerious => 20_000_000 ≤ f ∧ f ≤ 200_000_000
         | .breachTermsOrdinary => 0 < f ∧ f ≤ 10_000_000
-        | .breachTermsSerious => 10_000_000 ≤ f ∧ f ≤ 100_000_000) := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-  intro t f s e; cases t <;> simp [art69Model, art69FineAndSuspensionCheck]
+        | .breachTermsSerious => 10_000_000 ≤ f ∧ f ≤ 100_000_000) ∧
+      (art69Model.expected t f s e).2 =
+        (match t with
+         | .breachTermsOrdinary =>
+           match computePeriodEnd s (.months 6) .excludeStartDay .noRollover (fun _ => .workday) with
+           | .unknown _ => .undetermined
+           | .determined maxEnd =>
+             if !e.valid then .undetermined
+             else FactStatus.ofBool (s.le e && e.le maxEnd)
+         | _ => .established)) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro t f s e
+  cases t <;> simp [art69Model, art69FineAndSuspensionCheck, art69MaxSuspensionEndDate]
 
 /-- 第70条：涂改、伪造、变造、买卖、出租、出借或者以其他形式转让捕捞许可证（7类行为，必处1—10万元）。 -/
 @[legal_model, legal_non_action] inductive Art70LicenseAbuse where
@@ -212,10 +238,11 @@ theorem art69_bounds_and_six_calendar_months :
      (match abuse with | some _ => .established | none => .negated,
       decide (1_000_000 ≤ fineFen ∧ fineFen ≤ 10_000_000))⟩
 
-theorem art70_fine_band_iff (a : Art70LicenseAbuse) (n : Nat) :
-    (art70Model.expected (some a) n).1 = .established ∧
-    ((art70Model.expected (some a) n).2 = true ↔ 1_000_000 ≤ n ∧ n ≤ 10_000_000) := by
-  simp [art70Model]
+theorem art70_fine_band_iff (a : Option Art70LicenseAbuse) (n : Nat) :
+    ((art70Model.expected a n).1 = .established ↔ a.isSome = true) ∧
+    (art70Model.expected none n).1 = .negated ∧
+    ((art70Model.expected a n).2 = true ↔ 1_000_000 ≤ n ∧ n ≤ 10_000_000) := by
+  cases a <;> simp [art70Model]
 
 /-- 第71条：未经批准到他国管辖海域捕捞——普通档不罚款（批评教育+没收），情节严重并处200万元以下，且“在他国已经受过处罚的，可以减轻或者免除处罚”。 -/
 @[legal_model] structure Art71Outcome where

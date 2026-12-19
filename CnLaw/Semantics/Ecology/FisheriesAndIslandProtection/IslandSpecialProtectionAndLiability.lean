@@ -154,8 +154,12 @@ theorem art34_ban_iff (t p : FactStatus) :
      | some _ => .established
      | none => otherSpecialValue⟩
 
-theorem art36_listed_protected (k : SpecialPurposeIslandKind) (other : FactStatus) :
-    art36Model.expected (some k) other = .established := rfl
+theorem art36_listed_protected (k : Option SpecialPurposeIslandKind) (other : FactStatus) :
+    (∀ kind, art36Model.expected (some kind) other = .established) ∧
+    art36Model.expected none other = other ∧
+    (art36Model.expected k other = .established ↔ k.isSome = true ∨ other = .established) := by
+  refine ⟨fun _ => rfl, rfl, ?_⟩
+  cases k <;> cases other <;> simp [art36Model]
 
 /-- 第38条国防用途地形保护两类客体及第2款移交程序。 -/
 @[legal_model, legal_non_action] inductive DefenseTopographyTarget where
@@ -176,13 +180,21 @@ theorem art36_listed_protected (k : SpecialPurposeIslandKind) (other : FactStatu
     [("国防用途无居民海岛的自然地形、地貌", [.defenseUninhabitedIsland]),
      ("有居民海岛国防用途区域及其周边的地形、地貌", [.inhabitedDefenseZoneOrSurroundings])]
 
-/-- 第38条第1—2款完整行为与移交合规事实。 -/
+/-- 第38条第1—2款完整行为与第五章第45、48、52条衔接事实：
+显式区分第45条限定之改变海岸线（改变自然保护区内海岛海岸线或填海围海改变海岸线）与填海连岛、
+第48条无居民海岛严重地形改变、第52条破坏危害军事设施与损毁擅移公益设施（助航导航、测量、气象观测、海洋监测、地震监测等）。 -/
 @[legal_model] structure Art38DefenseCase where
   target : DefenseTopographyTarget
   topographyDamaged : FactStatus
   severeTopographyChange : FactStatus
-  coastlineAltered : FactStatus
-  militaryFacilityDamaged : FactStatus
+  /-- 第45条：改变自然保护区内海岛的海岸线，或填海、围海改变海岛海岸线。 -/
+  art45CoastlineAltered : FactStatus
+  /-- 第45条：进行填海连岛。 -/
+  reclamationConnectingIsland : FactStatus
+  /-- 第52条：破坏、危害设置在海岛的军事设施。 -/
+  endangersMilitaryFacility : FactStatus
+  /-- 第52条：损毁、擅自移动设置在海岛的助航导航、测量、气象观测、海洋监测和地震监测等公益设施。 -/
+  damagesOrMovesPublicWelfareFacility : FactStatus
   nonDefenseUseOnUninhabited : FactStatus
   defenseUseTerminated : FactStatus
   militaryApprovalForHandover : FactStatus
@@ -212,20 +224,20 @@ theorem art36_listed_protected (k : SpecialPurposeIslandKind) (other : FactStatu
      methods := [.literal, .systematic]
      conclusion := "第1款对国防用途无居民海岛及有居民海岛国防用途区域均禁止破坏地形地貌；第2款对国防用途无居民海岛另禁非国防用途并设终止后经军事机关批准向省级政府移交海岛及生态资料的义务。"
      scopeNote := "仅判第38条行为规范，本法第五章罚则衔接见下方反隐藏边界对照模型。"
-     externalFacts := ["地形破坏事实、是否非国防用途、国防用途是否终止、军事机关批准及向省级政府移交记录。"] },
+     externalFacts := ["地形破坏事实、第45条岸线/填海连岛事实、第52条军事与公益设施受损事实、非国防用途及终止移交记录。"] },
    art38Evaluation⟩
 
 /-- 对照第五章第45、48、52条是否覆盖某起第38条第1款地形地貌破坏行为：
-- 第45条仅覆盖改变自然保护区海岸线、填海围海改岸线或填海连岛；
+- 第45条仅覆盖改变自然保护区海岸线、填海围海改岸线，或者进行填海连岛；
 - 第48条仅覆盖严重改变“无居民海岛”自然地形地貌；
-- 第52条仅覆盖破坏危害军事设施或公益设施。 -/
+- 第52条覆盖破坏、危害军事设施，或者损毁、擅自移动助航导航、测量、气象观测、海洋监测和地震监测等公益设施。 -/
 @[legal_model] def chapter5PenaltyCoversArt38Topo (c : Art38DefenseCase) : FactStatus :=
-  let art45Hit := c.coastlineAltered
+  let art45Hit := c.art45CoastlineAltered.or c.reclamationConnectingIsland
   let art48Hit :=
     match c.target with
     | .defenseUninhabitedIsland => c.severeTopographyChange
     | .inhabitedDefenseZoneOrSurroundings => .negated
-  let art52Hit := c.militaryFacilityDamaged
+  let art52Hit := c.endangersMilitaryFacility.or c.damagesOrMovesPublicWelfareFacility
   (art45Hit.or art48Hit).or art52Hit
 
 @[legal_model] def art38Chapter5BridgeModel : LegalModel (Art38DefenseCase → FactStatus) :=
@@ -233,36 +245,61 @@ theorem art36_listed_protected (k : SpecialPurposeIslandKind) (other : FactStatu
      supporting :=
        [⟨art32Dimensions.reading.source.atPosition (.ordinary 45) "1"
           "违反本法规定，改变自然保护区内海岛的海岸线，填海、围海改变海岛海岸线，或者进行填海连岛的，依照《中华人民共和国海域使用管理法》的规定处罚。",
-          .relatedProvision, "第45条仅覆盖海岸线改变及填海围海/连岛。"⟩,
+          .relatedProvision, "第45条仅覆盖自然保护区岸线改变、填海围海改岸线或填海连岛。"⟩,
         ⟨art32Dimensions.reading.source.atPosition (.ordinary 48) "1"
           "违反本法规定，进行严重改变无居民海岛自然地形、地貌的活动的，由县级以上人民政府海洋主管部门责令停止违法行为，处以五万元以上五十万元以下的罚款。",
           .relatedProvision, "第48条将适用客体限定为无居民海岛且要求达到“严重改变”。"⟩,
         ⟨art32Dimensions.reading.source.atPosition (.ordinary 52) "1"
           "破坏、危害设置在海岛的军事设施，或者损毁、擅自移动设置在海岛的助航导航、测量、气象观测、海洋监测和地震监测等公益设施的，依照有关法律、行政法规的规定处罚。",
-          .relatedProvision, "第52条仅覆盖军事设施及公益设施。"⟩]
+          .relatedProvision, "第52条同时覆盖军事设施（破坏、危害）及公益设施（损毁、擅自移动）。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "破坏有居民海岛国防用途区域及其周边地形地貌，若未改变海岸线且未破坏军事设施，违反第38条第1款却无法触发第45、48、52条任一本法罚则；国防用途无居民海岛上未达“严重改变”的非严重地形破坏同样落空于第48条。"
-     scopeNote := "仅证《海岛保护法》本法内罚则缺位，不排除《军事设施保护法》或刑法、治安管理处罚法等外部特别法追责，留待法学复核定性。" },
+     conclusion := "破坏有居民海岛国防用途区域及其周边地形地貌，仅在未触及第45条岸线改变或填海连岛、未破坏危害军事设施且未损毁擅移公益设施（如测量设施）时，落空于第45、48、52条本法罚则；若同时损毁测量等公益设施或危害军事设施或填海连岛，则立即触发对应转致条款。国防用途无居民海岛非严重地形破坏同理。"
+     scopeNote := "仅证纯地形破坏（排除第45条岸线/填海连岛及第52条军事与公益设施受损）在本法第五章下的罚则缺位，不排除《军事设施保护法》或刑法、治安管理处罚法等外部特别法追责，留待法学复核定性。" },
    chapter5PenaltyCoversArt38Topo⟩
 
-/-- 反隐藏缺口定理（对应全国审计线索 `f97d916ac935`）：
-在有居民海岛国防用途区域挖毁山体改变地形地貌，未改岸线、未毁军事设施时，
-明确触发第38条第1款禁令，但在《海岛保护法》第五章第45、48、52条下均无本法处罚入口。 -/
+/-- 反隐藏缺口及公益设施/填海连岛对照定理（对应全国审计线索 `f97d916ac935`）：
+1. 有居民海岛国防用途区域纯挖毁山体改变地形地貌，未触第45条改岸或填海连岛、未危害军事设施且未损毁测量等公益设施时，
+   触发第38条第1款禁令且第45、48、52条均未命中（`.negated`）；
+2. 仅将同时损毁岛上依法设置的非军事测量等公益设施由 `.negated` 改为 `.established`，合并桥接入口立即转为 `.established`（与独立第52条一致）；
+3. 全称锁定 `art38Chapter5BridgeModel` 全部输入组合。 -/
 theorem art38_inhabited_defense_zone_topography_gap (sev nonDef term mil hand : FactStatus) :
-    let c : Art38DefenseCase :=
-      ⟨.inhabitedDefenseZoneOrSurroundings, .established, sev, .negated, .negated, nonDef, term, mil, hand⟩
-    (art38Model.expected c).1 = .established ∧
-    art38Chapter5BridgeModel.expected c = .negated := by
-  exact ⟨rfl, rfl⟩
+    let pureTopo : Art38DefenseCase :=
+      ⟨.inhabitedDefenseZoneOrSurroundings, .established, sev,
+       .negated, .negated, .negated, .negated, nonDef, term, mil, hand⟩
+    let withSurveyingFacility : Art38DefenseCase :=
+      { pureTopo with damagesOrMovesPublicWelfareFacility := .established }
+    let withReclamation : Art38DefenseCase :=
+      { pureTopo with reclamationConnectingIsland := .established }
+    (art38Model.expected pureTopo).1 = .established ∧
+    art38Chapter5BridgeModel.expected pureTopo = .negated ∧
+    art38Chapter5BridgeModel.expected withSurveyingFacility = .established ∧
+    art38Chapter5BridgeModel.expected withReclamation = .established ∧
+    (∀ c : Art38DefenseCase,
+      art38Chapter5BridgeModel.expected c = .established ↔
+        c.art45CoastlineAltered = .established ∨
+        c.reclamationConnectingIsland = .established ∨
+        (c.target = .defenseUninhabitedIsland ∧ c.severeTopographyChange = .established) ∨
+        c.endangersMilitaryFacility = .established ∨
+        c.damagesOrMovesPublicWelfareFacility = .established) := by
+  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
+  intro c
+  rcases c with ⟨tgt, topo, sev, coast, recl, milF, pubF, nonD, termF, milA, handF⟩
+  cases tgt <;> cases sev <;> cases coast <;> cases recl <;> cases milF <;> cases pubF <;>
+    simp [art38Chapter5BridgeModel, chapter5PenaltyCoversArt38Topo, FactStatus.or]
 
-/-- 延伸边界定理：国防用途无居民海岛上发生非严重地形破坏（未达第48条“严重改变”门槛，未改岸线、未毁军事设施），
-同样违反第38条第1款却不落入第45、48、52条。 -/
+/-- 延伸边界及公益设施对照定理：国防用途无居民海岛上发生非严重地形破坏（未达第48条“严重改变”门槛，
+未触第45条改岸或填海连岛，未危害军事设施且未损毁公益设施）落空于第45、48、52条；
+仅增加损毁测量等公益设施即转为 `.established`。 -/
 theorem art38_uninhabited_nonsevere_topography_gap (nonDef term mil hand : FactStatus) :
-    let c : Art38DefenseCase :=
-      ⟨.defenseUninhabitedIsland, .established, .negated, .negated, .negated, nonDef, term, mil, hand⟩
-    (art38Model.expected c).1 = .established ∧
-    art38Chapter5BridgeModel.expected c = .negated := by
-  exact ⟨rfl, rfl⟩
+    let pureTopo : Art38DefenseCase :=
+      ⟨.defenseUninhabitedIsland, .established, .negated,
+       .negated, .negated, .negated, .negated, nonDef, term, mil, hand⟩
+    let withSurveyingFacility : Art38DefenseCase :=
+      { pureTopo with damagesOrMovesPublicWelfareFacility := .established }
+    (art38Model.expected pureTopo).1 = .established ∧
+    art38Chapter5BridgeModel.expected pureTopo = .negated ∧
+    art38Chapter5BridgeModel.expected withSurveyingFacility = .established := by
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- 第39条：批准设立海洋自然保护区或者海洋特别保护区的三类有权主体。 -/
 @[legal_model, legal_non_action] inductive ReserveApprover where
@@ -428,7 +465,7 @@ theorem art41_division_iff (u s : FactStatus) :
      supporting := [⟨art42Model.reading.source, .relatedProvision, "对照第42条第2款“拒绝或者阻碍”并列义务。"⟩]
      methods := [.literal]
      conclusion := "按第54条严格文义，仅拒绝、弄虚作假、不提供资料三项触发责令改正与0至2000000分裁量罚款；单纯阻碍检查未落入本条明文。"
-     scopeNote := "未否定阻碍执行职务可另依《治安管理处罚法》第50条等处理；两种读法分歧交由法学复核。"
+     scopeNote := "未否定阻碍依法执行职务可另按行为发生时点核对《治安管理处罚法》（2025-06-27修订、自2026-01-01施行的现行文本见第61条第1款第2项及第144条；2025-12-31及以前历史案件对照旧版第50条），但不预断个案受罚；两种读法分歧交由法学复核。"
      assumptions := ["金额以整数分（Nat）表示，“可以处二万元以下”包含0分与2000000分。"] },
    fun r fineFen => (art54LiteralTrigger r, art54FineAdmissibleFen fineFen)⟩
 

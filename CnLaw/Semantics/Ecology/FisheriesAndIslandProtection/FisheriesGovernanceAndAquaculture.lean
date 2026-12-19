@@ -114,8 +114,12 @@ theorem art1_purpose_iff (h : FisheryPurpose → FactStatus) :
      | some _ => fisheryActivity
      | none => .negated⟩
 
-theorem art2_scope_iff (d : FisheryWaterDomain) (a : FactStatus) :
-    art2ScopeModel.expected (some d) a = .established ↔ a = .established := Iff.rfl
+theorem art2_scope_iff (d : Option FisheryWaterDomain) (a : FactStatus) :
+    (art2ScopeModel.expected d a = .established ↔ d.isSome = true ∧ a = .established) ∧
+    (∀ dom, art2ScopeModel.expected (some dom) a = a) ∧
+    art2ScopeModel.expected none a = .negated := by
+  refine ⟨?_, fun _ => rfl, rfl⟩
+  cases d <;> cases a <;> simp [art2ScopeModel]
 
 /-- 第89条：水域、滩涂以外通过设施养殖等方式从事渔业养殖的适用延伸。 -/
 @[legal_model] def art89FacilityAquacultureModel : LegalModel (FactStatus → FactStatus → FactStatus) :=
@@ -134,6 +138,7 @@ theorem art89_facility_aquaculture_iff (o f : FactStatus) :
 
 /-- 第3条、第4条、第5条、第6条：渔业工作指导方针、生产方针、规划纳入与各级主管部门。 -/
 @[legal_model, legal_non_action] inductive Art3GuidingDimension where
+  | partyLeadership
   | developmentAndSecurity
   | protectionAndSustainableUse
   | quantityAndQuality
@@ -145,13 +150,15 @@ theorem art89_facility_aquaculture_iff (o f : FactStatus) :
   ⟨{ source := art1Purposes.reading.source.atPosition (.ordinary 3) "1"
         "渔业工作坚持中国共产党的领导，统筹发展和安全，统筹渔业资源保护与可持续利用，坚持量质并重、创新驱动、绿色发展。"
      methods := [.literal]
-     conclusion := "第3条明列统筹发展与安全、统筹资源保护与可持续利用、量质并重、创新驱动、绿色发展五项渔业工作要求。"
+     conclusion := "第3条明列坚持中国共产党的领导、统筹发展和安全、统筹渔业资源保护与可持续利用、量质并重、创新驱动、绿色发展六项渔业工作要求。"
      scopeNote := "方针性条款，不直接替代具体行政许可或罚则要件。" },
-   [.developmentAndSecurity, .protectionAndSustainableUse, .quantityAndQuality, .innovationDriven, .greenDevelopment]⟩
+   [.partyLeadership, .developmentAndSecurity, .protectionAndSustainableUse,
+    .quantityAndQuality, .innovationDriven, .greenDevelopment]⟩
 
 @[legal_model] def art3DimensionMapping : LegalModel.EnumerationMapping art3Dimensions where
   entries :=
-    [("统筹发展和安全", [.developmentAndSecurity]),
+    [("坚持中国共产党的领导", [.partyLeadership]),
+     ("统筹发展和安全", [.developmentAndSecurity]),
      ("统筹渔业资源保护与可持续利用", [.protectionAndSustainableUse]),
      ("量质并重", [.quantityAndQuality]),
      ("创新驱动", [.innovationDriven]),
@@ -160,13 +167,17 @@ theorem art89_facility_aquaculture_iff (o f : FactStatus) :
 @[legal_model] def art3PolicyModel : LegalModel ((Art3GuidingDimension → FactStatus) → FactStatus) :=
   ⟨{ source := art3Dimensions.reading.source
      methods := [.literal]
-     conclusion := "完整贯彻第3条要求各项治理维度协同落实。"
-     scopeNote := "仅作政策目标齐备性检验。"
-     externalFacts := ["五项渔业工作指导维度是否同时落实。"] },
+     conclusion := "完整贯彻第3条要求坚持中国共产党的领导及其余五项渔业工作要求全部落实，六项缺一或待核均不得判定为完整贯彻。"
+     scopeNote := "仅作政策目标齐备性检验；六项均由外部核实输入。"
+     externalFacts := ["坚持中国共产党的领导以及其余五项渔业工作指导维度是否同时落实。"] },
    fun ok => FactStatus.all (art3Dimensions.expected.map ok)⟩
 
 theorem art3_policy_iff (ok : Art3GuidingDimension → FactStatus) :
-    art3PolicyModel.expected ok = .established ↔ ∀ d, ok d = .established := by
+    (art3PolicyModel.expected ok = .established ↔ ∀ d, ok d = .established) ∧
+    art3PolicyModel.expected (fun d => if d = .partyLeadership then .undetermined else .established) = .undetermined ∧
+    art3PolicyModel.expected (fun d => if d = .partyLeadership then .negated else .established) = .negated ∧
+    art3PolicyModel.expected (fun d => if d = .greenDevelopment then .negated else .established) = .negated := by
+  refine ⟨?_, by decide, by decide, by decide⟩
   change FactStatus.all (art3Dimensions.expected.map ok) = .established ↔ _
   simp only [FactStatus.all_eq_established_iff, List.mem_map]
   constructor
@@ -372,7 +383,17 @@ theorem art10_safety_iff (u r t : FactStatus) :
   change FactStatus.all [u, r, t] = .established ↔ _
   simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true]
 
-@[legal_model] def art11AssociationInsuranceModel : LegalModel (FactStatus → FactStatus → FactStatus × FactStatus) :=
+/-- 第11条独立核验事实：拆分第1款行业协会（自愿、依法、依章程服务协调自律维权）与第2款渔业保险（国家鼓励政策、属互助或其他渔业保险形式、生产者参与投保）。 -/
+@[legal_model] structure Art11Facts where
+  voluntarilyFormed : FactStatus
+  lawfullyFormed : FactStatus
+  servesAndSelfRegulates : FactStatus
+  stateEncouragesInsurance : FactStatus
+  isMutualOrOtherFisheryInsurance : FactStatus
+  producerParticipatesInInsurance : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art11AssociationInsuranceModel : LegalModel (Art11Facts → FactStatus × FactStatus) :=
   ⟨{ source := art1Purposes.reading.source.atPosition (.ordinary 11) "1"
         "渔业生产者依法自愿成立行业协会，为其成员提供生产、营销、信息、技术、培训、咨询等方面的服务，发挥协调和自律作用，维护成员和行业的合法权益。"
      supporting :=
@@ -380,13 +401,30 @@ theorem art10_safety_iff (u r t : FactStatus) :
           "国家鼓励发展渔业互助保险等多种形式的渔业保险，增强渔业生产的抗风险能力。",
           .relatedProvision, "第11条第2款渔业互助保险及其他渔业保险。"⟩]
      methods := [.literal]
-     conclusion := "行业协会须以依法自愿成立为前提；渔业互助保险及其他保险均受鼓励。"
-     scopeNote := "禁止强迫入会。"
-     externalFacts := ["是否依法自愿成立行业协会、是否投保渔业互助保险或其他渔业保险。"] },
-   fun lawfulVoluntary hasFisheryInsurance => (lawfulVoluntary, hasFisheryInsurance)⟩
+     conclusion := "首项核查行业协会同时满足自愿成立、依法成立及履行服务协调自律维权职能（区分自愿但不依法与依法自愿）；次项独立核查渔业保险（受国家鼓励、属渔业互助或其他渔业保险且生产者参保）。"
+     scopeNote := "两款相互独立：未设立协会不影响参保渔业保险，强迫入会或违法成立均不满足第1款。"
+     externalFacts := ["是否自愿成立、是否依法成立、是否开展服务协调自律维权、是否属国家鼓励的渔业互助或其他保险及生产者是否参保。"] },
+   fun f =>
+     (FactStatus.all [f.voluntarilyFormed, f.lawfullyFormed, f.servesAndSelfRegulates],
+      FactStatus.all [f.stateEncouragesInsurance, f.isMutualOrOtherFisheryInsurance, f.producerParticipatesInInsurance])⟩
 
-theorem art11_association_iff (v i : FactStatus) :
-    (art11AssociationInsuranceModel.expected v i).1 = .established ↔ v = .established := Iff.rfl
+theorem art11_association_iff (f : Art11Facts) :
+    ((art11AssociationInsuranceModel.expected f).1 = .established ↔
+      f.voluntarilyFormed = .established ∧ f.lawfullyFormed = .established ∧
+      f.servesAndSelfRegulates = .established) ∧
+    ((art11AssociationInsuranceModel.expected f).2 = .established ↔
+      f.stateEncouragesInsurance = .established ∧ f.isMutualOrOtherFisheryInsurance = .established ∧
+      f.producerParticipatesInInsurance = .established) ∧
+    (art11AssociationInsuranceModel.expected
+      ⟨.established, .negated, .established, .established, .established, .established⟩) =
+      (.negated, .established) ∧
+    (art11AssociationInsuranceModel.expected
+      ⟨.established, .established, .established, .established, .established, .negated⟩) =
+      (.established, .negated) := by
+  rcases f with ⟨v, l, s, e, m, p⟩
+  refine ⟨?_, ?_, rfl, rfl⟩
+  · cases v <;> cases l <;> cases s <;> simp [art11AssociationInsuranceModel, FactStatus.all, FactStatus.and]
+  · cases e <;> cases m <;> cases p <;> simp [art11AssociationInsuranceModel, FactStatus.all, FactStatus.and]
 
 @[legal_model] def art12InternationalCoopModel : LegalModel (FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := art1Purposes.reading.source.atPosition (.ordinary 12) "1"
@@ -576,8 +614,12 @@ theorem art15_aquaculture_iff (s g : FactStatus) :
      | some _ => conductsAquaculture
      | none => .negated⟩
 
-theorem art16_prohibited_zone_iff (z : ProhibitedAquacultureZone) (c : FactStatus) :
-    art16AquacultureBanModel.expected (some z) c = .established ↔ c = .established := Iff.rfl
+theorem art16_prohibited_zone_iff (z : Option ProhibitedAquacultureZone) (c : FactStatus) :
+    (art16AquacultureBanModel.expected z c = .established ↔ z.isSome = true ∧ c = .established) ∧
+    (∀ zone, art16AquacultureBanModel.expected (some zone) c = c) ∧
+    art16AquacultureBanModel.expected none c = .negated := by
+  refine ⟨?_, fun _ => rfl, rfl⟩
+  cases z <;> cases c <;> simp [art16AquacultureBanModel]
 
 /-- 第17条第2款明列的四类优先核发养殖证的当地渔业生产者情形。 -/
 @[legal_model, legal_non_action] inductive AquaculturePriorityGround where
@@ -721,13 +763,18 @@ theorem art21_germplasm_farm_iff (d n : FactStatus) :
      (f.isNewVarietyPromotion.not.or (f.committeeApproved.and f.stateCouncilDeptAnnounced),
       f.isSeedlingProduction.not.or (f.selfBredSelfUsed.or f.hasCountyPlusSeedlingLicense))⟩
 
-theorem art22_seedling_exemption_and_license_iff (f : Art22SeedlingFacts)
-    (hProd : f.isSeedlingProduction = .established) :
-    (art22Model.expected f).2 = .established ↔
-      f.selfBredSelfUsed = .established ∨ f.hasCountyPlusSeedlingLicense = .established := by
-  change f.isSeedlingProduction.not.or (f.selfBredSelfUsed.or f.hasCountyPlusSeedlingLicense) = .established ↔ _
-  rw [hProd]
-  cases f.selfBredSelfUsed <;> cases f.hasCountyPlusSeedlingLicense <;> decide
+theorem art22_seedling_exemption_and_license_iff (f : Art22SeedlingFacts) :
+    ((art22Model.expected f).1 = .established ↔
+      f.isNewVarietyPromotion = .negated ∨
+      (f.committeeApproved = .established ∧ f.stateCouncilDeptAnnounced = .established)) ∧
+    ((art22Model.expected f).2 = .established ↔
+      f.isSeedlingProduction = .negated ∨
+      f.selfBredSelfUsed = .established ∨ f.hasCountyPlusSeedlingLicense = .established) ∧
+    (art22Model.expected ⟨.established, .established, .negated, .negated, .negated, .negated⟩).1 = .negated := by
+  rcases f with ⟨prom, app, ann, prod, selfB, lic⟩
+  refine ⟨?_, ?_, rfl⟩
+  · cases prom <;> cases app <;> cases ann <;> simp [art22Model, FactStatus.not, FactStatus.or, FactStatus.and]
+  · cases prod <;> cases selfB <;> cases lic <;> simp [art22Model, FactStatus.not, FactStatus.or, FactStatus.and]
 
 /-- 第23、24条：水产苗种国内销售运输检疫、进出口检疫与转基因水产苗种安全性评价。 -/
 @[legal_model] def art23QuarantineModel : LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -885,15 +932,31 @@ attribute [legal_auxiliary "非水产苗种生产者且非单位的个人水产�
      externalFacts := ["主体身份、是否如实记录、记录基准日期与实际保存截止日期。"] },
    art28RecordCompliant⟩
 
-/-- 第28条闰年精确公历保存边界定理：2024-02-29 记录之台账，按公历二年须保存至 2026-02-28（非 730 天近似），
-2026-02-27 提前销毁构成违规；而 2026-05-01 记录之台账跨越 2028 闰年须保存至 2028-05-01（共 731 天），730 天当日（2028-04-30）提前销毁仍构成违规！ -/
-theorem art28_two_year_calendar_leap_boundaries :
+/-- 第28条精确公历保存全称边界与闰年算例定理：
+1. 全称锁定任意主体、如实记录状态、记录基准日及实际保存截止日与 `computePeriodEnd recordDay (.years 2)` 的比较及无效日期分支；
+2. 2026-05-01 起跨 2028 闰年须保存至 2028-05-01（共 731 天），2028-04-30 销毁违规；2026-06-01 起须保存至 2028-06-01，2028-05-31 销毁违规；
+3. 注：2024-02-29 例仅作闰日公历计算测试（截齐至 2026-02-28），不据此认定 2026-05-01 新法施行前的违法责任。 -/
+theorem art28_two_year_calendar_leap_boundaries (actor : Art28RecordActor)
+    (truthful : FactStatus) (recordDay retainedUntil : Ymd) :
+    art28Model.expected actor truthful recordDay retainedUntil =
+      (if actor = .individualAquacultureFarmer then .established
+       else
+         match computePeriodEnd recordDay (.years 2) .excludeStartDay .noRollover (fun _ => .workday) with
+         | .unknown _ => .undetermined
+         | .determined minEnd =>
+           if !retainedUntil.valid then .undetermined
+           else truthful.and (FactStatus.ofBool (minEnd.le retainedUntil))) ∧
     art28Model.expected .aquacultureUnit .established ⟨2026, 5, 1⟩ ⟨2028, 4, 30⟩ = .negated ∧
     art28Model.expected .aquacultureUnit .established ⟨2026, 5, 1⟩ ⟨2028, 5, 1⟩ = .established ∧
+    art28Model.expected .aquacultureUnit .established ⟨2026, 6, 1⟩ ⟨2028, 5, 31⟩ = .negated ∧
+    art28Model.expected .aquacultureUnit .established ⟨2026, 6, 1⟩ ⟨2028, 6, 1⟩ = .established ∧
+    art28Model.expected .aquacultureUnit .established ⟨2026, 2, 30⟩ ⟨2028, 6, 1⟩ = .undetermined ∧
+    art28Model.expected .aquacultureUnit .established ⟨2026, 6, 1⟩ ⟨2028, 2, 30⟩ = .undetermined ∧
     art28Model.expected .seedlingProducer .established ⟨2024, 2, 29⟩ ⟨2026, 2, 27⟩ = .negated ∧
     art28Model.expected .seedlingProducer .established ⟨2024, 2, 29⟩ ⟨2026, 2, 28⟩ = .established ∧
     art28Model.expected .individualAquacultureFarmer .negated ⟨2026, 5, 1⟩ ⟨2026, 5, 2⟩ = .established := by
-  decide
+  refine ⟨?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  cases actor <;> simp [art28Model, art28RecordCompliant, art28ObligatedActors, art28MinRetentionEndDate]
 
 /-- 第29条：养殖水生外来种、杂交种的三项法定义务（备案、应急预案、必要防护措施）。 -/
 @[legal_model] def art29AlienBreedingModel :
@@ -955,21 +1018,33 @@ theorem art29_alien_breeding_iff (f p m : FactStatus) :
        art65p2RevokeAndFineTriggered := FactStatus.all [noJustCause, reachedOneYear, p2Overdue]
        art65p2FineAdmissible := decide (fineFen ≤ 5_000_000) }⟩
 
-/-- 第65条闰年满一年与裁量零元边界定理：跨越 2028 闰年时，2027-05-01 起算满一年为 2028-05-01（366天），
-满 365 天当日（2028-04-30）尚未满一年；且第2款“可以并处”允许 0 分至 5,000,000 分，5,000,001 分非法。 -/
+/-- 第65条精确公历一年荒芜、全称吊证判定与裁量零元边界定理：
+1. 全称将强拆、吊证触发（连接独立 `computePeriodEnd s (.years 1)` 比较、必要事实与无效日期分支）及 0—500 万分罚款区间全部锁定；
+2. 跨越 2028 闰年时 2027-05-01 起算满一年为 2028-05-01（366天），2028-04-30 未满；平年 2028-05-01 起算 2029-05-01 满一年；无效日期返回 `.undetermined`。 -/
 theorem art65_leap_year_and_fine_boundary :
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 4, 30⟩ .established 0).art65p2RevokeAndFineTriggered = .negated ∧
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 0).art65p2RevokeAndFineTriggered = .established ∧
+    (art65Model.expected .negated .negated .established ⟨2028, 5, 1⟩ ⟨2029, 5, 1⟩ .established 0).art65p2RevokeAndFineTriggered = .established ∧
+    (art65Model.expected .negated .negated .established ⟨2028, 2, 30⟩ ⟨2029, 5, 1⟩ .established 0).art65p2RevokeAndFineTriggered = .undetermined ∧
+    (art65Model.expected .negated .negated .established ⟨2028, 5, 1⟩ ⟨2029, 2, 30⟩ .established 0).art65p2RevokeAndFineTriggered = .undetermined ∧
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 0).art65p2FineAdmissible = true ∧
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 5_000_000).art65p2FineAdmissible = true ∧
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 5_000_001).art65p2FineAdmissible = false ∧
     (∀ u p1 nj s c p2 f,
       ((art65Model.expected u p1 nj s c p2 f).art65p1ForceDemolish = .established ↔
         u = .established ∧ p1 = .established) ∧
+      (art65Model.expected u p1 nj s c p2 f).art65p2RevokeAndFineTriggered =
+        FactStatus.all
+          [nj,
+           (match computePeriodEnd s (.years 1) .excludeStartDay .noRollover (fun _ => .workday) with
+            | .unknown _ => .undetermined
+            | .determined endDay =>
+              if !c.valid then .undetermined else FactStatus.ofBool (endDay.le c)),
+           p2] ∧
       ((art65Model.expected u p1 nj s c p2 f).art65p2FineAdmissible = true ↔ f ≤ 5_000_000)) := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
   intro u p1 nj s c p2 f
-  exact ⟨FactStatus.and_eq_established_iff u p1, by simp [art65Model]⟩
+  exact ⟨FactStatus.and_eq_established_iff u p1, rfl, by simp [art65Model]⟩
 
 /-- 第66条：无证生产苗种或生产经营未经审定新品种（1—10倍苗种价值必处罚款）与未保存记录（逾期2,000—20,000元必处）。 -/
 @[legal_model] def art66p1FineAdmissibleFen (seedlingValueFen fineFen : Nat) : Bool :=

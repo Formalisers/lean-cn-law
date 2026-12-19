@@ -250,16 +250,22 @@ theorem art30_other_inland_water_authority_gap_and_divergence :
    art30UnilateralTotals⟩
 
 /-- 反隐藏死锁与体系对照定理二（对应全国审计线索 `32fa566d7b56`）：
-1. 跨省重要河流A省主张100吨、B省主张200吨协商不成时：共同协商读法无解（`none`），单方确定读法出现双限额冲突（`100 ≠ 200`）；
-2. 对任意 `qA ≠ qB` 均成立死锁与冲突；
-3. 同一部《渔业法》第7条第3款在跨行政区域内陆渔业管理协商不成时明确给出 `.superiorFisheriesDeptFallback`（上一级渔业渔政主管部门）兜底，证明第30条第2款存在显著体系缺位。 -/
+1. 跨省重要河流A省主张100吨、B省主张200吨协商不成时：共同协商读法无解（`none`），单方确定读法出现双限额冲突（`100 ≠ 200`）；两省一致（如均为100吨或任意 `q`）时共同协商读法返回 `some q`；
+2. 对任意 `qA ≠ qB` 均成立死锁与冲突，全称锁定相等与不等全部两分支；
+3. 同一部《渔业法》第7条第3款在跨行政区域内陆渔业管理协商不成时明确给出 `.superiorFisheriesDeptFallback`（上一级渔业渔政主管部门）兜底，证明第30条第2款存在显著体系缺位（本条未设裁决机关，不等同于整个法律体系完全无行政协调机制）。 -/
 theorem art30_cross_provincial_deadlock_and_art7_contrast (qA qB : Nat) (hNe : qA ≠ qB) :
     art30CrossProvinceJointModel.expected ⟨100, 200⟩ = none ∧
+    art30CrossProvinceJointModel.expected ⟨100, 100⟩ = some 100 ∧
+    (∀ q : Nat, art30CrossProvinceJointModel.expected ⟨q, q⟩ = some q) ∧
+    (∀ p : CrossProvincialQuotaProposal,
+      art30CrossProvinceJointModel.expected p =
+        if p.provinceAQuota = p.provinceBQuota then some p.provinceAQuota else none) ∧
     art30CrossProvinceJointModel.expected ⟨qA, qB⟩ = none ∧
     (art30CrossProvinceUnilateralModel.expected ⟨qA, qB⟩).1 ≠
       (art30CrossProvinceUnilateralModel.expected ⟨qA, qB⟩).2 ∧
     art7Model.expected ⟨false, false, true, false⟩ = .superiorFisheriesDeptFallback := by
-  refine ⟨rfl, ?_, hNe, rfl⟩
+  refine ⟨rfl, rfl, fun q => by simp [art30CrossProvinceJointModel, art30JointNegotiationResult],
+    fun p => rfl, ?_, hNe, rfl⟩
   simp [art30CrossProvinceJointModel, art30JointNegotiationResult, hNe]
 
 /-- 第30条第3款：超额核减次年捕捞限额指标（精确整数，超额部分从次年基准指标中扣减，截断至0）。 -/
@@ -271,16 +277,22 @@ theorem art30_cross_provincial_deadlock_and_art7_contrast (qA qB : Nat) (hNe : q
   ⟨{ source := .inEdition ⟨"cn_07_004", "2026-05-01"⟩ (.ordinary 30) "3"
         "省级以上人民政府渔业渔政主管部门应当加强对捕捞限额制度实施情况的监督检查，对超过上级下达的捕捞限额指标的，应当在其次年捕捞限额指标中予以核减。"
      methods := [.literal]
-     conclusion := "上年实际捕捞量超过上级下达指标时，超出量在次年指标中予以核减；未超额时次年指标不核减。"
-     scopeNote := "仅建模按等量超额核减的基准算术结构；若超额大于次年基准指标则减至0。" },
+     conclusion := "上年实际捕捞量超过上级下达指标时，超出量在次年指标中予以核减；未超额时次年指标不核减；超额大于等于次年基准指标时截零。"
+     scopeNote := "按等量超额核减并截零属于本模型设定的算术假设（条文仅言“予以核减”，未写明具体核减比例或跨年结转）。"
+     assumptions := ["采用 1:1 等量超额核减并截断至 0 的算术假设。"] },
    art30NextYearAdjustedQuota⟩
 
 theorem art30_deduction_exact (base actual quota : Nat) :
     (actual ≤ quota → art30DeductionModel.expected base actual quota = base) ∧
     (quota < actual → actual - quota ≤ base →
-      art30DeductionModel.expected base actual quota + (actual - quota) = base) := by
-  constructor
+      art30DeductionModel.expected base actual quota + (actual - quota) = base) ∧
+    (quota < actual → base ≤ actual - quota →
+      art30DeductionModel.expected base actual quota = 0) ∧
+    art30DeductionModel.expected 5 12 10 = 3 ∧
+    art30DeductionModel.expected 5 16 10 = 0 := by
+  refine ⟨?_, ?_, ?_, rfl, rfl⟩
   · intro h; simp only [art30DeductionModel, art30NextYearAdjustedQuota]; omega
+  · intro h1 h2; simp only [art30DeductionModel, art30NextYearAdjustedQuota]; omega
   · intro h1 h2; simp only [art30DeductionModel, art30NextYearAdjustedQuota]; omega
 
 /-! ## 第二部分：第45条第3—4款幼鱼比例授权指向对照（对应线索 `10ebf933f47e`） -/
@@ -382,23 +394,32 @@ theorem art45_juvenile_ratio_omitted_from_p3_delegation :
      supporting := [⟨art37Facilitations.reading.source, .relatedProvision, "第37条第2款辅助与渔获物流转禁令。"⟩]
      methods := [.literal]
      conclusion := "仅同时欠缺船名船号、渔业船舶证书和船籍港三项标识的船舶构成第37条三无船舶；首项核禁止捕捞触发，次项核明列九类服务/流转禁令触发。"
-     scopeNote := "仅缺一证或二证的船舶不直接落入第37条/第72条第1款三无船舶条款，可另依第69条或第74条核处。"
-     externalFacts := ["无船名船号、无渔业船舶证书、无船籍港三项事实、是否捕捞、是否实施九类服务/流转行为。"] },
+     scopeNote := "仅缺一证或二证的船舶不直接落入第37条/第72条第1款三无船舶条款，可另依第69条或第74条核处；第2款转载、运输、收购、加工、销售渔获物行为以涉案渔获物源自该三无船舶非法捕捞为外部核定前提。"
+     externalFacts := ["无船名船号、无渔业船舶证书、无船籍港三项事实、是否捕捞、是否实施九类服务或针对该三无船舶非法渔获物的流转行为。"] },
    fun noName noCert noPort fishing facilitation =>
      let threeNo := isThreeNoVessel noName noCert noPort
      let facHit := match facilitation with | some _ => .established | none => .negated
      (threeNo.and fishing, threeNo.and facHit)⟩
 
-theorem art37_three_no_conjunctive_iff (n c p f : FactStatus) (fac : ThreeNoFacilitation) :
-    ((art37Model.expected n c p f (some fac)).1 = .established ↔
+theorem art37_three_no_conjunctive_iff (n c p f : FactStatus) (fac : Option ThreeNoFacilitation) :
+    ((art37Model.expected n c p f fac).1 = .established ↔
       n = .established ∧ c = .established ∧ p = .established ∧ f = .established) ∧
-    ((art37Model.expected n c p f (some fac)).2 = .established ↔
-      n = .established ∧ c = .established ∧ p = .established) := by
-  constructor
+    ((art37Model.expected n c p f fac).2 = .established ↔
+      n = .established ∧ c = .established ∧ p = .established ∧ fac.isSome = true) ∧
+    (art37Model.expected n c p f none).2 = .negated := by
+  refine ⟨?_, ?_, ?_⟩
   · change (FactStatus.all [n, c, p]).and f = .established ↔ _
     simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true, and_assoc]
-  · change (FactStatus.all [n, c, p]).and .established = .established ↔ _
-    simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true]
+  · cases fac with
+    | none =>
+      have hne : (FactStatus.all [n, c, p]).and .negated = .negated := by
+        cases FactStatus.all [n, c, p] <;> rfl
+      simp [art37Model, isThreeNoVessel, hne]
+    | some _ =>
+      change (FactStatus.all [n, c, p]).and .established = .established ↔ _
+      simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true, Option.isSome_some]
+  · change (FactStatus.all [n, c, p]).and .negated = .negated
+    cases FactStatus.all [n, c, p] <;> rfl
 
 /-- 第38条：渔港建设规划与改变渔港性质、功能、范围征求渔业渔政主管部门意见义务。 -/
 @[legal_model, legal_non_action] inductive PortAlterationKind where
@@ -538,15 +559,24 @@ theorem art41_reserve_ban_iff (r f o out : FactStatus) :
         (f.provincialPlusImportExportApproval.and
           (f.isFirstTimeImport.not.or f.stateCouncilBiosafetyAssessment)))⟩
 
-theorem art42_first_time_import_requires_biosafety (f : Art42GermplasmFacts)
-    (hImp : f.isImportOrExport = .established) (hFirst : f.isFirstTimeImport = .established) :
-    (art42Model.expected f).2 = .established ↔
-      f.provincialPlusImportExportApproval = .established ∧
-      f.stateCouncilBiosafetyAssessment = .established := by
-  change f.isImportOrExport.not.or (f.provincialPlusImportExportApproval.and
-    (f.isFirstTimeImport.not.or f.stateCouncilBiosafetyAssessment)) = .established ↔ _
-  rw [hImp, hFirst]
-  cases f.provincialPlusImportExportApproval <;> cases f.stateCouncilBiosafetyAssessment <;> decide
+theorem art42_first_time_import_requires_biosafety (f : Art42GermplasmFacts) :
+    ((art42Model.expected f).1 = .established ↔
+      f.isIntlResearchCoop = .negated ∨
+      (f.coopApproved = .established ∧ f.chineseSubstantiveWholeProcess = .established ∧
+       f.lawfulBenefitSharing = .established)) ∧
+    ((art42Model.expected f).2 = .established ↔
+      f.isImportOrExport = .negated ∨
+      (f.provincialPlusImportExportApproval = .established ∧
+       (f.isFirstTimeImport = .negated ∨ f.stateCouncilBiosafetyAssessment = .established))) ∧
+    (art42Model.expected
+      ⟨.established, .established, .negated, .established, .negated, .negated, .negated, .negated⟩).1 =
+      .negated := by
+  rcases f with ⟨ic, app, ch, ben, ie, papp, fi, bio⟩
+  refine ⟨?_, ?_, rfl⟩
+  · cases ic <;> cases app <;> cases ch <;> cases ben <;>
+      simp [art42Model, FactStatus.not, FactStatus.or, FactStatus.all, FactStatus.and]
+  · cases ie <;> cases papp <;> cases fi <;> cases bio <;>
+      simp [art42Model, FactStatus.not, FactStatus.or, FactStatus.and]
 
 /-- 第43条：增殖放流等四类资源增殖修复措施与渔业资源增殖保护费征收。 -/
 @[legal_model, legal_non_action] inductive StockEnhancementMeasure where

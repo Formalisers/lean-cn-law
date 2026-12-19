@@ -393,17 +393,19 @@ theorem art83_coast_guard_cannot_directly_revoke_license :
 @[legal_model] def art83SubjectMapping : LegalModel.EnumerationMapping art83Subjects where
   entries := [("个人", [.individual]), ("单位", [.unit])]
 
-/-- 第83条第2款、第3款当场处罚合法性（严格忠实于法条字面）：
+/-- 第83条第2款、第3款当场处罚合法性（严格忠实于法条字面，且正额罚款要求 `0 < fineFen` 覆及全部两项分支）：
 - `factsConclusive`：违法事实确凿；
+- `0 < fineFen`：作出罚款处罚决定须为正额罚款，0分一律不得进入当场罚款程序；
 - 第1项：个人 `0 < fineFen ≤ 50_000`（500元）或单位 `0 < fineFen ≤ 500_000`（5,000元）；
-- 第2项：`atSeaHardToPenalizeLater`（不在水上当场作出，事后难以处罚）——法条字面未设金额上限！ -/
+- 第2项：`atSeaHardToPenalizeLater`（不在水上当场作出，事后难以处罚）——法条字面未设金额上限，但仍须拟罚正额（`0 < fineFen`）。 -/
 @[legal_model] def art83OnTheSpotEligible (factsConclusive : FactStatus) (subj : OnTheSpotSubject)
     (fineFen : Nat) (atSeaHardToPenalizeLater : FactStatus) : FactStatus :=
+  let positiveFine : FactStatus := FactStatus.ofBool (decide (0 < fineFen))
   let item1Ok : Bool :=
     match subj with
     | .individual => decide (0 < fineFen ∧ fineFen ≤ 50_000)
     | .unit => decide (0 < fineFen ∧ fineFen ≤ 500_000)
-  factsConclusive.and ((FactStatus.ofBool item1Ok).or atSeaHardToPenalizeLater)
+  factsConclusive.and (positiveFine.and ((FactStatus.ofBool item1Ok).or atSeaHardToPenalizeLater))
 
 @[legal_model] def art83OnTheSpotModel :
     LegalModel (FactStatus → OnTheSpotSubject → Nat → FactStatus → FactStatus) :=
@@ -414,25 +416,42 @@ theorem art83_coast_guard_cannot_directly_revoke_license :
           "当场作出的处罚决定，应当及时报所属渔业执法机构或者海警机构备案。",
           .relatedProvision, "第83条第3款当场处罚事后备案义务。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "第1项限定个人500元以下（50000分）、单位5000元以下（500000分）；第2项“不在水上当场作出，事后难以处罚”在条文字面上未设任何罚款金额封顶。"
-     scopeNote := "显性揭示第83条第2款第2项在字面文义上允许水上当场作出大额罚款决定，与《行政处罚法》第51条简易程序限额及第63条较大数额罚款听证权之间的衔接张力，留待法学复核定性。"
-     assumptions := ["金额以整数分（Nat）计，1元 = 100分，正额罚款排除0分。"]
-     externalFacts := ["违法事实是否确凿、是否属不在水上当场作出事后难以处罚情形。"] },
+     conclusion := "第1项限定个人正额至500元（50000分）、单位正额至5000元（500000分）；第2项“不在水上当场作出，事后难以处罚”免除小额上限，但两支均须违法事实确凿且拟罚正额（0分一律拦截）。"
+     scopeNote := "显性揭示第83条第2款第2项在字面文义上允许水上当场作出大额正额罚款决定，与《行政处罚法》第51条简易程序限额及第63条较大数额罚款听证权之间的衔接张力，留待法学复核定性。"
+     assumptions := ["金额以整数分（Nat）计，1元 = 100分，正额罚款条件 `0 < fineFen` 统一覆及第1项与第2项。"]
+     externalFacts := ["违法事实是否确凿、拟处正额罚款数额及是否属不在水上当场作出事后难以处罚情形。"] },
    art83OnTheSpotEligible⟩
 
-/-- 反隐藏程序边界定理（第83条第2款）：
-1. 在非水上事后难罚情形下，第1项精确执行个人 `50_000` 分（500元）与单位 `500_000` 分（5,000元）上限（超1分即不适用）；
-2. 在水上事后难罚情形（第2项）下，依第83条第2款字面，即使对个人作出远超限额的大额罚款（任意 `n`，例如 `5_000_000` 分 = 5万元），仍满足当场作出处罚决定要件！ -/
-theorem art83_on_the_spot_cap_and_uncapped_at_sea_item2 (largeFineFen : Nat) :
+/-- 反隐藏程序边界与正额门禁全称定理（第83条第2款）：
+1. 任意主体、事实状态及金额的完整肯定充要式：须事实确凿、拟罚正额（`0 < n`），且满足第1项小额上限或第2项水上事后难罚；
+2. 0分在任意主体及水上事后难罚成立时亦恒为 `.negated`（绝不允许零元进入当场罚款程序）；
+3. 1分及两上限（个人 50_000 分、单位 500_000 分）均通过；超1分（50_001 / 500_001）及任意正额大额罚款仅在水上事后难罚且事实确凿时通过。 -/
+theorem art83_on_the_spot_cap_and_uncapped_at_sea_item2
+    (fc : FactStatus) (subj : OnTheSpotSubject) (n : Nat) (atSea : FactStatus) :
+    (art83OnTheSpotModel.expected fc subj n atSea = .established ↔
+      fc = .established ∧ 0 < n ∧
+      ((match subj with | .individual => n ≤ 50_000 | .unit => n ≤ 500_000) ∨
+       atSea = .established)) ∧
+    art83OnTheSpotModel.expected .established .individual 0 .established = .negated ∧
+    art83OnTheSpotModel.expected .established .unit 0 .established = .negated ∧
+    art83OnTheSpotModel.expected .established .individual 1 .negated = .established ∧
+    art83OnTheSpotModel.expected .established .unit 1 .negated = .established ∧
     art83OnTheSpotModel.expected .established .individual 50_000 .negated = .established ∧
     art83OnTheSpotModel.expected .established .individual 50_001 .negated = .negated ∧
+    art83OnTheSpotModel.expected .established .individual 50_001 .established = .established ∧
     art83OnTheSpotModel.expected .established .unit 500_000 .negated = .established ∧
     art83OnTheSpotModel.expected .established .unit 500_001 .negated = .negated ∧
-    art83OnTheSpotModel.expected .established .individual largeFineFen .established = .established := by
-  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-  change FactStatus.established.and
-    ((FactStatus.ofBool (decide (0 < largeFineFen ∧ largeFineFen ≤ 50_000))).or .established) = .established
-  cases FactStatus.ofBool (decide (0 < largeFineFen ∧ largeFineFen ≤ 50_000)) <;> rfl
+    art83OnTheSpotModel.expected .established .unit 500_001 .established = .established := by
+  refine ⟨?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  cases subj
+  · by_cases hPos : 0 < n <;> by_cases hCap : n ≤ 50_000 <;>
+      cases fc <;> cases atSea <;>
+      simp [art83OnTheSpotModel, art83OnTheSpotEligible, hPos, hCap,
+        FactStatus.ofBool, FactStatus.and, FactStatus.or]
+  · by_cases hPos : 0 < n <;> by_cases hCap : n ≤ 500_000 <;>
+      cases fc <;> cases atSea <;>
+      simp [art83OnTheSpotModel, art83OnTheSpotEligible, hPos, hCap,
+        FactStatus.ofBool, FactStatus.and, FactStatus.or]
 
 /-- 第83条第4款快速办理与第5款水上毁灭证据可反驳推定。 -/
 @[legal_model] def art83FastTrackAndPresumptionModel :
@@ -445,20 +464,30 @@ theorem art83_on_the_spot_cap_and_uncapped_at_sea_item2 (largeFineFen : Nat) :
           "有证据证明当事人在水上实施将物品倒入水中等故意毁灭证据的行为，给渔业执法举证造成困难的，可以结合其他证据，推定有关违法事实成立，但是当事人有证据足以推翻的除外。",
           .relatedProvision, "第83条第5款水上故意毁灭证据可反驳推定。"⟩]
      methods := [.literal]
-     conclusion := "快速办理须满足不适用当场处罚、事实清楚、自愿认错认罚、无事实和法律异议、当事人书面同意五项合取；水上毁证推定须有毁证证据、致举证困难、结合其他证据且当事人无足以推翻之反证。"
-     scopeNote := "当事人提出足以推翻之反证时，推定即告排除。"
-     externalFacts := ["快速办理五项条件及水上故意毁证、举证困难、其他佐证、当事人反证事实。"] },
+     conclusion := "快速办理（限水上案件）须满足不适用当场处罚、事实清楚、自愿认错认罚、无事实和法律异议、当事人书面同意五项合取；水上毁证推定须有毁证证据、致举证困难、结合其他证据且当事人无足以推翻之反证。"
+     scopeNote := "第4款快速办理以水上案件为外部适用前提，缺当事人书面同意即不得适用；第5款当事人提出足以推翻之反证时，推定即告排除。"
+     externalFacts := ["是否水上案件、快速办理五项条件（含当事人书面同意）及水上故意毁证、举证困难、其他佐证、当事人反证事实。"] },
    (fun notOnTheSpot factsClear voluntaryAdmit noDispute writtenConsent =>
       FactStatus.all [notOnTheSpot, factsClear, voluntaryAdmit, noDispute, writtenConsent],
     fun spoliationEvidence proofDifficulty otherEvidence partyRebuttal =>
       FactStatus.all [spoliationEvidence, proofDifficulty, otherEvidence, partyRebuttal.not])⟩
 
-theorem art83_spoliation_presumption_rebuttable (sp diff oth reb : FactStatus) :
-    art83FastTrackAndPresumptionModel.expected.2 sp diff oth reb = .established ↔
-      sp = .established ∧ diff = .established ∧ oth = .established ∧ reb = .negated := by
-  change FactStatus.all [sp, diff, oth, reb.not] = .established ↔ _
-  have hr : reb.not = .established ↔ reb = .negated := by cases reb <;> decide
-  simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true, hr]
+/-- 第83条第4款快速办理五要件（含书面同意）与第5款水上毁证可反驳推定双投影全称定理。 -/
+theorem art83_spoliation_presumption_rebuttable
+    (nOts fc va nd wc sp diff oth reb : FactStatus) :
+    (art83FastTrackAndPresumptionModel.expected.1 nOts fc va nd wc = .established ↔
+      nOts = .established ∧ fc = .established ∧ va = .established ∧
+      nd = .established ∧ wc = .established) ∧
+    art83FastTrackAndPresumptionModel.expected.1 .established .established .established .established .negated =
+      .negated ∧
+    (art83FastTrackAndPresumptionModel.expected.2 sp diff oth reb = .established ↔
+      sp = .established ∧ diff = .established ∧ oth = .established ∧ reb = .negated) := by
+  refine ⟨?_, rfl, ?_⟩
+  · change FactStatus.all [nOts, fc, va, nd, wc] = .established ↔ _
+    simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true]
+  · change FactStatus.all [sp, diff, oth, reb.not] = .established ↔ _
+    have hr : reb.not = .established ↔ reb = .negated := by cases reb <;> decide
+    simp only [FactStatus.all, FactStatus.and_eq_established_iff, and_true, hr]
 
 /-- 第85条明列的五项公职人员处分事由。 -/
 @[legal_model, legal_non_action] inductive Art85MisconductGround where
