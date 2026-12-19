@@ -771,9 +771,23 @@ private def subjectDuties (witness : ObjectId) (category : String) (status : Org
   (fun _ _ _ sources => if sources == [key "constitution", key "nationalLaw"] then .established
     else .undetermined) == .undetermined
 
--- All 3⁶ combinations of applicability and five independent membership facts.
 private def statuses : List Organization.FactStatus := [.established, .negated, .undetermined]
 
+-- Hold the underlying facts fixed and vary only the applicability of this article.
+#guard statuses.all fun force =>
+  let conflict := constitutionalSupremacy.conflictStatus force
+    (fun k => if k == constitutionalSupremacy.localRegulation then .established else .negated)
+    (fun _ _ => .established)
+  let (status, consequence) := accountability.accountabilityOutcomeFor force ⟨"this-conduct"⟩
+    (fun law _ => some (⟨"this-conduct"⟩,
+      if law == accountability.constitution then .established else .negated))
+  let privilege := noPrivilege.privilegeStatus force
+    (fun k => if k == noPrivilege.organization then .established else .negated)
+    (fun _ _ _ _ => .established)
+  conflict == force && status == force && privilege == force &&
+    consequence == (if force == .established then some (.duty, accountability.accountabilityAction) else none)
+
+-- All 3⁶ combinations of applicability and five independent membership facts.
 #guard statuses.all fun force => statuses.all fun organs => statuses.all fun military =>
   statuses.all fun parties => statuses.all fun associations => statuses.all fun units =>
     let facts := [("stateOrgans", organs), ("armedForces", military), ("politicalParties", parties),
