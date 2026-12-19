@@ -268,7 +268,9 @@ formalized_article article10
             let [_] := [old, new].filterMap id | none
             guard (take.isSome == new.isSome && compensate.isSome == new.isSome &&
               provision.isSome == compensate.isSome)
-            return evaluate take.isSome compensate.isSome⟩)
+            let purpose ← (tree.boundWordValueAt ⟨`acquisitionPurpose, .modifier⟩ "为了" acquisitionPurpose).join
+            let law ← (tree.boundWordValueAt ⟨`governedBy, .modifier⟩ "依照" governedBy).join
+            return evaluate purpose law take.isSome compensate.isSome⟩)
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
           { explanation := "本款的权力主体，不等同于已确定具体执行机关。", value := .term state }
@@ -276,7 +278,12 @@ formalized_article article10
     | VERB
       -- AI 层级原文：介词短语·修饰｜为了公共利益的需要
       | ADP .adjunction
-        | ADP "为了"
+        | ADP "为了" =>
+            model_word acquisitionPurpose : (FactStatus → FactStatus → FactStatus) :=
+              (fun applicable publicNeed => applicable.and publicNeed)
+              at_slot ⟨`acquisitionPurpose, .modifier⟩ =>
+                { explanation := "公共利益需要是两种取得方式共同的目的要件，不能由法律依据或补偿事实替代。",
+                  value := .term acquisitionPurpose }
         -- AI 层级原文：名词短语｜公共利益的需要
         | NOUN
           -- AI 层级原文：名词短语·修饰｜公共利益的
@@ -302,7 +309,12 @@ formalized_article article10
               value := .term power }
       -- AI 层级原文：介词短语·修饰｜依照法律规定
       | ADP .adjunction
-        | ADP "依照"
+        | ADP "依照" =>
+            model_word governedBy : (FactStatus → FactStatus → FactStatus) :=
+              (fun legalBasis authorizedMode => legalBasis.and authorizedMode)
+              at_slot ⟨`governedBy, .modifier⟩ =>
+                { explanation := "征收或征用都必须有相应的法律依据；仅有目的或列举名称均不够。",
+                  value := .term governedBy }
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
           | NOUN "法律" =>
@@ -325,12 +337,14 @@ formalized_article article10
       | VERB
         | VERB "实行" =>
             model_word exercise :
-              (Bool → Bool → FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus →
+              ((FactStatus → FactStatus → FactStatus) → (FactStatus → FactStatus → FactStatus) →
+                Bool → Bool →
+                FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus →
                 FactStatus × FactStatus) :=
-              (fun hasTaking hasCompensation (inScope, publicNeed, legalBasis, take, requisition, occurred) =>
+              (fun purpose law hasTaking hasCompensation (inScope, publicNeed, legalBasis, take, requisition, occurred) =>
                 let action := (if hasTaking then take else .negated).or requisition
-                let power := inScope.and (publicNeed.and (legalBasis.and action))
-                (power, if hasCompensation then power.and occurred else .negated))
+                let authority := (purpose inScope publicNeed).and (law legalBasis action)
+                (authority, if hasCompensation then authority.and occurred else .negated))
               at_slot ⟨`exercise, .predicate⟩ =>
                 { explanation := "依范围、公共利益和法律依据判断权力；依法行使后另判断本版列明的补偿义务。",
                   value := .term exercise }

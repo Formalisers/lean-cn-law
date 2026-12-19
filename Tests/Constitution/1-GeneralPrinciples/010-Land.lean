@@ -206,3 +206,11 @@ private def transferWithSource (object law provision : CnLaw.Objects.ObjectId)
   ⟨"case.unrelated-provision"⟩ .established == .undetermined
 #guard transferWithSource urbanLand.land transferLandUse.transferLaw
   transferLandUse.legalBasis .established == .negated
+
+#guard [Edition.amended2004, .amended2018].all (fun edition =>
+  (acquireLand.modelAt edition).any fun m =>
+    [(FactStatus.established, FactStatus.negated), (.negated, .established)].all fun (taking, requisition) =>
+      m.expected (.established, .negated, .established, taking, requisition, .established) ==
+        (.negated, .negated) &&
+      m.expected (.established, .established, .established, taking, requisition, .undetermined) ==
+        (.established, .undetermined))
