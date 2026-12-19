@@ -133,6 +133,11 @@ theorem lodging_checks (t a s b f r : FactStatus) :
   · simp only [lodging, FactStatus.and_eq_established_iff]
   · cases f <;> cases r <;> simp [lodging, FactStatus.and, FactStatus.not]
 
+/-- 住宿经营者的日常义务（及时准确登记、健全规章、加强安保）独立于是否发现违法犯罪风险，
+    未发现风险绝不免除日常登记、建制与安保义务。 -/
+theorem lodging_daily_duty_independent_of_risk (t a s b f₁ f₂ r₁ r₂ : FactStatus) :
+    (lodging.expected t a s b f₁ r₁).1 = (lodging.expected t a s b f₂ r₂).1 := rfl
+
 /-- 分别核实实际侵害与现实危险所对应的第1款情境，避免将不同事件拼接。 -/
 @[legal_model] def protection :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -506,10 +511,13 @@ example :
     ("（八）其他合理的预防和制止性骚扰措施", .art25Item8OtherMeasures)
   ]
 
+/-- 第 26 条整句对照边界说明：上游全国抽取将分号前后并入单条记录并将“发现可能侵害妇女权益的违法犯罪行为”
+    记为该单条记录的条件字段；按法条原文与 `lodging` / `lodging_checks` / `lodging_daily_duty_independent_of_risk`，
+    该条件仅修饰分号后的及时向公安机关报告义务，不修饰分号前的日常登记、建制与安保义务。 -/
 @[legal_model] def art26ClauseModel : LegalModel (List SafeguardsClause) :=
   lodging.reading.source.literalModel
-    "住宿经营者须登记住宿人员信息、健全规章、加强安保并及时向公安机关报告风险。"
-    "仅核对第 26 条全文。"
+    "住宿经营者须日常及时准确登记、健全规章、加强安保，并在发现可能侵害妇女权益的违法犯罪行为时及时向公安机关报告。"
+    "仅核对第 26 条单条抽取对照；抽取条件仅修饰分号后的报告义务，日常登记、建制与安保义务依 `lodging` 独立判断。"
     [.art26LodgingDuty]
 @[legal_model] def art26ClauseMap : LegalModel.EnumerationMapping art26ClauseModel :=
   art26ClauseModel.mapSingle
@@ -596,10 +604,12 @@ example :
     (exceptions := ["女方提出离婚", "人民法院认为确有必要受理男方离婚请求"])
     (proceduralTiming := some "女方怀孕期间、分娩后一年内或终止妊娠后六个月内")
 
+/-- 第 67 条第 1 款对照边界说明：上游全国抽取仅单列人民法院的调查取证动作而未单列有关单位协助主体，
+    协助原文仍完整保留在引文映射内；本投影仅核对法院调查取证触发条件，不推定有关单位已履行协助义务。 -/
 @[legal_model] def art67Para1Model : LegalModel (List SafeguardsClause) :=
   property.reading.source.literalModel
     "离婚诉讼期间符合条件申请查询对方名下财产状况的，法院须调查取证，有关单位须协助。"
-    "仅核对第 67 条第 1 款。"
+    "仅核对第 67 条第 1 款法院调查取证投影与全句原文映射；有关单位协助义务单独存在于全文，不由此推定已履行。"
     [.art67Para1CourtInquiry]
 @[legal_model] def art67Para1Map : LegalModel.EnumerationMapping art67Para1Model :=
   art67Para1Model.mapSingle

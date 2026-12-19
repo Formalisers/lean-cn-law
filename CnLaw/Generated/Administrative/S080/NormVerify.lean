@@ -344,11 +344,3 @@ def NormSemanticsPilot.snapshot_cn_04_080 : CnLawNormVerify.Snapshot :=
     CnLaw.Semantics.Administrative.Preschool.Operation.art41SupplyModel
     CnLaw.Semantics.Administrative.Preschool.Operation.art41SupplyProjection
     NormSemanticsPilot.snapshot_cn_04_080)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Administrative.Preschool.Operation","key":["cn_04_080","2024-11-08",44,0,"2","县级人民政府教育行政部门可以将其纳入从业禁止人员名单。","List CnLaw.Semantics.Administrative.Preschool.Operation.OperationClause","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Administrative.Preschool.Operation.art44Para2AuthModel
-    CnLaw.Semantics.Administrative.Preschool.Operation.art44Para2AuthProjection
-    NormSemanticsPilot.snapshot_cn_04_080)

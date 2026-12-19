@@ -221,6 +221,11 @@ theorem report_still_required (x : Findings) (h : x.otherDanger = .established) 
   simp only [serving, d]
   decide
 
+/-- 县级人民政府教育行政部门可否纳入从业禁止人员名单的事实依据不以幼儿园已报告为前提；
+    改变园方报告状态只影响第一分量（园方三项义务有无遗漏），不影响第二分量（列名事实依据）。 -/
+theorem blacklist_basis_independent_of_report (x : Findings) (stop terminate r₁ r₂ : FactStatus) :
+    (serving.expected x stop terminate r₁).2 = (serving.expected x stop terminate r₂).2 := rfl
+
 @[legal_model] def teaching : LegalModel (FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_04_080", "2024-11-08"⟩ 59 "2"
        "幼儿园不得采用小学化的教育方式，不得教授小学阶段的课程，防止保育和教育活动小学化。"
@@ -670,20 +675,19 @@ example : grounds.reading.supporting.map
     (prerequisites := ["发现在岗人员有前款规定可能危害儿童身心安全情形"])
     (proceduralTiming := some "立即")
 
+/-- 第 44 条第 2 款后半仅保留法源与完整原文映射：法定原文未将幼儿园已报告设为县级教育行政部门
+    纳入从业禁止人员名单的唯一法定知悉前提（参见 `serving`、`report_still_required` 与
+    `blacklist_basis_independent_of_report`）。上游全国抽取记录在条件字段中额外附带“并报告”，
+    依反隐藏冲突原则不迁就该额外前提声明 `@[norm_projection]`，将此抽取前提差异诚实保留为第 44 条
+    部分覆盖待独立复核。 -/
 @[legal_model] def art44Para2AuthModel : LegalModel (List OperationClause) :=
   (LawSource.SourceText.inEdition ⟨"cn_04_080", "2024-11-08"⟩ 44 "2"
     "县级人民政府教育行政部门可以将其纳入从业禁止人员名单。").literalModel
-    "县级人民政府教育行政部门可以将其纳入从业禁止人员名单。"
-    "仅核对第 44 条第 2 款后半。"
+    "发现前款危害儿童身心安全情形时，县级人民政府教育行政部门可以将其纳入从业禁止人员名单，不以幼儿园已报告为唯一前提。"
+    "仅核对第 44 条第 2 款后半原文映射；上游抽取在条件字段额外写入“并报告”，本模型不采纳该额外前提，按部分覆盖保留差异待复核。"
     [.art44Para2IndustryBanList]
 @[legal_model] def art44Para2AuthMap : LegalModel.EnumerationMapping art44Para2AuthModel :=
   art44Para2AuthModel.mapSingle "县级人民政府教育行政部门可以将其纳入从业禁止人员名单"
-@[norm_projection] def art44Para2AuthProjection : LegalModel.EnumerationProjection art44Para2AuthModel :=
-  art44Para2AuthMap.statement .authority "县级人民政府教育行政部门"
-    (decode := art44Para2AuthMap.decodeExact
-      "可以将其纳入从业禁止人员名单"
-      "县级人民政府教育行政部门可以将其纳入从业禁止人员名单")
-    (prerequisites := ["幼儿园发现在岗人员有前款规定可能危害儿童身心安全情形并报告"])
 
 @[legal_model] def art44Para3BanModel : LegalModel (List OperationClause) :=
   (LawSource.SourceText.inEdition ⟨"cn_04_080", "2024-11-08"⟩ 44 "3"
