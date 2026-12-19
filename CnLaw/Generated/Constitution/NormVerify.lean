@@ -278,7 +278,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",27,0,"3","国家工作人员就职时应当依照法律规定公开进行宪法宣誓。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»"],"spans":[[0,25]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",28,0,"1","国家维护社会秩序，镇压叛国和其他危害国家安全的犯罪活动，制裁危害社会治安、破坏社会主义经济和其他犯罪的活动，惩办和改造犯罪分子。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«028-PublicOrder»"],"spans":[[0,4],[6,8],[9,13],[16,18],[23,25],[28,32],[37,39],[48,50],[54,56],[57,63]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",28,0,"1","国家维护社会秩序，镇压叛国和其他危害国家安全的犯罪活动，制裁危害社会治安、破坏社会主义经济和其他犯罪的活动，惩办和改造犯罪分子。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«028-PublicOrder»"],"spans":[[0,8],[9,27],[28,36],[37,53],[54,63]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",29,0,"1","中华人民共和国的武装力量属于人民。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»"],"spans":[[0,7],[8,16]],"unmappedClauses":[]}
 

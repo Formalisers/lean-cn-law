@@ -22,48 +22,49 @@ formalized_article article28
   where
   -- AI 层级原文：句子｜国家维护社会秩序，镇压叛国和其他反革命的活动，制裁危害社会治安、破坏社会主义经济和其他犯罪的活动，惩办和改造犯罪分子。
   | S maintainPublicOrder source
-      (open maintainPublicOrder in
-        ⟨fun edition => do
-            let ref ← editionFamily.reference? edition
-            let source ← fullStopSentenceAt? ref 28 1 0
-            return {
-              source := source
-              methods := [.literal]
-              conclusion := "国家维护社会秩序，区分当版列明的行为类别和已认定犯罪主体的处理。"
-              scopeNote := "1999 年改变安全活动的分类，本条不能据名称直接确定个案罪责或执法权限。"
-            },
-         fun edition tree => do
-            let state ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
-            let order ← (tree.boundWordValueAt ⟨`order, .nominal⟩ "秩序" order).join
-            let maintain ← (tree.boundWordValueAt ⟨`maintain, .predicate⟩ "维护" maintain).join
-            let security ← (tree.boundWordValueAt ⟨`security, .predicate⟩ "镇压" security).join
-            let modern ← tree.boundWordValueAt ⟨`modernClass, .nominal⟩ "犯罪" modernClass
-            let historical ← tree.boundWordValueAt ⟨`historicalClass, .nominal⟩ "反革命" historicalClass
-            let treason ← (tree.boundWordValueAt ⟨`treason, .coordination⟩ "叛国" treason).join
-            let securityHarm ← tree.boundWordValueAt ⟨`securityHarm, .modifier⟩ "危害" securityHarm
-            let sanctions ← (tree.boundWordValueAt ⟨`sanctions, .predicate⟩ "制裁" sanctions).join
-            let trafficOrder ← (tree.boundWordValueAt ⟨`publicOrderHarm, .predicate⟩ "危害" publicOrderHarm).join
-            let economicHarm ← (tree.boundWordValueAt ⟨`economicHarm, .predicate⟩ "破坏" economicHarm).join
-            let separateCrime ← (tree.boundWordValueAt ⟨`separateCrime, .nominal⟩ "犯罪" separateCrime).join
-            let subjects ← (tree.boundWordValueAt ⟨`subjects, .nominal⟩ "分子" subjects).join
-            let convicted ← (tree.boundWordValueAt ⟨`convicted, .nominal⟩ "犯罪" convicted).join
-            let punish ← (tree.boundWordValueAt ⟨`punish, .coordination⟩ "惩办" punish).join
-            let rehabilitate ← (tree.boundWordValueAt ⟨`rehabilitate, .coordination⟩ "改造" rehabilitate).join
-            let compiled := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1999).contains edition
-            guard (modern.isSome == compiled && historical.isSome != compiled && securityHarm.isSome == compiled)
-            let securityRule := security compiled
-            return (state, securityRule, sanctions, subjects,
-              fun (force : FactStatus) (actor : OrgId)
-                  (classify : ObjectId → FactStatus) (confirmedCrime : FactStatus) =>
-                let applicable := if actor == state then force else .negated
-                (securityRule (applicable, classify treason, historical.elim .negated classify,
-                               securityHarm.elim .negated classify, modern.elim .negated classify),
-                 sanctions (applicable, classify trafficOrder, classify economicHarm,
-                            classify separateCrime, confirmedCrime),
-                 [punish, rehabilitate].map (fun act => (act, subjects (applicable, classify convicted))),
-                 (NKind.duty, maintain, order, applicable)))⟩)
+      ({ conclusion := "国家维护社会秩序，区分当版列明的行为类别和已认定犯罪主体的处理。",
+         scopeNote := "1999 年改变安全活动的分类，本条不能据名称直接确定个案罪责或执法权限。",
+         value := do
+           let historical := previous.bind fun restrict => oldActivity.map restrict
+           guard (previous.isSome == oldActivity.isSome && threat.isSome == crime.isSome &&
+             previous.isSome != threat.isSome)
+           let securityRule := security eitherSecurity crime.isSome
+           let sanctionRule := sanctions eitherCrime criminalScope
+           let query := fun (force : FactStatus) (actor : OrgId)
+               (classify : ObjectId → FactStatus) (confirmedCrime : FactStatus) =>
+             let applicable := if actor == state then force else .negated
+             (securityRule (applicable, classify treason, historical.elim .negated (fun pair => classify pair.1),
+                threat.elim .negated (fun ((act, _), _) => classify act),
+                crime.elim .negated (fun (kind, _) => classify kind)),
+              sanctionRule (applicable, classify publicOrderHarm, classify economicHarm,
+                classify separateCrime, confirmedCrime),
+              applyBoth responses (subjects (applicable, classify convicted)),
+              (NKind.duty, maintain, order, applicable))
+           let assess := fun (scope : FactStatus) (who : OrgId) (incident person : ObjectId)
+               (classify : ObjectId → ObjectId → FactStatus)
+               (object : ObjectId → ObjectId → ObjectId → FactStatus)
+               (recognizedCrime : ObjectId → FactStatus)
+               (recognizedStatus : ObjectId → ObjectId → FactStatus) =>
+             let evidence := fun key =>
+               if key == convicted then recognizedStatus person incident
+               else if key == publicOrderHarm then (classify incident key).and
+                 ((object incident key publicSecurity).and (object incident key socialPublicOrder))
+               else if key == economicHarm then (classify incident key).and
+                 ((object incident key economicDomain).and (object incident key socialistEconomyCharacter))
+               else if key == separateCrime then (classify incident sanctionActivity).and
+                 (object incident key sanctionResidual)
+               else if historical.map Prod.fst == some key then historical.elim .negated fun (_, activity) =>
+                 (classify incident activity).and (object incident key securityResidual)
+               else if crime.map Prod.fst == some key then crime.elim .negated fun (_, activity) =>
+                 (classify incident activity).and (recognizedCrime incident)
+               else if threat.map (fun item => item.1.1) == some key then threat.elim .negated fun ((_, target), country) =>
+                 if country != state then .negated else
+                   (classify incident key).and (object incident key target)
+               else classify incident key
+             query scope who evidence (recognizedCrime incident)
+           return (state, securityRule, sanctionRule, subjects, query, assess) })
     | NOUN "国家" =>
-        model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
+        model_word state : OrgId := stateNature.subject.id =>
           { explanation := "本条职责的国家主体，不推出某个机构拥有具体执法措施。",
             value := .term state }
     -- AI 层级原文：动词短语｜维护社会秩序，镇压叛国和其他反革命的活动，制裁危害社会治安、破坏社会主义经济和其他犯罪的活动，惩办和改造犯罪分子
@@ -71,8 +72,7 @@ formalized_article article28
       -- AI 层级原文：动词短语｜维护社会秩序
       | VERB
         | VERB "维护" =>
-            model_word maintain : ObjectId := ⟨"cn.constitution.art28.maintainOrder"⟩
-              at_slot ⟨`maintain, .predicate⟩ =>
+            model_word maintain : ObjectId := ⟨"cn.constitution.art28.maintainOrder"⟩ =>
                 { explanation := "维护社会秩序是一项独立职责，不以个案有罪为发生条件。"
                   value := .term maintain }
         -- AI 层级原文：名词短语｜社会秩序
@@ -81,19 +81,17 @@ formalized_article article28
               model_word publicSphere : ObjectId := ⟨"cn.constitution.art28.publicSphere"⟩ =>
                 { explanation := "秩序的社会范围，不是个别机构内部秩序。", value := .term publicSphere }
           | NOUN "秩序" =>
-              model_word order : ObjectId := ⟨"cn.constitution.art28.publicOrder"⟩
-                at_slot ⟨`order, .nominal⟩ =>
+              model_word order : ObjectId := ⟨"cn.constitution.art28.publicOrder"⟩ =>
                   { explanation := "维护的社会秩序对象。", value := .term order }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜镇压叛国和其他反革命的活动
       | VERB .conj
         | VERB "镇压" =>
             model_word security :
-              (Bool → FactStatus × FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
-              (fun usesModern (inScope, treason, oldClass, harmsSecurity, crime) =>
-                if usesModern then inScope.and ((treason.or harmsSecurity).and crime)
-                else inScope.and (treason.or oldClass))
-              at_slot ⟨`security, .predicate⟩ =>
+              ((FactStatus → FactStatus → FactStatus) → Bool → FactStatus × FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
+              (fun either usesModern (inScope, treason, oldClass, harmsSecurity, crime) =>
+                if usesModern then inScope.and ((either treason harmsSecurity).and crime)
+                else inScope.and (either treason oldClass)) =>
                 { explanation := "查询本组的法定分类范围，不由此推断任何具体处置权或处置手段。",
                   value := .term security }
         -- AI 层级原文：名词短语｜叛国和其他反革命的活动
@@ -101,67 +99,66 @@ formalized_article article28
           -- AI 层级原文：名词短语·修饰｜叛国和其他反革命的
           | NOUN .adjunction
             | VERB "叛国" =>
-                model_word treason : ObjectId := ⟨"cn.constitution.art28.treason"⟩
-                  at_slot ⟨`treason, .coordination⟩ =>
+                model_word treason : ObjectId := ⟨"cn.constitution.art28.treason"⟩ =>
                     { explanation := "列举类型，不能用指控代替经认定的犯罪事实。"
                       value := .term treason }
-            | CCONJ "和"
+            | CCONJ "和" =>
+                model_word eitherSecurity : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                  { explanation := "命中叛国或该版的其他活动之一。", value := .term eitherSecurity }
             -- AI 层级原文：名词短语｜其他反革命的
             | NOUN .conj
               | ADJ "其他" =>
                   model_word securityResidual : ObjectId := ⟨"cn.constitution.art28.securityResidual"⟩ =>
                     { explanation := "这是第一分支的剩余类别，必须按所选版次核对应适用范围。", value := .term securityResidual }
-              | ([node_version retained_from .enacted1982 through .amended1993 =>
-                    -- AI 层级原文：名词短语｜反革命的
-                    (| NOUN
-                      | NOUN "反革命" =>
-                          model_word historicalClass : ObjectId := ⟨"cn.constitution.art28.historicalClass"⟩
-                            at_slot ⟨`historicalClass, .nominal⟩ =>
-                              { explanation := "仅沿用旧版所说的历史分类。", value := .term historicalClass }
-                      | PART "的"),
-                  node_version retained_from .amended1999 =>
-                    -- AI 层级原文：动词短语·修饰｜危害国家安全的
-                    (| VERB .adjunction
-                      | VERB "危害" =>
-                          model_word securityHarm : ObjectId := ⟨"cn.constitution.art28.securityHarm"⟩
-                            at_slot ⟨`securityHarm, .modifier⟩ =>
-                              { explanation := "危害国家安全只是现代分类的一部分。", value := .term securityHarm }
-                      -- AI 层级原文：名词短语｜国家安全
-                      | NOUN
-                        | NOUN "国家" =>
-                            model_word securityCountry : OrgId := stateNature.subject.id =>
-                              { explanation := "国家安全中的归属方，并非个案行为主体。", value := .term securityCountry }
-                        | NOUN "安全" =>
-                            model_word nationalSecurity : ObjectId := noCommunicationInterference.nationalSecurity =>
-                              { explanation := "现代分支的安全客体，须另有犯罪证据。", value := .term nationalSecurity }
-                        , { formalization := fun node => use_term nationalSecurityTerm => node }
-                      | PART "的")])
-          | ([node_version retained_from .enacted1982 through .amended1993 =>
-                  (ClauseTree.writtenTokenUsing .NOUN "活动" fun spelling =>
-                    model_word historicalActivity : ObjectId := ⟨"cn.constitution.art28.historicalSecurityActivity"⟩ =>
-                      (let text := spelling
-                       { text := text, category := "", explanation := "只指旧版所述活动类别。",
-                         value := .term historicalActivity })),
-              node_version retained_from .amended1999 =>
-                  -- AI 层级原文：名词短语｜犯罪活动
-                  (| NOUN
-                    | NOUN "犯罪" =>
-                        model_word modernClass : ObjectId := ⟨"cn.constitution.art28.modernCrime"⟩
-                          at_slot ⟨`modernClass, .nominal⟩ =>
-                            { explanation := "新版两项都以犯罪活动为中心；不能仅凭危害描述确认犯罪。"
-                              value := .term modernClass }
-                    | NOUN "活动" =>
-                        model_word modernActivity : ObjectId := ⟨"cn.constitution.art28.modernSecurityActivity"⟩ =>
-                          { explanation := "以犯罪活动为中心，原始标签不是依法认定。", value := .term modernActivity })])
+              -- AI 层级原文：名词短语｜反革命的
+              | NOUN through .amended1993 bind_selected previous := (priorScope historicalClass)
+                | NOUN "反革命" =>
+                    model_word historicalClass : ObjectId := ⟨"cn.constitution.art28.historicalClass"⟩ =>
+                        { explanation := "仅沿用旧版所说的历史分类。", value := .term historicalClass }
+                | PART "的" =>
+                    model_word priorScope : (ObjectId → ObjectId → ObjectId × ObjectId) := Prod.mk =>
+                      { explanation := "旧版分类限定活动。", value := .term priorScope }
+              -- AI 层级原文：动词短语·修饰｜危害国家安全的
+              | VERB .adjunction retained_from .amended1999 bind_selected threat :=
+                  (harmScope securityHarm nationalSecurity, securityCountry)
+                | VERB "危害" =>
+                    model_word securityHarm : ObjectId := ⟨"cn.constitution.art28.securityHarm"⟩ =>
+                        { explanation := "危害国家安全只是现代分类的一部分。", value := .term securityHarm }
+                -- AI 层级原文：名词短语｜国家安全
+                | NOUN
+                  | NOUN "国家" =>
+                      model_word securityCountry : OrgId := stateNature.subject.id =>
+                        { explanation := "国家安全中的归属方，并非个案行为主体。", value := .term securityCountry }
+                  | NOUN "安全" =>
+                      model_word nationalSecurity : ObjectId := noCommunicationInterference.nationalSecurity =>
+                        { explanation := "现代分支的安全客体，须另有犯罪证据。", value := .term nationalSecurity }
+                  , { formalization := fun node => use_term nationalSecurityTerm => node }
+                | PART "的" =>
+                    model_word harmScope : (ObjectId → ObjectId → ObjectId × ObjectId) := Prod.mk =>
+                      { explanation := "危害关系以国家安全为客体。", value := .term harmScope }
+          -- AI 层级原文：名词短语｜活动
+          | NOUN through .amended1993 bind_selected oldActivity := historicalActivity
+            | NOUN "活动" =>
+                model_word historicalActivity : ObjectId := ⟨"cn.constitution.art28.historicalSecurityActivity"⟩ =>
+                  { explanation := "只指旧版所述活动类别。", value := .term historicalActivity }
+          -- AI 层级原文：名词短语｜犯罪活动
+          | NOUN retained_from .amended1999 bind_selected crime := (modernClass, modernActivity)
+            | NOUN "犯罪" =>
+                model_word modernClass : ObjectId := ⟨"cn.constitution.art28.modernCrime"⟩ =>
+                    { explanation := "新版两项都以犯罪活动为中心；不能仅凭危害描述确认犯罪。"
+                      value := .term modernClass }
+            | NOUN "活动" =>
+                model_word modernActivity : ObjectId := ⟨"cn.constitution.art28.modernSecurityActivity"⟩ =>
+                  { explanation := "以犯罪活动为中心，原始标签不是依法认定。", value := .term modernActivity }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜制裁危害社会治安、破坏社会主义经济和其他犯罪的活动
       | VERB .conj
         | VERB "制裁" =>
             model_word sanctions :
-              (FactStatus × FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
-              (fun (inScope, harmsOrder, harmsEconomy, otherCrime, crime) =>
-                inScope.and ((harmsOrder.or (harmsEconomy.or otherCrime)).and crime))
-              at_slot ⟨`sanctions, .predicate⟩ =>
+              ((FactStatus → FactStatus → FactStatus) → (FactStatus → FactStatus → FactStatus) →
+               FactStatus × FactStatus × FactStatus × FactStatus × FactStatus → FactStatus) :=
+              (fun either restrict (inScope, harmsOrder, harmsEconomy, otherCrime, crime) =>
+                inScope.and (restrict (either harmsOrder (either harmsEconomy otherCrime)) crime)) =>
                 { explanation := "按「其他犯罪」作同组犯罪限定来核对；危害描述不直接证明罪责，具体制裁依法另查。",
                   value := .term sanctions }
         -- AI 层级原文：名词短语｜危害社会治安、破坏社会主义经济和其他犯罪的活动
@@ -171,8 +168,7 @@ formalized_article article28
             -- AI 层级原文：动词短语｜危害社会治安
             | VERB
               | VERB "危害" =>
-                  model_word publicOrderHarm : ObjectId := ⟨"cn.constitution.art28.publicOrderHarm"⟩
-                    at_slot ⟨`publicOrderHarm, .predicate⟩ =>
+                  model_word publicOrderHarm : ObjectId := ⟨"cn.constitution.art28.publicOrderHarm"⟩ =>
                       { explanation := "制裁分支的治安危害；尚须有犯罪证据。", value := .term publicOrderHarm }
               -- AI 层级原文：名词短语｜社会治安
               | NOUN
@@ -186,8 +182,7 @@ formalized_article article28
             -- AI 层级原文：动词短语｜破坏社会主义经济
             | VERB .conj
               | VERB "破坏" =>
-                  model_word economicHarm : ObjectId := ⟨"cn.constitution.art28.economicHarm"⟩
-                    at_slot ⟨`economicHarm, .predicate⟩ =>
+                  model_word economicHarm : ObjectId := ⟨"cn.constitution.art28.economicHarm"⟩ =>
                       { explanation := "制裁分支的社会经济破坏；尚须核犯罪。", value := .term economicHarm }
               -- AI 层级原文：名词短语｜社会主义经济
               | NOUN
@@ -197,17 +192,20 @@ formalized_article article28
                 | NOUN "经济" =>
                     model_word economicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
                       { explanation := "在依法认定外，还须核对是否指向该类经济。", value := .term economicDomain }
-            | CCONJ "和"
+            | CCONJ "和" =>
+                model_word eitherCrime : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
+                  { explanation := "各活动分别取证，命中一类即可。", value := .term eitherCrime }
             -- AI 层级原文：名词短语｜其他犯罪
             | NOUN .conj
               | ADJ "其他" =>
                   model_word sanctionResidual : ObjectId := ⟨"cn.constitution.art28.otherCriminalActivity"⟩ =>
                     { explanation := "开放列举不意味着可以未经认定制裁。", value := .term sanctionResidual }
               | NOUN "犯罪" =>
-                  model_word separateCrime : ObjectId := ⟨"cn.constitution.art28.separateCrime"⟩
-                    at_slot ⟨`separateCrime, .nominal⟩ =>
+                  model_word separateCrime : ObjectId := ⟨"cn.constitution.art28.separateCrime"⟩ =>
                       { explanation := "其他犯罪类别，不把此标签当作个案有罪。", value := .term separateCrime }
-            | PART "的"
+            | PART "的" =>
+                model_word criminalScope : (FactStatus → FactStatus → FactStatus) := FactStatus.and =>
+                  { explanation := "本读法要求该组活动另有犯罪证据。", value := .term criminalScope }
           | NOUN "活动" =>
               model_word sanctionActivity : ObjectId := ⟨"cn.constitution.art28.sanctionClassifiedActivity"⟩ =>
                 { explanation := "此处须核同一活动的分类和犯罪证据。", value := .term sanctionActivity }
@@ -215,55 +213,29 @@ formalized_article article28
       -- AI 层级原文：动词短语｜惩办和改造犯罪分子
       | VERB .conj
         -- AI 层级原文：动词短语｜惩办和改造
-        | VERB
+        | VERB collect_selected responses
           | VERB "惩办" =>
-              model_word punish : ObjectId := ⟨"cn.constitution.art28.punish"⟩
-                at_slot ⟨`punish, .coordination⟩ =>
+              model_word punish : ObjectId := ⟨"cn.constitution.art28.punish"⟩ =>
                   { explanation := "只绑定行动类别，不给出处罚或权限。", value := .term punish }
-          | CCONJ "和"
+          | CCONJ "和" =>
+              model_word applyBoth : (List ObjectId → FactStatus → List (ObjectId × FactStatus)) :=
+                (fun actions status => actions.map fun act => (act, status)) =>
+                  { explanation := "惩办和改造共享对象资格，各自列出，不证明实际执行。", value := .term applyBoth }
           | VERB "改造" .conj =>
-              model_word rehabilitate : ObjectId := ⟨"cn.constitution.art28.rehabilitate"⟩
-                at_slot ⟨`rehabilitate, .coordination⟩ =>
+              model_word rehabilitate : ObjectId := ⟨"cn.constitution.art28.rehabilitate"⟩ =>
                   { explanation := "与惩办分开，不认定任何具体措施。", value := .term rehabilitate }
         -- AI 层级原文：名词短语｜犯罪分子
         | NOUN
           | NOUN "犯罪" =>
-              model_word convicted : ObjectId := ⟨"cn.constitution.art28.convicted"⟩
-                at_slot ⟨`convicted, .nominal⟩ =>
+              model_word convicted : ObjectId := ⟨"cn.constitution.art28.convicted"⟩ =>
                   { explanation := "犯罪分子须已有相应依法认定，不能把被指控者当作罪犯。", value := .term convicted }
           | NOUN "分子" =>
               model_word subjects :
                 (FactStatus × FactStatus → FactStatus) :=
-                (fun (inScope, establishedOffenderStatus) => inScope.and establishedOffenderStatus)
-                at_slot ⟨`subjects, .nominal⟩ =>
+                (fun (inScope, establishedOffenderStatus) => inScope.and establishedOffenderStatus) =>
                   { explanation := "这两项的共同对象是依法认定的犯罪主体，不把被指控者当作罪犯。",
                     value := .term subjects }
     | PUNCT "。"
-
-open maintainPublicOrder in
-/-- Class and legal-status evidence concern the same conduct record. Outcome
-does not confer enforcement authority or determine any specific measure. -/
-def orderDutiesOn (edition : Edition) (scope : FactStatus) (who : OrgId) (incident person : ObjectId)
-    (classify : ObjectId → ObjectId → FactStatus)
-    (object : ObjectId → ObjectId → ObjectId → FactStatus)
-    (recognizedCrime : ObjectId → FactStatus)
-    (recognizedStatus : ObjectId → ObjectId → FactStatus) :=
-  (modelAt edition).map fun m =>
-    let evidence := fun key =>
-      if key == convicted then recognizedStatus person incident
-      else if key == modernClass then (classify incident modernActivity).and (recognizedCrime incident)
-      else if key == historicalClass then (classify incident historicalActivity).and
-        (object incident key securityResidual)
-      else if key == securityHarm then (classify incident key).and
-        (object incident key nationalSecurity)
-      else if key == publicOrderHarm then (classify incident key).and
-        (object incident key publicSecurity)
-      else if key == economicHarm then (classify incident key).and
-        ((object incident key economicDomain).and (object incident key socialistEconomyCharacter))
-      else if key == separateCrime then (classify incident sanctionActivity).and
-        (object incident key sanctionResidual)
-      else classify incident key
-    m.expected.2.2.2.2 scope who evidence (recognizedCrime incident)
 
 end CnLaw.Semantics.Constitution.PublicOrder
 
@@ -304,7 +276,7 @@ private def sentences := article28.reviewProjection.sentences
 
 private def securityQuery (e : Edition) (named : ObjectId) (criminalStatus sanctionCrime : FactStatus) :=
   (maintainPublicOrder.modelAt e).map fun m =>
-    m.expected.2.2.2.2 .established maintainPublicOrder.state (fun id =>
+    m.expected.2.2.2.2.1 .established maintainPublicOrder.state (fun id =>
       if id == maintainPublicOrder.modernClass then criminalStatus
       else if id == named then .established else .negated) sanctionCrime
 
@@ -343,6 +315,14 @@ private def caseId : ObjectId := ⟨"case.reviewed-record"⟩
 private def misalignedCase : ObjectId := ⟨"case.other-record"⟩
 private def namedPerson : ObjectId := ⟨"case.person"⟩
 
+private def orderDutiesOn (edition : Edition) (scope : FactStatus) (who : OrgId) (incident person : ObjectId)
+    (classify : ObjectId → ObjectId → FactStatus)
+    (object : ObjectId → ObjectId → ObjectId → FactStatus)
+    (recognizedCrime : ObjectId → FactStatus)
+    (recognizedStatus : ObjectId → ObjectId → FactStatus) :=
+  (maintainPublicOrder.modelAt edition).map fun m =>
+    m.expected.2.2.2.2.2 scope who incident person classify object recognizedCrime recognizedStatus
+
 private def reviewedCase (classified : ObjectId) (conviction : FactStatus) :=
   orderDutiesOn .amended2018 .established maintainPublicOrder.state caseId namedPerson
     (fun incident cls => if incident == caseId &&
@@ -350,7 +330,7 @@ private def reviewedCase (classified : ObjectId) (conviction : FactStatus) :=
       then .established else .negated)
     (fun incident act target =>
       if incident == classified &&
-        ((act == maintainPublicOrder.publicOrderHarm && target == maintainPublicOrder.publicSecurity) ||
+        ((act == maintainPublicOrder.publicOrderHarm && [maintainPublicOrder.publicSecurity, maintainPublicOrder.socialPublicOrder].contains target) ||
          (act == maintainPublicOrder.securityHarm && target == maintainPublicOrder.nationalSecurity))
       then .established else .negated)
     (fun incident => if incident == caseId then conviction else .negated)
@@ -362,4 +342,52 @@ private def reviewedCase (classified : ObjectId) (conviction : FactStatus) :=
   row.1 == .undetermined && row.2.1 == .undetermined)
 #guard (reviewedCase misalignedCase .established).any (fun row =>
   row.1 == .negated && row.2.1 == .negated)
+
+private def orderEditions : List Edition :=
+  [.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018]
+
+#guard sentences.all fun row =>
+  let groups := row.tree.subtrees.map fun node => node.children.map (String.join ∘ Tree.tokens)
+  groups.contains ["维护", "社会秩序"] &&
+  groups.contains ["危害", "社会治安"] && groups.contains ["破坏", "社会主义经济"] &&
+  groups.contains ["危害社会治安", "、", "破坏社会主义经济", "和", "其他犯罪", "的"] &&
+  groups.contains ["惩办和改造", "犯罪分子"] &&
+  (if ["1982-12-04", "1988-04-12", "1993-03-29"].contains row.source.provision.edition then
+    groups.contains ["叛国和其他反革命的", "活动"]
+  else groups.contains ["危害", "国家安全", "的"] && groups.contains ["犯罪", "活动"])
+
+open maintainPublicOrder in
+#guard orderEditions.all fun e =>
+  let modern := orderEditions.drop 3 |>.contains e
+  ((retainedSyntax e).join).any fun tree =>
+    (retainedSource.evaluate e tree).isSome &&
+    (retainedSource.evaluate (if modern then .amended1993 else .amended1999) tree).isNone &&
+    ((termOccurrencesAt e).any fun entry =>
+      !entry.declaresTerm && entry.spelling == "国家安全") == modern
+
+open maintainPublicOrder in
+#guard orderEditions.all fun e =>
+  let modern := orderEditions.drop 3 |>.contains e
+  let run := fun actor category action target =>
+    orderDutiesOn e .established actor caseId namedPerson
+      (fun incident key => if incident == caseId && [category, action].contains key then .established else .negated)
+      (fun incident act obj => if incident == caseId && act == action && obj == target then .established else .negated)
+      (fun _ => .established) (fun who incident => if who == namedPerson && incident == caseId then .established else .negated)
+  (run state historicalActivity historicalClass securityResidual).any (fun row =>
+    row.1 == (if modern then .negated else .established)) &&
+  (run state modernActivity securityHarm nationalSecurity).any (fun row =>
+    row.1 == (if modern then .established else .negated)) &&
+  (run state modernActivity securityHarm publicSecurity).any (fun row => row.1 == .negated) &&
+  (run state sanctionActivity separateCrime sanctionResidual).any (fun row =>
+    row.2.1 == .established && row.2.2.1 == [(punish, .established), (rehabilitate, .established)]) &&
+  (run ⟨"other"⟩ sanctionActivity separateCrime sanctionResidual).any (fun row =>
+    row.1 == .negated && row.2.1 == .negated && row.2.2.1.all (·.2 == .negated) && row.2.2.2.2.2.2 == .negated)
+
+open maintainPublicOrder in
+#guard ([.established, .undetermined, .negated] : List FactStatus).all fun proof =>
+  (orderDutiesOn .amended2018 .established state caseId namedPerson
+    (fun _ key => if key == economicHarm then .established else .negated)
+    (fun _ act obj => if act != economicHarm then .negated
+      else if obj == economicDomain then .established else if obj == socialistEconomyCharacter then proof else .negated)
+    (fun _ => .established) (fun _ _ => .negated)).any fun row => row.2.1 == proof
 CNLAW-END-TESTS -/
