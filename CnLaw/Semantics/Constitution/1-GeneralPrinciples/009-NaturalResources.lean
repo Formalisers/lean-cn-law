@@ -94,9 +94,14 @@ formalized_article article9
               model_word stateOwnerMode : ObjectId := ⟨"cn.constitution.art9.stateOwnership"⟩ =>
                 { explanation := "国家所有是本句的默认归属，由后面的全民所有说明。", value := .term stateOwnerMode }
         | PUNCT "，"
-        | ADV "即"
+        | ADV "即" =>
+            model_word explicates :
+              (OrgId → ObjectId → ObjectId → PropertyAttribution (OrgId × ObjectId) ObjectId) :=
+              (fun owner legalMode publicMode => ⟨(owner, legalMode), publicMode⟩) =>
+              { explanation := "全民所有说明国家所有的性质，不增加第二个并列所有人。",
+                value := .term explicates }
         -- AI 层级原文：名词短语｜全民所有
-        | NOUN
+        | NOUN .appos
           | NOUN "全民" =>
               model_word allPeople : ObjectId := publicOwnershipFoundation.allPeopleOwner =>
                 { explanation := "归属在本句由国家所有说明，不等于另一个并列所有人。", value := .term allPeople }
@@ -107,12 +112,17 @@ formalized_article article9
                 model_phrase root_field ownershipByAll : ObjectId := resourceOwnership.allOwnedMode => node }
         , { description := "「全民所有」同位说明本句中的国家所有，不增加并列所有人。"
             formalization := fun node =>
+              model_phrase defaultOwnershipExplanation :
+                (PropertyAttribution (OrgId × ObjectId) ObjectId) :=
+                (resourceOwnership.explicates resourceOwnership.state resourceOwnership.stateOwnerMode
+                  resourceOwnership.ownershipByAll) =>
               model_phrase defaultOwner : (PropertyAttribution OrgId ObjectId) :=
-                ⟨resourceOwnership.state, resourceOwnership.ownershipByAll⟩ =>
+                ⟨defaultOwnershipExplanation.subject.1, defaultOwnershipExplanation.property⟩ =>
               model_phrase defaultOwnershipCharacter :
                 (PropertyAttribution OrgId (ObjectId × ObjectId × ObjectId × ObjectId)) :=
-                ⟨resourceOwnership.state, (resourceOwnership.defaultRelation, resourceOwnership.stateOwnerMode,
-                  resourceOwnership.allPeople, resourceOwnership.ownershipByAll)⟩ => node }
+                ⟨defaultOwnershipExplanation.subject.1, (resourceOwnership.defaultRelation,
+                  defaultOwnershipExplanation.subject.2, resourceOwnership.allPeople,
+                  defaultOwnershipExplanation.property)⟩ => node }
     | PUNCT "；"
     -- AI 层级原文：从句｜由法律规定属于集体所有的森林和山岭、草原、荒地、滩涂除外
     | S
@@ -272,7 +282,7 @@ formalized_article article9
                   if protectResources.guarantee == .duty then
                     protectResources.reasonableUse.activeStatus (force, check protectResources.resources)
                   else .undetermined) => node }
-      | PUNCT "，"
+      | PUNCT "，" []
       -- AI 层级原文：动词短语｜保护珍贵的动物和植物
       | VERB .conj
         | VERB "保护" =>

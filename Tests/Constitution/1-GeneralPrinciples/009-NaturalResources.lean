@@ -148,3 +148,10 @@ private def forestEvidence (key : CnLaw.Objects.ObjectId) :=
     (fun act place =>
       if place == prohibitEncroachment.resources && act == active then .established
       else if act == other then .negated else .undetermined) == .established)
+
+#guard resourceOwnership.defaultOwnershipExplanation.subject ==
+  (resourceOwnership.state, resourceOwnership.stateOwnerMode)
+#guard resourceOwnership.defaultOwnershipExplanation.property == resourceOwnership.ownershipByAll
+#guard resourceOwnership.defaultOwnershipCharacter.subject == resourceOwnership.state
+#guard resourceOwnership.defaultOwnershipCharacter.property.2.1 == resourceOwnership.stateOwnerMode
+#guard resourceOwnership.defaultOwnershipCharacter.property.2.2.2 == resourceOwnership.ownershipByAll
