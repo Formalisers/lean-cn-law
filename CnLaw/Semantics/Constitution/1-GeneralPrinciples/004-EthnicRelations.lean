@@ -467,7 +467,7 @@ formalized_article article4
                 (List (ObjectRelation Bool (ObjectId ⊕ ObjectId) (ObjectId × ObjectId))) :=
                 (minorityDevelopment.developmentFields.property.map fun domain =>
                   ⟨fun isArea => if isArea then .inl minorityDevelopment.beneficiaries
-                    else .inr domain, (minorityDevelopment.speedUp, minorityDevelopment.development)⟩) => node }
+                    else .inr domain, (minorityDevelopment.speedUp, minorityDevelopment.developmentFields.subject)⟩) => node }
       , { description := "国家是帮助主体，地区是受帮助对象，特点与需要均属于作为参照的少数民族。"
           formalization := fun node =>
             -- 国家有按特点和需要提供帮助的职责，不保证某一速度或结果。
@@ -1066,6 +1066,16 @@ open CnLaw.Semantics.Constitution.LocalOrgans (Unit autonomousOrganRole localCon
 open CnLaw.Organization CnLaw.Objects
 private def autonomy := regionalAutonomy.model.expected
 private def constituentState := autonomousAreasInState.model.expected
+
+private theorem equalStandingRequiresMembership
+    (membership : ObjectId → ObjectId → FactStatus) (group : ObjectId) :
+    ethnicEquality.equalStandingFor membership group =
+      match membership group ethnicEquality.community with
+      | .established => some ⟨group, ethnicEquality.relation⟩
+      | .negated | .undetermined => none := by
+  unfold ethnicEquality.equalStandingFor
+  cases membership group ethnicEquality.community <;> rfl
+
 #guard (ethnicEquality.equalStandingFor
   (fun _ category => if category == ethnicEquality.community then .established else .undetermined)
   ⟨"test.groupA"⟩).any (fun relation =>

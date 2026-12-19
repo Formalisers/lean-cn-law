@@ -27,6 +27,8 @@ private def equalityEffect : Option NKind := do
   let standing ← ethnicEquality.equalStandingFor (fun h category =>
     if h == group && category == m.community then .established else .undetermined) group
   guard (standing.subject == group && standing.property == m.relation)
+  guard ([Organization.FactStatus.negated, .undetermined].all fun status =>
+    (ethnicEquality.equalStandingFor (fun _ _ => status) group).isNone)
   return ethnicEquality.principle
 
 private def protectionEffect : Option NKind := do
