@@ -224,7 +224,9 @@ formalized_article article24
             let communist ← (tree.boundWordValueAt ⟨`communism, .coordination⟩ "共产主义" communism).join
             let dialectic ← (tree.boundWordValueAt ⟨`dialectical, .nominal⟩ "唯物主义" dialectical).join
             let history ← (tree.boundWordValueAt ⟨`historical, .nominal⟩ "唯物主义" historical).join
-            guard (values.isSome == (editionFamily.recordedFrom articleEditionDefaults.windows .amended2018).contains edition)
+            let advocate ← tree.boundWordValueAt ⟨`advocate, .predicate⟩ "倡导" advocate
+            let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended2018).contains edition
+            guard (values.isSome == modern && advocate.isSome == modern)
             return (state, values, opposition, fun (actor : OrgId) =>
               if actor == state then
                 values.toList.map (fun value => (.purpose, value)) ++
@@ -242,11 +244,17 @@ formalized_article article24
           node_version retained_from .amended2018 =>
             -- AI 层级原文：动词短语｜倡导社会主义核心价值观，
             (| VERB
-              | VERB "倡导"
+              | VERB "倡导" =>
+                  model_word advocate : ObjectId := ⟨"cn.constitution.art24.advocateCoreValues"⟩ at_slot ⟨`advocate, .predicate⟩ =>
+                    { explanation := "2018 年新加的行为，不替换各版共有的提倡公德。", value := .term advocate }
               -- AI 层级原文：名词短语｜社会主义核心价值观
               | NOUN
-                | NOUN "社会主义"
-                | ADJ "核心"
+                | NOUN "社会主义" =>
+                    model_word valuesIdeology : ObjectId := stateNature.ideology =>
+                      { explanation := "限定本句所倡导的价值观。", value := .term valuesIdeology }
+                | ADJ "核心" =>
+                    model_word coreCharacter : ObjectId := ⟨"cn.constitution.art24.coreCharacter"⟩ =>
+                      { explanation := "限定价值观的层级，不指代整款其余教育活动。", value := .term coreCharacter }
                 | NOUN "价值观" =>
                     model_word coreValues : ObjectId := ⟨"cn.constitution.art24.coreValues"⟩
                       at_slot ⟨`coreValues, .nominal⟩ =>
@@ -256,36 +264,58 @@ formalized_article article24
               | PUNCT "，")])
       -- AI 层级原文：动词短语｜提倡爱祖国、爱人民、爱劳动、爱科学、爱社会主义的公德
       | VERB
-        | VERB "提倡"
+        | VERB "提倡" =>
+            model_word promoteVirtue : ObjectId := ⟨"cn.constitution.art24.promoteCivicVirtue"⟩ =>
+              { explanation := "只表示提倡，不施加处罚。", value := .term promoteVirtue }
         -- AI 层级原文：名词短语｜爱祖国、爱人民、爱劳动、爱科学、爱社会主义的公德
         | NOUN
           -- AI 层级原文：动词短语·修饰｜爱祖国、爱人民、爱劳动、爱科学、爱社会主义的
           | VERB .adjunction
             -- AI 层级原文：动词短语｜爱祖国
             | VERB
-              | VERB "爱"
-              | NOUN "祖国"
+              | VERB "爱" =>
+                  model_word loveCountry : ObjectId := ⟨"cn.constitution.art24.civicCare"⟩ =>
+                    { explanation := "本支公德的行为，指向祖国。", value := .term loveCountry }
+              | NOUN "祖国" =>
+                  model_word homeland : ObjectId := ⟨"cn.constitution.art24.homeland"⟩ =>
+                    { explanation := "独立的公德指向。", value := .term homeland }
             | PUNCT "、"
             -- AI 层级原文：动词短语｜爱人民
             | VERB .conj
-              | VERB "爱"
+              | VERB "爱" =>
+                  model_word lovePeople : ObjectId := ⟨"cn.constitution.art24.civicCare"⟩ =>
+                    { explanation := "相同词仍须记录本处的对象人民。", value := .term lovePeople }
               | NOUN "人民" =>
-                  use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
+                  use_term popularSovereignty.peopleTerm =>
+                    model_word peopleCareTarget : ObjectId := ⟨"cn.constitution.art24.peopleCareTarget"⟩ =>
+                        { explanation := "本支以人民为公德的对象。", value := .term peopleCareTarget }
             | PUNCT "、"
             -- AI 层级原文：动词短语｜爱劳动
             | VERB .conj
-              | VERB "爱"
-              | NOUN "劳动"
+              | VERB "爱" =>
+                  model_word loveWork : ObjectId := ⟨"cn.constitution.art24.civicCare"⟩ =>
+                    { explanation := "作用于本支的劳动。", value := .term loveWork }
+              | NOUN "劳动" =>
+                  model_word labor : ObjectId := ⟨"cn.constitution.art24.labor"⟩ =>
+                    { explanation := "独立于爱科学的对象。", value := .term labor }
             | PUNCT "、"
             -- AI 层级原文：动词短语｜爱科学
             | VERB .conj
-              | VERB "爱"
-              | NOUN "科学"
+              | VERB "爱" =>
+                  model_word loveScience : ObjectId := ⟨"cn.constitution.art24.civicCare"⟩ =>
+                    { explanation := "作用于本支的科学。", value := .term loveScience }
+              | NOUN "科学" =>
+                  model_word science : ObjectId := ⟨"cn.constitution.art24.science"⟩ =>
+                    { explanation := "本处是提倡爱科学，不是奖励研究成果。", value := .term science }
             | PUNCT "、"
             -- AI 层级原文：动词短语｜爱社会主义
             | VERB .conj
-              | VERB "爱"
-              | NOUN "社会主义"
+              | VERB "爱" =>
+                  model_word loveSocialism : ObjectId := ⟨"cn.constitution.art24.civicCare"⟩ =>
+                    { explanation := "作用于本支的社会主义。", value := .term loveSocialism }
+              | NOUN "社会主义" =>
+                  model_word socialism : ObjectId := stateNature.ideology =>
+                    { explanation := "第五项公德的对象。", value := .term socialism }
             | PART "的"
           | NOUN "公德" =>
               model_word civicVirtue : ObjectId := ⟨"cn.constitution.art24.civicVirtue"⟩
@@ -332,7 +362,9 @@ formalized_article article24
                     at_slot ⟨`communism, .coordination⟩ =>
                       { explanation := "本组教育内容之一，不是个人行为禁令。", value := .term communism }
             | PART "的"
-          | NOUN "教育"
+          | NOUN "教育" =>
+              model_word publicProgram : ObjectId := ⟨"cn.constitution.art24.publicEducationProgram"⟩ =>
+                { explanation := "与四类教育内容共用。", value := .term publicProgram }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜进行辩证唯物主义和历史唯物主义的教育
       | VERB .conj
@@ -348,7 +380,9 @@ formalized_article article24
             | NOUN
               -- AI 层级原文：名词短语｜辩证唯物主义
               | NOUN
-                | ADJ "辩证"
+                | ADJ "辩证" =>
+                    model_word dialecticalAspect : ObjectId := ⟨"cn.constitution.art24.dialecticalAspect"⟩ at_slot ⟨`dialecticalAspect, .nominal⟩ =>
+                      { explanation := "限定第一种唯物主义教育内容。", value := .term dialecticalAspect }
                 | NOUN "唯物主义" =>
                     model_word dialectical : ObjectId := ⟨"cn.constitution.art24.dialectical"⟩
                       at_slot ⟨`dialectical, .nominal⟩ =>
@@ -356,13 +390,17 @@ formalized_article article24
               | CCONJ "和"
               -- AI 层级原文：名词短语｜历史唯物主义
               | NOUN .conj
-                | NOUN "历史"
+                | NOUN "历史" =>
+                    model_word historicalAspect : ObjectId := ⟨"cn.constitution.art24.historicalAspect"⟩ at_slot ⟨`historicalAspect, .nominal⟩ =>
+                      { explanation := "限定另一种内容。", value := .term historicalAspect }
                 | NOUN "唯物主义" =>
                     model_word historical : ObjectId := ⟨"cn.constitution.art24.historical"⟩
                       at_slot ⟨`historical, .nominal⟩ =>
                         { explanation := "本组教育内容之一，不是个人行为禁令。", value := .term historical }
             | PART "的"
-          | NOUN "教育"
+          | NOUN "教育" =>
+              model_word materialistProgram : ObjectId := ⟨"cn.constitution.art24.materialistProgram"⟩ =>
+                { explanation := "与前组的内容分开。", value := .term materialistProgram }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜反对资本主义的、封建主义的和其他的腐朽思想
       | VERB .conj
@@ -376,23 +414,52 @@ formalized_article article24
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜资本主义的
             | NOUN
-              | NOUN "资本主义"
+              | NOUN "资本主义" =>
+                  model_word capitalist : ObjectId := ⟨"cn.constitution.art24.capitalistThoughtAspect"⟩ =>
+                    { explanation := "限定思想，不直接判定某人的行为。", value := .term capitalist }
               | PART "的"
             | PUNCT "、"
             -- AI 层级原文：名词短语｜封建主义的
             | NOUN .conj
-              | NOUN "封建主义"
+              | NOUN "封建主义" =>
+                  model_word feudal : ObjectId := ⟨"cn.constitution.art24.feudalThoughtAspect"⟩ =>
+                    { explanation := "另一个政策反对类别，不直接处罚个人。", value := .term feudal }
               | PART "的"
             | CCONJ "和"
             -- AI 层级原文：名词短语｜其他的
             | NOUN .conj
-              | ADJ "其他"
+              | ADJ "其他" =>
+                  model_word remainingThought : ObjectId := ⟨"cn.constitution.art24.otherThoughtAspect"⟩ =>
+                    { explanation := "开放的其他类别，仍受腐朽一词限定。", value := .term remainingThought }
               | PART "的"
-          | ADJ "腐朽"
+          | ADJ "腐朽" =>
+              model_word corrupt : ObjectId := ⟨"cn.constitution.art24.corruptCharacter"⟩ =>
+                { explanation := "同时限定列举内容，不能按标签自动判定。", value := .term corrupt }
           | NOUN "思想" =>
               model_word corruptThought : ObjectId := ⟨"cn.constitution.art24.corruptThought"⟩
                 at_slot ⟨`corruptThought, .nominal⟩ =>
                   { explanation := "反对的对象，不凭思想名称推出对个人的禁令。", value := .term corruptThought }
     | PUNCT "。"
+
+open civicAdvocacy in
+/-- Read policy evidence only after the selected edition has established the
+exact retained clause. All values and topics below come from that clause's
+typed source nodes, not from a second list of policy or prohibition rules. -/
+def civicPolicyEvidenceAt (edition : Edition) (actor : OrgId)
+    (evidence : ObjectId → ObjectId → ObjectId → FactStatus) :
+    Option (List (NKind × ObjectId × FactStatus)) :=
+  (modelAt edition).map fun value =>
+    let (state, values, opposition, _, education) := value.expected
+    if actor == state then
+      values.toList.map (fun object => (NKind.purpose, object, evidence advocate object coreCharacter)) ++
+      [(loveCountry, homeland), (lovePeople, peopleCareTarget), (loveWork, labor),
+       (loveScience, science), (loveSocialism, socialism)].map
+        (fun (action, object) => (NKind.purpose, object, evidence promoteVirtue object action)) ++
+      education.flatMap (fun (action, subjects) =>
+        let program := if action == publicEducation then publicProgram else materialistProgram
+        subjects.map (fun subject => (NKind.duty, subject, evidence action program subject))) ++
+      [capitalist, feudal, remainingThought].map
+        (fun subject => (opposition, subject, evidence corruptThought subject corrupt))
+    else []
 
 end CnLaw.Semantics.Constitution.CivicEducation

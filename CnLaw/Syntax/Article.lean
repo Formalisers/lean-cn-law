@@ -3168,10 +3168,11 @@ macro_rules
             run_cmd validateRetainedSyntaxReferences $key $family $editions $retainedSyntax))
           let coverage := mkIdentFrom mapping (mapping.getId.str "retainedCoverageProof")
           -- This bound is local to elaborating a single closed equality.
-          -- It does not change the tested property, axioms, or audit budget.
+          -- Full multi-edition compilations can include longer, heavily annotated sentences.
+          -- This does not change the tested property, accepted axioms, or audit budget.
           clauseCommands := clauseCommands.push (← `(
             set_option maxRecDepth 4096 in
-            set_option maxHeartbeats 600000 in
+            set_option maxHeartbeats 900000 in
             @[legal_auxiliary "AI: reuse one kernel-checked retained coverage proof"]
             private theorem $coverage :
                 ArticleSentence.retainedCoverage $key $family $editions $retainedSource $retainedSyntax =

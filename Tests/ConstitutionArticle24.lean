@@ -82,3 +82,32 @@ private def eraseCoreValueModel (tree : ClauseTree ReviewTypeBinding) : ClauseTr
       if action == buildCivicCulture.implement && kind == buildCivicCulture.conventions
       then .established else .negated)).filter (·.2.2 == .established)
   == [(buildCivicCulture.implement, buildCivicCulture.conventions, .established)]
+
+private def detailedCivic (edition : Edition) :=
+  civicPolicyEvidenceAt edition civicAdvocacy.state (fun action object property =>
+      if action == civicAdvocacy.advocate && object == civicAdvocacy.coreValues &&
+        property == civicAdvocacy.coreCharacter then .established
+      else if action == civicAdvocacy.corruptThought && object == civicAdvocacy.feudal &&
+        property == civicAdvocacy.corrupt then .undetermined else .negated)
+
+#guard (detailedCivic .amended2004).any
+  (fun all => !(all.any (fun row => row.2.1 == civicAdvocacy.coreValues)))
+#guard (detailedCivic .amended2018).any
+  (fun all => all.contains (.purpose, civicAdvocacy.coreValues, .established) &&
+    all.contains (.purpose, civicAdvocacy.feudal, .undetermined) &&
+    all.all (fun row => row.1 != .prohibition && row.1 != .penalty))
+
+private def unbindCivicWord (key : Lean.Name) (tree : ClauseTree ReviewTypeBinding) :
+    ClauseTree ReviewTypeBinding :=
+  tree.fold fun label children =>
+    let result := match label with
+      | .terminal category token =>
+        if category.anchor.any (·.slot == key) then
+          .terminal { category with tokenLayout := .token, anchor := none } token
+        else label
+      | other => other
+    RoseTree.node result children
+#guard ((civicAdvocacy.retainedSyntax .amended2018).join).any fun original =>
+  let changed := unbindCivicWord `advocate original
+  (changed.components.map (·.text)) == (original.components.map (·.text)) &&
+    (civicAdvocacy.retainedSource.evaluate .amended2018 changed).isNone
