@@ -197,6 +197,7 @@ theorem art3_guiding_principles_iff (f : Art3Facts) :
 
 @[legal_model] structure Art4Facts where
   isMajorPolicyPlanOrProject : FactStatus
+  /-- 是否属“跨地区跨部门重大事项”（已含重大性综合外核，普通跨界例行联络为 `.negated`，重大性待查为 `.undetermined`）。 -/
   isCrossRegionOrCrossDeptMatter : FactStatus
   involvesImportantWorkImplementation : FactStatus
   reviewedOrCoordinatedByMechanism : FactStatus
@@ -806,30 +807,34 @@ theorem art15_smart_info_sharing_iff (f : Art15Facts) :
   deriving DecidableEq
 
 @[legal_model] structure Art16Result where
-  eligibleForStateSciTechSupport : FactStatus
+  /-- 第 16 条鼓励支持的重大科技问题研究政策维度（独立分项评价，不以具备协同创新或推广应用价值为前置资格）。 -/
+  majorResearchPolicyAligned : FactStatus
+  /-- 第 16 条协同创新与先进适用技术推广应用政策维度（独立分项评价）。 -/
+  collabInnovationAndTechAppPolicyAligned : FactStatus
   deriving DecidableEq
 
-/-- 第 16 条：国家鼓励支持生态保护修复、水沙运动调控、河床演变等重大科技问题研究与成果推广。 -/
+/-- 第 16 条：分项评价国家鼓励支持重大科技问题研究、加强协同创新与推广应用先进适用技术的促进型政策目标。 -/
 @[legal_model] def art16SciTechInnovationSupport : LegalModel (Art16Facts → Art16Result) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 16 "1"
       "国家鼓励、支持开展黄河流域生态保护与修复、水资源节约集约利用、水沙运动与调控、防沙治沙、泥沙综合利用、河流动力与河床演变、水土保持、水文、气候、污染防治等方面的重大科技问题研究，加强协同创新，推动关键性技术研究，推广应用先进适用技术，提升科技创新支撑能力。")
-    "面向流域重大科技问题并推进协同创新与先进适用技术推广的科研活动符合国家鼓励支持条件。"
-    "促进型条款，不创设强制科研资助给付请求权。"
+    "本条属促进型政策条款，分项评价重大科技问题研究与协同创新/成果推广应用两项政策维度，不将协同推广设为独立基础研究获国家鼓励的前置资格门槛。"
+    "促进型条款，不创设强制科研资助给付请求权，亦不对单一科研项目施加必须同时满足全部政策维度的资格限制。"
     (fun f =>
-      { eligibleForStateSciTechSupport :=
-          f.isPriorityBasinResearchDomain.and f.promotesCollaborativeInnovationAndTechApp })
-    (externalFacts := ["科研课题是否属法定重大科技问题领域及是否具协同创新或推广应用价值。"])
+      { majorResearchPolicyAligned := f.isPriorityBasinResearchDomain
+        collabInnovationAndTechAppPolicyAligned := f.promotesCollaborativeInnovationAndTechApp })
+    (externalFacts := ["科研课题是否属法定重大科技问题领域、以及是否涉及协同创新或先进适用技术推广应用（分项外核）。"])
 
 theorem art16_scitech_support_iff (f : Art16Facts) :
-    ((art16SciTechInnovationSupport.expected f).eligibleForStateSciTechSupport = .established ↔
-      f.isPriorityBasinResearchDomain = .established ∧
+    ((art16SciTechInnovationSupport.expected f).majorResearchPolicyAligned = .established ↔
+      f.isPriorityBasinResearchDomain = .established) ∧
+    ((art16SciTechInnovationSupport.expected f).majorResearchPolicyAligned = .negated ↔
+      f.isPriorityBasinResearchDomain = .negated) ∧
+    ((art16SciTechInnovationSupport.expected f).collabInnovationAndTechAppPolicyAligned = .established ↔
       f.promotesCollaborativeInnovationAndTechApp = .established) ∧
-    ((art16SciTechInnovationSupport.expected f).eligibleForStateSciTechSupport = .negated ↔
-      f.isPriorityBasinResearchDomain = .negated ∨
+    ((art16SciTechInnovationSupport.expected f).collabInnovationAndTechAppPolicyAligned = .negated ↔
       f.promotesCollaborativeInnovationAndTechApp = .negated) := by
-  simp [art16SciTechInnovationSupport, LegalModel.literal,
-    FactStatus.and_eq_established_iff, fs_and_eq_negated_iff]
+  simp [art16SciTechInnovationSupport, LegalModel.literal]
 
 @[legal_model] structure Art17Facts where
   systematicallyProtectsHeritage : FactStatus

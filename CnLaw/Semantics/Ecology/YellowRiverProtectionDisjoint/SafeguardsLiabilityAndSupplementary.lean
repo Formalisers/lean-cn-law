@@ -38,6 +38,7 @@ open CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint
 @[legal_model] structure Art100Facts where
   fiscalInvestmentIncreased : FactStatus
   fundsArrangedPerFiscalResponsibility : FactStatus
+  /-- 基金专项用途限制遵守状态（未设立基金且无支出时填 `.established`，存在挪用填 `.negated`，已支出但用途待查填 `.undetermined`；本字段不强制要求已经设立基金）。 -/
   fundUsedForDesignatedBasinPurposes : FactStatus
   deriving DecidableEq
 
@@ -214,6 +215,7 @@ theorem art103_responsibility_and_assessment_iff (f : Art103Facts) :
 
 @[legal_model] structure Art104Result where
   agencySupervisionAndTransparencyCompliant : FactStatus
+  /-- 第 2 款受保护的具体依法申请知情或举报控告行使行为判定（未提出申请或举报时为 `.negated`，仅表示该个案未发生对应行使行为，不否认单位和个人享有的法定权利，亦不替代核验机关实际保障义务）。 -/
   publicInfoAndReportingRightProtected : FactStatus
   deriving DecidableEq
 
@@ -693,7 +695,8 @@ theorem art120_criminal_liability_referral_iff (f : Art120Facts) :
 @[legal_model] structure Art121Facts where
   isMainChannelFromSourceToEstuary : FactStatus
   flowsDirectlyOrIndirectlyIntoMainstem : FactStatus
-  namedMajorTributary : Option MajorTributary
+  /-- 第（三）项明列十三条重要支流身份（`.named _` 命中十三条之一，`.excluded` 已查明排除全部十三条，`.unknown` 明列身份待核查）。 -/
+  namedMajorTributary : NamedMembership MajorTributary
   isOtherPrimaryMajorTributary : FactStatus
   inRiverManagementScopeWithFloodSedimentFunction : FactStatus
   historicallyInhabitedOrFarmedShoal : FactStatus
@@ -706,22 +709,23 @@ theorem art120_criminal_liability_referral_iff (f : Art120Facts) :
   isYellowRiverFloodplain : FactStatus
   deriving DecidableEq
 
-/-- 第 121 条：黄河干流、黄河支流、黄河重要支流（明列十三条一级支流）及黄河滩区四项法定用语界定。 -/
+/-- 第 121 条：黄河干流、黄河支流、黄河重要支流（明列十三条一级支流，显式区分命中、已排除与明列身份未知）及黄河滩区四项法定用语界定。 -/
 @[legal_model] def art121StatutoryDefinitions : LegalModel (Art121Facts → Art121Result) :=
   LegalModel.literal
     art121MajorTributaries.reading.source
-    "精确界定黄河干流（含入海流路）、支流（直接或间接流入干流）、重要支流（明列十三条一级支流及其他依法认定一级支流）与黄河滩区（河道管理范围内具行洪滞洪沉沙功能且历史形成居住耕种滩地）。"
+    "精确界定黄河干流（含入海流路）、支流（直接或间接流入干流）、重要支流（明列十三条一级支流及其他依法认定一级支流，明列身份待查且排除其他一级重要支流时保持 `.undetermined`）与黄河滩区（河道管理范围内具行洪滞洪沉沙功能且历史形成居住耕种滩地）。"
     "法定用语定义条文，为第 26、37、50、63、66、70、111 条等提供统一基础概念边界。"
     (fun f =>
       let inNamed : FactStatus := match f.namedMajorTributary with
-        | some t => FactStatus.ofBool (decide (t ∈ art121MajorTributaries.expected))
-        | none => .negated
+        | .named t => FactStatus.ofBool (decide (t ∈ art121MajorTributaries.expected))
+        | .excluded => .negated
+        | .unknown => .undetermined
       { isYellowRiverMainstem := f.isMainChannelFromSourceToEstuary
         isYellowRiverTributary := f.flowsDirectlyOrIndirectlyIntoMainstem
         isYellowRiverMajorTributary := inNamed.or f.isOtherPrimaryMajorTributary
         isYellowRiverFloodplain :=
           f.inRiverManagementScopeWithFloodSedimentFunction.and f.historicallyInhabitedOrFarmedShoal })
-    (externalFacts := ["主河段属性、直接/间接汇入干流属性、重要支流名录及滩区历史居住耕种与行洪滞洪沉沙功能核定状态。"])
+    (externalFacts := ["主河段属性、直接/间接汇入干流属性、明列十三条重要支流身份（区分命中/已排除/未知）及其他一级重要支流属性、滩区历史居住耕种与行洪滞洪沉沙功能核定状态。"])
 
 theorem art121_statutory_definitions_iff (f : Art121Facts) :
     ((art121StatutoryDefinitions.expected f).isYellowRiverMainstem = .established ↔
@@ -733,9 +737,9 @@ theorem art121_statutory_definitions_iff (f : Art121Facts) :
     ((art121StatutoryDefinitions.expected f).isYellowRiverTributary = .negated ↔
       f.flowsDirectlyOrIndirectlyIntoMainstem = .negated) ∧
     ((art121StatutoryDefinitions.expected f).isYellowRiverMajorTributary = .established ↔
-      f.namedMajorTributary.isSome = true ∨ f.isOtherPrimaryMajorTributary = .established) ∧
+      (∃ t, f.namedMajorTributary = .named t) ∨ f.isOtherPrimaryMajorTributary = .established) ∧
     ((art121StatutoryDefinitions.expected f).isYellowRiverMajorTributary = .negated ↔
-      f.namedMajorTributary = none ∧ f.isOtherPrimaryMajorTributary = .negated) ∧
+      f.namedMajorTributary = .excluded ∧ f.isOtherPrimaryMajorTributary = .negated) ∧
     ((art121StatutoryDefinitions.expected f).isYellowRiverFloodplain = .established ↔
       f.inRiverManagementScopeWithFloodSedimentFunction = .established ∧
       f.historicallyInhabitedOrFarmedShoal = .established) ∧
@@ -743,13 +747,17 @@ theorem art121_statutory_definitions_iff (f : Art121Facts) :
       f.inRiverManagementScopeWithFloodSedimentFunction = .negated ∨
       f.historicallyInhabitedOrFarmedShoal = .negated) := by
   cases ht : f.namedMajorTributary with
-  | none =>
+  | named t =>
+    have hmem : t ∈ art121MajorTributaries.expected := by cases t <;> decide
+    simp [art121StatutoryDefinitions, LegalModel.literal, ht, hmem, FactStatus.ofBool,
+      FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
+      fs_or_eq_established_iff, FactStatus.or_eq_negated_iff]
+  | excluded =>
     simp [art121StatutoryDefinitions, LegalModel.literal, ht,
       FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
       fs_or_eq_established_iff, FactStatus.or_eq_negated_iff]
-  | some t =>
-    have hmem : t ∈ art121MajorTributaries.expected := by cases t <;> decide
-    simp [art121StatutoryDefinitions, LegalModel.literal, ht, hmem, FactStatus.ofBool,
+  | unknown =>
+    simp [art121StatutoryDefinitions, LegalModel.literal, ht,
       FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
       fs_or_eq_established_iff, FactStatus.or_eq_negated_iff]
 

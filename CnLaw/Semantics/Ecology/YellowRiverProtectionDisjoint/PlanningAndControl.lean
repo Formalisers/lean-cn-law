@@ -100,6 +100,8 @@ theorem art21_basin_development_plan_iff (f : Art21Facts) :
 /-! ## 第 22 条：黄河流域国土空间规划（三线划定与专项衔接） -/
 
 @[legal_model] structure Art22Facts where
+  /-- 第 1 款：是否由国务院自然资源主管部门会同国务院有关部门组织编制。 -/
+  jointlyDraftedByNaturalResourcesAndDepts : FactStatus
   delineatedPermanentFarmland : FactStatus
   delineatedEcoRedline : FactStatus
   delineatedUrbanDevBoundary : FactStatus
@@ -115,17 +117,17 @@ theorem art21_basin_development_plan_iff (f : Art21Facts) :
   localSpatialPlanCompliant : FactStatus
   deriving DecidableEq
 
-/-- 第 22 条：划定永久基本农田、生态保护红线、城镇开发边界报国务院批准，涉空间利用专项规划相衔接，地方国土空间规划按程序报批。 -/
+/-- 第 22 条：国务院自然资源主管部门会同有关部门组织编制、划定永久基本农田、生态保护红线、城镇开发边界报国务院批准，涉空间利用专项规划相衔接，地方国土空间规划按程序报批。 -/
 @[legal_model] def art22TerritorialSpatialPlan : LegalModel (Art22Facts → Art22Result) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 22 "1"
       "国务院自然资源主管部门应当会同国务院有关部门组织编制黄河流域国土空间规划，科学有序统筹安排黄河流域农业、生态、城镇等功能空间，划定永久基本农田、生态保护红线、城镇开发边界，优化国土空间结构和布局，统领黄河流域国土空间利用任务，报国务院批准后实施。涉及黄河流域国土空间利用的专项规划应当与黄河流域国土空间规划相衔接。")
-    "流域国土空间规划须完整划定三条控制线并报国务院批准；涉流域国土空间利用的专项规划须与之衔接；地方规划须按规定程序报批。"
-    "三条控制线缺一不可。"
+    "流域国土空间规划须由国务院自然资源主管部门会同国务院有关部门组织编制、完整划定三条控制线并报国务院批准；涉流域国土空间利用的专项规划须与之衔接；地方规划须按规定程序报批。"
+    "法定会同编制主体、三条控制线与国务院批准均不可或缺。"
     (fun f =>
       { basinSpatialPlanCompliant := FactStatus.all
-          [f.delineatedPermanentFarmland, f.delineatedEcoRedline,
-           f.delineatedUrbanDevBoundary, f.approvedByStateCouncil]
+          [f.jointlyDraftedByNaturalResourcesAndDepts, f.delineatedPermanentFarmland,
+           f.delineatedEcoRedline, f.delineatedUrbanDevBoundary, f.approvedByStateCouncil]
         specialPlanAlignmentCompliant :=
           fsImplies f.involvesBasinSpatialUse f.specialPlanAlignedWithSpatialPlan
         localSpatialPlanCompliant := f.localSpatialPlanApprovedPerProcedure })
@@ -133,13 +135,15 @@ theorem art21_basin_development_plan_iff (f : Art21Facts) :
       (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 22 "2"
         "黄河流域县级以上地方人民政府组织编制本行政区域的国土空间规划，按照规定的程序报经批准后实施。")
       "第 22 条第 2 款地方国土空间规划报批"])
-    (externalFacts := ["三线划定情况、国务院批准状态、专项规划涉空间利用属性及衔接情况、地方规划报批状态。"])
+    (externalFacts := ["国务院自然资源主管部门是否会同有关部门组织编制、三线划定情况、国务院批准状态、专项规划涉空间利用属性及衔接情况、地方规划报批状态。"])
 
 theorem art22_territorial_spatial_plan_iff (f : Art22Facts) :
     ((art22TerritorialSpatialPlan.expected f).basinSpatialPlanCompliant = .established ↔
+      f.jointlyDraftedByNaturalResourcesAndDepts = .established ∧
       f.delineatedPermanentFarmland = .established ∧ f.delineatedEcoRedline = .established ∧
       f.delineatedUrbanDevBoundary = .established ∧ f.approvedByStateCouncil = .established) ∧
     ((art22TerritorialSpatialPlan.expected f).basinSpatialPlanCompliant = .negated ↔
+      f.jointlyDraftedByNaturalResourcesAndDepts = .negated ∨
       f.delineatedPermanentFarmland = .negated ∨ f.delineatedEcoRedline = .negated ∨
       f.delineatedUrbanDevBoundary = .negated ∨ f.approvedByStateCouncil = .negated) ∧
     ((art22TerritorialSpatialPlan.expected f).specialPlanAlignmentCompliant = .established ↔

@@ -173,35 +173,46 @@ theorem art48_groundwater_control_indicators_iff (f : Art48Facts) :
   /-- 同口径整数 `(实际用水量, 适用强制性用水定额)`；`none` 表示尚未核定。 -/
   usageAndMandatoryQuota : Option (Nat × Nat)
   techRetrofitCompletedOnTime : FactStatus
+  /-- 第 1 款：国家制定强制性用水定额是否已依法征求各方意见并按《标准化法》执行。 -/
   nationalQuotaConsultedAllParties : FactStatus
-  localQuotaStricterOrSupplemental : FactStatus
+  /-- 第 2 款：国家用水定额是否已就该项目作出规定（`.established` 为已有国标须检验更严，`.negated` 为国标未作规定可补充制定）。 -/
+  nationalQuotaSpecifiedForItem : FactStatus
+  /-- 第 2 款：省级政府是否按照深度节水控水要求制定地方用水定额。 -/
+  provincialDeepConservationBasis : FactStatus
+  /-- 第 2 款：已有国家用水定额时，地方定额是否严格严于国家用水定额。 -/
+  localQuotaStricterThanNational : FactStatus
   deriving DecidableEq
 
 @[legal_model] structure Art52Result where
   coveredByMandatoryQuotaZone : FactStatus
   exceedsMandatoryQuota : FactStatus
   techRetrofitDutyTriggered : FactStatus
-  quotaExecutionCompliant : FactStatus
+  /-- 第 3 款超定额后限期节水技术改造补救义务的履行状态（仅评价是否未超额或已按期完成技改补救，不将补救完成解读为从未超额；第 114 条区分超额与逾期未改）。 -/
+  techRetrofitRemedyCompliant : FactStatus
+  /-- 第 1 款国家强制性用水定额制定程序（征求意见与《标准化法》执行）合规状态，独立于第 2 款地方定额授权。 -/
+  nationalQuotaProcedureCompliant : FactStatus
+  /-- 第 2 款省级地方用水定额授权状态（国家未规定时依深度节水控水要求即可补充制定，已有国标时须严格严于国家定额，不系于第 1 款国家征询状态）。 -/
   localQuotaAuthorized : FactStatus
   deriving DecidableEq
 
-/-- 第 52 条：强制性用水定额制定程序、地方更严或补充定额授权，以及流域及流域外其他黄河供水区县级区域用水单位超定额限期节水技术改造义务。 -/
+/-- 第 52 条：分立建模第 1 款国家强制性用水定额制定程序、第 2 款省级更严或补充地方定额授权，以及第 3 款流域及流域外其他黄河供水区县级区域用水单位超定额限期节水技术改造义务。 -/
 @[legal_model] def art52MandatoryWaterQuota : LegalModel (Art52Facts → Art52Result) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 52 "3"
       "黄河流域以及黄河流经省、自治区其他黄河供水区相关县级行政区域的用水单位，应当严格执行强制性用水定额；超过强制性用水定额的，应当限期实施节水技术改造。")
-    "本款适用地域显式扩及流域外黄河流经省区其他黄河供水区相关县级行政区域；用水量严格大于强制性定额（`quota < used`）即触发限期节水技术改造义务，恰好等于定额不触发超定额改造。"
-    "逾期未实施改造的罚则见社区在途 PR 所涉第 114 条，此处不重复建模罚则。"
+    "本款适用地域显式扩及流域外黄河流经省区其他黄河供水区相关县级行政区域；用水量严格大于强制性定额（`quota < used`）即触发限期节水技术改造义务，恰好等于定额不触发超定额改造；第 1 款国家定额制定程序与第 2 款省级收严/补缺地方定额授权分立评价。"
+    "`techRetrofitRemedyCompliant` 仅刻画超定额限期技改补救履行，不将按期技改等同于从未超额；逾期未实施改造的罚则见社区在途 PR 所涉第 114 条，此处不重复建模罚则。"
     (fun f =>
       let inZone := f.inYellowRiverBasin.or f.inOtherYellowRiverSupplyZoneCounty
       let exceeds := gtPairNatStatus f.usageAndMandatoryQuota
       let trig := inZone.and exceeds
+      let localSubstantive := fsImplies f.nationalQuotaSpecifiedForItem f.localQuotaStricterThanNational
       { coveredByMandatoryQuotaZone := inZone
         exceedsMandatoryQuota := exceeds
         techRetrofitDutyTriggered := trig
-        quotaExecutionCompliant := fsImplies trig f.techRetrofitCompletedOnTime
-        localQuotaAuthorized :=
-          f.nationalQuotaConsultedAllParties.and f.localQuotaStricterOrSupplemental })
+        techRetrofitRemedyCompliant := fsImplies trig f.techRetrofitCompletedOnTime
+        nationalQuotaProcedureCompliant := f.nationalQuotaConsultedAllParties
+        localQuotaAuthorized := f.provincialDeepConservationBasis.and localSubstantive })
     (supporting :=
       [.related (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 52 "1"
           "国家在黄河流域实行强制性用水定额管理制度。国务院水行政、标准化主管部门应当会同国务院发展改革部门组织制定黄河流域高耗水工业和服务业强制性用水定额。制定强制性用水定额应当征求国务院有关部门、黄河流域省级人民政府、企业事业单位和社会公众等方面的意见，并依照《中华人民共和国标准化法》的有关规定执行。")
@@ -209,7 +220,7 @@ theorem art48_groundwater_control_indicators_iff (f : Art48Facts) :
        .related (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 52 "2"
           "黄河流域省级人民政府按照深度节水控水要求，可以制定严于国家用水定额的地方用水定额；国家用水定额未作规定的，可以补充制定地方用水定额。")
           "第 52 条第 2 款地方更严或补充用水定额授权"])
-    (externalFacts := ["所在区域属流域或供水区、同口径实际用水量与强制定额、限期改造状态及定额制定合规性。"])
+    (externalFacts := ["所在区域属流域或供水区、同口径实际用水量与强制定额、限期改造履行状态、第 1 款国家定额征询程序状态、国家是否已有该项定额、省级深度节水控水要求及地方定额是否严于国标。"])
 
 theorem art52_mandatory_water_quota_iff (f : Art52Facts) :
     ((art52MandatoryWaterQuota.expected f).coveredByMandatoryQuotaZone = .established ↔
@@ -226,29 +237,42 @@ theorem art52_mandatory_water_quota_iff (f : Art52Facts) :
     ((art52MandatoryWaterQuota.expected f).techRetrofitDutyTriggered = .negated ↔
       (f.inYellowRiverBasin = .negated ∧ f.inOtherYellowRiverSupplyZoneCounty = .negated) ∨
       ∃ u q, f.usageAndMandatoryQuota = some (u, q) ∧ u ≤ q) ∧
-    ((art52MandatoryWaterQuota.expected f).quotaExecutionCompliant = .established ↔
+    ((art52MandatoryWaterQuota.expected f).techRetrofitRemedyCompliant = .established ↔
       (f.inYellowRiverBasin = .negated ∧ f.inOtherYellowRiverSupplyZoneCounty = .negated) ∨
       (∃ u q, f.usageAndMandatoryQuota = some (u, q) ∧ u ≤ q) ∨
       f.techRetrofitCompletedOnTime = .established) ∧
-    ((art52MandatoryWaterQuota.expected f).quotaExecutionCompliant = .negated ↔
+    ((art52MandatoryWaterQuota.expected f).techRetrofitRemedyCompliant = .negated ↔
       (f.inYellowRiverBasin = .established ∨ f.inOtherYellowRiverSupplyZoneCounty = .established) ∧
       (∃ u q, f.usageAndMandatoryQuota = some (u, q) ∧ q < u) ∧
       f.techRetrofitCompletedOnTime = .negated) ∧
+    ((art52MandatoryWaterQuota.expected f).nationalQuotaProcedureCompliant = .established ↔
+      f.nationalQuotaConsultedAllParties = .established) ∧
+    ((art52MandatoryWaterQuota.expected f).nationalQuotaProcedureCompliant = .negated ↔
+      f.nationalQuotaConsultedAllParties = .negated) ∧
     ((art52MandatoryWaterQuota.expected f).localQuotaAuthorized = .established ↔
-      f.nationalQuotaConsultedAllParties = .established ∧
-      f.localQuotaStricterOrSupplemental = .established) ∧
+      f.provincialDeepConservationBasis = .established ∧
+      (f.nationalQuotaSpecifiedForItem = .negated ∨ f.localQuotaStricterThanNational = .established)) ∧
     ((art52MandatoryWaterQuota.expected f).localQuotaAuthorized = .negated ↔
-      f.nationalQuotaConsultedAllParties = .negated ∨
-      f.localQuotaStricterOrSupplemental = .negated) := by
+      f.provincialDeepConservationBasis = .negated ∨
+      (f.nationalQuotaSpecifiedForItem = .established ∧ f.localQuotaStricterThanNational = .negated)) := by
   simp [art52MandatoryWaterQuota, LegalModel.literal, gtPairNatStatus_spec,
     FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
     fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
     fs_implies_eq_established_iff, fs_implies_eq_negated_iff, and_assoc, or_assoc]
 
+/-- 第 52 条第 1、2 款主体程序隔离定理：对任意第 1 款国家定额征询状态 `n`，省级在国家未作规定时依深度节水控水要求补充制定地方定额的授权恒成立；
+在国家已有定额时，地方定额授权恒取决于是否严格严于国标，不随国家征询状态 `n` 改变。 -/
+theorem art52_local_quota_independent_of_national_consultation
+    (b s t n stricter : FactStatus) (u : Option (Nat × Nat)) :
+    (art52MandatoryWaterQuota.expected ⟨b, s, u, t, n, .negated, .established, stricter⟩).localQuotaAuthorized = .established ∧
+    (art52MandatoryWaterQuota.expected ⟨b, s, u, t, n, .established, .established, stricter⟩).localQuotaAuthorized = stricter := by
+  cases stricter <;>
+    simp [art52MandatoryWaterQuota, LegalModel.literal, fsImplies, FactStatus.not, FactStatus.or, FactStatus.and]
+
 /-- 第 52 条第 3 款精确边界定理：恰好等于定额 `q` 不触发改造，超出 1 个单位 `q + 1` 即触发限期节水技术改造。 -/
-theorem art52_quota_exact_edges (q : Nat) (t n l : FactStatus) :
-    (art52MandatoryWaterQuota.expected ⟨.established, .negated, some (q, q), t, n, l⟩).techRetrofitDutyTriggered = .negated ∧
-    (art52MandatoryWaterQuota.expected ⟨.established, .negated, some (q + 1, q), t, n, l⟩).techRetrofitDutyTriggered = .established := by
+theorem art52_quota_exact_edges (q : Nat) (t n ns p l : FactStatus) :
+    (art52MandatoryWaterQuota.expected ⟨.established, .negated, some (q, q), t, n, ns, p, l⟩).techRetrofitDutyTriggered = .negated ∧
+    (art52MandatoryWaterQuota.expected ⟨.established, .negated, some (q + 1, q), t, n, ns, p, l⟩).techRetrofitDutyTriggered = .established := by
   have h1 : ¬ q < q := by omega
   have h2 : q < q + 1 := by omega
   simp [art52MandatoryWaterQuota, LegalModel.literal, gtPairNatStatus, h1, h2,
@@ -347,7 +371,9 @@ theorem art2_art52_art53_external_water_supply_zone_asymmetry
       { inYellowRiverBasin := .negated, inOtherYellowRiverSupplyZoneCounty := .established,
         usageAndMandatoryQuota := some (q + 1, q), techRetrofitCompletedOnTime := .negated,
         nationalQuotaConsultedAllParties := .established,
-        localQuotaStricterOrSupplemental := .established }).techRetrofitDutyTriggered = .established ∧
+        nationalQuotaSpecifiedForItem := .established,
+        provincialDeepConservationBasis := .established,
+        localQuotaStricterThanNational := .established }).techRetrofitDutyTriggered = .established ∧
     (art53QuotaVerificationAndOnlineMetering.expected
       { inYellowRiverBasin := .negated, inOtherYellowRiverSupplyZoneCounty := .established,
         verifiedVolumeMeetsQuota := .established, intakeAndScaleThreshold := some (s, s),
@@ -389,6 +415,8 @@ theorem art2_art52_art53_external_water_supply_zone_asymmetry
   category : Option WaterPricingCategory
   applicablePricingMechanismApplied : FactStatus
   isHighSavingPotentialProduct : FactStatus
+  /-- 第 2 款：用水产品是否同时满足“使用面广”要件（与节水潜力大合取触发水效标识管理）。 -/
+  isWidelyUsedProduct : FactStatus
   waterEfficiencyLabelApplied : FactStatus
   isLowWaterEfficiencyProduct : FactStatus
   phasedOutWithinDeadline : FactStatus
@@ -400,26 +428,27 @@ theorem art2_art52_art53_external_water_supply_zone_asymmetry
   lowEfficiencyPhaseOutCompliant : FactStatus
   deriving DecidableEq
 
-/-- 第 56 条：分类水价体系落实及用水产品水效标识与低水效产品限期淘汰。 -/
+/-- 第 56 条：分类水价体系落实及节水潜力大且使用面广用水产品的水效标识管理、低水效产品限期淘汰。 -/
 @[legal_model] def art56WaterPricingAndEfficiencyLabel : LegalModel (Art56Facts → Art56Result) :=
   LegalModel.literal
     art56PricingCategories.reading.source
-    "各类用水主体须按对应分类水价机制计价；节水潜力大、使用面广的产品须实施水效标识管理，低水效等级产品须限期淘汰。"
+    "各类用水主体须按对应分类水价机制计价；同时满足节水潜力大且使用面广的用水产品须实施水效标识管理（仅潜力大而不广用者不触发标识违反，广用性未知且未标识保持待核）；低水效等级产品须限期淘汰。"
     "具体加价幅度由价格主管与水行政部门按权限制定。"
     (fun f =>
       let pricingOk := match f.category with
         | none => .undetermined
         | some _ => f.applicablePricingMechanismApplied
+      let labelingScope := f.isHighSavingPotentialProduct.and f.isWidelyUsedProduct
       { waterPricingCompliant := pricingOk
         waterEfficiencyLabelingCompliant :=
-          fsImplies f.isHighSavingPotentialProduct f.waterEfficiencyLabelApplied
+          fsImplies labelingScope f.waterEfficiencyLabelApplied
         lowEfficiencyPhaseOutCompliant :=
           fsImplies f.isLowWaterEfficiencyProduct f.phasedOutWithinDeadline })
     (supporting := [.related
       (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 56 "2"
         "国家在黄河流域对节水潜力大、使用面广的用水产品实行水效标识管理，限期淘汰水效等级较低的用水产品，培育合同节水等节水市场。")
       "第 56 条第 2 款水效标识管理与低水效产品限期淘汰"])
-    (externalFacts := ["用水分类及对应水价执行状态、产品水效标识与低水效产品淘汰执行状态。"])
+    (externalFacts := ["用水分类及对应水价执行状态、产品节水潜力大与使用面广两项事实及水效标识状态、低水效产品淘汰执行状态。"])
 
 theorem art56_water_pricing_and_efficiency_label_iff (f : Art56Facts) :
     ((art56WaterPricingAndEfficiencyLabel.expected f).waterPricingCompliant = .established ↔
@@ -427,9 +456,11 @@ theorem art56_water_pricing_and_efficiency_label_iff (f : Art56Facts) :
     ((art56WaterPricingAndEfficiencyLabel.expected f).waterPricingCompliant = .negated ↔
       f.category.isSome = true ∧ f.applicablePricingMechanismApplied = .negated) ∧
     ((art56WaterPricingAndEfficiencyLabel.expected f).waterEfficiencyLabelingCompliant = .established ↔
-      f.isHighSavingPotentialProduct = .negated ∨ f.waterEfficiencyLabelApplied = .established) ∧
+      f.isHighSavingPotentialProduct = .negated ∨ f.isWidelyUsedProduct = .negated ∨
+      f.waterEfficiencyLabelApplied = .established) ∧
     ((art56WaterPricingAndEfficiencyLabel.expected f).waterEfficiencyLabelingCompliant = .negated ↔
-      f.isHighSavingPotentialProduct = .established ∧ f.waterEfficiencyLabelApplied = .negated) ∧
+      f.isHighSavingPotentialProduct = .established ∧ f.isWidelyUsedProduct = .established ∧
+      f.waterEfficiencyLabelApplied = .negated) ∧
     ((art56WaterPricingAndEfficiencyLabel.expected f).lowEfficiencyPhaseOutCompliant = .established ↔
       f.isLowWaterEfficiencyProduct = .negated ∨ f.phasedOutWithinDeadline = .established) ∧
     ((art56WaterPricingAndEfficiencyLabel.expected f).lowEfficiencyPhaseOutCompliant = .negated ↔
@@ -437,10 +468,12 @@ theorem art56_water_pricing_and_efficiency_label_iff (f : Art56Facts) :
   cases hc : f.category with
   | none =>
     simp [art56WaterPricingAndEfficiencyLabel, LegalModel.literal, hc,
-      fs_implies_eq_established_iff, fs_implies_eq_negated_iff]
+      FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
+      fs_implies_eq_established_iff, fs_implies_eq_negated_iff, and_assoc, or_assoc]
   | some c =>
     simp [art56WaterPricingAndEfficiencyLabel, LegalModel.literal, hc,
-      fs_implies_eq_established_iff, fs_implies_eq_negated_iff]
+      FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
+      fs_implies_eq_established_iff, fs_implies_eq_negated_iff, and_assoc, or_assoc]
 
 /-! ## 第 57–59 条：两级饮用水水源保护、跨流域调水双区统筹与非常规水优先利用 -/
 

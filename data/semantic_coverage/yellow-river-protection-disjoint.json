@@ -235,6 +235,12 @@
   },
   {
     "law_id": "cn_07_022",
+    "article": "37",
+    "module": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.EcologicalProtection",
+    "theorem": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.EcologicalProtection.art37_major_lake_not_bound_by_p3_and_p1_p2_separated"
+  },
+  {
+    "law_id": "cn_07_022",
     "article": "38",
     "module": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.EcologicalProtection",
     "theorem": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.EcologicalProtection.art38_protected_areas_and_flood_compat_iff"
@@ -304,6 +310,12 @@
     "article": "52",
     "module": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.WaterConservation",
     "theorem": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.WaterConservation.art2_art52_art53_external_water_supply_zone_asymmetry"
+  },
+  {
+    "law_id": "cn_07_022",
+    "article": "52",
+    "module": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.WaterConservation",
+    "theorem": "CnLaw.Semantics.Ecology.YellowRiverProtectionDisjoint.WaterConservation.art52_local_quota_independent_of_national_consultation"
   },
   {
     "law_id": "cn_07_022",

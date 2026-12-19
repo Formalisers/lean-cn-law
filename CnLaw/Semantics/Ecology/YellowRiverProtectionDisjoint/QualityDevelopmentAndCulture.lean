@@ -184,7 +184,8 @@ theorem art85_eco_livable_rural_development_iff (f : Art85Facts) :
   isHighWaterUse : FactStatus
   isHighPollution : FactStatus
   isHighEnergyConsumption : FactStatus
-  namedIndustry : Option CleanerProductionIndustry
+  /-- 第 2 款六大明列行业身份（`.named _` 命中明列行业，`.excluded` 已查明排除全部六大行业，`.unknown` 明列身份尚待核查）。 -/
+  namedIndustry : NamedMembership CleanerProductionIndustry
   isOtherMandatoryAuditIndustry : FactStatus
   cleanerProductionAndMandatoryAuditDone : FactStatus
   localGovPromotesCleanRetrofit : FactStatus
@@ -197,17 +198,15 @@ theorem art85_eco_livable_rural_development_iff (f : Art85Facts) :
   localGreenManufacturingCompliant : FactStatus
   deriving DecidableEq
 
-/-- 第 86 条：严格限制高耗水、高污染或者高耗能项目；六大重点行业强制性清洁生产审核；地方政府推动企业清洁化改造。 -/
+/-- 第 86 条：严格限制高耗水、高污染或者高耗能项目；六大重点行业强制性清洁生产审核（显式区分命中、已排除与明列身份未知）；地方政府推动企业清洁化改造。 -/
 @[legal_model] def art86IndustrialLayoutAndCleanerProduction : LegalModel (Art86Facts → Art86Result) :=
   LegalModel.literal
     (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 86 "1"
       "黄河流域产业结构和布局应当与黄河流域生态系统和资源环境承载能力相适应。严格限制在黄河流域布局高耗水、高污染或者高耗能项目。")
-    "高耗水、高污染、高耗能三者具备其一即触发严格限制布局；属煤炭、火电、钢铁、焦化、化工、有色金属等行业即触发清洁生产与强制性清洁生产审核义务。"
-    "严格保留第 1 款“或者”析取逻辑及第 2 款六行业明列范围。"
+    "高耗水、高污染、高耗能三者具备其一即触发严格限制布局；属煤炭、火电、钢铁、焦化、化工、有色金属等行业即触发清洁生产与强制性清洁生产审核义务，明列行业身份未查明且排除其他行业时保持 `.undetermined`。"
+    "严格保留第 1 款“或者”析取逻辑及第 2 款六行业明列范围与三态未知保留。"
     (fun f =>
-      let inNamed : FactStatus := match f.namedIndustry with
-        | some _ => .established
-        | none => .negated
+      let inNamed : FactStatus := namedMembershipStatus f.namedIndustry
       let reqAudit := inNamed.or f.isOtherMandatoryAuditIndustry
       { strictProjectRestrictionTriggered :=
           fsAny [f.isHighWaterUse, f.isHighPollution, f.isHighEnergyConsumption]
@@ -220,7 +219,7 @@ theorem art85_eco_livable_rural_development_iff (f : Art85Facts) :
        .related (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 86 "3"
           "黄河流域县级以上地方人民政府应当采取措施，推动企业实施清洁化改造，组织推广应用工业节能、资源综合利用等先进适用的技术装备，完善绿色制造体系。")
           "第 86 条第 3 款地方政府清洁化改造与绿色制造体系"])
-    (externalFacts := ["项目三高属性、所属行业、清洁生产与强制审核履行状态及地方清洁化改造推进状态。"])
+    (externalFacts := ["项目三高属性、是否命中六大明列行业（区分命中/已排除/未知）、是否属其他强制审核行业、清洁生产与强制审核履行状态及地方清洁化改造推进状态。"])
 
 theorem art86_industrial_layout_and_cleaner_production_iff (f : Art86Facts) :
     ((art86IndustrialLayoutAndCleanerProduction.expected f).strictProjectRestrictionTriggered = .established ↔
@@ -230,27 +229,31 @@ theorem art86_industrial_layout_and_cleaner_production_iff (f : Art86Facts) :
       f.isHighWaterUse = .negated ∧ f.isHighPollution = .negated ∧
       f.isHighEnergyConsumption = .negated) ∧
     ((art86IndustrialLayoutAndCleanerProduction.expected f).mandatoryCleanerProductionRequired = .established ↔
-      f.namedIndustry.isSome = true ∨ f.isOtherMandatoryAuditIndustry = .established) ∧
+      (∃ i, f.namedIndustry = .named i) ∨ f.isOtherMandatoryAuditIndustry = .established) ∧
     ((art86IndustrialLayoutAndCleanerProduction.expected f).mandatoryCleanerProductionRequired = .negated ↔
-      f.namedIndustry = none ∧ f.isOtherMandatoryAuditIndustry = .negated) ∧
+      f.namedIndustry = .excluded ∧ f.isOtherMandatoryAuditIndustry = .negated) ∧
     ((art86IndustrialLayoutAndCleanerProduction.expected f).cleanerProductionCompliant = .established ↔
-      (f.namedIndustry = none ∧ f.isOtherMandatoryAuditIndustry = .negated) ∨
+      (f.namedIndustry = .excluded ∧ f.isOtherMandatoryAuditIndustry = .negated) ∨
       f.cleanerProductionAndMandatoryAuditDone = .established) ∧
     ((art86IndustrialLayoutAndCleanerProduction.expected f).cleanerProductionCompliant = .negated ↔
-      (f.namedIndustry.isSome = true ∨ f.isOtherMandatoryAuditIndustry = .established) ∧
+      ((∃ i, f.namedIndustry = .named i) ∨ f.isOtherMandatoryAuditIndustry = .established) ∧
       f.cleanerProductionAndMandatoryAuditDone = .negated) ∧
     ((art86IndustrialLayoutAndCleanerProduction.expected f).localGreenManufacturingCompliant = .established ↔
       f.localGovPromotesCleanRetrofit = .established) ∧
     ((art86IndustrialLayoutAndCleanerProduction.expected f).localGreenManufacturingCompliant = .negated ↔
       f.localGovPromotesCleanRetrofit = .negated) := by
   cases hi : f.namedIndustry with
-  | none =>
-    simp [art86IndustrialLayoutAndCleanerProduction, LegalModel.literal, hi, fsAny,
-      fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
+  | named ind =>
+    simp [art86IndustrialLayoutAndCleanerProduction, LegalModel.literal, hi, namedMembershipStatus,
+      fsAny, fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
       fs_implies_eq_established_iff, fs_implies_eq_negated_iff]
-  | some ind =>
-    simp [art86IndustrialLayoutAndCleanerProduction, LegalModel.literal, hi, fsAny,
-      fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
+  | excluded =>
+    simp [art86IndustrialLayoutAndCleanerProduction, LegalModel.literal, hi, namedMembershipStatus,
+      fsAny, fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
+      fs_implies_eq_established_iff, fs_implies_eq_negated_iff]
+  | unknown =>
+    simp [art86IndustrialLayoutAndCleanerProduction, LegalModel.literal, hi, namedMembershipStatus,
+      fsAny, fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
       fs_implies_eq_established_iff, fs_implies_eq_negated_iff]
 
 @[legal_model] structure Art87Facts where

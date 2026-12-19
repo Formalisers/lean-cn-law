@@ -73,6 +73,28 @@ def ymdOnOrAfterStatus (d threshold : Ymd) : FactStatus :=
   else
     FactStatus.ofBool (threshold.le d)
 
+/-- 三态明列成员身份：已查明命中明列项（`named val`）、已查明排除全部明列项（`excluded`）或明列成员身份待核查（`unknown`）。 -/
+@[legal_auxiliary "三态明列成员身份包装类型，严格区分命中明列项、已排除全部明列项与成员身份未知"]
+inductive NamedMembership (α : Type) where
+  | named (val : α)
+  | excluded
+  | unknown
+  deriving DecidableEq
+
+/-- 将 `NamedMembership` 转为三态 `FactStatus`（`named _` 为 `.established`，`excluded` 为 `.negated`，`unknown` 为 `.undetermined`）。 -/
+@[legal_auxiliary "三态明列成员身份转 FactStatus 辅助函数"]
+def namedMembershipStatus {α : Type} : NamedMembership α → FactStatus
+  | .named _ => .established
+  | .excluded => .negated
+  | .unknown => .undetermined
+
+@[legal_auxiliary "三态明列成员身份转 FactStatus 完整三态刻画引理"]
+theorem namedMembershipStatus_spec {α : Type} (m : NamedMembership α) :
+    (namedMembershipStatus m = .established ↔ ∃ x, m = .named x) ∧
+    (namedMembershipStatus m = .negated ↔ m = .excluded) ∧
+    (namedMembershipStatus m = .undetermined ↔ m = .unknown) := by
+  cases m <;> simp [namedMembershipStatus]
+
 @[legal_auxiliary "三值强克林逻辑恒等引理：and 否定当且仅当任一分量为 negated"]
 theorem fs_and_eq_negated_iff (a b : FactStatus) :
     FactStatus.and a b = .negated ↔ a = .negated ∨ b = .negated := by

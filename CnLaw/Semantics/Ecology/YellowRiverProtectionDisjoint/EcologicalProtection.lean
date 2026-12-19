@@ -544,7 +544,7 @@ theorem art34_check_dam_protection_iff (f : Art34Facts) :
   LegalModel.literal
     (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 35 "1"
       "禁止在黄河流域水土流失严重、生态脆弱区域开展可能造成水土流失的生产建设活动。确因国家发展战略和国计民生需要建设的，应当进行科学论证，并依法办理审批手续。")
-    "脆弱区可能造成水土流失的生产建设活动原则禁止；例外情形须经科学论证和依法审批，且“国家发展战略和国计民生需要”存在合取（兼备）与析取（具备其一）两种合法读法，并列呈现供法学复核。"
+    "脆弱区可能造成水土流失的生产建设活动原则禁止；例外情形须经科学论证和依法审批，且“国家发展战略和国计民生需要”存在合取（兼备）与析取（具备其一）两种待核读法，并列呈现供法学复核。"
     "第 2、3 款方案执行与治理义务独立于第 1 款例外审查。"
     (fun f =>
       let zoneRisk := f.inSevereErosionOrFragileZone.and f.mayCauseSoilErosion
@@ -738,9 +738,10 @@ theorem art36_estuary_and_standby_channel_iff (f : Art36Facts) :
 
 /-! ## 第 37 条：两级生态流量/水位指标确定、双备案与日常调度纳入 -/
 
-/-- 第 37 条第 1 款区分的两级河流/湖泊类别。 -/
+/-- 第 37 条第 1、3 款区分的三类河湖水体层级（区分第 1 款中央/省级指标确定权限与第 3 款仅及干流及重要支流水工程的适用范围）。 -/
 @[legal_model, legal_non_action] inductive EcoFlowWaterTier where
-  | mainstemMajorTributaryOrMajorLake
+  | mainstemOrMajorTributary
+  | majorLake
   | otherRiverOrLake
   deriving DecidableEq
 
@@ -748,13 +749,14 @@ theorem art36_estuary_and_standby_channel_iff (f : Art36Facts) :
   LegalModel.literal
     (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 37 "1"
       "国务院水行政主管部门确定黄河干流、重要支流控制断面生态流量和重要湖泊生态水位的管控指标，应当征求并研究国务院生态环境、自然资源等主管部门的意见。黄河流域省级人民政府水行政主管部门确定其他河流生态流量和其他湖泊生态水位的管控指标，应当征求并研究同级人民政府生态环境、自然资源等主管部门的意见，报黄河流域管理机构、黄河流域生态环境监督管理机构备案。确定生态流量和生态水位的管控指标，应当进行科学论证，综合考虑水资源条件、气候状况、生态环境保护要求、生活生产用水状况等因素。")
-    "干流、重要支流及重要湖泊生态流量水位由国务院水行政主管部门确定，其他河流与湖泊由省级水行政主管部门确定并双报流域管理机构和流域生态环境监督管理机构备案。"
-    "两级指标确定均须征求并研究同级生态环境、自然资源等部门意见并进行科学论证。"
-    [.mainstemMajorTributaryOrMajorLake, .otherRiverOrLake]
+    "干流、重要支流及重要湖泊生态流量水位管控指标由国务院水行政主管部门确定，其他河流与湖泊由省级水行政主管部门确定并双报流域管理机构和流域生态环境监督管理机构备案。"
+    "两级指标确定均须征求并研究同级生态环境、自然资源等部门意见并进行科学论证；第 3 款日常运行调度规程纳入义务仅适用于黄河干流、重要支流水工程，不含仅位于重要湖泊的工程。"
+    [.mainstemOrMajorTributary, .majorLake, .otherRiverOrLake]
 
 @[legal_model] def art37WaterTierTerms : LegalModel.EnumerationMapping art37WaterTiers :=
   art37WaterTiers.mapAtoms
-    [("黄河干流、重要支流控制断面生态流量和重要湖泊生态水位", .mainstemMajorTributaryOrMajorLake),
+    [("黄河干流、重要支流控制断面生态流量", .mainstemOrMajorTributary),
+     ("重要湖泊生态水位", .majorLake),
      ("其他河流生态流量和其他湖泊生态水位", .otherRiverOrLake)]
 
 @[legal_model] structure Art37Facts where
@@ -769,34 +771,53 @@ theorem art36_estuary_and_standby_channel_iff (f : Art36Facts) :
   deriving DecidableEq
 
 @[legal_model] structure Art37Result where
+  /-- 第 1 款指标确定程序合规（独立于第 2 款保障实施方案实施状态）。 -/
   indicatorSettingCompliant : FactStatus
+  /-- 第 1 款其他河流湖泊双备案义务是否触发。 -/
   dualBasinFilingRequired : FactStatus
+  /-- 第 2 款生态流量和生态水位保障实施方案编制实施合规状态。 -/
+  guaranteePlanCompliant : FactStatus
+  /-- 第 3 款日常运行调度规程纳入义务是否适用（仅限黄河干流、重要支流水工程，不含仅位于重要湖泊或其他河湖的工程）。 -/
+  dailyEcoDispatchDutyApplicable : FactStatus
+  /-- 第 3 款日常运行调度规程纳入合规状态（仅适用工程未纳入时为否；仅重要湖泊或其他河湖不触发第 3 款违反）。 -/
   dailyEcoDispatchCompliant : FactStatus
   deriving DecidableEq
 
-/-- 第 37 条：两级生态流量水位指标确定与双备案、保障方案实施及干流/重要支流水工程日常调度纳入。 -/
+/-- 第 37 条：分立建模第 1 款两级生态流量水位指标确定与双备案、第 2 款保障实施方案编制实施、以及第 3 款仅限干流与重要支流水工程之日常调度纳入义务。 -/
 @[legal_model] def art37EcoFlowAndDailyDispatch : LegalModel (Art37Facts → Art37Result) :=
   LegalModel.literal
     art37WaterTiers.reading.source
-    "其他河流湖泊生态流量水位指标须双报黄河流域管理机构与流域生态环境监督管理机构备案；干流及重要支流水工程须将生态用水调度纳入日常运行调度规程。"
-    "第 3 款对应罚则（第 111 条）已于 main 固定罚款模块登记，本模型仅核行为规范。"
+    "第 1 款指标确定程序（其他河流湖泊另须双报黄河流域管理机构与流域生态环境监督管理机构备案）、第 2 款保障实施方案实施与第 3 款日常调度规程纳入三款分立；第 3 款仅约束黄河干流、重要支流水工程，不将仅位于重要湖泊的工程纳入第 3 款违反范围。"
+    "第 3 款对应罚则（第 111 条第 1 款）亦限于干流、重要支流水工程，已于 main 固定罚款模块登记，本模型仅核行为规范。"
     (fun f =>
-      let baseOk := FactStatus.all
+      let indicatorBase := FactStatus.all
         [f.competentWaterDeptDetermined, f.consultedEcoAndNaturalResources,
-         f.scientificallyDemonstrated, f.guaranteePlanImplemented]
+         f.scientificallyDemonstrated]
       match f.tier with
       | none =>
         { indicatorSettingCompliant := .undetermined
           dualBasinFilingRequired := .undetermined
+          guaranteePlanCompliant := f.guaranteePlanImplemented
+          dailyEcoDispatchDutyApplicable := .undetermined
           dailyEcoDispatchCompliant := .undetermined }
-      | some .mainstemMajorTributaryOrMajorLake =>
-        { indicatorSettingCompliant := baseOk
+      | some .mainstemOrMajorTributary =>
+        { indicatorSettingCompliant := indicatorBase
           dualBasinFilingRequired := .negated
+          guaranteePlanCompliant := f.guaranteePlanImplemented
+          dailyEcoDispatchDutyApplicable := .established
           dailyEcoDispatchCompliant := f.ecoDispatchInDailySchedule }
+      | some .majorLake =>
+        { indicatorSettingCompliant := indicatorBase
+          dualBasinFilingRequired := .negated
+          guaranteePlanCompliant := f.guaranteePlanImplemented
+          dailyEcoDispatchDutyApplicable := .negated
+          dailyEcoDispatchCompliant := .established }
       | some .otherRiverOrLake =>
         { indicatorSettingCompliant := FactStatus.all
-            [baseOk, f.filedWithBasinWaterAuthority, f.filedWithBasinEcoSupervision]
+            [indicatorBase, f.filedWithBasinWaterAuthority, f.filedWithBasinEcoSupervision]
           dualBasinFilingRequired := .established
+          guaranteePlanCompliant := f.guaranteePlanImplemented
+          dailyEcoDispatchDutyApplicable := .negated
           dailyEcoDispatchCompliant := .established })
     (supporting :=
       [.related (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 37 "2"
@@ -805,49 +826,69 @@ theorem art36_estuary_and_standby_channel_iff (f : Art36Facts) :
        .related (.inEdition ⟨"cn_07_022", "2023-04-01"⟩ 37 "3"
           "黄河干流、重要支流水工程应当将生态用水调度纳入日常运行调度规程。")
           "第 37 条第 3 款干流及重要支流水工程生态用水纳入日常调度规程"])
-    (externalFacts := ["水体分级、确定主体、征求意见、科学论证、两流域机构备案、保障方案与日常调度规程纳入状态。"])
+    (externalFacts := ["水体类别（干流/重要支流、仅重要湖泊、其他河湖）、第 1 款指标确定主体/征询/科学论证及双备案状态、第 2 款保障方案实施状态、第 3 款日常调度规程纳入状态。"])
 
 theorem art37_eco_flow_and_daily_dispatch_iff (f : Art37Facts) :
     ((art37EcoFlowAndDailyDispatch.expected f).dualBasinFilingRequired = .established ↔
       f.tier = some .otherRiverOrLake) ∧
     ((art37EcoFlowAndDailyDispatch.expected f).dualBasinFilingRequired = .negated ↔
-      f.tier = some .mainstemMajorTributaryOrMajorLake) ∧
+      f.tier = some .mainstemOrMajorTributary ∨ f.tier = some .majorLake) ∧
     ((art37EcoFlowAndDailyDispatch.expected f).indicatorSettingCompliant = .established ↔
-      (f.tier = some .mainstemMajorTributaryOrMajorLake ∧
+      ((f.tier = some .mainstemOrMajorTributary ∨ f.tier = some .majorLake) ∧
         f.competentWaterDeptDetermined = .established ∧
         f.consultedEcoAndNaturalResources = .established ∧
-        f.scientificallyDemonstrated = .established ∧
-        f.guaranteePlanImplemented = .established) ∨
+        f.scientificallyDemonstrated = .established) ∨
       (f.tier = some .otherRiverOrLake ∧
         f.competentWaterDeptDetermined = .established ∧
         f.consultedEcoAndNaturalResources = .established ∧
         f.scientificallyDemonstrated = .established ∧
-        f.guaranteePlanImplemented = .established ∧
         f.filedWithBasinWaterAuthority = .established ∧
         f.filedWithBasinEcoSupervision = .established)) ∧
     ((art37EcoFlowAndDailyDispatch.expected f).indicatorSettingCompliant = .negated ↔
-      (f.tier = some .mainstemMajorTributaryOrMajorLake ∧
+      ((f.tier = some .mainstemOrMajorTributary ∨ f.tier = some .majorLake) ∧
         (f.competentWaterDeptDetermined = .negated ∨
          f.consultedEcoAndNaturalResources = .negated ∨
-         f.scientificallyDemonstrated = .negated ∨
-         f.guaranteePlanImplemented = .negated)) ∨
+         f.scientificallyDemonstrated = .negated)) ∨
       (f.tier = some .otherRiverOrLake ∧
         (f.competentWaterDeptDetermined = .negated ∨
          f.consultedEcoAndNaturalResources = .negated ∨
          f.scientificallyDemonstrated = .negated ∨
-         f.guaranteePlanImplemented = .negated ∨
          f.filedWithBasinWaterAuthority = .negated ∨
          f.filedWithBasinEcoSupervision = .negated))) ∧
+    ((art37EcoFlowAndDailyDispatch.expected f).guaranteePlanCompliant = .established ↔
+      f.guaranteePlanImplemented = .established) ∧
+    ((art37EcoFlowAndDailyDispatch.expected f).guaranteePlanCompliant = .negated ↔
+      f.guaranteePlanImplemented = .negated) ∧
+    ((art37EcoFlowAndDailyDispatch.expected f).dailyEcoDispatchDutyApplicable = .established ↔
+      f.tier = some .mainstemOrMajorTributary) ∧
+    ((art37EcoFlowAndDailyDispatch.expected f).dailyEcoDispatchDutyApplicable = .negated ↔
+      f.tier = some .majorLake ∨ f.tier = some .otherRiverOrLake) ∧
     ((art37EcoFlowAndDailyDispatch.expected f).dailyEcoDispatchCompliant = .established ↔
-      (f.tier = some .mainstemMajorTributaryOrMajorLake ∧ f.ecoDispatchInDailySchedule = .established) ∨
-      f.tier = some .otherRiverOrLake) ∧
+      (f.tier = some .mainstemOrMajorTributary ∧ f.ecoDispatchInDailySchedule = .established) ∨
+      f.tier = some .majorLake ∨ f.tier = some .otherRiverOrLake) ∧
     ((art37EcoFlowAndDailyDispatch.expected f).dailyEcoDispatchCompliant = .negated ↔
-      f.tier = some .mainstemMajorTributaryOrMajorLake ∧ f.ecoDispatchInDailySchedule = .negated) := by
+      f.tier = some .mainstemOrMajorTributary ∧ f.ecoDispatchInDailySchedule = .negated) := by
   cases ht : f.tier with
   | none => simp [art37EcoFlowAndDailyDispatch, LegalModel.literal, ht]
   | some t =>
     cases t <;> simp [art37EcoFlowAndDailyDispatch, LegalModel.literal, ht, FactStatus.all,
       FactStatus.and_eq_established_iff, fs_and_eq_negated_iff, and_assoc, or_assoc]
+
+/-- 第 37 条水体工程范围与分款独立性定理：对任意仅位于重要湖泊的工程，即使未纳入日常运行调度规程亦不触发第 3 款违反
+（与干流/重要支流水工程未纳入即触发违反形成对照）；且第 2 款保障方案未实施不反向否定第 1 款已依法完成的指标确定。 -/
+theorem art37_major_lake_not_bound_by_p3_and_p1_p2_separated
+    (det con dem fb fe gp1 gp2 disp : FactStatus) :
+    (art37EcoFlowAndDailyDispatch.expected
+      ⟨some .majorLake, det, con, dem, fb, fe, gp1, disp⟩).dailyEcoDispatchDutyApplicable = .negated ∧
+    (art37EcoFlowAndDailyDispatch.expected
+      ⟨some .majorLake, det, con, dem, fb, fe, gp1, .negated⟩).dailyEcoDispatchCompliant = .established ∧
+    (art37EcoFlowAndDailyDispatch.expected
+      ⟨some .mainstemOrMajorTributary, det, con, dem, fb, fe, gp1, .negated⟩).dailyEcoDispatchCompliant = .negated ∧
+    (art37EcoFlowAndDailyDispatch.expected
+      ⟨some .majorLake, det, con, dem, fb, fe, gp1, disp⟩).indicatorSettingCompliant =
+    (art37EcoFlowAndDailyDispatch.expected
+      ⟨some .majorLake, det, con, dem, fb, fe, gp2, disp⟩).indicatorSettingCompliant := by
+  simp [art37EcoFlowAndDailyDispatch, LegalModel.literal]
 
 /-! ## 第 38–42 条：自然保护地与防洪兼容、濒危抢救修复、水生生物完整性、外来物种禁令与禁渔禁捕 -/
 
