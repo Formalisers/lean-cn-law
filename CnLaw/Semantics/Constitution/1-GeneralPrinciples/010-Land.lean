@@ -34,16 +34,23 @@ formalized_article article10
             { explanation := "土地为所有权的客体；不是所有权本身，也不是使用权。", value := .term land }
     -- AI 层级原文：动词短语｜属于国家所有
     | VERB
-      | VERB "属于"
+      | VERB "属于" =>
+          model_word root_field holdingRelation : ObjectId := ⟨"cn.constitution.art10.urbanLandHolding"⟩ =>
+            { explanation := "表达城市土地的一般归属，不把土地使用权当作所有权。", value := .term holdingRelation }
       -- AI 层级原文：名词短语｜国家所有
       | NOUN
         | NOUN "国家" =>
             model_word root_field state : OrgId := stateNature.subject.id =>
               { explanation := "该类土地的所有者；城市类别的个案事实另核。", value := .term state }
-        | NOUN "所有"
+        | NOUN "所有" =>
+            model_word root_field holdingMode : ObjectId := ⟨"cn.constitution.art10.stateLandOwnership"⟩ =>
+              { explanation := "中心词是所有权，而非管理或利用。", value := .term holdingMode }
       , { formalization := fun node =>
             model_phrase root_field applies : (FactStatus → FactStatus → FactStatus) :=
               FactStatus.and =>
+            model_phrase urbanHoldingCharacter :
+              (PropertyAttribution OrgId (ObjectId × ObjectId)) :=
+              ⟨urbanLand.state, (urbanLand.holdingRelation, urbanLand.holdingMode)⟩ =>
             model_phrase ownershipFor :
               (FactStatus → (ObjectId → FactStatus) → FactStatus × Option OrgId) :=
               (fun force classify =>
@@ -68,12 +75,18 @@ formalized_article article10
             | CCONJ "和" []
             -- AI 层级原文：名词短语｜城市郊区
             | NOUN .conj export_term suburbTerm
-              | NOUN "城市"
-              | NOUN "郊区"
+              | NOUN "城市" =>
+                  model_word cityForSuburb : ObjectId := urbanLand.city =>
+                    { explanation := "说明与城市的地理联系；不是把郊区当作城市本身。", value := .term cityForSuburb }
+              | NOUN "郊区" =>
+                  model_word suburbHead : ObjectId := ⟨"cn.constitution.art10.suburbanArea"⟩ =>
+                    { explanation := "中心词与农村并列，仍须另外证实具体区位。", value := .term suburbHead }
               , { description := "城市郊区是与农村并列的地域类别，不等同于城市全部土地。"
                   formalization := fun node =>
-                    model_phrase root_field suburbanArea : ObjectId :=
-                      ⟨"cn.constitution.art10.suburbanArea"⟩ => node }
+                    model_phrase root_field suburbanArea : ObjectId := collectiveLand.suburbHead =>
+                    model_phrase suburbIdentity :
+                      (PropertyAttribution ObjectId ObjectId) :=
+                      ⟨suburbanArea, collectiveLand.cityForSuburb⟩ => node }
           | PART "的" []
         | NOUN "土地" =>
             use_term urbanLand.landTerm =>
@@ -89,32 +102,55 @@ formalized_article article10
           -- AI 层级原文：介词短语·修饰｜由法律
           | ADP .adjunction
             | ADP "由"
-            | NOUN "法律"
-          | VERB "规定"
+            | NOUN "法律" =>
+                model_word exceptionLaw : ObjectId := ⟨"cn.constitution.art10.stateLandExceptionLaw"⟩ =>
+                  { explanation := "该宗地的例外须有对其适用的法律依据。", value := .term exceptionLaw }
+          | VERB "规定" =>
+              model_word exceptionProvision : ObjectId := ⟨"cn.constitution.art10.stateLandExceptionPrescription"⟩ =>
+                { explanation := "须有明确的法律规定，不以管理行为推定国家所有。", value := .term exceptionProvision }
           -- AI 层级原文：动词短语｜属于国家所有
           | VERB
-            | VERB "属于"
+            | VERB "属于" =>
+                model_word exceptionOwnership : ObjectId := urbanLand.holdingRelation =>
+                  { explanation := "明确例外指所有权，不是土地用途改变。", value := .term exceptionOwnership }
             -- AI 层级原文：名词短语｜国家所有
             | NOUN
-              | NOUN "国家"
-              | NOUN "所有"
+              | NOUN "国家" =>
+                  model_word exceptionOwner : OrgId := urbanLand.state =>
+                    { explanation := "同一国家是法定例外可能的权属主体，不从区位推断。", value := .term exceptionOwner }
+              | NOUN "所有" =>
+                  model_word stateOwnershipHead : ObjectId := ⟨"cn.constitution.art10.stateOwnershipByLaw"⟩ =>
+                    { explanation := "该国家所有须在本例外明确有法律规定。", value := .term stateOwnershipHead }
               , { description := "依法国家所有是例外，不从土地名称直接认定权属。"
                   formalization := fun node =>
-                    model_phrase root_field stateOwnershipException : ObjectId :=
-                      ⟨"cn.constitution.art10.stateOwnershipByLaw"⟩ => node }
+                    model_phrase root_field stateOwnershipException : ObjectId := collectiveLand.stateOwnershipHead =>
+                    model_phrase stateExceptionCharacter :
+                      (PropertyAttribution OrgId (ObjectId × ObjectId × ObjectId)) :=
+                      ⟨collectiveLand.exceptionOwner, (collectiveLand.exceptionOwnership,
+                        collectiveLand.exceptionLaw, collectiveLand.exceptionProvision)⟩ => node }
           | PART "的"
         | ADP "以外"
       | PUNCT "，"
       -- AI 层级原文：动词短语｜属于集体所有
       | VERB
-        | VERB "属于"
+        | VERB "属于" =>
+            model_word ruralCollectiveRelation : ObjectId := ⟨"cn.constitution.art10.collectiveLandHolding"⟩ =>
+              { explanation := "表示集体所有的默认归属，不覆盖已证的国家例外。", value := .term ruralCollectiveRelation }
         -- AI 层级原文：名词短语｜集体所有
         | NOUN
-          | NOUN "集体"
-          | NOUN "所有"
+          | NOUN "集体" =>
+              model_word ruralCollectiveHolder : ObjectId := ⟨"cn.constitution.art10.collectiveHolder"⟩ =>
+                { explanation := "表示所有者类别，个案是哪一集体另行核实。", value := .term ruralCollectiveHolder }
+          | NOUN "所有" =>
+              model_word collectiveOwnerHead : ObjectId := ⟨"cn.constitution.art10.collectiveLandOwner"⟩ =>
+                { explanation := "权利类型为所有权，不同于使用权。", value := .term collectiveOwnerHead }
           , { description := "集体是所有者类别，不据此认定一个具体集体。"
               formalization := fun node =>
-                model_phrase root_field collectiveOwner : ObjectId := ⟨"cn.constitution.art10.collectiveLandOwner"⟩ => node }
+                model_phrase root_field collectiveOwner : ObjectId := collectiveLand.collectiveOwnerHead =>
+                model_phrase ruralHoldingCharacter :
+                  (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                  ⟨collectiveLand.ruralCollectiveHolder, (collectiveLand.ruralCollectiveRelation,
+                    collectiveOwner)⟩ => node }
         , { description := "依法国家所有是农村与城市郊区两类的例外；不知道是否有此例外时，不推定集体所有。",
             formalization := fun node =>
               model_phrase root_field rural :
@@ -126,6 +162,12 @@ formalized_article article10
                 (fun force classify rights =>
                   rural (force.and (classify collectiveLand.ruralLand), classify collectiveLand.ruralArea,
                     classify collectiveLand.suburbanArea, rights collectiveLand.stateOwnershipException)) =>
+              model_phrase ruralOwnershipFromLegalEvidence :
+                (FactStatus → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
+                  (ObjectId → FactStatus) → FactStatus) :=
+                (fun force classify proveLaw rights =>
+                  ruralOwnershipFor force classify fun kind =>
+                    (proveLaw collectiveLand.exceptionLaw collectiveLand.exceptionProvision).and (rights kind)) =>
               model_phrase ruralHolding :
                 (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
                   FactStatus × Option ObjectId) :=
@@ -159,14 +201,24 @@ formalized_article article10
       -- AI 层级原文：动词短语｜也属于集体所有
       | VERB
         | ADV "也"
-        | VERB "属于"
+        | VERB "属于" =>
+            model_word reservedCollectiveRelation : ObjectId := collectiveLand.ruralCollectiveRelation =>
+              { explanation := "依据后分句，另列土地也属于集体所有。", value := .term reservedCollectiveRelation }
         -- AI 层级原文：名词短语｜集体所有
         | NOUN
-          | NOUN "集体"
-          | NOUN "所有"
+          | NOUN "集体" =>
+              model_word reservedCollectiveHolder : ObjectId := collectiveLand.ruralCollectiveHolder =>
+                { explanation := "沿用前句所有者类别，不指定一个实际集体。", value := .term reservedCollectiveHolder }
+          | NOUN "所有" =>
+              model_word reservedOwnershipMode : ObjectId := collectiveLand.collectiveOwner =>
+                { explanation := "沿用集体土地所有权，不把使用、承包视作所有。", value := .term reservedOwnershipMode }
           , { description := "沿用前一分句的所有者类别，不搬来前一分句的除外条件。"
               formalization := fun node =>
-                model_phrase root_field listedOwner : ObjectId := collectiveLand.collectiveOwner => node }
+                model_phrase root_field listedOwner : ObjectId := collectiveLand.reservedOwnershipMode =>
+                model_phrase listedHoldingCharacter :
+                  (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                  ⟨collectiveLand.reservedCollectiveHolder, (collectiveLand.reservedCollectiveRelation, listedOwner)⟩ =>
+                  node }
         , { description := "分号后明确列出的三类；不把前一分句的除外状语自动带到这三个词上。",
             formalization := fun node =>
               model_phrase root_field listed :

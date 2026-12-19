@@ -157,3 +157,19 @@ private def childrenHave (row : SentenceProjection) (whole : String) (parts : Li
 #guard collectiveLand.listedHolding .established
   (fun key => if key == collectiveLand.homestead then .established else .negated) ==
     (.established, some collectiveLand.collectiveOwner)
+
+private def suburbanLandEvidence (id : CnLaw.Objects.ObjectId) : FactStatus :=
+  if id == collectiveLand.ruralLand || id == collectiveLand.suburbanArea then .established else .negated
+
+#guard urbanLand.urbanHoldingCharacter.subject == urbanLand.state
+#guard collectiveLand.suburbIdentity.subject == collectiveLand.suburbanArea
+#guard collectiveLand.suburbIdentity.property == urbanLand.city
+#guard collectiveLand.suburbanArea != urbanLand.city
+#guard collectiveLand.ruralOwnershipFromLegalEvidence .established suburbanLandEvidence
+  (fun _ _ => .undetermined) (fun _ => .established) == .undetermined
+#guard collectiveLand.ruralOwnershipFromLegalEvidence .established suburbanLandEvidence
+  (fun statute rule =>
+    if statute == collectiveLand.exceptionLaw && rule == collectiveLand.exceptionProvision
+    then .established else .negated)
+  (fun id => if id == collectiveLand.stateOwnershipException then .established else .negated) == .negated
+#guard collectiveLand.listedHoldingCharacter == collectiveLand.ruralHoldingCharacter
