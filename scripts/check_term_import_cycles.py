@@ -16,7 +16,7 @@ from lean_module_path import module_name_for_path, source_path_for_module, valid
 from semantic_mutation_check import mask_lean_source
 from term_binding_index import BindingReader, binding_reader, pinned_owners
 
-_TERM_REF = re.compile(r"(?<![\w.])use_term\s+(?:\(\s*)*([\w'.]+)")
+_TERM_REF = re.compile(r"(?<![\w.])use_term(?=[\s(])\s*(?:\(\s*)*([\w'.]+)")
 
 
 def term_references(source: str) -> set[str]:

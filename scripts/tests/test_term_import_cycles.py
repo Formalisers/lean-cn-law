@@ -66,6 +66,16 @@ class TermImportCycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "qualify"):
             proposed_imports("use_term origin => result", owners)
 
+    def test_adjacent_parentheses_cannot_hide_cycles(self):
+        owners = {"First.term": "First"}
+        for ref in (" (First.term)", "(First.term)", "((First.term))", "(( _root_.First.term ))"):
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "Second → First → Second"):
+                imports = proposed_imports("use_term" + ref, owners)
+                check_edges({"First": {"Second"}, "Second": set()}, {"Second": imports})
+        for decoy in ("use_termExtra(First.term)", "use_term'(First.term)", "A.use_term(First.term)",
+                      '-- use_term(First.term)', '"use_term(First.term)"', '/- use_term(First.term) -/'):
+            self.assertEqual(proposed_imports(decoy, owners), set())
+
     def test_parentheses_and_root_qualification_do_not_hide_references(self):
         owners = {"CnLaw.First.origin": "CnLaw.First"}
         for ref in ("(First.origin)", "(( First.origin ))", "_root_.CnLaw.First.origin",
