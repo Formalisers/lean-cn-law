@@ -1077,6 +1077,18 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         partial = dict(row, status="partial", owners=["New"])
         self.assertTrue(complete_article_errors([row], [partial], {"Old"}))
 
+        self.assertTrue(complete_article_errors([row], [partial], {"New"}))
+        self.assertFalse(complete_article_errors([row], [partial], {"Other"}))
+        deferred = dict(partial, deferralCoversRegression=True)
+        self.assertFalse(complete_article_errors([row], [deferred], {"New"}))
+        for change in (dict(article=4), dict(suffix=1), dict(law="x"), dict(edition="v2")):
+            self.assertFalse(complete_article_errors([row], [dict(partial, **change)], {"New"}))
+        projection = dict(owner="New", key=["law", "v1", 3, 0, "1", "quote", "type", "enumeration"])
+        self.assertTrue(complete_article_errors([row], [], {"New"}, baseline_projections=[projection]))
+        self.assertFalse(complete_article_errors([row], [], {"Other"}, baseline_projections=[projection]))
+        self.assertFalse(complete_article_errors([dict(row, suffix=1)], [], {"New"},
+                                                 baseline_projections=[projection]))
+
     def test_parser_change_rechecks_confirmed_article_owners(self):
         import subprocess
         import tempfile

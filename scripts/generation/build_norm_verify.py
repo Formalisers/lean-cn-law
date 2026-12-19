@@ -1841,7 +1841,7 @@ def report_article_coverage(bindings, discovered, sources, base, conclusions_out
 
 
 def complete_article_errors(previous: list[dict], current: list[dict], affected: set[str],
-                            modified: set[str] | None = None) -> list[dict]:
+                            modified: set[str] | None = None, *, baseline_projections=()) -> list[dict]:
     """Block definite incomplete new/modified articles with independent source
     and readable extraction. Existing confirmed articles cannot silently regress,
     including deletion or loss of source. Unknown evidence is separately reported."""
@@ -1880,11 +1880,18 @@ def complete_article_errors(previous: list[dict], current: list[dict], affected:
                 failures[key(row)] = {"key": key(row), "reason": "definite source mapping gap",
                                       "mapped": row["mapped"], "material": row["material"],
                                       "extracted": row["extracted"], "sourceGaps": certain}
+    # A report can still name the pre-split owner. Also consult the base
+    # driver for deletions where the current row no longer exists at all.
+    touched = {tuple(p["key"][:4]) for p in baseline_projections if p["owner"] in affected}
     for row in previous:
-        if (row.get("status") == "complete" or row.get("preDeferralStatus") == "complete") and set(row.get("owners",[])) & affected:
-            if (by_key.get(key(row),{}).get("status") != "complete"
-                    and not by_key.get(key(row),{}).get("deferralCoversRegression")):
-                failures[key(row)] = {"key":key(row),"reason":"confirmed coverage regressed"}
+        if row.get("status") != "complete" and row.get("preDeferralStatus") != "complete":
+            continue
+        result = by_key.get(key(row), {})
+        owners = set(row.get("owners", [])) | set(result.get("owners", []))
+        if not (owners & affected or key(row) in touched):
+            continue
+        if result.get("status") != "complete" and not result.get("deferralCoversRegression"):
+            failures[key(row)] = {"key": key(row), "reason": "confirmed coverage regressed"}
     return list(failures.values())
 
 
@@ -1939,7 +1946,8 @@ def verify_complete_articles(registrations: dict, base: str, *, discover=None) -
         if row["status"] != "complete" and not row.get("definiteOmissions"):
             print("PENDING [full article coverage: unresolved or partial mapping] " +
                   json.dumps({k:row[k] for k in ("law","edition","article","suffix")},ensure_ascii=False))
-    failures = complete_article_errors(previous,current,affected,modified)
+    failures = complete_article_errors(previous, current, affected, modified,
+                                       baseline_projections=baseline_projection_inventory(base))
     for row in failures:
         print("ERROR [required complete article coverage] " + json.dumps(row,ensure_ascii=False))
     if failures:
