@@ -556,19 +556,20 @@ theorem art150_waterfall_conservation_and_priority (f : Art150Facts) :
   · intro h; omega
   · intro h; omega
 
-/-- 第 150 条双候选解释输入：存在民事赔偿、没收违法所得与可用财产（单位：人民币分）。 -/
+/-- 第 150 条双候选解释输入：同时存在民事赔偿、罚款罚金、没收违法所得与可供执行财产（单位：人民币分）。 -/
 @[legal_model] structure Art150ConfiscationFacts where
   availableAssetsFen : Nat
   civilDueFen : Nat
+  finesDueFen : Nat
   confiscationDueFen : Nat
 
-/-- 第 150 条候选解释 A（`.unverified`）：字面限缩读法——“先承担民事赔偿责任”仅针对原文列明的“罚款、罚金”，不自动覆盖“没收违法所得”，故不足时没收违法所得不强制归零。 -/
+/-- 第 150 条候选解释 A（`.unverified`）：字面限缩读法——“先承担民事赔偿责任”仅针对原文列明的“罚款、罚金”，故仅当存在应缴罚款/罚金且财产不足以同时支付民事赔偿与罚款/罚金时（`0 < finesDueFen ∧ assets < civilDueFen + finesDueFen`）方触发国家罚没收缴让位。 -/
 @[legal_model] def art150LiteralFinesOnlyCandidate : LegalModel (Candidate Art150ConfiscationFacts) :=
   LegalModel.literal
     (LawSource.SourceText.inEdition ⟨"cn_03_018", "2015-04-24"⟩ (.ordinary 150) "1"
       "违反本法规定，应当承担民事赔偿责任和缴纳罚款、罚金，其财产不足以同时支付时，先承担民事赔偿责任。")
-    "候选解释 A（字面限缩）：第 150 条明文仅列“罚款、罚金”未列“没收违法所得”（对比第 151 条第 2 款并列列举“罚款、罚金和没收的违法所得”），故本条不强制没收违法所得让位于民事赔偿。"
-    "标为 `.unverified`，与体系扩张读法并列留待法学专家结合《证券法》第 220 条及执行司法解释复核。"
+    "候选解释 A（字面限缩）：第 150 条明文仅列“罚款、罚金”未列“没收违法所得”（对比第 151 条第 2 款并列列举“罚款、罚金和没收的违法所得”），故民事优先导致国家罚没收缴受限仅在 `0 < finesDueFen ∧ availableAssetsFen < civilDueFen + finesDueFen` 时成立。"
+    "标为 `.unverified`，与体系扩张读法均非恒真亦非恒假，留待法学专家结合《证券法》第 220 条及执行司法解释复核。"
     { id := "cn_03_018_art150_literal_fines_only"
       provisionId := "cn_03_018:2015-04-24:150:1"
       methods := [.literal]
@@ -576,19 +577,19 @@ theorem art150_waterfall_conservation_and_priority (f : Art150Facts) :
         { kind := .statutoryText
           sourceTitle := "中华人民共和国证券投资基金法（2015修正）第一百五十条、第一百五十一条第二款"
           effectiveDate := some 20150424
-          scopeNote := "字面仅覆盖罚款、罚金，不强制将没收违法所得排在民事赔偿之后（待法学复核）。" }
+          scopeNote := "字面仅覆盖罚款、罚金：0 < finesDue ∧ assets < civilDue + finesDue（待法学复核）。" }
       status := .unverified
       applies := fun x => 0 < x.civilDueFen ∧ 0 < x.confiscationDueFen
-      holds := fun _ => False }
+      holds := fun x => 0 < x.finesDueFen ∧ x.availableAssetsFen < x.civilDueFen + x.finesDueFen }
 
-/-- 第 150 条候选解释 B（`.unverified`）：体系扩张读法——财产不足以同时支付民事赔偿与没收违法所得时，没收违法所得亦应让位于民事赔偿优先清偿。 -/
+/-- 第 150 条候选解释 B（`.unverified`）：体系扩张读法——财产不足以同时支付民事赔偿、罚款/罚金与没收违法所得（`assets < civilDueFen + finesDueFen + confiscationDueFen`）时，国家罚没收缴（含没收违法所得）均须让位于民事赔偿优先清偿。 -/
 @[legal_model] def art150SystematicIncludesConfiscationCandidate :
     LegalModel (Candidate Art150ConfiscationFacts) :=
   LegalModel.literal
     (LawSource.SourceText.inEdition ⟨"cn_03_018", "2015-04-24"⟩ (.ordinary 150) "1"
       "违反本法规定，应当承担民事赔偿责任和缴纳罚款、罚金，其财产不足以同时支付时，先承担民事赔偿责任。")
-    "候选解释 B（体系扩张）：基于保护投资人立法宗旨（第 1 条）及同类金融法民事优先原则，财产不足以同时支付民事赔偿与没收违法所得（`assets < civilDue + confiscationDue`）时，民事赔偿亦优先于没收违法所得。"
-    "标为 `.unverified`，与字面限缩读法精确在财产不足域分歧。"
+    "候选解释 B（体系扩张）：基于保护投资人立法宗旨（第 1 条）及同类金融法民事优先原则，财产不足以同时支付民事赔偿、罚款/罚金与没收违法所得（`availableAssetsFen < civilDueFen + finesDueFen + confiscationDueFen`）时，国家罚没收缴（含没收违法所得）均须让位于民事赔偿。"
+    "标为 `.unverified`，与字面限缩读法在罚款/罚金不足时同真、总资产充足时同假，并在精确非平凡域上严格分歧。"
     { id := "cn_03_018_art150_systematic_includes_confiscation"
       provisionId := "cn_03_018:2015-04-24:150:1"
       methods := [.systematic, .purposive]
@@ -596,28 +597,42 @@ theorem art150_waterfall_conservation_and_priority (f : Art150Facts) :
         { kind := .statutoryText
           sourceTitle := "中华人民共和国证券投资基金法（2015修正）第一条、第一百五十条"
           effectiveDate := some 20150424
-          scopeNote := "体系扩张至没收违法所得：财产不足时民事赔偿优先于没收违法所得（待法学复核）。" }
+          scopeNote := "体系扩张至没收违法所得：assets < civilDue + finesDue + confiscationDue（待法学复核）。" }
       status := .unverified
       applies := fun x => 0 < x.civilDueFen ∧ 0 < x.confiscationDueFen
-      holds := fun x => x.availableAssetsFen < x.civilDueFen + x.confiscationDueFen }
+      holds := fun x => x.availableAssetsFen < x.civilDueFen + x.finesDueFen + x.confiscationDueFen }
 
 theorem art150_confiscation_priority_candidates_disagree_iff (x : Art150ConfiscationFacts)
     (_hc : 0 < x.civilDueFen) (_hk : 0 < x.confiscationDueFen) :
     (art150SystematicIncludesConfiscationCandidate.expected.holds x ∧
       ¬ art150LiteralFinesOnlyCandidate.expected.holds x) ↔
-      x.availableAssetsFen < x.civilDueFen + x.confiscationDueFen := by
+      (x.finesDueFen = 0 ∨ x.civilDueFen + x.finesDueFen ≤ x.availableAssetsFen) ∧
+      x.availableAssetsFen < x.civilDueFen + x.finesDueFen + x.confiscationDueFen := by
   simp only [art150SystematicIncludesConfiscationCandidate, art150LiteralFinesOnlyCandidate,
-    LegalModel.literal, not_false_eq_true, and_true]
+    LegalModel.literal]
+  omega
 
 theorem art150_confiscation_priority_disagreement_witness :
     DisagreeOn
       (fun x => 0 < x.civilDueFen ∧ 0 < x.confiscationDueFen)
       art150SystematicIncludesConfiscationCandidate.expected.holds
-      art150LiteralFinesOnlyCandidate.expected.holds := by
-  refine ⟨⟨100, 80, 50⟩, by decide, ?_⟩
-  simp only [art150SystematicIncludesConfiscationCandidate, art150LiteralFinesOnlyCandidate,
-    LegalModel.literal]
-  decide
+      art150LiteralFinesOnlyCandidate.expected.holds ∧
+    (let bothTrue : Art150ConfiscationFacts := ⟨100, 80, 50, 40⟩
+     art150LiteralFinesOnlyCandidate.expected.holds bothTrue ∧
+     art150SystematicIncludesConfiscationCandidate.expected.holds bothTrue) ∧
+    (let bothFalse : Art150ConfiscationFacts := ⟨200, 80, 50, 40⟩
+     ¬ art150LiteralFinesOnlyCandidate.expected.holds bothFalse ∧
+     ¬ art150SystematicIncludesConfiscationCandidate.expected.holds bothFalse) := by
+  refine ⟨⟨⟨140, 80, 50, 40⟩, by decide, ?_⟩, ?_, ?_⟩
+  · simp only [art150SystematicIncludesConfiscationCandidate, art150LiteralFinesOnlyCandidate,
+      LegalModel.literal]
+    decide
+  · simp only [art150SystematicIncludesConfiscationCandidate, art150LiteralFinesOnlyCandidate,
+      LegalModel.literal]
+    decide
+  · simp only [art150SystematicIncludesConfiscationCandidate, art150LiteralFinesOnlyCandidate,
+      LegalModel.literal]
+    decide
 
 /-- 第 151 条固有财产承担赔偿罚款罚金（严禁动用基金财产）及罚没款全部上缴国库事实。 -/
 @[legal_model] structure Art151Facts where
