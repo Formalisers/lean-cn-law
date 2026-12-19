@@ -420,9 +420,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",47,0,"1","国家对于从事教育、科学、技术、文学、艺术和其他文化事业的公民的有益于人民的创造性工作，给以鼓励和帮助。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»"],"spans":[[0,8],[9,11],[12,14],[15,17],[18,42],[43,50]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"1","中华人民共和国妇女在政治的、经济的、文化的、社会的和家庭的生活等各方面享有同男子平等的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[7,9],[10,12],[14,16],[18,20],[22,24],[26,28],[29,32],[33,37],[38,42],[43,45]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"1","中华人民共和国妇女在政治的、经济的、文化的、社会的和家庭的生活等各方面享有同男子平等的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[0,13],[14,17],[18,21],[22,45]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"2","国家保护妇女的权利和利益，实行男女同工同酬，培养和选拔妇女干部。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[0,6],[7,9],[10,12],[13,21],[22,24],[25,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",48,0,"2","国家保护妇女的权利和利益，实行男女同工同酬，培养和选拔妇女干部。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»"],"spans":[[0,12],[13,21],[22,31]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",57,0,"1","中华人民共和国全国人民代表大会是最高国家权力机关。它的常设机关是全国人民代表大会常务委员会。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],"spans":[[0,24],[25,45]],"unmappedClauses":[]}
 
