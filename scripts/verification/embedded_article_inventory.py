@@ -19,6 +19,7 @@ EARLY_ARTICLE_TESTS = (
 RETAINED_ARTICLE_TESTS = (
     "1-GeneralPrinciples/003-StateOrganization.lean",
     "1-GeneralPrinciples/004-EthnicRelations.lean",
+    "1-GeneralPrinciples/005-RuleOfLaw.lean",
 )
 
 REMAINING_ARTICLE_TESTS = (

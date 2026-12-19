@@ -52,7 +52,9 @@ formalized_article article5
               formalization := fun node =>
                 model_phrase root_field governing : ObjectId := ruleOfLawState.governs =>
                 model_phrase governanceBasis : (PropertyAttribution ObjectId ObjectId) :=
-                  ⟨governing, ruleOfLawState.basis⟩ => node }
+                  ⟨governing, ruleOfLawState.basis⟩ =>
+                model_phrase governedObject : (PropertyAttribution ObjectId OrgId) :=
+                  ⟨governing, ruleOfLawState.governedState⟩ => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜建设社会主义法治国家
       | VERB .conj
@@ -83,9 +85,9 @@ formalized_article article5
       , { description := "两个谓语共享同一国家主体，但分别指向治理原则与建设目标。"
           formalization := fun node =>
             model_phrase stateTasks : (List (ObjectRelation Bool (OrgId ⊕ ObjectId) ObjectId)) :=
-              ([(ruleOfLawState.implementation, ruleOfLawState.governing, ruleOfLawState.governedState),
-                (ruleOfLawState.building, ruleOfLawState.target, ruleOfLawState.state)].map fun (action, goal, aState) =>
-                  ⟨fun isState => if isState then .inl aState else .inr goal, action⟩) => node }
+              ([(ruleOfLawState.implementation, ruleOfLawState.governing),
+                (ruleOfLawState.building, ruleOfLawState.target)].map fun (action, goal) =>
+                  ⟨fun isState => if isState then .inl ruleOfLawState.state else .inr goal, action⟩) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家维护社会主义法制的统一和尊严。
@@ -117,7 +119,9 @@ formalized_article article5
                     value := .term institutionalSystem }
             , { description := "统一和尊严都是社会主义法制的性质；不与「社会主义法治国家」混同。"
                 formalization := fun node =>
-                  model_phrase root_field system : ObjectId := legalUnity.institutionalSystem => node }
+                  model_phrase root_field system : ObjectId := legalUnity.institutionalSystem =>
+                  model_phrase systemCharacter : (PropertyAttribution ObjectId ObjectId) :=
+                    ⟨system, legalUnity.socialist⟩ => node }
           | PART "的" []
         -- AI 层级原文：名词短语｜统一和尊严
         | NOUN
@@ -243,7 +247,9 @@ formalized_article article5
     | NOUN
       -- AI 层级原文：名词短语｜一切国家机关和武装力量
       | NOUN
-        | DET "一切"
+        | DET "一切" =>
+            model_word publicScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+              { explanation := "覆盖并列的国家机关和武装力量。", value := .term publicScope }
         -- AI 层级原文：名词短语｜国家机关
         | NOUN export_term stateAuthorityTerm
           | NOUN "国家" =>
@@ -267,21 +273,27 @@ formalized_article article5
       | NOUN .conj
         -- AI 层级原文：名词短语｜各政党
         | NOUN
-          | DET "各"
+          | DET "各" =>
+              model_word partyScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+                { explanation := "逐一约束各政党。", value := .term partyScope }
           | NOUN "政党" =>
               model_word root_field parties : ObjectId := ⟨"cn.constitution.art5.politicalParties"⟩ =>
                 { explanation := "政党类别，不缩成具体单一政党。", value := .term parties }
         | CCONJ "和" []
         -- AI 层级原文：名词短语｜各社会团体
         | NOUN .conj
-          | DET "各"
+          | DET "各" =>
+              model_word associationScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+                { explanation := "逐一约束各社会团体。", value := .term associationScope }
           | NOUN "社会团体" export_term socialAssociationsTerm =>
               model_word root_field associations : ObjectId := ⟨"cn.constitution.art5.socialAssociations"⟩ =>
                 { explanation := "另一并列主体，本句未给出登记识别标准。", value := .term associations }
       | PUNCT "、" []
       -- AI 层级原文：名词短语｜各企业事业组织
       | NOUN .conj
-        | DET "各"
+        | DET "各" =>
+            model_word unitScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
+              { explanation := "企业组织、事业组织共享这个范围。", value := .term unitScope }
         -- AI 层级原文：名词短语｜企业事业组织
         | NOUN
           -- AI 层级原文：名词短语·修饰｜企业事业
@@ -332,9 +344,14 @@ formalized_article article5
               (FactStatus → (ObjectId → FactStatus) →
                 Option (List (PropertyAttribution ObjectId (ObjectId × NKind)))) :=
               (fun force belongs =>
-                let cases := [complianceDuty.stateOrgans, complianceDuty.armedForces,
-                  complianceDuty.parties, complianceDuty.associations, complianceDuty.units]
-                let listed := (cases.map belongs).foldl FactStatus.or .negated
+                let cases := [(complianceDuty.publicScope, complianceDuty.stateOrgans),
+                  (complianceDuty.publicScope, complianceDuty.armedForces),
+                  (complianceDuty.partyScope, complianceDuty.parties),
+                  (complianceDuty.associationScope, complianceDuty.associations),
+                  (complianceDuty.unitScope, complianceDuty.units)]
+                let listed := cases.foldl (fun status (scope, category) =>
+                  status.or (if scope == .universal then belongs category else .undetermined))
+                  FactStatus.negated
                 if complianceDuty.quantified != .universal || complianceDuty.modality != .duty then none
                 else
                   match force.and listed with
@@ -343,6 +360,14 @@ formalized_article article5
                   | .established =>
                     some ([complianceDuty.constitution, complianceDuty.laws].map fun source =>
                       ⟨source, (complianceDuty.compliance, complianceDuty.modality)⟩)) =>
+            model_phrase complianceForSubject :
+              (FactStatus → ObjectId → (ObjectId → Option (ObjectId × FactStatus)) →
+                Option (List (PropertyAttribution ObjectId (ObjectId × NKind)))) :=
+              (fun force actor evidence =>
+                complianceFor force fun category =>
+                  match evidence category with
+                  | some (witness, status) => if witness == actor then status else .undetermined
+                  | none => .undetermined) =>
             model_phrase complianceForUnit :
               (FactStatus → ObjectId → FactStatus →
                 Option (List (PropertyAttribution ObjectId (ObjectId × NKind)))) :=
@@ -517,3 +542,196 @@ formalized_article article5
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.RuleOfLaw
+
+/- CNLAW-EMBEDDED-TESTS
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
+
+namespace CnLaw.ConstitutionArticle5Checks
+open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution CnLaw.Objects
+open CnLaw.Semantics.Constitution.RuleOfLaw
+
+#guard (ruleOfLawState.modelAt .amended1993).isNone
+#guard (ruleOfLawState.modelAt .amended1999).any (·.reading.source.provision.paragraph == "1")
+#guard (legalUnity.modelAt .enacted1982).any (·.reading.source.provision.paragraph == "1")
+#guard (legalUnity.modelAt .amended2018).any (·.reading.source.provision.paragraph == "2")
+#guard (legalUnity.modelAt .enacted1982).map (fun m => m.expected.unity.key) ==
+  (legalUnity.modelAt .amended2018).map (fun m => m.expected.unity.key)
+private def exactAddresses (edition : String) :=
+  (article5.reviewProjection.sentences.filter (·.source.provision.edition == edition)).map
+    (·.source.provision.paragraph)
+
+#guard exactAddresses "1982-12-04" == ["1", "2", "3", "3", "4"]
+#guard exactAddresses "1993-03-29" == ["1", "2", "3", "3", "4"]
+#guard exactAddresses "1999-03-15" == ["1", "2", "3", "4", "4", "5"]
+#guard exactAddresses "2018-03-11" == ["1", "2", "3", "4", "4", "5"]
+#guard article5.reviewProjection.sentences.length == 33
+#guard article5.reviewProjection.sentences.all fun row =>
+  String.join row.tree.tokens == row.source.quotation
+
+
+#guard constitutionalSupremacy.model.expected.rule.activeStatus
+  (.established, .established, .established) == .established
+#guard constitutionalSupremacy.model.expected.rule.activeStatus
+  (.established, .undetermined, .established) == .undetermined
+#guard constitutionalSupremacy.model.expected.rule.activeStatus
+  (.established, .established, .negated) == .negated
+#guard complianceDuty.stateOrganClassFor complianceDuty.organState == some complianceDuty.stateOrgans
+#guard complianceDuty.stateOrganClassFor ⟨"unrelated-state"⟩ == none
+#guard [complianceDuty.enterpriseKind, complianceDuty.institutionKind].all (fun kind =>
+  (complianceDuty.complianceForUnit .established kind .established).any (fun duties => duties.length == 2))
+#guard (complianceDuty.complianceForUnit .established complianceDuty.enterpriseKind .undetermined).isNone
+#guard (complianceDuty.complianceForUnit .established ⟨"unlisted-organization"⟩ .established).isNone
+
+#guard accountability.model.expected.rule.activeStatus
+  (.established, .established, .negated) == .established
+#guard accountability.model.expected.rule.activeStatus
+  (.established, .negated, .established) == .established
+#guard match accountability.model.expected.rule.conclusion (.established, .negated, .established) with
+  | .ok .duty => true
+  | _ => false
+#guard noPrivilege.model.expected.rule.activeStatus
+  (.established, .negated, .established, .established) == .established
+#guard noPrivilege.model.expected.rule.activeStatus
+  (.established, .established, .negated, .undetermined) == .undetermined
+#guard noPrivilege.model.expected.rule.activeStatus
+  (.established, .negated, .negated, .established) == .negated
+#guard complianceDuty.model.expected.constitution == constitutionalSupremacy.constitution
+#guard complianceDuty.model.expected.laws != constitutionalSupremacy.nationalLaw
+
+#guard ruleOfLawState.stateTasks.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl ruleOfLawState.state, .inr ruleOfLawState.governing, ruleOfLawState.implementation),
+   (.inl ruleOfLawState.state, .inr ruleOfLawState.target, ruleOfLawState.building)]
+#guard ruleOfLawState.governanceBasis.subject == ruleOfLawState.governing
+#guard ruleOfLawState.governanceBasis.property == ruleOfLawState.basis
+#guard ruleOfLawState.goalCharacter.subject == ruleOfLawState.target
+#guard ruleOfLawState.goalCharacter.property == (ruleOfLawState.socialist, ruleOfLawState.aimKind)
+#guard constitutionalSupremacy.conflictForRegulatoryQualifier .established
+  constitutionalSupremacy.localScope (fun key =>
+    if key == constitutionalSupremacy.administrativeRegulation then .established else .negated)
+  (fun _ _ => .established) == some .negated
+#guard constitutionalSupremacy.conflictForRegulatoryQualifier .established
+  constitutionalSupremacy.administrativeScope (fun _ => .established) (fun _ _ => .undetermined) ==
+    some .undetermined
+#guard constitutionalSupremacy.regulationForQualifier ⟨"unsupported-regulation-qualifier"⟩ == none
+#guard legalUnity.maintenanceTargets.map (fun rel =>
+  (rel.participants true, rel.participants false, rel.property)) ==
+  [(.inl legalUnity.state, .inr (legalUnity.system, legalUnity.unity), .duty),
+   (.inl legalUnity.state, .inr (legalUnity.system, legalUnity.dignity), .duty)]
+#guard ((ruleOfLawState.termEntries.filter (·.declaresTerm)).map
+  (·.source.provision.edition)).eraseDups == ["1999-03-15", "2004-03-14", "2018-03-11"]
+#guard (constitutionalSupremacy.termEntries.filter (·.declaresTerm)).any
+  (fun r => r.spelling == "地方性法规" && r.source.provision.paragraph == "3")
+
+#guard [constitutionalSupremacy.nationalLaw, constitutionalSupremacy.administrativeRegulation,
+  constitutionalSupremacy.localRegulation].all fun kind =>
+    constitutionalSupremacy.conflictStatus .established
+      (fun id => if id == kind then .established else .negated)
+      (fun instrument relation =>
+        if instrument == constitutionalSupremacy.constitution &&
+           relation == constitutionalSupremacy.conflict then .established else .undetermined)
+      == .established
+#guard constitutionalSupremacy.conflictStatus .established
+  (fun id => if id == constitutionalSupremacy.localRegulation then .established else .negated)
+  (fun _ _ => .undetermined) == .undetermined
+#guard constitutionalSupremacy.conflictStatus .established
+  (fun _ => .negated) (fun _ _ => .established) == .negated
+
+#guard [complianceDuty.stateOrgans, complianceDuty.armedForces, complianceDuty.parties,
+  complianceDuty.associations, complianceDuty.units].all fun category =>
+    (complianceDuty.complianceFor .established
+      (fun key => if key == category then .established else .negated)).any
+        (fun duties => duties.map (·.subject) == [complianceDuty.constitution, complianceDuty.laws] &&
+          duties.all (fun d => d.property == (complianceDuty.compliance, .duty)))
+#guard (complianceDuty.complianceFor .established
+  (fun key => if key == complianceDuty.associations then .undetermined else .negated)).isNone
+#guard (complianceDuty.complianceFor .established (fun _ => .negated)).any List.isEmpty
+
+#guard [accountability.constitution, accountability.laws].all fun source =>
+  accountability.accountabilityStatus .established (fun law relation =>
+    if law == source && relation == accountability.violation then .established else .negated)
+      == .established
+#guard accountability.accountabilityStatus .established
+  (fun law _ => if law == accountability.constitution then .undetermined else .negated) == .undetermined
+#guard accountability.accountabilityOutcome .established
+  (fun law _ => if law == accountability.laws then .established else .negated) ==
+    (.established, some (.duty, accountability.accountabilityAction))
+#guard accountability.accountabilityOutcome .established (fun _ _ => .undetermined) ==
+    (.undetermined, none)
+#guard accountability.accountabilityOutcomeFor .established ⟨"this-conduct"⟩ (fun law _ =>
+  if law == accountability.laws then some (⟨"this-conduct"⟩, .established)
+  else some (⟨"this-conduct"⟩, .negated)) ==
+  (.established, some (.duty, accountability.accountabilityAction))
+#guard accountability.accountabilityOutcomeFor .established ⟨"this-conduct"⟩ (fun law _ =>
+  if law == accountability.laws then some (⟨"different-conduct"⟩, .established)
+  else some (⟨"this-conduct"⟩, .negated)) == (.undetermined, none)
+
+
+#guard [noPrivilege.organization, noPrivilege.person].all fun actor =>
+  noPrivilege.privilegeStatus .established
+    (fun category => if category == actor then .established else .negated)
+    (fun holding object exceeds sources =>
+      if holding == noPrivilege.possession && object == noPrivilege.privilege &&
+         exceeds == noPrivilege.exceeds && sources == [noPrivilege.constitution, noPrivilege.laws]
+      then .established else .undetermined) == .established
+#guard noPrivilege.privilegeStatus .established
+  (fun category => if category == noPrivilege.person then .established else .negated)
+  (fun _ _ _ _ => .undetermined) == .undetermined
+#guard noPrivilege.privilegeStatus .established
+  (fun _ => .negated) (fun _ _ _ _ => .established) == .negated
+
+#guard exactAddresses "1988-04-12" == ["1", "2", "3", "3", "4"]
+#guard exactAddresses "2004-03-14" == ["1", "2", "3", "4", "4", "5"]
+#guard [Edition.enacted1982, .amended1988, .amended1993].all fun e =>
+  (ruleOfLawState.modelAt e).isNone
+#guard [Edition.amended1999, .amended2004, .amended2018].all fun e =>
+  (ruleOfLawState.modelAt e).any (·.reading.source.provision.paragraph == "1")
+
+private def key (s : String) : ObjectId := ⟨"cn.constitution.art5." ++ s⟩
+
+#guard ruleOfLawState.governedObject.subject == key "governUnderLaw" &&
+  ruleOfLawState.governedObject.property == ⟨"cn-prc"⟩
+#guard legalUnity.systemCharacter.subject == key "socialistLegalSystem" &&
+  legalUnity.systemCharacter.property == StateInstitutions.stateNature.ideology
+#guard legalUnity.maintenanceTargets.map (fun r => r.participants false) ==
+  [.inr (key "socialistLegalSystem", key "legalSystemUnity"),
+   .inr (key "socialistLegalSystem", key "legalSystemDignity")]
+
+private def subjectDuties (witness : ObjectId) (category : String) (status : Organization.FactStatus) :=
+  complianceDuty.complianceForSubject .established ⟨"actor"⟩ fun id =>
+    if id == key category then some (witness, status) else some (⟨"actor"⟩, .negated)
+
+#guard ["stateOrgans", "armedForces", "politicalParties", "socialAssociations",
+  "enterpriseAndInstitutionOrganizations"].all fun category =>
+    (subjectDuties ⟨"actor"⟩ category .established).any (fun duties =>
+      duties.map (fun r => (r.subject, r.property)) ==
+        [key "constitution", key "complianceLaws"].map fun law =>
+          (law, key "complyWithLaw", NKind.duty)) &&
+    (subjectDuties ⟨"other"⟩ category .established).isNone &&
+    (subjectDuties ⟨"actor"⟩ category .negated).any List.isEmpty &&
+    (subjectDuties ⟨"actor"⟩ category .undetermined).isNone
+#guard (complianceDuty.complianceForSubject .established ⟨"actor"⟩ (fun _ => none)).isNone
+#guard constitutionalSupremacy.conflictStatus .established (fun _ => .established)
+  (fun instrument _ => if instrument == key "nationalLaw" then .established else .negated) == .negated
+#guard noPrivilege.privilegeStatus .established (fun _ => .established)
+  (fun _ _ _ sources => if sources == [key "constitution", key "nationalLaw"] then .established
+    else .undetermined) == .undetermined
+
+-- All 3⁶ combinations of applicability and five independent membership facts.
+private def statuses : List Organization.FactStatus := [.established, .negated, .undetermined]
+
+#guard statuses.all fun force => statuses.all fun organs => statuses.all fun military =>
+  statuses.all fun parties => statuses.all fun associations => statuses.all fun units =>
+    let facts := [("stateOrgans", organs), ("armedForces", military), ("politicalParties", parties),
+      ("socialAssociations", associations), ("enterpriseAndInstitutionOrganizations", units)]
+    let actual := complianceDuty.complianceForSubject force ⟨"actor"⟩ fun category =>
+      (facts.find? fun row => key row.1 == category).map fun row => (⟨"actor"⟩, row.2)
+    if force == .negated || facts.all (·.2 == .negated) then actual.any List.isEmpty
+    else if force == .established && facts.any (·.2 == .established) then
+      actual.any fun duties => duties.map (fun r => (r.subject, r.property)) ==
+        [key "constitution", key "complianceLaws"].map fun law =>
+          (law, key "complyWithLaw", NKind.duty)
+    else actual.isNone
+
+end CnLaw.ConstitutionArticle5Checks
+CNLAW-END-TESTS -/
