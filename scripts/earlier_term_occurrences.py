@@ -34,7 +34,7 @@ def archive(law: str, edition: str):
         # Reuse the repository's pinned reconstruction and paragraph boundaries.
         texts = corpus.editions()
         body = texts[year] if year in texts else corpus.source("edition", year)
-        for n in range(1, 139):
+        for n in corpus.numbered_articles(body):
             paras = corpus.article_paragraphs(body, n)
             if paras is None:
                 raise ValueError(f"pinned Constitution archive missing article {n}")

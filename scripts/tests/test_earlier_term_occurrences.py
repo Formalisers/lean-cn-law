@@ -69,6 +69,19 @@ class EarlierTerms(unittest.TestCase):
         self.assertEqual([[(m["article"], m["paragraph"]) for m in q["matches"]]
                           for q in result["queries"]], [[("3", "2")], [("3", "2")], []])
 
+    def test_search_runs_through_the_actual_end_of_each_edition(self):
+        for edition, before, flag_article in (
+            ("1982-12-04", 138, 136), ("1988-04-12", 138, 136),
+            ("1993-03-29", 138, 136), ("1999-03-15", 138, 136),
+            ("2004-03-14", 138, 136), ("2018-03-11", 143, 141),
+        ):
+            with self.subTest(edition=edition):
+                result = search("国旗", self.law, edition, str(before))
+                self.assertIn((str(flag_article), "1"),
+                              {(m["article"], m["paragraph"]) for m in result["matches"]})
+                with self.assertRaisesRegex(ValueError, "not found"):
+                    search("国旗", self.law, edition, str(before + 1))
+
     def test_fail_closed_on_unknown_archive_or_address(self):
         with self.assertRaisesRegex(ValueError, "exact registered"):
             search("地方", self.law, "2018-03-12", "3")

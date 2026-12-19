@@ -4,7 +4,7 @@ import unittest
 
 from datetime import datetime, timedelta
 
-from reconstruct import EDITION_DATES, article_evidence, article_location, article_number, article_paragraphs, edition_at, editions, source
+from reconstruct import EDITION_DATES, article_evidence, article_location, article_number, article_paragraphs, edition_at, editions, numbered_articles, source
 
 
 def article(text, number):
@@ -36,6 +36,15 @@ class HistoricalTexts(unittest.TestCase):
         end = article_evidence(143)["editions"]
         self.assertTrue(all(r["paragraphs"] is None for r in end[:5]))
         self.assertEqual(end[-1]["paragraphs"], ["中华人民共和国首都是北京。"])
+
+    def test_numbered_archive_rejects_missing_duplicate_or_reordered_headings(self):
+        for text in (
+            "第一条　甲。\n第三条　丙。",
+            "第一条　甲。\n第二条　乙。\n第二条　乙。",
+            "第二条　乙。\n第一条　甲。",
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "unexpected heading"):
+                numbered_articles(text)
 
     def test_paragraph_renderer_does_not_treat_printed_items_as_paragraphs(self):
         from render_retained_paragraphs import render

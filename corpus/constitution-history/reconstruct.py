@@ -114,6 +114,17 @@ def article_number(n):
     return digits[n]
 
 
+def numbered_articles(text):
+    """Enumerate the contiguous numbered body in this pinned edition."""
+    headings = re.findall(rf"^第([{_NUMBER_CHARACTERS}]+)条", text, re.M)
+    if not headings:
+        raise ValueError("pinned Constitution archive has no numbered articles")
+    for number, heading in enumerate(headings, 1):
+        if heading != article_number(number):
+            raise ValueError(f"pinned Constitution archive: unexpected heading at article {number}")
+    return range(1, len(headings) + 1)
+
+
 def article_paragraphs(text, n):
     number = article_number(n)
     start = re.search(rf"^第{number}条[^\S\r\n]*", text, re.M)
