@@ -135,6 +135,15 @@ def search_many(terms, law, edition, before, *, before_paragraph=None,
         origin_law, origin_edition, art, para = origin
         if not art or not para:
             continue
+        if "printedSources" in entry:
+            # A projected definition can move. A use in the requested edition
+            # does not establish its defining paragraph.
+            locations = [location.rsplit(":", 3) for location in entry["printedSources"]]
+            exact = [parts[3] for parts in locations if len(parts) == 4 and
+                     parts[:3] == [origin_law, edition, art]]
+            if len(exact) != 1 or not exact[0]:
+                continue
+            para = exact[0]
         retained = [w.get("window") for w in entry.get("recordedWindows", [])
                     if w.get("edition") == edition]
         if origin_edition == edition or (len(retained) == 1 and retained[0] is not None):

@@ -28,6 +28,31 @@ private def owner : Entry :=
     declaresTerm := true
     models := [] }
 
+-- A fixed declaration can move to another paragraph in the next edition.
+-- Each citation must still match its own exact location, including the path.
+private def firstPrint : Entry :=
+  { owner with printedProjection := some `fixture.clause.termEntries
+               recordedWindows := [("v1", none)] }
+
+private def nextPrint : Entry :=
+  { firstPrint with source := { original with provision :=
+      { original.provision with edition := "v2", paragraph := "2" } }
+                    recordedWindows := [("v2", none)] }
+
+private def prints := [firstPrint, nextPrint]
+#guard (Terminology.lookup prints "X").map (fun (row, _) =>
+  row.recordedWindows.map Prod.fst) == [["v1", "v2"]]
+#guard (resolveExactTerm? target prints).isSome
+#guard (resolveExactTerm? ⟨nextPrint.source, 0, 1⟩ prints).isSome
+#guard (resolveExactTerm? ⟨{ original with provision :=
+  { original.provision with edition := "v2" } }, 0, 1⟩ prints).isNone
+-- Manual duplicates, repeated editions, other owners and changed word positions
+-- must still reach the duplicate-identity check.
+#guard (Terminology.lookup [owner, owner] "X").length == 2
+#guard [firstPrint, { nextPrint with printedProjection := some `other },
+    { nextPrint with firstToken := 2 }, { nextPrint with source := instrumentSource }].all fun bad =>
+  (Terminology.lookup [firstPrint, bad] "X").length == 2
+
 private def otherLaw : Entry :=
   { owner with
     term := homograph
