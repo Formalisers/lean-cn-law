@@ -472,6 +472,11 @@ formalized_article article3
   { entries := [("国家行政机关",[stateAdministrativeType]),("监察机关",[supervisionType]),
     ("审判机关",[peopleCourtType]),("检察机关",[peopleProcuratorateType])] }
 
+@[legal_model, legal_non_action] inductive StatePrinciple where
+  | democraticCentralism
+  | centralUnifiedLeadership | localInitiative | localEnthusiasm
+  deriving DecidableEq
+
 @[legal_model] def democraticCentralismPrinciple : LegalModel (List StatePrinciple) :=
   let selected := democraticCentralismHistory.ruleAt ⟨.amended2018, by decide⟩
   let link := democraticCentralism.principleRelation
@@ -594,7 +599,7 @@ set_option maxRecDepth 2048 in
       centralLocalDivisionPrinciplesMapping.decode ("中央和地方的国家机构职权的划分，" ++ clause.toString) }
 
 attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
-  democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
+  StatePrinciple democraticCentralismPrinciple democraticCentralismMapping democraticCentralismProjection
   centralLocalDivisionPrinciples centralLocalDivisionPrinciplesMapping centralLocalDivisionPrinciplesProjection
 
 end CnLaw.Semantics.Constitution.StateInstitutions

@@ -101,7 +101,8 @@ def promulgationAuthorityChain {Instant Instrument : Type}
     (decisionFor : OrgId → Instant → Instrument → FactStatus) :
     CnLaw.Authorization.Chain Instant String String
       (Unit ⊕ CnLaw.OfficeHolding.OfficeId) Instrument :=
-  { origin := ⟨"CN", "人民", StateInstitutions.popularSovereigntySource⟩
+  { origin := ⟨"CN", "人民",
+        (StateInstitutions.popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source⟩
     first := .inl ()
     startingSource := Presidency.presidentialActionsModelBinding.reading.source
     starts := fun instant instrument =>

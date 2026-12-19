@@ -10,7 +10,6 @@ import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
-import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.ReviewVocabulary
@@ -29,7 +28,6 @@ open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQ
 open CnLaw.LegalModel
 open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination)
 open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus)
-open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
@@ -104,7 +102,7 @@ formalized_article article2
         -- AI 层级原文：名词短语｜国家权力
         | NOUN export_term statePowerTerm
           | NOUN "国家" =>
-              model_word powerState : OrgId := stateNature.subject.id =>
+              model_word powerState : TemporalOrganization := stateNature.subject =>
                 { explanation := "国家限定权力的归属范围，不是本款行使动作的主体。", value := .term powerState }
           | NOUN "权力" =>
               model_word root_field statePower : CnLaw.Objects.ObjectId :=
@@ -168,7 +166,7 @@ formalized_article article2
               [powerOrgans.npc, powerOrgans.localCongress] =>
             model_phrase identificationOf :
               (NKind × OrgId × ObjectId × List OrgRef) :=
-              (powerOrgans.identification, powerOrgans.powerState, powerOrgans.statePower, organs) => node }
+              (powerOrgans.identification, powerOrgans.powerState.id, powerOrgans.statePower, organs) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
@@ -337,25 +335,18 @@ formalized_article article2
 example : statePowerOrganRefs.contains (.organization npcOrgId) = true := by decide
 example : statePowerOrganRefs.contains (.organization stateCouncilOrgId) = false := by decide
 
-@[legal_model, legal_non_action] inductive StatePrinciple where
-  | allPowerToPeople | democraticCentralism
-  | centralUnifiedLeadership | localInitiative | localEnthusiasm
-  deriving DecidableEq
-
-def popularSovereigntySource : CnLaw.LawSource.SourceText :=
-  (popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
-
-@[legal_model] def popularSovereigntyPrinciple : LegalModel (List StatePrinciple) :=
+@[legal_model] def popularSovereigntyPrinciple : LegalModel (List ObjectId) :=
+  let source := (popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
   let m := (popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩).expected
   let principles := if m.state.id == stateNature.subject.id && m.quantifier == .universal &&
       m.power.key == "cn.constitution.allPower" && m.relation.key == "cn.constitution.art2.belongsToPeople" &&
-      m.holder.key == "cn.constitution.people" then [StatePrinciple.allPowerToPeople] else []
-  ⟨{ source := popularSovereigntySource
-     methods := [.literal],conclusion := popularSovereigntySource.quotation
+      m.holder.key == "cn.constitution.people" then [m.relation] else []
+  ⟨{ source := source
+     methods := [.literal],conclusion := source.quotation
      scopeNote := "权力来源原则，并未列举直接行权方式。" }, principles⟩
 
 @[legal_model] def popularSovereigntyMapping : EnumerationMapping popularSovereigntyPrinciple :=
-  { entries := [(String.join (popularSovereignty.components.dropLast.map (·.text)),[.allPowerToPeople])] }
+  { entries := [(String.join (popularSovereignty.components.dropLast.map (·.text)),[popularSovereignty.relation])] }
 
 @[norm_projection] def popularSovereigntyProjection : EnumerationProjection popularSovereigntyPrinciple :=
   { relation := .purpose,actor := "中华人民共和国",prerequisites := []
@@ -366,16 +357,16 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
     decode := decodeCoveredClauses "和" statePowerOrganRefsMapping.decode }
 
 /-- 第2条第二款在同一权力来源下分别明确全国人大和地方各级人大。 -/
-@[legal_model] def statePowerExercise : LegalModel (List (OrgRef × Action)) :=
+@[legal_model] def statePowerExercise : LegalModel (List (OrgRef × ObjectId)) :=
   let m := (powerOrgansHistory.ruleAt ⟨.amended2018, by decide⟩).expected
   let acts := if m.action.key == "cn.constitution.art2.exerciseStatePower" then
-      statePowerOrganRefs.map (fun ref => (ref, Action.exerciseAuthority))
+      statePowerOrganRefs.map (fun ref => (ref, m.action))
     else []
   ⟨statePowerOrganRefsBinding.reading, acts⟩
 
 @[legal_model] def statePowerExerciseMapping : EnumerationMapping statePowerExercise :=
   { entries := [(String.join (powerOrgans.components.dropLast.map (·.text)),
-      [(.organization npcOrgId,.exerciseAuthority),(.organizationType localCongressType,.exerciseAuthority)])]
+      [(.organization npcOrgId,powerOrgans.action),(.organizationType localCongressType,powerOrgans.action)])]
     termsPresent := by simp; decide }
 
 @[legal_model, legal_organization_use] def statePowerExerciseRefs : OrganizationReferences statePowerExerciseMapping :=
@@ -385,7 +376,7 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
   { relation := .authority,focus := .subject "行使国家权力",prerequisites := [],auditModelOmissions := true
     decode := fun text => do
       let actors ← statePowerOrganRefsProjection.decode text
-      return actors.map (fun ref => (ref,.exerciseAuthority)) }
+      return actors.map (fun ref => (ref,powerOrgans.action)) }
 
 @[legal_model, legal_non_action] inductive PublicManagementMatter where
   | stateAffairs | economyCulture | socialAffairs
@@ -399,7 +390,7 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
 
 /-- Read the two shared conditions from the fact context by their source-bound
 model identities. A missing syntax binding must not certify the management act. -/
-def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
+@[legal_model] def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
     (evidence : CnLaw.Objects.ObjectId → FactStatus) : Option FactStatus := do
   unless [`legalBasis, `channels].all
       (CnLaw.Syntax.SemanticCompleteness.hasUniqueInputLeaf publicManagement.syntax) do
@@ -414,7 +405,12 @@ def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
      externalFacts := ["具体法律依据。", "实际采用的途径、形式及其适用程序。"] },
     publicManagementRequirements⟩
 
-@[legal_model] def publicManagementMatters : LegalModel (List (Action × PublicManagementMatter)) :=
+/-- The evidence query uses the same source and conditions as the direct query. -/
+@[legal_model] def publicManagementEvidenceBinding :
+    LegalModel (PublicManagementMatter → (ObjectId → FactStatus) → Option FactStatus) :=
+  ⟨publicManagementRequirementsBinding.reading, publicManagementRequirementsFromEvidence⟩
+
+@[legal_model] def publicManagementMatters : LegalModel (List (ObjectId × PublicManagementMatter)) :=
   let m := (publicManagementHistory.ruleAt ⟨.amended2018, by decide⟩).expected
   let matters := if m.actor == popularSovereignty.holder &&
       m.action.key == "cn.constitution.art2.managePublicAffairs" &&
@@ -422,16 +418,17 @@ def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
       m.legalBasis.key == "cn.constitution.art2.legalBasis" && m.channels.key == "cn.constitution.channelsAndForms" then
     [m.stateAffairs, m.economyCulture, m.socialAffairs].filterMap fun domain =>
       match domain.key with
-      | "cn.constitution.stateAffairs" => some (Action.manage, PublicManagementMatter.stateAffairs)
-      | "cn.constitution.economyCultureAffairs" => some (.manage, .economyCulture)
-      | "cn.constitution.socialAffairs" => some (.manage, .socialAffairs)
+      | "cn.constitution.stateAffairs" => some (m.action, PublicManagementMatter.stateAffairs)
+      | "cn.constitution.economyCultureAffairs" => some (m.action, .economyCulture)
+      | "cn.constitution.socialAffairs" => some (m.action, .socialAffairs)
       | _ => none
     else []
   ⟨publicManagementRequirementsBinding.reading, matters⟩
 
 @[legal_model] def publicManagementMattersMapping : EnumerationMapping publicManagementMatters :=
   { entries := [(String.join (publicManagement.components.dropLast.map (·.text)),
-    [(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)])]
+    [(publicManagement.action, .stateAffairs), (publicManagement.action, .economyCulture),
+     (publicManagement.action, .socialAffairs)])]
     termsPresent := by simp; decide }
 
 @[norm_projection] def publicManagementMattersProjection : EnumerationProjection publicManagementMatters :=
@@ -439,7 +436,6 @@ def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
     decode := fun text => publicManagementMattersMapping.decode ("人民" ++ text) }
 
 attribute [deprecated "Legacy Norm list. Read the relevant temporal organization property instead." (since := "2026-12-16")]
-  StatePrinciple
   popularSovereigntyPrinciple popularSovereigntyMapping popularSovereigntyProjection
 
 end CnLaw.Semantics.Constitution.StateInstitutions
@@ -475,10 +471,11 @@ private def rows := article2.reviewProjection.sentences
     publicManagementMatters.reading.source] ==
   (rows.filter (·.source.provision.edition == "2018-03-11")).map (·.source)
 #guard statePowerExercise.reading.source == statePowerOrganRefsBinding.reading.source
-#guard popularSovereigntyPrinciple.expected == [.allPowerToPeople]
-#guard statePowerExercise.expected == statePowerOrganRefs.map (fun ref => (ref, .exerciseAuthority))
+#guard popularSovereigntyPrinciple.expected == [popularSovereignty.relation]
+#guard statePowerExercise.expected == statePowerOrganRefs.map (fun ref => (ref, powerOrgans.action))
 #guard publicManagementMatters.expected ==
-  [(.manage, .stateAffairs), (.manage, .economyCulture), (.manage, .socialAffairs)]
+  [(publicManagement.action, .stateAffairs), (publicManagement.action, .economyCulture),
+   (publicManagement.action, .socialAffairs)]
 
 private def spansOf (row : SentenceProjection) (text : String) :=
   row.tree.constituentSpans.filter fun part =>
@@ -673,7 +670,7 @@ private def readsBothManagementConditions
 -- Each matter consumes the very same two inputs through either entry point.
 -- The truth-table checks below independently test their combination.
 example (matter : PublicManagementMatter) (evidence : CnLaw.Objects.ObjectId → FactStatus) :
-    publicManagementRequirementsFromEvidence matter evidence =
+    publicManagementEvidenceBinding.expected matter evidence =
       some (publicManagementRequirementsBinding.expected matter
         (evidence publicManagement.legalBasis) (evidence publicManagement.channels)) := rfl
 
