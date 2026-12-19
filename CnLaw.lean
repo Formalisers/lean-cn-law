@@ -878,6 +878,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-Civic
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits
