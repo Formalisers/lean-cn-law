@@ -173,3 +173,15 @@ private def suburbanLandEvidence (id : CnLaw.Objects.ObjectId) : FactStatus :=
     then .established else .negated)
   (fun id => if id == collectiveLand.stateOwnershipException then .established else .negated) == .negated
 #guard collectiveLand.listedHoldingCharacter == collectiveLand.ruralHoldingCharacter
+
+private def hasCompensationAction (edition : Edition) : Bool :=
+  ((acquireLand.retainedSyntax edition).join).any fun tree =>
+    ((tree.boundWordValueAt ⟨`provideCompensation, .predicate⟩ "给予" acquireLand.provideCompensation).join).isSome
+
+#guard [Edition.enacted1982, .amended1988, .amended1993, .amended1999].all
+  (fun e => !hasCompensationAction e)
+#guard [Edition.amended2004, .amended2018].all hasCompensationAction
+#guard transferLandUse.landUseCharacter.subject == transferLandUse.landUse
+#guard transferLandUse.landUseCharacter.property.1 == urbanLand.land
+#guard transferLandUse.landUse != urbanLand.land
+#guard transferLandUse.transferBasisCharacter.subject == transferLandUse.legalBasis

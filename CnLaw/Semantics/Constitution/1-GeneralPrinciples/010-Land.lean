@@ -252,6 +252,9 @@ formalized_article article10
          fun _ tree => do
             let evaluate ← (tree.boundWordValueAt ⟨`exercise, .predicate⟩ "实行" exercise).join
             let _ ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
+            let _ ← (tree.boundWordValueAt ⟨`publicQualifier, .nominal⟩ "公共" publicQualifier).join
+            let _ ← (tree.boundWordValueAt ⟨`interestHead, .nominal⟩ "利益" interestHead).join
+            let _ ← (tree.boundWordValueAt ⟨`acquisitionLaw, .nominal⟩ "法律" acquisitionLaw).join
             let _ ← (tree.boundWordValueAt ⟨`publicInterestNeed, .nominal⟩ "需要" publicInterestNeed).join
             let _ ← (tree.boundWordValueAt ⟨`legalBasis, .nominal⟩ "规定" legalBasis).join
             let _ ← (tree.boundWordValueAt ⟨`land, .modifier⟩ "土地" land).join
@@ -261,8 +264,10 @@ formalized_article article10
             let old ← tree.boundWordValueAt ⟨`earlierRequisition, .predicate⟩ "征用" earlierRequisition
             let new ← tree.boundWordValueAt ⟨`requisition, .coordination⟩ "征用" requisition
             let compensate ← tree.boundWordValueAt ⟨`compensation, .predicate⟩ "补偿" compensation
+            let provision ← tree.boundWordValueAt ⟨`provideCompensation, .predicate⟩ "给予" provideCompensation
             let [_] := [old, new].filterMap id | none
-            guard (take.isSome == new.isSome && compensate.isSome == new.isSome)
+            guard (take.isSome == new.isSome && compensate.isSome == new.isSome &&
+              provision.isSome == compensate.isSome)
             return evaluate take.isSome compensate.isSome⟩)
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
@@ -278,8 +283,12 @@ formalized_article article10
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜公共利益
             | NOUN export_term publicInterestTerm
-              | ADJ "公共"
-              | NOUN "利益"
+              | ADJ "公共" =>
+                  model_word publicQualifier : ObjectId := ⟨"cn.constitution.art10.publicCharacter"⟩ at_slot ⟨`publicQualifier, .nominal⟩ =>
+                    { explanation := "限定利益为公共利益，不能以单方利益代替。", value := .term publicQualifier }
+              | NOUN "利益" =>
+                  model_word interestHead : ObjectId := ⟨"cn.constitution.art10.publicInterest"⟩ at_slot ⟨`interestHead, .nominal⟩ =>
+                    { explanation := "利益与对该利益的实际需要分开核对。", value := .term interestHead }
             | PART "的" []
           | NOUN "需要" =>
               model_word publicInterestNeed : ObjectId := ⟨"cn.constitution.art10.publicInterestNeed"⟩
@@ -296,7 +305,9 @@ formalized_article article10
         | ADP "依照"
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
-          | NOUN "法律"
+          | NOUN "法律" =>
+              model_word acquisitionLaw : ObjectId := ⟨"cn.constitution.art10.applicableAcquisitionLaw"⟩ at_slot ⟨`acquisitionLaw, .nominal⟩ =>
+                { explanation := "法律须适用于具体征收或征用，不等同于政策目的。", value := .term acquisitionLaw }
           | NOUN "规定" =>
               model_word legalBasis : ObjectId := ⟨"cn.constitution.art10.acquisitionLegalBasis"⟩
                 at_slot ⟨`legalBasis, .nominal⟩ =>
@@ -350,7 +361,9 @@ formalized_article article10
                 | ADV "并"
                 -- AI 层级原文：动词短语｜给予补偿
                 | VERB
-                  | VERB "给予"
+                  | VERB "给予" =>
+                      model_word provideCompensation : ObjectId := ⟨"cn.constitution.art10.provideCompensation"⟩ at_slot ⟨`provideCompensation, .predicate⟩ =>
+                        { explanation := "是取得后并列附随的动作，不把给付事实视为征收或征用权力本身。", value := .term provideCompensation }
                   | NOUN "补偿" =>
                       model_word compensation : ObjectId := ⟨"cn.constitution.art10.compensation"⟩
                         at_slot ⟨`compensation, .predicate⟩ =>
@@ -378,6 +391,8 @@ formalized_article article10
             let _ ← (tree.boundWordValueAt ⟨`person, .coordination⟩ "个人" person).join
             let _ ← (tree.boundWordValueAt ⟨`encroach, .coordination⟩ "侵占" encroach).join
             let _ ← (tree.boundWordValueAt ⟨`sell, .coordination⟩ "买卖" sell).join
+            let _ ← (tree.boundWordValueAt ⟨`alternativeManner, .nominal⟩ "其他" alternativeManner).join
+            let _ ← (tree.boundWordValueAt ⟨`mannerHead, .nominal⟩ "形式" mannerHead).join
             let _ ← (tree.boundWordValueAt ⟨`transfer, .predicate⟩ "转让" transfer).join
             let _ ← (tree.boundWordValueAt ⟨`unlawful, .predicate⟩ "非法" unlawful).join
             let _ ← (tree.boundWordValueAt ⟨`objectLand, .predicate⟩ "土地" objectLand).join
@@ -453,8 +468,12 @@ formalized_article article10
             | ADP "以"
             -- AI 层级原文：名词短语｜其他形式
             | NOUN
-              | ADJ "其他"
-              | NOUN "形式"
+              | ADJ "其他" =>
+                  model_word alternativeManner : ObjectId := ⟨"cn.constitution.art10.otherTransferManner"⟩ at_slot ⟨`alternativeManner, .nominal⟩ =>
+                    { explanation := "表示其他方式的开放限定，不另加出租禁令。", value := .term alternativeManner }
+              | NOUN "形式" =>
+                  model_word mannerHead : ObjectId := ⟨"cn.constitution.art10.transferManner"⟩ at_slot ⟨`mannerHead, .nominal⟩ =>
+                    { explanation := "中心词只限定「非法转让」分支，不约束前面的侵占和买卖。", value := .term mannerHead }
           | ADV "非法" .advmod =>
               model_word unlawful : ObjectId := ⟨"cn.constitution.art10.unlawfulTransfer"⟩
                 at_slot ⟨`unlawful, .predicate⟩ =>
@@ -478,16 +497,24 @@ formalized_article article10
     | NOUN export_term landUseRightTerm
       -- AI 层级原文：名词短语·修饰｜土地的
       | NOUN .adjunction
-        | NOUN "土地"
+        | NOUN "土地" =>
+            use_term urbanLand.landTerm =>
+              model_word landObject : ObjectId := urbanLand.land =>
+                { explanation := "复用土地术语，但在这里限定使用权的客体。", value := .term landObject }
         | PART "的"
       -- AI 层级原文：名词短语｜使用权
       | NOUN
-        | VERB "使用"
-        | NOUN "权"
+        | VERB "使用" =>
+            model_word landUseAction : ObjectId := ⟨"cn.constitution.art10.landUse"⟩ =>
+              { explanation := "是被赋权的使用行为，并非获得土地所有权。", value := .term landUseAction }
+        | NOUN "权" =>
+            model_word landUseHead : ObjectId := ⟨"cn.constitution.art10.landUseRight"⟩ =>
+              { explanation := "权利客体是使用权本身，不能替换成土地。", value := .term landUseHead }
       , { description := "依法可转让的是土地使用权，不是土地本体或所有权。"
           formalization := fun node =>
-            model_phrase root_field landUse : ObjectId :=
-              ⟨"cn.constitution.art10.landUseRight"⟩ => node }
+            model_phrase root_field landUse : ObjectId := transferLandUse.landUseHead =>
+            model_phrase landUseCharacter : (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+              ⟨landUse, (transferLandUse.landObject, transferLandUse.landUseAction)⟩ => node }
     -- AI 层级原文：动词短语｜可以依照法律的规定转让
     | VERB
       | AUX "可以" =>
@@ -501,12 +528,17 @@ formalized_article article10
         | NOUN
           -- AI 层级原文：名词短语·修饰｜法律的
           | NOUN .adjunction
-            | NOUN "法律"
+            | NOUN "法律" =>
+                model_word transferLaw : ObjectId := ⟨"cn.constitution.art10.applicableLandUseTransferLaw"⟩ =>
+                  { explanation := "指对使用权转让适用的法源，不以已有使用权代替。", value := .term transferLaw }
             | PART "的"
           | NOUN "规定" =>
               model_word root_field legalBasis : ObjectId := ⟨"cn.constitution.art10.landUseTransferLegalBasis"⟩ =>
                 { explanation := "对使用权转让适用的法律依据，不能用存在使用权代替。"
                   value := .term legalBasis }
+          , { formalization := fun node =>
+                model_phrase transferBasisCharacter : (PropertyAttribution ObjectId ObjectId) :=
+                  ⟨transferLandUse.legalBasis, transferLandUse.transferLaw⟩ => node }
       | VERB "转让" =>
           model_word root_field action : ObjectId := ⟨"cn.constitution.art10.transferLandUseRight"⟩ =>
             { explanation := "区别于前句对土地本身的非法转让。", value := .term action }
