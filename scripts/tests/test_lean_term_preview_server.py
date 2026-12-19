@@ -81,6 +81,26 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(edit["textDocument"]["version"], 2)
         self.assertEqual(edit["edits"][0]["range"], original)
 
+    def test_code_action_maps_version_even_without_inserted_lines(self):
+        self.open(self.a, "first")
+        self.open(self.b, "second")
+        state = self.server.checked[self.b]
+        self.assertNotEqual(state.lean_version, state.editor_version)
+        self.assertEqual(state.overlay.inserted_lines, 0)
+        doc = {"uri": self.b}
+        span = {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}}
+        self.server.from_editor({"jsonrpc": "2.0", "id": 8, "method": "textDocument/codeAction",
+                                 "params": {"textDocument": doc, "range": span,
+                                            "context": {"diagnostics": []}}})
+        self.server.from_lean({"jsonrpc": "2.0", "id": 8, "result": [
+            {"title": "Fix", "edit": {"documentChanges": [{
+                "textDocument": {**doc, "version": state.lean_version},
+                "edits": [{"range": span, "newText": "B"}],
+            }]}}]})
+        edit = self.editor[-1]["result"][0]["edit"]["documentChanges"][0]
+        self.assertEqual(edit["textDocument"]["version"], state.editor_version)
+        self.assertEqual(edit["edits"][0]["range"], span)
+
     def test_framing_counts_utf8_bytes(self):
         stream = io.BytesIO()
         message = notification("textDocument/test", {"text": "中𠀀"})

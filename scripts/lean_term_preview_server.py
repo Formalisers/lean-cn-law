@@ -134,7 +134,8 @@ class PreviewServer:
                         and method.rsplit("/", 1)[-1] in {"full", "range", "delta"}:
                     request, original_method, mapped = SemanticTokensRequest.prepare(method, params, state)
                     message = {**message, "method": original_method}
-                elif method == "textDocument/codeAction" and state.overlay.inserted_lines:
+                elif method == "textDocument/codeAction" and (
+                        state.overlay.inserted_lines or state.editor_version != state.lean_version):
                     request, mapped = CodeActionRequest.prepare(params, state)
                 elif method == "$/lean/rpc/call" and state.overlay.inserted_lines:
                     request, mapped = InfoViewRequest.prepare(params, state)
