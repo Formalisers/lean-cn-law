@@ -13,3 +13,9 @@ class EmbeddedArticleTests(unittest.TestCase):
         for source in ("#guard true\n", good + good, START + "\n \n" + END, good + "def other := 2"):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 extract_embedded_tests(source)
+
+
+    def test_comment_only_is_not_a_suite(self):
+        body = "-- an empty suite\n/- outer\n/- inner -/\n-/\n"
+        with self.assertRaisesRegex(ValueError, "empty"):
+            extract_embedded_tests(f"{START}\n{body}{END}\n")

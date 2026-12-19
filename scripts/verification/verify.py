@@ -30,7 +30,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from lean_module_path import module_name_for_path, source_path_for_module
-from verification.embedded_article_tests import extract_embedded_tests
+from verification.embedded_article_inventory import (
+    EARLY_ARTICLE_TESTS, RETAINED_ARTICLE_TESTS, REMAINING_ARTICLE_TESTS,
+)
+from verification.embedded_article_tests import read_embedded_article_tests
 
 
 def run_cmd(
@@ -80,7 +83,7 @@ def run_embedded_article(article: str) -> None:
     embedded = ROOT / "CnLaw/Semantics/Constitution" / article
     print(f"Embedded article tests: {embedded.relative_to(ROOT)}", flush=True)
     run_cmd(lean_cmd("lake env lean --stdin"),
-            input_text=extract_embedded_tests(embedded.read_text(encoding="utf-8")))
+            input_text=read_embedded_article_tests(embedded))
 
 
 def build_project_modules(modules: list[str]) -> None:
@@ -673,18 +676,8 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean Tests/AuthorRelationExample.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
     run_cmd(lean_cmd("lake env lean Tests/NormSyntaxStructure.lean"))
-    run_embedded_article("1-GeneralPrinciples/002-PopularSovereignty.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/038-PersonalityDignity.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/039-DwellingInviolability.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/040-CommunicationsProtection.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/041-CivicSupervision.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/042-LaborAndEmployment.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/043-RestAndLeave.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/044-RetirementAndSupport.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/045-MaterialAssistance.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/046-EducationRights.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/047-CreativeFreedom.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/048-EqualRights.lean")
+    for article in EARLY_ARTICLE_TESTS:
+        run_embedded_article(article)
     run_cmd([sys.executable, "corpus/constitution-history/render_retained_paragraphs.py",
              "3:3", "4:1", "7:1", "31:1",
              "--article", "5", "--article", "6", "--article", "8", "--article", "9", "--article", "10",
@@ -695,41 +688,11 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
     run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
     run_cmd(lean_cmd("lake env lean Tests/EditionCommencementGaps.lean"))
-    run_embedded_article("1-GeneralPrinciples/003-StateOrganization.lean")
-    run_embedded_article("1-GeneralPrinciples/004-EthnicRelations.lean")
+    for article in RETAINED_ARTICLE_TESTS:
+        run_embedded_article(article)
     run_cmd(lean_cmd("lake env lean Tests/Constitution/ConstitutionSourceRelocation.lean"))
-    run_embedded_article("1-GeneralPrinciples/006-EconomicSystem.lean")
-    run_embedded_article("1-GeneralPrinciples/007-StateOwnershipEconomy.lean")
-    run_embedded_article("1-GeneralPrinciples/008-CollectiveEconomy.lean")
-    run_embedded_article("1-GeneralPrinciples/009-NaturalResources.lean")
-    run_embedded_article("1-GeneralPrinciples/010-Land.lean")
-    run_embedded_article("1-GeneralPrinciples/011-NonPublicEconomy.lean")
-    run_embedded_article("1-GeneralPrinciples/012-PublicProperty.lean")
-    run_embedded_article("1-GeneralPrinciples/013-PrivateProperty.lean")
-    run_embedded_article("1-GeneralPrinciples/014-EconomicDevelopment.lean")
-    run_embedded_article("1-GeneralPrinciples/015-EconomicOrder.lean")
-    run_embedded_article("1-GeneralPrinciples/016-StateEnterprise.lean")
-    run_embedded_article("1-GeneralPrinciples/017-CollectiveEnterprise.lean")
-    run_embedded_article("1-GeneralPrinciples/018-ForeignInvestment.lean")
-    run_embedded_article("1-GeneralPrinciples/019-Education.lean")
-    run_embedded_article("1-GeneralPrinciples/020-ScienceAndTechnology.lean")
-    run_embedded_article("1-GeneralPrinciples/021-HealthAndSports.lean")
-    run_embedded_article("1-GeneralPrinciples/022-CultureAndHeritage.lean")
-    run_embedded_article("1-GeneralPrinciples/023-ProfessionalTalent.lean")
-    run_embedded_article("1-GeneralPrinciples/024-CivicEducation.lean")
-    run_embedded_article("1-GeneralPrinciples/025-PopulationPolicy.lean")
-    run_embedded_article("1-GeneralPrinciples/026-Environment.lean")
-    run_embedded_article("1-GeneralPrinciples/027-PublicService.lean")
-    run_embedded_article("1-GeneralPrinciples/028-PublicOrder.lean")
-    run_embedded_article("1-GeneralPrinciples/029-NationalDefense.lean")
-    run_embedded_article("1-GeneralPrinciples/030-AdministrativeDivisions.lean")
-    run_embedded_article("1-GeneralPrinciples/031-SpecialAdministrativeRegions.lean")
-    run_embedded_article("1-GeneralPrinciples/032-ForeignPersons.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/033-CitizenshipAndRights.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/034-ElectoralRights.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/035-PoliticalFreedoms.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/036-ReligiousFreedom.lean")
-    run_embedded_article("2-FundamentalRightsAndDuties/037-PersonalFreedom.lean")
+    for article in REMAINING_ARTICLE_TESTS:
+        run_embedded_article(article)
     run_cmd(lean_cmd("lake env lean Tests/SemanticCompleteness.lean"))
     run_cmd(lean_cmd("lake env lean Tests/AuthorMinimalArticle.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "

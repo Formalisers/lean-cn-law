@@ -12,6 +12,8 @@ import tempfile
 
 from lean_module_path import module_name_for_path
 from verification.verify_all import resolve_commit
+from verification.embedded_article_inventory import ARTICLE_TESTS
+from verification.embedded_article_tests import END, START, read_embedded_article_tests
 
 ROOT = Path(__file__).resolve().parents[1]
 REGRESSION = "Tests/TerminologyCatalogue.lean"
@@ -71,6 +73,30 @@ def quick_commands(modules: list[str], tests: list[str]) -> list[list[str]]:
 def run(*command: str) -> None:
     print("+", *command, flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
+
+
+ARTICLE_ROOT = "CnLaw/Semantics/Constitution/"
+REGISTERED_EMBEDDED_ARTICLES = frozenset(ARTICLE_ROOT + name for name in ARTICLE_TESTS)
+
+
+def selected_embedded_articles(paths: set[str]) -> list[str]:
+    result = []
+    for path in sorted(paths):
+        if not (path.startswith(ARTICLE_ROOT) and path.endswith(".lean")):
+            continue
+        if path in REGISTERED_EMBEDDED_ARTICLES:
+            result.append(path)
+            continue
+        lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
+        if START in lines or END in lines:
+            raise ValueError(f"{path}: embedded tests are not registered for verification")
+    return result
+
+
+def run_selected_embedded_article(path: str) -> None:
+    print(f"Embedded article tests: {path}", flush=True)
+    subprocess.run(["lake", "env", "lean", "--stdin"], cwd=ROOT, check=True,
+                   input=read_embedded_article_tests(ROOT / path), encoding="utf-8")
 
 
 def terminology(base: str, artifact: Path | None) -> None:
@@ -156,8 +182,11 @@ def main(argv: list[str] | None = None) -> int:
             args.term_index_commit or (base if args.base_index else None),
             fix=args.fix_term_imports,
         )
+        embedded_articles = selected_embedded_articles(paths)
         for command in quick_commands(modules, tests):
             run(*command)
+        for path in embedded_articles:
+            run_selected_embedded_article(path)
         if args.terminology or args.base_index:
             if REGRESSION not in tests:
                 run("lake", "build", "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»")

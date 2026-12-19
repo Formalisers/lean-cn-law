@@ -1,6 +1,7 @@
 """AI: Protect the local preflight scope and the distinction between local and CI."""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +44,34 @@ class AuthorPreflightChecks(unittest.TestCase):
     def test_empty_quick_check_cannot_pass(self, _changed, _base, run):
         self.assertEqual(preflight.main([]), 1)
         run.assert_not_called()
+
+    def test_selected_embedded_test_runs_with_original_line_numbers(self):
+        path = preflight.ARTICLE_ROOT + preflight.ARTICLE_TESTS[0]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            article = root / path
+            article.parent.mkdir(parents=True)
+            article.write_text(f"def lemma := 1\n{preflight.START}\n#guard false\n{preflight.END}\n",
+                               encoding="utf-8")
+            with patch.object(preflight, "ROOT", root), patch.object(preflight.subprocess, "run") as run:
+                self.assertEqual(preflight.selected_embedded_articles({path}), [path])
+                preflight.run_selected_embedded_article(path)
+                run.assert_called_once_with(
+                    ["lake", "env", "lean", "--stdin"], cwd=root, check=True,
+                    input="\n\n#guard false\n", encoding="utf-8")
+                article.write_text("def lemma := 1\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "expected exactly one"):
+                    preflight.run_selected_embedded_article(path)
+
+    def test_unregistered_embedded_test_must_not_be_skipped(self):
+        path = preflight.ARTICLE_ROOT + "Example.lean"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            article = root / path
+            article.parent.mkdir(parents=True)
+            article.write_text(f"{preflight.START}\n#guard false\n{preflight.END}\n", encoding="utf-8")
+            with patch.object(preflight, "ROOT", root), self.assertRaisesRegex(ValueError, "not registered"):
+                preflight.selected_embedded_articles({path})
 
 
 if __name__ == "__main__":
