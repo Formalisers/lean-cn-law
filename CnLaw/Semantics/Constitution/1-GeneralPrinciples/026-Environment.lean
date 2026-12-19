@@ -26,16 +26,16 @@ formalized_article article26
       -- AI 层级原文：动词短语｜保护和改善生活环境和生态环境
       | VERB
         -- AI 层级原文：动词短语｜保护和改善
-        | VERB
+        | VERB collect_selected actions
           | VERB "保护" =>
               model_word protect : ObjectId := ⟨"cn.constitution.art26.protect"⟩ =>
                 { explanation := "保护两类环境。", value := .term protect }
-          | CCONJ "和"
+          | CCONJ "和" []
           | VERB "改善" .conj =>
               model_word improve : ObjectId := ⟨"cn.constitution.art26.improve"⟩ =>
                 { explanation := "改善两类环境，不必与保护同时为一个行动。", value := .term improve }
         -- AI 层级原文：名词短语｜生活环境和生态环境
-        | NOUN
+        | NOUN collect_selected environments
           -- AI 层级原文：名词短语｜生活环境
           | NOUN export_term livingEnvironmentTerm
             | NOUN "生活" =>
@@ -44,7 +44,7 @@ formalized_article article26
             | NOUN "环境" =>
                 model_word livingEnvironment : ObjectId := ⟨"cn.constitution.art26.livingEnvironment"⟩ =>
                   { explanation := "保护及改善的生活环境对象。", value := .term livingEnvironment }
-          | CCONJ "和"
+          | CCONJ "和" []
           -- AI 层级原文：名词短语｜生态环境
           | NOUN .conj export_term ecologicalEnvironmentTerm
             | NOUN "生态" =>
@@ -78,7 +78,9 @@ formalized_article article26
           | NOUN "污染" export_term pollutionTerm =>
               model_word pollution : ObjectId := ⟨"cn.constitution.art26.pollution"⟩ =>
                 { explanation := "防治对象之一。", value := .term pollution }
-          | CCONJ "和"
+          | CCONJ "和",
+              { explanation := "两项均受防治支配，其他只限定公害。",
+                value := .term protectEnvironment.hazards }
           -- AI 层级原文：名词短语｜其他公害
           | NOUN .conj
             | ADJ "其他" =>
@@ -87,6 +89,9 @@ formalized_article article26
             | NOUN "公害" =>
                 model_word otherHazard : ObjectId := ⟨"cn.constitution.art26.otherHazard"⟩ =>
                   { explanation := "其他公害的开放类别，须逐案核证。", value := .term otherHazard }
+          , { formalization := fun node =>
+                model_phrase root_field hazards : List ObjectId :=
+                  [protectEnvironment.pollution, protectEnvironment.otherHazard] => node }
         , { description := "预防和治理均涵盖污染与其他经核证的公害；不得把缺证的事项记成未发生。",
             formalization := fun node =>
               model_phrase root_field abatement :
@@ -105,10 +110,8 @@ formalized_article article26
                 let active := if actor == protectEnvironment.state then scope else .negated
                 let relate := fun (actions targets : List ObjectId) => actions.flatMap fun action => targets.map fun target =>
                   (NKind.duty, action, target, active.and ((classify target).and (act action target)))
-                relate [protectEnvironment.protect, protectEnvironment.improve]
-                  [protectEnvironment.livingEnvironment, protectEnvironment.ecologicalEnvironment] ++
-                relate [protectEnvironment.prevent, protectEnvironment.remedy]
-                  [protectEnvironment.pollution, protectEnvironment.otherHazard]) =>
+                relate protectEnvironment.actions (protectEnvironment.environments.map Prod.snd) ++
+                relate [protectEnvironment.prevent, protectEnvironment.remedy] protectEnvironment.hazards) =>
             model_phrase inquiryForObject :
               (FactStatus → OrgId → ObjectId → (ObjectId → ObjectId → FactStatus) →
                 (ObjectId → ObjectId → ObjectId → FactStatus) →
@@ -116,13 +119,11 @@ formalized_article article26
                 List (NKind × ObjectId × ObjectId × FactStatus)) :=
               (fun scope who target classify action qualifier =>
                 let qualifies := fun category =>
-                  let nature := if category == protectEnvironment.livingEnvironment then
-                      qualifier target category protectEnvironment.livingScope
-                    else if category == protectEnvironment.ecologicalEnvironment then
-                      qualifier target category protectEnvironment.ecologicalScope
-                    else if category == protectEnvironment.otherHazard then
-                      qualifier target category protectEnvironment.openHazard
-                    else .established
+                  let nature := match protectEnvironment.environments.find? (·.2 == category) with
+                    | some (facet, _) => qualifier target category facet
+                    | none => if category == protectEnvironment.otherHazard then
+                        qualifier target category protectEnvironment.openHazard
+                      else .established
                   (classify target category).and nature
                 inquiries scope who qualifies (fun a category => action target a category)) => node }
     | PUNCT "。"
@@ -137,28 +138,32 @@ formalized_article article26
       -- AI 层级原文：动词短语｜组织和鼓励植树造林
       | VERB
         -- AI 层级原文：动词短语｜组织和鼓励
-        | VERB
+        | VERB collect_selected plantingActions
           | VERB "组织" =>
               model_word organizePlanting : ObjectId := ⟨"cn.constitution.art26.organizePlanting"⟩ =>
                 { explanation := "组织植树造林，与鼓励分开。", value := .term organizePlanting }
-          | CCONJ "和"
+          | CCONJ "和" []
           | VERB "鼓励" .conj =>
               model_word encouragePlanting : ObjectId := ⟨"cn.constitution.art26.encouragePlanting"⟩ =>
                 { explanation := "鼓励不等于授予个案补贴。", value := .term encouragePlanting }
         -- AI 层级原文：动词短语｜植树造林
         | VERB
-          | VERB "植" =>
-              model_word plant : ObjectId := ⟨"cn.constitution.art26.plant"⟩ =>
-                { explanation := "具体植树活动，不把树已经成林当成先决条件。", value := .term plant }
-          | NOUN "树" =>
-              model_word plantedTree : ObjectId := ⟨"cn.constitution.art26.plantedTree"⟩ =>
-                { explanation := "植的直接对象，和后项成林目标分开。", value := .term plantedTree }
-          | VERB "造" =>
-              model_word afforest : ObjectId := ⟨"cn.constitution.art26.afforest"⟩ =>
-                { explanation := "活动从植树推进到形成林地，不与保育现有林木等同。", value := .term afforest }
-          | NOUN "林" =>
-              model_word plantingTrees : ObjectId := ⟨"cn.constitution.art26.plantingTrees"⟩ =>
-                { explanation := "组织或鼓励的完整植树造林活动。", value := .term plantingTrees }
+          -- AI 层级原文：动词短语｜植树
+          | VERB
+            | VERB "植" =>
+                model_word plant : ObjectId := ⟨"cn.constitution.art26.plant"⟩ =>
+                  { explanation := "具体植树活动，不把树已经成林当成先决条件。", value := .term plant }
+            | NOUN "树" =>
+                model_word plantedTree : ObjectId := ⟨"cn.constitution.art26.plantedTree"⟩ =>
+                  { explanation := "植的直接对象，和后项成林目标分开。", value := .term plantedTree }
+          -- AI 层级原文：动词短语｜造林
+          | VERB .conj
+            | VERB "造" =>
+                model_word afforest : ObjectId := ⟨"cn.constitution.art26.afforest"⟩ =>
+                  { explanation := "指造林活动，不要求先后顺序，不与保育现有林木等同。", value := .term afforest }
+            | NOUN "林" =>
+                model_word plantingTrees : ObjectId := ⟨"cn.constitution.art26.plantingTrees"⟩ =>
+                  { explanation := "组织或鼓励的完整植树造林活动。", value := .term plantingTrees }
         , { description := "组织和鼓励共同作用于植树造林，不在这里设定实际批准或给付。",
             formalization := fun node =>
               model_phrase root_field planting :
@@ -193,9 +198,8 @@ formalized_article article26
                 List (NKind × ObjectId × ObjectId × FactStatus)) :=
               (fun scope actor classify act =>
                 let active := if actor == forests.state then scope else .negated
-                [(forests.organizePlanting, forests.plantingTrees),
-                 (forests.encouragePlanting, forests.plantingTrees),
-                 (forests.protectTrees, forests.trees)].map fun (action, target) =>
+                ((forests.plantingActions.map fun action => (action, forests.plantingTrees)) ++
+                  [(forests.protectTrees, forests.trees)]).map fun (action, target) =>
                   (NKind.duty, action, target, active.and ((classify target).and (act action target)))) => node }
     | PUNCT "。"
 
@@ -280,4 +284,44 @@ private def inquiryOn (entity : ObjectId) (knownNature : FactStatus) :=
   == [(.duty, protectEnvironment.improve, protectEnvironment.ecologicalEnvironment, .undetermined)]
 #guard (inquiryOn forests.plantedTree .established).all (·.2.2.2 == .negated)
 #guard forests.plantingStages.2.2.2 == forests.plantingTrees
+
+#guard sentences.all fun row =>
+  let groups := row.tree.subtrees.map fun node =>
+    node.children.map fun child => String.join (Tree.tokens child)
+  String.join (Tree.tokens row.tree) == row.source.quotation &&
+    (if row.source.provision.paragraph == "1" then
+      groups.contains ["保护和改善", "生活环境和生态环境"] &&
+      groups.contains ["防治", "污染和其他公害"] &&
+      groups.contains ["污染", "和", "其他公害"]
+    else
+      groups.contains ["组织和鼓励植树造林", "，", "保护林木"] &&
+      groups.contains ["组织和鼓励", "植树造林"] &&
+      groups.contains ["植树", "造林"] && groups.contains ["保护", "林木"])
+
+open protectEnvironment in
+#guard environments == [(livingScope, livingEnvironment), (ecologicalScope, ecologicalEnvironment)] &&
+  actions == [protect, improve] && hazards == [pollution, otherHazard] &&
+  (inquiries .established ⟨"other"⟩ (fun _ => .established)
+    (fun _ _ => .established)).all (·.2.2.2 == .negated)
+
+open protectEnvironment in
+#guard
+  let rows := inquiryForObject .established state testedEnvironment
+    (fun _ _ => .established)
+    (fun _ act category => if act == prevent && category == otherHazard then .established else .negated)
+    (fun _ category facet => if category == otherHazard && facet == openHazard then
+      .undetermined else .established)
+  rows.filter (·.2.2.2 != .negated) == [(.duty, prevent, otherHazard, .undetermined)]
+
+open forests in
+#guard
+  let rows := duties .established state (fun _ => .established) (fun act target =>
+    if act == organizePlanting && target == plantingTrees then .established
+    else if act == encouragePlanting && target == plantingTrees then .undetermined
+    else if act == protectTrees && target == plantingTrees then .established else .negated)
+  rows == [(.duty, organizePlanting, plantingTrees, .established),
+           (.duty, encouragePlanting, plantingTrees, .undetermined),
+           (.duty, protectTrees, trees, .negated)] &&
+    (duties .established ⟨"other"⟩ (fun _ => .established)
+      (fun _ _ => .established)).all (·.2.2.2 == .negated)
 CNLAW-END-TESTS -/

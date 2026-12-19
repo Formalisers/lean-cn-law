@@ -268,9 +268,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",25,0,"1","国家推行计划生育，使人口的增长同经济和社会发展计划相适应。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»"],"spans":[[0,8],[9,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"1","国家保护和改善生活环境和生态环境，防治污染和其他公害。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,4],[5,11],[12,16],[17,21],[22,26]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"1","国家保护和改善生活环境和生态环境，防治污染和其他公害。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,16],[17,26]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"2","国家组织和鼓励植树造林，保护林木。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,4],[5,11],[12,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"2","国家组织和鼓励植树造林，保护林木。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,11],[12,16]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",27,0,"1","一切国家机关实行精简的原则，实行工作责任制，实行工作人员的培训和考核制度，不断提高工作质量和工作效率，反对官僚主义。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»"],"spans":[[0,10],[11,13],[14,21],[22,28],[29,31],[32,36],[39,45],[46,50],[51,57]],"unmappedClauses":[]}
 
