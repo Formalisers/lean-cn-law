@@ -695,6 +695,28 @@ private def article34Records := (source.items.filter fun row =>
 #guard article34Records.map (·.2.cond) ==
   [["年满十八周岁", "不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限"]]
 
+-- Check the independent exception and its subject even when the quotation is
+-- unchanged. This is a field alignment check, not evidence of individual loss.
+open CnLaw.Semantics.Constitution.ElectoralRights in
+private def electoralFieldsMatch (who what : String) (conditions exceptions : List String) : Bool :=
+  match conditions, exceptions with
+  | [age, disregard], [loss] =>
+    let body := who ++ "，" ++ disregard ++ "，" ++ what ++ "；但是" ++ loss ++ "。"
+    article34Texts == [("1", body)] &&
+      article34.reviewProjection.sentences.all fun row =>
+        let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ CnLaw.Syntax.Tree.tokens)
+        groups.contains ["中华人民共和国", age ++ "的", "公民"] &&
+        groups.any fun
+          | ["但是", subject, "除外"] => loss == subject ++ "除外"
+          | _ => false
+  | _, _ => false
+
+#guard article34Records.any fun (_, rule) =>
+  electoralFieldsMatch rule.who rule.what rule.cond rule.exc &&
+  !electoralFieldsMatch rule.who rule.what rule.cond [] &&
+  !electoralFieldsMatch rule.who rule.what rule.cond ["被剥夺政治权利的人除外"] &&
+  !electoralFieldsMatch rule.who "都有选举权" rule.cond rule.exc
+
 open CnLaw.Semantics.Constitution.PoliticalFreedoms in
 private def article35Texts :=
   (article35.reviewProjection.sentences.filter (·.source.provision.edition == "2018-03-11")).map
