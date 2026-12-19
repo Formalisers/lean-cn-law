@@ -81,9 +81,10 @@ formalized_article article1
                                 { explanation := "给出文义判断中的人的类别条件。"
                                   value := .term workerPersonKind }
                         , { description := "「工人」作为定语，内部的「工」给出身份限定，「人」给出对象类别条件。" }
-                      | NOUN "阶级"
-                        , { explanation := "「阶级」是中心词，「工人」限定其所指；不凭单词认定任何成员。"
-                            value := .fromSyntax }
+                      | NOUN "阶级" =>
+                          model_word workerClassHead : Lean.Name := `socialClass =>
+                            { explanation := "是社会阶级类别；「工人」限定它，不凭词形认定成员。",
+                              value := .term workerClassHead }
                       , { description :=
                             "「工人」修饰「阶级」。四项是并行判断，不是四选一。" ++
                             "前三项是相对稳定的背景；第四项是成员判定的文义解释，若有替代读法，只与第四项比较。"
@@ -93,7 +94,7 @@ formalized_article article1
                                 (fun _ => ⟨⟨"cn.constitution.workerClass"⟩,
                                   stateNature.reading.retained⟩) =>
                               model_phrase workerClassKind :=
-                                (CnLaw.Syntax.GroupClaims.classification workers `socialClass)
+                                (CnLaw.Syntax.GroupClaims.classification workers workerClassHead)
                               , { parallelRole := some .classification
                                   sourceNodes := [``stateNature.workers]
                                   proposal := "类别判断：「阶级」指明这个对象是社会阶级。" } =>
@@ -155,9 +156,10 @@ formalized_article article1
                                   value := .term peasantStatus
                                   scopeFacets := [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩] }
                         , { description := "「工」与「农」在词内并列，不能据此认定任何具体成员。" }
-                      | NOUN "联盟"
-                        , { explanation := "「联盟」是中心词；「工农」限定联盟的构成方向。"
-                            value := .fromSyntax }
+                      | NOUN "联盟" =>
+                          model_word allianceHead : ObjectId := ⟨"cn.constitution.workerPeasantAlliance"⟩ =>
+                            { explanation := "联盟为中心词；工农限定其构成方向，不认定个案成员。",
+                              value := .term allianceHead }
                       , { description := "「工农联盟」指一个联盟对象；「工」和「农」限定其构成方向。"
                           model := some ``stateNature.alliance
                           formalization := fun node => export_term workerPeasantAllianceTerm models
@@ -165,7 +167,7 @@ formalized_article article1
                                 ``stateNature.alliance
                               "联盟是独立对象；工人与农民限定其构成方向，不直接认定任何个人参与。"] =>
                               model_phrase root_time_field alliance : ((Time : Type) → TemporalConcept ObjectId) :=
-                                (fun _ => ⟨⟨"cn.constitution.workerPeasantAlliance"⟩,
+                                (fun _ => ⟨stateNature.allianceHead,
                                   stateNature.reading.retained⟩) =>
                                 node }
                     | VERB "为" [] at_slot foundationLink
@@ -644,14 +646,20 @@ formalized_article article1
                         "复用本款首句的社会主义读法，不在末句另立标准。",
                         (.temporalConcept stateNature.ideology),
                           [⟨"概念范围", "未另选时沿用第一款的限定；客体仍须按本款的制度归类核对。"⟩], []⟩
-            | NOUN "制度"
+            | NOUN "制度" =>
+                model_word systemHead : ObjectId := ⟨"cn.constitution.art1.systemCategory"⟩ =>
+                  { explanation := "是受保护的制度类别；只有款首所选解释核对这一制度是否属于社会主义。",
+                    value := .term systemHead }
             , { description := "「社会主义制度」直接复用款首术语及其解释；本句只确定它是「破坏」的宾语。"
                 model := some ``prohibitUndermine.systemReading
                 formalization := fun node => use_term fundamentalSystem.socialistSystemTerm =>
                   model_phrase systemReading := (fun (requested : Option Lean.Name) =>
                     (CnLaw.Syntax.NodeCompetition.Alternatives.selected?
                       fundamentalSystem.socialismInterpretations requested).map fun candidate =>
-                        candidate.interpret fundamentalSystem.model.reading) => node }
+                        candidate.interpret fundamentalSystem.model.reading) =>
+                  model_phrase applicableSystemReading :=
+                    (fun (kind : ObjectId) (requested : Option Lean.Name) =>
+                      if kind == prohibitUndermine.systemHead then systemReading requested else none) => node }
           , { description := "「破坏」及其宾语构成被禁止的行为；不在这一层判定什么实际行为构成破坏。" }
         , { description := "「任何组织或者个人」是「破坏」的主语；整个从句是「禁止」的内容。" }
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }

@@ -103,9 +103,9 @@ formalized_article article2
                   scopeFacets := [⟨"动作范围", "只界定本款所称的权力行使关系，不单独证明具体权限或程序。"⟩] }
         -- AI 层级原文：名词短语｜国家权力
         | NOUN export_term statePowerTerm
-          | NOUN "国家"
-            , { explanation := "「国家」限定「权力」，使其成为本款国家权力行使关系的对象。"
-                value := .fromSyntax }
+          | NOUN "国家" =>
+              model_word powerState : OrgId := stateNature.subject.id =>
+                { explanation := "国家限定权力的归属范围，不是本款行使动作的主体。", value := .term powerState }
           | NOUN "权力" =>
               model_word root_field statePower : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.statePower"⟩ =>
@@ -120,9 +120,9 @@ formalized_article article2
                 value := .term organKind
                 scopeFacets := [⟨"类别限定", "本款只处理国家权力机关这一类别，不把其他国家机关或社会组织纳入。"⟩] }
       , { description := "「人民行使国家权力的」限定中心词「机关」；「人民」是行使的主语，「国家权力」是行使的对象。" }
-    | VERB "是"
-      , { explanation := "系词列明人民行使国家权力的两类机关，不是在本款确定个案权限。"
-          value := .fromSyntax }
+    | VERB "是" =>
+        model_word identification : NKind := .definition =>
+          { explanation := "列明两类行使机关，不授予个案权限。", value := .term identification }
     -- AI 层级原文：名词短语｜全国人民代表大会和地方各级人民代表大会
     | NOUN
       | PROPN "全国人民代表大会" export_term npcTerm =>
@@ -145,23 +145,30 @@ formalized_article article2
                 model_word levelQuantifier : CnLaw.LegalModel.ScopeQuantifier := .universal =>
                   { explanation := "覆盖相关的各个层级，不由这个量词枚举层级。"
                     value := .term levelQuantifier }
-            | NOUN "级"
-              , { explanation := "表示层级；所涉机关实际有哪些层级，由适用的法源核对。", value := .fromSyntax }
+            | NOUN "级" =>
+                model_word level : ObjectId := ⟨"cn.constitution.art2.organLevel"⟩ =>
+                  { explanation := "层级是范围的一部分；不凭该词枚举具体辖级。", value := .term level }
           , { description := "以地方为范围，覆盖被修饰的机关实际具有的各个层级；不固定为人大的层级清单。"
               formalization := fun node =>
                 model_phrase localLevels :
                   (CnLaw.Objects.ObjectId × CnLaw.LegalModel.ScopeQuantifier) :=
-                  (powerOrgans.localLevel, powerOrgans.levelQuantifier) => node }
-        | NOUN "人民代表大会"
-          , { explanation := "由地方各级限定；完整短语指机关类别，不是某个具体组织。"
-              value := .fromSyntax }
+                  (powerOrgans.localLevel, powerOrgans.levelQuantifier) =>
+                model_phrase localLevelAxes : (ObjectId × ObjectId × ScopeQuantifier) :=
+                  (powerOrgans.localLevel, powerOrgans.level, powerOrgans.levelQuantifier) => node }
+        | NOUN "人民代表大会" =>
+            model_word localCongressHead : OrgRef := (.organizationType localCongressType) =>
+              { explanation := "中心词为人大，地方各级限定类别，不指某一现实机关。",
+                value := .term localCongressHead }
         , { formalization := fun node =>
               model_phrase root_field localCongress : CnLaw.Organization.OrgRef :=
-                (.organizationType localCongressType) => node }
+                powerOrgans.localCongressHead => node }
       , { description := "全国人大与地方各级人大在谓项并列；各机关的具体职权由有关条文另定。"
           formalization := fun node =>
             model_phrase organs : (List CnLaw.Organization.OrgRef) :=
-              [powerOrgans.npc, powerOrgans.localCongress] => node }
+              [powerOrgans.npc, powerOrgans.localCongress] =>
+            model_phrase identificationOf :
+              (NKind × OrgId × ObjectId × List OrgRef) :=
+              (powerOrgans.identification, powerOrgans.powerState, powerOrgans.statePower, organs) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。
@@ -181,9 +188,9 @@ formalized_article article2
               value := .fromSyntax }
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
-          | NOUN "法律"
-            , { explanation := "「法律」限定规定的来源，不把这里预设为任何具体法律名称、法规或任意规范性文件。"
-                value := .fromSyntax }
+          | NOUN "法律" =>
+              model_word statute : ObjectId := ⟨"cn.constitution.art2.statute"⟩ =>
+                { explanation := "法律限定具体规定的来源，不把任意文件作为法律。", value := .term statute }
           | NOUN "规定" condition_input legalBasis =>
               model_word root_field legalBasis : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.art2.legalBasis"⟩ =>
@@ -202,9 +209,9 @@ formalized_article article2
           | DET "各种"
             , { explanation := "「各种」表示途径和形式的开放性，不把本款读成穷尽列举；具体边界仍受法律规定约束。"
                 value := .fromSyntax }
-          | NOUN "途径"
-            , { explanation := "「途径」是达到管理目的的渠道，不自行授予任何主体或程序。"
-                value := .fromSyntax }
+          | NOUN "途径" =>
+              model_word channel : ObjectId := ⟨"cn.constitution.art2.channel"⟩ =>
+                { explanation := "表示人民参与管理的途径，不替代法律依据。", value := .term channel }
           | CCONJ "和" []
           | NOUN "形式" .conj condition_input channels =>
               model_word root_field channels : CnLaw.Objects.ObjectId :=
@@ -227,9 +234,9 @@ formalized_article article2
                     scopeFacets := [⟨"动作范围", "本词本身不授予具体职权。"⟩] }
           -- AI 层级原文：名词短语｜国家事务
           | NOUN
-            | NOUN "国家"
-              , { explanation := "「国家」限定所管理的是国家层面的事务，不指国家作为权力归属主体本身。"
-                  value := .fromSyntax }
+            | NOUN "国家" =>
+                model_word stateDomain : OrgId := stateNature.subject.id =>
+                  { explanation := "限定国家事务是国家层面的管理对象，不指行使者。", value := .term stateDomain }
             | NOUN "事务" =>
                 model_word root_field stateAffairs : CnLaw.Objects.ObjectId :=
                   ⟨"cn.constitution.stateAffairs"⟩ =>
@@ -245,13 +252,13 @@ formalized_article article2
                 { explanation := "", value := .term manageEconomy }
           -- AI 层级原文：名词短语｜经济和文化事业
           | NOUN export_term economyAffairs ["经济", "事业"] export_term culturalAffairs ["文化", "事业"]
-            | NOUN "经济"
-              , { explanation := "「经济」与「文化」并列，共同限定成为管理对象的事业。"
-                  value := .fromSyntax }
+            | NOUN "经济" =>
+                model_word economyFacet : ObjectId := ⟨"cn.constitution.art2.economicAffairsFacet"⟩ =>
+                  { explanation := "有别于文化方面，共用事业的中心词。", value := .term economyFacet }
             | CCONJ "和" []
-            | NOUN "文化" .conj
-              , { explanation := "「文化」与「经济」并列，限定本项事业的范围。"
-                  value := .fromSyntax }
+            | NOUN "文化" .conj =>
+                model_word cultureFacet : ObjectId := ⟨"cn.constitution.art2.culturalAffairsFacet"⟩ =>
+                  { explanation := "有别于经济方面，共用事业的中心词。", value := .term cultureFacet }
             | NOUN "事业" =>
                 model_word root_field economyCulture : CnLaw.Objects.ObjectId :=
                   ⟨"cn.constitution.economyCultureAffairs"⟩ =>
@@ -267,9 +274,9 @@ formalized_article article2
                 { explanation := "", value := .term manageSociety }
           -- AI 层级原文：名词短语｜社会事务
           | NOUN
-            | NOUN "社会"
-              , { explanation := "「社会」限定所管理的是社会事务，不把社会等同于国家或某个国家机关。"
-                  value := .fromSyntax }
+            | NOUN "社会" =>
+                model_word socialFacet : ObjectId := ⟨"cn.constitution.art2.socialAffairsFacet"⟩ =>
+                  { explanation := "限制社会事务范围，不将社会与国家机关混同。", value := .term socialFacet }
             | NOUN "事务" =>
                 model_word root_field socialAffairs : CnLaw.Objects.ObjectId :=
                   ⟨"cn.constitution.socialAffairs"⟩ =>
@@ -282,7 +289,15 @@ formalized_article article2
             model_phrase root_field managementConditions :
               (CnLaw.Organization.FactStatus → CnLaw.Organization.FactStatus →
                 CnLaw.Organization.FactStatus) :=
-              CnLaw.Organization.FactStatus.and => node }
+              CnLaw.Organization.FactStatus.and =>
+            model_phrase managementContext :
+              ((ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun statute channels =>
+                managementConditions (statute publicManagement.statute publicManagement.legalBasis)
+                  (channels publicManagement.channel publicManagement.channels)) =>
+            model_phrase affairsDomains : (List (ObjectId × List ObjectId)) :=
+              [(publicManagement.economyCulture, [publicManagement.economyFacet, publicManagement.cultureFacet]),
+               (publicManagement.socialAffairs, [publicManagement.socialFacet])] => node }
     | PUNCT "。"
 
 /-! ## 第2条：规范原文对照与授权来源

@@ -175,3 +175,19 @@ private def readsBothManagementConditions
 #guard !readsBothManagementConditions (fun _ _ means => means)
 
 end CnLaw.ConstitutionArticle2Checks
+
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard stateNature.workerClassHead == `socialClass
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard (stateNature.alliance Nat).id == stateNature.allianceHead
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard !(prohibitUndermine.applicableSystemReading ⟨"unrelated-object-kind"⟩ none).isSome
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard powerOrgans.identificationOf.2.2.2 == statePowerOrganRefs
+open CnLaw.Semantics.Constitution.StateInstitutions in
+#guard publicManagement.managementContext
+    (fun law rule => if law == publicManagement.statute && rule == publicManagement.legalBasis
+      then .established else .negated)
+    (fun channel forms =>
+      if channel == publicManagement.channel && forms == publicManagement.channels then .undetermined else .negated)
+  == .undetermined
