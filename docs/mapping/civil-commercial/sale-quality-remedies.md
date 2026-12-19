@@ -8,7 +8,7 @@
 
 | 条款 | 可核对的边界 | 定理 |
 | --- | --- | --- |
-| 第15条 | 买受人依约留存质保金。出卖人在质保期内未及时解决质量问题，因而影响价值或使用效果之一，就该部分的付款请求不获支持。 | `withhold_iff`、`withhold_negated_iff` |
+| 第15条 | 买受人依约留存质保金。出卖人在质保期内未及时解决质量问题，因而影响价值或使用效果之一，就该部分的付款请求不获支持。仅由第三方造成的价值下降不计入，原因未明时保留未定。 | `withhold_iff`、`withhold_negated_iff`、`unrelated_value_loss` |
 | 第16条 | 及时提出质量异议后，出卖人未按要求修理或情况紧急，买受人自行或经第三人修理，才进一步核对其请求的费用是否由此发生且合理。紧急情形下，卖方回应待核不妨碍判断，异议是否及时仍影响结果。 | `repair_costs_iff`、`repair_costs_negated_iff`、`emergency_preserves_objection` |
 | 第17条第1款 | 质量不符且买受人依第582条请求减价时，即使当事人没有主张按交付时市场差价计算，减价事由仍可成立。合约状态和实交状态的市场价值之差保留正负号。 | `reduction_iff`、`reduction_without_method`、`gap_exact` |
 | 第17条第2款 | 核定减价后应付100元，已付100.01元，账面超付1分。是否请求返还另查。已付为零时即便应付待核，也无超付。 | `refund_positive`、`refund_one_fen`、`refund_no_excess`、`zero_paid`、`refund_missing`、`refund_amount_missing_iff` |

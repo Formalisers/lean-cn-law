@@ -20,12 +20,14 @@ open CnLaw CnLaw.Organization
 
 /-! ## 第15条 出卖人请求支付质保金 -/
 
-/-- 后两项只计未及时解决该质量问题所致的影响。 -/
+/-- 分别核实未及时解决与价值、使用效果之间的因果。第三方独立致损不计入。 -/
 @[legal_model] structure Retention where
   retainedByAgreement : FactStatus
   unresolvedInWarranty : FactStatus
-  valueAffected : FactStatus
-  useAffected : FactStatus
+  /-- 保证期内未及时解决该质量问题所致的价值影响。仅有影响而因果未明时取未定。 -/
+  valueAffectedByDelay : FactStatus
+  /-- 保证期内未及时解决该质量问题所致的使用效果影响。仅有影响而因果未明时取未定。 -/
+  useAffectedByDelay : FactStatus
   sellerClaimsBalance : FactStatus
 
 @[legal_model] def withhold : LegalModel (Retention → FactStatus) :=
@@ -37,21 +39,29 @@ open CnLaw CnLaw.Organization
      scopeNote := "只审查作为质保金留存的价款，不推论其余价款的到期或免除。"
      externalFacts := ["留存依据、保证期内处理的及时性、两种影响与迟延处理的因果联系、请求范围。"] },
    fun r => r.retainedByAgreement.and (r.unresolvedInWarranty.and
-     ((r.valueAffected.or r.useAffected).and r.sellerClaimsBalance))⟩
+     ((r.valueAffectedByDelay.or r.useAffectedByDelay).and r.sellerClaimsBalance))⟩
 
 theorem withhold_iff (r : Retention) :
     withhold.expected r = .established ↔
       r.retainedByAgreement = .established ∧ r.unresolvedInWarranty = .established ∧
-      (r.valueAffected = .established ∨ r.useAffected = .established) ∧
+      (r.valueAffectedByDelay = .established ∨ r.useAffectedByDelay = .established) ∧
       r.sellerClaimsBalance = .established := by
   simp only [withhold, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff]
 
 theorem withhold_negated_iff (r : Retention) :
     withhold.expected r = .negated ↔
       r.retainedByAgreement = .negated ∨ r.unresolvedInWarranty = .negated ∨
-      (r.valueAffected = .negated ∧ r.useAffected = .negated) ∨
+      (r.valueAffectedByDelay = .negated ∧ r.useAffectedByDelay = .negated) ∨
       r.sellerClaimsBalance = .negated := by
   simp only [withhold, FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff]
+
+/-- 价值虽下降但已查明由第三方独立造成时，只有迟延所致的使用效果影响能满足本项。
+若使用效果没有受影响、价值下降的原因不明，也不能径行拒付。 -/
+theorem unrelated_value_loss (useCause : FactStatus) :
+    withhold.expected ⟨.established, .established, .negated, useCause, .established⟩ = useCause ∧
+    withhold.expected ⟨.established, .established, .undetermined, .negated, .established⟩ =
+      .undetermined := by
+  cases useCause <;> decide
 
 /-! ## 第16条 买受人请求负担修理费用 -/
 
