@@ -6,7 +6,7 @@
 
 | 条款 | 核验范围与边界 | 定理 |
 | --- | --- | --- |
-| 解释第11条 | 本栋其他业主直接认定为有利害关系。区划内其他楼栋业主主张利害关系，须证明房屋价值、生活质量受到或可能受到不利影响。已经负有举证责任与已经举证充分分别核对。 | `interest_iff`、`same_building`、`outside_proof` |
+| 解释第11条 | 本栋其他业主直接认定为有利害关系。区划内其他楼栋业主主张利害关系，须证明房屋价值、生活质量受到或可能受到不利影响。负有举证责任与举证充分分别核对。此路径未获证明时保留待核，不因此排除该业主。 | `interest_iff`、`same_building`、`outside_proof`、`unproven_interest` |
 | 民法典第279条 | 完整非空名册中，每人须明确无利害关系或已有效同意，方可确认一致同意。一名有利害关系者明确反对即足以排除一致同意。名册缺漏而无明确反对时待核。 | `unanimity_iff`、`opposition_iff`、`empty_roll`、`incomplete_without_opposition` |
 | 第279条其他条件 | 一致同意不能补足对法律、法规或管理规约的违反。 | `conditions_iff`、`covenant_still_binds` |
 | 解释第10条 | 欠缺一致同意时，对利害关系业主提出的排除妨害、消除危险、恢复原状、赔偿损失逐项判断。多数同意抗辩不获支持。某人的同意状态待核不能直接当作反对。 | `remedies_iff`、`one_dissenter`、`missing_consent` |

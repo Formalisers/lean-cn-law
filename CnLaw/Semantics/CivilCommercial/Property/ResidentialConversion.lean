@@ -25,27 +25,26 @@ open CnLaw CnLaw.Organization
                  quotation := "业主将住宅改变为经营性用房，本栋建筑物内的其他业主，应当认定为民法典第二百七十九条所称“有利害关系的业主”。建筑区划内，本栋建筑物之外的业主，主张与自己有利害关系的，应证明其房屋价值、生活质量受到或者可能受到不利影响。" }
      methods := [.literal]
      conclusion := "本栋其他业主直接认定。区划内其他楼栋业主自行主张时负举证责任，已经或可能遭受不利影响均可进入证明评价。"
-     scopeNote := "只核验本条依据。证明对象为房屋价值、生活质量受到或可能受到的不利影响，是否已足够证明由外部核定。"
+     scopeNote := "本条路径未获证明时身份待核，不代替其他证据的综合判断。证明对象为房屋价值、生活质量受到或可能受到的不利影响，是否已足够证明由外部核定。"
      externalFacts := ["是否本栋其他业主、本人是否提出主张、对不利影响的举证评价。"] },
-   fun same claim proof => (same.or (claim.and proof), same.not.and claim)⟩
+   fun same claim proof =>
+     (if same = .established ∨ (claim = .established ∧ proof = .established) then
+       .established else .undetermined, same.not.and claim)⟩
 
 theorem interest_iff (s c p : FactStatus) :
     ((interest.expected s c p).1 = .established ↔
       s = .established ∨ c = .established ∧ p = .established) ∧
-    ((interest.expected s c p).1 = .negated ↔
-      s = .negated ∧ (c = .negated ∨ p = .negated)) ∧
+    (interest.expected s c p).1 ≠ .negated ∧
     ((interest.expected s c p).2 = .established ↔ s = .negated ∧ c = .established) ∧
     ((interest.expected s c p).2 = .negated ↔ s = .established ∨ c = .negated) := by
-  simp only [interest, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
-    FactStatus.or_eq_established_iff, FactStatus.or_eq_negated_iff,
-    FactStatus.not_eq_negated_iff, FactStatus.not_eq_established_iff, iff_self, and_self]
+  cases s <;> cases c <;> cases p <;> decide
 
 theorem same_building (claim proof : FactStatus) :
     interest.expected .established claim proof = (.established, .negated) := by
   cases claim <;> cases proof <;> decide
 
 theorem outside_proof (proof : FactStatus) :
-    interest.expected .negated .established proof = (proof, .established) := by
+    interest.expected .negated .established proof = (proof.or .undetermined, .established) := by
   cases proof <;> decide
 
 /-! ## 民法典第279条 一致同意和其他规范约束 -/
@@ -60,6 +59,12 @@ theorem outside_proof (proof : FactStatus) :
 @[legal_model] def unanimity (complete : Bool) (owners : List Owner) : FactStatus :=
   let coverage := if complete && !owners.isEmpty then FactStatus.established else .undetermined
   coverage.and (FactStatus.all (owners.map fun o => o.interested.not.or o.consents))
+
+/-- 栋外主张未获证明，且未同意。即使名册完整也不能把该业主排除后得出一致同意。 -/
+theorem unproven_interest (p : FactStatus) (h : p ≠ .established) :
+    unanimity true [⟨(interest.expected .negated .established p).1, .negated⟩] =
+      .undetermined := by
+  cases p <;> first | contradiction | decide
 
 /-- 分别返回一致同意及本条全部条件。传入实际遵守法律、法规、管理规约的评价。 -/
 @[legal_model] def conditions : LegalModel
