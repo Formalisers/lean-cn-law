@@ -215,6 +215,37 @@ theorem art121_undetermined_aggravation_does_not_collapse_to_tier1 :
       some ⟨true, true, true, 200000000, 2000000000, true, true, false, 0, 0⟩ := by
   decide
 
+/-- 第 121 条全分量全称刻画：对任意违规三态 `b`、拒不改正 `r`、情节严重 `s` 与违法所得 `g`，
+完整锁定未成立、加重未明返回 `none`、一档及二档（`< 100 万元` 固定与 `≥ 100 万元` 一至十倍）全部十个字段。 -/
+theorem art121HarmfulPublicationPenalty_spec (b r s : FactStatus) (g : Nat) :
+    (b ≠ .established → art121HarmfulPublicationPenalty.expected b r s g = none) ∧
+    (b = .established → r.or s = .undetermined →
+      art121HarmfulPublicationPenalty.expected b r s g = none) ∧
+    (b = .established → r = .negated → s = .negated →
+      art121HarmfulPublicationPenalty.expected b r s g =
+        some ⟨true, true, true, 0, 10000000, false, false, false, 0, 0⟩) ∧
+    (b = .established → (r = .established ∨ s = .established) → g < 100000000 →
+      art121HarmfulPublicationPenalty.expected b r s g =
+        some ⟨true, true, true, 10000000, 100000000, true, true, false, 0, 0⟩) ∧
+    (b = .established → (r = .established ∨ s = .established) → 100000000 ≤ g →
+      art121HarmfulPublicationPenalty.expected b r s g =
+        some ⟨true, true, true, g, 10 * g, true, true, false, 0, 0⟩) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro hb; cases b <;> simp_all [art121HarmfulPublicationPenalty]
+  · intro hb hu; subst hb; simp [art121HarmfulPublicationPenalty, hu]
+  · intro hb hr hs; subst hb; subst hr; subst hs; simp [art121HarmfulPublicationPenalty, FactStatus.or]
+  · intro hb hor hlt
+    have hnot : ¬ (g ≥ 100000000) := by omega
+    subst hb
+    rcases hor with hr | hs
+    · subst hr; cases s <;> simp [art121HarmfulPublicationPenalty, FactStatus.or, hnot]
+    · subst hs; cases r <;> simp [art121HarmfulPublicationPenalty, FactStatus.or, hnot]
+  · intro hb hor hge
+    subst hb
+    rcases hor with hr | hs
+    · subst hr; cases s <;> simp [art121HarmfulPublicationPenalty, FactStatus.or, hge]
+    · subst hs; cases r <;> simp [art121HarmfulPublicationPenalty, FactStatus.or, hge]
+
 /-! ## 第 122–126 条：公共场所/住宿、娱乐烟酒刀具、禁烟禁酒、用工与入职查询罚则 -/
 
 /-- 第 122 条：违反第 56 条第 2 款或第 57 条——一档责令限期改正+警告；拒不改正或造成严重后果二档停业整顿或吊销证照并处 1 万至 10 万元罚款。 -/

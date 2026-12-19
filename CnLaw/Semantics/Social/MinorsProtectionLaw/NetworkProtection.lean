@@ -252,6 +252,35 @@ theorem art72_under14_consent_boundary_iff :
     (minorPersonalInfoProtection.expected ⟨some 18, .established, .established, .negated, .negated, .negated⟩).1 = .undetermined := by
   decide
 
+/-- 第 72 条全分量全称刻画：对任意输入完整锁定缺失年龄/已满 18 周岁、不满 14 周岁及 14 至未满 18 周岁
+三档下的个人信息处理合规（`.1`）与更正删除请求违约（`.2`）两项输出。 -/
+theorem art72_minorPersonalInfoProtection_spec (x : MinorPersonalInfoInput) :
+    (x.minorAge = none → minorPersonalInfoProtection.expected x = (.undetermined, .undetermined)) ∧
+    (∀ n, x.minorAge = some n → 18 ≤ n →
+      minorPersonalInfoProtection.expected x = (.undetermined, .undetermined)) ∧
+    (∀ n, x.minorAge = some n → n < 14 →
+      minorPersonalInfoProtection.expected x =
+        (x.lawfulLegitimateNecessary.and (x.guardianConsented.or x.statutoryExceptionApplies),
+         x.correctionOrDeletionRequested.and
+           (x.statutoryExceptionApplies.not.and x.timelyCorrectedOrDeleted.not))) ∧
+    (∀ n, x.minorAge = some n → 14 ≤ n → n < 18 →
+      minorPersonalInfoProtection.expected x =
+        (x.lawfulLegitimateNecessary.and .established,
+         x.correctionOrDeletionRequested.and
+           (x.statutoryExceptionApplies.not.and x.timelyCorrectedOrDeleted.not))) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro h; simp [minorPersonalInfoProtection, h]
+  · intro n h hge
+    have hnot : ¬ (n < 18) := by omega
+    simp [minorPersonalInfoProtection, h, hnot]
+  · intro n h hlt14
+    have hnot18 : ¬ (18 ≤ n) := by omega
+    simp [minorPersonalInfoProtection, h, hnot18, hlt14]
+  · intro n h hge14 hlt18
+    have hnot18 : ¬ (18 ≤ n) := by omega
+    have hnot14 : ¬ (n < 14) := by omega
+    simp [minorPersonalInfoProtection, h, hnot18, hnot14]
+
 /-- 第 73 条：网络服务提供者发现未成年人通过网络发布私密信息，须及时提示并采取必要保护措施。 -/
 @[legal_model] def privateInfoDisclosureAlert :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
@@ -345,13 +374,51 @@ theorem art74_three_service_rules_iff (x : AntiAddictionControlsInput)
        else .undetermined
      (baseOk, curfewProhibited)⟩
 
-theorem art75_game_curfew_boundary_iff (a r c : FactStatus) :
+/-- 第 75 条全分量全称刻画与关键时刻复验：
+对任意三项前置事实 `a r c : FactStatus` 与任意分钟数 `m : Nat`：
+1. 第一投影严格等于审批、实名认证与适龄分类阻断三项合取 `a.and (r.and c)`（排除前置恒真漏拦未实名等错接）；
+2. 第二投影完整锁定每日 22:00–24:00（`1320 ≤ m < 1440`）与 00:00–08:00（`m < 480`）全禁时区间为 `.established`、
+   08:00–21:59（`480 ≤ m < 1320`）为 `.negated`、越界（`1440 ≤ m`）为 `.undetermined`（排除区间挖空漏掉 23:00）；
+3. 显性复验 23:00 未通过实名得 `(.negated, .established)` 及 08:00 / 22:00 / 07:59 / 21:59 / 1440 边界点。
+说明：本定理仅核本法第 75 条法定禁时底线，08:00 未触发本条禁时不表示国家新闻出版署等其他规范允许提供服务。 -/
+theorem art75_game_curfew_boundary_iff (a r c : FactStatus) (m : Nat) :
+    (onlineGameApprovalAndCurfew.expected ⟨a, r, c, m⟩).1 = a.and (r.and c) ∧
+    ((onlineGameApprovalAndCurfew.expected ⟨a, r, c, m⟩).1 = .established ↔
+      a = .established ∧ r = .established ∧ c = .established) ∧
+    ((onlineGameApprovalAndCurfew.expected ⟨a, r, c, m⟩).1 = .negated ↔
+      a = .negated ∨ r = .negated ∨ c = .negated) ∧
+    ((m < 8 * 60 ∨ (22 * 60 ≤ m ∧ m < 1440)) →
+      (onlineGameApprovalAndCurfew.expected ⟨a, r, c, m⟩).2 = .established) ∧
+    ((8 * 60 ≤ m ∧ m < 22 * 60) →
+      (onlineGameApprovalAndCurfew.expected ⟨a, r, c, m⟩).2 = .negated) ∧
+    (1440 ≤ m →
+      (onlineGameApprovalAndCurfew.expected ⟨a, r, c, m⟩).2 = .undetermined) ∧
+    onlineGameApprovalAndCurfew.expected ⟨.established, .negated, .established, 23 * 60⟩ =
+      (.negated, .established) ∧
+    onlineGameApprovalAndCurfew.expected ⟨.established, .established, .established, 8 * 60⟩ =
+      (.established, .negated) ∧
+    onlineGameApprovalAndCurfew.expected ⟨.established, .established, .established, 22 * 60⟩ =
+      (.established, .established) ∧
     (onlineGameApprovalAndCurfew.expected ⟨a, r, c, 7 * 60 + 59⟩).2 = .established ∧
-    (onlineGameApprovalAndCurfew.expected ⟨a, r, c, 8 * 60⟩).2 = .negated ∧
     (onlineGameApprovalAndCurfew.expected ⟨a, r, c, 21 * 60 + 59⟩).2 = .negated ∧
-    (onlineGameApprovalAndCurfew.expected ⟨a, r, c, 22 * 60⟩).2 = .established ∧
-    (onlineGameApprovalAndCurfew.expected ⟨a, r, c, 1440⟩).2 = .undetermined :=
-  ⟨rfl, rfl, rfl, rfl, rfl⟩
+    (onlineGameApprovalAndCurfew.expected ⟨a, r, c, 1440⟩).2 = .undetermined := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · dsimp [onlineGameApprovalAndCurfew]; cases a <;> cases r <;> cases c <;> decide
+  · dsimp [onlineGameApprovalAndCurfew]; cases a <;> cases r <;> cases c <;> decide
+  · rintro (hlt480 | ⟨hge1320, hlt1440⟩)
+    · have hlt1440 : m < 1440 := by omega
+      have hlt : m < 480 := by omega
+      simp [onlineGameApprovalAndCurfew, hlt1440, hlt, FactStatus.ofBool]
+    · have hge : 1320 ≤ m := by omega
+      simp [onlineGameApprovalAndCurfew, hlt1440, hge, FactStatus.ofBool]
+  · intro hm
+    have hlt1440 : m < 1440 := by omega
+    have hnot1320 : ¬ (1320 ≤ m) := by omega
+    have hnot480 : ¬ (m < 480) := by omega
+    simp [onlineGameApprovalAndCurfew, hlt1440, hnot1320, hnot480, FactStatus.ofBool]
+  · intro hge
+    have hnot1440 : ¬ (m < 1440) := by omega
+    simp [onlineGameApprovalAndCurfew, hnot1440]
 
 /-- 第 76 条：网络直播发布者账号注册年龄分档（`< 16` 绝对禁止；`16 ≤ age < 18` 须身份认证且监护人同意；`≥ 18` 或未知保持未决）。 -/
 @[legal_model] def livestreamPublisherAgeTier :
@@ -370,13 +437,38 @@ theorem art75_game_curfew_boundary_iff (a r c : FactStatus) :
        else if n < 18 then idAuthenticated.and guardianConsented
        else .undetermined⟩
 
-theorem art76_livestream_age_threshold_iff (idAuth consent : FactStatus) :
+/-- 第 76 条完整三态全称刻画与 17 岁监护人同意三态复验：
+对任意年龄选项 `age : Option Nat`、身份认证 `idAuth : FactStatus` 与监护人同意 `consent : FactStatus`：
+1. 缺年龄（`none`）或成年（`18 ≤ n`）恒为 `.undetermined`；
+2. 未满 16 周岁（`n < 16`）恒为 `.negated`；
+3. 年满 16 周岁未满 18 周岁（`16 ≤ n < 18`，含 16 岁与 17 岁）严格等于 `idAuth.and consent`（完整九格三态输出）；
+4. 显性复验 17 岁已通过认证时，监护人同意为是/否/未明依次输出 `.established`/`.negated`/`.undetermined`
+   （排除 17 岁仅看认证而忽略监护人同意的错误实现）。 -/
+theorem art76_livestream_age_threshold_iff (age : Option Nat) (idAuth consent : FactStatus) :
+    (age = none → livestreamPublisherAgeTier.expected age idAuth consent = .undetermined) ∧
+    (∀ n, age = some n → n < 16 → livestreamPublisherAgeTier.expected age idAuth consent = .negated) ∧
+    (∀ n, age = some n → 16 ≤ n → n < 18 →
+      livestreamPublisherAgeTier.expected age idAuth consent = idAuth.and consent) ∧
+    (∀ n, age = some n → 18 ≤ n → livestreamPublisherAgeTier.expected age idAuth consent = .undetermined) ∧
     livestreamPublisherAgeTier.expected (some 15) idAuth consent = .negated ∧
     (livestreamPublisherAgeTier.expected (some 16) idAuth consent = .established ↔
       idAuth = .established ∧ consent = .established) ∧
     livestreamPublisherAgeTier.expected (some 17) .established .established = .established ∧
-    livestreamPublisherAgeTier.expected (some 18) idAuth consent = .undetermined := by
-  cases idAuth <;> cases consent <;> decide
+    livestreamPublisherAgeTier.expected (some 17) .established .negated = .negated ∧
+    livestreamPublisherAgeTier.expected (some 17) .established .undetermined = .undetermined ∧
+    livestreamPublisherAgeTier.expected (some 18) idAuth consent = .undetermined ∧
+    livestreamPublisherAgeTier.expected none idAuth consent = .undetermined := by
+  refine ⟨?_, ?_, ?_, ?_, rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩
+  · intro h; simp [livestreamPublisherAgeTier, h]
+  · intro n h hlt; simp [livestreamPublisherAgeTier, h, hlt]
+  · intro n h hge hlt
+    have hnot16 : ¬ (n < 16) := by omega
+    simp [livestreamPublisherAgeTier, h, hnot16, hlt]
+  · intro n h hge
+    have hnot16 : ¬ (n < 16) := by omega
+    have hnot18 : ¬ (n < 18) := by omega
+    simp [livestreamPublisherAgeTier, h, hnot16, hnot18]
+  · cases idAuth <;> cases consent <;> decide
 
 /-! ## 第 77–80 条：网络欺凌通知处置、投诉举报渠道与网络服务提供者三级处置 -/
 
