@@ -9,6 +9,7 @@ open CnLaw.Semantics.Constitution.Land
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLawNormVerify.ArticleAlignment
 
+def projection := article10.reviewProjection
 def current := urbanLandHistory.ruleAt ⟨.amended2018, by decide⟩
 private def articles : List CompiledArticle := normverify_compiled_articles
 

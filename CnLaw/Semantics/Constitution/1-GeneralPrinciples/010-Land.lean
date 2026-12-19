@@ -940,6 +940,22 @@ private def suburbanLandEvidence (id : CnLaw.Objects.ObjectId) : FactStatus :=
   (fun id => if id == collectiveLand.stateOwnershipException then .established else .negated) == .negated
 #guard collectiveLand.listedHoldingCharacter == collectiveLand.ruralHoldingCharacter
 
+-- 直接检查原词与作用域的对应，不能用同一个函数的自比较替代。
+#guard printings10.all fun e =>
+  ((acquireLand.retainedSyntax e).join).any fun tree =>
+    let actual := (PhraseStructure.Tree.terminals tree).filterMap fun (cat, word) =>
+      if ["或者", "并"].contains word.text then some (word.text, cat.anchor.map (·.slot)) else none
+    actual == if [Edition.amended2004, .amended2018].contains e then
+      [("或者", some `eitherMode), ("并", some `compensationWhenExercised)] else []
+
+-- 只有侵占证据变化，买卖等其他行为不能代答。
+#guard printings10.all fun e =>
+  (prohibitLandTransfer.modelAt e).any fun model =>
+    states10.all fun status =>
+      model.expected.activeStatus
+        (.established, .established, .negated, status, .negated, .negated, .negated, .negated, .established)
+        == status
+
 private def hasCompensationAction (edition : Edition) : Bool :=
   ((acquireLand.retainedSyntax edition).join).any fun tree =>
     ((tree.boundWordValueAt ⟨`provideCompensation, .predicate⟩ "给予" acquireLand.provideCompensation).join).isSome

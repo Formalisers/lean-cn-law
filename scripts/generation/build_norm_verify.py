@@ -1575,7 +1575,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                     imports.append(comparator)
                     if comparator in (RULE_CHECK, ECONOMY_CHECK):
                         reports.add((comparator, lean_name(b["declaration"])))
-                    elif comparator in (COLLECTIVE_CHECK, RESOURCES_CHECK):
+                    elif comparator in (COLLECTIVE_CHECK, RESOURCES_CHECK, LAND_CHECK):
                         # Fixed history declarations and the retained selection share one article.
                         reports.add((comparator, comparator + ".projection"))
                     reviewed = lean_name(check["arguments"][1]["declaration"])

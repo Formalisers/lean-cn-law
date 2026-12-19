@@ -974,6 +974,15 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         check = v.sentence_projection(binding, "Fixture.snapshot")
         self.assertEqual(check["arguments"][1]["declaration"], v.LAND_CHECK + ".current")
         self.assertIn(check["function"], v.REQUIRED_PROJECTION_FUNCTIONS)
+        source = dict(declaration="Fixture.snapshot", law=binding["law"], edition=binding["edition"],
+                      effective="2018-03-11", sha256="1"*64, items="Fixture.N.items",
+                      statute="Fixture.S.statute", fingerprint="Fixture.S.sha256")
+        driver, _, count = v.render_article_coverage(
+            [binding], {"Fixture": [check]}, {"Fixture.snapshot": source}, {binding["module"]})
+        self.assertEqual(count, 1)
+        self.assertIn(v.LAND_CHECK + ".checkedEvidence", driver)
+        self.assertEqual(driver.count(v.LAND_CHECK + ".results Fixture.snapshot"), 1)
+        self.assertIn(v.LAND_CHECK + ".projection.sentences.filter", driver)
         for change in (dict(edition="2004-03-14"), dict(models=binding["models"] * 2),
                        dict(models=[ns + "collectiveLandHistory"]), dict(mappedText=[])):
             self.assertIsNone(v.sentence_projection(dict(binding, **change), "Fixture.snapshot"))
