@@ -875,6 +875,91 @@ class OnboardNationalSourceTests(unittest.TestCase):
             self.assertEqual(list(tmp_root.rglob("*.tmp")), [])
             self.assertEqual(ons.verify_corpus_national_tree(tmp_root), 1)
 
+    def test_registry_write_targets_disjoint_shard_for_new_law_and_base_table_for_legacy_entry(self) -> None:
+        art1 = "# 第一条\n\n为了核验新法分片写入与存量基础注册表写回边界，制定本法。\n".encode("utf-8")
+        art2 = "# 第二条\n\n适用情形：\n（一）情形甲；\n（二）情形乙。\n".encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # Case A: Statute absent from base `scripts/norm_verify_registrations.json` writes only disjoint shard.
+            repo_new = Path(tmp) / "repo_new"
+            law_id, _ = _make_synthetic_repo(
+                repo_new,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+            )
+            input_dir = Path(tmp) / "input"
+            input_dir.mkdir()
+            (input_dir / "第001条.md").write_bytes(art1)
+            (input_dir / "第002条.md").write_bytes(art2)
+
+            # Missing required source flag (`--fetch-pinned`/`--mirror-dir`/`--input`) must exit 2.
+            import contextlib
+            import io
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf), self.assertRaises(SystemExit) as missing_src_cm:
+                ons.main(["--law", law_id, "--root", str(repo_new)])
+            self.assertEqual(missing_src_cm.exception.code, 2)
+            self.assertIn("--fetch-pinned", err_buf.getvalue())
+
+            base_new_path = repo_new / "scripts/norm_verify_registrations.json"
+            base_new_before = base_new_path.read_bytes()
+            res_new = ons.onboard_statute(law_id, root=repo_new, input_path=input_dir, edition="2023-12-29")
+            self.assertEqual(res_new["status"], "onboarded")
+            self.assertEqual(base_new_path.read_bytes(), base_new_before)
+            self.assertTrue((repo_new / f"corpus/national/{law_id}/articles/第001条.md").is_file())
+            self.assertTrue((repo_new / f"corpus/national/{law_id}/articles/第002条.md").is_file())
+            self.assertTrue((repo_new / f"corpus/national/{law_id}/source.json").is_file())
+            self.assertTrue((repo_new / f"scripts/norm_verify_registrations/{law_id}.json").is_file())
+
+            # Case B: Legacy statute pre-registered in `scripts/norm_verify_registrations.json` without `complete_text`
+            # updates `complete_text` in place in the base table without creating a duplicate shard.
+            repo_legacy = Path(tmp) / "repo_legacy"
+            legacy_law_id, _ = _make_synthetic_repo(
+                repo_legacy,
+                numbered_articles={"第001条.md": art1, "第002条.md": art2},
+            )
+            statute_meta = json.loads(
+                (repo_legacy / "reports/national_300_skeleton_index.json").read_text(encoding="utf-8")
+            )["statutes"][0]
+            base_legacy_path = repo_legacy / "scripts/norm_verify_registrations.json"
+            base_legacy_path.write_bytes(
+                ons._json_bytes(
+                    {
+                        "sources": [
+                            {
+                                "declaration": "NormSemanticsPilot.legacyOrganic",
+                                "owner": "CnLaw.Generated.Economic.NormVerify",
+                                "law": legacy_law_id,
+                                "edition": "2023-12-29",
+                                "effective": statute_meta["effective_date"],
+                                "items": "CnLawNational.N.Economic.S099.items",
+                                "statute": "CnLawNational.S.Economic.S099.statute",
+                                "fingerprint": "CnLawNational.S.Economic.S099.sha256",
+                                "sha256": statute_meta["sha256"],
+                            }
+                        ],
+                        "groups": [],
+                    }
+                )
+            )
+            res_legacy = ons.onboard_statute(legacy_law_id, root=repo_legacy, input_path=input_dir)
+            self.assertEqual(res_legacy["status"], "onboarded")
+            self.assertFalse((repo_legacy / f"scripts/norm_verify_registrations/{legacy_law_id}.json").exists())
+            self.assertTrue((repo_legacy / f"corpus/national/{legacy_law_id}/articles/第001条.md").is_file())
+            self.assertTrue((repo_legacy / f"corpus/national/{legacy_law_id}/source.json").is_file())
+            updated_base = json.loads(base_legacy_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                updated_base["sources"][0]["complete_text"],
+                {"manifest": f"corpus/national/{legacy_law_id}/source.json", "file": "articles"},
+            )
+            self.assertEqual(updated_base["sources"][0]["declaration"], "NormSemanticsPilot.legacyOrganic")
+            self.assertEqual(ons.verify_corpus_national_tree(repo_legacy), 1)
+            reloaded_legacy = nvr.load_registrations(base_legacy_path, root=repo_legacy)
+            self.assertEqual(len(reloaded_legacy["sources"]), 1)
+            self.assertEqual(
+                len(nvr.complete_source_articles(reloaded_legacy["sources"][0], root=repo_legacy)),
+                2,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -831,6 +831,7 @@ class RSIDigestTests(unittest.TestCase):
             self.assertIn(rel, rsi.KNOWN_HOTSPOT_FILES)
 
         for path in (
+            "ARCHITECTURE.md",
             ".github/workflows/ci.yml",
             "./.github/workflows/ci.yml",
             "scripts/verify_all.py",

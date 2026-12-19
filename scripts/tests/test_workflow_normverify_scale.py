@@ -266,7 +266,9 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
 
         required_tokens = (
             "scripts/norm_verify_registrations/",
-            "onboard_national_source.py",
+            "scripts/norm_verify_registrations.json",
+            "onboard_national_source.py --law <cn_XX_YYY> --fetch-pinned",
+            "corpus/national/<law_id>/articles/*.md",
             "corpus/national/",
             "--check --base",
             "--print-affected-generated",
@@ -277,6 +279,7 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
             "effect",
             "normverify_triage.py",
             "normverify_scaffold.py",
+            "diagnose --law-id <cn_XX_YYY> --articles <n...> --file",
             "normverify_fast.py",
             "--worker-overlay",
         )
@@ -292,16 +295,15 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
         )
         for skill_token in (
             "scripts/norm_verify_registrations/",
-            "onboard_national_source.py",
+            "scripts/norm_verify_registrations.json",
+            "onboard_national_source.py --law <cn_XX_YYY> --fetch-pinned",
+            "corpus/national/<law_id>/articles/*.md",
             "--fetch-pinned",
-            "article_coverage_matrix.py --swarm-plan --workers 24",
-            "defect_scanner.py --law",
             "semantic_mutation_check.py",
-            "data/defect_findings/",
             "data/semantic_coverage/",
             "CnLaw/Kernel/LegalModel/Builders.lean",
             "normverify_triage.py",
-            "normverify_scaffold.py",
+            "normverify_scaffold.py diagnose --law-id <cn_XX_YYY> --articles <n...> --file",
             "normverify_fast.py",
             "--worker-overlay",
             "verify_all.py --base",
@@ -312,6 +314,16 @@ class WorkflowNormVerifyScaleTests(unittest.TestCase):
             "--print-affected-generated",
         ):
             self.assertIn(skill_token, combined_skill, f"Missing {skill_token!r} in lean-cn-law-formalize skill")
+        for unmerged_script in (
+            "article_coverage_matrix.py",
+            "defect_scanner.py",
+            "defect_findings.py",
+        ):
+            self.assertNotIn(
+                unmerged_script,
+                combined_skill,
+                f"Skill must not instruct running unmerged companion-PR script {unmerged_script!r}",
+            )
 
 
 if __name__ == "__main__":
