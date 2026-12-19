@@ -67,3 +67,21 @@ private def eligibleWith (age : Nat) (recordHolder : ObjectId) (lossStatus : Fac
 #guard eligibleWith 18 anotherVoter .established == .undetermined
 #guard votingAndCandidacy.roleForRight votingAndCandidacy.candidacyRight
   == some (.right, votingAndCandidacy.standsForElection)
+
+#guard votingAndCandidacy.roleForRight votingAndCandidacy.voteRight
+  == some (.right, votingAndCandidacy.votes)
+#guard votingAndCandidacy.roleForRight votingAndCandidacy.votes == none
+#guard votingAndCandidacy.roleForRight votingAndCandidacy.standsForElection == none
+
+private def candidacyWithRecord (recordInstant : Nat) (basisKey : ObjectId) (lossStatus : FactStatus) :=
+  votingAndCandidacy.eligibilityAt Nat 2018 adultVoter votingAndCandidacy.candidacyRight .established
+    (fun _ _ _ => .established) (fun _ _ _ _ => some 18)
+    (fun instant who basis act right facet =>
+      if instant == recordInstant && who == adultVoter && basis == basisKey &&
+        act == votingAndCandidacy.deprivationAct && right == votingAndCandidacy.politicalRights &&
+        facet == votingAndCandidacy.political then lossStatus else .undetermined)
+
+#guard candidacyWithRecord 2018 votingAndCandidacy.deprivationBasis .established == .negated
+#guard candidacyWithRecord 2018 votingAndCandidacy.deprivationBasis .negated == .established
+#guard candidacyWithRecord 2017 votingAndCandidacy.deprivationBasis .established == .undetermined
+#guard candidacyWithRecord 2018 votingAndCandidacy.deprivationAct .established == .undetermined
