@@ -752,20 +752,22 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         row = dict(kind="realized_positions", registration="registered", law="fixture",
                    edition="v2", article=1, suffix=0, module="Fixture.Owner", sentence="Fixture.line",
                    declaration="Fixture.article.reviewProjection", retainedReader="Fixture.line.modelInEdition",
-                   selectionIndex=1)
+                   selectionIndex=1, selectionEditions=["v1", "v2"])
         source = dict(declaration="Fixture.snapshot", law="fixture", edition="v2", effective="2000-01-01",
                       sha256="1"*64, items="Fixture.N.items", statute="Fixture.S.statute", fingerprint="Fixture.S.sha256")
         def report(*rows):
             return render_article_coverage(rows, {}, {"Fixture.snapshot":source}, {row["module"]})
         driver, _, count = report(row, dict(row, edition="v1", selectionIndex=0))
         self.assertEqual(count, 1)
-        self.assertIn("quotationEvidence ((selectRetained Fixture.line.modelInEdition 1).reading.source)", driver)
+        self.assertIn("quotationEvidence ((CnLawNormVerify.CheckedSentence.selectRetained Fixture.line.modelInEdition 1).reading.source)", driver)
         self.assertNotIn("selectRetained Fixture.line.modelInEdition 0", driver)
         self.assertNotIn("checkedEvidence", driver)
         self.assertNotIn("reviewProjection.reading", driver)
         self.assertEqual(report({k:v for k,v in row.items() if k != "retainedReader"})[2], 0)
         for bad in (dict(row, retainedReader="Other.line.modelInEdition"),
-                    dict(row, selectionIndex=True), dict(row, selectionIndex=-1)):
+                    dict(row, selectionIndex=True), dict(row, selectionIndex=-1),
+                    dict(row, selectionIndex=0), dict(row, selectionIndex=2),
+                    dict(row, selectionEditions=["v2", "v2"]), dict(row, selectionEditions=[])):
             with self.assertRaises(ValueError):
                 report(bad)
         with self.assertRaises(ValueError):
@@ -888,12 +890,27 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
     def test_new_sentence_checks_are_scoped_without_legacy_substitutions(self):
         from generation import build_norm_verify as v
         table = v.SENTENCE_CHECKS[v.ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0]
-        self.assertEqual(len(table), 2)
+        self.assertEqual(len(table), 5)
         for history, reviewed in table.items():
             model = dict(module=v.ETHNIC_OWNER, directModel=True, registration="registered",
                          law="cn_01_001", edition="2018-03-11", article=4, suffix=0,
                          paragraph="3", quotation="fixture", declaration="Fixture.rule",
                          models=[history], mappedText=[{"kind": "ordered"}])
+            if history.endswith(".modelInEdition"):
+                self.assertIsNone(v.sentence_projection(model, "Fixture.snapshot"))
+                model = dict(model, kind="realized_positions", directModel=False, models=[],
+                             sentence=history.rsplit(".", 1)[0], retainedReader=history, selectionIndex=5,
+                             selectionEditions=["v1", "v2", "v3", "v4", "2004-03-14", "2018-03-11"])
+                check = v.sentence_projection(model, "Fixture.snapshot")
+                self.assertEqual(check["arguments"][0], {"retained_reader":history, "index":5})
+                self.assertEqual(check["arguments"][1]["declaration"], reviewed)
+                for change in [dict(article=1), dict(edition="2004-03-14"), dict(module=v.STATE_NATURE_OWNER),
+                               dict(retainedReader="Other.modelInEdition"), dict(mappedText=[])]:
+                    self.assertIsNone(v.sentence_projection(dict(model, **change), "Fixture.snapshot"))
+                for change in [dict(sentence="Other"), dict(selectionIndex=4)]:
+                    with self.assertRaises(ValueError):
+                        v.sentence_projection(dict(model, **change), "Fixture.snapshot")
+                continue
             check = v.sentence_projection(model, "Fixture.snapshot")
             self.assertIn(check["function"], v.REQUIRED_PROJECTION_FUNCTIONS)
             self.assertEqual(check["arguments"][1]["declaration"], reviewed)

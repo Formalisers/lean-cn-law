@@ -6,6 +6,13 @@ All field mutations are performed on the independent snapshot. -/
 namespace CnLawNormVerify.CheckedSentence
 open CnLaw CnLawNormVerify.ArticleAlignment
 
+/-- Specialize the checked reader at its discovered list index. The comparison
+also requires definitional equality with the independently selected edition. -/
+def selectRetained {α β : Type} {editions : List α}
+    (reader : CnLaw.Edition.Selection editions → CnLaw.LegalModel β) (index : Nat)
+    (valid : index < editions.attach.length := by decide) :=
+  reader editions.attach[index]
+
 def evidence (source : LawSource.SourceText) (snapshot : Snapshot)
     (results : List (LawSource.SourceText × Result)) : List RecordEvidence := Id.run do
   let [(_, .agrees)] := results.filter (·.1 == source) | return []

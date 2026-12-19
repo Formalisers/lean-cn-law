@@ -49,6 +49,11 @@ def normalize_include_relpath(rel: str, *, path_cls: type[PurePath] | None = Non
 
 
 def render_argument(argument: dict[str, str], output: Path) -> str:
+    if set(argument) == {"retained_reader", "index"}:
+        reader, index = lean_name(argument["retained_reader"]), argument["index"]
+        if type(index) is not int or index < 0 or not reader.endswith(".modelInEdition"):
+            raise ValueError("Invalid retained reader or selection index")
+        return f"(CnLawNormVerify.CheckedSentence.selectRetained {reader} {index})"
     if set(argument) == {"historical_witness"}:
         row = argument["historical_witness"]
         if set(row) != {"projection", "index", "heading"} or type(row["index"]) is not int or row["index"] < 0:
@@ -852,24 +857,38 @@ SENTENCE_CHECKS = {
     (STATE_NATURE_OWNER, "cn_01_001", "2018-03-11", 1, 0):
         {history: reviewed for history, (reviewed, _) in SENTENCE_REPLACEMENTS.items()},
     (ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0): {
+        "CnLaw.Semantics.Constitution.EthnicRelations.ethnicEqualityHistory": ETHNIC_CHECK + ".equality",
+        "CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelInEdition": ETHNIC_CHECK + ".protection",
+        "CnLaw.Semantics.Constitution.EthnicRelations.minorityDevelopmentHistory": ETHNIC_CHECK + ".assistance",
         "CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory": ETHNIC_CHECK + ".areas",
         "CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory": ETHNIC_CHECK + ".freedoms",
     },
 }
 
 
-def sentence_projection(binding: dict, snapshot: str) -> dict | None:
-    if (not binding.get("directModel") or binding.get("registration") != "registered"
-            or len(binding.get("models", [])) != 1
+def reviewed_sentence(binding: dict) -> str | None:
+    if (binding.get("registration") != "registered"
             or sum(m.get("kind") == "ordered" for m in binding.get("mappedText", [])) != 1):
         return None
     address = tuple(binding.get(k) for k in ("module", "law", "edition", "article", "suffix"))
-    reviewed = SENTENCE_CHECKS.get(address, {}).get(binding["models"][0])
+    if binding.get("kind") == "realized_positions" and binding.get("retainedReader"):
+        history = binding["retainedReader"]
+    elif binding.get("directModel") and len(binding.get("models", [])) == 1:
+        history = binding["models"][0]
+        if history.endswith(".modelInEdition"):
+            return None
+    else:
+        return None
+    return SENTENCE_CHECKS.get(address, {}).get(history)
+
+
+def sentence_projection(binding: dict, snapshot: str) -> dict | None:
+    reviewed = reviewed_sentence(binding)
     if not reviewed:
         return None
     comparator = reviewed.rsplit(".", 1)[0]
     return {"function": comparator + ".regressions",
-            "arguments": [{"declaration":lean_name(binding["declaration"])},
+            "arguments": [model_argument(binding),
                           {"declaration":reviewed}, {"declaration":snapshot}],
             "ownerImport":binding["module"], "comparisonImport":comparator,
             "projectionKey":projection_identity(dict(binding,meaningType=reviewed),"typedSentence")}
@@ -1028,7 +1047,10 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
     seen: dict[tuple, list[set[str]]] = {}
     for b in bindings:
         if b.get("kind") == "realized_positions":
-            continue
+            # Only explicitly reviewed checked readers enter semantic dispatch.
+            # All other positions remain available for text coverage alone.
+            if not reviewed_sentence(b):
+                continue
         if b.get("kind") == "historical_projection":
             for i, claim in enumerate(b["sources"]):
                 if (claim["registration"] != "registered" or type(claim["article"]) is not int
@@ -1156,7 +1178,7 @@ def resolve_discovered(bindings: list[dict], sources: dict[str, dict], registrat
                     checks.setdefault(owner, []).append(check)
                     print(f"MATCHED [enumeration projection] {projection} (primary anchor only)")
         else:
-            if matched_validity:
+            if b.get("kind") == "realized_positions" or matched_validity:
                 continue
             # The existing generated groups specify available snapshots. Choose a group that
             # already imports the model and every snapshot; never manufacture a cycle.
@@ -1392,11 +1414,6 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
 # Elaborate the record serializer once per driver. Each article still evaluates
 # its own typed evidence, coverage, review targets and projection diagnoses.
 ARTICLE_PRINTER = """
-private def selectRetained {α β : Type} {editions : List α}
-    (reader : CnLaw.Edition.Selection editions → CnLaw.LegalModel β) (index : Nat)
-    (valid : index < editions.attach.length := by decide) :=
-  reader editions.attach[index]
-
 private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article : CnLaw.ArticleId)
     (rows : List CnLawNormVerify.RecordCoverageRow) (title key : String)
     (verifiedModels verifiedIntroductions : List (String × Bool)) : IO Unit := do
@@ -1418,16 +1435,24 @@ private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article 
 """
 
 
-def coverage_model(binding: dict) -> str:
+def model_argument(binding: dict) -> dict:
     """Specialize only the checked reader paired with this realized sentence."""
     if binding.get("kind") != "realized_positions":
-        return lean_name(binding["declaration"])
+        return {"declaration": lean_name(binding["declaration"])}
     reader = lean_name(binding["retainedReader"])
     index = binding.get("selectionIndex")
+    editions = binding.get("selectionEditions")
+    # Reject stale indices before elaborating equality of two large models.
     if (reader != binding["sentence"] + ".modelInEdition"
-            or type(index) is not int or index < 0):
+            or not isinstance(editions, list) or type(index) is not int
+            or not 0 <= index < len(editions) or editions[index] != binding["edition"]
+            or editions.count(binding["edition"]) != 1):
         raise ValueError(f"Invalid retained model selection: {reader}")
-    return f"(selectRetained {reader} {index})"
+    return {"retained_reader": reader, "index": index}
+
+
+def coverage_model(binding: dict) -> str:
+    return render_argument(model_argument(binding), OUTPUT)
 
 
 def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dict]],
@@ -1438,8 +1463,8 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
     def article_key(b):
         return (b["law"], b["edition"], b["article"], b["suffix"])
 
-    # Scoped readers supply quotation evidence only. A position by itself
-    # cannot select a model or contribute any verified semantic evidence.
+    # A position alone cannot select a model. Discovered readers supply
+    # quotation evidence until a reviewed typed comparator succeeds.
     models = [b for b in bindings if (b.get("directModel") or
               (b.get("kind") == "realized_positions" and "retainedReader" in b))
               and b["registration"] == "registered"]
@@ -1459,8 +1484,10 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
     for checks in discovered.values():
         for c in checks:
             if c["function"] in REQUIRED_PROJECTION_FUNCTIONS:
-                projections.setdefault(c["arguments"][0]["declaration"], []).append(c)
+                projections.setdefault(render_argument(c["arguments"][0], OUTPUT), []).append(c)
     imports = ["CnLawNormVerify.Adapter"]
+    if selected:
+        imports.append("CnLawNormVerify.CheckedSentence")
     snapshots = {}
     report = []
     count = 0
@@ -1483,8 +1510,6 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
             model = coverage_model(b)
             imports.append(module_import(b["module"]))
             claims.append(f"(CnLawNormVerify.quotationEvidence ({model}.reading.source) {name})")
-            if b.get("kind") == "realized_positions":
-                continue
             for check in projections.get(model, []):
                 if check["arguments"][-1]["declaration"] != name:
                     continue
@@ -1886,7 +1911,8 @@ def report_article_coverage(bindings, discovered, sources, base, conclusions_out
         for model,passed in row["verifiedModels"]:
             by_model.setdefault(model,[]).append(passed)
         verified = {model for model,passes in by_model.items() if passes and all(passes)}
-        verified_mappings = text_mapping_inventory([b for b in bindings if b.get("declaration") in verified])
+        verified_mappings = text_mapping_inventory([b for b in bindings if
+            (coverage_model(b) if b.get("retainedReader") else b.get("declaration")) in verified])
         introductions = {model for model,passed in row.get("verifiedIntroductions",[]) if passed and model in verified}
         intro_mappings = text_mapping_inventory([b for b in bindings if b.get("declaration") in introductions])
         verdict = full_article_conclusion(units,[r for r in mappings if r["key"][:4] == key],row["records"],
@@ -1914,7 +1940,7 @@ def report_article_coverage(bindings, discovered, sources, base, conclusions_out
                        source["effective"] == meta["effective_date"])
         conclusions.append({"law":key[0],"edition":key[1],"article":key[2],"suffix":key[3],
                             "snapshotSha256":source["sha256"],"currentSnapshot":current,
-                            "owners":sorted({b["module"] for b in bindings if b.get("directModel") and
+                            "owners":sorted({b["module"] for b in bindings if (b.get("directModel") or b.get("retainedReader")) and
                                 [b["law"],b["edition"],b["article"],b["suffix"]] == key}),
                             **verdict})
     if len(conclusions) != count:
@@ -1989,7 +2015,7 @@ def relocated_owners(previous, bindings, affected):
         return tuple(row[k] for k in ("law", "edition", "article", "suffix"))
     confirmed = {key(r) for r in previous if set(r.get("owners", [])) & affected and
                  (r.get("status") == "complete" or r.get("preDeferralStatus") == "complete")}
-    return {b["module"] for b in bindings if b.get("directModel") and
+    return {b["module"] for b in bindings if (b.get("directModel") or b.get("retainedReader")) and
             b["registration"] == "registered" and key(b) in confirmed}
 
 

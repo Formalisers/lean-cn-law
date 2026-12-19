@@ -103,7 +103,34 @@ private def modalities4 : List CompiledModality := normverify_modalities
 private def verdicts4 (base : Snapshot) (articles : List CompiledArticle) :=
   (compareArticle base articles modalities4).map Prod.snd
 
-#guard verdicts4 source compiled4 == List.replicate 5 .unavailable ++ [.agrees, .agrees]
+-- The protected group is the target of discrimination and oppression.
+-- The place of settlement is a territorial topic. Neither names an actor.
+#guard
+  let ban := ethnicConductBansHistory.ruleAt ⟨.amended2018, by decide⟩
+  match align source [article4.reviewProjection] ban.reading.source with
+  | .aligned [r] =>
+    r == ({ kind := .prohibition, who := "任何民族",
+            what := ban.quotation.dropEnd 1 |>.toString, quote := ban.quotation } : CnLaw.Norm) &&
+    ban.expected.targetScope == .universal &&
+    ethnicConductBans.targets.map (·.subject) == [ban.expected.protectedCommunity, ban.expected.protectedCommunity]
+  | _ => false
+
+#guard
+  let territory := regionalAutonomyHistory.ruleAt ⟨.amended2018, by decide⟩
+  match align source [article4.reviewProjection] territory.reading.source with
+  | .aligned [r] =>
+    let m := territory.expected
+    r == ({ kind := .power, who := "各少数民族聚居的地方",
+            what := "实行区域自治，设立自治机关，行使自治权", quote := territory.quotation } : CnLaw.Norm) &&
+    m.settlement.participants false == m.place &&
+    m.exerciseByRole.any fun role =>
+      role.participants true == .inl m.organRole && role.participants false == .inr m.autonomyPower
+  | _ => false
+
+private def firstFive : List Result := [.agrees, .agrees, .unavailable, .agrees, .unavailable]
+private def expected4 := firstFive ++ [.agrees, .agrees]
+
+#guard verdicts4 source compiled4 == firstFive ++ [.agrees, .agrees]
 #guard (compareArticle source compiled4 []).all (·.2 == .unavailable)
 #guard (compareArticle source compiled4 (modalities4 ++ modalities4)).all (·.2 == .unavailable)
 -- Even a matching count and kind cannot substitute one branch for the other.
@@ -114,9 +141,9 @@ private def repeatedBranch (name : Lean.Name) (count : Nat) :=
 
 #guard [``culturalFreedoms.languageModality, ``culturalFreedoms.customsModality].all fun name =>
   [1, 2, 3].all fun n => repeatedBranch name n ==
-    List.replicate 5 .unavailable ++ [.agrees, .unavailable]
+    firstFive ++ [.agrees, .unavailable]
 #guard (compareArticle source compiled4 modalities4.reverse).map Prod.snd ==
-  List.replicate 5 .unavailable ++ [.agrees, .agrees]
+  firstFive ++ [.agrees, .agrees]
 
 #guard verdicts4 source [] == List.replicate 7 .unavailable
 #guard verdicts4 source (compiled4 ++ compiled4) == List.replicate 7 .unavailable
@@ -131,13 +158,34 @@ private def changeRecord4 (quote : String) (alter : CnLaw.Norm → List CnLaw.No
       else item }
 
 #guard verdicts4 (changeRecord4 areas.quotation (fun r => [r, r])) compiled4 ==
-  List.replicate 6 .unavailable ++ [.agrees]
+  firstFive ++ [.unavailable, .agrees]
 #guard verdicts4 (changeRecord4 freedoms.quotation (fun _ => [])) compiled4 ==
-  List.replicate 5 .unavailable ++ [.agrees, .unavailable]
+  firstFive ++ [.agrees, .unavailable]
 #guard verdicts4 (changeRecord4 freedoms.quotation (fun r => [{ r with kind := .duty }])) compiled4 ==
-  List.replicate 5 .unavailable ++ [.agrees, .differs]
+  firstFive ++ [.agrees, .differs]
 #guard verdicts4 (changeRecord4 areas.quotation (fun r => [{ r with who := "自治机关" }])) compiled4 ==
-  List.replicate 5 .unavailable ++ [.differs, .agrees]
+  firstFive ++ [.differs, .agrees]
+
+#guard verdicts4 (changeRecord4 equality.quotation (fun r => [{ r with kind := .permission }])) compiled4 ==
+  expected4.set 0 .differs
+#guard verdicts4 (changeRecord4 protection.quotation (fun r => [{ r with who := "各少数民族" }])) compiled4 ==
+  expected4.set 1 .differs
+#guard verdicts4 (changeRecord4 assistance.quotation (fun r =>
+  [{ r with what := r.what.replace "少数民族地区" "民族自治地方" }])) compiled4 == expected4.set 3 .differs
+#guard verdicts4 (changeRecord4 assistance.quotation (fun r =>
+  [{ r with cond := ["特点和需要"] }])) compiled4 == expected4.set 3 .differs
+#guard verdicts4 (changeRecord4 protection.quotation (fun _ => [])) compiled4 ==
+  expected4.set 1 .unavailable
+#guard [(``ethnicEquality.principle, 0), (``protectionAndRelations.responsibility, 1),
+    (``minorityDevelopment.responsibility, 3)].all fun (key, i) =>
+  let without := modalities4.filter (·.declaration != key)
+  (compareArticle source compiled4 without).map Prod.snd == expected4.set i .unavailable
+
+-- Selection uses the reader's own bounded list. A neighboring edition
+-- cannot supply the changed 2018 clause, even with the same state actor.
+#guard (protectionAndRelations.modelInEdition ⟨.amended2004, by decide⟩).quotation !=
+  protection.quotation
+
 end
 
 -- Article 5: compare the actual archived paragraph locations and source text.

@@ -3331,6 +3331,12 @@ macro_rules
                 @[legal_auxiliary "AI: edition-local access to this typed retained node"]
                 def $atNode (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) :=
                   ClauseTree.boundValueAt tree $anchor $bound))
+          -- Keep the same phrase-level declarations on fixed and varying trees.
+          -- A phrase can share one effect across edition-local coordinated children.
+          let (assembled, reports) ← collectAuthoredCompetitions mapping.getId assembled
+          competitionCommands := competitionCommands ++ reports
+          let (assembled, phraseCommands) ← bindModelPhrases mapping.getId words assembled
+          clauseCommands := clauseCommands ++ phraseCommands
           let (assembled, termExports) ← bindTermExports mapping.getId assembled
           clauseCommands := clauseCommands ++ termExports
           let retainedSyntax := mkIdentFrom mapping (mapping.getId.str "retainedSyntax")

@@ -47,6 +47,8 @@ formalized_article article4
             { explanation := "确立不区分民族的平等原则，不据此列举所有具体权利或认定某个人的民族归属。", value := .term relation }
       , { description := "只表达各民族普遍适用同一平等关系；不推断具体民族身份。"
           formalization := fun node =>
+            -- 一律平等是各民族共同适用的宪法原则，不是个案结论。
+            model_phrase principle : NKind := .purpose =>
             model_phrase equalStandingFor :
               ((ObjectId → ObjectId → FactStatus) → ObjectId →
                 Option (PropertyAttribution ObjectId ObjectId)) :=
@@ -213,6 +215,9 @@ formalized_article article4
               model_word relation : ObjectId := ⟨"cn.constitution.art4.interethnicRelations"⟩
                 at_slot ⟨`relation, .nominal⟩ =>
                 { explanation := "平等、团结、互助及当版所列和谐都限定这个中心词。", value := .term relation }
+      , { description := "国家承担保障、维护和发展三项职责，范围随当版并列对象确定，不指定个案救济。"
+          formalization := fun node =>
+            model_phrase responsibility : NKind := .duty => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。
@@ -465,6 +470,8 @@ formalized_article article4
                     else .inr domain, (minorityDevelopment.speedUp, minorityDevelopment.development)⟩) => node }
       , { description := "国家是帮助主体，地区是受帮助对象，特点与需要均属于作为参照的少数民族。"
           formalization := fun node =>
+            -- 国家有按特点和需要提供帮助的职责，不保证某一速度或结果。
+            model_phrase responsibility : NKind := .duty =>
             model_phrase root_field assistanceScope :
               (CnLaw.LegalModel.ScopeQuantifier × ObjectId × CnLaw.LegalModel.ScopeQuantifier × ObjectId) :=
               (minorityDevelopment.groupScope, minorityDevelopment.groups,
@@ -912,6 +919,10 @@ private def sourceSentence (edition : Edition) (ordinal : Nat) :=
 
 #guard (sourceSentence .amended2018 3).isNone
 #guard (sourceSentence .amended1980 1).isNone
+
+#guard ethnicEquality.principle == .purpose
+#guard protectionAndRelations.responsibility == .duty
+#guard minorityDevelopment.responsibility == .duty
 
 private def relationQualities (e : Edition) :=
   (protectionAndRelations.modelAt e).map fun model => model.expected.2.2.2.2.2

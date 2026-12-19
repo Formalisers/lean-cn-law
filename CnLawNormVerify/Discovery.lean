@@ -164,7 +164,8 @@ private unsafe def realizedMappings (i : ModuleIdx)
             let some index := sources.findIdx? (· == src)
               | throwError "Missing retained model at {owner}"
             extra := [("retainedReader", toJson (owner.str "modelInEdition").toString),
-              ("selectionIndex", toJson index)]
+              ("selectionIndex", toJson index),
+              ("selectionEditions", toJson (sources.map (·.provision.edition)))]
             let readers ← retainedAnchors owner i
             recordRetained env.header.moduleNames[i]!.toString (owner.str "modelInEdition") src
             let anchors := tree.anchors
