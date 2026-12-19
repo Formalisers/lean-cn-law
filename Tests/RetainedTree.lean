@@ -273,3 +273,31 @@ private def discoveredRelation := (terminology_index).filter fun entry =>
   [("2004-03-14", 0), ("2018-03-11", 1)]
 #guard (Terminology.lookup discoveredRelation "社会关系").map (fun (e, _) =>
   e.recordedWindows.map Prod.fst) == [["2004-03-14", "2018-03-11"]]
+
+namespace ProjectedWordChecks
+-- A field projection needs its named child even without parentheses.
+formalized_article projections retained_from .enacted1982 where
+  -- AI 层级原文：句子｜机关标识。
+  | S identifier source 1 "1"
+    | NOUN "机关" =>
+        model_word view : TemporalOrganization := ⟨⟨"fixture.organization"⟩⟩ =>
+          { explanation := "测试组织", value := .term view }
+    | NOUN "标识" =>
+        model_word root_field direct : OrgId := identifier.view.id =>
+          { explanation := "直接投影", value := .term direct }
+    | PUNCT "。"
+#guard identifier.model.expected.direct == identifier.view.id
+
+/-- error: cyclic dependency between typed sentence nodes -/
+#guard_msgs in
+formalized_article badProjection retained_from .enacted1982 where
+  -- AI 层级原文：句子｜机关标识。
+  | S invalidIdentifier source 1 "1"
+    | NOUN "机关" =>
+        model_word view : TemporalOrganization := ⟨invalidIdentifier.direct⟩ =>
+          { explanation := "循环引用", value := .term view }
+    | NOUN "标识" =>
+        model_word root_field direct : OrgId := invalidIdentifier.view.id =>
+          { explanation := "直接投影", value := .term direct }
+    | PUNCT "。"
+end ProjectedWordChecks

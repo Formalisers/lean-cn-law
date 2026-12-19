@@ -3116,6 +3116,16 @@ private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyn
 private def temporalRoot (word : NamedModelWord) : Bool :=
   word.role.any (fun role => role.raw[0].getAtomVal == "root_time_field")
 
+/-- A qualified field such as `sentence.view.id` reads `sentence.view`.
+The identity generated for an owned organization already exists before
+its view, so constructing the view from that identity is not a cycle. -/
+private partial def readsSentenceNode (word : NamedModelWord) (stx : Syntax) : Bool :=
+  if stx.isIdent then
+    let name := stx.getId
+    word.bound.getId.isPrefixOf name &&
+      !word.organization.any (fun org => org.id.getId.isPrefixOf name)
+  else stx.getArgs.any (readsSentenceNode word)
+
 /-- A phrase can depend on root fields of its own children. Schedule only
 qualified references within this sentence. The constructor below still uses
 the original field order. -/
@@ -3130,8 +3140,8 @@ private partial def scheduleModelNode (words : Array NamedModelWord) (node : Nam
   let mut scheduled := order
   for child in words do
     if !seen.contains child.name.getId &&
-        (mentionsBinding child.bound.getId node.value.raw ||
-         mentionsBinding child.bound.getId node.type.raw) then
+        (readsSentenceNode child node.value.raw ||
+         readsSentenceNode child node.type.raw) then
       let (next, earlier) ← scheduleModelNode words child (active.insert key) seen scheduled
       seen := next
       scheduled := earlier
