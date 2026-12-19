@@ -111,15 +111,21 @@ formalized_article article13
       -- AI 层级原文：名词短语·修饰｜公民的
       | NOUN .adjunction
         | NOUN "公民" =>
-            use_term protectListedOwnership.citizenTerm => ClauseTree.writtenToken .NOUN spelling
+            use_term protectListedOwnership.citizenTerm =>
+              model_word citizenScope : ObjectId := protectListedOwnership.citizen =>
+                { explanation := "此处复用公民身份，和财产权属要分别查。", value := .term citizenScope }
         | PART "的"
       -- AI 层级原文：形容词短语·修饰｜合法的
       | ADJ .adjunction
-        | ADJ "合法"
+        | ADJ "合法" =>
+            model_word lawfulness : ObjectId := ⟨"cn.constitution.art13.lawfulPrivateProperty"⟩ =>
+              { explanation := "只保护合法私有财产，不用公民身份代替财产合法性。", value := .term lawfulness }
         | PART "的"
       -- AI 层级原文：名词短语｜私有财产
       | NOUN
-        | ADJ "私有"
+        | ADJ "私有" =>
+            model_word root_field privateCharacter : ObjectId := ⟨"cn.constitution.art13.privateCharacter"⟩ =>
+              { explanation := "限定权属性质；不把公共财产带入本款。", value := .term privateCharacter }
         | NOUN "财产" =>
             model_word root_field property : ObjectId :=
               ⟨"cn.constitution.art13.privatePropertyOfCitizens"⟩ =>
@@ -129,7 +135,10 @@ formalized_article article13
     | VERB
       | ADV "不"
       | AUX "受"
-      | VERB "侵犯"
+      | VERB "侵犯" =>
+          model_word infringement : ObjectId := ⟨"cn.constitution.art13.privatePropertyInfringement"⟩ =>
+            { explanation := "原则不等于认定一次行为已经侵犯财产，也不自动推出处罚。",
+              value := .term infringement }
       , { description := "确认保护范围，不先认定某次妨害已构成侵犯或可以处罚。",
           formalization := fun node =>
             model_phrase root_field protection :
@@ -137,7 +146,18 @@ formalized_article article13
               { applies := fun (inScope, citizen, privateAsset, lawful) =>
                   inScope.and ((citizen.and privateAsset).and lawful)
                 blocked := fun _ => .negated
-                effect := .right } => node }
+                effect := .right } =>
+            model_phrase protectionInContext :
+              (FactStatus → ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) → FactStatus × NKind) :=
+              (fun inScope holder asset person ownership lawful =>
+                (privatePropertyRight.protection.activeStatus
+                  (inScope, person holder privatePropertyRight.citizenScope,
+                    ownership holder asset privatePropertyRight.privateCharacter,
+                    lawful asset privatePropertyRight.lawfulness), privatePropertyRight.protection.effect)) =>
+            model_phrase inviolabilityRelation : (PropertyAttribution ObjectId ObjectId) :=
+              ⟨privatePropertyRight.property, privatePropertyRight.infringement⟩ => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家依照法律规定保护公民的私有财产的继承权。
@@ -156,16 +176,22 @@ formalized_article article13
             let checkRights ← (tree.boundWordValueAt ⟨`protection, .predicate⟩ "保护" protection).join
             let actor ← (tree.boundWordValueAt ⟨`state, .sentence⟩ "国家" state).join
             let basis ← (tree.boundWordValueAt ⟨`law, .nominal⟩ "规定" law).join
+            let identity ← (citizenScopeAtNode tree).join
+            let legalText ← (statuteAtNode tree).join
+            let oldAsset ← historicalAssetAtNode tree
+            let newAsset ← currentAssetAtNode tree
+            let [asset] := [oldAsset, newAsset].filterMap id | none
             let modern ← tree.boundWordValueAt ⟨`propertyRights, .nominal⟩ "权" propertyRights
             let historical ← tree.boundWordValueAt ⟨`historicalInheritance, .nominal⟩ "权" historicalInheritance
             let current ← tree.boundWordValueAt ⟨`currentInheritance, .nominal⟩ "权" currentInheritance
             let [inheritance] := [historical, current].filterMap id | none
-            guard (modern.isSome == current.isSome)
+            guard (modern.isSome == current.isSome && modern.isSome == newAsset.isSome &&
+              (legalText == statute))
             return (checkRights modern.isSome, fun (inScope : FactStatus) (who : OrgId)
                 (classify legal : ObjectId → FactStatus) (claim : ObjectId → FactStatus) =>
               checkRights modern.isSome
                 (if who == actor then inScope else .negated,
-                 classify protectListedOwnership.citizen, classify privatePropertyRight.property,
+                 classify identity, classify asset,
                  legal basis, modern.elim .negated claim, claim inheritance))⟩)
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id at_slot ⟨`state, .sentence⟩ =>
@@ -177,7 +203,10 @@ formalized_article article13
         | ADP "依照"
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
-          | NOUN "法律"
+          | NOUN "法律" =>
+              model_word statute : ObjectId := ⟨"cn.constitution.art13.statuteForProtectedClaims"⟩
+                at_slot ⟨`statute, .nominal⟩ =>
+                  { explanation := "法律是依据的来源，须有适用规定，不只是提到某部法律。", value := .term statute }
           | NOUN "规定" =>
               model_word law : ObjectId := ⟨"cn.constitution.art13.protectionLegalBasis"⟩
                 at_slot ⟨`law, .nominal⟩ =>
@@ -199,7 +228,10 @@ formalized_article article13
         -- AI 层级原文：名词短语·修饰｜公民的
         | NOUN .adjunction
           | NOUN "公民" =>
-              use_term protectListedOwnership.citizenTerm => ClauseTree.writtenToken .NOUN spelling
+              use_term protectListedOwnership.citizenTerm =>
+                model_word citizenScope : ObjectId := protectListedOwnership.citizen
+                  at_slot ⟨`citizenScope, .modifier⟩ =>
+                    { explanation := "历版共有的公民身份范围。", value := .term citizenScope }
           | PART "的"
         | ([node_version retained_from .enacted1982 through .amended1999 =>
               -- AI 层级原文：名词短语｜私有财产的继承权
@@ -208,12 +240,19 @@ formalized_article article13
                 | NOUN .adjunction
                   -- AI 层级原文：名词短语｜私有财产
                   | NOUN
-                    | ADJ "私有"
-                    | NOUN "财产"
+                    | ADJ "私有" =>
+                        model_word historicalPrivateCharacter : ObjectId := privatePropertyRight.privateCharacter =>
+                          { explanation := "修饰财产，继承权以此类财产为对象。", value := .term historicalPrivateCharacter }
+                    | NOUN "财产" =>
+                        model_word historicalAsset : ObjectId := privatePropertyRight.property
+                          at_slot ⟨`historicalAsset, .nominal⟩ =>
+                            { explanation := "这是旧句继承权所关涉的私有财产。", value := .term historicalAsset }
                   | PART "的"
                 -- AI 层级原文：名词短语｜继承权
                 | NOUN
-                  | VERB "继承"
+                  | VERB "继承" =>
+                      model_word inheritanceAction : ObjectId := ⟨"cn.constitution.art13.inheritanceAction"⟩ =>
+                        { explanation := "描述权利所关涉的承继行为，不决定继承人或份额。", value := .term inheritanceAction }
                   | NOUN "权" =>
                       model_word historicalInheritance : ObjectId := ⟨"cn.constitution.art13.inheritanceRight"⟩
                         at_slot ⟨`historicalInheritance, .nominal⟩ =>
@@ -224,8 +263,14 @@ formalized_article article13
               (| NOUN
                 -- AI 层级原文：名词短语｜私有财产权
                 | NOUN
-                  | ADJ "私有"
-                  | NOUN "财产"
+                  | ADJ "私有" =>
+                      model_word currentPrivateCharacter : ObjectId := privatePropertyRight.privateCharacter =>
+                        { explanation := "新版首支的私有性质不修饰并列的继承权一词。",
+                          value := .term currentPrivateCharacter }
+                  | NOUN "财产" =>
+                      model_word currentAsset : ObjectId := privatePropertyRight.property
+                        at_slot ⟨`currentAsset, .nominal⟩ =>
+                          { explanation := "挂在新版首项财产权，不补写原文未作的修饰。", value := .term currentAsset }
                   | NOUN "权" =>
                       model_word propertyRights : ObjectId := ⟨"cn.constitution.art13.privatePropertyRight"⟩
                         at_slot ⟨`propertyRights, .nominal⟩ =>
@@ -234,7 +279,10 @@ formalized_article article13
                 | CCONJ "和"
                 -- AI 层级原文：名词短语｜继承权
                 | NOUN .conj
-                  | VERB "继承"
+                  | VERB "继承" =>
+                      model_word currentInheritanceAction : ObjectId := protectInheritance.inheritanceAction =>
+                        { explanation := "沿用旧版继承的行为含义，句法上已与财产权并列。",
+                          value := .term currentInheritanceAction }
                   | NOUN "权" =>
                       model_word currentInheritance : ObjectId := protectInheritance.historicalInheritance
                         at_slot ⟨`currentInheritance, .nominal⟩ =>

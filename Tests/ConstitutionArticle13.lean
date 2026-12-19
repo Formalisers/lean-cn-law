@@ -150,3 +150,15 @@ private def listedProtection (owned : ObjectId) (evidence : FactStatus) :=
 #guard listedProtection olderHome .established == (.established, .duty, protectListedOwnership.ownership)
 #guard listedProtection olderHome .undetermined == (.undetermined, .duty, protectListedOwnership.ownership)
 #guard listedProtection otherHome .established == (.negated, .duty, protectListedOwnership.ownership)
+
+private def modernProtection (owned : ObjectId) (valid : FactStatus) :=
+  privatePropertyRight.protectionInContext .established olderOwner olderHome
+    (fun who cls => if who == olderOwner && cls == protectListedOwnership.citizen
+      then .established else .negated)
+    (fun who asset cls => if who == olderOwner && asset == owned && cls == privatePropertyRight.privateCharacter
+      then .established else .negated)
+    (fun asset law => if asset == olderHome && law == privatePropertyRight.lawfulness then valid else .negated)
+
+#guard modernProtection olderHome .established == (.established, .right)
+#guard modernProtection olderHome .undetermined == (.undetermined, .right)
+#guard modernProtection otherHome .established == (.negated, .right)
