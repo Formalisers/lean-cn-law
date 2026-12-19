@@ -96,7 +96,11 @@ private unsafe def retainedAnchors (owner : Name) (i : ModuleIdx) : MetaM (List 
     let some reader := env.find? (name.appendAfter "AtNode") | continue
     let some (.lam _ _ body _) := reader.value? | continue
     let args := body.getAppArgs
-    unless body.isAppOf ``CnLaw.Syntax.ClauseTree.boundValueAt && args.size >= 3 &&
+    -- Both readers take the supplied tree, the checked anchor and the
+    -- payload itself. Never count a reader by its generated name alone.
+    let direct := body.isAppOf ``CnLaw.Syntax.ClauseTree.localValueAt ||
+      body.isAppOf ``CnLaw.Syntax.ClauseTree.boundValueAt
+    unless direct && args.size >= 3 &&
         args.back!.isConstOf name && args[args.size - 3]! == mkBVar 0 do continue
     let anchor ← Meta.evalExpr CnLaw.Syntax.Anchor (mkConst ``CnLaw.Syntax.Anchor) args[args.size - 2]!
     result := anchor :: result
