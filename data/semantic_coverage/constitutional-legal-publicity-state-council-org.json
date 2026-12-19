@@ -187,6 +187,12 @@
   },
   {
     "law_id": "cn_02_054",
+    "article": "13",
+    "module": "CnLaw.Semantics.Constitutional.LegalPublicity.SocialEducation",
+    "theorem": "CnLaw.Semantics.Constitutional.LegalPublicity.art13_constitution_publicity_conduct_iff"
+  },
+  {
+    "law_id": "cn_02_054",
     "article": "14",
     "module": "CnLaw.Semantics.Constitutional.LegalPublicity.SocialEducation",
     "theorem": "CnLaw.Semantics.Constitutional.LegalPublicity.art14_sar_education_iff"

@@ -9,7 +9,7 @@ import CnLaw.Semantics.Constitutional.StateCouncilOrg.OrganizationAndMeetings
 /-!
 # 形式化范围：《中华人民共和国国务院组织法》（2024 年 3 月 11 日修订通过并公布施行）第 11—13、15—20 条
 
-本模块承接同专题 `OrganizationAndMeetings.lean`（第 1—10 条）与既有 `Organization/Authority.lean`（第 14 条部门规章与行政措施），补齐《中华人民共和国国务院组织法》（`cn_02_007`）剩余全部 **9 条**（第 11、12、13、15、16、17、18、19、20 条），实现全法 20/20 条 100% 实质语义覆盖。
+本模块承接同专题 `OrganizationAndMeetings.lean`（第 1—10 条）与既有 `Organization/Authority.lean`（第 14 条部门规章与行政措施），补齐《中华人民共和国国务院组织法》（`cn_02_007`）剩余全部 **9 条**（第 11、12、13、15、16、17、18、19、20 条）的条号登记（具体范围与外部事实边界见各条文 `scopeNote` 与 `externalFacts`）。
 
 ## 阅读导航
 1. **组成部门设立撤销合并（第 11 条）**：总理提出 → 全国人大（在会期间）或全国人大常委会（闭会期间）决定 → 由全国人大或常委会公布之三步法定程序。
@@ -90,12 +90,14 @@ open CnLaw.Semantics.Shared.ActionVocabulary
 /-- 第 11 条核心程序：
 1. 必须经总理提出（`proposer = some .premier`）；
 2. 全国人大在会期间由全国人大决定，闭会期间由全国人大常委会决定；
-3. 确定或者调整后，由全国人大或者全国人大常委会公布。 -/
+3. 确定或者调整后，须实际予以公布（`promulgatedAfterDecision`）且由全国人大或者全国人大常委会公布（`announcer`）：
+   显式区分决定后已由法定机关公布（`.established`）、已查明未公布（`.negated`）与证据未查明（`.undetermined`）。 -/
 @[legal_model] def evalArt11DeptChange
     (action : DeptChangeAction)
     (proposer : Option MemberRole)
     (sessionState : Option NpcSessionState)
     (decider : Option PowerOrgan)
+    (promulgatedAfterDecision : FactStatus)
     (announcer : Option PowerOrgan) : Art11DeptChangeCheck :=
   let actionCovered : FactStatus := match action with
     | .establish | .abolish | .merge => .established
@@ -110,115 +112,103 @@ open CnLaw.Semantics.Shared.ActionVocabulary
     | some .inRecess, some .npc => .negated
     | none, _ => .undetermined
     | _, none => .undetermined
-  let announceOk : FactStatus := match announcer with
+  let announcerOk : FactStatus := match announcer with
     | some .npc | some .npcsc => .established
     | none => .undetermined
+  let announceOk : FactStatus := FactStatus.and promulgatedAfterDecision announcerOk
   let decChain := FactStatus.all [actionCovered, proposerOk, deciderOk]
   { decisionChainValid := decChain
     announcementValid := announceOk
     fullProcedureValid := FactStatus.and decChain announceOk }
 
 @[legal_model] def art11DeptChangeBinding :
-    LegalModel (DeptChangeAction → Option MemberRole → Option NpcSessionState → Option PowerOrgan → Option PowerOrgan → Art11DeptChangeCheck) :=
+    LegalModel (DeptChangeAction → Option MemberRole → Option NpcSessionState → Option PowerOrgan → FactStatus → Option PowerOrgan → Art11DeptChangeCheck) :=
   art11DeptChangeActions.withExpected evalArt11DeptChange
-    "国务院组成部门设立、撤销或合并须经总理提出、当期有权的全国人大或常委会决定并由全国人大或常委会公布。"
+    "国务院组成部门设立、撤销或合并须经总理提出、当期有权的全国人大或常委会决定，并在确定调整后由全国人大或常委会公布（区分已公布、已查明未公布、未查明三态）。"
 
-/-- 第 11 条全输出全称定理：决策链、公布链与全流程的成立及否定充要条件。 -/
+/-- 第 11 条全输出全称定理：对全部三种变动类型，完整刻画决策链、公布链（含已查明未公布之否定条件）与全流程的三态充要条件，并保留合法决定链下已公布/未公布/未查明三态区分。 -/
 theorem art11_dept_change_full_iff
     (act : DeptChangeAction) (prop : Option MemberRole)
-    (st : Option NpcSessionState) (dec ann : Option PowerOrgan) :
-    ((evalArt11DeptChange act prop st dec ann).decisionChainValid = .established ↔
+    (st : Option NpcSessionState) (dec : Option PowerOrgan)
+    (prom : FactStatus) (ann : Option PowerOrgan) :
+    ((evalArt11DeptChange act prop st dec prom ann).decisionChainValid = .established ↔
         prop = some .premier ∧
         ((st = some .inSession ∧ dec = some .npc) ∨ (st = some .inRecess ∧ dec = some .npcsc))) ∧
-    ((evalArt11DeptChange act prop st dec ann).decisionChainValid = .negated ↔
+    ((evalArt11DeptChange act prop st dec prom ann).decisionChainValid = .negated ↔
         (∃ r, prop = some r ∧ r ≠ .premier) ∨
         (st = some .inSession ∧ dec = some .npcsc) ∨
         (st = some .inRecess ∧ dec = some .npc)) ∧
-    ((evalArt11DeptChange act prop st dec ann).announcementValid = .established ↔ ann.isSome) ∧
-    ((evalArt11DeptChange act prop st dec ann).announcementValid = .negated ↔ False) ∧
-    ((evalArt11DeptChange act prop st dec ann).fullProcedureValid = .established ↔
+    ((evalArt11DeptChange act prop st dec prom ann).announcementValid = .established ↔
+        prom = .established ∧ ann.isSome) ∧
+    ((evalArt11DeptChange act prop st dec prom ann).announcementValid = .negated ↔
+        prom = .negated) ∧
+    ((evalArt11DeptChange act prop st dec prom ann).fullProcedureValid = .established ↔
         prop = some .premier ∧
         ((st = some .inSession ∧ dec = some .npc) ∨ (st = some .inRecess ∧ dec = some .npcsc)) ∧
-        ann.isSome) ∧
-    ((evalArt11DeptChange act prop st dec ann).fullProcedureValid = .negated ↔
+        prom = .established ∧ ann.isSome) ∧
+    ((evalArt11DeptChange act prop st dec prom ann).fullProcedureValid = .negated ↔
         (∃ r, prop = some r ∧ r ≠ .premier) ∨
         (st = some .inSession ∧ dec = some .npcsc) ∨
-        (st = some .inRecess ∧ dec = some .npc)) := by
+        (st = some .inRecess ∧ dec = some .npc) ∨
+        prom = .negated) ∧
+    (evalArt11DeptChange act (some .premier) (some .inSession) (some .npc) .established (some .npc) =
+      ⟨.established, .established, .established⟩) ∧
+    (evalArt11DeptChange act (some .premier) (some .inSession) (some .npc) .negated none =
+      ⟨.established, .negated, .negated⟩) ∧
+    (evalArt11DeptChange act (some .premier) (some .inSession) (some .npc) .undetermined none =
+      ⟨.established, .undetermined, .undetermined⟩) := by
   have hact : (match act with | .establish | .abolish | .merge => FactStatus.established) = .established := by
     cases act <;> rfl
-  dsimp only [evalArt11DeptChange]
-  rw [hact]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · cases prop with
+  have hdecEst : ∀ (p : Option MemberRole) (s : Option NpcSessionState) (d : Option PowerOrgan),
+      (evalArt11DeptChange act p s d prom ann).decisionChainValid = .established ↔
+        p = some .premier ∧ ((s = some .inSession ∧ d = some .npc) ∨ (s = some .inRecess ∧ d = some .npcsc)) := by
+    intro p s d
+    dsimp only [evalArt11DeptChange]; rw [hact]
+    cases p with
     | none =>
-      cases st with
-      | none => cases dec with | none => decide | some d => cases d <;> decide
-      | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)
+      cases s with
+      | none => cases d with | none => decide | some dd => cases dd <;> decide
+      | some ss => cases ss <;> (cases d with | none => decide | some dd => cases dd <;> decide)
     | some r =>
       cases r <;>
-        (cases st with
-         | none => cases dec with | none => decide | some d => cases d <;> decide
-         | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide))
-  · cases prop with
+        (cases s with
+         | none => cases d with | none => decide | some dd => cases dd <;> decide
+         | some ss => cases ss <;> (cases d with | none => decide | some dd => cases dd <;> decide))
+  have hdecNeg : ∀ (p : Option MemberRole) (s : Option NpcSessionState) (d : Option PowerOrgan),
+      (evalArt11DeptChange act p s d prom ann).decisionChainValid = .negated ↔
+        (∃ r, p = some r ∧ r ≠ .premier) ∨ (s = some .inSession ∧ d = some .npcsc) ∨ (s = some .inRecess ∧ d = some .npc) := by
+    intro p s d
+    dsimp only [evalArt11DeptChange]; rw [hact]
+    cases p with
     | none =>
-      cases st with
-      | none => cases dec with | none => decide | some d => cases d <;> decide
-      | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)
+      cases s with
+      | none => cases d with | none => decide | some dd => cases dd <;> decide
+      | some ss => cases ss <;> (cases d with | none => decide | some dd => cases dd <;> decide)
     | some r =>
       cases r <;>
-        (cases st with
-         | none => cases dec with | none => decide | some d => cases d <;> decide
-         | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide))
-  · cases ann with | none => decide | some a => cases a <;> decide
-  · cases ann with | none => decide | some a => cases a <;> decide
-  · cases ann with
-    | none =>
-      cases prop with
-      | none =>
-        cases st with
-        | none => cases dec with | none => decide | some d => cases d <;> decide
-        | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)
-      | some r =>
-        cases r <;>
-          (cases st with
-           | none => cases dec with | none => decide | some d => cases d <;> decide
-           | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide))
-    | some a =>
-      cases a <;>
-        (cases prop with
-         | none =>
-           cases st with
-           | none => cases dec with | none => decide | some d => cases d <;> decide
-           | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)
-         | some r =>
-           cases r <;>
-             (cases st with
-              | none => cases dec with | none => decide | some d => cases d <;> decide
-              | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)))
-  · cases ann with
-    | none =>
-      cases prop with
-      | none =>
-        cases st with
-        | none => cases dec with | none => decide | some d => cases d <;> decide
-        | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)
-      | some r =>
-        cases r <;>
-          (cases st with
-           | none => cases dec with | none => decide | some d => cases d <;> decide
-           | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide))
-    | some a =>
-      cases a <;>
-        (cases prop with
-         | none =>
-           cases st with
-           | none => cases dec with | none => decide | some d => cases d <;> decide
-           | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)
-         | some r =>
-           cases r <;>
-             (cases st with
-              | none => cases dec with | none => decide | some d => cases d <;> decide
-              | some s => cases s <;> (cases dec with | none => decide | some d => cases d <;> decide)))
+        (cases s with
+         | none => cases d with | none => decide | some dd => cases dd <;> decide
+         | some ss => cases ss <;> (cases d with | none => decide | some dd => cases dd <;> decide))
+  have hannEst : (evalArt11DeptChange act prop st dec prom ann).announcementValid = .established ↔
+      prom = .established ∧ ann.isSome := by
+    dsimp only [evalArt11DeptChange]
+    cases prom <;> cases ann with | none => decide | some a => cases a <;> decide
+  have hannNeg : (evalArt11DeptChange act prop st dec prom ann).announcementValid = .negated ↔
+      prom = .negated := by
+    dsimp only [evalArt11DeptChange]
+    cases prom <;> cases ann with | none => decide | some a => cases a <;> decide
+  have handNeg : ∀ a b : FactStatus, FactStatus.and a b = .negated ↔ a = .negated ∨ b = .negated := by
+    intro a b; cases a <;> cases b <;> decide
+  refine ⟨hdecEst prop st dec, hdecNeg prop st dec, hannEst, hannNeg, ?_, ?_, ?_, ?_, ?_⟩
+  · change FactStatus.and (evalArt11DeptChange act prop st dec prom ann).decisionChainValid
+      (evalArt11DeptChange act prop st dec prom ann).announcementValid = .established ↔ _
+    rw [FactStatus.and_eq_established_iff, hdecEst, hannEst, and_assoc]
+  · change FactStatus.and (evalArt11DeptChange act prop st dec prom ann).decisionChainValid
+      (evalArt11DeptChange act prop st dec prom ann).announcementValid = .negated ↔ _
+    rw [handNeg, hdecNeg, hannNeg, or_assoc, or_assoc]
+  · cases act <;> decide
+  · cases act <;> decide
+  · cases act <;> decide
 
 /-! ## 二、组成部门职数算术、首长负责制与国务院任免（第 12 条） -/
 
@@ -355,7 +345,7 @@ theorem art12p2_dept_governance_full_iff (ih cm sg idp ah : FactStatus) :
     (stateCouncilOrgFamily.source .revised2024 12 "3"
       "国务院副秘书长、各部副部长、各委员会副主任、中国人民银行副行长、副审计长由国务院任免。")
     "第 12 条第 3 款明列五类副职由国务院任免。"
-    "仅覆盖明列五类副职；各部部长、委员会主任、央行行长、审计长、秘书长正职另依宪法由全国人大或常委会决定、国家主席任免。"
+    "仅覆盖本款明列五类副职之国务院任免主体要件；各部部长、各委员会主任、审计长、秘书长正职依《宪法》第 80、86 条由全国人大或常委会决定、国家主席任免，中国人民银行行长正职则直接依《中华人民共和国中国人民银行法》（2003 年修正，2004-02-01 施行）第 10 条由总理提名、全国人大或常委会决定、国家主席任免。另《中国人民银行法》第 10 条将副行长写作由国务院总理任免，而本款写作由国务院任免且本法第 9 条另设总理签署规则，本函数仅核定国务院机关任免行为本身，不自动推出总理签署事实，亦不单凭措辞差异断定两法冲突（存在机关行为与总理负责/签署协调并存之解释，留交法学复核）。"
     [.deputySecretaryGeneral, .viceMinister, .viceCommissionDirector,
      .deputyPbocGovernor, .deputyAuditorGeneral]
 
@@ -501,25 +491,26 @@ attribute [legal_auxiliary "用于刻画地方人大、法院、检察院、监�
 @[legal_model] def art15SupervisedOrgansMapping : EnumerationMapping art15SupervisedOrgans :=
   art15SupervisedOrgans.mapSingle "全国地方各级国家行政机关"
 
-/-- 第 15 条：核验目标机关是否受国务院统一领导。 -/
+/-- 第 15 条：核验目标机关是否受国务院统一领导（行政机关属性与全国地方地域属性采用强三值合取，任一必要条件已否即返回 `.negated`）。 -/
 @[legal_model] def underStateCouncilUnifiedLeadership
     (category : Option LocalOrganCategory) (isDomesticLocal : FactStatus) : FactStatus :=
-  match category with
-  | some .localAdminOrgan => isDomesticLocal
-  | some .localNonAdminOrgan => .negated
-  | none => .undetermined
+  let isAdmin : FactStatus := match category with
+    | some .localAdminOrgan => .established
+    | some .localNonAdminOrgan => .negated
+    | none => .undetermined
+  FactStatus.and isAdmin isDomesticLocal
 
 @[legal_model] def art15LeadershipBinding :
     LegalModel (Option LocalOrganCategory → FactStatus → FactStatus) :=
   art15SupervisedOrgans.withExpected underStateCouncilUnifiedLeadership
-    "属于全国地方各级国家行政机关时受国务院统一领导；非行政机关为否定，类别未核定保持未决。"
+    "属于全国地方各级国家行政机关时受国务院统一领导；明确属于非行政机关或明确不属于全国地方的均返回否定，仅在无必要条件被否定时保留未决。"
 
 /-- 第 15 条全称定理。 -/
 theorem art15_unified_leadership_iff (cat : Option LocalOrganCategory) (dom : FactStatus) :
     (underStateCouncilUnifiedLeadership cat dom = .established ↔
         cat = some .localAdminOrgan ∧ dom = .established) ∧
     (underStateCouncilUnifiedLeadership cat dom = .negated ↔
-        cat = some .localNonAdminOrgan ∨ (cat = some .localAdminOrgan ∧ dom = .negated)) := by
+        cat = some .localNonAdminOrgan ∨ dom = .negated) := by
   cases cat with
   | none => cases dom <;> decide
   | some c => cases c <;> cases dom <;> decide

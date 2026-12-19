@@ -23,7 +23,7 @@ import CnLaw.Semantics.Constitutional.LegalPublicity.SupervisionAndLiability
    - 第 39 条：国家、社会、学校、家庭四方协同及四种核心法治意识培养。
    - 第 40 条：教育行政部门融入各阶段/教材/综合素质评价、专兼职师资培养培训、活动协调指导三款全输出核验。
 4. **各级各类学校 vs 中小学校精准分工及“应当/可以”二分（第 41 条）**：
-   - 各级各类学校普遍义务：开设法治教育课程、利用实践基地、融入教育与日常管理及校园法治文化建设；
+   - 各级各类学校普遍义务：开设法治教育课程与利用实践基地（第 1 款）、将法治宣传教育融入学校教育与日常管理、开展多种形式的法治主题教育及加强校园法治文化建设（第 2 款）；
    - 中小学校特有义务：**应当**聘任法治副校长、**应当**配备“受过专业培养**或者**经过专门培训**且**能够胜任”的教师（严格刻画析取培训前提与胜任要件的合取）、**可以**聘任校外法治辅导员（允许性规定，未聘任校外法治辅导员不构成违法！）。
 5. **司法执法机关与律协支持学校、监护人家庭教育与网络未成年人保护（第 42—44 条）**：
    - 第 42 条：审判、检察、公安、司法行政部门及律师协会等社会组织三项支持义务。
@@ -438,16 +438,21 @@ theorem art40_education_dept_full_iff (c tr ft pt ac : FactStatus) :
   LegalModel.literal
     (publicityFamily.source .enacted2025 41 "1"
       "各级各类学校应当开设法治教育课程，利用青少年法治教育实践基地等场所开展法治实践教育。中小学校应当按照要求聘任法治副校长，配备受过专业培养或者经过专门培训、能够胜任法治教育任务的教师，可以聘任校外法治辅导员。")
-    "第 41 条区分“各级各类学校”普遍强制义务与“中小学校”专属强制义务（法治副校长、合格专培教师）及任意性权限（可以聘任校外法治辅导员）。"
-    "高校等非中小学校不负第 41 条中小学校专属聘任法治副校长义务；中小学校未聘任校外法治辅导员亦不构成违法。"
+    "第 41 条两款区分“各级各类学校”普遍强制义务（第 1 款开课与实践、第 2 款融入学校教育与日常管理、开展多种形式法治主题教育、加强校园法治文化建设）与“中小学校”专属强制义务（法治副校长、合格专培教师）及任意性权限（可以聘任校外法治辅导员）。"
+    "高校等非中小学校虽不负第 1 款中小学校专属聘任法治副校长义务，但同样受第 2 款全部三项普遍义务约束；中小学校未聘任校外法治辅导员不构成违法。"
     [.primaryOrSecondarySchool, .otherSchool]
+    (supporting := [
+      ⟨publicityFamily.source .enacted2025 41 "2"
+        "各级各类学校应当将法治宣传教育融入学校教育与日常管理，开展多种形式的法治主题教育，加强校园法治文化建设。",
+       .relatedProvision, "第 41 条第 2 款各级各类学校普遍义务：融入学校教育与日常管理、开展多种形式法治主题教育、加强校园法治文化建设。"⟩])
+    (externalFacts := ["学校类别、开设课程与实践教育情况、融入学校教育与日常管理情况、开展多种形式法治主题教育情况、校园法治文化建设情况，以及中小学校法治副校长与受培胜任教师配备情况。"])
 
 @[legal_model] def art41SchoolCategoriesMapping : EnumerationMapping art41SchoolCategories :=
   art41SchoolCategories.mapAtoms
     [("中小学校", .primaryOrSecondarySchool),
      ("各级各类学校", .otherSchool)]
 
-/-- 第 41 条两款综合核验输出：区分普遍义务、中小学专属强制义务、任意性校外辅导员许可与总体合规。 -/
+/-- 第 41 条两款综合核验输出：区分普遍义务（含第 1 款课程实践及第 2 款融入管理、主题教育、校园文化）、中小学专属强制义务、任意性校外辅导员许可与总体合规。 -/
 @[legal_model] structure Art41SchoolCompliance where
   generalSchoolDutiesMet : FactStatus
   primarySecondarySpecialDutiesMet : FactStatus
@@ -455,19 +460,26 @@ theorem art40_education_dept_full_iff (c tr ft pt ac : FactStatus) :
   overallCompliant : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 41 条规则：
-1. 普遍义务（所有学校）：开设法治教育课程且开展法治实践教育，并融入日常管理与校园法治文化建设（`courseAndPractice` ∧ `dailyMgmtAndCulture`）；
+/-- 第 41 条规则（完整涵盖第 1 款与第 2 款）：
+1. 普遍义务（所有学校）：
+   - 第 1 款：开设法治教育课程且开展法治实践教育（`courseAndPractice`）；
+   - 第 2 款：将法治宣传教育融入学校教育与日常管理（`integratedIntoEducationAndDailyMgmt`）、开展多种形式的法治主题教育（`diverseThematicEducation`）、加强校园法治文化建设（`campusRuleOfLawCulture`）；
+   四项须同时满足，单缺主题教育即导致两类学校均不合规；
 2. 中小学校专属强制义务（`primaryOrSecondarySchool`）：
    - 按要求聘任法治副校长（`vicePrincipalAppointed`）；
    - 配备“受过专业培养（`profTrained`）**或者**经过专门培训（`specTrained`）”**且**“能够胜任法治教育任务（`teacherCompetent`）”的教师；
    - 非中小学校不受此款中小学专属义务约束（`primarySecondarySpecialDutiesMet = .established` 表示无中小学专属违约）；
-3. 校外法治辅导员（`可以聘任`）：对中小学校为明示许可（`.established`），且**不纳入 `overallCompliant` 强制合取**——未聘任不构成违反第 41 条！ -/
+3. 校外法治辅导员（`可以聘任`）：对中小学校为明示许可（`.established`），且**不纳入 `overallCompliant` 强制合取**——未聘任不构成违反第 41 条。 -/
 @[legal_model] def evalArt41School
     (school : Option SchoolCategory)
-    (courseAndPractice dailyMgmtAndCulture
+    (courseAndPractice integratedIntoEducationAndDailyMgmt
+     diverseThematicEducation campusRuleOfLawCulture
      vicePrincipalAppointed profTrained specTrained teacherCompetent : FactStatus) :
     Art41SchoolCompliance :=
-  let general := FactStatus.and courseAndPractice dailyMgmtAndCulture
+  let general :=
+    FactStatus.all
+      [courseAndPractice, integratedIntoEducationAndDailyMgmt,
+       diverseThematicEducation, campusRuleOfLawCulture]
   let teacherQual := FactStatus.and (FactStatus.or profTrained specTrained) teacherCompetent
   let psSpecial : FactStatus := match school with
     | some .primaryOrSecondarySchool => FactStatus.and vicePrincipalAppointed teacherQual
@@ -487,10 +499,10 @@ theorem art40_education_dept_full_iff (c tr ft pt ac : FactStatus) :
     overallCompliant := overall }
 
 @[legal_model] def art41Binding :
-    LegalModel (Option SchoolCategory → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → Art41SchoolCompliance) :=
+    LegalModel (Option SchoolCategory → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → Art41SchoolCompliance) :=
   art41SchoolCategories.withExpected evalArt41School
-    "精准区分各级各类学校普遍义务、中小学校法治副校长与受培胜任教师强制义务，以及“可以聘任校外法治辅导员”的非强制许可性质。"
-    (scopeNote := "不把中小学校“可以聘任校外法治辅导员”误编码为强制义务，也不把中小学专属义务错误扩张至高校。")
+    "精准区分第 41 条两款各级各类学校普遍义务（含第 2 款融入管理、多种形式主题教育、校园文化）、中小学校法治副校长与受培胜任教师强制义务，以及“可以聘任校外法治辅导员”的非强制许可性质。"
+    (scopeNote := "不把中小学校“可以聘任校外法治辅导员”误编码为强制义务，也不把中小学专属义务错误扩张至高校，且单缺第 2 款法治主题教育时两类学校均不能通过。")
 
 @[legal_auxiliary "强三值合取否定辅助引理"]
 private theorem lp_and_eq_negated_iff (a b : FactStatus) :
@@ -502,28 +514,28 @@ private theorem lp_or_eq_established_iff (a b : FactStatus) :
     FactStatus.or a b = .established ↔ a = .established ∨ b = .established := by
   cases a <;> cases b <;> decide
 
-/-- 第 41 条全输出全称定理一：普遍义务与中小学专属强制义务（含专业培养/专门培训析取与胜任合取）。 -/
+/-- 第 41 条全输出全称定理一：普遍义务（含第 2 款三项）与中小学专属强制义务（含专业培养/专门培训析取与胜任合取）。 -/
 theorem art41_school_duties_full_iff
-    (s : Option SchoolCategory) (cp dm vp pt st tc : FactStatus) :
-    ((evalArt41School s cp dm vp pt st tc).generalSchoolDutiesMet = .established ↔
-        cp = .established ∧ dm = .established) ∧
-    ((evalArt41School s cp dm vp pt st tc).generalSchoolDutiesMet = .negated ↔
-        cp = .negated ∨ dm = .negated) ∧
-    ((evalArt41School s cp dm vp pt st tc).primarySecondarySpecialDutiesMet = .established ↔
+    (s : Option SchoolCategory) (cp dm th cc vp pt st tc : FactStatus) :
+    ((evalArt41School s cp dm th cc vp pt st tc).generalSchoolDutiesMet = .established ↔
+        cp = .established ∧ dm = .established ∧ th = .established ∧ cc = .established) ∧
+    ((evalArt41School s cp dm th cc vp pt st tc).generalSchoolDutiesMet = .negated ↔
+        cp = .negated ∨ dm = .negated ∨ th = .negated ∨ cc = .negated) ∧
+    ((evalArt41School s cp dm th cc vp pt st tc).primarySecondarySpecialDutiesMet = .established ↔
         s = some .otherSchool ∨
         (s = some .primaryOrSecondarySchool ∧ vp = .established ∧
           (pt = .established ∨ st = .established) ∧ tc = .established)) ∧
-    ((evalArt41School s cp dm vp pt st tc).primarySecondarySpecialDutiesMet = .negated ↔
+    ((evalArt41School s cp dm th cc vp pt st tc).primarySecondarySpecialDutiesMet = .negated ↔
         s = some .primaryOrSecondarySchool ∧
           (vp = .negated ∨ (pt = .negated ∧ st = .negated) ∨ tc = .negated)) ∧
-    ((evalArt41School s cp dm vp pt st tc).offCampusCounselorPermitted = .established ↔
+    ((evalArt41School s cp dm th cc vp pt st tc).offCampusCounselorPermitted = .established ↔
         s = some .primaryOrSecondarySchool) ∧
-    ((evalArt41School s cp dm vp pt st tc).offCampusCounselorPermitted = .negated ↔
+    ((evalArt41School s cp dm th cc vp pt st tc).offCampusCounselorPermitted = .negated ↔
         s = some .otherSchool) := by
   dsimp only [evalArt41School]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp [FactStatus.and_eq_established_iff]
-  · simp [lp_and_eq_negated_iff]
+  · simp [FactStatus.all, FactStatus.and_eq_established_iff]
+  · simp [FactStatus.all, lp_and_eq_negated_iff]
   · cases s with
     | none => simp
     | some k =>
@@ -539,32 +551,37 @@ theorem art41_school_duties_full_iff
     | none => decide
     | some k => cases k <;> decide
 
-/-- 第 41 条全输出全称定理二：总体合规条件（显性证明非中小学免受副校长要件制约，且中小学无专业培养但有专门培训并胜任仍合规）。 -/
+/-- 第 41 条全输出全称定理二：总体合规条件（显性证明单缺第 2 款多种形式法治主题教育时两类学校均不能通过，且保留非中小学免副校长及中小学教师双培路径与胜任要求）。 -/
 theorem art41_overall_compliance_iff
-    (s : Option SchoolCategory) (cp dm vp pt st tc : FactStatus) :
-    ((evalArt41School s cp dm vp pt st tc).overallCompliant = .established ↔
-        cp = .established ∧ dm = .established ∧
+    (s : Option SchoolCategory) (cp dm th cc vp pt st tc : FactStatus) :
+    ((evalArt41School s cp dm th cc vp pt st tc).overallCompliant = .established ↔
+        cp = .established ∧ dm = .established ∧ th = .established ∧ cc = .established ∧
         (s = some .otherSchool ∨
           (s = some .primaryOrSecondarySchool ∧ vp = .established ∧
             (pt = .established ∨ st = .established) ∧ tc = .established))) ∧
-    ((evalArt41School s cp dm vp pt st tc).overallCompliant = .negated ↔
-        cp = .negated ∨ dm = .negated ∨
+    ((evalArt41School s cp dm th cc vp pt st tc).overallCompliant = .negated ↔
+        cp = .negated ∨ dm = .negated ∨ th = .negated ∨ cc = .negated ∨
         (s = some .primaryOrSecondarySchool ∧
-          (vp = .negated ∨ (pt = .negated ∧ st = .negated) ∨ tc = .negated))) := by
+          (vp = .negated ∨ (pt = .negated ∧ st = .negated) ∨ tc = .negated))) ∧
+    ((evalArt41School (some .otherSchool) .established .established .negated .established
+        .negated .negated .negated .negated).overallCompliant = .negated) ∧
+    ((evalArt41School (some .primaryOrSecondarySchool) .established .established .negated .established
+        .established .established .established .established).overallCompliant = .negated) := by
   dsimp only [evalArt41School]
-  constructor
+  refine ⟨?_, ?_, by decide, by decide⟩
   · cases s with
     | none =>
-      have h := FactStatus.and_undetermined_not_established (FactStatus.and cp dm)
+      have h := FactStatus.and_undetermined_not_established
+        (FactStatus.all [cp, dm, th, cc])
       simp [h.1]
     | some k =>
       cases k <;>
-        simp [FactStatus.and_eq_established_iff, lp_or_eq_established_iff, and_assoc]
+        simp [FactStatus.all, FactStatus.and_eq_established_iff, lp_or_eq_established_iff, and_assoc]
   · cases s with
-    | none => simp [lp_and_eq_negated_iff]
+    | none => simp [FactStatus.all, lp_and_eq_negated_iff]
     | some k =>
       cases k <;>
-        simp [lp_and_eq_negated_iff, FactStatus.or_eq_negated_iff, or_assoc]
+        simp [FactStatus.all, lp_and_eq_negated_iff, FactStatus.or_eq_negated_iff, or_assoc]
 
 /-! ## 五、外部机关律协支持学校、监护人教育与网络未成年人保护（第 42—44 条） -/
 

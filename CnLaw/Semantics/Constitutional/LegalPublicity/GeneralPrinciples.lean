@@ -428,9 +428,10 @@ theorem art8_actor_classification_iff (a : Option PublicityActorCategory) :
   | none => decide
   | some x => cases x <;> decide
 
-/-- 跨条衔接定理（第 8 条第 2 款 × 既有第 57 条 `shouldIssuePublicityPrompt`）：
-仅落入第 8 条第 2 款鼓励支持档（且无其他特别法定义务）的一般企业、其他组织或个人，
-其 `hasGeneralMandatoryDuty = .negated`，因此不得成为第 57 条普法提示对象。 -/
+/-- 跨条窄边界定理（第 8 条第 2 款 × 既有第 57 条 `shouldIssuePublicityPrompt`）：
+仅将第 8 条第 2 款“无一般强制职责（`hasGeneralMandatoryDuty = .negated`）”代入第 57 条入口时，
+不会单凭第 8 条一般职责触发普法提示。本定理不涵盖第 29、31、44、49 条等特别法定义务，
+亦不推定任一企业当然属于或不当然属于第 57 条“同级单位”。 -/
 theorem art8p2_encouraged_actor_exempt_from_art57_prompt
     (issuerLevel : Option AdminLevel) (isSameLevel unfulfilledDuty : FactStatus)
     (a : PublicityActorCategory)
@@ -467,41 +468,47 @@ theorem art9_responsibility_system_iff (so enf : FactStatus) :
         so = .negated ∨ enf = .negated) := by
   cases so <;> cases enf <;> decide
 
-/-- 第 10 条涉外法治宣传教育与国际交流合作双款输出。 -/
+/-- 第 10 条涉外法治宣传教育与国际交流合作双款输出：严格区分第 2 款“国家鼓励和支持”与具体交流活动是否已实际举办。 -/
 @[legal_model] structure Art10ForeignRelatedStatus where
   foreignRelatedPublicityStrengthened : FactStatus
-  internationalExchangeEncouraged : FactStatus
+  stateEncouragesAndSupportsExchange : FactStatus
+  exchangeActivityOccurred : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def evalArt10ForeignRelated
-    (internationalCommEnhanced chineseConceptsExplained exchangeConducted : FactStatus) :
+    (internationalCommEnhanced chineseConceptsExplained
+     stateEncouragesAndSupports exchangeActivityOccurred : FactStatus) :
     Art10ForeignRelatedStatus :=
   { foreignRelatedPublicityStrengthened := FactStatus.and internationalCommEnhanced chineseConceptsExplained
-    internationalExchangeEncouraged := exchangeConducted }
+    stateEncouragesAndSupportsExchange := stateEncouragesAndSupports
+    exchangeActivityOccurred := exchangeActivityOccurred }
 
 @[legal_model] def art10ForeignRelatedBinding :
-    LegalModel (FactStatus → FactStatus → FactStatus → Art10ForeignRelatedStatus) :=
+    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → Art10ForeignRelatedStatus) :=
   LegalModel.literal
     (publicityFamily.source .enacted2025 10 "1"
       "国家加强涉外法治宣传教育，提升法治文化国际传播能力，积极阐释中国特色涉外法治理念、主张和成功实践。")
-    "第 10 条第 1 款要求加强涉外法治宣传教育（提升国际传播能力并阐释中国特色涉外法治理念主张实践），第 2 款鼓励支持国际交流合作。"
-    "与第 32 条面向境外投资企业与出境人员的专项涉外普法服务相呼应。"
+    "第 10 条第 1 款要求加强涉外法治宣传教育（提升国际传播能力并阐释中国特色涉外法治理念主张实践）；第 2 款独立核验国家是否鼓励支持国际交流合作，不与交流活动是否已举办混同。"
+    "国家已鼓励支持但项目尚未举办时第 2 款鼓励支持仍为成立；民间自发举办但国家鼓励支持未核定时鼓励支持保持未决。"
     evalArt10ForeignRelated
     (supporting := [
       ⟨publicityFamily.source .enacted2025 10 "2" "国家鼓励和支持开展法治宣传教育国际交流合作。",
-       .relatedProvision, "第 10 条第 2 款国际交流合作鼓励条款。"⟩])
+       .relatedProvision, "第 10 条第 2 款国家鼓励和支持国际交流合作条款。"⟩])
+    (externalFacts := ["是否提升法治文化国际传播能力、是否阐释中国特色涉外法治理念主张实践、国家是否鼓励支持国际交流合作、具体交流活动是否已举办。"])
 
-/-- 第 10 条全输出全称定理。 -/
-theorem art10_foreign_related_iff (comm expl exch : FactStatus) :
-    ((evalArt10ForeignRelated comm expl exch).foreignRelatedPublicityStrengthened = .established ↔
+/-- 第 10 条全输出全称定理（显性分离国家鼓励支持与活动实际举办两项事实）。 -/
+theorem art10_foreign_related_iff (comm expl enc act : FactStatus) :
+    ((evalArt10ForeignRelated comm expl enc act).foreignRelatedPublicityStrengthened = .established ↔
         comm = .established ∧ expl = .established) ∧
-    ((evalArt10ForeignRelated comm expl exch).foreignRelatedPublicityStrengthened = .negated ↔
+    ((evalArt10ForeignRelated comm expl enc act).foreignRelatedPublicityStrengthened = .negated ↔
         comm = .negated ∨ expl = .negated) ∧
-    ((evalArt10ForeignRelated comm expl exch).internationalExchangeEncouraged = .established ↔
-        exch = .established) ∧
-    ((evalArt10ForeignRelated comm expl exch).internationalExchangeEncouraged = .negated ↔
-        exch = .negated) := by
-  cases comm <;> cases expl <;> cases exch <;> decide
+    ((evalArt10ForeignRelated comm expl enc act).stateEncouragesAndSupportsExchange = enc) ∧
+    ((evalArt10ForeignRelated comm expl enc act).exchangeActivityOccurred = act) ∧
+    (evalArt10ForeignRelated .established .established .established .negated =
+      ⟨.established, .established, .negated⟩) ∧
+    (evalArt10ForeignRelated .established .established .undetermined .established =
+      ⟨.established, .undetermined, .established⟩) := by
+  cases comm <;> cases expl <;> cases enc <;> cases act <;> decide
 
 /-- 第 11 条明列的开展法治宣传教育三项强制合规底线。 -/
 @[legal_model, legal_non_action] inductive Art11ComplianceFloor where

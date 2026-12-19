@@ -8,7 +8,7 @@ import CnLaw.Semantics.Constitutional.LegalPublicity.SupervisionAndLiability
 /-!
 # 形式化范围：《中华人民共和国法治宣传教育法》（2025 年 11 月 1 日施行）第五章保障与监督（第 45—56 条）
 
-本模块承接既有 `SupervisionAndLiability.lean`（第 57—58 条普法提示与人大监督），形式化《中华人民共和国法治宣传教育法》（全国目录 `cn_02_054`）第五章“保障与监督”剩余全部 **12 条**（第 45—56 条），使整部《法治宣传教育法》（65 条）达到 **100% 全法实质语义覆盖**。
+本模块承接既有 `SupervisionAndLiability.lean`（第 57—58 条普法提示与人大监督），形式化《中华人民共和国法治宣传教育法》（全国目录 `cn_02_054`）第五章“保障与监督”剩余全部 **12 条**（第 45—56 条），补齐整部《法治宣传教育法》（65 条）条号登记。
 
 ## 阅读导航
 1. **县级以上政府总体部署纳入（第 45 条）**：县级以上人民政府（排除乡镇 `belowCounty`）须同时纳入本地区法治建设总体部署、精神文明建设与平安建设。
@@ -17,7 +17,7 @@ import CnLaw.Semantics.Constitutional.LegalPublicity.SupervisionAndLiability
    - 第 47 条：**强制与任意性精准二分**——司法行政部门**应当**推进专家库与普法讲师团建设，其他部门**可以根据需要**建设本部门特色专家库或讲师团（未建设不构成违法），并鼓励支持四类志愿服务主体。
    - 第 48 条：鼓励支持理论研究与法治传播/法治文化人才培养。
 3. **媒体公益普法、法治文艺作品、文化遗产与法治文化场所名录（第 49—52 条）**：
-   - 第 49 条：报刊、广播、电视等新闻媒体和网络服务提供者履行公益普法责任，明列开设专栏专题、刊播公益广告、报道法治新闻三种形式。
+   - 第 49 条：第 1 款国家健全媒体公益普法制度并引导媒体履责，第 2 款报刊、广播、电视等新闻媒体和网络服务提供者通过专栏专题、公益广告、法治新闻**及其他经核定适格形式（“等形式”）**履行公益普法责任。
    - 第 50 条：文旅、新闻出版、广电、电影、网信等部门鼓励支持五类法治文艺与出版视听作品。
    - 第 51 条：县级以上人民政府（排除乡镇）保护利用法治文化相关文物文化遗产并推动中华优秀传统法律文化创造性转化创新性发展。
    - 第 52 条：县级以上人民政府依据国土空间规划统筹建设法治文化场所（第 1 款）+ 司法行政部门建立名录并向社会公布（第 2 款）。
@@ -249,30 +249,57 @@ theorem art48_theory_and_talent_iff (r t : FactStatus) :
      ("电视", .television),
      ("网络服务提供者", .networkServiceProvider)]
 
-/-- 第 49 条媒体公益普法履责核验（开设专栏专题、刊播公益广告、报道法治新闻等形式择一或综合落实）。 -/
+/-- 第 49 条两款核验输出：分离第 1 款国家健全制度与引导行为、第 2 款媒体与网络服务提供者公益普法形式履责（保留“等形式”开放入口）。 -/
+@[legal_model] structure Art49PublicityCheck where
+  stateSystemAndGuidanceCompliant : FactStatus
+  mediaDutyCompliant : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 49 条两款综合核验：第 1 款核验国家健全媒体公益普法制度与引导履责；
+第 2 款在明列三种形式（开设专栏专题、刊播公益广告、报道法治新闻）外显式保留 `otherQualifiedForm`（对应“等形式”），
+避免仅采用其他经核定适格形式时被误判否定。 -/
 @[legal_model] def evalArt49MediaDuty
+    (stateSystemAndGuidance : FactStatus)
     (subject : Option MediaPublicitySubject)
-    (hasLegalColumn broadcastsPublicAds reportsLegalNews : FactStatus) : FactStatus :=
+    (hasLegalColumn broadcastsPublicAds reportsLegalNews otherQualifiedForm : FactStatus) :
+    Art49PublicityCheck :=
   let sOk : FactStatus := match subject with
     | some _ => .established
     | none => .undetermined
-  let formMet := FactStatus.or hasLegalColumn (FactStatus.or broadcastsPublicAds reportsLegalNews)
-  FactStatus.and sOk formMet
+  let formMet :=
+    FactStatus.or hasLegalColumn
+      (FactStatus.or broadcastsPublicAds (FactStatus.or reportsLegalNews otherQualifiedForm))
+  { stateSystemAndGuidanceCompliant := stateSystemAndGuidance
+    mediaDutyCompliant := FactStatus.and sOk formMet }
 
 @[legal_model] def art49Binding :
-    LegalModel (Option MediaPublicitySubject → FactStatus → FactStatus → FactStatus → FactStatus) :=
+    LegalModel (FactStatus → Option MediaPublicitySubject → FactStatus → FactStatus → FactStatus → FactStatus → Art49PublicityCheck) :=
   art49MediaSubjects.withExpected evalArt49MediaDuty
-    "新闻媒体和网络服务提供者通过开设法治专栏专题、刊播法治公益广告或报道法治新闻等任一法定形式开展公益普法时，满足第 49 条第 2 款形式要件。"
+    "第 1 款核验国家健全媒体公益普法制度与引导行为；第 2 款核验新闻媒体和网络服务提供者通过三类明列形式或其他经核定适格形式（“等形式”）履行公益普法义务。"
 
-/-- 第 49 条全称定理。 -/
-theorem art49_media_duty_iff (s : Option MediaPublicitySubject) (c a n : FactStatus) :
-    (evalArt49MediaDuty s c a n = .established ↔
-        s.isSome ∧ (c = .established ∨ a = .established ∨ n = .established)) ∧
-    (evalArt49MediaDuty s c a n = .negated ↔
-        c = .negated ∧ a = .negated ∧ n = .negated) := by
-  cases s with
-  | none => cases c <;> cases a <;> cases n <;> decide
-  | some k => cases k <;> cases c <;> cases a <;> cases n <;> decide
+/-- 第 49 条全输出全称定理（含前三项全否时第四项其他适格形式为是/否/未知三态对照）。 -/
+theorem art49_media_duty_iff
+    (sys : FactStatus) (s : Option MediaPublicitySubject) (c a n o : FactStatus) :
+    ((evalArt49MediaDuty sys s c a n o).stateSystemAndGuidanceCompliant = sys) ∧
+    ((evalArt49MediaDuty sys s c a n o).mediaDutyCompliant = .established ↔
+        s.isSome ∧ (c = .established ∨ a = .established ∨ n = .established ∨ o = .established)) ∧
+    ((evalArt49MediaDuty sys s c a n o).mediaDutyCompliant = .negated ↔
+        c = .negated ∧ a = .negated ∧ n = .negated ∧ o = .negated) ∧
+    ((evalArt49MediaDuty sys (some .networkServiceProvider) .negated .negated .negated .established).mediaDutyCompliant = .established) ∧
+    ((evalArt49MediaDuty sys (some .networkServiceProvider) .negated .negated .negated .negated).mediaDutyCompliant = .negated) ∧
+    ((evalArt49MediaDuty sys (some .networkServiceProvider) .negated .negated .negated .undetermined).mediaDutyCompliant = .undetermined) := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · dsimp only [evalArt49MediaDuty]
+    cases s with
+    | none => cases c <;> cases a <;> cases n <;> cases o <;> decide
+    | some k => cases k <;> cases c <;> cases a <;> cases n <;> cases o <;> decide
+  · dsimp only [evalArt49MediaDuty]
+    cases s with
+    | none => cases c <;> cases a <;> cases n <;> cases o <;> decide
+    | some k => cases k <;> cases c <;> cases a <;> cases n <;> cases o <;> decide
+  · dsimp only [evalArt49MediaDuty]; decide
+  · dsimp only [evalArt49MediaDuty]; decide
+  · dsimp only [evalArt49MediaDuty]; decide
 
 /-- 第 50 条明列的五类法治文化主管部门。 -/
 @[legal_model, legal_non_action] inductive CulturePublicityDept where
@@ -494,44 +521,82 @@ theorem art54_innovation_and_accuracy_iff (i a m : FactStatus) :
      ("国家机关、群团组织、事业单位", .organMassOrgOrInstitutionArrangement),
      ("社会资金", .socialFunds)]
 
-/-- 第 55 条三轨经费保障合规核验。 -/
-@[legal_model] def evalArt55Funding
-    (track : FundingTrack)
-    (govLevel : Option AdminLevel)
-    (budgetIncludedOrArranged managedLawfully : FactStatus) : FactStatus :=
-  match track with
+/-- 第 55 条三轨经费保障分轨事实输入：
+1. 政府预算轨：县级以上政府层级 + 列入本级预算 + 加强资金管理；
+2. 单位合理安排轨：国家机关/群团组织/事业单位合理安排经费 + 依法管理；
+3. 社会资金轨：国家鼓励引导社会资金参与 + 依法加强管理（独立于实际是否已筹集或出资 `socialFundsContributed`）。 -/
+@[legal_model] structure Art55FundingFacts where
+  track : FundingTrack
+  govLevel : Option AdminLevel
+  govBudgetIncluded : FactStatus
+  unitReasonablyArranged : FactStatus
+  stateEncouragesAndGuidesSocialFunds : FactStatus
+  socialFundsContributed : FactStatus
+  managedLawfully : FactStatus
+
+/-- 第 55 条三轨经费保障分轨合规核验（第 3 轨严格核验国家鼓励引导与依法管理，不以实际筹资或预算安排为前提）。 -/
+@[legal_model] def evalArt55Funding (f : Art55FundingFacts) : FactStatus :=
+  match f.track with
   | .countyOrAboveGovernmentBudget =>
-    let lvOk : FactStatus := match govLevel with
+    let lvOk : FactStatus := match f.govLevel with
       | some .stateCouncil | some .countyOrAboveLocal => .established
       | some .belowCounty => .negated
       | none => .undetermined
-    FactStatus.all [lvOk, budgetIncludedOrArranged, managedLawfully]
+    FactStatus.all [lvOk, f.govBudgetIncluded, f.managedLawfully]
   | .organMassOrgOrInstitutionArrangement =>
-    FactStatus.and budgetIncludedOrArranged managedLawfully
+    FactStatus.and f.unitReasonablyArranged f.managedLawfully
   | .socialFunds =>
-    FactStatus.and budgetIncludedOrArranged managedLawfully
+    FactStatus.and f.stateEncouragesAndGuidesSocialFunds f.managedLawfully
 
 @[legal_model] def art55Binding :
-    LegalModel (FundingTrack → Option AdminLevel → FactStatus → FactStatus → FactStatus) :=
+    LegalModel (Art55FundingFacts → FactStatus) :=
   art55FundingTracks.withExpected evalArt55Funding
-    "按第 55 条三轨经费保障渠道分别核验预算列入/合理安排与依法资金管理要件，县级以上预算轨严格排除低于县级政府。"
+    "按第 55 条三轨分别核验：县级以上政府预算轨、国家机关/群团/事业单位合理安排轨、以及社会资金国家鼓励引导与依法管理轨（第 3 轨不要求实际出资或预算安排）。"
 
-/-- 第 55 条全称定理（附既有第 60 条经费违规无通报批评档对照）。 -/
-theorem art55_funding_iff
-    (tr : FundingTrack) (lv : Option AdminLevel) (inc mgmt : FactStatus) :
-    (evalArt55Funding tr lv inc mgmt = .established ↔
-        ((tr = .countyOrAboveGovernmentBudget ∧
-          (lv = some .stateCouncil ∨ lv = some .countyOrAboveLocal)) ∨
-         tr = .organMassOrgOrInstitutionArrangement ∨
-         tr = .socialFunds) ∧
-        inc = .established ∧ mgmt = .established) ∧
-    (evalArt55Funding tr lv inc mgmt = .negated ↔
-        (tr = .countyOrAboveGovernmentBudget ∧ lv = some .belowCounty) ∨
-        inc = .negated ∨ mgmt = .negated) := by
-  cases tr <;> cases inc <;> cases mgmt <;>
-    (cases lv with
-     | none => decide
-     | some x => cases x <;> decide)
+/-- 第 55 条三轨分流全称定理（含社会资金轨鼓励已做但未实际出资、实际出资但鼓励未核两项对照；违反经费管理规定之第 60 条无通报批评档另见 `SupervisionAndLiability.art60_no_circulate_criticism_tier`）。 -/
+theorem art55_funding_iff (f : Art55FundingFacts) :
+    (evalArt55Funding f = .established ↔
+        ((f.track = .countyOrAboveGovernmentBudget ∧
+          (f.govLevel = some .stateCouncil ∨ f.govLevel = some .countyOrAboveLocal) ∧
+          f.govBudgetIncluded = .established) ∨
+         (f.track = .organMassOrgOrInstitutionArrangement ∧
+          f.unitReasonablyArranged = .established) ∨
+         (f.track = .socialFunds ∧
+          f.stateEncouragesAndGuidesSocialFunds = .established)) ∧
+        f.managedLawfully = .established) ∧
+    (evalArt55Funding f = .negated ↔
+        (f.track = .countyOrAboveGovernmentBudget ∧
+          (f.govLevel = some .belowCounty ∨ f.govBudgetIncluded = .negated)) ∨
+        (f.track = .organMassOrgOrInstitutionArrangement ∧
+          f.unitReasonablyArranged = .negated) ∨
+        (f.track = .socialFunds ∧
+          f.stateEncouragesAndGuidesSocialFunds = .negated) ∨
+        f.managedLawfully = .negated) ∧
+    (evalArt55Funding ⟨.socialFunds, none, .negated, .negated, .established, .negated, .established⟩ = .established) ∧
+    (evalArt55Funding ⟨.socialFunds, none, .negated, .negated, .undetermined, .established, .established⟩ = .undetermined) := by
+  refine ⟨?_, ?_, by decide, by decide⟩
+  · cases f with
+    | mk tr lv gb ua enc contrib mgmt =>
+      cases tr with
+      | countyOrAboveGovernmentBudget =>
+        cases lv with
+        | none => cases gb <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.all, FactStatus.and]
+        | some x => cases x <;> cases gb <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.all, FactStatus.and]
+      | organMassOrgOrInstitutionArrangement =>
+        cases ua <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.and]
+      | socialFunds =>
+        cases enc <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.and]
+  · cases f with
+    | mk tr lv gb ua enc contrib mgmt =>
+      cases tr with
+      | countyOrAboveGovernmentBudget =>
+        cases lv with
+        | none => cases gb <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.all, FactStatus.and]
+        | some x => cases x <;> cases gb <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.all, FactStatus.and]
+      | organMassOrgOrInstitutionArrangement =>
+        cases ua <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.and]
+      | socialFunds =>
+        cases enc <;> cases mgmt <;> simp [evalArt55Funding, FactStatus.and]
 
 /-- 第 56 条：司法行政部门组织规划实施评估并向社会公布结果、接受社会监督核验。 -/
 @[legal_model] structure Art56PlanEvaluationCheck where

@@ -18,8 +18,8 @@ import CnLaw.Semantics.Constitutional.LegalPublicity.GeneralPrinciples
    - 第 14 条：宪法与港澳两特区基本法双重宣传教育。
    - 第 15—16 条：国家安全法治宣传教育与重大节日纪念日群众性普法。
 2. **立法、行政、监察司法全过程普法（第 17—19 条）**：立法机关全过程公开征求意见/听证/基层立法联系点（第 17 条）、行政机关日常管理执法与典型案例释法说理（第 18 条）、监察/审判/检察机关办案过程公开审理与文书释法说理（第 19 条）。
-3. **分领域专门部门与特殊群体无障碍普法（第 20—24 条）**：民族事务（第 20 条）、宗教事务（第 21 条）、网信电信公安网络普法（第 22 条）、应急卫健公安四类突发事件应对普法（第 23 条）、以及第 24 条**精准范围对照**——第 1 款面向老年人、残疾人、进城务工人员等群体，第 2 款“条件具备的同步采取语音、大字、盲文、手语等无障碍信息交流方式”严格限定于老年人与残疾人（不含进城务工人员）且以条件具备为前提。
-4. **各级政府基层与新经济普法、群团/行业/企业/法律服务分工（第 25—30 条）**：各级人民政府（含乡镇 `belowCounty`，与第 7、45、55 条县级以上门槛形成对照）基层村居委会与新经济新领域普法（第 25—26 条）；六类群团组织法定“应当”职责（第 27 条）对照行业协会商会（第 28 条）、一般企业（第 29 条）与法律服务机构/工作者（第 30 条）。
+3. **分领域专门部门与特殊群体无障碍普法（第 20—24 条）**：民族事务（第 20 条）、宗教事务（第 21 条）、网信电信公安网络普法（第 22 条）、应急卫健公安四类突发事件应对普法（第 23 条）、以及第 24 条**精准范围对照**——第 1 款面向老年人、残疾人、进城务工人员等群体，第 2 款“条件具备的同步采取语音、大字、盲文、手语等无障碍信息交流方式”针对老年人与残疾人（仅凭进城务工人员身份不单独触发，但同时具有老年人或残疾人身份的仍依法触发）且以条件具备为必要前提。
+4. **各级政府基层与新经济普法、群团/行业/企业/法律服务分工（第 25—30 条）**：各级人民政府（含乡镇 `belowCounty`，与第 7、45、55 条县级以上门槛形成对照）基层村居委会与新经济新领域普法（第 25—26 条）；六类群团组织“应当”职责（第 27 条）及行业协会商会（第 28 条）、一般企业（第 29 条）与法律服务机构/工作者（第 30 条）分条建模（不从第 28—30 条未写“应当”直接推定纯属倡议）。
 5. **特定市场与社会主体强制普法义务（第 31 条，特别法优先于第 8 条第 2 款）与涉外境外普法（第 32 条）**：
    - 第 31 条三款分别对公共场所经营管理者（六项明列主题 + 开放“等”）、网络服务提供者（对从业人员与网络用户）、金融机构（对工作人员与客户）设定明确“应当依法”强制义务；全称证明其相对第 8 条第 2 款一般企业鼓励档构成特别法强制义务升格。
    - 第 32 条：境外投资合作企业、对外援助企业、出境人员等涉外普法与法律服务（引导遵守我国和当地法律）。
@@ -69,6 +69,54 @@ theorem art13_constitution_day_iff (d : Ymd) :
   · cases hv : d.valid <;> simp [isNationalConstitutionDay, hv]
   · cases hv : d.valid <;> simp [isNationalConstitutionDay, hv]
   · cases hv : d.valid <;> simp [isNationalConstitutionDay, hv]
+
+/-- 第 13 条两款综合核验输出：并列输出国家宪法日精确公历判定（`Option Bool`）、第 1 款常态化长效化宣传履职、第 2 款多种形式活动履职及综合行为履职。 -/
+@[legal_model] structure Art13ConstitutionPublicityCheck where
+  isConstitutionDay : Option Bool
+  normalizedLongTermPublicityMet : FactStatus
+  diverseFormActivitiesMet : FactStatus
+  allConductDutiesMet : FactStatus
+  deriving DecidableEq, Repr
+
+/-- 第 13 条两款综合判定：除公历 12 月 4 日日期判定外，独立核验第 1 款“推动宪法宣传教育常态化、长效化”与第 2 款“通过多种形式开展宪法宣传教育活动”。 -/
+@[legal_model] def evalArt13ConstitutionPublicity
+    (d : Ymd) (normalizedAndLongTerm diverseFormActivities : FactStatus) :
+    Art13ConstitutionPublicityCheck :=
+  { isConstitutionDay := isNationalConstitutionDay d
+    normalizedLongTermPublicityMet := normalizedAndLongTerm
+    diverseFormActivitiesMet := diverseFormActivities
+    allConductDutiesMet := FactStatus.and normalizedAndLongTerm diverseFormActivities }
+
+@[legal_model] def art13ConstitutionPublicityBinding :
+    LegalModel (Ymd → FactStatus → FactStatus → Art13ConstitutionPublicityCheck) :=
+  LegalModel.literal
+    (publicityFamily.source .enacted2025 13 "1"
+      "国家加强宪法宣传教育，推动宪法宣传教育常态化、长效化，增强全社会的宪法意识，弘扬宪法精神，加强宪法实施。")
+    "第 13 条两款综合核验：既精确判定 12 月 4 日国家宪法日，又独立核验常态化长效化宣传与多种形式宪法宣传活动履职。"
+    "避免仅以日期为真推出宣传活动义务已履行；同一 12 月 4 日下已开展与未开展活动输出截然相反的行为判定。"
+    evalArt13ConstitutionPublicity
+    (supporting := [
+      ⟨publicityFamily.source .enacted2025 13 "2"
+        "每年12月4日为国家宪法日，国家通过多种形式开展宪法宣传教育活动。",
+       .relatedProvision, "第 13 条第 2 款国家宪法日及多种形式宣传教育活动义务。"⟩])
+    (externalFacts := ["公历日期、是否推动宪法宣传教育常态化长效化、是否通过多种形式开展宪法宣传教育活动。"])
+
+/-- 第 13 条两款行为与日期综合全称定理（显性对比同为 `2025-12-04` 时开展活动与未开展活动的不同行为判定）。 -/
+theorem art13_constitution_publicity_conduct_iff (d : Ymd) (norm act : FactStatus) :
+    ((evalArt13ConstitutionPublicity d norm act).isConstitutionDay = isNationalConstitutionDay d) ∧
+    ((evalArt13ConstitutionPublicity d norm act).normalizedLongTermPublicityMet = norm) ∧
+    ((evalArt13ConstitutionPublicity d norm act).diverseFormActivitiesMet = act) ∧
+    ((evalArt13ConstitutionPublicity d norm act).allConductDutiesMet = .established ↔
+        norm = .established ∧ act = .established) ∧
+    ((evalArt13ConstitutionPublicity d norm act).allConductDutiesMet = .negated ↔
+        norm = .negated ∨ act = .negated) ∧
+    (evalArt13ConstitutionPublicity ⟨2025, 12, 4⟩ .established .established =
+      ⟨some true, .established, .established, .established⟩) ∧
+    (evalArt13ConstitutionPublicity ⟨2025, 12, 4⟩ .established .negated =
+      ⟨some true, .established, .negated, .negated⟩) := by
+  refine ⟨rfl, rfl, rfl, ?_, ?_, by decide, by decide⟩
+  · dsimp only [evalArt13ConstitutionPublicity]; cases norm <;> cases act <;> decide
+  · dsimp only [evalArt13ConstitutionPublicity]; cases norm <;> cases act <;> decide
 
 /-- 第 14 条明列的特别行政区同胞范围。 -/
 @[legal_model, legal_non_action] inductive SarCompatriotGroup where
@@ -476,8 +524,8 @@ theorem art23_emergency_publicity_iff (cat : EmergencyEventCategory) (o b : Fact
   LegalModel.literal
     (publicityFamily.source .enacted2025 24 "2"
       "对老年人、残疾人开展法治宣传教育，条件具备的同步采取语音、大字、盲文、手语等无障碍信息交流方式。")
-    "第 24 条第 2 款对老年人、残疾人（不含进城务工人员）在条件具备时设定同步采取语音、大字、盲文、手语等无障碍方式之义务。"
-    "条件是否具备须外部核定，不得脱离条件将“条件具备的”绝对化或将未知条件塌缩为否定。"
+    "第 24 条第 2 款对老年人、残疾人在条件具备时设定同步采取语音、大字、盲文、手语等无障碍方式之义务；仅凭进城务工人员身份不单独触发，但同时具有老年人或残疾人身份的仍依法触发。"
+    "条件是否具备为必要前提：条件明确不具备时无论对象身份是否查明均否定该附条件义务；条件未查明时不塌缩为否定。"
     [.audioVoice, .largePrint, .braille, .signLanguage]
 
 @[legal_model] def art24p2AccessibleFormatsMapping : EnumerationMapping art24p2AccessibleFormats :=
@@ -493,40 +541,42 @@ theorem art23_emergency_publicity_iff (cat : EmergencyEventCategory) (o b : Fact
   accessibleFormatRequired : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 24 条规则：
-- `targetedEducationRequired`：老年人、残疾人、进城务工人员均属第 1 款有针对性普法对象；
-- `accessibleFormatRequired`：仅老年人与残疾人落入第 2 款无障碍范围，且须 `conditionsAvailable = .established` 方触发强制同步采用；
-  对进城务工人员第 2 款无强制无障碍义务（返回 `.negated`）。 -/
+/-- 第 24 条规则（支持多重重叠身份，如同时系残疾人或老年人的进城务工人员）：
+- `targetedEducationRequired`：具有老年人、残疾人、进城务工人员任一身份即落入第 1 款明列对象；
+- `accessibleFormatRequired`：`(isElderly ∨ isDisabled) ∧ conditionsAvailable`（强三值合取）——
+  1. 同时为进城务工人员与残疾人（或老年人）且条件具备时，仍触发无障碍要求（`.established`）；
+  2. 仅凭进城务工人员身份（非老年且非残疾）不触发（`.negated`）；
+  3. 即使对象身份尚未查明，若 `conditionsAvailable = .negated`，必要条件已否亦明确返回 `.negated`。 -/
 @[legal_model] def evalArt24VulnerableGroups
-    (group : Option VulnerableGroup) (conditionsAvailable : FactStatus) : Art24GroupProtection :=
-  match group with
-  | some .elderly | some .personsWithDisabilities =>
-    { targetedEducationRequired := .established
-      accessibleFormatRequired := conditionsAvailable }
-  | some .migrantWorkers =>
-    { targetedEducationRequired := .established
-      accessibleFormatRequired := .negated }
-  | none =>
-    { targetedEducationRequired := .undetermined
-      accessibleFormatRequired := .undetermined }
+    (isElderly isDisabled isMigrantWorker conditionsAvailable : FactStatus) :
+    Art24GroupProtection :=
+  let inAnyNamedGroup := FactStatus.or isElderly (FactStatus.or isDisabled isMigrantWorker)
+  let inAccessibleGroup := FactStatus.or isElderly isDisabled
+  { targetedEducationRequired := inAnyNamedGroup
+    accessibleFormatRequired := FactStatus.and inAccessibleGroup conditionsAvailable }
 
 @[legal_model] def art24Binding :
-    LegalModel (Option VulnerableGroup → FactStatus → Art24GroupProtection) :=
+    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → Art24GroupProtection) :=
   art24p1TargetGroups.withExpected evalArt24VulnerableGroups
-    "第 24 条第 1 款涵盖老年人、残疾人、进城务工人员；第 2 款无障碍义务仅针对老年人与残疾人且以条件具备为前提。"
+    "第 24 条第 1 款涵盖老年人、残疾人、进城务工人员（允许重叠身份）；第 2 款附条件无障碍义务仅凭务工身份不触发，但同时具老年或残疾身份仍触发，且必要条件不具备时即否定。"
 
-/-- 第 24 条全输出全称定理（显性证明进城务工人员与老年人/残疾人在第 1、2 款间的精确范围差异）。 -/
-theorem art24_vulnerable_groups_full_iff (g : Option VulnerableGroup) (cond : FactStatus) :
-    ((evalArt24VulnerableGroups g cond).targetedEducationRequired = .established ↔ g.isSome) ∧
-    ((evalArt24VulnerableGroups g cond).targetedEducationRequired = .negated ↔ False) ∧
-    ((evalArt24VulnerableGroups g cond).accessibleFormatRequired = .established ↔
-        (g = some .elderly ∨ g = some .personsWithDisabilities) ∧ cond = .established) ∧
-    ((evalArt24VulnerableGroups g cond).accessibleFormatRequired = .negated ↔
-        g = some .migrantWorkers ∨
-        ((g = some .elderly ∨ g = some .personsWithDisabilities) ∧ cond = .negated)) := by
-  cases g with
-  | none => cases cond <;> decide
-  | some x => cases x <;> cases cond <;> decide
+/-- 第 24 条全输出全称定理（涵盖多重重叠身份、仅务工身份与条件不具备三项边界）。 -/
+theorem art24_vulnerable_groups_full_iff (e d m cond : FactStatus) :
+    ((evalArt24VulnerableGroups e d m cond).targetedEducationRequired = .established ↔
+        e = .established ∨ d = .established ∨ m = .established) ∧
+    ((evalArt24VulnerableGroups e d m cond).targetedEducationRequired = .negated ↔
+        e = .negated ∧ d = .negated ∧ m = .negated) ∧
+    ((evalArt24VulnerableGroups e d m cond).accessibleFormatRequired = .established ↔
+        (e = .established ∨ d = .established) ∧ cond = .established) ∧
+    ((evalArt24VulnerableGroups e d m cond).accessibleFormatRequired = .negated ↔
+        (e = .negated ∧ d = .negated) ∨ cond = .negated) ∧
+    (evalArt24VulnerableGroups .negated .established .established .established =
+      ⟨.established, .established⟩) ∧
+    (evalArt24VulnerableGroups .negated .negated .established .established =
+      ⟨.established, .negated⟩) ∧
+    (evalArt24VulnerableGroups .undetermined .undetermined .undetermined .negated =
+      ⟨.undetermined, .negated⟩) := by
+  cases e <;> cases d <;> cases m <;> cases cond <;> decide
 
 /-! ## 四、各级政府基层与新经济普法、群团/行业/企业/法律服务（第 25—30 条） -/
 

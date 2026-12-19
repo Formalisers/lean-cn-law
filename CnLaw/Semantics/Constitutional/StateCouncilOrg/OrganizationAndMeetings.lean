@@ -354,30 +354,45 @@ theorem art4_supervision_always_established_vs_reporting_switch
 @[legal_model] def art5VsConstArt86BridgeBinding :
     LegalModel (MemberRole → Option CnLaw.Semantics.Constitution.Personnel.Office) :=
   stateCouncilMembers2024.withExpected toConstitutionArt86Office
-    "将 2024 年《国务院组织法》第 5 条八类组成职务映射至《宪法》第 86 条明列职务：其余七类一一对应，唯独中国人民银行行长为 2024 年组织法单列而宪法第 86 条未明列。"
+    "将 2024 年《国务院组织法》第 5 条八类组成职务逐项映射至《宪法》第 86 条明列七类职务：其余七类一一对应且构成双射，唯独中国人民银行行长为 2024 年组织法单列而宪法第 86 条未明列（该清单差异仅记录文本范围对照，不据此推断立法动机或制度冲突）。"
 
-/-- 跨法对照实证定理（`constructiveLeave` / 组织法细化宪法）：
-2024 年《国务院组织法》第 5 条第 1 款明列 8 类组成人员，而《宪法》第 86 条明列 7 类，
-中国人民银行行长属于组织法明列组成人员而无宪法第 86 条对应枚举项。 -/
+/-- 跨法对照实证定理（文本列举范围对照，不据此推定立法动机或制度冲突）：
+证明 2024 年《国务院组织法》第 5 条第 1 款 8 类与《宪法》第 86 条 7 类名单均完整无重，
+逐项确立其余 7 类的具体配对与单射/满射对应，并证明中国人民银行行长在宪法第 86 条明列职务中无对应项。 -/
 theorem art5_pboc_governor_present_in_organic_law_absent_in_const_art86 :
     stateCouncilMembers2024.expected.length = 8 ∧
+    stateCouncilMembers2024.expected.Nodup ∧
+    (∀ r : MemberRole, r ∈ stateCouncilMembers2024.expected) ∧
     CnLaw.Semantics.Constitution.StateCouncil.councilOffices.length = 7 ∧
-    .pbocGovernor ∈ stateCouncilMembers2024.expected ∧
+    CnLaw.Semantics.Constitution.StateCouncil.councilOffices.Nodup ∧
+    toConstitutionArt86Office .premier = some .premier ∧
+    toConstitutionArt86Office .vicePremier = some .vicePremier ∧
+    toConstitutionArt86Office .stateCouncillor = some .stateCouncillor ∧
+    toConstitutionArt86Office .minister = some .minister ∧
+    toConstitutionArt86Office .commissionDirector = some .commissionDirector ∧
+    toConstitutionArt86Office .auditorGeneral = some .auditorGeneral ∧
+    toConstitutionArt86Office .secretaryGeneral = some .secretaryGeneral ∧
     toConstitutionArt86Office .pbocGovernor = none ∧
-    ∀ r : MemberRole, r ≠ .pbocGovernor →
-      ∃ o, toConstitutionArt86Office r = some o ∧
-        o ∈ CnLaw.Semantics.Constitution.StateCouncil.councilOffices := by
-  refine ⟨by decide, by decide, by decide, rfl, ?_⟩
-  intro r hr
-  cases r with
-  | pbocGovernor => exact absurd rfl hr
-  | premier => exact ⟨.premier, rfl, by decide⟩
-  | vicePremier => exact ⟨.vicePremier, rfl, by decide⟩
-  | stateCouncillor => exact ⟨.stateCouncillor, rfl, by decide⟩
-  | minister => exact ⟨.minister, rfl, by decide⟩
-  | commissionDirector => exact ⟨.commissionDirector, rfl, by decide⟩
-  | auditorGeneral => exact ⟨.auditorGeneral, rfl, by decide⟩
-  | secretaryGeneral => exact ⟨.secretaryGeneral, rfl, by decide⟩
+    (∀ r₁ r₂ : MemberRole, r₁ ≠ .pbocGovernor → r₂ ≠ .pbocGovernor →
+      toConstitutionArt86Office r₁ = toConstitutionArt86Office r₂ → r₁ = r₂) ∧
+    (∀ o ∈ CnLaw.Semantics.Constitution.StateCouncil.councilOffices,
+      ∃ r : MemberRole, r ≠ .pbocGovernor ∧ toConstitutionArt86Office r = some o) := by
+  refine ⟨by decide, by decide, ?_, by decide, by decide,
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_⟩
+  · intro r; cases r <;> decide
+  · intro r₁ r₂ h₁ h₂ heq
+    cases r₁ <;> cases r₂ <;> simp [toConstitutionArt86Office] at heq h₁ h₂ ⊢
+  · intro o ho
+    simp only [CnLaw.Semantics.Constitution.StateCouncil.councilOffices, List.mem_cons,
+      List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨.premier, by decide, rfl⟩
+    · exact ⟨.vicePremier, by decide, rfl⟩
+    · exact ⟨.stateCouncillor, by decide, rfl⟩
+    · exact ⟨.minister, by decide, rfl⟩
+    · exact ⟨.commissionDirector, by decide, rfl⟩
+    · exact ⟨.auditorGeneral, by decide, rfl⟩
+    · exact ⟨.secretaryGeneral, by decide, rfl⟩
 
 /-- 第 5 条第 2 款：总理负责制下仅总理领导国务院整体工作。 -/
 @[legal_model] def leadsStateCouncilWork (role : Option MemberRole) : FactStatus :=
