@@ -91,10 +91,18 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 
 ## 从一个相同结构的实条开始
 
-第三十六条适合对照多款、并列禁止与证据不足；[它的专项测试](../../../Tests/Constitution/2-FundamentalRightsAndDuties/036-ReligiousFreedom.lean) 展示
+第三十六条适合对照多款、并列禁止与证据不足；[条文文件末尾的回归](../../../CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/036-ReligiousFreedom.lean) 展示
 `article36.reviewProjection.sentences` 的版别、款号和原文检查。要检查附着关系，导入后
 `open CnLaw.Syntax`，用[第三条文件末尾的嵌入回归](../../../CnLaw/Semantics/Constitution/1-GeneralPrinciples/003-StateOrganization.lean)的 `constituentSpans`。
-登记只需在 `scripts/verification/verify.py` 的宪法测试组加一行，不抄整句到树外。
+逐条测试沿用独立 Lean 文件的写法，先导入条文模块，再写断言。把测试放在条文文件末尾的 `/- CNLAW-EMBEDDED-TESTS` 和 `CNLAW-END-TESTS -/` 之间，两个标记各占一行。
+在 `scripts/verification/verify.py` 的宪法测试组登记 `run_embedded_article("2-FundamentalRightsAndDuties/036-ReligiousFreedom.lean")` 这样的调用。
+构建条文模块后，可在 Bash 或 WSL 中单独运行这组测试。
+
+```bash
+set -o pipefail
+python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/036-ReligiousFreedom.lean | lake env lean --stdin
+```
+
 有现成的法源绑定机关类别可直接用，例如第三条复用 `peopleCourtType`；若无已导出术语，
 不为了索引重建机关。复用身份不等于复用职权。词节点附加范围用 `scopeFacets`，短语用 `scope`。
 
@@ -115,4 +123,4 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 
 `syntaxCandidates` 在分歧节点登记。以当前挂接为 `fromTargets`，备选挂接为 `target`；一个修饰组对应一个当前目标。检查在树与版别选定后运行：定位到原树的词段，无需复制正文，不允许重复、重叠、跨版缺失或只换名不换挂接。候选保持非默认。
 
-结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)和[它的对照](../../../Tests/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)。
+结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)及文件末尾的对照测试。

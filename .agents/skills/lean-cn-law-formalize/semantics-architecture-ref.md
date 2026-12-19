@@ -159,7 +159,7 @@ python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-d
   - 英文：`docs/en/mapping/<dept>/<topic>.md`
   - `<dept>` 对应目录：`constitutional`、`civil-commercial`、`administrative`、`economic`、`social`、`ecology`、`criminal`、`procedural`、`cross-department`。
 - **全国法律专题登记**：按[贡献指南](../../../CONTRIBUTING.md)与 [`docs/decisions.md`](../../../docs/decisions.md) 确立的实质建模准入红线（拒绝仅照搬单句固定罚款的浅层占位模型），将明确法源、条款与实质公开定理登记在 `data/semantic_coverage/<topic>.json`，执行 `python scripts/semantic_coverage.py` 并区分本次新建与补录。
-- **宪法本典**：查 `CnLaw/Semantics/Constitution/`、`Tests/Constitution/<章节>/<编号-条文名>.lean` 及验证登记，不因 `semantic_coverage.py` 显示未登记就重复形式化或补一个全国专题分片。
+- **宪法本典**：查 `CnLaw/Semantics/Constitution/` 下的条文及文件末尾的回归、`Tests/Constitution/` 下的跨条测试和验证登记，不因 `semantic_coverage.py` 显示未登记就重复形式化或补一个全国专题分片。
 - **独立专题笔记（按需）**：`docs/topics/<dept>/<topic>.md` 与 `docs/en/topics/<dept>/<topic>.md`。
 - **判例校准与回放位置**：历史 `scripts/judgments/*.lean` 仅作存量回归保留（只允许删除式迁出，CI 增量门禁拒绝新增或改写 `scripts/**/*.lean`，见 [`scripts/README.md`](../../../scripts/README.md)）；新的指导性案例校准或回放证明应直接放在所属 `CnLaw/Semantics/`、`CnLaw/Examples/` 或 `CnLawNormVerify/` 模块中。
 - **严禁在专题 PR 中手改以下全局自动生成热点与归档**（与 `.github/workflows/sync-status.yml` 和 `contributors.yml` 保持一致）：
