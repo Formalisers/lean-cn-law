@@ -124,6 +124,13 @@ theorem art30_requires_desertified_land (z : UnitResponsibilityZone → FactStat
     art30UnitResponsibility.expected .negated z l = (.negated, .negated) := by
   simp [art30UnitResponsibility, FactStatus.and]
 
+/-- 第30条双分量全称等式：对任意已沙化状态、八类区域与责任书下达状态锁定单位治理责任制范围与履行义务。 -/
+theorem art30_unit_responsibility_eq (d : FactStatus)
+    (z : UnitResponsibilityZone → FactStatus) (l : FactStatus) :
+    let anyZone := (art30Zones.expected.map z).foldr FactStatus.or .negated
+    let inRegime := d.and anyZone
+    art30UnitResponsibility.expected d z l = (inRegime, inRegime.and l) := rfl
+
 @[legal_model] def art31CollectiveCentralizedTreatment :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_012", "2018-10-26"⟩ (.ordinary 31) "1"
@@ -139,6 +146,12 @@ theorem art30_requires_desertified_land (z : UnitResponsibilityZone → FactStat
 theorem art31_voluntary_prerequisite (r d i : FactStatus) :
     (art31CollectiveCentralizedTreatment.expected r d .negated i).1 = .negated := by
   cases r <;> cases d <;> rfl
+
+/-- 第31条双分量全称等式：同时锁定自愿集中治理组织授权与折股/资本金补偿触发。 -/
+theorem art31_collective_centralized_treatment_eq (r d v i : FactStatus) :
+    let orgAuthorized := FactStatus.all [r, d, v]
+    art31CollectiveCentralizedTreatment.expected r d v i =
+      (orgAuthorized, orgAuthorized.and i) := rfl
 
 /-! ## 第32、33、36条：财政预算子项目、两阶段税收优惠不对称与科研优惠 -/
 
@@ -232,6 +245,14 @@ theorem art33_mandatory_vs_discretionary_tax_split :
     art33TaxPreference.expected .established (some .postIncomePhase) = (.negated, .established) ∧
     art33TaxPreference.expected .established none = (.undetermined, .undetermined) := by
   decide
+
+/-- 第33条第3款全称等式：对任意投资状态与全部三类阶段输入锁定投资阶段强制免税、收益后裁量免减及阶段未明未定。 -/
+theorem art33_tax_preference_eq (investing : FactStatus) :
+    art33TaxPreference.expected investing (some .investmentPhase) = (investing, .negated) ∧
+    art33TaxPreference.expected investing (some .postIncomePhase) = (.negated, investing) ∧
+    art33TaxPreference.expected investing none =
+      (investing.and .undetermined, investing.and .undetermined) :=
+  ⟨rfl, rfl, rfl⟩
 
 /-- 第36条明列给予资金补助、税费减免等政策优惠的六类科研与技术推广领域。 -/
 @[legal_model, legal_non_action] inductive Art36ResearchDomain where

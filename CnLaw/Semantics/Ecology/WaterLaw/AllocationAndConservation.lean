@@ -78,6 +78,15 @@ theorem art44_local_plan_requires_superior_plan (d s p a : FactStatus) :
       d = .established ∧ s = .established ∧ p = .established ∧ a = .established := by
   simp [art44SupplyDemandPlan, FactStatus.all, FactStatus.and_eq_established_iff]
 
+/-- 第44条全称分派等式：锁定全国/跨省、地方县级以上及层级未明三类分支的精确三态输出。 -/
+theorem art44_supply_demand_plan_eq (d s p a : FactStatus) :
+    art44SupplyDemandPlan.expected (some .nationalOrCrossProvincial) d s p a =
+      FactStatus.all [d, p, a] ∧
+    art44SupplyDemandPlan.expected (some .localCountyOrAbove) d s p a =
+      FactStatus.all [d, s, p, a] ∧
+    art44SupplyDemandPlan.expected none d s p a = .undetermined :=
+  ⟨rfl, rfl, rfl⟩
+
 /-! ## 第45、46条：流域水量分配方案、旱情调度预案、边界河流项目与年度调度 -/
 
 @[legal_model] structure Art45AllocationFacts where
@@ -124,6 +133,18 @@ theorem art45_boundary_project_iff (f : Art45AllocationFacts) :
       (f.conformsToAllocationPlan = .established ∧
        f.boundaryProjectApprovedBySuperiorOrBasin = .established) := by
   simp only [art45AllocationAndBoundary, or_est, not_est, FactStatus.and_eq_established_iff]
+
+/-- 第45条双分量全称等式：独立锁定第2款水量分配/旱情预案路径分派及第4款边界河流项目合规分量。 -/
+theorem art45_allocation_plan_eq (f : Art45AllocationFacts) :
+    (art45AllocationAndBoundary.expected f).1 =
+      (match f.isCrossProvincial with
+       | .established => f.draftedByBasinWithProvinces.and f.approvedByStateCouncilOrAuth
+       | .negated => f.draftedByCommonSuperiorWaterWithLocals.and f.approvedByCommonSuperiorGov
+       | .undetermined => .undetermined) ∧
+    (art45AllocationAndBoundary.expected f).2 =
+      f.onBoundaryRiver.not.or
+        (f.conformsToAllocationPlan.and f.boundaryProjectApprovedBySuperiorOrBasin) :=
+  ⟨rfl, rfl⟩
 
 @[legal_model] def art46AnnualDispatch :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
@@ -191,6 +212,19 @@ theorem art47_total_control_edges (k : Nat) :
       .established, none⟩).2 = .undetermined := by
   have h2 : ¬ (k + 1 ≤ k) := by omega
   simp [art47TotalAndQuotaControl, h2, FactStatus.ofBool, FactStatus.and]
+
+/-- 第47条双分量全称等式：同时锁定第2款省级行业定额四环节程序合规与第3款年度用水总量控制精确比较。 -/
+theorem art47_total_and_quota_eq (f : Art47QuotaFacts) :
+    (art47TotalAndQuotaControl.expected f).1 =
+      FactStatus.all
+        [f.draftedByProvincialSectorDept, f.approvedByProvincialWaterAndQualityDepts,
+         f.publishedByProvincialGov, f.filedWithNationalWaterAndQualityDepts] ∧
+    (art47TotalAndQuotaControl.expected f).2 =
+      f.annualPlanJointlyDrafted.and
+        (match f.annualUsage with
+         | some (used, cap) => FactStatus.ofBool (decide (used ≤ cap))
+         | none => .undetermined) :=
+  ⟨rfl, rfl⟩
 
 /-! ## 第48条：直接取水许可、水资源费及与第7条除外的跨条衔接 -/
 
@@ -295,6 +329,19 @@ theorem art49_surcharge_edges (q : Nat) :
   have hnle : ¬ (q + 1 ≤ q) := by omega
   simp [art49MeteringAndSurcharge, hlt, hnlt, hnle, FactStatus.ofBool, FactStatus.and]
 
+/-- 第49条双分量全称等式：对任意计量状态、计划用水量与定额水量（含缺失）精确锁定计划合规与超定额加价触发。 -/
+theorem art49_metering_and_surcharge_eq (f : Art49MeteringFacts) :
+    (art49MeteringAndSurcharge.expected f).1 =
+      f.metered.and
+        (match f.usageAndApprovedPlan with
+         | some (used, plan) => FactStatus.ofBool (decide (used ≤ plan))
+         | none => .undetermined) ∧
+    (art49MeteringAndSurcharge.expected f).2 =
+      (match f.usageAndQuota with
+       | some (used, quota) => FactStatus.ofBool (decide (quota < used))
+       | none => .undetermined) :=
+  ⟨rfl, rfl⟩
+
 @[legal_model] def art50AgriculturalSaving :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 50) "1"
@@ -343,6 +390,15 @@ theorem art51_phaseout_violation_iff (f : Art51IndustrialFacts) :
       f.stillProducingSellingOrUsingInBusiness = .established := by
   simp [art51IndustrialAndPhaseOut, FactStatus.all, FactStatus.and_eq_established_iff]
 
+/-- 第51条双分量全称等式：同时锁定第1款工业循环节水合规与第2款淘汰名录逾期违规分量。 -/
+theorem art51_industrial_and_phaseout_eq (f : Art51IndustrialFacts) :
+    (art51IndustrialAndPhaseOut.expected f).1 =
+      f.industrialWaterUse.not.or f.adoptsAdvancedRecycling ∧
+    (art51IndustrialAndPhaseOut.expected f).2 =
+      FactStatus.all [f.listedInPhaseOutCatalogue, f.pastPrescribedStopDeadline,
+        f.stillProducingSellingOrUsingInBusiness] :=
+  ⟨rfl, rfl⟩
+
 /-- 依次接收 `isCityGov`（是否属城市人民政府）及推广节水型生活用水器具、降低城市供水管网漏失率、
 加强城市污水集中处理、鼓励使用再生水四项措施履行状态。 -/
 @[legal_model] def art52UrbanSaving :
@@ -359,13 +415,26 @@ theorem art51_phaseout_violation_iff (f : Art51IndustrialFacts) :
          [promotesAppliances, reducesLeakage, strengthensSewageTreatment, promotesReclaimedWater]
      else .undetermined⟩
 
+/-- 第52条域外主体全称等式：对任意四项措施状态，非城市人民政府（`.negated`）或主体未明（`.undetermined`）均精确返回 `.undetermined`。 -/
+theorem art52_urban_saving_out_of_scope_eq (c a l s r : FactStatus) (hc : c ≠ .established) :
+    art52UrbanSaving.expected c a l s r = .undetermined := by
+  simp [art52UrbanSaving, hc]
+
+/-- 第52条域内主体全称等式：对城市人民政府（`.established`）及任意四项措施状态，输出精确等于四项措施三态合取。 -/
+theorem art52_urban_saving_in_scope_eq (a l s r : FactStatus) :
+    art52UrbanSaving.expected .established a l s r = FactStatus.all [a, l, s, r] := rfl
+
 theorem art52_urban_saving_iff (c a l s r : FactStatus) :
     (art52UrbanSaving.expected c a l s r = .established ↔
       c = .established ∧ a = .established ∧ l = .established ∧
       s = .established ∧ r = .established) ∧
     art52UrbanSaving.expected .established .established .established .negated .established =
-      .negated := by
-  refine ⟨?_, by decide⟩
+      .negated ∧
+    art52UrbanSaving.expected .undetermined .established .established .established .established =
+      .undetermined ∧
+    art52UrbanSaving.expected .negated .established .established .established .established =
+      .undetermined := by
+  refine ⟨?_, by decide, by decide, by decide⟩
   cases c <;> simp [art52UrbanSaving, FactStatus.all, FactStatus.and_eq_established_iff]
 
 @[legal_model] def art54DrinkingWaterImprovement :

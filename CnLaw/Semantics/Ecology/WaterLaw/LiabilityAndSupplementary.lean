@@ -237,6 +237,16 @@ theorem art66_fine_boundaries :
     (art66Sanction.expected .established .established off 2000000).2 = .negated := by
   decide
 
+/-- 第66条双分量全称等式：对任意职权、防洪法覆盖、两项违法行为与罚款金额锁定责令停止/清除与1万至5万元罚款区间。 -/
+theorem art66_sanction_eq (organ floodLawCovers : FactStatus)
+    (offense : Art66Offense → FactStatus) (fineFen : Nat) :
+    let anyOff := (offense .floodwayObstacleOrPlanting).or (offense .lakeOrUnapprovedRiverReclamation)
+    let trigger := (organ.and floodLawCovers.not).and anyOff
+    (art66Sanction.expected organ floodLawCovers offense fineFen).1 = trigger ∧
+    (art66Sanction.expected organ floodLawCovers offense fineFen).2 =
+      trigger.and (FactStatus.ofBool (decide (1000000 ≤ fineFen ∧ fineFen ≤ 5000000))) :=
+  ⟨rfl, rfl⟩
+
 @[legal_model] def art68EliminatedEquipmentSanction :
     LegalModel (FactStatus → FactStatus → Nat → FactStatus × FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_07_007", "2016-07-02"⟩ (.ordinary 68) "1"
@@ -263,6 +273,13 @@ theorem art68_fine_iff (d a : FactStatus) (n : Nat) :
       · exact False.elim (h (of_decide_eq_true hb))
     · intro ⟨_, _, h1, h2⟩
       exact False.elim (h ⟨h1, h2⟩)
+
+/-- 第68条双分量全称等式：锁定责令停止与2万至10万元罚款区间的全部三态输出。 -/
+theorem art68_eliminated_equipment_sanction_eq (d a : FactStatus) (n : Nat) :
+    (art68EliminatedEquipmentSanction.expected d a n).1 = d.and a ∧
+    (art68EliminatedEquipmentSanction.expected d a n).2 =
+      (d.and a).and (FactStatus.ofBool (decide (2000000 ≤ n ∧ n ≤ 10000000))) :=
+  ⟨rfl, rfl⟩
 
 /-! ## 第69条：违法取水罚款及第（一）项无证主体吊销许可证作用域错配 -/
 
@@ -322,6 +339,15 @@ theorem art69_unapproved_serious_revocation_mismatch :
     art69WithdrawalSanction.expected ⟨.established, .negated, .established, .established, .established, 10000000⟩ =
       (.established, .established) := by
   decide
+
+/-- 第69条双分量全称等式：对任意六字段事实锁定2万至10万元罚款合法性与情节严重吊销取水许可证可执行性。 -/
+theorem art69_withdrawal_sanction_eq (f : Art69Facts) :
+    let trig := f.competentOrgan.and (f.unapprovedWithdrawal.or f.nonCompliantWithdrawal)
+    (art69WithdrawalSanction.expected f).1 =
+      trig.and (FactStatus.ofBool (decide (2000000 ≤ f.fineFen ∧ f.fineFen ≤ 10000000))) ∧
+    (art69WithdrawalSanction.expected f).2 =
+      (trig.and f.seriousCircumstances).and f.holdsExistingPermit :=
+  ⟨rfl, rfl⟩
 
 /-! ## 第70条：水资源费按日千分之二滞纳金封顶冲突（d=500 vs 501）与部分滞纳计罚分歧 -/
 
@@ -485,6 +511,18 @@ theorem art72_admin_fine_boundaries (n : Nat) :
     · intro h12
       exact False.elim (h h12)
 
+/-- 第72条四分量全称等式：对任意输入独立锁定刑责、非罪1万至5万元行政罚款、治安处罚与民事赔偿。 -/
+theorem art72_liability_eq (f : Art72Facts) :
+    let anyOff := (f.offense .damageWaterFacility).or (f.offense .hazardActivityInProtectionZone)
+    (art72Liability.expected f).1 = anyOff.and f.crimeEstablished ∧
+    (art72Liability.expected f).2.1 =
+      (FactStatus.all
+        [anyOff, f.crimeEstablished.not, f.floodLawCovers.not, f.localWaterOrBasinOrgan]).and
+        (FactStatus.ofBool (decide (1000000 ≤ f.fineFen ∧ f.fineFen ≤ 5000000))) ∧
+    (art72Liability.expected f).2.2.1 = anyOff.and f.violatesPublicSecurityLaw ∧
+    (art72Liability.expected f).2.2.2 = anyOff.and f.causesLossToOthers :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
 @[legal_model] structure Art73ExpressRemedies where
   criminalLiability : FactStatus
   /-- 第73条字面未规定的非罪行政罚款通道，negated 仅表示本条未列明，非否定其他法律适用。 -/
@@ -509,6 +547,10 @@ theorem art73_non_criminal_literal_silence :
     art73EmbezzlementOrTheft.expected .established .negated =
       ⟨.negated, .negated, .negated⟩ := by
   decide
+
+/-- 第73条全称等式：对任意违法与犯罪状态锁定刑责合取与本条字面未列明的两项非罪通道。 -/
+theorem art73_embezzlement_eq (u c : FactStatus) :
+    art73EmbezzlementOrTheft.expected u c = ⟨u.and c, .negated, .negated⟩ := rfl
 
 @[legal_model] def art74DisputeViolence :
     LegalModel (FactStatus → FactStatus → FactStatus → FactStatus × FactStatus) :=
