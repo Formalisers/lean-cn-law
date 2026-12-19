@@ -100,6 +100,13 @@ class BuildBatchTests(unittest.TestCase):
                     stream_build=f"lake build cnlaw-audit and {len(modules)} explicit modules",
                 )
 
+    def test_only_shared_ci_builds_keep_the_worker_path(self) -> None:
+        self.platform.name = "posix"
+        command = "lake env lean --stdin"
+        self.assertEqual(verify.lean_cmd(command)[:2], ["bash", "-lc"])
+        self.platform.environ["CNLAW_CI_LAKE"] = "/opt/elan/bin/lake"
+        self.assertEqual(verify.lean_cmd(command), ["bash", "-c", command])
+
 
 class BuildTraceTests(unittest.TestCase):
     def test_streamed_build_keeps_failure_and_stdout_visible(self) -> None:
@@ -110,13 +117,6 @@ class BuildTraceTests(unittest.TestCase):
                 verify.run_cmd(command, stream_build="fixture build")
             self.assertIsNone(run.call_args.kwargs["stdout"])
             self.assertEqual(run.call_args.kwargs["stderr"], subprocess.STDOUT)
-
-    def test_only_shared_ci_builds_keep_the_worker_path(self) -> None:
-        self.platform.name = "posix"
-        command = "lake env lean --stdin"
-        self.assertEqual(verify.lean_cmd(command)[:2], ["bash", "-lc"])
-        self.platform.environ["CNLAW_CI_LAKE"] = "/opt/elan/bin/lake"
-        self.assertEqual(verify.lean_cmd(command), ["bash", "-c", command])
 
 
 class NormVerifyAxiomAuditAndCorpusShardsTests(unittest.TestCase):
