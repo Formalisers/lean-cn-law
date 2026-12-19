@@ -318,7 +318,7 @@ private def absentAfter : LineageSide := { laterSide with archive := some [], pr
 article_lineage addedArticle from absentBefore to laterSide where [.inserted (newNode [])]
 article_lineage deletedArticle from earlierSide to absentAfter where [.removed (oldNode [])]
 
-formalized_article secondOrigin retained_from .enacted1982 where
+formalized_article secondOrigin retained_from .enacted1982 through .amended1993 where
   | S secondSentence source 7 "1"
     | NOUN "甲" =>
         model_word root_field label : String := "甲" =>
@@ -359,3 +359,25 @@ article_lineage mixed from earlierSide to laterSide where
 #guard !{ deletedArticle with next := { laterSide with projections := [] } }.complete
 #guard !{ joined with changes := [.merged (oldNode []) (oldNode []) (newNode [])] }.complete
 #guard !{ separated with changes := [.split (oldNode []) (newNode []) (newNode [])] }.complete
+
+-- The interval selects actual trees. The separate boundary check reads them
+-- without manufacturing a sentence on either side of the interval.
+formalized_article successorFixture retained_from .amended1999 through .amended2004 where
+  | S successorSentence source 8 "1"
+    | NOUN "甲" =>
+        model_word root_field label : String := secondSentence.label =>
+          { explanation := "测试中沿用旧树的值。", value := .term label }
+    | PUNCT "。"
+
+#guard (secondOrigin .amended1993).length == 1 && (secondOrigin .amended1999).isEmpty
+#guard (successorFixture .amended1993).isEmpty && (successorFixture .amended1999).length == 1
+#guard (successorFixture .amended2004).length == 1 && (successorFixture .amended2018).isEmpty
+private def intervalTrees := [secondOrigin.reviewProjection, successorFixture.reviewProjection]
+private def lastOld : LineageSide :=
+  ⟨⟨"cn_01_001", "1993-03-29"⟩, some [editionFamily.source .amended1993 7 "1" "甲。"], intervalTrees⟩
+private def firstNew : LineageSide :=
+  ⟨⟨"cn_01_001", "1999-03-15"⟩, some [editionFamily.source .amended1999 8 "1" "甲。"], intervalTrees⟩
+article_lineage boundary from lastOld to firstNew where
+  [.retained ⟨7, `secondSentence, []⟩ ⟨8, `successorSentence, []⟩]
+#guard !{ boundary with changes := [] }.complete
+#guard !{ boundary with next := { firstNew with projections := [secondOrigin.reviewProjection] } }.complete

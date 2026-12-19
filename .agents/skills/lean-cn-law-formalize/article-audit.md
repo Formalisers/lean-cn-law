@@ -28,6 +28,10 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 ## 条文沿革
 
+`retained_from … through …` 选出登记版次，含首尾。条文上的范围是句子的默认值，句子另写范围时按句子的声明选版，句内分支用 `node_version`。没有 `through` 时只沿有窗口证据的连续版次选择。范围本身不证明某个解释适用于全部版次。
+
+`article_lineage` 是读取已生成树的独立命令，不能嵌在上述范围里，也不能用来生成缺失的版次。看下方测试的 `boundary`。合成的第 7 条沿用至 1993 版，第 8 条从 1999 版沿用至 2004 版，两段分别生成树，再用 `.retained` 标出 1993 版到 1999 版的对应。删掉关系或去掉新版投影都不能通过。比较的是节点原文和结构，模型值的复用仍在树内明写。
+
 先独立核两版档案，再取两端的完整 `reviewProjection`。明确沿用同一条文时，条号变化不另造对象。原文未变时，`locate_sources` 可用 `RetainedArchive` 明写原条号、目标版键和目标条号，逐版查唯一原文。仅有同文、同号或同一法律的版次范围都不能证明延续。改义另附来源和适用范围，用相应版次的读法验证。合并、拆分本身不传递解释或证明。
 
 跨条回归放在 [ConstitutionSourceRelocation.lean](../../../Tests/Constitution/ConstitutionSourceRelocation.lean) 这类已登记的测试中。两端各给 `LineageSide`，包括版次、独立核对的原文列表和投影。按投影顺序给原文，不能拿被测树填预期。仅当核实该版无此条时用 `some []`，缺档用 `none`，检查应失败。标记用各端的条号、句键和从零起算的子节点路径，空路径选整句，不能只凭此前的序号套到新版。
