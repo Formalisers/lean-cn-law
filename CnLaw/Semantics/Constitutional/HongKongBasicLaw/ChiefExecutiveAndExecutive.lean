@@ -101,16 +101,18 @@ theorem art45_appointment_by_cpg_mandatory (f : Art45Facts)
   simp [art45CeSelectionAndAppointment, LegalModel.literal, hnoappt,
     FactStatus.all, fs_and_negated, fs_negated_and]
 
-/-- 第 46 条：行政长官任期五年与连任一次限制要件。 -/
+/-- 第 46 条：行政长官任期五年与连任一次限制要件（含 2005 年释法五年任期选委会制度历史适用域与修改后产生办法转接）。 -/
 @[legal_model] structure Art46Facts where
   termYears : Nat
   priorConsecutiveTermsServed : Nat
   isReplacementAfterMidtermVacancy : Bool
+  underUnamendedFiveYearEcRegime : FactStatus
   predecessorRemainingMonths : Option Nat
+  amendedSelectionMethodTermMonths : Option Nat
   proposedReplacementTermMonths : Nat
   deriving DecidableEq, Repr
 
-/-- 第 46 条判定结果：包含正常任期合规性、连任资格、以及补选行政长官任期月数的两项读法（字面60个月 vs 2005年释法剩余任期）。 -/
+/-- 第 46 条判定结果：包含正常任期合规性、连任资格、以及补选行政长官任期月数的两项读法（字面60个月 vs 2005年释法：旧五年任期选委会制取剩余任期，产生办法修改后转依新办法或待核）。 -/
 @[legal_model] structure Art46Outcome where
   regularFiveYearTermCompliant : FactStatus
   eligibleForConsecutiveTerm : FactStatus
@@ -122,16 +124,20 @@ theorem art45_appointment_by_cpg_mandatory (f : Art45Facts)
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 46) "1"
       "香港特别行政区行政长官任期五年，可连任一次。")
-    "行政长官正常任期为五年，最多连续任职两届（已连续任职达两届即不得直接连任）；任内缺位补选产生的新行政长官任期长度存在字面五年与2005年全国人大常委会释法剩余任期两项对照读法。"
-    "连续任期计算与缺位补选任期是否计入一届均须结合2005年全国人大常委会关于第53条第2款的解释由法学专家复核确认。"
+    "行政长官正常任期为五年，最多连续任职两届（已连续任职达两届即不得直接连任）；任内缺位补选产生的新行政长官任期长度存在字面五年与2005年全国人大常委会释法两项对照读法：后者仅在2007年前未按附件一修改的五年任期选举委员会制度下直接确定为原行政长官剩余任期，若2007年后行政长官产生办法经依法修改则须转由修改后的产生办法确定（未输入新办法月数或制度未明时保持 `none` 待核）。"
+    "2005年4月27日全国人大常委会关于第53条第2款的解释末段明确区分2007年前五年任期选委会制度与2007年后产生办法修改情形；本模型不主张修改后新制必然给出不同月数，而在未输入新规时保持待核；连续任期计算与补选任期是否计入一届交由法学专家复核。"
     (fun f =>
       let regularOk := FactStatus.ofBool (decide (f.termYears == 5))
       let reelectOk := FactStatus.ofBool (decide (f.priorConsecutiveTermsServed ≤ 1))
       let repLit := if f.isReplacementAfterMidtermVacancy then some 60 else some (f.termYears * 12)
-      let repNpcsc := if f.isReplacementAfterMidtermVacancy then f.predecessorRemainingMonths
-        else some (f.termYears * 12)
+      let repNpcsc :=
+        if !f.isReplacementAfterMidtermVacancy then some (f.termYears * 12)
+        else match f.underUnamendedFiveYearEcRegime with
+          | .established => f.predecessorRemainingMonths
+          | .negated => f.amendedSelectionMethodTermMonths
+          | .undetermined => none
       ⟨regularOk, reelectOk, repLit, repNpcsc⟩)
-    (externalFacts := ["任期年数", "此前连续已任职届数", "是否属任期内缺位补选", "原行政长官剩余任期月数"])
+    (externalFacts := ["任期年数", "此前连续已任职届数", "是否属任期内缺位补选", "是否处于2007年前未修改之五年任期选委会制度（已修改为 negated，未明为 undetermined）", "原行政长官剩余任期月数", "产生办法修改后新办法另行规定的补选任期月数（未输入时为 none）"])
 
 theorem art46_blocks_third_consecutive_term (f : Art46Facts)
     (h2 : 2 ≤ f.priorConsecutiveTermsServed) :
@@ -190,7 +196,7 @@ theorem art47_asset_declaration_requires_cfa_chief_justice (f : Art47Facts)
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 48) "1"
       "香港特别行政区行政长官行使下列职权：\n（一）领导香港特别行政区政府；\n（二）负责执行本法和依照本法适用于香港特别行政区的其他法律；\n（三）签署立法会通过的法案，公布法律；\n签署立法会通过的财政预算案，将财政预算、决算报中央人民政府备案；\n（四）决定政府政策和发布行政命令；\n（五）提名并报请中央人民政府任命下列主要官员：各司司长、副司长，各局局长，廉政专员，审计署署长，警务处处长，入境事务处处长，海关关长；建议中央人民政府免除上述官员职务；\n（六）依照法定程序任免各级法院法官；\n（七）依照法定程序任免公职人员；\n（八）执行中央人民政府就本法规定的有关事务发出的指令；\n（九）代表香港特别行政区政府处理中央授权的对外事务和其他事务；\n（十）批准向立法会提出有关财政收入或支出的动议；\n（十一）根据安全和重大公共利益的考虑，决定政府官员或其他负责政府公务的人员是否向立法会或其属下的委员会作证和提供证据；\n（十二）赦免或减轻刑事罪犯的刑罚；\n（十三）处理请愿、申诉事项。")
     "第48条明列行政长官十三项职权，其中第（五）项限定八类主要官员须由行政长官提名报请中央人民政府任命或建议免除，第（十一）项允许基于安全和重大公共利益考量决定官员是否向立法会作证供证。"
-    "各项职权的具体程序限制分别受第49、56、88至90条等专门条款制约。"
+    "各项职权的具体程序限制分别受第49、56、88至90条等专门条款制约。另注分款定位差异：官方正文连续列举十三项不另分款（故本模型按 `paragraph \"1\"` 整段绑定），仓库自动生成骨架 `CnLawNational/S/Constitutional/S017/Part001.lean` 因原始文本换行切分将第（四）至（十三）项归入第2款，两者对应同一条完整十三项正文。第（十一）项“安全和重大公共利益”系并列合取还是择一满足，交由法学专家复核。"
     [.leadGovernment, .executeBasicLawAndApplicableLaws, .signBillsAndBudgetsAndFileWithCpg,
      .decidePoliciesAndIssueExecutiveOrders, .nominateAndRecommendRemovalOfPrincipalOfficials,
      .appointAndRemoveJudgesPerLaw, .appointAndRemovePublicOfficeHoldersPerLaw,
@@ -245,7 +251,7 @@ theorem art48_testimony_privilege_requires_security_or_vital_interest (f : Art48
   simp [art48CePowerExercise, LegalModel.withExpected, art48CePowers, LegalModel.literal,
     hp, FactStatus.ofBool, FactStatus.all_eq_established_iff]
 
-/-- 第 49 条：法案三个月内发回重议与三分之二全体议员再次通过后一个月内签署或按第 50 条处理要件。 -/
+/-- 第 49 条：法案三个月内发回重议与三分之二全体议员再次通过后一个月内签署或依法按第 50 条处理要件。 -/
 @[legal_model] structure Art49Facts where
   billPassedDate : Ymd
   returnActionDate : Ymd
@@ -255,6 +261,7 @@ theorem art48_testimony_privilege_requires_security_or_vital_interest (f : Art48
   signActionDate : Ymd
   ceSignsAndPromulgates : FactStatus
   ceInvokesArt50Dissolution : FactStatus
+  art50DissolutionLawful : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] structure Art49Outcome where
@@ -276,36 +283,34 @@ def twoThirdsAllMembersRule : VoteRule :=
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 49) "1"
       "香港特别行政区行政长官如认为立法会通过的法案不符合香港特别行政区的整体利益，可在三个月内将法案发回立法会重议，立法会如以不少于全体议员三分之二多数再次通过原案，行政长官必须在一个月内签署公布或按本法第五十条的规定处理。")
-    "行政长官认为法案不符合整体利益可在三个公历月内发回重议；立法会以不少于全体议员三分之二多数再次通过原案的，行政长官必须在一个公历月内签署公布或依第50条处理。"
-    "三个月与一个月均按公历加月（无对应日取月末）计算；第50条分支是否合法可用须另结合第50条一任仅限解散一次上限检验。"
+    "行政长官认为法案不符合整体利益可在三个公历月内发回重议；立法会以不少于全体议员三分之二多数再次通过原案的，行政长官必须在一个公历月内签署公布，或者在依法具备第50条解散资格的前提下援引第50条处理（仅声称援引但不具备第50条合法解散资格不能替代一个月内签署公布）。"
+    "三个月与一个月均按公历加月（无对应日取月末）计算；单独调用本条时须由 `art50DissolutionLawful` 传入第50条合法性核定结果，同案端到端联立检验见下方 `art49And50JointDisposition`；第52条第（二）项另管解散重选后仍拒签的必须辞职后果，本条不将两条结论推广为全部后续处置。"
     (fun f =>
       let ret3m := withinCalendarMonths f.billPassedDate f.returnActionDate 3
       let retOk := f.deemedIncompatibleWithOverallInterests.and ret3m
-      let repassed := match evaluateVote twoThirdsAllMembersRule f.repassTally with
-        | some .approved => .established
-        | some .rejected | some .quorumNotMet => .negated
-        | none => .undetermined
+      let repassed := voteOutcomeToStatus twoThirdsAllMembersRule f.repassTally
       let sign1m := withinCalendarMonths f.repassDate f.signActionDate 1
+      let lawfulArt50 := f.ceInvokesArt50Dissolution.and f.art50DissolutionLawful
       let postOk := repassed.not.or
-        ((f.ceSignsAndPromulgates.and sign1m).or f.ceInvokesArt50Dissolution)
+        ((f.ceSignsAndPromulgates.and sign1m).or lawfulArt50)
       ⟨ret3m, retOk, repassed, sign1m, postOk⟩)
     (assumptions := ["“三个月内”“一个月内”按公历加月（`Ymd.addMonthsClamped?`）含截止当日计算；全体议员三分之二多数由 `VotingThreshold.atLeastTwoThirds`（分母为全体议员人数 `eligibleTotal`）精确刻画。"])
-    (externalFacts := ["法案通过日与发回日", "行政长官是否认为不符合整体利益", "重议表决票数", "再次通过日、签署日以及是否签署公布或援引第50条"])
+    (externalFacts := ["法案通过日与发回日", "行政长官是否认为不符合整体利益", "重议表决票数", "再次通过日、签署日，是否签署公布，是否援引第50条以及第50条解散资格是否合法成立"])
 
 theorem art49_three_month_and_one_month_calendar_boundaries :
     let passTally : Tally := { total := 90, present := 90, yes := 60 }
     (art49BillReturnAndRepass.expected
       ⟨⟨2024, 1, 31⟩, ⟨2024, 4, 30⟩, .established, passTally, ⟨2024, 1, 31⟩, ⟨2024, 2, 29⟩,
-       .established, .negated⟩).returnWithinThreeMonths = .established ∧
+       .established, .negated, .negated⟩).returnWithinThreeMonths = .established ∧
     (art49BillReturnAndRepass.expected
       ⟨⟨2024, 1, 31⟩, ⟨2024, 5, 1⟩, .established, passTally, ⟨2024, 1, 31⟩, ⟨2024, 2, 29⟩,
-       .established, .negated⟩).returnWithinThreeMonths = .negated ∧
+       .established, .negated, .negated⟩).returnWithinThreeMonths = .negated ∧
     (art49BillReturnAndRepass.expected
       ⟨⟨2024, 1, 31⟩, ⟨2024, 4, 30⟩, .established, passTally, ⟨2024, 1, 31⟩, ⟨2024, 2, 29⟩,
-       .established, .negated⟩).signWithinOneMonth = .established ∧
+       .established, .negated, .negated⟩).signWithinOneMonth = .established ∧
     (art49BillReturnAndRepass.expected
       ⟨⟨2024, 1, 31⟩, ⟨2024, 4, 30⟩, .established, passTally, ⟨2024, 1, 31⟩, ⟨2024, 3, 1⟩,
-       .established, .negated⟩).signWithinOneMonth = .negated := by
+       .established, .negated, .negated⟩).signWithinOneMonth = .negated := by
   decide
 
 /-- 第 50 条：解散立法会的实体事由、协商失败、征询行政会议与一任一次上限要件。 -/
@@ -343,28 +348,101 @@ theorem art49_three_month_and_one_month_calendar_boundaries :
     ])
     (externalFacts := ["是否拒绝签署再次通过法案或预算案/重要法案遭拒", "经协商是否仍不能达成一致", "解散前是否征询行政会议意见", "本任期已解散立法会次数"])
 
-/-- 跨条结构定理（第 49 条与第 50 条第 2 款联动）：
-当行政长官在本任期内已经解散过一次立法会（`dissolutionsUsedInCurrentTerm ≥ 1`）时，第 50 条解散权已耗尽；
-此时若立法会再以不少于全体议员三分之二多数再次通过发回原案，行政长官无法再走第 50 条解散分支，
-在联立两条款下仅余“在一个公历月内签署公布”唯一合法出口。 -/
+/-- 第 49 条与第 50 条同案联合评估输入：将同一法案发回重议与第 50 条解散上限绑定于同一事件记录，避免跨函数脱节。 -/
+@[legal_model] structure Art49And50JointFacts where
+  billPassedDate : Ymd
+  returnActionDate : Ymd
+  deemedIncompatibleWithOverallInterests : FactStatus
+  repassTally : Tally
+  repassDate : Ymd
+  signActionDate : Ymd
+  ceSignsAndPromulgates : FactStatus
+  ceInvokesArt50Dissolution : FactStatus
+  refusedToSignRepassedBill : FactStatus
+  legCoRefusedBudgetOrImportantBill : FactStatus
+  consultationsFailedToReachConsensus : FactStatus
+  consultedExecutiveCouncilBeforehand : FactStatus
+  dissolutionsUsedInCurrentTerm : Nat
+  deriving DecidableEq, Repr
+
+@[legal_model] structure Art49And50JointOutcome where
+  art49Outcome : Art49Outcome
+  art50Outcome : Art50Outcome
+  jointPostRepassCompliance : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art49And50JointDisposition : LegalModel (Art49And50JointFacts → Art49And50JointOutcome) :=
+  art49BillReturnAndRepass.withExpected
+    (fun j =>
+      let out50 := art50DissolutionOfLegCo.expected
+        ⟨j.refusedToSignRepassedBill, j.legCoRefusedBudgetOrImportantBill,
+         j.consultationsFailedToReachConsensus, j.consultedExecutiveCouncilBeforehand,
+         j.dissolutionsUsedInCurrentTerm⟩
+      let out49 := art49BillReturnAndRepass.expected
+        ⟨j.billPassedDate, j.returnActionDate, j.deemedIncompatibleWithOverallInterests,
+         j.repassTally, j.repassDate, j.signActionDate, j.ceSignsAndPromulgates,
+         j.ceInvokesArt50Dissolution, out50.canLawfullyDissolveLegCo⟩
+      ⟨out49, out50, out49.postRepassCompliance⟩)
+    "同案联立第49条与第50条：将第50条实际核定的合法解散资格 `canLawfullyDissolveLegCo` 直接传导至第49条重议后合规判定；本任期解散次数已满时，无论行政长官是否声称援引第50条解散，均仅余一个月内签署公布唯一合规出口。"
+    "本联合模型仅刻画第49条与第50条之间的处置边界；解散立法会重选后重选立法会仍以全体三分之二通过原案且行政长官仍拒签的必须辞职后果，由第52条第（二）项单独管辖，不得将本两条结论推广为全部宪制处置。"
+
+/-- 跨条结构定理（第 49 条与第 50 条第 2 款同案联立，对任意援引状态均成立）：
+当行政长官在本任期内已经解散过一次立法会（`dissolutionsUsedInCurrentTerm ≥ 1`）且立法会再以不少于全体议员三分之二多数再次通过发回原案时，
+无论 `ceInvokesArt50Dissolution` 取 `.established`、`.negated` 或 `.undetermined`，第 50 条解散权均已被否定，
+同案联合合规成立当且仅当行政长官在一个公历月内签署公布，联合合规被否定当且仅当未签署公布或逾期签署。 -/
 theorem art49_art50_single_dissolution_cap_forces_signature
-    (f49 : Art49Facts) (f50 : Art50Facts)
-    (hused : 1 ≤ f50.dissolutionsUsedInCurrentTerm)
-    (hrepass : (art49BillReturnAndRepass.expected f49).repassedByTwoThirdsOfAllMembers = .established)
-    (hnoArt50 : f49.ceInvokesArt50Dissolution = .negated) :
-    (art50DissolutionOfLegCo.expected f50).canLawfullyDissolveLegCo = .negated ∧
-    ((art49BillReturnAndRepass.expected f49).postRepassCompliance = .established ↔
-      f49.ceSignsAndPromulgates = .established ∧
-      (art49BillReturnAndRepass.expected f49).signWithinOneMonth = .established) := by
-  have hcap : ¬ f50.dissolutionsUsedInCurrentTerm = 0 := by omega
-  constructor
-  · simp [art50DissolutionOfLegCo, LegalModel.literal, hcap, FactStatus.ofBool,
-      FactStatus.all, fs_and_negated, fs_negated_and]
-  · have hsimp : (art49BillReturnAndRepass.expected f49).postRepassCompliance =
-        f49.ceSignsAndPromulgates.and (art49BillReturnAndRepass.expected f49).signWithinOneMonth := by
-      simp only [art49BillReturnAndRepass, LegalModel.literal] at hrepass ⊢
-      simp [hrepass, hnoArt50, FactStatus.not, fs_negated_or, fs_or_negated]
+    (j : Art49And50JointFacts)
+    (hused : 1 ≤ j.dissolutionsUsedInCurrentTerm)
+    (hrepass : voteOutcomeToStatus twoThirdsAllMembersRule j.repassTally = .established) :
+    (art49And50JointDisposition.expected j).art50Outcome.canLawfullyDissolveLegCo = .negated ∧
+    ((art49And50JointDisposition.expected j).jointPostRepassCompliance = .established ↔
+      j.ceSignsAndPromulgates = .established ∧
+      withinCalendarMonths j.repassDate j.signActionDate 1 = .established) ∧
+    ((art49And50JointDisposition.expected j).jointPostRepassCompliance = .negated ↔
+      j.ceSignsAndPromulgates = .negated ∨
+      withinCalendarMonths j.repassDate j.signActionDate 1 = .negated) := by
+  have hcap : ¬ j.dissolutionsUsedInCurrentTerm = 0 := by omega
+  have h50 : (art49And50JointDisposition.expected j).art50Outcome.canLawfullyDissolveLegCo = .negated := by
+    simp [art49And50JointDisposition, art50DissolutionOfLegCo, LegalModel.withExpected,
+      LegalModel.literal, hcap, FactStatus.ofBool, FactStatus.all, fs_and_negated, fs_negated_and]
+  refine ⟨h50, ?_, ?_⟩
+  · have hsimp : (art49And50JointDisposition.expected j).jointPostRepassCompliance =
+        j.ceSignsAndPromulgates.and (withinCalendarMonths j.repassDate j.signActionDate 1) := by
+      simp only [art49And50JointDisposition, art49BillReturnAndRepass, LegalModel.withExpected,
+        LegalModel.literal] at h50 ⊢
+      simp [h50, hrepass, FactStatus.not, fs_negated_or, fs_and_negated, fs_or_negated]
     rw [hsimp, FactStatus.and_eq_established_iff]
+  · have hsimp : (art49And50JointDisposition.expected j).jointPostRepassCompliance =
+        j.ceSignsAndPromulgates.and (withinCalendarMonths j.repassDate j.signActionDate 1) := by
+      simp only [art49And50JointDisposition, art49BillReturnAndRepass, LegalModel.withExpected,
+        LegalModel.literal] at h50 ⊢
+      simp [h50, hrepass, FactStatus.not, fs_negated_or, fs_and_negated, fs_or_negated]
+    rw [hsimp, fs_and_eq_negated_iff]
+
+/-- 第 49、50 条同案对照回归定理：
+2025-01-01 通过、02-01 发回、03-01 以 60/90 再次通过，未签且 04-02 声称援引解散（拒签、协商失败、已征询均成立）：
+（1）本任解散 0 次时：第 50 条合法解散且联合合规为 `.established`（保留首次合法解散）；
+（2）本任解散 1 次时：即使声称援引第 50 条，第 50 条为 `.negated` 且联合合规亦转为 `.negated`；
+（3）本任解散 1 次但于 04-01 按期签署公布时：联合合规为 `.established`（保留按期签署）。 -/
+theorem art49_art50_joint_cap_and_lawful_contrasts :
+    let passTally : Tally := { total := 90, present := 60, yes := 60 }
+    let firstDissolution : Art49And50JointFacts :=
+      ⟨⟨2025, 1, 1⟩, ⟨2025, 2, 1⟩, .established, passTally, ⟨2025, 3, 1⟩, ⟨2025, 4, 2⟩,
+       .negated, .established, .established, .negated, .established, .established, 0⟩
+    let exhaustedClaimingDissolution : Art49And50JointFacts :=
+      { firstDissolution with dissolutionsUsedInCurrentTerm := 1 }
+    let exhaustedTimelySigned : Art49And50JointFacts :=
+      { exhaustedClaimingDissolution with
+        signActionDate := ⟨2025, 4, 1⟩
+        ceSignsAndPromulgates := .established
+        ceInvokesArt50Dissolution := .negated
+        refusedToSignRepassedBill := .negated }
+    (art49And50JointDisposition.expected firstDissolution).art50Outcome.canLawfullyDissolveLegCo = .established ∧
+    (art49And50JointDisposition.expected firstDissolution).jointPostRepassCompliance = .established ∧
+    (art49And50JointDisposition.expected exhaustedClaimingDissolution).art50Outcome.canLawfullyDissolveLegCo = .negated ∧
+    (art49And50JointDisposition.expected exhaustedClaimingDissolution).jointPostRepassCompliance = .negated ∧
+    (art49And50JointDisposition.expected exhaustedTimelySigned).jointPostRepassCompliance = .established := by
+  decide
 
 /-- 第 51 条：预算案遭拒申请临时拨款与立法会解散期间按上一财年开支标准批准短期临时拨款要件。 -/
 @[legal_model] structure Art51Facts where
@@ -478,17 +556,23 @@ theorem art52_any_ground_triggers_mandatory_resignation (f : Art52Facts)
     ("律政司长", .secretaryOfJustice)
   ]
 
-/-- 第 53 条：临时代理顺位选择与缺位六个月补选期限要件。 -/
+/-- 第 53 条：临时代理顺位选择（三态可履职输入）与缺位六个月补选期限要件。 -/
 @[legal_model] structure Art53Facts where
-  adminSecretaryAvailable : Bool
-  financeSecretaryAvailable : Bool
-  justiceSecretaryAvailable : Bool
+  adminSecretaryAvailable : FactStatus
+  financeSecretaryAvailable : FactStatus
+  justiceSecretaryAvailable : FactStatus
   vacancyDate : Ymd
   newCeSelectedDate : Ymd
   deriving DecidableEq, Repr
 
+/-- 第 53 条判定结果：
+`actingOfficial` 与 `actingDesignationStatus` 共同三态刻画临时代理指定：
+（1）高位顺位确证可履职时返回 `(some official, .established)`；
+（2）三司司长均确证不能履职时返回 `(none, .negated)`；
+（3）遇首位未查明顺位且此前顺位均已否定时返回 `(none, .undetermined)`，绝不静默跳过或误指定。 -/
 @[legal_model] structure Art53Outcome where
   actingOfficial : Option Art53ActingOfficial
+  actingDesignationStatus : FactStatus
   selectedWithinSixMonths : FactStatus
   deriving DecidableEq, Repr
 
@@ -496,30 +580,42 @@ theorem art52_any_ground_triggers_mandatory_resignation (f : Art52Facts)
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 53) "2"
       "行政长官缺位时，应在六个月内依本法第四十五条的规定产生新的行政长官。行政长官缺位期间的职务代理，依照上款规定办理。")
-    "按政务司长→财政司长→律政司长顺位选取首位可履职官员临时代理；行政长官缺位须在六个公历月内依第45条产生新行政长官。"
-    "若三司司长均不能履职返回 `none`（留待外部安排）；六个公历月以 `Ymd.addMonthsClamped? 6` 精确计算。"
+    "按政务司长→财政司长→律政司长顺位选取首位确证可履职官员临时代理；若某顺位可履职状态尚为 `.undetermined` 且此前顺位均已否定，代理结果保持 `(none, .undetermined)` 而不越级顺延；行政长官缺位须在六个公历月内依第45条产生新行政长官。"
+    "若三司司长均确证不能履职返回 `(none, .negated)`（留待外部安排）；六个公历月以 `Ymd.addMonthsClamped? 6` 精确计算。"
     (fun f =>
-      let acting :=
-        if f.adminSecretaryAvailable then some .administrativeSecretary
-        else if f.financeSecretaryAvailable then some .financialSecretary
-        else if f.justiceSecretaryAvailable then some .secretaryOfJustice
-        else none
-      ⟨acting, withinCalendarMonths f.vacancyDate f.newCeSelectedDate 6⟩)
+      let (acting, status) :=
+        match f.adminSecretaryAvailable with
+        | .established => (some .administrativeSecretary, FactStatus.established)
+        | .undetermined => (none, FactStatus.undetermined)
+        | .negated =>
+          match f.financeSecretaryAvailable with
+          | .established => (some .financialSecretary, FactStatus.established)
+          | .undetermined => (none, FactStatus.undetermined)
+          | .negated =>
+            match f.justiceSecretaryAvailable with
+            | .established => (some .secretaryOfJustice, FactStatus.established)
+            | .undetermined => (none, FactStatus.undetermined)
+            | .negated => (none, FactStatus.negated)
+      ⟨acting, status, withinCalendarMonths f.vacancyDate f.newCeSelectedDate 6⟩)
     (methods := [.literal, .systematic])
     (supporting := [art53ActingOrder.asRelatedSupport "第1款规定政务司长、财政司长、律政司长依次临时代理顺位。"])
     (assumptions := ["六个月补选期限采用 `CnLaw.Kernel.TimePeriod.Ymd.addMonthsClamped? 6` 精确公历月运算，含截止当日。"])
-    (externalFacts := ["三司司长可履职状态", "行政长官缺位日与新行政长官产生日"])
+    (externalFacts := ["三司司长可履职状态（三态 FactStatus）", "行政长官缺位日与新行政长官产生日"])
 
 theorem art53_acting_order_and_six_month_boundary :
-    (art53ActingAndVacancyReplacement.expected ⟨true, true, true, ⟨2025, 3, 12⟩, ⟨2025, 9, 12⟩⟩) =
-      ⟨some .administrativeSecretary, .established⟩ ∧
-    (art53ActingAndVacancyReplacement.expected ⟨false, true, true, ⟨2025, 3, 12⟩, ⟨2025, 9, 13⟩⟩) =
-      ⟨some .financialSecretary, .negated⟩ ∧
-    (art53ActingAndVacancyReplacement.expected ⟨false, false, true, ⟨2025, 8, 31⟩, ⟨2026, 2, 28⟩⟩) =
-      ⟨some .secretaryOfJustice, .established⟩ := by
+    (art53ActingAndVacancyReplacement.expected ⟨.established, .established, .established, ⟨2025, 3, 12⟩, ⟨2025, 9, 12⟩⟩) =
+      ⟨some .administrativeSecretary, .established, .established⟩ ∧
+    (art53ActingAndVacancyReplacement.expected ⟨.negated, .established, .established, ⟨2025, 3, 12⟩, ⟨2025, 9, 13⟩⟩) =
+      ⟨some .financialSecretary, .established, .negated⟩ ∧
+    (art53ActingAndVacancyReplacement.expected ⟨.negated, .negated, .established, ⟨2025, 8, 31⟩, ⟨2026, 2, 28⟩⟩) =
+      ⟨some .secretaryOfJustice, .established, .established⟩ ∧
+    (art53ActingAndVacancyReplacement.expected ⟨.undetermined, .established, .established, ⟨2025, 3, 12⟩, ⟨2025, 9, 12⟩⟩) =
+      ⟨none, .undetermined, .established⟩ ∧
+    (art53ActingAndVacancyReplacement.expected ⟨.negated, .negated, .negated, ⟨2025, 3, 12⟩, ⟨2025, 9, 12⟩⟩) =
+      ⟨none, .negated, .established⟩ := by
   decide
 
-/-- 第 46 条与第 53 条第 2 款补选行政长官任期双候选解释对：
+/-- 第 46 条与第 53 条第 2 款补选行政长官任期双候选解释对（限定于 2007 年前未修改产生办法的五年任期选委会历史适用域）：
 第一分量为字面完整五年（60 个月）读法（判定拟议补选任期是否等于 60 个月），
 第二分量为 2005 年全国人大常委会释法剩余任期读法（判定拟议补选任期是否等于原行政长官剩余任期）。 -/
 @[legal_model] def art53ReplacementDualCandidates :
@@ -531,9 +627,12 @@ theorem art53_acting_order_and_six_month_boundary :
        basis := { kind := .statutoryText
                   sourceTitle := "中华人民共和国香港特别行政区基本法第四十六条、第五十三条第二款"
                   effectiveDate := some 19970701
-                  scopeNote := "仅按第46条“任期五年”字面理解，认定补选行政长官拟议任期须为60个月。" }
+                  scopeNote := "仅按第46条“任期五年”字面理解，认定补选行政长官拟议任期须为60个月；与2005年释法在2007年前五年任期选委会历史适用域内对照。" }
        status := .unverified
-       applies := fun f => f.isReplacementAfterMidtermVacancy = true ∧ f.predecessorRemainingMonths.isSome
+       applies := fun f =>
+         f.isReplacementAfterMidtermVacancy = true ∧
+         f.underUnamendedFiveYearEcRegime = .established ∧
+         f.predecessorRemainingMonths.isSome
        holds := fun f =>
          (art46CeTermAndReelection.expected f).replacementTermMonthsLiteral =
            some f.proposedReplacementTermMonths },
@@ -543,23 +642,29 @@ theorem art53_acting_order_and_six_month_boundary :
        basis := { kind := .legislativeInterpretation
                   sourceTitle := "全国人民代表大会常务委员会关于《中华人民共和国香港特别行政区基本法》第五十三条第二款的解释"
                   effectiveDate := some 20050427
-                  scopeNote := "在由任期五年的选举委员会选出的制度安排下，缺位补选产生的新行政长官拟议任期须等于原行政长官剩余任期。" }
+                  scopeNote := "在2007年前未按附件一第七条修改产生办法的五年任期选举委员会制度下，缺位补选产生的新行政长官拟议任期须等于原行政长官剩余任期；2007年后若产生办法修改，依释法末段由修改后的产生办法确定。" }
        status := .unverified
-       applies := fun f => f.isReplacementAfterMidtermVacancy = true ∧ f.predecessorRemainingMonths.isSome
+       applies := fun f =>
+         f.isReplacementAfterMidtermVacancy = true ∧
+         f.underUnamendedFiveYearEcRegime = .established ∧
+         f.predecessorRemainingMonths.isSome
        holds := fun f =>
          (art46CeTermAndReelection.expected f).replacementTermMonthsNpcsc2005 =
            some f.proposedReplacementTermMonths })
-    "并列保留第46条字面完整五年读法与2005年全国人大常委会第53条第2款释法剩余任期读法，供法学复核对照定性。"
-    "两候选均非永真（对任意拟议任期分别判定是否等于60个月或剩余任期），且状态暂标 `.unverified` 待法学专家复核。"
+    "在2007年前五年任期选举委员会历史适用域内，并列保留第46条字面完整五年读法与2005年全国人大常委会第53条第2款释法剩余任期读法，供法学复核对照定性。"
+    "两候选均非永真（对任意拟议任期分别判定是否等于60个月或剩余任期），且状态暂标 `.unverified` 待法学专家复核；2007年后产生办法修改情形不落入旧制剩余任期直接适用域，由 `art46_art53_post_amendment_defers_to_amended_method` 另行刻画。"
 
-/-- 非空真分歧定理：当原行政长官任满两年缺位（剩余 36 个月）且拟议补选任期为 60 个月时，
+/-- 非空真分歧定理：在 2007 年前五年任期选委会制度下，当原行政长官任满两年缺位（剩余 36 个月）且拟议补选任期为 60 个月时，
 字面完整五年读法与 2005 年全国人大常委会剩余任期读法给出相反结论。 -/
 theorem art46_art53_replacement_term_divergence :
     DisagreeOn
-      (fun f => f.isReplacementAfterMidtermVacancy = true ∧ f.predecessorRemainingMonths.isSome)
+      (fun f =>
+        f.isReplacementAfterMidtermVacancy = true ∧
+        f.underUnamendedFiveYearEcRegime = .established ∧
+        f.predecessorRemainingMonths.isSome)
       art53ReplacementDualCandidates.expected.1.holds
       art53ReplacementDualCandidates.expected.2.holds := by
-  refine ⟨⟨5, 0, true, some 36, 60⟩, ⟨rfl, rfl⟩, Or.inl ⟨?_, ?_⟩⟩
+  refine ⟨⟨5, 0, true, .established, some 36, none, 60⟩, ⟨rfl, rfl, rfl⟩, Or.inl ⟨?_, ?_⟩⟩
   · dsimp only [art53ReplacementDualCandidates, art46CeTermAndReelection,
       LegalModel.withExpected, LegalModel.literal]
     decide
@@ -568,18 +673,39 @@ theorem art46_art53_replacement_term_divergence :
     decide
 
 /-- 第 46 条与第 53 条第 2 款双候选精确分歧域普遍定理：
-在适用域内（原行政长官剩余任期为 `m` 个月），两候选产生相反结论当且仅当
+在 2007 年前五年任期选委会适用域内（原行政长官剩余任期为 `m` 个月），两候选产生相反结论当且仅当
 `m ≠ 60` 且拟议任期恰等于 `60` 或 `m`；两者均非永真（当拟议任期既非 60 亦非 `m` 时两者同为假）。 -/
 theorem art46_art53_exact_disagreement_domain (f : Art46Facts)
-    (hrep : f.isReplacementAfterMidtermVacancy = true) (m : Nat)
+    (hrep : f.isReplacementAfterMidtermVacancy = true)
+    (hreg : f.underUnamendedFiveYearEcRegime = .established) (m : Nat)
     (hm : f.predecessorRemainingMonths = some m) :
     (art53ReplacementDualCandidates.expected.1.holds f ↔
       ¬ art53ReplacementDualCandidates.expected.2.holds f) ↔
       ((f.proposedReplacementTermMonths = 60 ∧ m ≠ 60) ∨
        (f.proposedReplacementTermMonths = m ∧ m ≠ 60)) := by
   simp only [art53ReplacementDualCandidates, art46CeTermAndReelection,
-    LegalModel.withExpected, LegalModel.literal, hrep, ↓reduceIte, hm, Option.some.injEq]
+    LegalModel.withExpected, LegalModel.literal, hrep, hreg, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte, hm, Option.some.injEq]
   omega
+
+/-- 第 46 条与第 53 条第 2 款（2005 年释法末段）产生办法修改后边界定理：
+若行政长官产生办法已依法修改（`underUnamendedFiveYearEcRegime = .negated`），单凭旧制剩余任期规则不能自动确定新任期——
+未输入修改后新规时 `replacementTermMonthsNpcsc2005 = none`（待核），输入新规月数 `some k` 时转接新规；制度状态未明时亦返回 `none`。 -/
+theorem art46_art53_post_amendment_defers_to_amended_method (f : Art46Facts)
+    (hrep : f.isReplacementAfterMidtermVacancy = true) :
+    (f.underUnamendedFiveYearEcRegime = .negated →
+      (art46CeTermAndReelection.expected f).replacementTermMonthsNpcsc2005 = f.amendedSelectionMethodTermMonths) ∧
+    (f.underUnamendedFiveYearEcRegime = .negated → f.amendedSelectionMethodTermMonths = none →
+      (art46CeTermAndReelection.expected f).replacementTermMonthsNpcsc2005 = none) ∧
+    (f.underUnamendedFiveYearEcRegime = .undetermined →
+      (art46CeTermAndReelection.expected f).replacementTermMonthsNpcsc2005 = none) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hneg
+    simp [art46CeTermAndReelection, LegalModel.literal, hrep, hneg]
+  · intro hneg hnone
+    simp [art46CeTermAndReelection, LegalModel.literal, hrep, hneg, hnone]
+  · intro hund
+    simp [art46CeTermAndReelection, LegalModel.literal, hrep, hund]
 
 /-- 第 54 条：行政会议协助行政长官决策定位要件。 -/
 @[legal_model] structure Art54Facts where
@@ -951,7 +1077,11 @@ theorem art46_art49_art50_art51_art53_art56_full_tristate_spec
     ((art46CeTermAndReelection.expected f46).replacementTermMonthsLiteral =
       if f46.isReplacementAfterMidtermVacancy then some 60 else some (f46.termYears * 12)) ∧
     ((art46CeTermAndReelection.expected f46).replacementTermMonthsNpcsc2005 =
-      if f46.isReplacementAfterMidtermVacancy then f46.predecessorRemainingMonths else some (f46.termYears * 12)) ∧
+      if !f46.isReplacementAfterMidtermVacancy then some (f46.termYears * 12)
+      else match f46.underUnamendedFiveYearEcRegime with
+        | .established => f46.predecessorRemainingMonths
+        | .negated => f46.amendedSelectionMethodTermMonths
+        | .undetermined => none) ∧
     ((art49BillReturnAndRepass.expected f49).returnWithinThreeMonths =
       withinCalendarMonths f49.billPassedDate f49.returnActionDate 3) ∧
     ((art49BillReturnAndRepass.expected f49).returnLawful =
@@ -964,7 +1094,7 @@ theorem art46_art49_art50_art51_art53_art56_full_tristate_spec
     ((art49BillReturnAndRepass.expected f49).postRepassCompliance =
       (art49BillReturnAndRepass.expected f49).repassedByTwoThirdsOfAllMembers.not.or
         ((f49.ceSignsAndPromulgates.and (withinCalendarMonths f49.repassDate f49.signActionDate 1)).or
-          f49.ceInvokesArt50Dissolution)) ∧
+          (f49.ceInvokesArt50Dissolution.and f49.art50DissolutionLawful))) ∧
     ((art50DissolutionOfLegCo.expected f50).substantiveTriggerMet = .established ↔
       (f50.refusedToSignRepassedBill = .established ∨ f50.legCoRefusedBudgetOrImportantBill = .established) ∧
       f50.consultationsFailedToReachConsensus = .established) ∧
@@ -990,11 +1120,20 @@ theorem art46_art49_art50_art51_art53_art56_full_tristate_spec
       f51.prevFiscalYearSpendLevelFen < f51.requestedShortTermSpendFen) ∧
     ((art53ActingAndVacancyReplacement.expected f53).selectedWithinSixMonths =
       withinCalendarMonths f53.vacancyDate f53.newCeSelectedDate 6) ∧
-    ((art53ActingAndVacancyReplacement.expected f53).actingOfficial =
-      if f53.adminSecretaryAvailable then some .administrativeSecretary
-      else if f53.financeSecretaryAvailable then some .financialSecretary
-      else if f53.justiceSecretaryAvailable then some .secretaryOfJustice
-      else none) ∧
+    (((art53ActingAndVacancyReplacement.expected f53).actingOfficial,
+      (art53ActingAndVacancyReplacement.expected f53).actingDesignationStatus) =
+      match f53.adminSecretaryAvailable with
+      | .established => (some .administrativeSecretary, FactStatus.established)
+      | .undetermined => (none, FactStatus.undetermined)
+      | .negated =>
+        match f53.financeSecretaryAvailable with
+        | .established => (some .financialSecretary, FactStatus.established)
+        | .undetermined => (none, FactStatus.undetermined)
+        | .negated =>
+          match f53.justiceSecretaryAvailable with
+          | .established => (some .secretaryOfJustice, FactStatus.established)
+          | .undetermined => (none, FactStatus.undetermined)
+          | .negated => (none, FactStatus.negated)) ∧
     ((art56ExCoConsultationAndRecord.expected f56).consultationRequired = .established ↔
       f56.isImportantPolicyBillSubLegOrDissolution = .established ∧
       f56.isPersonnelDisciplineOrEmergencyException = .negated) ∧

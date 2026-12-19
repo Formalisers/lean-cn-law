@@ -674,33 +674,60 @@ theorem art100_pay_reduction_violates_art100 (f : Art100Facts)
     ("海关关长", .commissionerOfCustomsAndExcise)
   ]
 
-/-- 第 101 条：外籍公务人员任用、保留主要官员职级限制及外籍顾问/专技人员个人身份受聘要件。 -/
+/-- 第 101 条区分的四类政府部门任职路径（保留主要官员职级、一般公务人员、外籍顾问、必要时区外合格专门和技术职务）。 -/
+@[legal_model, legal_non_action] inductive Art101PostKind where
+  | reservedPrincipalPost
+  | generalPublicServant
+  | foreignAdviser
+  | outsideSpecializedTechnicalPost
+  deriving DecidableEq, Repr
+
+@[legal_model] def art101PostKinds : LegalModel (List Art101PostKind) :=
+  LegalModel.literal
+    (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 101) "2"
+      "香港特别行政区政府还可聘请英籍和其他外籍人士担任政府部门的顾问，必要时并可从香港特别行政区以外聘请合格人员担任政府部门的专门和技术职务。上述外籍人士只能以个人身份受聘，对香港特别行政区政府负责。")
+    "第101条第1至2款将政府部门任职区分为四类路径：保留主要官员职级、一般各级公务人员、外籍顾问，以及必要时从香港特区以外聘请的合格专门和技术职务。"
+    "外籍顾问与区外专门技术职务要件有别：后者须额外满足“必要时”及“合格人员”两项前提，不得与顾问路径混同。"
+    [.reservedPrincipalPost, .generalPublicServant, .foreignAdviser, .outsideSpecializedTechnicalPost]
+    (methods := [.literal, .systematic])
+    (supporting := [art101ReservedPrincipalPosts.asRelatedSupport "第1款区分一般公务人员与七项保留主要官员职级。"])
+
+@[legal_model] def art101PostKindTerms : LegalModel.EnumerationMapping art101PostKinds :=
+  art101PostKinds.mapAtoms [
+    ("下列各职级的官员", .reservedPrincipalPost),
+    ("政府部门的各级公务人员", .generalPublicServant),
+    ("政府部门的顾问", .foreignAdviser),
+    ("必要时并可从香港特别行政区以外聘请合格人员担任政府部门的专门和技术职务", .outsideSpecializedTechnicalPost)
+  ]
+
+/-- 第 101 条：外籍公务人员任用、保留主要官员职级限制、外籍顾问与必要时区外合格专门技术职务要件。 -/
 @[legal_model] structure Art101Facts where
-  isReservedPrincipalPost : Bool
+  postKind : Art101PostKind
   isChineseCitizen : FactStatus
   isHkPermanentResident : FactStatus
   hasForeignRightOfAbode : FactStatus
   isFormerHkPublicServantOrHoldsPermanentId : FactStatus
-  isAdviserOrOutsideSpecializedTechPost : Bool
+  necessityForOutsideRecruitment : FactStatus
+  candidateQualifiedForSpecializedTechPost : FactStatus
   employedInIndividualCapacityResponsibleToGov : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art101ForeignPublicServantsAndReservedPosts : LegalModel (Art101Facts → FactStatus) :=
-  LegalModel.literal
-    (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 101) "2"
-      "香港特别行政区政府还可聘请英籍和其他外籍人士担任政府部门的顾问，必要时并可从香港特别行政区以外聘请合格人员担任政府部门的专门和技术职务。上述外籍人士只能以个人身份受聘，对香港特别行政区政府负责。")
-    "列入第101条第1款保留职级者必须为无外国居留权的香港永久性居民中的中国公民；非保留职级外籍人士可凭原香港公务人员或永久性居民身份证任用；外籍顾问及区外专技人员须以个人身份受聘并对特区政府负责。"
-    "单独满足第101条第1款保留职级资格不自动替代第61条连续通常居住满15年条件（见下方跨条定理）。"
+  art101PostKinds.withExpected
     (fun f =>
-      if f.isReservedPrincipalPost then
+      match f.postKind with
+      | .reservedPrincipalPost =>
         FactStatus.all [f.isChineseCitizen, f.isHkPermanentResident, f.hasForeignRightOfAbode.not]
-      else if f.isAdviserOrOutsideSpecializedTechPost then
+      | .generalPublicServant =>
+        (f.isChineseCitizen.and f.isHkPermanentResident).or f.isFormerHkPublicServantOrHoldsPermanentId
+      | .foreignAdviser =>
         f.employedInIndividualCapacityResponsibleToGov
-      else
-        f.isChineseCitizen.and f.isHkPermanentResident |>.or f.isFormerHkPublicServantOrHoldsPermanentId)
-    (methods := [.literal, .systematic])
-    (supporting := [art101ReservedPrincipalPosts.asRelatedSupport "第1款明列七项保留主要官员职级及外籍人士一般任用资格。"])
-    (externalFacts := ["是否属七项保留主要官员职级", "中国公民、永久性居民及无外国居留权状态", "是否属原公务人员或持永久性居民身份证", "是否属顾问/专技职务及是否以个人身份受聘并对政府负责"])
+      | .outsideSpecializedTechnicalPost =>
+        FactStatus.all [f.necessityForOutsideRecruitment,
+          f.candidateQualifiedForSpecializedTechPost,
+          f.employedInIndividualCapacityResponsibleToGov])
+    "列入第101条第1款保留职级者必须为无外国居留权的香港永久性居民中的中国公民；非保留一般公务人员可由永久性居民中国公民或原香港公务人员/持永久性居民身份证外籍人士担任；外籍顾问须以个人身份受聘并对特区政府负责；从香港特区以外聘请专门和技术职务人员除个人受聘与对政府负责外，还须满足“必要时”及“合格人员”两项独立前提。"
+    "单独满足第101条第1款保留职级资格不自动替代第61条连续通常居住满15年条件（见下方跨条定理）；顾问路径与区外专技路径严格分列。"
 
 /-- 跨条累加核对定理（第 61 条 vs 第 101 条第 1 款）：
 一名无外国居留权的香港永久性居民中国公民若在港连续通常居住仅满 10 年（不足 15 年），
@@ -708,10 +735,35 @@ theorem art100_pay_reduction_violates_art100 (f : Art100Facts)
 证明两条文对主要官员资格构成不可互代之累加门槛。 -/
 theorem art61_art101_principal_official_fifteen_year_asymmetry :
     art101ForeignPublicServantsAndReservedPosts.expected
-      ⟨true, .established, .established, .negated, .established, false, .established⟩ = .established ∧
+      ⟨.reservedPrincipalPost, .established, .established, .negated, .established,
+       .negated, .negated, .established⟩ = .established ∧
     art61PrincipalOfficialQualification.expected
       ⟨.established, .established, some 10, .negated⟩ = .negated := by
   decide
+
+/-- 第 101 条第 2 款外籍顾问与区外专门技术职务分离定理：
+（1）区外专门技术职务必须同时具备必要性、人员合格及个人身份受聘对政府负责三项要件，缺任一项为 `.negated`，未明时保持 `.undetermined`；
+（2）外籍顾问路径仅须个人身份受聘并对政府负责，不受区外专技必要性及专技资格字段约束（保留顾问对照）。 -/
+theorem art101_outside_specialist_requires_necessity_and_qualification (f : Art101Facts) :
+    (f.postKind = .outsideSpecializedTechnicalPost →
+      (art101ForeignPublicServantsAndReservedPosts.expected f = .established ↔
+        f.necessityForOutsideRecruitment = .established ∧
+        f.candidateQualifiedForSpecializedTechPost = .established ∧
+        f.employedInIndividualCapacityResponsibleToGov = .established) ∧
+      (art101ForeignPublicServantsAndReservedPosts.expected f = .negated ↔
+        f.necessityForOutsideRecruitment = .negated ∨
+        f.candidateQualifiedForSpecializedTechPost = .negated ∨
+        f.employedInIndividualCapacityResponsibleToGov = .negated)) ∧
+    (f.postKind = .foreignAdviser →
+      art101ForeignPublicServantsAndReservedPosts.expected f = f.employedInIndividualCapacityResponsibleToGov) := by
+  refine ⟨?_, ?_⟩
+  · intro hk
+    simp [art101ForeignPublicServantsAndReservedPosts, LegalModel.withExpected, art101PostKinds,
+      LegalModel.literal, hk, FactStatus.all_eq_established_iff, fs_all_cons_eq_negated_iff,
+      fs_all_nil_eq_negated_iff]
+  · intro hk
+    simp [art101ForeignPublicServantsAndReservedPosts, LegalModel.withExpected, art101PostKinds,
+      LegalModel.literal, hk]
 
 /-- 第 102 条：退休或符合规定离职公务人员不论国籍或居住地点的待遇保障要件。 -/
 @[legal_model] structure Art102Facts where
@@ -950,12 +1002,17 @@ theorem art80_to_art104_full_tristate_spec
       f100.servedInHkGovOrPoliceBeforeEstablishment = .established ∧
         (f100.seniorityRetained = .negated ∨ f100.newPayAndBenefitsFen < f100.originalStandardFen)) ∧
     (art101ForeignPublicServantsAndReservedPosts.expected f101 =
-      if f101.isReservedPrincipalPost then
+      match f101.postKind with
+      | .reservedPrincipalPost =>
         FactStatus.all [f101.isChineseCitizen, f101.isHkPermanentResident, f101.hasForeignRightOfAbode.not]
-      else if f101.isAdviserOrOutsideSpecializedTechPost then
+      | .generalPublicServant =>
+        (f101.isChineseCitizen.and f101.isHkPermanentResident).or f101.isFormerHkPublicServantOrHoldsPermanentId
+      | .foreignAdviser =>
         f101.employedInIndividualCapacityResponsibleToGov
-      else
-        (f101.isChineseCitizen.and f101.isHkPermanentResident).or f101.isFormerHkPublicServantOrHoldsPermanentId) ∧
+      | .outsideSpecializedTechnicalPost =>
+        FactStatus.all [f101.necessityForOutsideRecruitment,
+          f101.candidateQualifiedForSpecializedTechPost,
+          f101.employedInIndividualCapacityResponsibleToGov]) ∧
     (art102PublicServantPensions.expected f102 = .established ↔
       f102.isRetiredOrLawfullyDepartedPublicServant = .negated ∨
         (f102.paidRegardlessOfNationalityOrResidence = .established ∧

@@ -192,46 +192,64 @@ theorem art153_prc_treaty_not_applicable_without_cpg_decision (f : Art153Facts)
     art153InternationalAgreementsApplication.expected f = .negated := by
   simp [art153InternationalAgreementsApplication, LegalModel.literal, hprc, hnodec]
 
-/-- 第 154 条：特区护照（永久性居民中国公民）与其他旅行证件签发及出入境管制要件。 -/
+/-- 第 154 条：特区护照（永久性居民中国公民）与其他旅行证件签发资格、文书返回权记载，以及出入境管制权限与实际行使分离要件。 -/
 @[legal_model] structure Art154Facts where
   isChineseCitizenWithHkPermanentId : FactStatus
   isOtherLawfulResidentInHk : FactStatus
   cpgAuthorizedIssuance : FactStatus
   statesRightOfReturnToHksar : FactStatus
+  isForeignOrRegionalEntryStayOrDeparture : FactStatus
   hksarExercisesImmigrationControl : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] structure Art154Outcome where
   eligibleForHksarPassport : FactStatus
   eligibleForOtherHkTravelDoc : FactStatus
-  immigrationControlAuthorized : FactStatus
+  travelDocEndorsementCompliant : FactStatus
+  immigrationControlAuthorityExists : FactStatus
+  immigrationControlExercisedUnderAuthority : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art154PassportsAndImmigrationControl : LegalModel (Art154Facts → Art154Outcome) :=
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 154) "1"
       "中央人民政府授权香港特别行政区政府依照法律给持有香港特别行政区永久性居民身份证的中国公民签发中华人民共和国香港特别行政区护照，给在香港特别行政区的其他合法居留者签发中华人民共和国香港特别行政区的其他旅行证件。上述护照和证件，前往各国和各地区有效，并载明持有人有返回香港特别行政区的权利。")
-    "仅持有香港永久性居民身份证的中国公民有资格获发香港特区护照；其他在港合法居留者可获发其他香港特区旅行证件，证件须载明持有人返回香港特区的权利；特区政府对各国各地区人员入出逗留实行出入境管制。"
-    "内地人员赴港审批仍受第22条第4款特别调整。"
+    "第1款区分主体获证资格与证件文书记载：经中央授权，持香港永久性居民身份证的中国公民有资格获发特区护照，其他在港合法居留者有资格获发其他香港特区旅行证件，且所签发证件须载明持有人返回香港特区的权利；第2款区分法定出入境管制权限与个案实际行使，特区政府对世界各国或各地区人员入境、逗留和离境享有出入境管制权，个案未行使管制不消灭法定权限。"
+    "证件漏载返回权使文书合规项为否，但不得反向否定申请人本身的获证资格；第2款权限存在与否独立于个案是否行使；内地人员赴港审批仍受第22条第4款特别调整。"
     (fun f =>
-      let passOk := FactStatus.all [f.cpgAuthorizedIssuance, f.isChineseCitizenWithHkPermanentId,
-        f.statesRightOfReturnToHksar]
-      let otherOk := FactStatus.all [f.cpgAuthorizedIssuance, f.isOtherLawfulResidentInHk,
-        f.statesRightOfReturnToHksar]
-      ⟨passOk, otherOk, f.hksarExercisesImmigrationControl⟩)
+      let passElig := f.cpgAuthorizedIssuance.and f.isChineseCitizenWithHkPermanentId
+      let otherElig := f.cpgAuthorizedIssuance.and f.isOtherLawfulResidentInHk
+      let docEndorse := f.statesRightOfReturnToHksar
+      let immigAuth := f.isForeignOrRegionalEntryStayOrDeparture
+      let immigExercised := f.isForeignOrRegionalEntryStayOrDeparture.and f.hksarExercisesImmigrationControl
+      ⟨passElig, otherElig, docEndorse, immigAuth, immigExercised⟩)
     (methods := [.literal, .systematic])
     (supporting := [
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 154) "2"
         "对世界各国或各地区的人入境、逗留和离境，香港特别行政区政府可实行出入境管制。")
         "第2款赋予特区政府出入境管制权。"
     ])
-    (externalFacts := ["申请人是否为持香港永久性居民身份证的中国公民", "是否为其他在港合法居留者", "是否经中央授权并载明返回权", "特区政府是否行使出入境管制"])
+    (externalFacts := ["申请人是否为持香港永久性居民身份证的中国公民", "是否为其他在港合法居留者", "中央是否授权签发", "证件是否载明返回香港特区的权利", "是否涉及各国或各地区人员入境、逗留或离境", "特区政府在该个案中是否实际行使出入境管制"])
 
 theorem art154_passport_restricted_to_permanent_id_chinese_citizens (f : Art154Facts)
     (hnoncit : f.isChineseCitizenWithHkPermanentId = .negated) :
     (art154PassportsAndImmigrationControl.expected f).eligibleForHksarPassport = .negated := by
-  simp [art154PassportsAndImmigrationControl, LegalModel.literal, hnoncit,
-    FactStatus.all, fs_negated_and, fs_and_negated]
+  simp [art154PassportsAndImmigrationControl, LegalModel.literal, hnoncit, fs_and_negated]
+
+/-- 第 154 条资格与文书分离、权限与行使分离定理：
+（1）中央授权且申请人是持永久证中国公民时，即使证件漏载返回权，其获发护照资格仍为 `.established`，仅文书记载合规项为 `.negated`；
+（2）涉及各国或各地区人员入出逗留时，即使个案未实际行使出入境管制，特区政府出入境管制权限仍为 `.established`，不因未行使而消灭。 -/
+theorem art154_separates_eligibility_endorsement_and_authority_from_exercise (f : Art154Facts)
+    (hauth : f.cpgAuthorizedIssuance = .established)
+    (hcit : f.isChineseCitizenWithHkPermanentId = .established)
+    (hscope : f.isForeignOrRegionalEntryStayOrDeparture = .established) :
+    (art154PassportsAndImmigrationControl.expected f).eligibleForHksarPassport = .established ∧
+    (art154PassportsAndImmigrationControl.expected f).travelDocEndorsementCompliant = f.statesRightOfReturnToHksar ∧
+    (art154PassportsAndImmigrationControl.expected f).immigrationControlAuthorityExists = .established ∧
+    (art154PassportsAndImmigrationControl.expected f).immigrationControlExercisedUnderAuthority =
+      f.hksarExercisesImmigrationControl := by
+  simp [art154PassportsAndImmigrationControl, LegalModel.literal, hauth, hcit, hscope,
+    FactStatus.established_and]
 
 /-- 第 155 条：中央人民政府协助或授权香港特区政府缔结互免签证协议要件。 -/
 @[legal_model] structure Art155Facts where
@@ -437,7 +455,7 @@ def art159AmendmentProposerOrgs : OrganizationReferences art159AmendmentProposer
     | .stateCouncil => some (.organization stateCouncilOrgId)
     | .hksar => none
 
-/-- 第 159 条：基本法修改权专属全国人大、特区三重同意门槛、基本法委员会前置研究与既定基本方针政策不可抵触红线要件。 -/
+/-- 第 159 条：基本法修改权专属全国人大、特区三重同意门槛、基本法委员会前置研究并提出意见与既定基本方针政策不可抵触红线要件。 -/
 @[legal_model] structure Art159Facts where
   enactedByNpc : FactStatus
   proposer : Art159AmendmentProposer
@@ -446,6 +464,7 @@ def art159AmendmentProposerOrgs : OrganizationReferences art159AmendmentProposer
   ceConsented : FactStatus
   submittedViaHkNpcDelegation : FactStatus
   studiedByBasicLawCommitteeBeforeNpcAgenda : FactStatus
+  basicLawCommitteeSubmittedOpinionBeforeNpcAgenda : FactStatus
   contravenesEstablishedBasicPoliciesOfPrc : FactStatus
   deriving DecidableEq, Repr
 
@@ -457,8 +476,8 @@ def art159AmendmentProposerOrgs : OrganizationReferences art159AmendmentProposer
 @[legal_model] def art159BasicLawAmendment : LegalModel (Art159Facts → Art159Outcome) :=
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 159) "1" "本法的修改权属于全国人民代表大会。")
-    "基本法修改须同时满足：（一）由全国人民代表大会行使修改权；（二）由三类法定提案主体之一提出，其中香港特区提案须经香港全国人大代表三分之二多数、立法会全体议员三分之二多数及行政长官三重同意并由香港全国人大代表团提出；（三）列入全国人大议程前由基本法委员会研究并提出意见；（四）不得同中华人民共和国对香港既定的基本方针政策相抵触。"
-    "任何抵触既定基本方针政策的修改均被第4款永恒条款否定。"
+    "基本法修改须同时满足：（一）由全国人民代表大会行使修改权；（二）由三类法定提案主体之一提出，其中香港特区提案须经香港全国人大代表三分之二多数、立法会全体议员三分之二多数及行政长官三重同意并由香港全国人大代表团提出；（三）列入全国人大议程前由基本法委员会研究并提出意见（研究与提出意见两步均须满足）；（四）不得同中华人民共和国对香港既定的基本方针政策相抵触。"
+    "任何抵触既定基本方针政策的修改均被第4款永恒条款否定；仅研究而未提出意见亦不满足第3款前置程序要件。"
     (fun f =>
       let propGate := match f.proposer with
         | .npcStandingCommittee | .stateCouncil => .established
@@ -473,6 +492,7 @@ def art159AmendmentProposerOrgs : OrganizationReferences art159AmendmentProposer
         f.enactedByNpc,
         propGate,
         f.studiedByBasicLawCommitteeBeforeNpcAgenda,
+        f.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda,
         f.contravenesEstablishedBasicPoliciesOfPrc.not
       ]
       ⟨propGate, valid⟩)
@@ -481,32 +501,57 @@ def art159AmendmentProposerOrgs : OrganizationReferences art159AmendmentProposer
       art159AmendmentProposers.asRelatedSupport "第2款规定三类提案主体及香港特区提案三重同意门槛。",
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 159) "3"
         "本法的修改议案在列入全国人民代表大会的议程前，先由香港特别行政区基本法委员会研究并提出意见。")
-        "第3款规定列入全国人大议程前基本法委员会前置研究提意见程序。",
+        "第3款规定列入全国人大议程前基本法委员会前置研究并提出意见程序。",
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 159) "4"
         "本法的任何修改，均不得同中华人民共和国对香港既定的基本方针政策相抵触。")
         "第4款设定不可同既定基本方针政策相抵触的实质修改红线。"
     ])
-    (externalFacts := ["是否由全国人大修改", "提案主体", "香港全国人大代表与立法会全体议员表决票数及行政长官同意", "基本法委员会是否前置研究", "是否抵触国家对香港既定基本方针政策"])
+    (externalFacts := ["是否由全国人大修改", "提案主体", "香港全国人大代表与立法会全体议员表决票数及行政长官同意", "基本法委员会是否前置研究", "基本法委员会是否在列入议程前提出意见", "是否抵触国家对香港既定基本方针政策"])
 
 theorem art159_hksar_triple_lock_and_eternity_clause :
     let dep24 : Tally := { total := 36, present := 36, yes := 24 }
     let dep23 : Tally := { total := 36, present := 36, yes := 23 }
     let leg60 : Tally := { total := 90, present := 90, yes := 60 }
     (art159BasicLawAmendment.expected
-      ⟨.established, .hksar, dep24, leg60, .established, .established, .established, .negated⟩).amendmentValid = .established ∧
+      ⟨.established, .hksar, dep24, leg60, .established, .established, .established, .established, .negated⟩).amendmentValid = .established ∧
     (art159BasicLawAmendment.expected
-      ⟨.established, .hksar, dep23, leg60, .established, .established, .established, .negated⟩).proposalGateSatisfied = .negated ∧
+      ⟨.established, .hksar, dep23, leg60, .established, .established, .established, .established, .negated⟩).proposalGateSatisfied = .negated ∧
     (art159BasicLawAmendment.expected
-      ⟨.established, .npcStandingCommittee, dep24, leg60, .established, .established, .established, .established⟩).amendmentValid = .negated := by
+      ⟨.established, .npcStandingCommittee, dep24, leg60, .established, .established, .established, .established, .established⟩).amendmentValid = .negated := by
   decide
+
+/-- 第 159 条第 3 款基本法委员会“研究并提出意见”独立要件普遍定理：
+当全国人大修改、提案门槛、前置研究与不抵触既定方针均已成立时，提案项保持 `.established`，
+而修改程序项严格随“提出意见”状态变化：意见缺失为 `.negated`、意见未明为 `.undetermined`、已提出意见为 `.established`。 -/
+theorem art159_committee_opinion_required_after_study (f : Art159Facts)
+    (hnpc : f.enactedByNpc = .established)
+    (hprop : (art159BasicLawAmendment.expected f).proposalGateSatisfied = .established)
+    (hstudy : f.studiedByBasicLawCommitteeBeforeNpcAgenda = .established)
+    (hnocon : f.contravenesEstablishedBasicPoliciesOfPrc = .negated) :
+    (art159BasicLawAmendment.expected f).proposalGateSatisfied = .established ∧
+    (art159BasicLawAmendment.expected f).amendmentValid = f.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda ∧
+    (f.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda = .negated →
+      (art159BasicLawAmendment.expected f).amendmentValid = .negated) ∧
+    (f.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda = .undetermined →
+      (art159BasicLawAmendment.expected f).amendmentValid = .undetermined) ∧
+    (f.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda = .established →
+      (art159BasicLawAmendment.expected f).amendmentValid = .established) := by
+  have heq : (art159BasicLawAmendment.expected f).amendmentValid =
+      f.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda := by
+    simp only [art159BasicLawAmendment, LegalModel.literal, FactStatus.all,
+      FactStatus.and_established] at hprop ⊢
+    simp [hnpc, hprop, hstudy, hnocon, FactStatus.not,
+      FactStatus.established_and, FactStatus.and_established]
+  exact ⟨hprop, heq, fun h => by rw [heq, h], fun h => by rw [heq, h], fun h => by rw [heq, h]⟩
 
 /-! ## 第九章 附则（第 160 条） -/
 
-/-- 第 160 条：成立时原有法律采用、常委会宣布抵触排除、事后发现抵触修改/停效及原有文件契约权利义务延续要件。 -/
+/-- 第 160 条：成立时原有法律采用、常委会宣布抵触排除、事后发现抵触可依程序修改/停效权限与实际办理程序合规分离及原有文书延续要件。 -/
 @[legal_model] structure Art160Facts where
   wasPreviousHkLawAtEstablishment : FactStatus
   declaredContraveningByNpcscAtEstablishment : FactStatus
   subsequentlyFoundContraveningBasicLaw : FactStatus
+  postDiscoveryActionTaken : FactStatus
   amendedOrCeasedForcePerBasicLawProcedure : FactStatus
   validDocumentContractOrRightUnderPreviousLaw : FactStatus
   documentOrRightContravenesBasicLaw : FactStatus
@@ -514,6 +559,7 @@ theorem art159_hksar_triple_lock_and_eternity_clause :
 
 @[legal_model] structure Art160Outcome where
   adoptedAsHksarLawAtEstablishment : FactStatus
+  mayAmendOrCeaseByProcedure : FactStatus
   postDiscoveryHandlingCompliant : FactStatus
   previousDocumentOrRightRemainsValid : FactStatus
   deriving DecidableEq, Repr
@@ -522,21 +568,22 @@ theorem art159_hksar_triple_lock_and_eternity_clause :
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 160) "1"
       "香港特别行政区成立时，香港原有法律除由全国人民代表大会常务委员会宣布为同本法抵触者外，采用为香港特别行政区法律，如以后发现有的法律与本法抵触，可依照本法规定的程序修改或停止生效。")
-    "特区成立时原有法律除经全国人大常委会宣布同基本法抵触者外均采用为特区法律；事后发现抵触的可依基本法程序修改或停止生效；原有法律下有效的文件、证件、契约和权利义务在不抵触基本法前提下继续有效并受承认保护。"
-    "1997年2月23日全国人大常委会关于根据第160条处理香港原有法律的决定为本条核心配套规范。"
+    "特区成立时原有法律除经全国人大常委会宣布同基本法抵触者外均采用为特区法律；事后发现抵触的，法律许可依照基本法规定的程序修改或停止生效（`mayAmendOrCeaseByProcedure`），而尚未办理改停本身不构成程序违法，仅在实际采取修改或停效处理却未遵循基本法程序时 `postDiscoveryHandlingCompliant` 为否；原有法律下有效的文件、证件、契约和权利义务在不抵触基本法前提下继续有效并受承认保护。"
+    "1997年2月23日全国人大常委会关于根据第160条处理香港原有法律的决定为本条核心配套规范（区分整部不采用、部分条款不采用及适应性变更）；本模型逐条评估并区分“允许依程序处理”与“实际办理是否违法”。"
     (fun f =>
       let adopted := f.wasPreviousHkLawAtEstablishment.and f.declaredContraveningByNpcscAtEstablishment.not
-      let postOk := (adopted.and f.subsequentlyFoundContraveningBasicLaw).not.or
+      let mayHandle := adopted.and f.subsequentlyFoundContraveningBasicLaw
+      let postOk := (mayHandle.and f.postDiscoveryActionTaken).not.or
         f.amendedOrCeasedForcePerBasicLawProcedure
       let docValid := f.validDocumentContractOrRightUnderPreviousLaw.and f.documentOrRightContravenesBasicLaw.not
-      ⟨adopted, postOk, docValid⟩)
+      ⟨adopted, mayHandle, postOk, docValid⟩)
     (methods := [.literal, .systematic])
     (supporting := [
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 160) "2"
         "在香港原有法律下有效的文件、证件、契约和权利义务，在不抵触本法的前提下继续有效，受香港特别行政区的承认和保护。")
         "第2款规定原有有效文件、证件、契约及权利义务在不抵触基本法前提下继续有效。"
     ])
-    (externalFacts := ["是否属成立时原有法律及是否经常委会宣布抵触", "事后是否发现抵触及是否依基本法程序修改停效", "原有文件证件契约权利义务是否有效且不抵触基本法"])
+    (externalFacts := ["是否属成立时原有法律及是否经常委会宣布抵触", "事后是否发现抵触、是否已实际采取修改或停效处理及该处理是否依基本法程序", "原有文件证件契约权利义务是否有效且不抵触基本法"])
 
 theorem art160_npcsc_contravention_declaration_blocks_adoption (f : Art160Facts)
     (hprev : f.wasPreviousHkLawAtEstablishment = .established)
@@ -544,6 +591,33 @@ theorem art160_npcsc_contravention_declaration_blocks_adoption (f : Art160Facts)
     (art160PreviousLawsAndDocumentsContinuity.expected f).adoptedAsHksarLawAtEstablishment = .negated := by
   simp [art160PreviousLawsAndDocumentsContinuity, LegalModel.literal, hprev, hdecl,
     fs_not_established, fs_and_negated]
+
+/-- 第 160 条事后发现抵触“许可改停”与“实际办理程序合规”分离定理：
+原有法律在成立时获采用且事后发现抵触时，法律许可依基本法程序修改或停效（`mayAmendOrCeaseByProcedure = .established`）；
+若尚未办理改停（`postDiscoveryActionTaken = .negated`）不构成程序违法（`.established`）；
+若已实际办理但未遵循基本法程序则构成程序违法（`.negated`），遵循程序则合规（`.established`），未明则 `.undetermined`。 -/
+theorem art160_separates_post_discovery_permission_from_unlawful_procedure (f : Art160Facts)
+    (hprev : f.wasPreviousHkLawAtEstablishment = .established)
+    (hnodecl : f.declaredContraveningByNpcscAtEstablishment = .negated)
+    (hfound : f.subsequentlyFoundContraveningBasicLaw = .established) :
+    (art160PreviousLawsAndDocumentsContinuity.expected f).adoptedAsHksarLawAtEstablishment = .established ∧
+    (art160PreviousLawsAndDocumentsContinuity.expected f).mayAmendOrCeaseByProcedure = .established ∧
+    (f.postDiscoveryActionTaken = .negated →
+      (art160PreviousLawsAndDocumentsContinuity.expected f).postDiscoveryHandlingCompliant = .established) ∧
+    (f.postDiscoveryActionTaken = .established →
+      (art160PreviousLawsAndDocumentsContinuity.expected f).postDiscoveryHandlingCompliant =
+        f.amendedOrCeasedForcePerBasicLawProcedure) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp [art160PreviousLawsAndDocumentsContinuity, LegalModel.literal, hprev, hnodecl,
+      FactStatus.not, FactStatus.and]
+  · simp [art160PreviousLawsAndDocumentsContinuity, LegalModel.literal, hprev, hnodecl, hfound,
+      FactStatus.not, FactStatus.and]
+  · intro hnoact
+    simp [art160PreviousLawsAndDocumentsContinuity, LegalModel.literal, hprev, hnodecl, hfound,
+      hnoact, FactStatus.not, FactStatus.and, fs_established_or]
+  · intro hact
+    simp [art160PreviousLawsAndDocumentsContinuity, LegalModel.literal, hprev, hnodecl, hfound,
+      hact, FactStatus.not, FactStatus.and, fs_negated_or]
 
 /-! ## 全输出字段三态普遍刻画定理（第 150 至 160 条） -/
 
@@ -567,19 +641,19 @@ theorem art150_to_art160_full_tristate_spec
       else
         f153.alreadyAppliedToHkBeforeHandover.or f153.cpgAuthorizedOrAssistedOtherTreatyArrangement) ∧
     ((art154PassportsAndImmigrationControl.expected f154).eligibleForHksarPassport = .established ↔
-      f154.cpgAuthorizedIssuance = .established ∧ f154.isChineseCitizenWithHkPermanentId = .established ∧
-      f154.statesRightOfReturnToHksar = .established) ∧
+      f154.cpgAuthorizedIssuance = .established ∧ f154.isChineseCitizenWithHkPermanentId = .established) ∧
     ((art154PassportsAndImmigrationControl.expected f154).eligibleForHksarPassport = .negated ↔
-      f154.cpgAuthorizedIssuance = .negated ∨ f154.isChineseCitizenWithHkPermanentId = .negated ∨
-      f154.statesRightOfReturnToHksar = .negated) ∧
+      f154.cpgAuthorizedIssuance = .negated ∨ f154.isChineseCitizenWithHkPermanentId = .negated) ∧
     ((art154PassportsAndImmigrationControl.expected f154).eligibleForOtherHkTravelDoc = .established ↔
-      f154.cpgAuthorizedIssuance = .established ∧ f154.isOtherLawfulResidentInHk = .established ∧
-      f154.statesRightOfReturnToHksar = .established) ∧
+      f154.cpgAuthorizedIssuance = .established ∧ f154.isOtherLawfulResidentInHk = .established) ∧
     ((art154PassportsAndImmigrationControl.expected f154).eligibleForOtherHkTravelDoc = .negated ↔
-      f154.cpgAuthorizedIssuance = .negated ∨ f154.isOtherLawfulResidentInHk = .negated ∨
-      f154.statesRightOfReturnToHksar = .negated) ∧
-    ((art154PassportsAndImmigrationControl.expected f154).immigrationControlAuthorized =
-      f154.hksarExercisesImmigrationControl) ∧
+      f154.cpgAuthorizedIssuance = .negated ∨ f154.isOtherLawfulResidentInHk = .negated) ∧
+    ((art154PassportsAndImmigrationControl.expected f154).travelDocEndorsementCompliant =
+      f154.statesRightOfReturnToHksar) ∧
+    ((art154PassportsAndImmigrationControl.expected f154).immigrationControlAuthorityExists =
+      f154.isForeignOrRegionalEntryStayOrDeparture) ∧
+    ((art154PassportsAndImmigrationControl.expected f154).immigrationControlExercisedUnderAuthority =
+      f154.isForeignOrRegionalEntryStayOrDeparture.and f154.hksarExercisesImmigrationControl) ∧
     (art155VisaAbolitionAgreements.expected f155 = .established ↔
       (f155.assistedByCpg = .established ∨ f155.authorizedByCpg = .established) ∧
       f155.concludedWithForeignStateOrRegion = .established) ∧
@@ -627,6 +701,7 @@ theorem art150_to_art160_full_tristate_spec
     ((art159BasicLawAmendment.expected f159).amendmentValid =
       FactStatus.all [f159.enactedByNpc, (art159BasicLawAmendment.expected f159).proposalGateSatisfied,
         f159.studiedByBasicLawCommitteeBeforeNpcAgenda,
+        f159.basicLawCommitteeSubmittedOpinionBeforeNpcAgenda,
         f159.contravenesEstablishedBasicPoliciesOfPrc.not]) ∧
     ((art160PreviousLawsAndDocumentsContinuity.expected f160).adoptedAsHksarLawAtEstablishment = .established ↔
       f160.wasPreviousHkLawAtEstablishment = .established ∧
@@ -634,9 +709,12 @@ theorem art150_to_art160_full_tristate_spec
     ((art160PreviousLawsAndDocumentsContinuity.expected f160).adoptedAsHksarLawAtEstablishment = .negated ↔
       f160.wasPreviousHkLawAtEstablishment = .negated ∨
       f160.declaredContraveningByNpcscAtEstablishment = .established) ∧
+    ((art160PreviousLawsAndDocumentsContinuity.expected f160).mayAmendOrCeaseByProcedure =
+      (art160PreviousLawsAndDocumentsContinuity.expected f160).adoptedAsHksarLawAtEstablishment.and
+        f160.subsequentlyFoundContraveningBasicLaw) ∧
     ((art160PreviousLawsAndDocumentsContinuity.expected f160).postDiscoveryHandlingCompliant =
-      ((art160PreviousLawsAndDocumentsContinuity.expected f160).adoptedAsHksarLawAtEstablishment.and
-        f160.subsequentlyFoundContraveningBasicLaw).not.or
+      ((art160PreviousLawsAndDocumentsContinuity.expected f160).mayAmendOrCeaseByProcedure.and
+        f160.postDiscoveryActionTaken).not.or
       f160.amendedOrCeasedForcePerBasicLawProcedure) ∧
     ((art160PreviousLawsAndDocumentsContinuity.expected f160).previousDocumentOrRightRemainsValid = .established ↔
       f160.validDocumentContractOrRightUnderPreviousLaw = .established ∧

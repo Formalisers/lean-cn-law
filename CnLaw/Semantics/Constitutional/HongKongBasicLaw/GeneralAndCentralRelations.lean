@@ -508,12 +508,14 @@ theorem art13_external_affairs_require_cpg_authorization (f : Art13Facts)
   simp [art13ForeignAndExternalAffairs, LegalModel.literal, hext, hnoauth,
     FactStatus.not, fs_negated_or, fs_negated_and]
 
-/-- 第 14 条：防务、社会治安、驻军不干预与应请求协助、双守法及军费负担要件。 -/
+/-- 第 14 条：防务、社会治安、驻军不干预与应请求经批准奉命协助、双守法及军费负担要件。 -/
 @[legal_model] structure Art14Facts where
   defenceManagedByCpg : FactStatus
   publicOrderManagedByHksarGov : FactStatus
   garrisonIntervenesLocalAffairs : FactStatus
   hksarGovRequestedCpgForOrderOrDisaster : FactStatus
+  cpgApprovedAssistance : FactStatus
+  cmcOrderedAssistance : FactStatus
   garrisonObeysNationalLaw : FactStatus
   garrisonObeysHksarLaw : FactStatus
   garrisonExpenseBorneByCpg : FactStatus
@@ -521,6 +523,7 @@ theorem art13_external_affairs_require_cpg_authorization (f : Art13Facts)
 
 @[legal_model] structure Art14Outcome where
   competenceSplitCompliant : FactStatus
+  lawfulAssistanceAuthorized : FactStatus
   garrisonNonInterferenceCompliant : FactStatus
   garrisonDualComplianceAndFundingOk : FactStatus
   deriving DecidableEq, Repr
@@ -529,11 +532,14 @@ theorem art13_external_affairs_require_cpg_authorization (f : Art13Facts)
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 14) "3"
       "中央人民政府派驻香港特别行政区负责防务的军队不干预香港特别行政区的地方事务。香港特别行政区政府在必要时，可向中央人民政府请求驻军协助维持社会治安和救助灾害。")
-    "中央人民政府负责防务并负担驻军费用，香港特区政府负责社会治安；驻军原则上不干预地方事务，但应香港特区政府在必要时向中央请求协助维持社会治安或救助灾害的除外；驻军人员须同时遵守全国性法律和香港特区法律。"
-    "驻军具体司法管辖与豁免规则另见《香港特别行政区驻军法》（`cn_02_030`）。"
+    "中央人民政府负责防务并负担驻军费用，香港特区政府负责社会治安；驻军原则上不干预地方事务，仅在特区政府必要时向中央人民政府请求协助维持社会治安或救助灾害、经中央人民政府批准并由中央军事委员会下令派出部队时方构成依法协助；驻军人员须同时遵守全国性法律和香港特区法律。"
+    "特区政府提出请求本身并不等同于驻军自行介入授权；依《香港特别行政区驻军法》（`cn_02_030`）第9条、第14条，驻军协助维持社会治安和救助灾害须同时满足特区请求、中央人民政府批准及中央军事委员会命令三项要件，未获批准或未奉命时介入不合规，批准或命令未明时保持未决。"
     (fun f =>
+      let lawfulAssist := FactStatus.all [f.hksarGovRequestedCpgForOrderOrDisaster,
+        f.cpgApprovedAssistance, f.cmcOrderedAssistance]
       ⟨f.defenceManagedByCpg.and f.publicOrderManagedByHksarGov,
-       f.garrisonIntervenesLocalAffairs.not.or f.hksarGovRequestedCpgForOrderOrDisaster,
+       lawfulAssist,
+       f.garrisonIntervenesLocalAffairs.not.or lawfulAssist,
        FactStatus.all [f.garrisonObeysNationalLaw, f.garrisonObeysHksarLaw, f.garrisonExpenseBorneByCpg]⟩)
     (methods := [.literal, .systematic])
     (supporting := [
@@ -546,13 +552,57 @@ theorem art13_external_affairs_require_cpg_authorization (f : Art13Facts)
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 14) "5" "驻军费用由中央人民政府负担。")
         "第5款规定驻军费用由中央人民政府负担。"
     ])
-    (externalFacts := ["防务与社会治安管理分工状态", "驻军是否介入地方事务及特区政府是否已向中央提出协助请求", "驻军人员守法及军费负担核定结果"])
+    (externalFacts := ["防务与社会治安管理分工状态", "驻军是否介入地方事务，以及特区政府请求协助、中央人民政府批准与中央军委下令三项要件核定结果", "驻军人员守法及军费负担核定结果"])
 
 theorem art14_garrison_intervention_requires_hksar_request (f : Art14Facts)
     (hint : f.garrisonIntervenesLocalAffairs = .established) :
     (art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .established ↔
-      f.hksarGovRequestedCpgForOrderOrDisaster = .established := by
-  simp [art14DefenceAndGarrison, LegalModel.literal, hint, FactStatus.not, fs_negated_or]
+      f.hksarGovRequestedCpgForOrderOrDisaster = .established ∧
+      f.cpgApprovedAssistance = .established ∧
+      f.cmcOrderedAssistance = .established := by
+  simp [art14DefenceAndGarrison, LegalModel.literal, hint, FactStatus.not, fs_negated_or,
+    FactStatus.all_eq_established_iff]
+
+/-- 第 14 条第 3 款区分“仅提出请求”与“经中央批准并奉军委命令依法协助”：
+未介入时合规；介入且仅请求而遭拒批或未奉命时明确不合规；介入且请求成立但批准未明、军委命令未否定时保持未决；三要件齐备时合规。 -/
+theorem art14_request_alone_without_approval_or_order_not_compliant (f : Art14Facts) :
+    (f.garrisonIntervenesLocalAffairs = .negated →
+      (art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .established) ∧
+    (f.garrisonIntervenesLocalAffairs = .established →
+      f.hksarGovRequestedCpgForOrderOrDisaster = .established →
+      (f.cpgApprovedAssistance = .negated ∨ f.cmcOrderedAssistance = .negated) →
+      (art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .negated) ∧
+    (f.garrisonIntervenesLocalAffairs = .established →
+      f.hksarGovRequestedCpgForOrderOrDisaster = .established →
+      f.cpgApprovedAssistance = .undetermined →
+      f.cmcOrderedAssistance ≠ .negated →
+      (art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .undetermined) ∧
+    (f.garrisonIntervenesLocalAffairs = .established →
+      f.hksarGovRequestedCpgForOrderOrDisaster = .established →
+      f.cpgApprovedAssistance = .established →
+      f.cmcOrderedAssistance = .established →
+      (art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .established) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro hno
+    simp [art14DefenceAndGarrison, LegalModel.literal, hno, FactStatus.not, fs_established_or]
+  · intro hint hreq hfail
+    rcases hfail with hnoapp | hnoord
+    · simp [art14DefenceAndGarrison, LegalModel.literal, hint, hreq, hnoapp,
+        FactStatus.all, FactStatus.not, fs_negated_or, fs_negated_and, fs_and_negated]
+    · simp [art14DefenceAndGarrison, LegalModel.literal, hint, hreq, hnoord,
+        FactStatus.all, FactStatus.not, fs_negated_or, fs_negated_and, fs_and_negated]
+  · intro hint hreq hund hord
+    cases hc : f.cmcOrderedAssistance with
+    | negated => exact absurd hc hord
+    | established =>
+      simp [art14DefenceAndGarrison, LegalModel.literal, hint, hreq, hund, hc,
+        FactStatus.all, FactStatus.and, FactStatus.not, FactStatus.or]
+    | undetermined =>
+      simp [art14DefenceAndGarrison, LegalModel.literal, hint, hreq, hund, hc,
+        FactStatus.all, FactStatus.and, FactStatus.not, FactStatus.or]
+  · intro hint hreq happ hord
+    simp [art14DefenceAndGarrison, LegalModel.literal, hint, hreq, happ, hord,
+      FactStatus.all, FactStatus.and, FactStatus.not, FactStatus.or]
 
 /-- 第 15 条：中央人民政府任命行政长官与主要官员要件。 -/
 @[legal_model] structure Art15Facts where
@@ -830,10 +880,11 @@ theorem art21_requires_hk_resident_chinese_citizen (f : Art21Facts)
     (art21NpcParticipation.expected f).validHkNpcDeputy = .negated := by
   simp [art21NpcParticipation, LegalModel.literal, hnoncit, fs_and_negated, fs_negated_and]
 
-/-- 第 22 条：中央各部门与省区市不干预、在港设机构双批与守法、内地赴港审批及北京办事机构要件。 -/
+/-- 第 22 条：中央各部门与省区市不干预、在港设机构双批、存量及拟设机构持续守法、内地赴港审批及北京办事机构要件。 -/
 @[legal_model] structure Art22Facts where
   centralDeptOrProvinceInterferes : FactStatus
   wantsOfficeInHk : FactStatus
+  hasEstablishedOfficeInHk : FactStatus
   hksarGovConsentedOffice : FactStatus
   cpgApprovedOffice : FactStatus
   officeAndPersonnelObeyHkLaw : FactStatus
@@ -845,6 +896,8 @@ theorem art21_requires_hk_resident_chinese_citizen (f : Art21Facts)
 
 @[legal_model] structure Art22Outcome where
   nonInterferenceCompliant : FactStatus
+  hkOfficeSetupApprovalOk : FactStatus
+  hkOfficeLawComplianceOk : FactStatus
   hkOfficeSetupAndComplianceOk : FactStatus
   mainlandEntryLawful : FactStatus
   deriving DecidableEq, Repr
@@ -853,14 +906,17 @@ theorem art21_requires_hk_resident_chinese_citizen (f : Art21Facts)
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 22) "2"
       "中央各部门、各省、自治区、直辖市如需在香港特别行政区设立机构，须征得香港特别行政区政府同意并经中央人民政府批准。")
-    "中央各部门及各省区市不得干预特区自行管理事务；在港设立机构须同时征得特区政府同意并经中央人民政府批准，且一切机构人员须遵守香港法律；中国其他地区人员赴港须办批准手续，定居人数须由中央主管部门征求特区政府意见后确定。"
-    "1999年全国人大常委会解释明确第22条第4款适用于香港永久性居民在内地所生的中国籍子女；第5款另赋予香港特区在北京设立办事机构的权利。"
+    "中央各部门及各省区市不得干预特区自行管理事务；拟在港设立机构须同时征得特区政府同意并经中央人民政府批准；一切已在港设立或拟设立的机构及其人员均须持续遵守香港法律（独立于当前是否拟新设机构）；中国其他地区人员赴港须办批准手续，定居人数须由中央主管部门征求特区政府意见后确定。"
+    "第2款设立双批与第3款存量及拟设机构人员持续守法分别独立判定；1999年全国人大常委会解释明确第22条第4款适用于香港永久性居民在内地所生的中国籍子女；第5款另赋予香港特区在北京设立办事机构的权利。"
     (fun f =>
-      let officeOk := f.wantsOfficeInHk.not.or
-        (FactStatus.all [f.hksarGovConsentedOffice, f.cpgApprovedOffice, f.officeAndPersonnelObeyHkLaw])
+      let setupOk := f.wantsOfficeInHk.not.or
+        (f.hksarGovConsentedOffice.and f.cpgApprovedOffice)
+      let lawOk := (f.hasEstablishedOfficeInHk.or f.wantsOfficeInHk).not.or
+        f.officeAndPersonnelObeyHkLaw
+      let officeOk := setupOk.and lawOk
       let settleGate := f.isSettlementEntry.not.or f.quotaSetByCpgAfterConsultingHksar
       let entryOk := f.mainlandPersonEnteringHk.not.or (f.entryApprovalObtained.and settleGate)
-      ⟨f.centralDeptOrProvinceInterferes.not, officeOk, entryOk⟩)
+      ⟨f.centralDeptOrProvinceInterferes.not, setupOk, lawOk, officeOk, entryOk⟩)
     (methods := [.literal, .systematic])
     (supporting := [
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 22) "1"
@@ -875,7 +931,7 @@ theorem art21_requires_hk_resident_chinese_citizen (f : Art21Facts)
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 22) "5" "香港特别行政区可在北京设立办事机构。")
         "第5款规定香港特区可在北京设立办事机构。"
     ])
-    (externalFacts := ["是否存在部门或省区市干预行为", "是否拟在港设立机构及其特区同意、中央批准与守法状态", "是否涉及内地人员入港、是否办理批准手续及定居名额确定程序"])
+    (externalFacts := ["是否存在部门或省区市干预行为", "是否拟在港新设机构、是否已有在港存量机构，以及特区同意、中央批准与机构人员持续守法状态", "是否涉及内地人员入港、是否办理批准手续及定居名额确定程序"])
 
 theorem art22_hk_office_requires_both_consent_and_approval (f : Art22Facts)
     (hwants : f.wantsOfficeInHk = .established) :
@@ -884,7 +940,20 @@ theorem art22_hk_office_requires_both_consent_and_approval (f : Art22Facts)
       f.cpgApprovedOffice = .established ∧
       f.officeAndPersonnelObeyHkLaw = .established := by
   simp [art22CentralDepartmentsAndEntry, LegalModel.literal, hwants,
-    FactStatus.not, fs_negated_or, FactStatus.all_eq_established_iff]
+    FactStatus.not, fs_negated_or, fs_or_established, FactStatus.and_eq_established_iff,
+    and_assoc]
+
+/-- 第 22 条第 3 款存量机构独立守法定理：
+即使当前不拟新设机构（`wantsOfficeInHk = .negated`），只要存在已在港设立的存量机构（`hasEstablishedOfficeInHk = .established`），
+其机构或人员违反香港法律即直接使守法项与综合项为 `.negated`，守法状态未明则保持 `.undetermined`，守法时为 `.established`。 -/
+theorem art22_existing_office_must_obey_hk_law_independently (f : Art22Facts)
+    (hnowant : f.wantsOfficeInHk = .negated)
+    (hexist : f.hasEstablishedOfficeInHk = .established) :
+    (art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupApprovalOk = .established ∧
+    (art22CentralDepartmentsAndEntry.expected f).hkOfficeLawComplianceOk = f.officeAndPersonnelObeyHkLaw ∧
+    (art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupAndComplianceOk = f.officeAndPersonnelObeyHkLaw := by
+  simp [art22CentralDepartmentsAndEntry, LegalModel.literal, hnowant, hexist,
+    FactStatus.not, fs_established_or, fs_negated_or, FactStatus.established_and]
 
 /-- 第 23 条明列的香港特别行政区应自行立法禁止的七类行为。 -/
 @[legal_model, legal_non_action] inductive Art23ProhibitedAct where
@@ -1147,10 +1216,24 @@ theorem art14_full_tristate_spec (f : Art14Facts) :
       f.defenceManagedByCpg = .established ∧ f.publicOrderManagedByHksarGov = .established) ∧
     ((art14DefenceAndGarrison.expected f).competenceSplitCompliant = .negated ↔
       f.defenceManagedByCpg = .negated ∨ f.publicOrderManagedByHksarGov = .negated) ∧
+    ((art14DefenceAndGarrison.expected f).lawfulAssistanceAuthorized = .established ↔
+      f.hksarGovRequestedCpgForOrderOrDisaster = .established ∧
+      f.cpgApprovedAssistance = .established ∧
+      f.cmcOrderedAssistance = .established) ∧
+    ((art14DefenceAndGarrison.expected f).lawfulAssistanceAuthorized = .negated ↔
+      f.hksarGovRequestedCpgForOrderOrDisaster = .negated ∨
+      f.cpgApprovedAssistance = .negated ∨
+      f.cmcOrderedAssistance = .negated) ∧
     ((art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .established ↔
-      f.garrisonIntervenesLocalAffairs = .negated ∨ f.hksarGovRequestedCpgForOrderOrDisaster = .established) ∧
+      f.garrisonIntervenesLocalAffairs = .negated ∨
+      (f.hksarGovRequestedCpgForOrderOrDisaster = .established ∧
+       f.cpgApprovedAssistance = .established ∧
+       f.cmcOrderedAssistance = .established)) ∧
     ((art14DefenceAndGarrison.expected f).garrisonNonInterferenceCompliant = .negated ↔
-      f.garrisonIntervenesLocalAffairs = .established ∧ f.hksarGovRequestedCpgForOrderOrDisaster = .negated) ∧
+      f.garrisonIntervenesLocalAffairs = .established ∧
+      (f.hksarGovRequestedCpgForOrderOrDisaster = .negated ∨
+       f.cpgApprovedAssistance = .negated ∨
+       f.cmcOrderedAssistance = .negated)) ∧
     ((art14DefenceAndGarrison.expected f).garrisonDualComplianceAndFundingOk = .established ↔
       f.garrisonObeysNationalLaw = .established ∧ f.garrisonObeysHksarLaw = .established ∧
       f.garrisonExpenseBorneByCpg = .established) ∧
@@ -1289,14 +1372,21 @@ theorem art22_full_tristate_spec (f : Art22Facts) :
       f.centralDeptOrProvinceInterferes = .negated) ∧
     ((art22CentralDepartmentsAndEntry.expected f).nonInterferenceCompliant = .negated ↔
       f.centralDeptOrProvinceInterferes = .established) ∧
-    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupAndComplianceOk = .established ↔
+    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupApprovalOk = .established ↔
       f.wantsOfficeInHk = .negated ∨
-        (f.hksarGovConsentedOffice = .established ∧ f.cpgApprovedOffice = .established ∧
-          f.officeAndPersonnelObeyHkLaw = .established)) ∧
-    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupAndComplianceOk = .negated ↔
+        (f.hksarGovConsentedOffice = .established ∧ f.cpgApprovedOffice = .established)) ∧
+    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupApprovalOk = .negated ↔
       f.wantsOfficeInHk = .established ∧
-        (f.hksarGovConsentedOffice = .negated ∨ f.cpgApprovedOffice = .negated ∨
-          f.officeAndPersonnelObeyHkLaw = .negated)) ∧
+        (f.hksarGovConsentedOffice = .negated ∨ f.cpgApprovedOffice = .negated)) ∧
+    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeLawComplianceOk = .established ↔
+      (f.hasEstablishedOfficeInHk = .negated ∧ f.wantsOfficeInHk = .negated) ∨
+        f.officeAndPersonnelObeyHkLaw = .established) ∧
+    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeLawComplianceOk = .negated ↔
+      (f.hasEstablishedOfficeInHk = .established ∨ f.wantsOfficeInHk = .established) ∧
+        f.officeAndPersonnelObeyHkLaw = .negated) ∧
+    ((art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupAndComplianceOk =
+      (art22CentralDepartmentsAndEntry.expected f).hkOfficeSetupApprovalOk.and
+        (art22CentralDepartmentsAndEntry.expected f).hkOfficeLawComplianceOk) ∧
     ((art22CentralDepartmentsAndEntry.expected f).mainlandEntryLawful = .established ↔
       f.mainlandPersonEnteringHk = .negated ∨
         (f.entryApprovalObtained = .established ∧
@@ -1308,7 +1398,6 @@ theorem art22_full_tristate_spec (f : Art22Facts) :
   simp [art22CentralDepartmentsAndEntry, LegalModel.literal,
     fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
     FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
-    FactStatus.all_eq_established_iff, fs_all_cons_eq_negated_iff, fs_all_nil_eq_negated_iff,
     fs_not_eq_established_iff, fs_not_eq_negated_iff]
 
 theorem art23_full_tristate_spec (f : Art23Facts) :
@@ -1333,7 +1422,10 @@ example : (art18NationalLawAndEmergency.expected
     ⟨.established, .established, .established, .established, .established, .established,
      .negated, .negated, .negated⟩).nationalLawApplicableInHksar = .established := by decide
 example : (art22CentralDepartmentsAndEntry.expected
-    ⟨.negated, .established, .established, .undetermined, .established,
+    ⟨.negated, .established, .negated, .established, .undetermined, .established,
      .negated, .negated, .negated, .negated⟩).hkOfficeSetupAndComplianceOk = .undetermined := by decide
+example : (art22CentralDepartmentsAndEntry.expected
+    ⟨.negated, .negated, .established, .established, .established, .negated,
+     .negated, .negated, .negated, .negated⟩).hkOfficeSetupAndComplianceOk = .negated := by decide
 
 end CnLaw.Semantics.Constitutional.HongKongBasicLaw.GeneralAndCentralRelations

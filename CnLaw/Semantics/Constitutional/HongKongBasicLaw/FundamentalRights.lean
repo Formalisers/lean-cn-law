@@ -50,7 +50,7 @@ open CnLaw.Semantics.Constitutional.HongKongBasicLaw
   eligibleForHkIdCardWithoutRightOfAbode : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 24 条判定结果：分别呈现六类永久性居民匹配（按出生时标准及宽泛字面标准区分第（三）项）、居留权及非永久性居民状态。 -/
+/-- 第 24 条判定结果：分别呈现六类永久性居民匹配（按出生时标准及宽泛字面标准区分第（三）项及第（六）项剩余排除）、居留权及非永久性居民状态。 -/
 @[legal_model] structure Art24Outcome where
   cat1 : FactStatus
   cat2 : FactStatus
@@ -58,7 +58,8 @@ open CnLaw.Semantics.Constitutional.HongKongBasicLaw
   cat3LiteralBroadStandard : FactStatus
   cat4 : FactStatus
   cat5 : FactStatus
-  cat6 : FactStatus
+  cat6Npcsc1999Standard : FactStatus
+  cat6LiteralBroadStandard : FactStatus
   permanentResidentNpcsc1999 : FactStatus
   permanentResidentLiteralBroad : FactStatus
   nonPermanentResident : FactStatus
@@ -68,8 +69,8 @@ open CnLaw.Semantics.Constitutional.HongKongBasicLaw
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 24) "2"
       "香港特别行政区永久性居民为：\n（一）在香港特别行政区成立以前或以后在香港出生的中国公民；\n（二）在香港特别行政区成立以前或以后在香港通常居住连续七年以上的中国公民；\n（三）第（一）、（二）两项所列居民在香港以外所生的中国籍子女；\n（四）在香港特别行政区成立以前或以后持有效旅行证件进入香港、在香港通常居住连续七年以上并以香港为永久居住地的非中国籍的人；\n（五）在香港特别行政区成立以前或以后第（四）项所列居民在香港所生的未满二十一周岁的子女；\n（六）第（一）至（五）项所列居民以外在香港特别行政区成立以前只在香港有居留权的人。")
-    "第24条规定六类香港特别行政区永久性居民（均享有居留权及取得永久性居民身份证资格）以及无居留权的非永久性居民；其中第（二）、（四）项要求连续通常居住不少于7年，第（五）项要求未满21周岁（严格小于21）；第（三）项并列保留字面宽泛读法与1999年全国人大常委会释法“出生时父母已符合第（一）或（二）项”读法。"
-    "第（三）项两读法在父母于子女出生后才取得第（二）项资格的情形下产生严格分歧；本模型以 `Interpretation.Candidate` 显性刻画该分歧而不隐蔽冲突。"
+    "第24条规定六类香港特别行政区永久性居民（均享有居留权及取得永久性居民身份证资格）以及无居留权的非永久性居民；其中第（二）、（四）项要求连续通常居住不少于7年，第（五）项要求未满21周岁（严格小于21）；第（三）项并列保留字面宽泛读法与1999年全国人大常委会释法“出生时父母已符合第（一）或（二）项”读法；第（六）项按对应读法严格排除已落入第（一）至（五）项的居民。"
+    "第（三）项两读法在父母于子女出生后才取得第（二）项资格的情形下产生严格分歧；第（六）项作为剩余类别仅在对应读法下前五项皆否且成立前只在港有居留权时成立，若前五项任一项成立则排除第（六）项，若前五项无已成立项且存在未决项时保留未决。"
     (fun f =>
       let res7 := geNatStatus f.continuousOrdinaryResidenceYears 7
       let under21 := ltNatStatus f.ageYears 21
@@ -80,11 +81,14 @@ open CnLaw.Semantics.Constitutional.HongKongBasicLaw
       let c4 := FactStatus.all [f.isChineseCitizen.not, f.enteredHkWithValidTravelDoc, res7,
         f.tookHkAsPermanentPlaceOfResidence]
       let c5 := FactStatus.all [f.parentCat4, f.bornInHk, under21]
-      let c6 := f.hadRightOfAbodeOnlyInHkBeforeEstablishment
-      let prNpcsc := c1.or (c2.or (c3Npcsc.or (c4.or (c5.or c6))))
-      let prBroad := c1.or (c2.or (c3Broad.or (c4.or (c5.or c6))))
+      let prior5Npcsc := c1.or (c2.or (c3Npcsc.or (c4.or c5)))
+      let prior5Broad := c1.or (c2.or (c3Broad.or (c4.or c5)))
+      let c6Npcsc := prior5Npcsc.not.and f.hadRightOfAbodeOnlyInHkBeforeEstablishment
+      let c6Broad := prior5Broad.not.and f.hadRightOfAbodeOnlyInHkBeforeEstablishment
+      let prNpcsc := prior5Npcsc.or f.hadRightOfAbodeOnlyInHkBeforeEstablishment
+      let prBroad := prior5Broad.or f.hadRightOfAbodeOnlyInHkBeforeEstablishment
       let nonPr := f.eligibleForHkIdCardWithoutRightOfAbode.and prNpcsc.not
-      ⟨c1, c2, c3Npcsc, c3Broad, c4, c5, c6, prNpcsc, prBroad, nonPr⟩)
+      ⟨c1, c2, c3Npcsc, c3Broad, c4, c5, c6Npcsc, c6Broad, prNpcsc, prBroad, nonPr⟩)
     (methods := [.literal, .systematic])
     (supporting := [
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 24) "1"
@@ -97,7 +101,7 @@ open CnLaw.Semantics.Constitutional.HongKongBasicLaw
         "香港特别行政区非永久性居民为：有资格依照香港特别行政区法律取得香港居民身份证，但没有居留权的人。")
         "第4款界定非永久性居民。"
     ])
-    (externalFacts := ["中国公民身份、出生地点、连续通常居住完整年数、有效旅行证件入境与永久居住地意愿、父母身份及出生时点、年龄及1997年前仅在港有居留权事实"])
+    (externalFacts := ["中国公民身份、出生地点、连续通常居住完整年数、有效旅行证件入境与永久居住地意愿、父母身份及出生时点、年龄及1997年前仅在港有居留权事实（第（六）项按对应读法自动排除前五项）"])
 
 /-- 第 24 条第 2 款第（三）项双候选解释对：
 第一分量为宽泛字面读法（不限定父母于子女出生时已满足第（一）或（二）项），
@@ -158,6 +162,32 @@ theorem art24_seven_year_and_under21_boundaries :
     (art24ResidencyStatus.expected
       ⟨.negated, .established, some 0, .negated, .negated, .negated,
        .negated, .negated, .established, some 21, .negated, .negated⟩).cat5 = .negated := by
+  decide
+
+/-- 第 24 条第 2 款第（六）项剩余排除定理：
+（1）香港出生、连续居港 40 年的中国公民已属第（一）（二）项，两读法下第（六）项均为 `.negated` 而总永久性居民身份仍为 `.established`；
+（2）前五项皆否且成立前仅在港有居留权时，第（六）项为 `.established`；
+（3）前四项皆否、第（五）项因年龄未查明为 `.undetermined` 且历史居留权成立时，第（六）项保留 `.undetermined`。 -/
+theorem art24_cat6_excludes_prior_five_categories :
+    let hkBornChinese40 : Art24Facts :=
+      ⟨.established, .established, some 40, .negated, .negated, .negated,
+       .negated, .negated, .negated, some 40, .established, .negated⟩
+    let pureResidual : Art24Facts :=
+      ⟨.negated, .negated, some 0, .established, .negated, .negated,
+       .negated, .negated, .negated, some 40, .established, .negated⟩
+    let cat5Pending : Art24Facts :=
+      ⟨.negated, .established, some 0, .negated, .negated, .negated,
+       .negated, .negated, .established, none, .established, .negated⟩
+    (art24ResidencyStatus.expected hkBornChinese40).cat1 = .established ∧
+    (art24ResidencyStatus.expected hkBornChinese40).cat2 = .established ∧
+    (art24ResidencyStatus.expected hkBornChinese40).cat6Npcsc1999Standard = .negated ∧
+    (art24ResidencyStatus.expected hkBornChinese40).cat6LiteralBroadStandard = .negated ∧
+    (art24ResidencyStatus.expected hkBornChinese40).permanentResidentNpcsc1999 = .established ∧
+    (art24ResidencyStatus.expected pureResidual).cat6Npcsc1999Standard = .established ∧
+    (art24ResidencyStatus.expected pureResidual).cat6LiteralBroadStandard = .established ∧
+    (art24ResidencyStatus.expected cat5Pending).cat5 = .undetermined ∧
+    (art24ResidencyStatus.expected cat5Pending).cat6Npcsc1999Standard = .undetermined ∧
+    (art24ResidencyStatus.expected cat5Pending).cat6LiteralBroadStandard = .undetermined := by
   decide
 
 /-! ## 第 25 至 38 条：香港居民的各项基本权利和自由 -/
@@ -355,15 +385,17 @@ theorem art30_inspection_requires_statutory_ground_and_procedure (f : Art30Facts
   simp [art30CommunicationPrivacy, LegalModel.literal, hcomm, hinsp, FactStatus.established_and,
     fs_not_established, fs_negated_or, FactStatus.and_eq_established_iff, fs_or_eq_established_iff]
 
-/-- 第 31 条：迁徙、移居、旅行出入境自由与持有效证件离境免特别批准要件。 -/
+/-- 第 31 条：迁徙、移居、旅行出入境自由与持有效证件离境免特别批准要件（末句覆盖香港居民及在港非居民有效证件持有人）。 -/
 @[legal_model] structure Art31Facts where
   isHkResident : FactStatus
+  isOtherPersonInHk : FactStatus
   holdsValidTravelDocument : FactStatus
   restrainedByLaw : FactStatus
   specialAuthorizationRequiredToLeave : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] structure Art31Outcome where
+  residentMovementScope : FactStatus
   freeToLeaveWithoutSpecialAuth : FactStatus
   departureRuleCompliant : FactStatus
   deriving DecidableEq, Repr
@@ -372,23 +404,27 @@ theorem art30_inspection_requires_statutory_ground_and_procedure (f : Art30Facts
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 31) "1"
       "香港居民有在香港特别行政区境内迁徙的自由，有移居其他国家和地区的自由。香港居民有旅行和出入境的自由。有效旅行证件的持有人，除非受到法律制止，可自由离开香港特别行政区，无需特别批准。")
-    "有效旅行证件持有人除非受到法律制止，均可自由离开香港特别行政区且无需特别批准。"
-    "仅刻画离境自由与法定限制例外；入境管制另见第154条第2款及第22条第4款。"
+    "第31条前两句确立香港居民的迁徙、移居及旅行出入境自由；末句改以有效旅行证件持有人为主体（同时覆盖香港居民与依第41条在港的其他人），除非受到法律制止，均可自由离开香港特别行政区且无需特别批准。"
+    "仅刻画离境自由与法定限制例外；入境管制另见第154条第2款及第22条第4款，在港非居民的第三章一般权利衔接见第41条。"
     (fun f =>
-      let canLeave := FactStatus.all [f.isHkResident, f.holdsValidTravelDocument, f.restrainedByLaw.not]
+      let holderInHk := f.isHkResident.or f.isOtherPersonInHk
+      let canLeave := FactStatus.all [holderInHk, f.holdsValidTravelDocument, f.restrainedByLaw.not]
       let compliant := canLeave.not.or f.specialAuthorizationRequiredToLeave.not
-      ⟨canLeave, compliant⟩)
-    (externalFacts := ["是否为香港居民", "是否持有有效旅行证件", "是否受到法律制止", "离境是否被要求取得特别批准"])
+      ⟨f.isHkResident, canLeave, compliant⟩)
+    (externalFacts := ["是否为香港居民", "是否为在香港特别行政区境内的非居民（如合法访客）", "是否持有有效旅行证件", "是否受到法律制止", "离境是否被要求取得特别批准"])
 
 theorem art31_unrestrained_valid_holder_needs_no_special_auth (f : Art31Facts)
-    (hres : f.isHkResident = .established)
+    (hsubj : f.isHkResident = .established ∨ f.isOtherPersonInHk = .established)
     (hdoc : f.holdsValidTravelDocument = .established)
     (hunrest : f.restrainedByLaw = .negated)
     (hreq : f.specialAuthorizationRequiredToLeave = .established) :
     (art31FreedomOfMovement.expected f).freeToLeaveWithoutSpecialAuth = .established ∧
     (art31FreedomOfMovement.expected f).departureRuleCompliant = .negated := by
-  simp [art31FreedomOfMovement, LegalModel.literal, hres, hdoc, hunrest, hreq,
-    FactStatus.all, FactStatus.and, FactStatus.not, FactStatus.or]
+  rcases hsubj with hres | hother
+  · simp [art31FreedomOfMovement, LegalModel.literal, hres, hdoc, hunrest, hreq,
+      fs_established_or, FactStatus.all, FactStatus.established_and, FactStatus.not, fs_negated_or]
+  · simp [art31FreedomOfMovement, LegalModel.literal, hother, hdoc, hunrest, hreq,
+      fs_or_established, FactStatus.all, FactStatus.established_and, FactStatus.not, fs_negated_or]
 
 /-- 第 32 条：信仰自由与宗教信仰、公开传教及宗教活动自由要件。 -/
 @[legal_model] structure Art32Facts where
@@ -689,6 +725,22 @@ theorem art41_covers_non_residents_in_hk_territory (f : Art41Facts)
   simp [art41NonResidentRights, LegalModel.literal, hin, hnonres, hopen,
     FactStatus.all, FactStatus.and, FactStatus.not, fs_negated_or]
 
+/-- 第 31 条末句与第 41 条联动定理：
+在港合法非居民访客持有效旅行证件且未受法律制止时，与同条件香港居民同样享有免特别批准离境资格，
+对其加设特别批准构成违反第 31 条末句；若受法律制止则保留依法制止例外；未依法保障其非专属第三章权利同时违反第 41 条。 -/
+theorem art31_art41_non_resident_visitor_departure_protection :
+    let residentInput : Art31Facts := ⟨.established, .negated, .established, .negated, .established⟩
+    let visitorInput : Art31Facts := ⟨.negated, .established, .established, .negated, .established⟩
+    let restrainedVisitor : Art31Facts := ⟨.negated, .established, .established, .established, .established⟩
+    (art31FreedomOfMovement.expected residentInput).freeToLeaveWithoutSpecialAuth = .established ∧
+    (art31FreedomOfMovement.expected residentInput).departureRuleCompliant = .negated ∧
+    (art31FreedomOfMovement.expected visitorInput).freeToLeaveWithoutSpecialAuth = .established ∧
+    (art31FreedomOfMovement.expected visitorInput).departureRuleCompliant = .negated ∧
+    (art31FreedomOfMovement.expected restrainedVisitor).freeToLeaveWithoutSpecialAuth = .negated ∧
+    (art31FreedomOfMovement.expected restrainedVisitor).departureRuleCompliant = .established ∧
+    art41NonResidentRights.expected ⟨.established, .negated, .established, .negated⟩ = .negated := by
+  decide
+
 /-- 第 42 条：香港居民和在港其他人的守法义务要件。 -/
 @[legal_model] structure Art42Facts where
   isHkResident : FactStatus
@@ -764,26 +816,55 @@ theorem art24_full_tristate_spec (f : Art24Facts) :
     ((art24ResidencyStatus.expected f).cat5 = .negated ↔
       f.parentCat4 = .negated ∨ f.bornInHk = .negated ∨
       ∃ a, f.ageYears = some a ∧ 21 ≤ a) ∧
-    ((art24ResidencyStatus.expected f).cat6 = f.hadRightOfAbodeOnlyInHkBeforeEstablishment) ∧
+    ((art24ResidencyStatus.expected f).cat6Npcsc1999Standard = .established ↔
+      (art24ResidencyStatus.expected f).cat1 = .negated ∧
+      (art24ResidencyStatus.expected f).cat2 = .negated ∧
+      (art24ResidencyStatus.expected f).cat3Npcsc1999Standard = .negated ∧
+      (art24ResidencyStatus.expected f).cat4 = .negated ∧
+      (art24ResidencyStatus.expected f).cat5 = .negated ∧
+      f.hadRightOfAbodeOnlyInHkBeforeEstablishment = .established) ∧
+    ((art24ResidencyStatus.expected f).cat6Npcsc1999Standard = .negated ↔
+      ((art24ResidencyStatus.expected f).cat1 = .established ∨
+       (art24ResidencyStatus.expected f).cat2 = .established ∨
+       (art24ResidencyStatus.expected f).cat3Npcsc1999Standard = .established ∨
+       (art24ResidencyStatus.expected f).cat4 = .established ∨
+       (art24ResidencyStatus.expected f).cat5 = .established) ∨
+      f.hadRightOfAbodeOnlyInHkBeforeEstablishment = .negated) ∧
+    ((art24ResidencyStatus.expected f).cat6LiteralBroadStandard = .established ↔
+      (art24ResidencyStatus.expected f).cat1 = .negated ∧
+      (art24ResidencyStatus.expected f).cat2 = .negated ∧
+      (art24ResidencyStatus.expected f).cat3LiteralBroadStandard = .negated ∧
+      (art24ResidencyStatus.expected f).cat4 = .negated ∧
+      (art24ResidencyStatus.expected f).cat5 = .negated ∧
+      f.hadRightOfAbodeOnlyInHkBeforeEstablishment = .established) ∧
+    ((art24ResidencyStatus.expected f).cat6LiteralBroadStandard = .negated ↔
+      ((art24ResidencyStatus.expected f).cat1 = .established ∨
+       (art24ResidencyStatus.expected f).cat2 = .established ∨
+       (art24ResidencyStatus.expected f).cat3LiteralBroadStandard = .established ∨
+       (art24ResidencyStatus.expected f).cat4 = .established ∨
+       (art24ResidencyStatus.expected f).cat5 = .established) ∨
+      f.hadRightOfAbodeOnlyInHkBeforeEstablishment = .negated) ∧
     ((art24ResidencyStatus.expected f).permanentResidentNpcsc1999 =
-      (art24ResidencyStatus.expected f).cat1.or
+      ((art24ResidencyStatus.expected f).cat1.or
         ((art24ResidencyStatus.expected f).cat2.or
           ((art24ResidencyStatus.expected f).cat3Npcsc1999Standard.or
-            ((art24ResidencyStatus.expected f).cat4.or
-              ((art24ResidencyStatus.expected f).cat5.or (art24ResidencyStatus.expected f).cat6))))) ∧
+            ((art24ResidencyStatus.expected f).cat4.or (art24ResidencyStatus.expected f).cat5)))).or
+        f.hadRightOfAbodeOnlyInHkBeforeEstablishment) ∧
     ((art24ResidencyStatus.expected f).permanentResidentLiteralBroad =
-      (art24ResidencyStatus.expected f).cat1.or
+      ((art24ResidencyStatus.expected f).cat1.or
         ((art24ResidencyStatus.expected f).cat2.or
           ((art24ResidencyStatus.expected f).cat3LiteralBroadStandard.or
-            ((art24ResidencyStatus.expected f).cat4.or
-              ((art24ResidencyStatus.expected f).cat5.or (art24ResidencyStatus.expected f).cat6))))) ∧
+            ((art24ResidencyStatus.expected f).cat4.or (art24ResidencyStatus.expected f).cat5)))).or
+        f.hadRightOfAbodeOnlyInHkBeforeEstablishment) ∧
     ((art24ResidencyStatus.expected f).nonPermanentResident =
       f.eligibleForHkIdCardWithoutRightOfAbode.and
         (art24ResidencyStatus.expected f).permanentResidentNpcsc1999.not) := by
   simp [art24ResidencyStatus, LegalModel.literal, FactStatus.and_eq_established_iff,
     fs_and_eq_negated_iff, FactStatus.all_eq_established_iff,
     fs_all_cons_eq_negated_iff, fs_all_nil_eq_negated_iff,
-    fs_not_eq_established_iff, fs_not_eq_negated_iff, geNatStatus_spec, ltNatStatus_spec]
+    fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
+    fs_not_eq_established_iff, fs_not_eq_negated_iff, geNatStatus_spec, ltNatStatus_spec,
+    and_assoc, or_assoc]
 
 theorem art25_to_art42_full_tristate_spec
     (f25 : Art25Facts) (f26 : Art26Facts) (f27 : Art27Facts) (f28 : Art28Facts)
@@ -814,14 +895,18 @@ theorem art25_to_art42_full_tristate_spec
       (f30.isHkResidentCommunication = .established ∧ f30.inspectedOrInterfered = .established) ∧
       ((f30.forPublicSecurityNeed = .negated ∧ f30.forCriminalInvestigationNeed = .negated) ∨
        f30.byRelevantAuthorityPerLegalProcedure = .negated)) ∧
+    ((art31FreedomOfMovement.expected f31).residentMovementScope = f31.isHkResident) ∧
     ((art31FreedomOfMovement.expected f31).freeToLeaveWithoutSpecialAuth = .established ↔
-      f31.isHkResident = .established ∧ f31.holdsValidTravelDocument = .established ∧
+      (f31.isHkResident = .established ∨ f31.isOtherPersonInHk = .established) ∧
+      f31.holdsValidTravelDocument = .established ∧
       f31.restrainedByLaw = .negated) ∧
     ((art31FreedomOfMovement.expected f31).freeToLeaveWithoutSpecialAuth = .negated ↔
-      f31.isHkResident = .negated ∨ f31.holdsValidTravelDocument = .negated ∨
+      (f31.isHkResident = .negated ∧ f31.isOtherPersonInHk = .negated) ∨
+      f31.holdsValidTravelDocument = .negated ∨
       f31.restrainedByLaw = .established) ∧
     ((art31FreedomOfMovement.expected f31).departureRuleCompliant = .negated ↔
-      (f31.isHkResident = .established ∧ f31.holdsValidTravelDocument = .established ∧
+      ((f31.isHkResident = .established ∨ f31.isOtherPersonInHk = .established) ∧
+        f31.holdsValidTravelDocument = .established ∧
         f31.restrainedByLaw = .negated) ∧ f31.specialAuthorizationRequiredToLeave = .established) ∧
     (art32FreedomOfConscienceAndReligion.expected f32 = .negated ↔
       f32.isHkResident = .established ∧
@@ -903,7 +988,8 @@ theorem art25_to_art42_full_established_spec
       ((f30.forPublicSecurityNeed = .established ∨ f30.forCriminalInvestigationNeed = .established) ∧
        f30.byRelevantAuthorityPerLegalProcedure = .established)) ∧
     ((art31FreedomOfMovement.expected f31).departureRuleCompliant = .established ↔
-      (f31.isHkResident = .negated ∨ f31.holdsValidTravelDocument = .negated ∨
+      ((f31.isHkResident = .negated ∧ f31.isOtherPersonInHk = .negated) ∨
+        f31.holdsValidTravelDocument = .negated ∨
         f31.restrainedByLaw = .established) ∨ f31.specialAuthorizationRequiredToLeave = .negated) ∧
     (art32FreedomOfConscienceAndReligion.expected f32 = .established ↔
       f32.isHkResident = .negated ∨

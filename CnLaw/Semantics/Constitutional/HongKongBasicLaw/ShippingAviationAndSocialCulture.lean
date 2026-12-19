@@ -268,35 +268,88 @@ theorem art132_mainland_touching_asa_must_be_concluded_by_cpg (f : Art132Facts)
   simp [art132CpgInternationalAirAgreements, LegalModel.literal, hin, hnocpg,
     fs_not_established, fs_negated_or, FactStatus.all, fs_negated_and]
 
-/-- 第 133 条：不涉及往返、经停中国内地的定期航班经中央具体授权由特区政府谈签民航协定要件。 -/
-@[legal_model] structure Art133Facts where
-  hasSpecificAuthorizationFromCpg : FactStatus
-  operatesToFromOrThroughMainland : FactStatus
-  forHkRegisteredPrincipalPlaceAirlineOrTransitRights : FactStatus
+/-- 第 133 条第 1 款明列的三项特区政府经中央具体授权民航协定/临时协议路径。 -/
+@[legal_model, legal_non_action] inductive Art133ArrangementKind where
+  | renewOrAmendExisting
+  | negotiateNewAgreement
+  | provisionalArrangement
   deriving DecidableEq, Repr
 
-@[legal_model] def art133HksarAuthorizedAirAgreements : LegalModel (Art133Facts → FactStatus) :=
+@[legal_model] def art133ArrangementKinds : LegalModel (List Art133ArrangementKind) :=
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 133) "1"
       "香港特别行政区政府经中央人民政府具体授权可：\n（一）续签或修改原有的民用航空运输协定和协议；\n（二）谈判签订新的民用航空运输协定，为在香港特别行政区注册并以香港为主要营业地的航空公司提供航线，以及过境和技术停降权利；\n（三）同没有签订民用航空运输协定的外国或地区谈判签订临时协议。")
-    "香港特区政府仅在获得中央人民政府具体授权且航线不涉及往返或经停中国内地时，方可续签、修改或新签民航运输协定或临时协议。"
-    "凡涉及往返或经停中国内地之定期航班不得由第133条单方涵盖，而应归入第131或第132条。"
-    (fun f => FactStatus.all [f.hasSpecificAuthorizationFromCpg,
-      f.operatesToFromOrThroughMainland.not,
-      f.forHkRegisteredPrincipalPlaceAirlineOrTransitRights])
+    "第133条第1款区分三项条件各异的民航协定授权路径：续签/修改原有协定协议、新订协定（限为在港注册并以港为主要营业地航司提供航线及过境/技术停降权）、同尚未签订民航运输协定的外国或地区订立临时协议。"
+    "三项路径条件互不替代，特别是第（三）项临时协议以对方尚未签订民航运输协定为排他前提。"
+    [.renewOrAmendExisting, .negotiateNewAgreement, .provisionalArrangement]
     (methods := [.literal, .systematic])
     (supporting := [
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 133) "2"
         "不涉及往返、经停中国内地而只往返、经停香港的定期航班，均由本条所指的民用航空运输协定或临时协议予以规定。")
         "第2款划定不涉往返经停中国内地的航线边界。"
     ])
-    (externalFacts := ["是否取得中央人民政府具体授权", "航班是否涉及往返或经停中国内地", "是否属于三项授权范围及在港注册主营业地航司要件"])
+
+@[legal_model] def art133ArrangementKindTerms : LegalModel.EnumerationMapping art133ArrangementKinds :=
+  art133ArrangementKinds.mapAtoms [
+    ("续签或修改原有的民用航空运输协定和协议", .renewOrAmendExisting),
+    ("谈判签订新的民用航空运输协定，为在香港特别行政区注册并以香港为主要营业地的航空公司提供航线，以及过境和技术停降权利", .negotiateNewAgreement),
+    ("同没有签订民用航空运输协定的外国或地区谈判签订临时协议", .provisionalArrangement)
+  ]
+
+/-- 第 133 条：不涉及往返、经停中国内地的定期航班经中央具体授权由特区政府按三项分路径谈签民航协定要件。 -/
+@[legal_model] structure Art133Facts where
+  arrangementKind : Art133ArrangementKind
+  hasSpecificAuthorizationFromCpg : FactStatus
+  operatesToFromOrThroughMainland : FactStatus
+  isExistingAgreementRenewalOrAmendment : FactStatus
+  forHkRegisteredPrincipalPlaceAirlineOrTransitRights : FactStatus
+  counterpartyHasExistingAirAgreement : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art133HksarAuthorizedAirAgreements : LegalModel (Art133Facts → FactStatus) :=
+  art133ArrangementKinds.withExpected
+    (fun f =>
+      let pathGate := match f.arrangementKind with
+        | .renewOrAmendExisting => f.isExistingAgreementRenewalOrAmendment
+        | .negotiateNewAgreement => f.forHkRegisteredPrincipalPlaceAirlineOrTransitRights
+        | .provisionalArrangement => f.counterpartyHasExistingAirAgreement.not
+      FactStatus.all [f.hasSpecificAuthorizationFromCpg,
+        f.operatesToFromOrThroughMainland.not,
+        pathGate])
+    "香港特区政府仅在获得中央人民政府具体授权、航线不涉及往返或经停中国内地，且满足对应路径专门要件时方可依第133条办理：第（一）项须属原有协定协议的续签或修改；第（二）项须为在港注册并以港为主要营业地航司提供航线及过境/技术停降权；第（三）项临时协议须以对方外国或地区尚未签订民航运输协定为前提。"
+    "凡涉及往返或经停中国内地之定期航班不得由第133条单方涵盖，而应归入第131或第132条；若对方已签民航运输协定，不得再走第（三）项临时协议路径。"
 
 theorem art133_mainland_route_excluded_from_hksar_asa (f : Art133Facts)
     (hmain : f.operatesToFromOrThroughMainland = .established) :
     art133HksarAuthorizedAirAgreements.expected f = .negated := by
-  simp [art133HksarAuthorizedAirAgreements, LegalModel.literal, hmain,
-    FactStatus.all, fs_not_established, fs_negated_and, fs_and_negated]
+  simp [art133HksarAuthorizedAirAgreements, LegalModel.withExpected, art133ArrangementKinds,
+    LegalModel.literal, hmain, FactStatus.all, fs_not_established, fs_negated_and, fs_and_negated]
+
+/-- 第 133 条第 1 款三路径分立定理（临时协议排除既有协定且保留合法续签）：
+（1）第（三）项临时协议在具体授权且不涉内地前提下，对方无协定为 `.established`、对方已有协定为 `.negated`、未明为 `.undetermined`；
+（2）第（一）项续签或修改原有协定在具体授权、不涉内地且属既有协定时仍为 `.established`。 -/
+theorem art133_provisional_excludes_existing_agreement_and_preserves_renewal (f : Art133Facts)
+    (hauth : f.hasSpecificAuthorizationFromCpg = .established)
+    (hnomain : f.operatesToFromOrThroughMainland = .negated) :
+    (f.arrangementKind = .provisionalArrangement →
+      art133HksarAuthorizedAirAgreements.expected f = f.counterpartyHasExistingAirAgreement.not) ∧
+    (f.arrangementKind = .renewOrAmendExisting →
+      art133HksarAuthorizedAirAgreements.expected f = f.isExistingAgreementRenewalOrAmendment) ∧
+    (f.arrangementKind = .negotiateNewAgreement →
+      art133HksarAuthorizedAirAgreements.expected f = f.forHkRegisteredPrincipalPlaceAirlineOrTransitRights) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro hk
+    simp [art133HksarAuthorizedAirAgreements, LegalModel.withExpected, art133ArrangementKinds,
+      LegalModel.literal, hauth, hnomain, hk, FactStatus.not, FactStatus.all,
+      FactStatus.established_and, FactStatus.and_established]
+  · intro hk
+    simp [art133HksarAuthorizedAirAgreements, LegalModel.withExpected, art133ArrangementKinds,
+      LegalModel.literal, hauth, hnomain, hk, FactStatus.not, FactStatus.all,
+      FactStatus.established_and, FactStatus.and_established]
+  · intro hk
+    simp [art133HksarAuthorizedAirAgreements, LegalModel.withExpected, art133ArrangementKinds,
+      LegalModel.literal, hauth, hnomain, hk, FactStatus.not, FactStatus.all,
+      FactStatus.established_and, FactStatus.and_established]
 
 /-- 第 134 条：中央授权特区政府实施第 133 条协定、对港航发照指定及对外国航司非内地航线发证要件。 -/
 @[legal_model] structure Art134Facts where
@@ -786,14 +839,13 @@ theorem art124_to_art149_full_tristate_spec
         (f132.concludedByCpg = .negated ∨
          f132.considersHkSpecialConditionsAndConsultsHksarGov = .negated ∨
          f132.hksarRepsAllowedInPrcDelegation = .negated)) ∧
-    (art133HksarAuthorizedAirAgreements.expected f133 = .established ↔
-      f133.hasSpecificAuthorizationFromCpg = .established ∧
-      f133.operatesToFromOrThroughMainland = .negated ∧
-      f133.forHkRegisteredPrincipalPlaceAirlineOrTransitRights = .established) ∧
-    (art133HksarAuthorizedAirAgreements.expected f133 = .negated ↔
-      f133.hasSpecificAuthorizationFromCpg = .negated ∨
-      f133.operatesToFromOrThroughMainland = .established ∨
-      f133.forHkRegisteredPrincipalPlaceAirlineOrTransitRights = .negated) ∧
+    (art133HksarAuthorizedAirAgreements.expected f133 =
+      FactStatus.all [f133.hasSpecificAuthorizationFromCpg,
+        f133.operatesToFromOrThroughMainland.not,
+        match f133.arrangementKind with
+        | .renewOrAmendExisting => f133.isExistingAgreementRenewalOrAmendment
+        | .negotiateNewAgreement => f133.forHkRegisteredPrincipalPlaceAirlineOrTransitRights
+        | .provisionalArrangement => f133.counterpartyHasExistingAirAgreement.not]) ∧
     (art134AviationLicensingAndPermits.expected f134 =
       if f134.isForeignAirlinePermit then
         f134.cpgAuthorizedHksarGov.and f134.foreignFlightTouchesMainland.not
@@ -883,7 +935,7 @@ theorem art124_to_art149_full_tristate_spec
     art144NgoSubventionContinuity, art145SocialWelfarePolicy,
     art146VoluntaryOrganizationServiceAutonomy, art147LabourLawsAndPolicies,
     art148MainlandCounterpartThreePrinciples, art149InternationalNgoRelations,
-    LegalModel.literal, FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
+    LegalModel.literal, LegalModel.withExpected, FactStatus.and_eq_established_iff, fs_and_eq_negated_iff,
     fs_or_eq_established_iff, FactStatus.or_eq_negated_iff,
     FactStatus.all_eq_established_iff, fs_all_cons_eq_negated_iff, fs_all_nil_eq_negated_iff,
     fs_not_eq_established_iff, fs_not_eq_negated_iff]

@@ -318,12 +318,13 @@ theorem art72_gov_motion_must_have_agenda_priority (f : Art72Facts)
     ("传召有关人士出席作证和提供证据", .summonPersonsToTestifyAndGiveEvidence)
   ]
 
-/-- 第 73 条第 9 项：弹劾行政长官完整五阶段程序要件。 -/
+/-- 第 73 条第 9 项：弹劾行政长官完整六阶段程序要件（区分调查委员会向立法会提交报告与立法会报请中央人民政府决定两步）。 -/
 @[legal_model] structure Art73ImpeachmentFacts where
   motionTally : Tally
   allegedSeriousBreachOrDerelictionAndRefusedResign : FactStatus
   legCoPassedInvestigationMotion : FactStatus
   cfaChiefJusticeChairedIndependentCommittee : FactStatus
+  committeeReportedToLegCo : FactStatus
   committeeFoundSufficientEvidence : FactStatus
   impeachmentVoteTally : Tally
   reportedToCpgForDecision : FactStatus
@@ -331,6 +332,7 @@ theorem art72_gov_motion_must_have_agenda_priority (f : Art72Facts)
 
 @[legal_model] structure Art73ImpeachmentOutcome where
   quarterMotionMet : FactStatus
+  committeeReportSubmittedToLegCo : FactStatus
   twoThirdsImpeachmentMet : FactStatus
   validImpeachmentSubmittedToCpg : FactStatus
   deriving DecidableEq, Repr
@@ -342,20 +344,39 @@ theorem art72_gov_motion_must_have_agenda_priority (f : Art72Facts)
       let t23Met := voteOutcomeToStatus twoThirdsTotalRule f.impeachmentVoteTally
       let valid := FactStatus.all [qMet, f.allegedSeriousBreachOrDerelictionAndRefusedResign,
         f.legCoPassedInvestigationMotion, f.cfaChiefJusticeChairedIndependentCommittee,
-        f.committeeFoundSufficientEvidence, t23Met, f.reportedToCpgForDecision]
-      ⟨qMet, t23Met, valid⟩)
-    "第73条第9项弹劾行政长官须依次满足：全体议员四分之一联名动议、指控严重违法或渎职而不辞职、立法会通过调查、委托终审法院首席法官组成并主持独立调查委员会、委员会认定有足够证据、全体议员三分之二多数通过弹劾案，并报请中央人民政府决定。"
-    "立法会无最终罢免决定权，最终决定权归属中央人民政府。"
+        f.committeeReportedToLegCo, f.committeeFoundSufficientEvidence, t23Met,
+        f.reportedToCpgForDecision]
+      ⟨qMet, f.committeeReportedToLegCo, t23Met, valid⟩)
+    "第73条第9项弹劾行政长官须依次满足：全体议员四分之一联名动议、指控严重违法或渎职而不辞职、立法会通过调查、委托终审法院首席法官组成并主持独立调查委员会、调查委员会进行调查并向立法会提出报告且认为有足够证据、立法会以全体议员三分之二多数通过弹劾案，并报请中央人民政府决定。"
+    "“调查委员会向立法会提出报告”与“立法会报请中央人民政府决定”主体及对象不同，须分步独立核验；立法会通过弹劾案仅构成报请中央决定的法定前置，不得据此推定当然罢免，最终决定权归属中央人民政府。"
 
 theorem art73_impeachment_exact_quarter_and_two_thirds_thresholds :
     let t22 : Tally := { total := 90, present := 90, yes := 22 }
     let t23 : Tally := { total := 90, present := 90, yes := 23 }
     let t59 : Tally := { total := 90, present := 90, yes := 59 }
     let t60 : Tally := { total := 90, present := 90, yes := 60 }
-    (art73ImpeachmentProcedure.expected ⟨t22, .established, .established, .established, .established, t60, .established⟩).quarterMotionMet = .negated ∧
-    (art73ImpeachmentProcedure.expected ⟨t23, .established, .established, .established, .established, t59, .established⟩).twoThirdsImpeachmentMet = .negated ∧
-    (art73ImpeachmentProcedure.expected ⟨t23, .established, .established, .established, .established, t60, .established⟩).validImpeachmentSubmittedToCpg = .established := by
+    (art73ImpeachmentProcedure.expected ⟨t22, .established, .established, .established, .established, .established, t60, .established⟩).quarterMotionMet = .negated ∧
+    (art73ImpeachmentProcedure.expected ⟨t23, .established, .established, .established, .established, .established, t59, .established⟩).twoThirdsImpeachmentMet = .negated ∧
+    (art73ImpeachmentProcedure.expected ⟨t23, .established, .established, .established, .established, .established, t60, .established⟩).validImpeachmentSubmittedToCpg = .established := by
   decide
+
+/-- 第 73 条第 9 项调查委员会向立法会提交报告独立必要要件定理：
+即使动议票数、弹劾票数、内部证据认定与报请中央均已成立，未向立法会提交报告仍使弹劾合规为 `.negated`、报告未明时保持 `.undetermined`，同时保留两项表决票数输出不变。 -/
+theorem art73_impeachment_requires_committee_report_to_legco (f : Art73ImpeachmentFacts)
+    (hq : voteOutcomeToStatus quarterTotalRule f.motionTally = .established)
+    (halleg : f.allegedSeriousBreachOrDerelictionAndRefusedResign = .established)
+    (hinv : f.legCoPassedInvestigationMotion = .established)
+    (hcfa : f.cfaChiefJusticeChairedIndependentCommittee = .established)
+    (hevid : f.committeeFoundSufficientEvidence = .established)
+    (h23 : voteOutcomeToStatus twoThirdsTotalRule f.impeachmentVoteTally = .established)
+    (hcpg : f.reportedToCpgForDecision = .established) :
+    (art73ImpeachmentProcedure.expected f).quarterMotionMet = .established ∧
+    (art73ImpeachmentProcedure.expected f).twoThirdsImpeachmentMet = .established ∧
+    (art73ImpeachmentProcedure.expected f).committeeReportSubmittedToLegCo = f.committeeReportedToLegCo ∧
+    (art73ImpeachmentProcedure.expected f).validImpeachmentSubmittedToCpg = f.committeeReportedToLegCo := by
+  simp [art73ImpeachmentProcedure, LegalModel.withExpected, art73LegCoPowers, LegalModel.literal,
+    hq, halleg, hinv, hcfa, hevid, h23, hcpg, FactStatus.all, FactStatus.established_and,
+    FactStatus.and_established]
 
 /-- 第 74 条：立法会议员提出法律草案的三项禁止领域与涉及政府政策书面同意四因子要件。 -/
 @[legal_model] structure Art74Facts where
@@ -586,7 +607,7 @@ theorem art79_present_vs_total_two_thirds_separation :
       ⟨.negated, ⟨2025, 1, 1⟩, ⟨2025, 2, 1⟩, .established, .established,
        .negated, .negated, .negated, .negated, .negated, t, .established, t⟩).ground7CensureTriggered = .established ∧
     (art73ImpeachmentProcedure.expected
-      ⟨{ total := 90, present := 90, yes := 23 }, .established, .established, .established, .established, t, .established⟩).twoThirdsImpeachmentMet = .negated := by
+      ⟨{ total := 90, present := 90, yes := 23 }, .established, .established, .established, .established, .established, t, .established⟩).twoThirdsImpeachmentMet = .negated := by
   decide
 
 theorem art79_absence_consent_or_explanation_blocks_ground2 :
@@ -643,13 +664,15 @@ theorem art66_to_art79_full_tristate_spec
       (f72.ceRequestedEmergencySession = .established ∧ f72.emergencySessionConvened = .negated)) ∧
     ((art73ImpeachmentProcedure.expected f73).quarterMotionMet =
       voteOutcomeToStatus quarterTotalRule f73.motionTally) ∧
+    ((art73ImpeachmentProcedure.expected f73).committeeReportSubmittedToLegCo =
+      f73.committeeReportedToLegCo) ∧
     ((art73ImpeachmentProcedure.expected f73).twoThirdsImpeachmentMet =
       voteOutcomeToStatus twoThirdsTotalRule f73.impeachmentVoteTally) ∧
     ((art73ImpeachmentProcedure.expected f73).validImpeachmentSubmittedToCpg =
       FactStatus.all [(art73ImpeachmentProcedure.expected f73).quarterMotionMet,
         f73.allegedSeriousBreachOrDerelictionAndRefusedResign,
         f73.legCoPassedInvestigationMotion, f73.cfaChiefJusticeChairedIndependentCommittee,
-        f73.committeeFoundSufficientEvidence,
+        f73.committeeReportedToLegCo, f73.committeeFoundSufficientEvidence,
         (art73ImpeachmentProcedure.expected f73).twoThirdsImpeachmentMet,
         f73.reportedToCpgForDecision]) ∧
     (art74PrivateMemberBillGate.expected f74 = .established ↔
@@ -715,7 +738,7 @@ theorem art66_to_art79_full_tristate_spec
         fs_ofBool_eq_negated_iff, decide_eq_true_eq, decide_eq_false_iff_not]
       simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not] at hbad'
       constructor <;> omega
-  refine ⟨?_, h67.1, h67.2, rfl, ?_, rfl, ?_, ?_, ?_, ?_, rfl, rfl, rfl, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl⟩ <;>
+  refine ⟨?_, h67.1, h67.2, rfl, ?_, rfl, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl⟩ <;>
     simp [art66LegislatureStatus, art68LegCoElectionBasis, art71LegCoPresidentQualification,
       art72PresidentDutyCompliance, art74PrivateMemberBillGate, art75QuorumAndRulesOfProcedure,
       art76BillEffectiveGate, art77SpeechImmunity, art78ArrestImmunity,

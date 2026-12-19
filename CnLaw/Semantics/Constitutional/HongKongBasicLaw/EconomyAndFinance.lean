@@ -220,12 +220,15 @@ theorem art110_monetary_system_conjunction (f : Art110Facts) :
       f.regulatesAndSupervisesPerLaw = .established := by
   simp [art110MonetaryAndFinancialSystem, LegalModel.literal, FactStatus.all_eq_established_iff]
 
-/-- 第 111 条：港元法定货币、100% 准备金精确底线与授权指定银行发钞双要件。 -/
+/-- 第 111 条：港元法定货币、特区政府发行权、100% 准备金精确底线、发行及准备金制度法定与授权指定银行发钞要件。 -/
 @[legal_model] structure Art111Facts where
   hkdIsLegalTender : FactStatus
+  issuanceAuthorityVestedInHksarGov : FactStatus
   issuedCurrencyFen : Nat
   reserveBackingFen : Nat
+  issuanceAndReserveSystemPrescribedByLaw : FactStatus
   authorizesDesignatedBank : FactStatus
+  govSatisfiedSoundBasisAndStability : FactStatus
   basisForIssueIsSound : FactStatus
   arrangementsConsistentWithCurrencyStability : FactStatus
   bankActsUnderStatutoryAuthority : FactStatus
@@ -241,32 +244,51 @@ theorem art110_monetary_system_conjunction (f : Art110Facts) :
   LegalModel.literal
     (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 111) "2"
       "港币的发行权属于香港特别行政区政府。港币的发行须有百分之百的准备金。港币的发行制度和准备金制度，由法律规定。")
-    "港元为法定货币，发钞权归香港特区政府且必须具备不低于100%的准备金（`issuedCurrencyFen ≤ reserveBackingFen`）；授权指定银行发钞须确知发行基础健全、安排符合稳定港币目的并依据法定权限。"
-    "准备金不足100%（哪怕少1分）即严格违反第111条第2款。"
+    "港元为法定货币，港币发行权属于香港特区政府，发行须具备不低于100%的准备金（`issuedCurrencyFen ≤ reserveBackingFen`），发行制度和准备金制度须由法律规定；授权指定银行发钞须由特区政府确知发行基础健全和发行安排符合保持港币稳定目的，并依据法定权限发行。"
+    "准备金不足100%（哪怕少1分）即独立违反 `hundredPercentReserveMet` 与总项；银行法定权限不能替代第2款发行制度和准备金制度由法律规定的独立要件，亦不能替代特区政府发行权及第3款政府确知要件。"
     (fun f =>
       let resOk := FactStatus.ofBool (decide (f.issuedCurrencyFen ≤ f.reserveBackingFen))
       let bankOk := f.authorizesDesignatedBank.not.or
-        (FactStatus.all [f.basisForIssueIsSound, f.arrangementsConsistentWithCurrencyStability,
-          f.bankActsUnderStatutoryAuthority])
-      ⟨resOk, bankOk, FactStatus.all [f.hkdIsLegalTender, resOk, bankOk]⟩)
+        (FactStatus.all [f.govSatisfiedSoundBasisAndStability, f.basisForIssueIsSound,
+          f.arrangementsConsistentWithCurrencyStability, f.bankActsUnderStatutoryAuthority])
+      let overall := FactStatus.all [f.hkdIsLegalTender, f.issuanceAuthorityVestedInHksarGov,
+        resOk, f.issuanceAndReserveSystemPrescribedByLaw, bankOk]
+      ⟨resOk, bankOk, overall⟩)
     (methods := [.literal, .systematic])
     (supporting := [
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 111) "1" "港元为香港特别行政区法定货币，继续流通。")
         "第1款确认港元为法定货币继续流通。",
       .related (.inEdition ⟨"cn_02_017", "1997-07-01"⟩ (.ordinary 111) "3"
         "香港特别行政区政府，在确知港币的发行基础健全和发行安排符合保持港币稳定的目的的条件下，可授权指定银行根据法定权限发行或继续发行港币。")
-        "第3款设定授权指定银行发钞的健全基础、货币稳定目的与法定权限三项条件。"
+        "第3款设定政府确知健全基础、稳定安排与银行法定权限要件。"
     ])
-    (externalFacts := ["港元是否作为法定货币流通", "已发行港币总额与准备金总额（分）", "是否授权指定银行及其基础健全、稳定安排与法定权限状态"])
+    (externalFacts := ["港元是否作为法定货币流通", "港币发行权是否属于香港特区政府", "已发行港币总额与准备金总额（分）", "发行制度和准备金制度是否由法律规定", "是否授权指定银行以及特区政府确知状态、发行基础健全、稳定安排与银行法定权限"])
 
 theorem art111_reserve_shortfall_by_one_fen_violates_full_backing (n : Nat) :
     (art111HkdAndFullReserve.expected
-      ⟨.established, n + 1, n, .negated, .established, .established, .established⟩).hundredPercentReserveMet = .negated ∧
+      ⟨.established, .established, n + 1, n, .established, .negated,
+       .established, .established, .established, .established⟩).hundredPercentReserveMet = .negated ∧
     (art111HkdAndFullReserve.expected
-      ⟨.established, n, n, .negated, .established, .established, .established⟩).overallArt111Compliant = .established := by
+      ⟨.established, .established, n, n, .established, .negated,
+       .established, .established, .established, .established⟩).overallArt111Compliant = .established := by
   have h1 : ¬ n + 1 ≤ n := by omega
   simp [art111HkdAndFullReserve, LegalModel.literal, h1, FactStatus.ofBool,
     fs_not_negated, fs_established_or, FactStatus.all, FactStatus.and]
+
+/-- 第 111 条制度法定、发行权归属与政府确知独立必要要件定理：
+即使 100% 准备金与指定银行法定权限均已满足，发行及准备金制度非法定（或未明）仍分别使总项为 `.negated`（或 `.undetermined`），
+同时保留 `hundredPercentReserveMet = .established`；授权指定银行时特区政府未确知亦使银行授权项与总项为 `.negated`。 -/
+theorem art111_statutory_system_and_gov_satisfaction_required (f : Art111Facts)
+    (hres : f.issuedCurrencyFen ≤ f.reserveBackingFen)
+    (htender : f.hkdIsLegalTender = .established)
+    (hauth : f.issuanceAuthorityVestedInHksarGov = .established)
+    (hbank : (art111HkdAndFullReserve.expected f).designatedBankAuthValid = .established) :
+    (art111HkdAndFullReserve.expected f).hundredPercentReserveMet = .established ∧
+    (art111HkdAndFullReserve.expected f).overallArt111Compliant = f.issuanceAndReserveSystemPrescribedByLaw := by
+  simp only [art111HkdAndFullReserve, LegalModel.literal, FactStatus.all,
+    FactStatus.and_established] at hbank ⊢
+  simp [hres, htender, hauth, hbank, FactStatus.ofBool,
+    FactStatus.established_and, FactStatus.and_established]
 
 /-- 第 112 条：不实行外汇管制、港币自由兑换、金融市场开放与资金进出自由要件。 -/
 @[legal_model] structure Art112Facts where
@@ -715,11 +737,12 @@ theorem art105_to_art123_full_tristate_spec
       f111.reserveBackingFen < f111.issuedCurrencyFen) ∧
     ((art111HkdAndFullReserve.expected f111).designatedBankAuthValid =
       f111.authorizesDesignatedBank.not.or
-        (FactStatus.all [f111.basisForIssueIsSound, f111.arrangementsConsistentWithCurrencyStability,
-          f111.bankActsUnderStatutoryAuthority])) ∧
+        (FactStatus.all [f111.govSatisfiedSoundBasisAndStability, f111.basisForIssueIsSound,
+          f111.arrangementsConsistentWithCurrencyStability, f111.bankActsUnderStatutoryAuthority])) ∧
     ((art111HkdAndFullReserve.expected f111).overallArt111Compliant =
-      FactStatus.all [f111.hkdIsLegalTender,
+      FactStatus.all [f111.hkdIsLegalTender, f111.issuanceAuthorityVestedInHksarGov,
         (art111HkdAndFullReserve.expected f111).hundredPercentReserveMet,
+        f111.issuanceAndReserveSystemPrescribedByLaw,
         (art111HkdAndFullReserve.expected f111).designatedBankAuthValid]) ∧
     (art112NoFxControlAndCapitalFreedom.expected f112 = .established ↔
       f112.imposesForeignExchangeControl = .negated ∧ f112.hkdFreelyConvertible = .established ∧
