@@ -68,3 +68,27 @@ private def eraseCrimeModel (tree : ClauseTree ReviewTypeBinding) : ClauseTree R
 #guard !(maintainPublicOrder.termOccurrencesAt .amended1993).any (·.spelling == "国家安全")
 #guard (maintainPublicOrder.termOccurrencesAt .amended1999).any (fun t =>
   t.declaresTerm && t.spelling == "国家安全")
+
+private def caseId : ObjectId := ⟨"case.reviewed-record"⟩
+private def misalignedCase : ObjectId := ⟨"case.other-record"⟩
+private def namedPerson : ObjectId := ⟨"case.person"⟩
+
+private def reviewedCase (classified : ObjectId) (conviction : FactStatus) :=
+  orderDutiesOn .amended2018 .established maintainPublicOrder.state caseId namedPerson
+    (fun incident cls => if incident == caseId &&
+      [maintainPublicOrder.publicOrderHarm, maintainPublicOrder.securityHarm, maintainPublicOrder.modernActivity].contains cls
+      then .established else .negated)
+    (fun incident act target =>
+      if incident == classified &&
+        ((act == maintainPublicOrder.publicOrderHarm && target == maintainPublicOrder.publicSecurity) ||
+         (act == maintainPublicOrder.securityHarm && target == maintainPublicOrder.nationalSecurity))
+      then .established else .negated)
+    (fun incident => if incident == caseId then conviction else .negated)
+    (fun _ _ => .undetermined)
+
+#guard (reviewedCase caseId .established).any (fun row =>
+  row.1 == .established && row.2.1 == .established && row.2.2.1.all (·.2 == .undetermined))
+#guard (reviewedCase caseId .undetermined).any (fun row =>
+  row.1 == .undetermined && row.2.1 == .undetermined)
+#guard (reviewedCase misalignedCase .established).any (fun row =>
+  row.1 == .negated && row.2.1 == .negated)
