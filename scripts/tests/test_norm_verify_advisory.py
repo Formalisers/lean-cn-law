@@ -861,6 +861,25 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
             self.assertIn(reviewed,driver)
             self.assertIn("Fixture.rule",driver)
 
+    def test_new_sentence_checks_are_scoped_without_legacy_substitutions(self):
+        from generation import build_norm_verify as v
+        table = v.SENTENCE_CHECKS[v.ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0]
+        self.assertEqual(len(table), 2)
+        for history, reviewed in table.items():
+            model = dict(module=v.ETHNIC_OWNER, directModel=True, registration="registered",
+                         law="cn_01_001", edition="2018-03-11", article=4, suffix=0,
+                         paragraph="3", quotation="fixture", declaration="Fixture.rule",
+                         models=[history], mappedText=[{"kind": "ordered"}])
+            check = v.sentence_projection(model, "Fixture.snapshot")
+            self.assertIn(check["function"], v.REQUIRED_PROJECTION_FUNCTIONS)
+            self.assertEqual(check["arguments"][1]["declaration"], reviewed)
+            for change in [dict(article=1), dict(edition="2004-03-14"), dict(module=v.STATE_NATURE_OWNER),
+                           dict(models=[]), dict(models=[history, history]), dict(mappedText=[])]:
+                self.assertIsNone(v.sentence_projection(dict(model, **change), "Fixture.snapshot"))
+            current = v.projection_inventory(check)
+            old = {"owner": "Legacy", "key": current["key"][:6] + ["List Fixture", "enumeration"]}
+            self.assertTrue(v.missing_projection_inventory([old], [current], {"Legacy"}))
+
     def test_numbered_projection_owner_matches_the_compiled_import(self):
         from generation import build_norm_verify as verifier
         owner = "CnLaw.Semantics.Fixture.«1-Chapter».«003-Article»"

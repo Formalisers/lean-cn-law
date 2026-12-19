@@ -33,6 +33,7 @@ import CnLawNormVerify.Adapter
 import CnLawNormVerify.ConstitutionStateNature
 import CnLawNormVerify.ConstitutionSovereignty
 import CnLawNormVerify.ConstitutionOrganization
+import CnLawNormVerify.ConstitutionEthnicRelations
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
@@ -59,6 +60,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.StandingCommit
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalWork
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.HistoricalOrganization
@@ -7502,6 +7504,22 @@ end
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionEstablishmentAction
     CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionEstablishmentActionProjection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。","CnLawNormVerify.ConstitutionEthnicRelations.areas","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionEthnicRelations.areas
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。","CnLawNormVerify.ConstitutionEthnicRelations.freedoms","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionEthnicRelations.freedoms
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","CnLawNormVerify.ConstitutionOrganization.classes","typedAspect"]}

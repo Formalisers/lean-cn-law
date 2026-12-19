@@ -1,5 +1,4 @@
-import CnLawNormVerify.ArticleAlignment
-import CnLawNormVerify.Adapter
+import CnLawNormVerify.CheckedSentence
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 /-! Compare the four 2018 records using the compiled sentence, its own
@@ -103,9 +102,7 @@ def compareArticle (snapshot : Snapshot) (articles : List CompiledArticle)
 A missing or duplicate match contributes no evidence, even on identical text. -/
 def evidence (source : LawSource.SourceText) (snapshot : Snapshot) : List RecordEvidence := Id.run do
   let results := compareArticle snapshot normverify_compiled_articles normverify_modalities
-  let [(_, .agrees)] := results.filter (·.1 == source) | return []
-  let [row] := quotationEvidence source snapshot | return []
-  return [{ row with aspect := .typedSentence }]
+  return CheckedSentence.evidence source snapshot results
 
 def checkedEvidence {α : Type} (model reviewed : LegalModel α) (snapshot : Snapshot)
     (_same : model = reviewed := by rfl) : List RecordEvidence :=
@@ -115,23 +112,6 @@ def checkedEvidence {α : Type} (model reviewed : LegalModel α) (snapshot : Sna
 Equal quotations on different models cannot establish this equality. -/
 def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapshot)
     (_same : model = reviewed := by rfl) : List Bool :=
-  let check := fun (base : Snapshot) => (evidence model.reading.source base).length == 1
-  let edit := fun (change : Norm → Norm) =>
-    { snapshot with items := snapshot.items.map fun item =>
-        if item.loc.sec.articleId == model.provision.article && item.loc.path == model.provision.paragraph
-        then { item with rules := item.rules.map fun r =>
-          if r.quote == model.quotation then change r else r }
-        else item }
-  [check snapshot, !check { snapshot with items := [] },
-    !check { snapshot with edition := "" },
-    !check (edit fun r => { r with quote := r.quote ++ "。" }),
-    !check (edit fun r => { r with who := "" }),
-    !check (edit fun r => { r with what := "" }),
-    !check (edit fun r => { r with kind := .power }),
-    !check (edit fun r => { r with cond := ["额外条件"] }),
-    !check (edit fun r => { r with exc := ["额外例外"] }),
-    !check (edit fun r => { r with scope := "额外限制" }),
-    !check (edit fun r => { r with amt := "额外数量" }),
-    !check (edit fun r => { r with «when» := "额外时点" })]
+  CheckedSentence.regressions model snapshot evidence
 
 end CnLawNormVerify.ConstitutionStateNature

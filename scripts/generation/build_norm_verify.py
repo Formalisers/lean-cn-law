@@ -844,22 +844,34 @@ SENTENCE_REPLACEMENTS = {
 }
 
 
+# New comparisons do not acquire permission to replace an old projection.
+# Match a reviewed model history in exactly one module and printed edition.
+ETHNIC_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"
+ETHNIC_CHECK = "CnLawNormVerify.ConstitutionEthnicRelations"
+SENTENCE_CHECKS = {
+    (STATE_NATURE_OWNER, "cn_01_001", "2018-03-11", 1, 0):
+        {history: reviewed for history, (reviewed, _) in SENTENCE_REPLACEMENTS.items()},
+    (ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0): {
+        "CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory": ETHNIC_CHECK + ".areas",
+        "CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory": ETHNIC_CHECK + ".freedoms",
+    },
+}
+
+
 def sentence_projection(binding: dict, snapshot: str) -> dict | None:
-    if (binding["module"] != STATE_NATURE_OWNER or not binding.get("directModel")
-            or binding.get("registration") != "registered"
-            or (binding["law"], binding["edition"], binding["article"], binding["suffix"])
-               != ("cn_01_001", "2018-03-11", 1, 0)
+    if (not binding.get("directModel") or binding.get("registration") != "registered"
             or len(binding.get("models", [])) != 1
             or sum(m.get("kind") == "ordered" for m in binding.get("mappedText", [])) != 1):
         return None
-    replacement = SENTENCE_REPLACEMENTS.get(binding["models"][0])
-    if not replacement:
+    address = tuple(binding.get(k) for k in ("module", "law", "edition", "article", "suffix"))
+    reviewed = SENTENCE_CHECKS.get(address, {}).get(binding["models"][0])
+    if not reviewed:
         return None
-    reviewed, _ = replacement
-    return {"function": STATE_NATURE_CHECK + ".regressions",
+    comparator = reviewed.rsplit(".", 1)[0]
+    return {"function": comparator + ".regressions",
             "arguments": [{"declaration":lean_name(binding["declaration"])},
                           {"declaration":reviewed}, {"declaration":snapshot}],
-            "ownerImport":binding["module"], "comparisonImport":STATE_NATURE_CHECK,
+            "ownerImport":binding["module"], "comparisonImport":comparator,
             "projectionKey":projection_identity(dict(binding,meaningType=reviewed),"typedSentence")}
 
 
@@ -1262,7 +1274,8 @@ def render(registrations: dict, bindings: list[dict] | None = None) -> dict[Path
 # Explicit typed projections with a resolved, reviewed snapshot. This is not a
 # list of statutes, semantic declarations or presumed legal interpretations.
 REQUIRED_PROJECTION_FUNCTIONS = {
-    STATE_NATURE_CHECK + ".regressions",
+    *(name.rsplit(".", 1)[0] + ".regressions"
+      for table in SENTENCE_CHECKS.values() for name in table.values()),
     SOVEREIGNTY_CHECK + ".regressions",
     ORGANIZATION_CHECK + ".regressions",
     "CnLawNormVerify.enumerationProjectionRegressions",
@@ -1313,6 +1326,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
+        "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ConstitutionEthnicRelations.lean",
         "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
         "CnLawNormVerify/MeaningReferences.lean", "CnLawNormVerify/ConstitutionSovereignty.lean",

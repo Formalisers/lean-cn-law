@@ -1,4 +1,5 @@
 import CnLawNormVerify.ConstitutionOrganization
+import CnLawNormVerify.ConstitutionEthnicRelations
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
@@ -89,6 +90,43 @@ private def article4Records := article4National.flatMap (·.rules)
   [.purpose, .duty, .prohibition, .duty, .power, .definition, .right]
 #guard (article4Records.find? (·.kind == .prohibition)).any (·.who == "任何民族")
 #guard (article4Records.find? (·.kind == .right)).any (·.who == "各民族")
+
+-- Keep unsupported sentences visible, even with absent or ambiguous input.
+section
+open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionEthnicRelations
+open CnLaw.Semantics.Constitution.EthnicRelations
+
+private def compiled4 : List CompiledArticle :=
+  (normverify_compiled_articles).filter
+    (·.ownerNamespace == `CnLaw.Semantics.Constitution.EthnicRelations)
+private def modalities4 : List CompiledModality := normverify_modalities
+private def verdicts4 (base : Snapshot) (articles : List CompiledArticle) :=
+  (compareArticle base articles modalities4).map Prod.snd
+
+#guard verdicts4 source compiled4 == List.replicate 5 .unavailable ++ [.agrees, .agrees]
+#guard (compareArticle source compiled4 []).all (·.2 == .unavailable)
+#guard (compareArticle source compiled4 (modalities4 ++ modalities4)).all (·.2 == .unavailable)
+#guard verdicts4 source [] == List.replicate 7 .unavailable
+#guard verdicts4 source (compiled4 ++ compiled4) == List.replicate 7 .unavailable
+#guard verdicts4 { source with edition := "2004-03-14" } compiled4 == List.replicate 7 .unavailable
+#guard article4.reviewProjection.sentences.filter (·.source.provision.edition != source.edition)
+  |>.all fun row => align source [article4.reviewProjection] row.source == .positionUnavailable .unavailableEdition
+
+private def changeRecord4 (quote : String) (alter : CnLaw.Norm → List CnLaw.Norm) : Snapshot :=
+  { source with items := source.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 4 then
+        { item with rules := item.rules.flatMap fun rule => if rule.quote == quote then alter rule else [rule] }
+      else item }
+
+#guard verdicts4 (changeRecord4 areas.quotation (fun r => [r, r])) compiled4 ==
+  List.replicate 6 .unavailable ++ [.agrees]
+#guard verdicts4 (changeRecord4 freedoms.quotation (fun _ => [])) compiled4 ==
+  List.replicate 5 .unavailable ++ [.agrees, .unavailable]
+#guard verdicts4 (changeRecord4 freedoms.quotation (fun r => [{ r with kind := .duty }])) compiled4 ==
+  List.replicate 5 .unavailable ++ [.agrees, .differs]
+#guard verdicts4 (changeRecord4 areas.quotation (fun r => [{ r with who := "自治机关" }])) compiled4 ==
+  List.replicate 5 .unavailable ++ [.differs, .agrees]
+end
 
 -- Article 5: compare the actual archived paragraph locations and source text.
 -- Extraction calls the accountability clause a penalty; the reviewed model
