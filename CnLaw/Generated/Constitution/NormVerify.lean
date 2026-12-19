@@ -148,17 +148,17 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国有经济，即社会主义全民所有制经济，是国民经济中的主导力量。国家保障国有经济的巩固和发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,4],[5,17],[18,29],[30,44]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,2],[4,6],[7,9],[10,12],[13,16],[18,20],[21,25],[27,42]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,6],[7,9],[10,12],[13,25],[26,42]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村集体经济组织实行家庭承包经营为基础、统分结合的双层经营体制。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,16],[17,19],[20,24],[25,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村集体经济组织实行家庭承包经营为基础、统分结合的双层经营体制。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,19],[20,31]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村集体经济组织实行家庭承包经营为基础、统分结合的双层经营体制。农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,16],[17,19],[20,24],[25,31],[32,34],[36,38],[39,41],[42,44],[45,48],[50,52],[53,57],[59,74],[75,85],[86,89],[90,97],[98,106],[107,110],[111,115],[116,121]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村集体经济组织实行家庭承包经营为基础、统分结合的双层经营体制。农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,19],[20,31],[32,38],[39,41],[42,44],[45,57],[58,74],[75,89],[90,106],[107,110],[111,121]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,10],[11,14],[15,22],[23,31],[32,35],[36,40],[41,46]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,14],[15,31],[32,35],[36,46]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"2","城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,2],[4,7],[8,10],[11,14],[15,18],[19,21],[22,28],[31,33],[34,38],[39,40],[41,56]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"2","城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,7],[8,10],[11,14],[15,18],[19,21],[22,38],[39,56]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,12],[13,15],[16,18],[19,21],[22,24],[25,27],[28,34],[35,37]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,21],[22,24],[25,37]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",9,0,"1","矿藏、水流、森林、山岭、草原、荒地、滩涂等自然资源，都属于国家所有，即全民所有；由法律规定属于集体所有的森林和山岭、草原、荒地、滩涂除外。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"],"spans":[[0,2],[3,5],[6,8],[9,11],[12,14],[15,17],[18,25],[26,33],[34,39],[40,51],[52,54],[55,57],[58,60],[61,63],[64,68]],"unmappedClauses":[]}
 
