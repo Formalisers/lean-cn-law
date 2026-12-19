@@ -29,19 +29,27 @@ formalized_article article27
               value := .term allOrgans }
       -- AI 层级原文：名词短语｜国家机关
       | NOUN
-        | NOUN "国家"
-        | NOUN "机关"
+        | NOUN "国家" =>
+            model_word organsState : OrgId := complianceDuty.organState =>
+              { explanation := "限定国家机关的归属。", value := .term organsState }
+        | NOUN "机关" =>
+            model_word stateOrgan : ObjectId := complianceDuty.stateOrgans =>
+              { explanation := "复用第五条机关类型，不把工作人员当作机关。", value := .term stateOrgan }
         , { formalization := fun node => use_term complianceDuty.stateAuthorityTerm => node }
     -- AI 层级原文：动词短语｜实行精简的原则，实行工作责任制，实行工作人员的培训和考核制度，不断提高工作质量和工作效率，反对官僚主义
     | VERB
       -- AI 层级原文：动词短语｜实行精简的原则
       | VERB
-        | VERB "实行"
+        | VERB "实行" =>
+            model_word applyPrinciple : ObjectId := ⟨"cn.constitution.art27.applyStreamlining"⟩ =>
+              { explanation := "实行精简原则和下列两项制度各分开核对。", value := .term applyPrinciple }
         -- AI 层级原文：名词短语｜精简的原则
         | NOUN
           -- AI 层级原文：形容词短语·修饰｜精简的
           | ADJ .adjunction
-            | ADJ "精简"
+            | ADJ "精简" =>
+                model_word conciseOperation : ObjectId := ⟨"cn.constitution.art27.streamlinedOperation"⟩ =>
+                  { explanation := "限定原则，不单独认定具体机关必须裁员。", value := .term conciseOperation }
             | PART "的"
           | NOUN "原则" =>
               model_word streamlining : ObjectId := ⟨"cn.constitution.art27.streamlining"⟩ =>
@@ -49,25 +57,35 @@ formalized_article article27
       | PUNCT "，"
       -- AI 层级原文：动词短语｜实行工作责任制
       | VERB .conj
-        | VERB "实行"
+        | VERB "实行" =>
+            model_word applyResponsibility : ObjectId := ⟨"cn.constitution.art27.operateWorkResponsibility"⟩ =>
+              { explanation := "工作责任制的实行，不是个案处罚。", value := .term applyResponsibility }
         -- AI 层级原文：名词短语｜工作责任制
         | NOUN
-          | NOUN "工作"
+          | NOUN "工作" =>
+              model_word responsibilityWork : ObjectId := ⟨"cn.constitution.art27.workResponsibilityDomain"⟩ =>
+                { explanation := "本款规范机关所承担的工作。", value := .term responsibilityWork }
           | NOUN "责任制" =>
               model_word responsibility : ObjectId := ⟨"cn.constitution.art27.responsibility"⟩ =>
                 { explanation := "实行工作责任制，并非个案问责。", value := .term responsibility }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜实行工作人员的培训和考核制度
       | VERB .conj
-        | VERB "实行"
+        | VERB "实行" =>
+            model_word applyStaffSystem : ObjectId := ⟨"cn.constitution.art27.operateStaffSystem"⟩ =>
+              { explanation := "培训和考核都落在同一项制度。", value := .term applyStaffSystem }
         -- AI 层级原文：名词短语｜工作人员的培训和考核制度
         | NOUN
           -- AI 层级原文：名词短语·修饰｜工作人员的
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜工作人员
             | NOUN
-              | NOUN "工作"
-              | NOUN "人员"
+              | NOUN "工作" =>
+                  model_word staffWork : ObjectId := ⟨"cn.constitution.art27.personnelWork"⟩ =>
+                    { explanation := "限定工作人员角色，不自动要求其为国家机关本身。", value := .term staffWork }
+              | NOUN "人员" =>
+                  model_word staff : ObjectId := ⟨"cn.constitution.art27.personnel"⟩ =>
+                    { explanation := "是该制度覆盖的对象。", value := .term staff }
             | PART "的"
           -- AI 层级原文：名词短语｜培训和考核制度
           | NOUN
@@ -80,24 +98,32 @@ formalized_article article27
               | NOUN "考核" .conj =>
                   model_word evaluation : ObjectId := ⟨"cn.constitution.art27.evaluation"⟩ =>
                     { explanation := "同一制度还涵盖考核方面。", value := .term evaluation }
-            | NOUN "制度"
+            | NOUN "制度" =>
+                model_word staffSystem : ObjectId := ⟨"cn.constitution.art27.personnelTrainingAndAssessmentSystem"⟩ =>
+                  { explanation := "培训和考核共享制度中心词。", value := .term staffSystem }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜不断提高工作质量和工作效率
       | VERB .conj
         | ADV "不断"
-        | VERB "提高"
+        | VERB "提高" =>
+            model_word raisePerformance : ObjectId := ⟨"cn.constitution.art27.raisePerformance"⟩ =>
+              { explanation := "同时支配质量和效率，不要求二者同一个指标。", value := .term raisePerformance }
         -- AI 层级原文：名词短语｜工作质量和工作效率
         | NOUN
           -- AI 层级原文：名词短语｜工作质量
           | NOUN
-            | NOUN "工作"
+            | NOUN "工作" =>
+                model_word qualityWork : ObjectId := ⟨"cn.constitution.art27.workOutput"⟩ =>
+                  { explanation := "工作质量的限定，不是任意质量。", value := .term qualityWork }
             | NOUN "质量" =>
                 model_word quality : ObjectId := ⟨"cn.constitution.art27.quality"⟩ =>
                   { explanation := "提高工作质量，不以效率证据替代。", value := .term quality }
           | CCONJ "和"
           -- AI 层级原文：名词短语｜工作效率
           | NOUN .conj
-            | NOUN "工作"
+            | NOUN "工作" =>
+                model_word efficiencyWork : ObjectId := ⟨"cn.constitution.art27.workOutput"⟩ =>
+                  { explanation := "工作效率的限定，不是任意效率。", value := .term efficiencyWork }
             | NOUN "效率" =>
                 model_word efficiency : ObjectId := ⟨"cn.constitution.art27.efficiency"⟩ =>
                   { explanation := "另外核工作效率。", value := .term efficiency }
@@ -122,14 +148,33 @@ formalized_article article27
               (FactStatus → (ObjectId → FactStatus) → List (NKind × ObjectId × FactStatus)) :=
               (fun force classify =>
                 let applies := if accountableAdministration.allOrgans == .universal then
-                  accountableAdministration.governance.activeStatus (force, classify complianceDuty.stateOrgans)
+                  accountableAdministration.governance.activeStatus (force, classify accountableAdministration.stateOrgan)
                   else .negated
                 [accountableAdministration.streamlining, accountableAdministration.responsibility,
                  accountableAdministration.training, accountableAdministration.evaluation,
                  accountableAdministration.quality, accountableAdministration.efficiency].map
                   (fun subject => (.duty, subject, applies)) ++
                 [(accountableAdministration.opposition, accountableAdministration.bureaucracy, applies)]) =>
-              node }
+            model_phrase implementationEvidence :
+              (FactStatus → ObjectId → (ObjectId → OrgId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                List (ObjectId × ObjectId × FactStatus)) :=
+              (fun scope institution classify performs =>
+                let active := scope.and (classify institution accountableAdministration.organsState
+                  accountableAdministration.stateOrgan)
+                [(accountableAdministration.applyPrinciple, accountableAdministration.streamlining,
+                    accountableAdministration.conciseOperation),
+                 (accountableAdministration.applyResponsibility, accountableAdministration.responsibility,
+                    accountableAdministration.responsibilityWork),
+                 (accountableAdministration.applyStaffSystem, accountableAdministration.staffSystem,
+                    accountableAdministration.training),
+                 (accountableAdministration.applyStaffSystem, accountableAdministration.staffSystem,
+                    accountableAdministration.evaluation),
+                 (accountableAdministration.raisePerformance, accountableAdministration.quality,
+                    accountableAdministration.qualityWork),
+                 (accountableAdministration.raisePerformance, accountableAdministration.efficiency,
+                    accountableAdministration.efficiencyWork)].map fun (act, object, facet) =>
+                      (act, facet, active.and (performs institution act object facet))) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切国家机关和国家工作人员必须依靠人民的支持，经常保持同人民的密切联系，倾听人民的意见和建议，接受人民的监督，努力为人民服务。
@@ -144,15 +189,25 @@ formalized_article article27
       | NOUN
         -- AI 层级原文：名词短语｜国家机关
         | NOUN
-          | NOUN "国家"
-          | NOUN "机关"
+          | NOUN "国家" =>
+              model_word organState : OrgId := complianceDuty.organState =>
+                { explanation := "机关的国家归属与工作人员的任职关系分开。", value := .term organState }
+          | NOUN "机关" =>
+              model_word stateOrgan : ObjectId := complianceDuty.stateOrgans =>
+                { explanation := "第一类职责主体。", value := .term stateOrgan }
           , { formalization := fun node => use_term complianceDuty.stateAuthorityTerm => node }
         | CCONJ "和"
         -- AI 层级原文：名词短语｜国家工作人员
         | NOUN .conj
-          | NOUN "国家"
-          | NOUN "工作"
-          | NOUN "人员"
+          | NOUN "国家" =>
+              model_word staffState : OrgId := widerEducation.staffState =>
+                { explanation := "限定第二类人员。", value := .term staffState }
+          | NOUN "工作" =>
+              model_word staffWork : ObjectId := widerEducation.publicWork =>
+                { explanation := "承接工作人员的工作身份。", value := .term staffWork }
+          | NOUN "人员" =>
+              model_word stateStaff : ObjectId := widerEducation.stateStaff =>
+                { explanation := "复用第十九条国家工作人员。", value := .term stateStaff }
           , { formalization := fun node => use_term widerEducation.stateWorkerTerm => node }
       , { description := "列举机关和工作人员两类；对任一类别均适用，不要求同一个主体兼具二者。" }
     -- AI 层级原文：动词短语｜必须依靠人民的支持，经常保持同人民的密切联系，倾听人民的意见和建议，接受人民的监督，努力为人民服务
@@ -174,7 +229,9 @@ formalized_article article27
               | NOUN "人民" =>
                   use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
               | PART "的"
-            | NOUN "支持"
+            | NOUN "支持" =>
+                model_word support : ObjectId := ⟨"cn.constitution.art27.publicSupport"⟩ =>
+                  { explanation := "指依靠的人民支持，不能由其他主体的支持代替。", value := .term support }
         | PUNCT "，"
         -- AI 层级原文：动词短语｜经常保持同人民的密切联系
         | VERB .conj
@@ -192,12 +249,18 @@ formalized_article article27
               | NOUN "人民" =>
                   use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
               | PART "的"
-            | ADJ "密切"
-            | NOUN "联系"
+            | ADJ "密切" =>
+                model_word closeContact : ObjectId := ⟨"cn.constitution.art27.closeContact"⟩ =>
+                  { explanation := "只限定联系，不替倾听和服务设附加条件。", value := .term closeContact }
+            | NOUN "联系" =>
+                model_word contact : ObjectId := ⟨"cn.constitution.art27.publicContact"⟩ =>
+                  { explanation := "经常保持联系的关系对象。", value := .term contact }
         | PUNCT "，"
         -- AI 层级原文：动词短语｜倾听人民的意见和建议
         | VERB .conj
-          | VERB "倾听"
+          | VERB "倾听" =>
+              model_word listen : ObjectId := ⟨"cn.constitution.art27.listen"⟩ =>
+                { explanation := "同一行为有意见和建议两个对象。", value := .term listen }
           -- AI 层级原文：名词短语｜人民的意见和建议
           | NOUN
             -- AI 层级原文：名词短语·修饰｜人民的
@@ -227,7 +290,9 @@ formalized_article article27
               | NOUN "人民" =>
                   use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
               | PART "的"
-            | NOUN "监督"
+            | NOUN "监督" =>
+                model_word supervision : ObjectId := ⟨"cn.constitution.art27.publicSupervision"⟩ =>
+                  { explanation := "接收人民监督的对象，不认定个案监督程序。", value := .term supervision }
         | PUNCT "，"
         -- AI 层级原文：动词短语｜努力为人民服务
         | VERB .conj
@@ -254,14 +319,33 @@ formalized_article article27
               (fun force classify =>
                 let responsible := if serveAndAnswer.allServiceActors == .universal then
                   serveAndAnswer.service.activeStatus
-                    (force, classify complianceDuty.stateOrgans, classify widerEducation.stateStaff)
+                    (force, classify serveAndAnswer.stateOrgan, classify serveAndAnswer.stateStaff)
                   else .negated
                 [serveAndAnswer.relyOnPeople, serveAndAnswer.maintainContact,
                  serveAndAnswer.opinions, serveAndAnswer.suggestions, serveAndAnswer.acceptOversight,
                  serveAndAnswer.servePeople].map (fun action => (serveAndAnswer.obligatory, action, responsible))) =>
             model_phrase root_field localQualifications : (List (ObjectId × ObjectId)) :=
               [(serveAndAnswer.maintainContact, serveAndAnswer.regularly),
-               (serveAndAnswer.servePeople, serveAndAnswer.effort)] => node }
+               (serveAndAnswer.servePeople, serveAndAnswer.effort)] =>
+            model_phrase serviceEvidence :
+              (FactStatus → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
+              (fun scope person isClass conduct manner =>
+                let active := if serveAndAnswer.allServiceActors == .universal then
+                  serveAndAnswer.service.activeStatus
+                    (scope, isClass person serveAndAnswer.stateOrgan, isClass person serveAndAnswer.stateStaff)
+                  else .negated
+                [(serveAndAnswer.relyOnPeople, serveAndAnswer.support, .established),
+                 (serveAndAnswer.maintainContact, serveAndAnswer.contact,
+                    (manner serveAndAnswer.maintainContact serveAndAnswer.regularly).and
+                      (manner serveAndAnswer.maintainContact serveAndAnswer.closeContact)),
+                 (serveAndAnswer.listen, serveAndAnswer.opinions, .established),
+                 (serveAndAnswer.listen, serveAndAnswer.suggestions, .established),
+                 (serveAndAnswer.acceptOversight, serveAndAnswer.supervision, .established),
+                 (serveAndAnswer.servePeople, serveAndAnswer.servePeople,
+                    manner serveAndAnswer.servePeople serveAndAnswer.effort)].map fun (action, endpoint, qualified) =>
+                     (action, endpoint, active.and ((conduct person action endpoint).and qualified))) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家工作人员就职时应当依照法律规定公开进行宪法宣誓。

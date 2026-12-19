@@ -77,3 +77,20 @@ private def oathEvidence (inForce office law publicProof : FactStatus) :=
 #guard serveAndAnswer.model.expected.localQualifications ==
   [(serveAndAnswer.maintainContact, serveAndAnswer.regularly),
    (serveAndAnswer.servePeople, serveAndAnswer.effort)]
+
+private def inspectedOrgan : ObjectId := ⟨"case.organ"⟩
+#guard (accountableAdministration.implementationEvidence .established inspectedOrgan
+  (fun id state category =>
+    if id == inspectedOrgan && state == accountableAdministration.organsState &&
+      category == accountableAdministration.stateOrgan then .established else .negated)
+  (fun _ action key element =>
+    if action == accountableAdministration.applyStaffSystem && key == accountableAdministration.staffSystem &&
+      element == accountableAdministration.evaluation then .undetermined else .established)).filter (·.2.2 == .undetermined)
+  == [(accountableAdministration.applyStaffSystem, accountableAdministration.evaluation, .undetermined)]
+#guard (serveAndAnswer.serviceEvidence .established inspectedOrgan
+  (fun id kind => if id == inspectedOrgan && kind == serveAndAnswer.stateOrgan then .established else .negated)
+  (fun _ _ _ => .established)
+  (fun action qual =>
+    if action == serveAndAnswer.maintainContact && qual == serveAndAnswer.closeContact then .undetermined
+    else .established)).filter (·.2.2 == .undetermined)
+  == [(serveAndAnswer.maintainContact, serveAndAnswer.contact, .undetermined)]
