@@ -84,6 +84,42 @@ class LeanSession:
                      and os.environ.get("CNLAW_REAL_PREVIEW_REVISION"),
                      "Requires a built checkout and a pinned terminology index")
 class RealArticlePreviewTest(unittest.TestCase):
+    def test_article1_scoping_retains_candidates_and_required_context(self):
+        from query_terminology import lookup_database
+
+        index = Path(os.environ["CNLAW_REAL_PREVIEW_INDEX"])
+        revision = os.environ["CNLAW_REAL_PREVIEW_REVISION"]
+        prefix = "CnLaw.Semantics.Constitution.StateInstitutions."
+        terms = {"stateNature.workerClassTerm": 4, "stateNature.workerPeasantAllianceTerm": 1,
+                 "stateNature.socialismTerm": 3, "prohibitUndermine.organizationTerm": 2,
+                 "prohibitUndermine.personTerm": 2}
+        for term, minimum in terms.items():
+            for edition in ("1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15",
+                            "2004-03-14", "2018-03-11"):
+                for selector in ("edition", "effective_on"):
+                    with self.subTest(term=term, edition=edition, selector=selector):
+                        def candidates(**scope):
+                            result = lookup_database(index, revision, prefix + term,
+                                                     **{selector: edition}, **scope)
+                            self.assertEqual(len(result["matches"]), 1)
+                            row = result["matches"][0]
+                            self.assertEqual(row["selectedDefinition"]["edition"], edition)
+                            return row["models"]
+
+                        all_models = candidates()
+                        scoped = candidates(law="cn_01_001", article="1")
+                        self.assertGreaterEqual(len(all_models), minimum)
+                        self.assertCountEqual(scoped, all_models)
+                        if term == "stateNature.socialismTerm" and selector == "effective_on":
+                            narrow = [m for m in scoped if m["model"] == "article1SocialismAtDate"]
+                            self.assertEqual(len(narrow), 1)
+                            self.assertEqual(narrow[0]["requiredContextSource"], {
+                                "location": "cn_01_001:2018-03-11:1:2",
+                                "quotation": "中国共产党领导是中国特色社会主义最本质的特征。"})
+                            self.assertEqual(narrow[0]["recordedSourceStatus"],
+                                             "recorded-in-force" if edition == "2018-03-11"
+                                             else "outside-required-context")
+
     def test_article2_macro_reference_jumps_to_numbered_article1_without_explicit_import(self):
         chapter = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples"
         file = chapter / "002-PopularSovereignty.lean"
