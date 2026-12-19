@@ -177,3 +177,29 @@ private def indicators (positive : List ObjectId) (key : ObjectId) : FactStatus 
   (indicators [religiousIndependence.religiousAffair, religiousIndependence.foreignForce]) == .negated
 #guard fourth.independenceFor .established (fun key =>
   if key == religiousIndependence.domination then .undetermined else .established) == .undetermined
+
+private def witnessActor : ObjectId := ⟨"case.actor"⟩
+private def witnessTarget : ObjectId := ⟨"case.target"⟩
+private def witnessActivity : ObjectId := ⟨"case.activity"⟩
+private def otherActivity : ObjectId := ⟨"case.other-activity"⟩
+
+private def caseAbuse (meansEvent : ObjectId) :=
+  prohibitReligiousAbuse.abuseOn .established witnessActor witnessActivity (some witnessTarget)
+    (fun who kind =>
+      if (who == witnessActor && kind == prohibitReligiousAbuse.person) ||
+        (who == witnessTarget && kind == prohibitReligiousAbuse.affectedCitizen)
+      then .established else .negated)
+    (fun who event method object =>
+      if who == witnessActor && event == meansEvent && method == prohibitReligiousAbuse.means &&
+        object == prohibitReligiousAbuse.religion then .established else .negated)
+    (fun who event act kind => if who == witnessActor && event == witnessActivity &&
+      act == prohibitReligiousAbuse.carryOut && kind == prohibitReligiousAbuse.activity then .established else .negated)
+    (fun _ _ _ => .negated)
+    (fun event who act object => if event == witnessActivity && who == witnessTarget &&
+      act == prohibitReligiousAbuse.harm && object == prohibitReligiousAbuse.bodyHealth then .established else .negated)
+#guard caseAbuse witnessActivity == .established
+#guard caseAbuse otherActivity == .negated
+#guard religiousIndependence.independenceOn .established witnessActor witnessTarget
+  (fun id kind _ => if (id == witnessActor && kind == religiousIndependence.foreignForce) ||
+    (id == witnessTarget && kind == religiousIndependence.religiousGroup) then .established else .negated)
+  (fun _ _ _ => .undetermined) == .undetermined
