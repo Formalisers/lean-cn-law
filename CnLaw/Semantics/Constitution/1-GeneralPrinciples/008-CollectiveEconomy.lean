@@ -149,7 +149,7 @@ formalized_article article8
            let subjects := named ++ [ownership.subject]
            let qualifiedRows := ruralRange.map (fun distribute => distribute subjects)
            guard (allForms == .universal && qualified.property == ways &&
-             qualifiedRows.all fun rows => rows.map (·.subject) == subjects &&
+             qualifiedRows.all fun rows => rows.map (·.subject) == named ++ [forms] &&
                rows.all (·.property == ruralCooperatives.ruralContext))
            return (named, [production, supply, credit, consumption], ownership.subject,
              ownership.property, openExamples, qualifiedRows.bind fun rows => rows.head?.map (·.property)) })
@@ -919,10 +919,17 @@ private def onlyScopeFor (record request : CnLaw.Objects.ObjectId × CnLaw.Objec
 -- 固定生效及主体条件。跨项记录没有证明力，明确否定仍优先于缺证。
 private def states8 : List Organization.FactStatus := [.established, .negated, .undetermined]
 #guard limitedActions.eraseDups.length == 4
-#guard limitedActions.all fun record => limitedActions.all fun request =>
+private def allPairs :=
+  [boundedRuralRights.operate, boundedRuralRights.raise].flatMap fun act =>
+    [boundedRuralRights.land, boundedRuralRights.hill, boundedRuralRights.sideline,
+      boundedRuralRights.livestock].map (act, ·)
+#guard allPairs.eraseDups.length == 8
+#guard allPairs.all fun record => allPairs.all fun request =>
   states8.all fun law => states8.all fun member =>
     onlyScopeFor record request law member ==
-      law.and (if record == request then member else .undetermined)
+      (if limitedActions.contains request then
+        law.and (if record == request then member else .undetermined)
+       else .negated)
 
 private def ruralPrinting (e : Edition) : Nat :=
   if [.enacted1982, .amended1988].contains e then 0 else if e == .amended1993 then 1 else 2
