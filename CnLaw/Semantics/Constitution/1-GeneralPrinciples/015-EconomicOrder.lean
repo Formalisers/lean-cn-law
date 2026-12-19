@@ -114,7 +114,10 @@ formalized_article article15
           { explanation := "国家为两项途径与保证目的的共同主体。", value := .term state }
     -- AI 层级原文：介词短语·修饰｜通过经济计划的综合平衡和市场调节的辅助作用
     | ADP .adjunction
-      | ADP "通过"
+      | ADP "通过" =>
+          model_word through : (FactStatus → FactStatus → FactStatus) := FactStatus.and =>
+            { explanation := "相关途径须有各自的事实依据，不以目标已经达到作为途径成立的证据。",
+              value := .term through }
       -- AI 层级原文：名词短语｜经济计划的综合平衡和市场调节的辅助作用
       | NOUN
         -- AI 层级原文：名词短语｜经济计划的综合平衡
@@ -138,7 +141,12 @@ formalized_article article15
             | NOUN "平衡" =>
                 model_word root_field planningBalance : ObjectId := ⟨"cn.constitution.art15.planningBalance"⟩ =>
                   { explanation := "经济计划的综合平衡是旧版所列的调控途径。", value := .term planningBalance }
-        | CCONJ "和"
+        | CCONJ "和" =>
+            model_word keepBoth :
+              ((ObjectId × FactStatus) → (ObjectId × FactStatus) → List (ObjectId × FactStatus)) :=
+              (fun planning market => [planning, market]) =>
+              { explanation := "计划平衡和市场辅助并列，各自保留证据状态，不以一方替代另一方。",
+                value := .term keepBoth }
         -- AI 层级原文：名词短语｜市场调节的辅助作用
         | NOUN .conj
           -- AI 层级原文：名词短语·修饰｜市场调节的
@@ -182,7 +190,14 @@ formalized_article article15
         | VERB
           -- AI 层级原文：介词短语·修饰｜按比例地
           | ADP .adjunction
-            | ADP "按"
+            | ADP "按" =>
+                model_word inProportion :
+                  ((ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                    ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) :=
+                  (fun evidence guarantee economy development ratio =>
+                    evidence guarantee economy development ratio) =>
+                  { explanation := "比例只限定国民经济协调发展的方式，不限定前述两种调控途径。",
+                    value := .term inProportion }
             | NOUN "比例" =>
                 model_word proportion : ObjectId := ⟨"cn.constitution.art15.proportionality"⟩ =>
                   { explanation := "比例限定协调发展的方式，未制定比例数值。", value := .term proportion }
@@ -200,14 +215,16 @@ formalized_article article15
                 List (ObjectId × FactStatus) × FactStatus) :=
               (fun inScope who measures purpose =>
                 let status := if who == coordinateWithPlanning.state then inScope else .negated
-                ([(coordinateWithPlanning.planningBalance,
-                    status.and (measures coordinateWithPlanning.planningBalance
-                      coordinateWithPlanning.planning coordinateWithPlanning.integrated)),
-                  (coordinateWithPlanning.marketAid,
-                    status.and (measures coordinateWithPlanning.marketAid
-                      coordinateWithPlanning.adjust coordinateWithPlanning.assistance))],
-                status.and (purpose coordinateWithPlanning.ensure coordinateWithPlanning.economy
-                  coordinateWithPlanning.development coordinateWithPlanning.proportion))) => node }
+                (coordinateWithPlanning.keepBoth
+                  (coordinateWithPlanning.planningBalance, coordinateWithPlanning.through status
+                    (measures coordinateWithPlanning.planningBalance coordinateWithPlanning.planning
+                      coordinateWithPlanning.integrated))
+                  (coordinateWithPlanning.marketAid, coordinateWithPlanning.through status
+                    (measures coordinateWithPlanning.marketAid coordinateWithPlanning.adjust
+                      coordinateWithPlanning.assistance)),
+                status.and (coordinateWithPlanning.inProportion purpose coordinateWithPlanning.ensure
+                  coordinateWithPlanning.economy coordinateWithPlanning.development
+                  coordinateWithPlanning.proportion))) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家加强经济立法，完善宏观调控。
@@ -539,6 +556,8 @@ run_cmd do
   unless env.header.moduleNames[idx.toNat]! == `CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder» do
     throwError "wrong module for the retained public term identifier"
 
+#guard (sentences.filter (·.legacyDeclarationKey == `coordinateWithPlanning)).map
+  (·.source.provision.edition) == ["1982-12-04", "1988-04-12"]
 #guard coordinateWithPlanning.planningMeasures .established coordinateWithPlanning.state
   (fun means action aspect =>
     if means == coordinateWithPlanning.planningBalance && action == coordinateWithPlanning.planning &&
@@ -551,6 +570,11 @@ run_cmd do
       then .established else .negated)
   == ([(coordinateWithPlanning.planningBalance, .established), (coordinateWithPlanning.marketAid, .undetermined)],
     .established)
+#guard coordinateWithPlanning.planningMeasures .established coordinateWithPlanning.state
+  (fun means _ _ => if means == coordinateWithPlanning.marketAid then .established else .negated)
+  (fun _ _ _ _ => .undetermined)
+  == ([(coordinateWithPlanning.planningBalance, .negated), (coordinateWithPlanning.marketAid, .established)],
+    .undetermined)
 #guard regulateEconomy.assessDuties .established regulateEconomy.state
   (fun action object aspect =>
     if action == regulateEconomy.strengthen && object == regulateEconomy.legislation &&
