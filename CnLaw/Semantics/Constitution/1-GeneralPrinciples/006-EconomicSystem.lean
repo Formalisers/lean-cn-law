@@ -359,7 +359,7 @@ formalized_article article6
                 | NOUN
                   | DET "多种" =>
                       model_word diverseOwnership : (List ObjectId → Bool) := (fun kinds => kinds.eraseDups.length > 1) =>
-                        { explanation := "按不同所有制类别判断多种，重复同类不增数。", value := .term diverseOwnership }
+                        { explanation := "输入须已按所有制类别归组。本处仅对该类标识去重计数，不判定类别归属。", value := .term diverseOwnership }
                   | NOUN "所有制" =>
                       model_word ownershipDiversity : ObjectId := ⟨"cn.constitution.art6.ownershipDiversity"⟩ =>
                         { explanation := "多种所有制限定经济类别；与多种分配方式是两个问题。",
@@ -436,7 +436,7 @@ formalized_article article6
                 | NOUN
                   | DET "多种" =>
                       model_word diverseMethods : (List ObjectId → Bool) := primaryStageSystems.diverseOwnership =>
-                        { explanation := "按不同分配方式计数，不能用所有制类别的数量代替。", value := .term diverseMethods }
+                        { explanation := "输入须已按分配方式归组。只复用去重算法，不能传入所有制类别。", value := .term diverseMethods }
                   | NOUN "分配" =>
                       model_word distributionDomain : ObjectId := ⟨"cn.constitution.art6.distributionDomain"⟩ =>
                         { explanation := "这些方式属于分配领域，不能统读为按劳分配。", value := .term distributionDomain }
@@ -663,4 +663,30 @@ private def stageRows := rows.filter (fun row =>
 #guard primaryStageSystems.stageSystemCharacter primaryStageSystems.distributionSystem ==
   some (primaryStageSystems.distributionDomain, [publicOwnershipPrinciples.distributionLabour])
 #guard primaryStageSystems.stageSystemCharacter ⟨"unknown-system"⟩ == none
+
+private abbrev PrinciplesTree := ClauseTree CnLaw.LegalModel.ReviewTypeBinding
+
+private def changeRelation (attachment : Bool) (tree : PrinciplesTree) : PrinciplesTree :=
+  tree.fold fun label (children : List PrinciplesTree) =>
+    let unchanged : PrinciplesTree := RoseTree.node label children
+    if attachment then
+      match label with
+      | .phrase cat .adjunction =>
+        if children.any (fun n => n.value.cat.anchor.any (·.slot == `principleModifier)) then
+          RoseTree.node (.phrase cat .projection) children
+        else unchanged
+      | _ => unchanged
+    else if label.cat.linguistic == some (.lex .ADP) && !children.isEmpty then
+      unchanged.withDependency .obj
+    else unchanged
+
+private def reuse (change : PrinciplesTree → PrinciplesTree) (which : Edition) :=
+  ArticleSentence.retainedCoverage `publicOwnershipPrinciples editionFamily editions
+    publicOwnershipPrinciples.retainedSource fun edition =>
+      let original := publicOwnershipPrinciples.retainedSyntax edition
+      if edition == which then original.map (·.map change) else original
+
+#guard editions.all (reuse id)
+#guard editions.all fun edition => !(reuse (changeRelation false) edition)
+#guard editions.all fun edition => !(reuse (changeRelation true) edition)
 CNLAW-END-TESTS -/

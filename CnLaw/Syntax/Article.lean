@@ -3157,6 +3157,19 @@ private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
 
+/-- Compare grammatical structure before reusing a selected evaluator. The
+preorder with child counts preserves nesting even for identical token streams.
+Review notes and executable payloads are deliberately not syntax. -/
+def ClauseTree.grammar {Component : Type u} (tree : ClauseTree Component) :=
+  tree.fold fun label children =>
+    let node := match label with
+      | .terminal _ w => Sum.inl w.text
+      | .phrase _ k => Sum.inr (Sum.inl k)
+      | .trace i _ => Sum.inr (Sum.inr (false, i))
+      | .bind i _ => Sum.inr (Sum.inr (true, i))
+    (node, children.length, label.cat.linguistic, label.cat.dependency,
+      label.cat.kind, label.cat.anchor) :: children.flatten
+
 /-- A required node must be present. A collection discards only absent branches;
 a repeated slot or a role mismatch fails the entire evaluation. -/
 private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedModelWord) (phrases : Array SelectedPhrase)
@@ -3201,8 +3214,7 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
   `(fun edition $tree => do
       guard ((($syntaxAt edition).join).any fun expected =>
         expected.layout.requiredAnchors == ($tree).layout.requiredAnchors &&
-        (ClauseTree.components expected).map (·.text) ==
-          (ClauseTree.components $tree).map (·.text))
+        ClauseTree.grammar expected == ClauseTree.grammar $tree)
       ($body:term))
 
 -- Lower only the changed native spine. Unaffected children still
