@@ -785,6 +785,32 @@ private def article3RoleReaders : List ThirdRoleReader :=
   [stateOrganAccountability.formationByAtNode, stateOrganAccountability.responsibilityTowardsAtNode,
     stateOrganAccountability.oversightThroughAtNode]
 
+-- Same-valued role functions are observationally interchangeable. Verify
+-- which readers the compiled source actually passes, then their availability.
+open Lean in
+run_cmd do
+  let some actual := (← getConstInfo ``stateOrganAccountability.retainedSource).value?
+    | throwError "Missing retained source"
+  let some expected := (← getConstInfo ``article3RoleReaders).value?
+    | throwError "Missing role control"
+  let names := fun (expr : Lean.Expr) => Id.run do
+    let mut rest := expr
+    let mut result := []
+    for _ in [:3] do
+      unless rest.isAppOf ``List.cons do return none
+      let some name := rest.getAppArgs[1]!.constName? | return none
+      result := name :: result
+      rest := rest.getAppArgs[2]!
+    return if rest.isAppOf ``List.nil then some result else none
+  unless actual.isAppOf ``CnLaw.Syntax.RetainedSource.binaryRelations &&
+      (names expected).isSome && names actual.getAppArgs.back! == names expected do
+    throwError "Article 3(3) needs the distinct role readers in predicate order"
+
+#guard [CnLaw.Semantics.Constitution.Edition.enacted1982, .amended1988, .amended1993,
+    .amended1999, .amended2004, .amended2018].all fun edition =>
+  (stateOrganAccountability.retainedSyntax edition).join.any fun tree =>
+    article3RoleReaders.all fun read => (read tree).join.isSome
+
 private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier)
     (roles : List ThirdRoleReader := article3RoleReaders) :=
   match (stateOrganAccountability.retainedSyntax .amended2018).join with
