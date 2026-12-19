@@ -27,14 +27,10 @@ private def model := prohibitDetentionAndSearch.model.expected
 
 private def conductOutput (evidence : ObjectId → FactStatus) :
     Option (FactStatus × FactStatus) :=
-  (article37ConductStatus {
-    inScope := .established
-    citizen := .established
-    otherMethod := .established
-    unlawfulDetention := .established
-    unlawfulOther := .established
-    unlawfulSearch := .established
-    actionEvidence := evidence }).toOption
+  let context := [prohibitDetentionAndSearch.otherMeans, prohibitDetentionAndSearch.unlawfulDetention,
+    prohibitDetentionAndSearch.unlawfulOther, prohibitDetentionAndSearch.unlawfulSearch]
+  (prohibitDetentionAndSearch.article37ConductStatusForEvidence .established .established
+    (fun key => if context.contains key then .established else evidence key) none).toOption
 
 private def libertyProbe (action : ObjectId) :
     EvidenceProbe ObjectId (Option (FactStatus × FactStatus)) :=

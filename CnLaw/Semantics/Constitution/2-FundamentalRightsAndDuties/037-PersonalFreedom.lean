@@ -199,6 +199,36 @@ formalized_article article37
                    procuratorate arrestProtection.procuratorateDecision,
                    forCase arrestProtection.courtOrganization arrestProtection.courtDecision,
                    forCase arrestProtection.publicSecurityOrganization arrestProtection.publicSecurityExecution)) =>
+              model_phrase arrestRuleFromTree :
+                (Except ConditionError (CnLaw.RulePair.Rule
+                  (FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus)
+                  (NKind × ObjectId) FactStatus)) :=
+                (do
+                  let tree := arrestProtection.syntax
+                  let procedure ← tree.compileCondition fun name =>
+                    match name with
+                    | `procuratorateApproval => some fun (_, _, _, approval, _, _, _) => approval
+                    | `procuratorateDecision => some fun (_, _, _, _, decision, _, _) => decision
+                    | `courtDecision => some fun (_, _, _, _, _, decision, _) => decision
+                    | `publicSecurityExecution => some fun (_, _, _, _, _, _, execution) => execution
+                    | _ => none
+                  unless procedure.inputs ==
+                      [`procuratorateApproval, `procuratorateDecision, `courtDecision, `publicSecurityExecution] do
+                    throw .missingOperand
+                  return {
+                    applies := fun facts =>
+                      let (inScope, citizen, arrest, _, _, _, _) := facts
+                      inScope.and (citizen.and (arrest.and (procedure.evaluate facts)))
+                    blocked := fun _ => .negated
+                    effect := (arrestProtection.arrestModality, arrestProtection.arrest) }) =>
+              model_phrase arrestStatusFromNationality :
+                (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus →
+                  FactStatus → FactStatus → Except ConditionError FactStatus) :=
+                (fun inScope person prcNationality arrest approval decision court execution => do
+                  let rule ← arrestProtection.arrestRuleFromTree
+                  let citizenship := arrestProtection.citizenForArrest.activeStatus
+                    (.established, person, prcNationality)
+                  return rule.activeStatus (inScope, citizenship, arrest, approval, decision, court, execution)) =>
                 node }
       , { formalization := fun node => node.withClauseLink .conditional (some 0) (some 2) }
     | PUNCT "。"
@@ -310,7 +340,28 @@ formalized_article article37
                           (deprivation.or restriction)))))
                     blocked := fun _ => .negated
                     effect := (prohibitDetentionAndSearch.detentionModality,
-                      prohibitDetentionAndSearch.personalFreedom) } => node }
+                      prohibitDetentionAndSearch.personalFreedom) } =>
+                -- 备选挂接只改变「限制」是否要求「以其他方法」。
+                model_phrase freedomRuleForSyntax :
+                  (Option Lean.Name → Except SyntaxSelectionError (type_of% prohibitDetentionAndSearch.freedomDeprivationBan)) :=
+                  (fun choice => do
+                    let tree := prohibitDetentionAndSearch.syntax
+                    let original := prohibitDetentionAndSearch.freedomDeprivationBan
+                    let narrow := { original with applies := (fun facts =>
+                      let (scope, citizen, _, _, _, _, restriction, unlawfulOther) := facts
+                      (original.applies facts).or (scope.and (citizen.and (restriction.and unlawfulOther)))) }
+                    let observe := fun (rule : type_of% prohibitDetentionAndSearch.freedomDeprivationBan) facts => rule.activeStatus facts
+                    let alternative : SyntaxModelAlternative original observe :=
+                      { key := `onlyDeprivation
+                        model := narrow
+                        evidence := .different
+                          (.established, .established, .negated, .negated, .negated, .negated, .established, .established)
+                          (by decide) }
+                    if choice == some alternative.key && !tree.matchesSyntaxAttachment alternative.key
+                        [["以其他方法"]] ["剥夺或者限制"] "剥夺" then
+                      throw .invalidCandidateTree
+                    tree.selectSyntaxModel choice original [alternative]) =>
+                node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜禁止非法搜查公民的身体
     | VERB .conj
@@ -371,116 +422,23 @@ formalized_article article37
                           key == prohibitDetentionAndSearch.restrictionAction ||
                           key == prohibitDetentionAndSearch.unlawfulOther then
                     lookup prohibitDetentionAndSearch.personalFreedom
-                  else .undetermined) => node }
+                  else .undetermined) =>
+              model_phrase article37ConductStatusForEvidence :
+                (FactStatus → FactStatus → (ObjectId → FactStatus) → optParam (Option Lean.Name) none →
+                  Except SyntaxSelectionError (FactStatus × FactStatus)) :=
+                (fun inScope citizen evidence choice => do
+                  let tree := prohibitDetentionAndSearch.syntax
+                  unless [`detentionAction, `deprivationAction, `restrictionAction, `searchAction].all
+                      (SemanticCompleteness.hasUniqueInputLeaf tree) do
+                    throw .invalidCandidateTree
+                  let rule ← prohibitDetentionAndSearch.freedomRuleForSyntax choice
+                  return (rule.activeStatus (inScope, citizen,
+                      evidence detentionAction, evidence unlawfulDetention, evidence otherMeans,
+                      evidence deprivationAction, evidence restrictionAction, evidence unlawfulOther),
+                    prohibitDetentionAndSearch.bodySearchBan.activeStatus (inScope, citizen,
+                      evidence searchAction, evidence unlawfulSearch))) =>
+              node }
     | PUNCT "。"
-
-/-- Inputs from the case. The procedural formula and scope come from the selected
-source tree; a failed compile does not silently fall back to a hand-written rule. -/
-abbrev ArrestFacts :=
-  FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus
-
-def arrestRuleFromTree :
-    Except ConditionError (CnLaw.RulePair.Rule ArrestFacts (NKind × ObjectId) FactStatus) := do
-  let procedure ← arrestProtection.syntax.compileCondition fun name =>
-    match name with
-    | `procuratorateApproval => some fun (_, _, _, approval, _, _, _) => approval
-    | `procuratorateDecision => some fun (_, _, _, _, decision, _, _) => decision
-    | `courtDecision => some fun (_, _, _, _, _, decision, _) => decision
-    | `publicSecurityExecution => some fun (_, _, _, _, _, _, execution) => execution
-    | _ => none
-  unless procedure.inputs ==
-      [`procuratorateApproval, `procuratorateDecision, `courtDecision, `publicSecurityExecution] do
-    throw .missingOperand
-  return {
-    applies := fun facts =>
-      let (inScope, citizen, arrest, _, _, _, _) := facts
-      inScope.and (citizen.and (arrest.and (procedure.evaluate facts)))
-    blocked := fun _ => .negated
-    effect := (arrestProtection.arrestModality, arrestProtection.arrest) }
-
-/-- Route qualifying nationality evidence through the citizen model bound at
-the arrest clause, rather than reimplementing Article 33 at the query site. -/
-def arrestStatusFromNationality (inScope person prcNationality arrest approval decision
-    court execution : FactStatus) : Except ConditionError FactStatus := do
-  let rule ← arrestRuleFromTree
-  let citizenship := arrestProtection.model.expected.citizenForArrest.activeStatus
-    (.established, person, prcNationality)
-  return rule.activeStatus (inScope, citizenship, arrest, approval, decision, court, execution)
-
-/-! 「以其他方法」的备选挂接只改变「限制」是否需要该条件。
-「非法」、公民身份和有效范围仍须分别核定。 -/
-private abbrev FreedomFacts :=
-  FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus
-
-private abbrev FreedomRule := CnLaw.RulePair.Rule FreedomFacts (NKind × ObjectId) FactStatus
-
-private def defaultFreedomRule : FreedomRule :=
-  prohibitDetentionAndSearch.model.expected.freedomDeprivationBan
-
-private def narrowerMethodAttachment : FreedomRule :=
-  { defaultFreedomRule with applies := fun facts =>
-      let (inScope, citizen, _, _, _, _, restriction, unlawfulOther) := facts
-      (defaultFreedomRule.applies facts).or (inScope.and (citizen.and (restriction.and unlawfulOther))) }
-
-private def observeFreedom (rule : FreedomRule) (facts : FreedomFacts) := rule.activeStatus facts
-
-private def methodAttachmentReading : SyntaxModelAlternative defaultFreedomRule observeFreedom :=
-  { key := `onlyDeprivation
-    model := narrowerMethodAttachment
-    evidence := .different
-      (.established, .established, .negated, .negated, .negated, .negated, .established, .established)
-      (by decide) }
-
--- 证明针对这个实际挂接方向，不仅针对候选名。
-private def methodAttachmentMatches :=
-  prohibitDetentionAndSearch.syntax.matchesSyntaxAttachment methodAttachmentReading.key
-    [["以其他方法"]] ["剥夺或者限制"] "剥夺"
-
-#guard methodAttachmentMatches
-
-/-- With no choice, use the main tree. An explicit unmatched choice is an
-error, not permission to run the default rule instead. -/
-def freedomRuleForSyntax (choice : Option Lean.Name := none) :
-    Except SyntaxSelectionError FreedomRule := do
-  if choice == some methodAttachmentReading.key && !methodAttachmentMatches then
-    throw .invalidCandidateTree
-  prohibitDetentionAndSearch.syntax.selectSyntaxModel choice defaultFreedomRule [methodAttachmentReading]
-
-/-- Facts are requested using the action identities defined at the four source
-leaves. No evidence for an action must be represented as undetermined. -/
-structure Article37ConductFacts where
-  inScope : FactStatus
-  citizen : FactStatus
-  otherMethod : FactStatus
-  unlawfulDetention : FactStatus
-  unlawfulOther : FactStatus
-  unlawfulSearch : FactStatus
-  actionEvidence : ObjectId → FactStatus
-
-def article37ConductStatus (facts : Article37ConductFacts) (choice : Option Lean.Name := none) :
-    Except SyntaxSelectionError (FactStatus × FactStatus) := do
-  unless [`detentionAction, `deprivationAction, `restrictionAction, `searchAction].all
-      (SemanticCompleteness.hasUniqueInputLeaf prohibitDetentionAndSearch.syntax) do
-    throw .invalidCandidateTree
-  let rule ← freedomRuleForSyntax choice
-  let m := prohibitDetentionAndSearch.model.expected
-  return (rule.activeStatus (facts.inScope, facts.citizen,
-      facts.actionEvidence m.detentionAction, facts.unlawfulDetention, facts.otherMethod,
-      facts.actionEvidence m.deprivationAction, facts.actionEvidence m.restrictionAction, facts.unlawfulOther),
-    m.bodySearchBan.activeStatus (facts.inScope, facts.citizen,
-      facts.actionEvidence m.searchAction, facts.unlawfulSearch))
-
-/-- Ask for evidence by the source-bound conduct, legality, and manner slots.
-The checked choice still controls the range of the manner requirement. -/
-def article37ConductStatusForEvidence (inScope citizen : FactStatus)
-    (evidence : ObjectId → FactStatus) (choice : Option Lean.Name := none) :
-    Except SyntaxSelectionError (FactStatus × FactStatus) :=
-  article37ConductStatus {
-    inScope, citizen, otherMethod := evidence prohibitDetentionAndSearch.otherMeans
-    unlawfulDetention := evidence prohibitDetentionAndSearch.unlawfulDetention
-    unlawfulOther := evidence prohibitDetentionAndSearch.unlawfulOther
-    unlawfulSearch := evidence prohibitDetentionAndSearch.unlawfulSearch
-    actionEvidence := evidence } choice
 
 end CnLaw.Semantics.Constitution.PersonalFreedom
 
@@ -490,6 +448,14 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-Perso
 open CnLaw CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution.PersonalFreedom
 open CnLaw.Semantics.OrganizationAuthority
+open arrestProtection (arrestRuleFromTree arrestStatusFromNationality)
+open prohibitDetentionAndSearch (freedomRuleForSyntax article37ConductStatusForEvidence)
+
+private abbrev ArrestFacts :=
+  FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus
+
+#guard prohibitDetentionAndSearch.syntax.matchesSyntaxAttachment `onlyDeprivation
+  [["以其他方法"]] ["剥夺或者限制"] "剥夺"
 
 private def sentences := article37.reviewProjection.sentences
 

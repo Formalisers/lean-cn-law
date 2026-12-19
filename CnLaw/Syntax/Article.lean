@@ -3974,10 +3974,14 @@ macro_rules
           $authoredTree)
       authoredTree ← `(ClauseTree.withReview $authoredTree ($base).reading.conclusion
         (some ``$model) (scope := [("适用范围", ($base).reading.scopeNote)]))
-      clauseCommands := clauseCommands ++ termCommands ++ phraseCommands
       let authored := mkIdentFrom mapping (mapping.getId.str "syntax")
+      -- A phrase query may consume the finished tree. Preserve declaration order
+      -- from that query onward, leaving tree inputs ahead of the tree itself.
+      let split := phraseCommands.findIdx fun cmd => mentionsBinding authored.getId cmd.raw
+      clauseCommands := clauseCommands ++ termCommands ++ phraseCommands.extract 0 split
       clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "定稿句法树的机器生成引用"]
         def $authored : ClauseTree $component := $authoredTree))
+      clauseCommands := clauseCommands ++ phraseCommands.extract split phraseCommands.size
       if mentionsBinding `syntaxCandidates authoredTree.raw then
         let key := quote mapping.getId
         clauseCommands := clauseCommands.push (← `(run_cmd validateSyntaxReferences $key $authored))
