@@ -30,7 +30,7 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 `retained_from … through …` 选出登记版次，含首尾。条文上的范围是句子的默认值，句子另写范围时按句子的声明选版，句内分支用 `node_version`。没有 `through` 时只沿有窗口证据的连续版次选择。范围本身不证明某个解释适用于全部版次。
 
-句内新增只标在发生变化的节点。[第四条第一款第二句](../../../CnLaw/Semantics/Constitution/1-GeneralPrinciples/004-EthnicRelations.lean) 的“和谐”和两个顿号各自用 `node_version` 声明出现或缺席。在有完整逐版句子索引时，用 `printed_tree` 按本版树查唯一原文。把同类型并列词放在 `collect_selected qualities` 下，由内核依树序收集该版实际存在的词。用 `bind_selected` 组合本短语内的词、子短语结果及同节点先前的绑定。跨支组合放到共同父节点或句首。把 `groups` 从“各民族……关系”移到“合法的权利和利益”下，内核会拒绝读取另一支的 `community`。句首只组合语义结果，不手写查版、逐词读取、可选名单或年份判断。不能把缺少法源解释为词项缺席。
+句内新增只标在发生变化的节点。[第四条第一款第二句](../../../CnLaw/Semantics/Constitution/1-GeneralPrinciples/004-EthnicRelations.lean) 的“和谐”和两个顿号各自用 `node_version` 声明出现或缺席。有完整逐版句子索引时，在对应的 S 节点用 `source ({ conclusion := …, scopeNote := …, value := … })` 写解释和组合。内核从同条其他句的法源锚点取唯一条号，按登记版次和当版节点查唯一原文。缺锚点或冲突先核原有地址。缺文、错版或重文检查档案，禁止手传索引、猜条号或按年份重写模型。把同类型并列词放在 `collect_selected qualities` 下，由内核依树序收集该版实际存在的词。用 `bind_selected` 组合本短语内的词、子短语结果及同节点先前的绑定。跨支组合放到共同父节点或句首。把 `groups` 从“各民族……关系”移到“合法的权利和利益”下，内核会拒绝读取另一支的 `community`。句首只组合语义结果，不手写查版、逐词读取、可选名单或年份判断。不能把缺少法源解释为词项缺席。
 
 回归要检查早期三项、2018 年四项，互换两版的树必须失败。再把权利和利益的持有人从少数民族错接到各民族，字面不变也应被拒绝。只有固定原文的款位顺移时仍用 `locate_sources`。
 

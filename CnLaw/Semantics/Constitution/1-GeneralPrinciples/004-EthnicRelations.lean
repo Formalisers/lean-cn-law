@@ -62,14 +62,14 @@ formalized_article article4
 
   -- AI 层级原文：句子｜国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等、团结、互助关系。
   | S protectionAndRelations source
-      (printed_tree CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex 4
-        "国家保障合法权利和利益；同一国家维护并发展逐版列明的民族关系。"
-        "合法性同时限定权利和利益；关系性质只列入该版原文所列各项。" =>
-        match minorityScope, communityScope, groups.property with
-        | .universal, .universal, [shared] =>
-          some (state, (protect, owners.subject, lawfulGoods.subject, lawfulGoods.property),
-            (actions, groups.subject, shared, qualities))
-        | _, _, _ => none)
+      ({ conclusion := "国家保障合法权利和利益；同一国家维护并发展逐版列明的民族关系。",
+         scopeNote := "合法性同时限定权利和利益；关系性质只列入该版原文所列各项。",
+         value :=
+           match minorityScope, communityScope, groups.property with
+           | .universal, .universal, [shared] =>
+             some (state, (protect, owners.subject, lawfulGoods.subject, lawfulGoods.property),
+               (actions, groups.subject, shared, qualities))
+           | _, _, _ => none })
     | NOUN "国家" =>
         model_word state : TemporalOrganization := stateNature.subject at_slot ⟨`state, .sentence⟩ =>
           { explanation := "同一主体承担保障、维护与发展；本句不指派具体机关。", value := .term state }
@@ -893,6 +893,21 @@ private def sourceSentence (edition : Edition) (ordinal : Nat) :=
     row.source.provision.paragraph == "1" &&
     (editionFamily.reference? edition).any fun e => e.key == row.source.provision.edition
   ([0, 1, 2].filterMap (sourceSentence edition ·)) == rows.map (·.source)
+
+-- Use the actual retained tree and reader, changing only the independent archive.
+private def fromArchive (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
+  RetainedSource.fromPrintedTree editionFamily archive (.ordinary 4)
+    protectionAndRelations.retainedSyntax "" "" protectionAndRelations.retainedSource.evaluate
+
+#guard retained.all fun e =>
+  ((fromArchive articleSentenceIndex).readingAt e).map (·.source) == sourceSentence e 1
+#guard ((fromArchive { articleSentenceIndex with rows := [] }).readingAt .amended2018).isNone
+#guard ((fromArchive { articleSentenceIndex with rows := articleSentenceIndex.rows ++
+  articleSentenceIndex.rows }).readingAt .amended2018).isNone
+#guard (sourceSentence .amended2018 1).any fun current =>
+  let misplaced := { articleSentenceIndex with
+    rows := [(.ordinary 4, [(current.quotation, [(["2004-03-14"], "1")])])] }
+  [Edition.amended2004, .amended2018].all fun e => ((fromArchive misplaced).readingAt e).isNone
 
 #guard (sourceSentence .amended2018 3).isNone
 #guard (sourceSentence .amended1980 1).isNone

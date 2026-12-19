@@ -3069,8 +3069,21 @@ macro_rules
       | some last => `(some $last)
     `(RetainedNode.Branch.mk $first $ending (some $node))
 
-/-- Resolve the actual printed sentence and evaluate its selected nodes. -/
-syntax "printed_tree " term:max num str str " => " term : term
+/-- Derive the article from sibling source anchors. No name or quotation guessing. -/
+private def sourceArticle (items : Array (TSyntax `articleSentenceSpec))
+    (here : TSyntax `ident) : MacroM (TSyntax `num) := do
+  let mut numbers := #[]
+  for item in items do
+    let s := item.raw
+    if s.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then
+      numbers := numbers.push s[4]
+    else if s.isOfKind `CnLaw.Syntax.articleSourceAddressAtRoot then
+      numbers := numbers.push s[5]
+  let some n := numbers[0]? |
+    Macro.throwErrorAt here "a versioned sentence needs an article source anchor"
+  unless numbers.all (fun other => other.isNatLit? == n.isNatLit?) do
+    Macro.throwErrorAt here "ambiguous article source anchors"
+  return ⟨n⟩
 
 /-- Check resolved locals, so a global or shadowing binder with the same spelling is legal. -/
 elab "selected_scope% " "[" forbidden:ident,* "] " value:term : term => do
@@ -3405,7 +3418,7 @@ macro_rules
           let defaults ← `(({ family := $family, windows := $windows } : CnLaw.Edition.ArticleDefaults _))
           let mut selected := #[]
           let mut prepared := children
-          if let `((printed_tree $_:term $_:num $_:str $_:str => $_:term)) := history then
+          if let `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) := history then
             prepared := #[]
             for child in children do
               let (child, bindings) ← selectedPhrases child selected
@@ -3447,7 +3460,9 @@ macro_rules
           let assembled : TSyntax `term := ⟨assembled⟩
           clauseCommands := clauseCommands.push (← `(def $retainedSyntax := $assembled))
           let history ← match history with
-            | `((printed_tree $archive:term $article:num $conclusion:str $scope:str => $model:term)) => do
+            | `(({ conclusion := $conclusion:str, scopeNote := $scope:str, value := $model:term })) => do
+              let article ← sourceArticle items mapping
+              let archive := mkIdentFrom mapping (Name.mkSimple "articleSentenceIndex")
               let evaluate ← selectedEvaluator retainedSyntax words selected model
               `(RetainedSource.fromPrintedTree $family $archive (.ordinary $article)
                 $retainedSyntax $conclusion $scope $evaluate)

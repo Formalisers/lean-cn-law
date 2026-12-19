@@ -308,3 +308,23 @@ example (neighbor : Nat) : Nat := neighbor + selected_scope% [neighbor] ((fun ne
 /-- error: bind_selected cannot read neighbor outside this phrase -/
 #guard_msgs in
 example (neighbor : Nat) : Nat := selected_scope% [neighbor] (neighbor + 1)
+
+/-- error: a versioned sentence needs an article source anchor -/
+#guard_msgs in
+formalized_article missingAnchor retained_from .amended2004 where
+  | S variation source ({ conclusion := "测试", scopeNote := "锚点", value := some () })
+    | ([node_version retained_from .amended2004 through .amended2004 absent,
+        node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+    | PUNCT "。"
+
+/-- error: ambiguous article source anchors -/
+#guard_msgs in
+formalized_article mixedAnchors retained_from .amended2004 where
+  | S variation source ({ conclusion := "测试", scopeNote := "锚点", value := some () })
+    | ([node_version retained_from .amended2004 through .amended2004 absent,
+        node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+    | PUNCT "。"
+  | S one source 4 "1"
+    | PUNCT "。"
+  | S two source 5 "1"
+    | PUNCT "。"

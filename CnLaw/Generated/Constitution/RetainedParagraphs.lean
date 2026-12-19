@@ -327,3 +327,7 @@ def uniqueSentenceSource? :=
   sentenceIndex.find?
 
 end CnLaw.Generated.Constitution.RetainedParagraphs
+
+/-- Indexed sources for the matching article edition namespace. -/
+abbrev CnLaw.Semantics.Constitution.articleSentenceIndex :=
+  CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex
