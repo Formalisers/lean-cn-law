@@ -62,3 +62,22 @@ private def facilities (category : ObjectId) (hosts : FactStatus) :=
    (promotePublicHealth.protectHealth, promotePublicHealth.publicHealth)]
 #guard (sport.duties promotePublicHealth.state).map (·.2) ==
   [promoteSports.sportServices, promoteSports.sportsActivities, promoteSports.physique]
+
+private def organizer : ObjectId := ⟨"case.neighborhood-organization"⟩
+private def clinic : ObjectId := ⟨"case.clinic"⟩
+private def testFacilitySupport (classified : ObjectId) (typeEvidence : FactStatus) :=
+  promotePublicHealth.facilitySupportOn .established organizer clinic
+    (fun who kind => if who == organizer && kind == promotePublicHealth.streetOrganization
+      then .established else .negated)
+    (fun who asset act category =>
+      if who == organizer && asset == clinic && act == promotePublicHealth.hostingHealthFacility &&
+         category == promotePublicHealth.facility then .established else .negated)
+    (fun asset category use => if asset == classified && category == promotePublicHealth.facility &&
+      use == promotePublicHealth.facilityHygiene then typeEvidence else .negated)
+
+#guard (testFacilitySupport clinic .established).all (·.2.2 == .established)
+#guard (testFacilitySupport clinic .undetermined).all (·.2.2 == .undetermined)
+#guard (testFacilitySupport organizer .established).all (·.2.2 == .negated)
+#guard promoteSports.publicSportsScope promoteSports.state
+  (fun act target style => if act == promoteSports.runSports && target == promoteSports.sportsActivities &&
+    style == promoteSports.massParticipation then .established else .negated) == some (.duty, .established)
