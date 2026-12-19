@@ -1,6 +1,6 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
-import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 
 /-!
@@ -15,7 +15,6 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Generated.Constitution.RetainedParagraphs
-open CnLaw.Semantics.Constitution.NonPublicEconomy (marketComponent)
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
 formalized_article article15
@@ -79,12 +78,12 @@ formalized_article article15
               (| NOUN
                 | NOUN "社会主义"
                 | NOUN "市场" =>
-                    model_word market : ObjectId := marketComponent.marketEconomy
+                    model_word market : ObjectId := ⟨"cn.constitution.art11.socialistMarketEconomy"⟩
                       at_slot ⟨`market, .nominal⟩ =>
-                        { explanation := "与第十一条共用概念身份；本句的施行时间与制度判断只取本条法源。"
+                        { explanation := "1993 年首次在宪法正文使用这一术语；保留已有术语标识，使用处各取本条法源。"
                           value := .term market }
                 | NOUN "经济"
-                , { formalization := fun node => use_term marketComponent.marketEconomyTerm => node })])
+                , { formalization := fun node => export_term _root_.CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomyTerm => node })])
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家通过经济计划的综合平衡和市场调节的辅助作用，保证国民经济按比例地协调发展。

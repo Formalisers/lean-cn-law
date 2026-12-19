@@ -112,8 +112,10 @@ private def withoutLegalMarker (tree : ClauseTree ReviewTypeBinding) : ClauseTre
   e.source.provision.edition == "1988-04-12")
 #guard marketComponent.termEntries.any (fun e => e.declaresTerm && e.spelling == "非公有制经济" &&
   e.source.provision.edition == "1999-03-15")
-#guard marketComponent.termEntries.any (fun e => e.declaresTerm && e.spelling == "社会主义市场经济" &&
+#guard marketComponent.termEntries.any (fun e => !e.declaresTerm && e.spelling == "社会主义市场经济" &&
   e.source.provision.edition == "1999-03-15")
+#guard marketComponent.marketEconomy ==
+  CnLaw.Semantics.Constitution.EconomicOrder.establishSystem.market
 
 
 #guard administerIndividual.model.expected.actions .established administerIndividual.state

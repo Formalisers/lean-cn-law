@@ -2178,10 +2178,15 @@ macro_rules
   | `(register_term_models $termId:term models $catalogue:term => $node:term) =>
     `(ClauseTree.terminology $node $termId false $catalogue)
 
+/-- AI: A relocated definition can retain its published root-qualified declaration
+name. Ordinary surface identifiers still belong to their own sentence. -/
+private def termExportName (sentence authored : Name) : Name :=
+  if (`_root_).isPrefixOf authored then authored else sentence ++ authored
+
 private partial def bindTermExports (mapping : Name) (tree : Syntax) :
     MacroM (Syntax × Array (TSyntax `command)) := do
   if let `(export_term $name:ident [$parts:str,*] => $body:term) := (⟨tree⟩ : TSyntax `term) then
-    let declaration := mkIdentFrom name (mapping ++ name.getId)
+    let declaration := mkIdentFrom name (termExportName mapping name.getId)
     let entry ← `(@[legal_auxiliary "AI: stable identity of this explicit term export"]
       def $declaration : Terminology.TermId := term_declaration_id%)
     let (lowered, nested) ← bindTermExports mapping body.raw
@@ -2194,7 +2199,7 @@ private partial def bindTermExports (mapping : Name) (tree : Syntax) :
     let catalogue ← match written with
       | some offers => pure offers
       | none => `([])
-    let declaration := mkIdentFrom name (mapping ++ name.getId)
+    let declaration := mkIdentFrom name (termExportName mapping name.getId)
     let entry ← `(@[legal_auxiliary "AI: stable identity of this exported syntax term"]
       def $declaration : Terminology.TermId := term_declaration_id%)
     let (lowered, nested) ← bindTermExports mapping body.raw

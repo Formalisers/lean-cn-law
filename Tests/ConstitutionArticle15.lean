@@ -58,12 +58,15 @@ private def subordinateQuotes (edition : CnLaw.Semantics.Constitution.Edition) :
       | none => rs.isEmpty
       | some source => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
 
-#guard establishSystem.market == CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomy
+#guard establishSystem.market == (⟨"cn.constitution.art11.socialistMarketEconomy"⟩ : ObjectId)
 #guard (establishSystem.termOccurrencesAt .enacted1982).any (fun e =>
   e.declaresTerm && e.spelling == "计划经济" && e.source.provision.edition == "1982-12-04")
 #guard !(establishSystem.termOccurrencesAt .amended1993).any (fun e => e.spelling == "计划经济")
 #guard (establishSystem.termOccurrencesAt .amended1993).any (fun e =>
-  !e.declaresTerm && e.spelling == "社会主义市场经济")
+  e.declaresTerm && e.spelling == "社会主义市场经济" && e.source.provision.edition == "1993-03-29")
+#guard !(establishSystem.termOccurrencesAt .amended1988).any (fun e => e.spelling == "社会主义市场经济")
+#guard CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomyTerm.declaration ==
+  `CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomyTerm
 #guard regulateEconomy.model.expected.duties .established regulateEconomy.state
   == [(.duty, regulateEconomy.legislation, .established), (.duty, regulateEconomy.coordination, .established)]
 
@@ -105,3 +108,13 @@ private def rejectsMissingBinding (edition : Edition) (slot : Lean.Name) : Bool 
   let damaged := deleteBinding `basis tree
   (damaged.components.map (·.text)) == (tree.components.map (·.text)) &&
   (establishSystem.retainedSource.evaluate .enacted1982 damaged).isNone
+
+-- The published identifier survives relocation, while indexed auto-imports now
+-- resolve to the module holding the 1993 definition, not the old 1999 use.
+open Lean Elab Command in
+run_cmd do
+  let key := CnLaw.Semantics.Constitution.NonPublicEconomy.marketComponent.marketEconomyTerm.declaration
+  let env ← getEnv
+  let some idx := env.getModuleIdxFor? key | throwError "missing relocated term owner"
+  unless env.header.moduleNames[idx.toNat]! == `CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder» do
+    throwError "wrong module for the retained public term identifier"

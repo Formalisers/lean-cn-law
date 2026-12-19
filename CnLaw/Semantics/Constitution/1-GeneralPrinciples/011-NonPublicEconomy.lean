@@ -1,6 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»
 
 /-!
 # 宪法总纲：个体、私营和其他非公有制经济
@@ -13,6 +14,7 @@ namespace CnLaw.Semantics.Constitution.NonPublicEconomy
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.LegalModel CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
+open CnLaw.Semantics.Constitution.EconomicOrder
 open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article11
@@ -248,7 +250,7 @@ formalized_article article11
       -- AI 层级原文：名词短语·修饰｜社会主义市场经济的
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜社会主义市场经济
-        | NOUN export_term marketEconomyTerm
+        | NOUN
           | NOUN "社会主义" =>
               model_word marketSocialistQualifier : ObjectId := stateNature.ideology =>
                 { explanation := "修饰市场经济，不能以此取代市场机制的含义。", value := .term marketSocialistQualifier }
@@ -256,11 +258,12 @@ formalized_article article11
               model_word marketMechanism : ObjectId := ⟨"cn.constitution.art11.marketMechanism"⟩ =>
                 { explanation := "标明体制中的市场机制，不表示个体或私营经济的个案许可。", value := .term marketMechanism }
           | NOUN "经济" =>
-              model_word marketEconomyHead : ObjectId := ⟨"cn.constitution.art11.socialistMarketEconomy"⟩ =>
+              model_word marketEconomyHead : ObjectId := establishSystem.market =>
                 { explanation := "这是组成关系指向的经济体制，不是组成部分。", value := .term marketEconomyHead }
           , { formalization := fun node =>
-                model_phrase root_field marketEconomy : ObjectId :=
-                  marketComponent.marketEconomyHead => node }
+                use_term marketComponent.marketEconomyTerm =>
+                  model_phrase root_field marketEconomy : ObjectId :=
+                    marketComponent.marketEconomyHead => node }
         | PART "的"
       | ADJ "重要" .amod =>
           model_word importance : ObjectId := ⟨"cn.constitution.art11.importantComponent"⟩ =>
