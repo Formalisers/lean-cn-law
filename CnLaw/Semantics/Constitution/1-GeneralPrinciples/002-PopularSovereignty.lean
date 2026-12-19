@@ -814,6 +814,22 @@ private def altered (f : Norm → Norm) : Snapshot :=
   { snapshot with items := snapshot.items.map fun item =>
     if item.loc.sec.articleId == .ordinary 2 then { item with rules := item.rules.map f } else item }
 
+-- A known difference can hide further errors. Use a test-only definition
+-- reading, independent of project, then change one field at a time.
+private def definitionControl (change : Norm → Norm → Norm) :=
+  let fixture := altered fun original =>
+    if original.quote == organs.reading.source.quotation then
+      change original { kind := .definition, who := "人民行使国家权力的机关"
+                        what := "是全国人民代表大会和地方各级人民代表大会", quote := original.quote }
+    else original
+  results fixture compiled effects
+
+#guard definitionControl (fun _ r => r) == [.agrees, .agrees, .unavailable]
+#guard definitionControl (fun old r => { r with kind := old.kind }) == [.agrees, .differs, .unavailable]
+#guard definitionControl (fun old r => { r with who := old.who }) == [.agrees, .differs, .unavailable]
+#guard definitionControl (fun old r => { r with what := old.what }) == [.agrees, .differs, .unavailable]
+#guard definitionControl (fun _ r => { r with cond := ["无关条件"] }) == [.agrees, .differs, .unavailable]
+
 #guard results (altered fun r => { r with who := r.what }) compiled effects ==
   [.differs, .differs, .unavailable]
 #guard results (altered fun r => { r with cond := ["无关条件"] }) compiled effects ==
