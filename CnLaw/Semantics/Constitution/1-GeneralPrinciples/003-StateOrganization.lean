@@ -240,16 +240,11 @@ formalized_article article3
             at_slot ⟨`administration, .coordination⟩ =>
             { explanation := "国家行政机关属于本款列明的机关类别；不在此认定个案中的行政权限。", value := .term administration }
       | PUNCT "、"
-      | ([node_version retained_from .enacted1982 through .amended2004 absent,
-          node_version retained_from .amended2018 =>
-            (ClauseTree.withDependency
-              (ClauseTree.writtenTokenUsing .NOUN "监察机关" (fun spelling =>
-                model_word supervisionCommission : OrgType := supervisionType
-                  at_slot ⟨`supervisionCommission, .coordination⟩ =>
-                  { explanation := spelling ++ "自 2018 年在本款的并列主语中出现；不把这一关系倒推到旧版。", value := .term supervisionCommission }))
-              .conj)])
-      | ([node_version retained_from .enacted1982 through .amended2004 absent,
-          node_version retained_from .amended2018 => (ClauseTree.writtenToken .PUNCT "、")])
+      | NOUN "监察机关" .conj retained_from .amended2018 =>
+          model_word supervisionCommission : OrgType := supervisionType
+            at_slot ⟨`supervisionCommission, .coordination⟩ =>
+            { explanation := spelling ++ "自 2018 年在本款的并列主语中出现；不把这一关系倒推到旧版。", value := .term supervisionCommission }
+      | PUNCT "、" retained_from .amended2018
       | NOUN "审判机关" .conj =>
           model_word court : OrgType := peopleCourtType
             at_slot ⟨`court, .coordination⟩ =>

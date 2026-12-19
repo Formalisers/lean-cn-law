@@ -328,3 +328,26 @@ formalized_article mixedAnchors retained_from .amended2004 where
     | PUNCT "。"
   | S two source 5 "1"
     | PUNCT "。"
+
+-- An omitted endpoint is the corresponding sentence boundary. Bad ranges are
+-- unresolved rather than treated as a lawfully absent printed token.
+private def duringTest (start stop : Option Edition) : RetainedNode Edition ReviewTypeBinding :=
+  RetainedNode.during articleEditionDefaults [.amended2004, .amended2018]
+    start stop (ClauseTree.writtenToken .PUNCT "、")
+#guard ((duringTest none (some .amended2004) .amended2004).join).isSome
+#guard (duringTest none (some .amended2004) .amended2018).any Option.isNone
+#guard (duringTest (some .amended2018) none .amended2004).any Option.isNone
+#guard ((duringTest (some .amended2018) none .amended2018).join).isSome
+#guard (duringTest (some .amended2018) (some .amended2004) .amended2004).isNone
+#guard (duringTest (some .enacted1982) none .amended2018).isNone
+#guard (duringTest none (some .amended2004) .amended1999).isNone
+
+/-- error: bind_selected cannot read neighbor outside this phrase -/
+#guard_msgs in
+example (neighbor : Nat) : Nat :=
+  selected_scope% [neighbor] (show Nat from by exact neighbor)
+
+example (neighbor : Nat) : Nat :=
+  neighbor + selected_scope% [neighbor] (show Nat from by
+    let neighbor := 2
+    exact neighbor)

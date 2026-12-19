@@ -864,6 +864,20 @@ def RetainedNode.byEdition [DecidableEq Edition] (defaults : CnLaw.Edition.Artic
       | [(_, child)] => some child
       | _ => none
 
+/-- A terminal interval is relative to its sentence. Only a verified edition
+outside the interval is absent. Unknown or reversed bounds fail selection. -/
+def RetainedNode.during [DecidableEq Edition] (defaults : CnLaw.Edition.ArticleDefaults Edition)
+    (editions : List Edition) (first last : Option Edition)
+    (node : ClauseTree Component)
+    (_window : (defaults.family.retainedWindow? defaults.windows editions).isSome = true := by decide) :
+    RetainedNode Edition Component :=
+  let start := (first.map editions.idxOf).getD 0
+  let stop := (last.map editions.idxOf).getD (editions.length - 1)
+  fun edition =>
+    let index := editions.idxOf edition
+    if stop >= editions.length || start > stop || index >= editions.length then none
+    else some (if start <= index && index <= stop then some node else none)
+
 /-- AI: Assemble the children only after edition selection. A missing or
 ambiguous child fails assembly; only an explicitly absent child is omitted.
 The caller's native constructor preserves the parent's category and annotations. -/
@@ -2699,6 +2713,11 @@ syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 declare_syntax_cat articleIndentedLine
 syntax "|" "(" term ")" : articleIndentedLine
+declare_syntax_cat articleLeafWindow
+syntax " retained_from " term:max (&" through " term:max)? : articleLeafWindow
+syntax " through " term:max : articleLeafWindow
+syntax (name := articleWindowedLeaf) "|" ident str ("." ident)? articleLeafWindow
+  (" => " term)? : articleIndentedLine
 syntax (name := articleWrittenLeaf) "|" ident str ("." ident)? : articleIndentedLine
 syntax (name := articleWrittenReviewedLeaf) "|" ident str ("." ident)?
   (&" export_term " ident)? (&" condition_input " ident)? " => " term : articleIndentedLine
@@ -3038,7 +3057,8 @@ private partial def lowerNestedIndentedTerms (tree : Syntax) : MacroM Syntax := 
     | other => pure other
 
 private partial def containsVersionedTerminal (stx : Syntax) : Bool :=
-  stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedTerminal
+  stx.isOfKind `CnLaw.Syntax.articleWindowedLeaf ||
+    stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedTerminal
 
 syntax (name := articleSourceAddressAtRoot) withPosition(
   "|" &"S" ident &" source " term:max num str (articleEditionScope)? (&"lineage" term:max)?
@@ -3087,7 +3107,7 @@ private def sourceArticle (items : Array (TSyntax `articleSentenceSpec))
 
 /-- Check resolved locals, so a global or shadowing binder with the same spelling is legal. -/
 elab "selected_scope% " "[" forbidden:ident,* "] " value:term : term => do
-  let e ← instantiateMVars (← Elab.Term.elabTerm value none)
+  let e ← instantiateMVars (← Elab.Term.elabTermAndSynthesize value none)
   for id in forbidden.getElems do
     if let some decl := (← getLCtx).findFromUserName? id.getId then
       if e.containsFVar decl.fvarId then
@@ -3178,12 +3198,24 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
 
 -- Prototype: lower only the changed native spine. Unaffected children still
 -- use the ordinary authoring pipeline. The independent quotation is bound later.
-private partial def lowerRetainedLine (defaults : TSyntax `term)
+private partial def lowerRetainedLine (defaults editions : TSyntax `term)
     (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `term) := do
   if !containsVersionedTerminal line.raw then
     let child ← lowerIndentedLine line
     return ← `(RetainedNode.fixed (ltree% $child))
   match line with
+  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? $span:articleLeafWindow $[=> $review:term]?) => do
+    let (first, last) ← match span with
+      | `(articleLeafWindow| through $stop:term) => pure (← `(none), ← `(some $stop))
+      | `(articleLeafWindow| retained_from $start:term through $stop:term) =>
+        pure (← `(some $start), ← `(some $stop))
+      | `(articleLeafWindow| retained_from $start:term) => pure (← `(some $start), ← `(none))
+      | _ => Macro.throwErrorAt span "unsupported terminal window"
+    let plain ← match review with
+      | some termValue => `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? => $termValue)
+      | none => `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]?)
+    let child ← lowerIndentedLine plain
+    `(RetainedNode.during $defaults $editions $first $last (ltree% $child))
   | `(articleIndentedLine| | ([$branches:term,*])) =>
     for branch in branches.getElems do
       unless containsVersionedTerminal branch.raw do
@@ -3207,7 +3239,7 @@ private partial def lowerRetainedLine (defaults : TSyntax `term)
         `(ClauseTree.nativePhrase $pos $attachment $selected)
     let built ← lowerDependency native relations[0]?
     let built ← attachPhraseReview built review
-    let retained ← children.mapM (lowerRetainedLine defaults)
+    let retained ← children.mapM (lowerRetainedLine defaults editions)
     `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
   | _ => Macro.throwErrorAt line "put all retained alternatives in one list on the changed tree line"
 
@@ -3424,7 +3456,7 @@ macro_rules
               let (child, bindings) ← selectedPhrases child selected
               selected := bindings
               prepared := prepared.push child
-          let rows ← prepared.mapM (lowerRetainedLine defaults)
+          let rows ← prepared.mapM (lowerRetainedLine defaults editions)
           let assembled ← `(RetainedNode.assemble [$rows,*] (PhraseStructure.Tree.node ClauseCategory.S))
           let (assembled, words) ← lowerNamedModelWords mapping.getId
             (← lowerNestedIndentedTerms assembled.raw) #[]
@@ -3492,7 +3524,7 @@ macro_rules
             @[legal_auxiliary "AI: reuse one kernel-checked retained coverage proof"]
             private theorem $coverage :
                 ArticleSentence.retainedCoverage $key $family $editions $retainedSource $retainedSyntax =
-                  true := by decide))
+                  true := by decide +kernel))
           clauseCommands := clauseCommands.push (← `(
             def $binding :=
               ArticleSentence.checkedRetainedSourceFor $key $family $editions $retainedSource $retainedSyntax $coverage))

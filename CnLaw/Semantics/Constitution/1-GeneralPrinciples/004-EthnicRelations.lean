@@ -166,28 +166,20 @@ formalized_article article4
                 model_word equal : ObjectId := ethnicEquality.relation
                   at_slot ⟨`equal, .coordination⟩ =>
                   { explanation := "复用首句平等概念；在这里是国家维护和发展关系的性质之一。", value := .term equal }
-            | ([node_version retained_from .enacted1982 through .amended2004 =>
-                  (ClauseTree.writtenToken .PUNCT "、"),
-                node_version retained_from .amended2018 absent])
+            | PUNCT "、" through .amended2004
             | NOUN "团结" .conj =>
                 model_word unity : ObjectId := ⟨"cn.constitution.art4.ethnicUnity"⟩
                   at_slot ⟨`unity, .coordination⟩ =>
                   { explanation := "团结是各版均保留的关系性质。", value := .term unity }
-            | ([node_version retained_from .enacted1982 through .amended2004 =>
-                  (ClauseTree.writtenToken .PUNCT "、"),
-                node_version retained_from .amended2018 absent])
+            | PUNCT "、" through .amended2004
             | NOUN "互助" .conj =>
                 model_word aid : ObjectId := ⟨"cn.constitution.art4.mutualAssistance"⟩
                   at_slot ⟨`aid, .coordination⟩ =>
                   { explanation := "互助与平等、团结并列，不推定某项具体给付义务。", value := .term aid }
-            | ([node_version retained_from .enacted1982 through .amended2004 absent,
-                node_version retained_from .amended2018 =>
-                  (ClauseTree.withDependency
-                    (ClauseTree.writtenTokenUsing .ADJ "和谐" (fun spelling =>
-                      model_word harmony : ObjectId := ⟨"cn.constitution.art4.harmony"⟩
-                        at_slot ⟨`harmony, .coordination⟩ =>
-                        { explanation := spelling ++ "自 2018 年改文起新增为关系性质，不回填早期版原文。", value := .term harmony }))
-                    .conj)])
+            | ADJ "和谐" .conj retained_from .amended2018 =>
+                model_word harmony : ObjectId := ⟨"cn.constitution.art4.harmony"⟩
+                  at_slot ⟨`harmony, .coordination⟩ =>
+                  { explanation := spelling ++ "自 2018 年改文起新增为关系性质，不回填早期版原文。", value := .term harmony }
           | NOUN "关系" =>
               model_word relation : ObjectId := ⟨"cn.constitution.art4.interethnicRelations"⟩
                 at_slot ⟨`relation, .nominal⟩ =>
