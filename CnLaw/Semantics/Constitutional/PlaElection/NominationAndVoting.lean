@@ -9,7 +9,7 @@ import CnLaw.Kernel.VotingThreshold
 # 《中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法》代表候选人提出与选举程序（第 18、20–31 条及第 19 条衔接）
 
 - **正式法名**：《中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法》（全国目录编号 `cn_02_029`）。
-- **版本与施行**：2021 年 4 月 29 日第十三届全国人民代表大会常务委员会第二十八次会议第三次修正，自 `2021-04-30` 起施行。
+- **版本与施行**：1981 年通过，1996 年修订，2012 年第一次修正，2021 年 4 月 29 日第十三届全国人民代表大会常务委员会第二十八次会议第二次修正，自 `2021-04-30` 起施行。
 - **已建模条款**：第五章与第六章全部未建模条款（第 18、20–31 条），并衔接第 19 条差额比例内核（第 19 条单名额无解结论既有证成见 `CnLaw.Findings.NationalZ3Discoveries`）。
 - **阅读导航**：
   1. 第 18、21 条：党组织推荐与 10 人以上联名推荐门槛、候选人如实报告个人基本情况及不实通报义务、军人代表大会选举候选人不限于本级代表；
@@ -160,10 +160,8 @@ theorem art18_untruthful_profile_triggers_notification (f : Art18NominationFacts
     art21CandidateEligibleRegardlessOfCongressSeat
     (externalFacts := ["候选人是否具备一般法定被选举权。"])
 
-theorem art21_non_deputy_eligible (elig : FactStatus) :
-    art21CandidateEligibleRegardlessOfCongressSeat elig .negated = elig ∧
-    art21CandidateEligibleRegardlessOfCongressSeat elig .established = elig := by
-  exact ⟨rfl, rfl⟩
+theorem art21_non_deputy_eligible (elig isDeputy : FactStatus) :
+    art21CandidateEligibleRegardlessOfCongressSeat elig isDeputy = elig := rfl
 
 /-! ## 第 20 条（衔接第 19 条）：直接选举 15 日/7 日公布期限双候选读法、间接选举 2 日酝酿期与预选触发 -/
 
@@ -249,12 +247,31 @@ private def calendarGapDays? (earlier later : Ymd) : Option Nat :=
     "按严格早于读法，“选举日的十五日以前 / 七日以前”要求公历日距严格大于 15 日 / 7 日（不含端点当日）。"
     "与含本数读法在日距恰好等于 15 日或 7 日处产生显性分歧，留待法学复核定性。"
 
-/-- 第 20 条第 1 款正式公布期限的两条 `.unverified` 候选解释（供 `DisagreeOn` 跨解释分歧核验）。 -/
+/-- 第 20 条第 1 款初步公布期限（选举日的十五日以前）的两条 `.unverified` 候选解释（供 `DisagreeOn` 跨解释分歧核验）。 -/
+@[legal_model] def art20PrelimDeadlineCandidateInclusive : Candidate DirectNoticeCase :=
+  { id := "pla_election_art20_prelim_inclusive"
+    provisionId := "cn_02_029:art20p1"
+    methods := [.literal, .systematic]
+    basis := { kind := .statutoryText, sourceTitle := "中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法", effectiveDate := some 20210430, scopeNote := "初步名单含端点日读法：日距 ≥ 15" }
+    status := .unverified
+    applies := fun c => c.electionDay.valid = true ∧ c.prelimPublishDay.valid = true ∧ c.prelimPublishDay.le c.electionDay = true
+    holds := fun c => (art20DirectEvalInclusive c).prelimDeadlineMet = some true }
+
+@[legal_model] def art20PrelimDeadlineCandidateStrict : Candidate DirectNoticeCase :=
+  { id := "pla_election_art20_prelim_strict"
+    provisionId := "cn_02_029:art20p1"
+    methods := [.literal]
+    basis := { kind := .statutoryText, sourceTitle := "中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法", effectiveDate := some 20210430, scopeNote := "初步名单严格早于读法：日距 > 15" }
+    status := .unverified
+    applies := fun c => c.electionDay.valid = true ∧ c.prelimPublishDay.valid = true ∧ c.prelimPublishDay.le c.electionDay = true
+    holds := fun c => (art20DirectEvalStrict c).prelimDeadlineMet = some true }
+
+/-- 第 20 条第 1 款正式公布期限（选举日的七日以前）的两条 `.unverified` 候选解释（供 `DisagreeOn` 跨解释分歧核验）。 -/
 @[legal_model] def art20FormalDeadlineCandidateInclusive : Candidate DirectNoticeCase :=
   { id := "pla_election_art20_formal_inclusive"
     provisionId := "cn_02_029:art20p1"
     methods := [.literal, .systematic]
-    basis := { kind := .statutoryText, sourceTitle := "中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法", effectiveDate := some 20210430, scopeNote := "含端点日读法：日距 ≥ 7" }
+    basis := { kind := .statutoryText, sourceTitle := "中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法", effectiveDate := some 20210430, scopeNote := "正式名单含端点日读法：日距 ≥ 7" }
     status := .unverified
     applies := fun c => c.electionDay.valid = true ∧ c.formalPublishDay.valid = true ∧ c.formalPublishDay.le c.electionDay = true
     holds := fun c => (art20DirectEvalInclusive c).formalDeadlineMet = some true }
@@ -263,33 +280,66 @@ private def calendarGapDays? (earlier later : Ymd) : Option Nat :=
   { id := "pla_election_art20_formal_strict"
     provisionId := "cn_02_029:art20p1"
     methods := [.literal]
-    basis := { kind := .statutoryText, sourceTitle := "中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法", effectiveDate := some 20210430, scopeNote := "严格早于读法：日距 > 7" }
+    basis := { kind := .statutoryText, sourceTitle := "中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法", effectiveDate := some 20210430, scopeNote := "正式名单严格早于读法：日距 > 7" }
     status := .unverified
     applies := fun c => c.electionDay.valid = true ∧ c.formalPublishDay.valid = true ∧ c.formalPublishDay.le c.electionDay = true
     holds := fun c => (art20DirectEvalStrict c).formalDeadlineMet = some true }
 
 @[legal_model] def art20CandidatesBinding :
-    LegalModel (Candidate DirectNoticeCase × Candidate DirectNoticeCase) :=
+    LegalModel ((Candidate DirectNoticeCase × Candidate DirectNoticeCase) ×
+      (Candidate DirectNoticeCase × Candidate DirectNoticeCase)) :=
   art20p1InclusiveBinding.withExpected
-    (art20FormalDeadlineCandidateInclusive, art20FormalDeadlineCandidateStrict)
-    "第 20 条第 1 款“选举日的七日以前”的含本数与严格早于双候选解释登记。"
-    "两候选均标为 unverified，须由法学复核确定是否采纳含端点惯例。"
+    ((art20PrelimDeadlineCandidateInclusive, art20PrelimDeadlineCandidateStrict),
+     (art20FormalDeadlineCandidateInclusive, art20FormalDeadlineCandidateStrict))
+    "第 20 条第 1 款初步名单“选举日的十五日以前”与正式名单“选举日的七日以前”各自对应的含本数与严格早于并列候选解释登记。"
+    "四项候选均保持 unverified 未核验状态，不单方选定端点口径或断言已存在规范空白，留待取得军队适用文件或有权解释后核定。"
 
-/-- 第 20 条第 1 款非空分歧定理：当正式名单于选举日前恰好第 7 日（且初步名单于前恰好第 15 日）公布时，
-含本数读法与严格早于读法严格分歧（`DisagreeOn` 成立）。 -/
-theorem art20_deadline_candidates_disagree_at_exact_boundary :
+/-- 第 20 条第 1 款初步名单与正式名单双对象并列候选一致性与非空分歧定理：
+1. 四项候选均保持 `.unverified` 状态，且各自的 `holds` 与 `prelimDeadlineMet` / `formalDeadlineMet` 严格对应；
+2. 正式名单于前恰好第 7 日（2026-05-09）公布而初步名单于前第 16 日（2026-04-30）公布时，正式候选严格分歧（`DisagreeOn`）；
+3. 初步名单于前恰好第 15 日（2026-05-01）公布而正式名单于前第 8 日（2026-05-08）公布时，初步候选严格分歧（`DisagreeOn`），且正式两候选均为真；
+4. 保持正式名单提前 8 日不变、仅将初步名单日距改为 16 日（2026-04-30）时，初步两候选均为真，分歧消除。 -/
+theorem art20_deadline_candidates_disagree_at_exact_boundary (c : DirectNoticeCase) :
+    art20PrelimDeadlineCandidateInclusive.status = .unverified ∧
+    art20PrelimDeadlineCandidateStrict.status = .unverified ∧
+    art20FormalDeadlineCandidateInclusive.status = .unverified ∧
+    art20FormalDeadlineCandidateStrict.status = .unverified ∧
+    (art20PrelimDeadlineCandidateInclusive.holds c ↔ (art20DirectEvalInclusive c).prelimDeadlineMet = some true) ∧
+    (art20PrelimDeadlineCandidateStrict.holds c ↔ (art20DirectEvalStrict c).prelimDeadlineMet = some true) ∧
+    (art20FormalDeadlineCandidateInclusive.holds c ↔ (art20DirectEvalInclusive c).formalDeadlineMet = some true) ∧
+    (art20FormalDeadlineCandidateStrict.holds c ↔ (art20DirectEvalStrict c).formalDeadlineMet = some true) ∧
     DisagreeOn
-      (fun c => c.electionDay.valid = true ∧ c.formalPublishDay.valid = true ∧ c.formalPublishDay.le c.electionDay = true)
+      (fun x => x.electionDay.valid = true ∧ x.formalPublishDay.valid = true ∧ x.formalPublishDay.le x.electionDay = true)
       art20FormalDeadlineCandidateInclusive.holds
-      art20FormalDeadlineCandidateStrict.holds := by
-  refine ⟨⟨⟨2026, 5, 16⟩, ⟨2026, 5, 1⟩, ⟨2026, 5, 9⟩, 2, 3, .established⟩, ?_, ?_⟩
-  · decide
-  · left
-    constructor
-    · simp only [art20FormalDeadlineCandidateInclusive]
-      decide
-    · simp only [art20FormalDeadlineCandidateStrict]
-      decide
+      art20FormalDeadlineCandidateStrict.holds ∧
+    DisagreeOn
+      (fun x => x.electionDay.valid = true ∧ x.prelimPublishDay.valid = true ∧ x.prelimPublishDay.le x.electionDay = true)
+      art20PrelimDeadlineCandidateInclusive.holds
+      art20PrelimDeadlineCandidateStrict.holds ∧
+    (let c15 : DirectNoticeCase := ⟨⟨2026, 5, 16⟩, ⟨2026, 5, 1⟩, ⟨2026, 5, 8⟩, 2, 3, .established⟩
+     let c16 : DirectNoticeCase := ⟨⟨2026, 5, 16⟩, ⟨2026, 4, 30⟩, ⟨2026, 5, 8⟩, 2, 3, .established⟩
+     art20PrelimDeadlineCandidateInclusive.holds c15 ∧
+     ¬ art20PrelimDeadlineCandidateStrict.holds c15 ∧
+     art20FormalDeadlineCandidateInclusive.holds c15 ∧
+     art20FormalDeadlineCandidateStrict.holds c15 ∧
+     art20PrelimDeadlineCandidateInclusive.holds c16 ∧
+     art20PrelimDeadlineCandidateStrict.holds c16) := by
+  refine ⟨rfl, rfl, rfl, rfl, Iff.rfl, Iff.rfl, Iff.rfl, Iff.rfl, ?_, ?_, ?_⟩
+  · refine ⟨⟨⟨2026, 5, 16⟩, ⟨2026, 4, 30⟩, ⟨2026, 5, 9⟩, 2, 3, .established⟩, by decide, ?_⟩
+    left
+    exact ⟨by simp only [art20FormalDeadlineCandidateInclusive]; decide,
+           by simp only [art20FormalDeadlineCandidateStrict]; decide⟩
+  · refine ⟨⟨⟨2026, 5, 16⟩, ⟨2026, 5, 1⟩, ⟨2026, 5, 8⟩, 2, 3, .established⟩, by decide, ?_⟩
+    left
+    exact ⟨by simp only [art20PrelimDeadlineCandidateInclusive]; decide,
+           by simp only [art20PrelimDeadlineCandidateStrict]; decide⟩
+  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · simp only [art20PrelimDeadlineCandidateInclusive]; decide
+    · simp only [art20PrelimDeadlineCandidateStrict]; decide
+    · simp only [art20FormalDeadlineCandidateInclusive]; decide
+    · simp only [art20FormalDeadlineCandidateStrict]; decide
+    · simp only [art20PrelimDeadlineCandidateInclusive]; decide
+    · simp only [art20PrelimDeadlineCandidateStrict]; decide
 
 /-- 第 20 条第 1 款全称全四分量刻画与精确分歧域定理：
 对任意 `c : DirectNoticeCase`，完整锁定含端点与严格早于两读法的全部四项输出字段（非法或倒置日期返 `none`、
@@ -472,35 +522,88 @@ theorem art20_deliberation_days_boundary (f : IndirectNominationFacts) :
 
 /-! ## 第 22–27 条：停止介绍边界、投票方式、无记名与委托上限、表决选项及监票回避 -/
 
-/-- 第 22 条：选举日必须停止对代表候选人的介绍（精确公历 `Ymd` 边界）。 -/
+/-- 第 22 条：选举日必须停止对代表候选人的介绍（精确公历 `Ymd` 边界；选举日之后返回 `some false` 系限定于本次选前介绍程序窗口之内）。 -/
 @[legal_model] def art22IntroductionAllowed (activityDate electionDate : Ymd) : Option Bool :=
   if !activityDate.valid || !electionDate.valid then none
   else if activityDate == electionDate then some false
   else some (activityDate.lt electionDate)
 
-@[legal_model] def art22Binding : LegalModel (Ymd → Ymd → Option Bool) :=
+/-- 第 22 条第 2 款直接选举选民要求组织代表候选人与选民见面的输入。 -/
+@[legal_model] structure Art22MeetVotersFacts where
+  isDirectElection : FactStatus
+  votersRequestedMeeting : FactStatus
+  activityDate : Ymd
+  electionDate : Ymd
+  deriving DecidableEq, Repr
+
+/-- 第 22 条第 2 款：直接选举中，在选举日前合法公历日内，选民提出见面要求时触发选举委员会或军人委员会组织代表候选人与选民见面的义务；
+未提出要求或非直接选举时不据此触发；选举日当日（及选前窗口结束后）因必须停止介绍而不允许组织；非法日期 fail-closed 返回 `none`。 -/
+@[legal_model] def art22MeetVotersDutyTriggered (f : Art22MeetVotersFacts) : Option FactStatus :=
+  match art22IntroductionAllowed f.activityDate f.electionDate with
+  | none => none
+  | some false => some .negated
+  | some true => some (FactStatus.and f.isDirectElection f.votersRequestedMeeting)
+
+@[legal_model] def art22Binding :
+    LegalModel ((Ymd → Ymd → Option Bool) × (Art22MeetVotersFacts → Option FactStatus)) :=
   (SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 22, "2"⟩
     "推荐代表候选人的组织或者个人可以在选民小组或者军人代表大会小组会议上介绍所推荐的代表候选人的情况。直接选举时，选举委员会或者军人委员会根据选民的要求，应当组织代表候选人与选民见面，由代表候选人介绍本人的情况，回答选民的问题。但是，在选举日必须停止对代表候选人的介绍。").literalModel
-    "选举日前合法公历日可依法开展候选人介绍及选民见面，选举日当日（及之后）必须停止介绍；非法公历日 fail-closed 返回 none。"
-    "选举委员会或军人委员会负有介绍候选人情况的一般义务（第 22 条第 1 款）。"
-    art22IntroductionAllowed
+    "第一分量判定选举日前合法公历日可开展候选人介绍、选举日当日（及本次选前窗口之后）必须停止；第二分量判定直接选举中在选举日前合法日期内，选民提出见面要求触发委员会组织见面义务，未提出要求则不据此触发。"
+    "选举委员会或军人委员会负有介绍候选人情况的一般义务（第 22 条第 1 款）；选后返回 false 属本次选举介绍窗口的程序范围假设。"
+    (art22IntroductionAllowed, art22MeetVotersDutyTriggered)
     (supporting :=
       [⟨SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 22, "1"⟩ "选举委员会或者军人委员会应当介绍代表候选人的情况。",
         .relatedProvision, "第 22 条第 1 款委员会介绍义务。"⟩])
 
-theorem art22_must_stop_on_election_day (a e : Ymd) :
+theorem art22_must_stop_on_election_day (a e : Ymd) (f : Art22MeetVotersFacts) :
     (art22IntroductionAllowed a e = none ↔ a.valid = false ∨ e.valid = false) ∧
     (art22IntroductionAllowed a e = some true ↔ a.valid = true ∧ e.valid = true ∧ a.lt e = true) ∧
-    (e.valid = true → art22IntroductionAllowed e e = some false) := by
-  unfold art22IntroductionAllowed
-  refine ⟨?_, ?_, ?_⟩
-  · cases ha : a.valid <;> cases he : e.valid <;> simp
+    (e.valid = true → art22IntroductionAllowed e e = some false) ∧
+    (art22MeetVotersDutyTriggered f = none ↔ f.activityDate.valid = false ∨ f.electionDate.valid = false) ∧
+    (art22MeetVotersDutyTriggered f = some .established ↔
+      f.activityDate.valid = true ∧ f.electionDate.valid = true ∧ f.activityDate.lt f.electionDate = true ∧
+      f.isDirectElection = .established ∧ f.votersRequestedMeeting = .established) ∧
+    (art22MeetVotersDutyTriggered f = some .negated ↔
+      f.activityDate.valid = true ∧ f.electionDate.valid = true ∧
+      (f.activityDate.lt f.electionDate = false ∨
+        f.isDirectElection = .negated ∨ f.votersRequestedMeeting = .negated)) ∧
+    art22MeetVotersDutyTriggered ⟨.established, .established, ⟨2026, 5, 15⟩, ⟨2026, 5, 16⟩⟩ = some .established ∧
+    art22MeetVotersDutyTriggered ⟨.established, .negated, ⟨2026, 5, 15⟩, ⟨2026, 5, 16⟩⟩ = some .negated ∧
+    art22MeetVotersDutyTriggered ⟨.established, .established, ⟨2026, 5, 16⟩, ⟨2026, 5, 16⟩⟩ = some .negated := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, by decide, by decide, by decide⟩
+  · unfold art22IntroductionAllowed
+    cases ha : a.valid <;> cases he : e.valid <;> simp
     split <;> simp
-  · cases ha : a.valid <;> cases he : e.valid <;> simp
+  · unfold art22IntroductionAllowed
+    cases ha : a.valid <;> cases he : e.valid <;> simp
     by_cases heq : a = e
     · subst heq; simp [Ymd.lt]
     · simp [heq]
-  · intro he; simp [he]
+  · intro he; unfold art22IntroductionAllowed; simp [he]
+  · rcases f with ⟨dir, req, act, elec⟩
+    unfold art22MeetVotersDutyTriggered art22IntroductionAllowed
+    cases ha : act.valid <;> cases he : elec.valid <;> simp
+    by_cases heq : act = elec
+    · simp [heq]
+    · cases hlt : act.lt elec <;> simp [heq]
+  · rcases f with ⟨dir, req, act, elec⟩
+    unfold art22MeetVotersDutyTriggered art22IntroductionAllowed
+    cases ha : act.valid <;> cases he : elec.valid <;> simp
+    by_cases heq : act = elec
+    · subst heq; simp [Ymd.lt]
+    · cases hlt : act.lt elec
+      · simp [heq]
+      · simp only [heq, ↓reduceIte, Option.some.injEq, true_and]
+        cases dir <;> cases req <;> decide
+  · rcases f with ⟨dir, req, act, elec⟩
+    unfold art22MeetVotersDutyTriggered art22IntroductionAllowed
+    cases ha : act.valid <;> cases he : elec.valid <;> simp
+    by_cases heq : act = elec
+    · subst heq; simp [Ymd.lt]
+    · cases hlt : act.lt elec
+      · simp [heq]
+      · simp only [heq, ↓reduceIte, Bool.true_eq_false, false_or, Option.some.injEq]
+        cases dir <;> cases req <;> decide
 
 /-- 第 23 条明列的直接选举三种投票形式。 -/
 @[legal_model, legal_non_action] inductive DirectVotingVenue where
@@ -542,24 +645,24 @@ theorem art23_mobile_box_requires_statutory_condition (v : DirectVotingVenue) (c
     (art23VenuePermitted v c = .negated ↔ v = .mobileBallotBox ∧ c = .negated) := by
   cases v <;> cases c <;> decide
 
-/-- 第 24 条：无记名投票、秘密写票处与因残疾等原因委托信任人代写。 -/
+/-- 第 24 条：无记名投票、秘密写票处与因残疾等原因委托信任人代写（全部事实前提均采用三值 `FactStatus`）。 -/
 @[legal_model] structure Art24BallotPrivacyFacts where
   secretBallotUsed : FactStatus
   secretBoothProvided : FactStatus
-  usesProxyWriter : Bool
+  usesProxyWriter : FactStatus
   unableToWriteDueToDisabilityEtc : FactStatus
   trustedPersonChosenByVoter : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art24BallotPrivacyCompliant (f : Art24BallotPrivacyFacts) : FactStatus :=
   let proxyGate :=
-    if !f.usesProxyWriter then .established
-    else FactStatus.and f.unableToWriteDueToDisabilityEtc f.trustedPersonChosenByVoter
+    FactStatus.or f.usesProxyWriter.not
+      (FactStatus.and f.unableToWriteDueToDisabilityEtc f.trustedPersonChosenByVoter)
   FactStatus.all [f.secretBallotUsed, f.secretBoothProvided, proxyGate]
 
 @[legal_model] def art24Binding : LegalModel (Art24BallotPrivacyFacts → FactStatus) :=
   (SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 24, "1"⟩ "人民解放军选举全国和县级以上地方各级人民代表大会代表，一律采用无记名投票的方法。选举时应当设有秘密写票处。").literalModel
-    "选举一律采用无记名投票并设秘密写票处；采用代写选票时须满足选民因残疾等原因不能写选票且委托其信任的人代写。"
+    "选举一律采用无记名投票并设秘密写票处；采用代写选票时须满足选民因残疾等原因不能写选票且委托其信任的人代写；是否代写未决时不塌缩为否定。"
     "无记名投票与秘密写票处均为强制性程序要件。"
     art24BallotPrivacyCompliant
     (methods := [.literal, .systematic])
@@ -570,11 +673,11 @@ theorem art23_mobile_box_requires_statutory_condition (v : DirectVotingVenue) (c
 theorem art24_proxy_writing_requires_inability_and_trust (f : Art24BallotPrivacyFacts) :
     (art24BallotPrivacyCompliant f = .established ↔
       f.secretBallotUsed = .established ∧ f.secretBoothProvided = .established ∧
-      (f.usesProxyWriter = false ∨
+      (f.usesProxyWriter = .negated ∨
         (f.unableToWriteDueToDisabilityEtc = .established ∧ f.trustedPersonChosenByVoter = .established))) ∧
     (art24BallotPrivacyCompliant f = .negated ↔
       f.secretBallotUsed = .negated ∨ f.secretBoothProvided = .negated ∨
-      (f.usesProxyWriter = true ∧
+      (f.usesProxyWriter = .established ∧
         (f.unableToWriteDueToDisabilityEtc = .negated ∨ f.trustedPersonChosenByVoter = .negated))) := by
   rcases f with ⟨sb, booth, useP, unable, trust⟩
   cases sb <;> cases booth <;> cases useP <;> cases unable <;> cases trust <;> decide
@@ -882,6 +985,7 @@ theorem art30_runoff_one_seat_and_threshold_asymmetry
     (art30PostCountBranch seats qual tied = some .electExactWinners ↔ 0 < seats ∧ qual = seats) ∧
     (art30PostCountBranch seats qual tied = some .tieBreakerRevote ↔ 0 < seats ∧ seats < qual ∧ tied = true) ∧
     (art30PostCountBranch seats qual tied = some .electHighestVotes ↔ 0 < seats ∧ seats < qual ∧ tied = false) ∧
+    (art30RunoffCandidateCountValid isDirect 0 c = false) ∧
     (art30RunoffCandidateCountValid isDirect 1 c = true ↔ c = 2) ∧
     (2 ≤ seats →
       (art30RunoffCandidateCountValid true seats c = true ↔
@@ -895,7 +999,7 @@ theorem art30_runoff_one_seat_and_threshold_asymmetry
       0 < denom ∧ votes ≤ denom ∧ denom < 2 * votes) ∧
     art30RunoffMeetsThreshold true 34 100 = some true ∧
     art30RunoffMeetsThreshold false 34 100 = some false := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide, by decide⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, by simp [art30RunoffCandidateCountValid], ?_, ?_, ?_, ?_, ?_, by decide, by decide⟩
   · unfold art30PostCountBranch
     by_cases h0 : seats = 0
     · simp [h0]

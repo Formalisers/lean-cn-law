@@ -7,10 +7,10 @@ import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 # 《中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法》总则、选举委员会、名额分配与选区选举单位（第 1–17 条）
 
 - **正式法名**：《中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法》（全国目录编号 `cn_02_029`）。
-- **版本与施行**：2021 年 4 月 29 日第十三届全国人民代表大会常务委员会第二十八次会议第三次修正，自 `2021-04-30` 起施行。
+- **版本与施行**：1981 年通过，1996 年修订，2012 年第一次修正，2021 年 4 月 29 日第十三届全国人民代表大会常务委员会第二十八次会议第二次修正，自 `2021-04-30` 起施行。
 - **已建模条款**：第一至四章全部十七条（第 1–17 条），与同目录
   `NominationAndVoting`（第 18、20–31 条及第 19 条衔接）、`SupervisionRecallAndByElection`（第 32–40 条）
-  及既有 `CnLaw.Findings.NationalZ3Discoveries`（第 19 条）共同构成全法 40/40 条完整覆盖。
+  及既有 `CnLaw.Findings.NationalZ3Discoveries`（第 19 条）共同构成全法 40/40 条号登记。
 - **阅读导航**：
   1. 第一章总则（第 1–7 条）：双法依据、适用范围、选举委员会与连级基层军人委员会主持权限、四类必参军队选举人员与随军家属附条件参选、军代表及地方院校学习军队人员可参地方选举、18 周岁选民资格及九项不受歧视属性不变性、依法剥夺政治权利与精神病患者须经选举委员会确认方可不参选；
   2. 第二章选举委员会（第 8–11 条）：批准与上下级领导体制、五年任期与调离/免职/退役自行终止 vs 不宜任职应当免除的区分、全军（11–19 人，主任 1、副主任 1–3）与其他各级（7–17 人，主任 1、副主任 1–2）的精确组成人数算术边界、团级以上选举委员会六项法定职权、政治工作部门下设办公室；
@@ -419,6 +419,18 @@ theorem art7_nondiscrimination_invariance (f : Art7VoterFacts)
 
 @[legal_model] def art8TermYears : Nat := 5
 
+/-- 第 8 条第 3 款前段：选举委员会任期五年，行使职权至新的选举委员会产生为止；
+本级选举委员会已组成且新一届选举委员会尚未产生时继续行使职权，新委已产生后旧委不再继续行权。 -/
+@[legal_model] def art8ContinuesExercisingAuthority
+    (currentCommitteeFormed nextCommitteeFormed : FactStatus) : FactStatus :=
+  FactStatus.and currentCommitteeFormed nextCommitteeFormed.not
+
+/-- 第 8 条第 3 款末句：选举委员会的组成人员出缺时，应当及时增补；
+无出缺时合规，出缺且及时增补时合规，出缺而未及时增补时违规，未决态保真。 -/
+@[legal_model] def art8VacancyReplenishmentCompliant
+    (memberVacant replenishedTimely : FactStatus) : FactStatus :=
+  FactStatus.or memberVacant.not replenishedTimely
+
 @[legal_model] def art8MemberChangeEffect : CommitteeMemberChangeCause → CommitteeMemberChangeEffect
   | .transferredOutOrDismissedOrRetired => .automaticTermination
   | .positionAdjustedOrOtherUnsuitable => .mandatoryRemoval
@@ -428,25 +440,45 @@ theorem art7_nondiscrimination_invariance (f : Art7VoterFacts)
   if isPlaLevel then approvedByNpcsc else approvedByHigherCommittee
 
 @[legal_model] def art8Binding :
-    LegalModel (Nat × (CommitteeMemberChangeCause → CommitteeMemberChangeEffect) ×
+    LegalModel (Nat × (FactStatus → FactStatus → FactStatus) ×
+      (FactStatus → FactStatus → FactStatus) ×
+      (CommitteeMemberChangeCause → CommitteeMemberChangeEffect) ×
       (Bool → FactStatus → FactStatus → FactStatus)) :=
   (SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 8, "1"⟩
     "人民解放军选举委员会的组成人员，由全国人民代表大会常务委员会批准。其他各级选举委员会的组成人员，由上一级选举委员会批准。").literalModel
-    "人民解放军选举委员会组成人员由全国人大常委会批准，其他各级由上一级选举委员会批准；任期五年且延续履职至新委员会产生；职务终止分自行终止与应当免除两轨。"
+    "人民解放军选举委员会组成人员由全国人大常委会批准，其他各级由上一级选举委员会批准；任期五年且在本届已组成而新委尚未产生时继续行使职权，新委产生即终止继续行权；成员出缺须及时增补；职务变动分自行终止与应当免除两轨。"
     "下级选举委员会受上级选举委员会领导（第 8 条第 2 款）。"
-    (art8TermYears, art8MemberChangeEffect, art8ApprovalValid)
+    (art8TermYears, art8ContinuesExercisingAuthority, art8VacancyReplenishmentCompliant,
+     art8MemberChangeEffect, art8ApprovalValid)
     (methods := [.literal, .systematic])
     (supporting :=
       [⟨SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 8, "2"⟩ "下级选举委员会受上级选举委员会的领导。",
         .relatedProvision, "第 8 条第 2 款上下级领导关系。"⟩,
-       art8ChangeEffectsModel.asRelatedSupport "第 8 条第 3 款任期、职务变动与及时增补规则。"])
+       art8ChangeEffectsModel.asRelatedSupport "第 8 条第 3 款任期、继续行权、职务变动与及时增补规则。"])
 
-theorem art8_approval_and_termination_distinct (a b : FactStatus) :
+theorem art8_approval_and_termination_distinct (a b formed nextFormed vacant replenished : FactStatus) :
+    art8TermYears = 5 ∧
     art8ApprovalValid true a b = a ∧
     art8ApprovalValid false a b = b ∧
     art8MemberChangeEffect .transferredOutOrDismissedOrRetired = .automaticTermination ∧
-    art8MemberChangeEffect .positionAdjustedOrOtherUnsuitable = .mandatoryRemoval := by
-  exact ⟨rfl, rfl, rfl, rfl⟩
+    art8MemberChangeEffect .positionAdjustedOrOtherUnsuitable = .mandatoryRemoval ∧
+    (art8ContinuesExercisingAuthority formed nextFormed = .established ↔
+      formed = .established ∧ nextFormed = .negated) ∧
+    (art8ContinuesExercisingAuthority formed nextFormed = .negated ↔
+      formed = .negated ∨ nextFormed = .established) ∧
+    art8ContinuesExercisingAuthority .established .negated = .established ∧
+    art8ContinuesExercisingAuthority .established .established = .negated ∧
+    (art8VacancyReplenishmentCompliant vacant replenished = .established ↔
+      vacant = .negated ∨ replenished = .established) ∧
+    (art8VacancyReplenishmentCompliant vacant replenished = .negated ↔
+      vacant = .established ∧ replenished = .negated) ∧
+    art8VacancyReplenishmentCompliant .established .established = .established ∧
+    art8VacancyReplenishmentCompliant .established .negated = .negated := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, ?_, by decide, by decide, ?_, ?_, by decide, by decide⟩
+  · cases formed <;> cases nextFormed <;> decide
+  · cases formed <;> cases nextFormed <;> decide
+  · cases vacant <;> cases replenished <;> decide
+  · cases vacant <;> cases replenished <;> decide
 
 /-- 第 9 条：全军选举委员会（11–19 人，主任 1、副主任 1–3）与其他各级选举委员会（7–17 人，主任 1、副主任 1–2）的精确构成算术模型。 -/
 @[legal_model] structure CommitteeComposition where

@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.IndependentPowers
 - **正式法名**：《中华人民共和国香港特别行政区驻军法》（全国目录编号 `cn_02_030`）。
 - **版本与施行**：1996 年 12 月 30 日第八届全国人民代表大会常务委员会第二十三次会议通过，中华人民共和国主席令第八十号公布，依第 30 条自 `1997-07-01` 起施行。
 - **已建模条款**：第 1–6 条、第 8–19 条、第 28–30 条（与既有模块
-  `CnLaw.Semantics.Constitutional.HongKongGarrison.Jurisdiction` 的第 7、20–27 条合并实现全法 30/30 条完整覆盖）。
+  `CnLaw.Semantics.Constitutional.HongKongGarrison.Jurisdiction` 的第 7、20–27 条合并构成全法 30/30 条号登记）。
 - **阅读导航**：
   1. 总则（第 1–4 条）：立法宗旨与双法依据、三军组成与名称、中央军委领导/员额确定与人员轮换制度、中央人民政府负担费用；
   2. 防务职责（第 5–6、8 条）：四项明列防务职责、战争/紧急状态适用全国性法律的职责转换、依法制止妨碍执行职务行为的权限；
@@ -169,7 +169,8 @@ theorem art3_command_compliant_iff (f : Art3CommandFacts) :
     "香港特区政府不承担第 4 条项下的常规驻军费用。"
 
 theorem art4_regular_expense_central_only (s : FactStatus) :
-    art4RegularExpenseBearer s = some .centralPeoplesGovernment ↔ s = .established := by
+    (art4RegularExpenseBearer s = some .centralPeoplesGovernment ↔ s = .established) ∧
+    (art4RegularExpenseBearer s = none ↔ s ≠ .established) := by
   cases s <;> decide
 
 theorem art4_hksar_never_bears_regular_expense (s : FactStatus) :
@@ -407,36 +408,51 @@ theorem art11_prior_notice_iff (a p : FactStatus) :
   art12EntryTargetsModel.mapAtoms
     [("人员", .externalPerson), ("车辆", .vehicle), ("船舶", .vessel), ("飞行器", .aircraft)]
 
-/-- 第 12 条五款综合规则输入：军事禁区划定公布、外部进入批准与禁区内非军事权益保护。 -/
+/-- 第 12 条五款综合规则输入：设施共同保护（第 1 款）、军事禁区划定公布（第 2 款）、
+特区协助维护安全（第 3 款）、非驻军进入行为与批准及破坏危害行为（第 4 款）、禁区内非军事权益依法保护（第 5 款）。 -/
 @[legal_model] structure Art12ZoneFacts where
+  jointlyProtectsMilitaryFacilities : FactStatus
   delineatedJointly : FactStatus
   announcedByHksarGov : FactStatus
+  hksarGovAssistsZoneSecurity : FactStatus
   target : RestrictedZoneEntryTarget
+  attemptsOrEntersZone : FactStatus
   approvedByCommander : FactStatus
   approvedByAuthorizedOfficer : FactStatus
+  harmsOrEndangersFacility : FactStatus
   protectsNonMilitaryInterestsUnderHkLaw : FactStatus
   deriving DecidableEq, Repr
 
-/-- 第 12 条第 2 款：军事禁区有效设立须经双方会同划定并由香港特区政府宣布位置和范围。 -/
+/-- 第 12 条第 2 款：军事禁区有效设立须经双方会同划定并由香港特区政府宣布位置和范围（与第 1、3、5 款持续治理合规分开判定）。 -/
 @[legal_model] def art12ZoneValidlyEstablished (f : Art12ZoneFacts) : FactStatus :=
   FactStatus.and f.delineatedJointly f.announcedByHksarGov
 
-/-- 第 12 条第 4 款：非驻军对象进入军事禁区合法，当且仅当获香港驻军最高指挥官或其授权军官之一批准。 -/
+/-- 第 12 条第 4 款前段：非驻军对象进入军事禁区合法，当且仅当获香港驻军最高指挥官或其授权军官之一批准。 -/
 @[legal_model] def art12ExternalEntryPermitted (f : Art12ZoneFacts) : FactStatus :=
   let listed := FactStatus.ofBool (art12EntryTargetsModel.expected.contains f.target)
   FactStatus.and listed (FactStatus.or f.approvedByCommander f.approvedByAuthorizedOfficer)
 
-/-- 第 12 条第 1、3、5 款合取：设施保护与禁区内自然资源/文物古迹/非军事权益依法保护状态。 -/
+/-- 第 12 条第 4 款后段：军事禁区警卫人员有权依法制止擅自进入军事禁区（须实际进入或试图进入且未经批准）以及破坏、危害军事设施的行为。
+即使行为人已获准入，破坏或危害军事设施时警卫人员仍独立享有依法制止权；未进入且未破坏危害者不触发擅入制止。 -/
+@[legal_model] def art12GuardMayStop (f : Art12ZoneFacts) : FactStatus :=
+  let unauthorizedEntry := FactStatus.and f.attemptsOrEntersZone (art12ExternalEntryPermitted f).not
+  FactStatus.or unauthorizedEntry f.harmsOrEndangersFacility
+
+/-- 第 12 条第 1、3、5 款合取：双方共同保护军事设施、香港特区政府协助维护军事禁区安全、驻军依香港法律保护禁区内自然资源/文物古迹/非军事权益三项持续治理义务（与第 2 款设立分开判定）。 -/
 @[legal_model] def art12ZoneGovernanceCompliant (f : Art12ZoneFacts) : FactStatus :=
-  FactStatus.all [art12ZoneValidlyEstablished f, f.protectsNonMilitaryInterestsUnderHkLaw]
+  FactStatus.all
+    [f.jointlyProtectsMilitaryFacilities,
+     f.hksarGovAssistsZoneSecurity,
+     f.protectsNonMilitaryInterestsUnderHkLaw]
 
 @[legal_model] def art12Binding :
     LegalModel ((Art12ZoneFacts → FactStatus) × (Art12ZoneFacts → FactStatus) ×
-      (Art12ZoneFacts → FactStatus)) :=
+      (Art12ZoneFacts → FactStatus) × (Art12ZoneFacts → FactStatus)) :=
   (SourceText.mk ⟨.registered "cn_02_030", "1997-07-01", .ordinary 12, "1"⟩ "香港驻军和香港特别行政区政府共同保护香港特别行政区内的军事设施。").literalModel
-    "第 12 条建立五层规则：双方共同保护设施、会同划定并由特区政府宣布禁区、特区协助维护安全、非驻军人员车辆船舶飞行器须经最高指挥官或授权军官批准方得入内且警卫有权依法制止擅入或破坏、驻军依香港法律保护禁区内自然资源文物古迹与非军事权益。"
-    "最高指挥官批准与授权军官批准为择一充分条件；单方划定而未经特区政府宣布不完成第 2 款公示要件。"
-    (art12ZoneValidlyEstablished, art12ExternalEntryPermitted, art12ZoneGovernanceCompliant)
+    "第 12 条四项独立输出分立建模：（1）第 2 款禁区设立（会同划定且由特区政府宣布）；（2）第 4 款前段非驻军准入批准（最高指挥官或其授权军官择一批准）；（3）第 4 款后段警卫依法制止权（实际擅入或破坏、危害军事设施）；（4）第 1、3、5 款禁区治理合规（共同保护军事设施、特区政府协助维护安全、驻军依香港法律保护非军事权益）。"
+    "禁区设立与持续治理合规分开判定：特区政府拒绝协助维护安全使治理合规转为否定，但不回溯改变禁区设立或个案准入批准结果；已获准入后破坏军事设施时准入批准仍为肯定而警卫制止权独立成立。"
+    (art12ZoneValidlyEstablished, art12ExternalEntryPermitted, art12GuardMayStop,
+     art12ZoneGovernanceCompliant)
     (methods := [.literal, .systematic])
     (supporting :=
       [⟨SourceText.mk ⟨.registered "cn_02_030", "1997-07-01", .ordinary 12, "2"⟩ "香港驻军会同香港特别行政区政府划定军事禁区。军事禁区的位置、范围由香港特别行政区政府宣布。",
@@ -446,17 +462,50 @@ theorem art11_prior_notice_iff (a p : FactStatus) :
        art12EntryTargetsModel.asRelatedSupport "第 12 条第 4 款非驻军准入批准及警卫制止权限。",
        ⟨SourceText.mk ⟨.registered "cn_02_030", "1997-07-01", .ordinary 12, "5"⟩ "香港驻军对军事禁区内的自然资源、文物古迹以及非军事权益，应当依照香港特别行政区的法律予以保护。",
         .relatedProvision, "第 12 条第 5 款禁区内非军事权益依法保护义务。"⟩])
-    (externalFacts := ["会同划定与宣布事实、审批授权效力及禁区内非军事权益保护状况。"])
+    (externalFacts := ["共同保护设施事实、会同划定与宣布事实、特区协助维护安全事实、是否进入禁区与审批授权效力、是否破坏危害军事设施及禁区内非军事权益保护状况。"])
 
 theorem art12_entry_permitted_iff (f : Art12ZoneFacts) :
     (art12ExternalEntryPermitted f = .established ↔
       f.approvedByCommander = .established ∨ f.approvedByAuthorizedOfficer = .established) ∧
     (art12ExternalEntryPermitted f = .negated ↔
-      f.approvedByCommander = .negated ∧ f.approvedByAuthorizedOfficer = .negated) := by
-  rcases f with ⟨d, a, t, c, o, p⟩
-  cases t <;> cases c <;> cases o <;>
-    simp [art12ExternalEntryPermitted, art12EntryTargetsModel, SourceText.literalModel,
-      LegalModel.literal, FactStatus.ofBool, FactStatus.and, FactStatus.or]
+      f.approvedByCommander = .negated ∧ f.approvedByAuthorizedOfficer = .negated) ∧
+    (art12GuardMayStop f = .established ↔
+      (f.attemptsOrEntersZone = .established ∧
+        f.approvedByCommander = .negated ∧ f.approvedByAuthorizedOfficer = .negated) ∨
+      f.harmsOrEndangersFacility = .established) ∧
+    (art12GuardMayStop f = .negated ↔
+      (f.attemptsOrEntersZone = .negated ∨
+        f.approvedByCommander = .established ∨ f.approvedByAuthorizedOfficer = .established) ∧
+      f.harmsOrEndangersFacility = .negated) ∧
+    (f.approvedByCommander = .established → f.harmsOrEndangersFacility = .established →
+      art12ExternalEntryPermitted f = .established ∧ art12GuardMayStop f = .established) ∧
+    (f.attemptsOrEntersZone = .negated → f.harmsOrEndangersFacility = .negated →
+      art12GuardMayStop f = .negated) := by
+  rcases f with ⟨jp, d, a, assist, t, ent, c, o, h, p⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · cases t <;> cases c <;> cases o <;>
+      simp [art12ExternalEntryPermitted, art12EntryTargetsModel, SourceText.literalModel,
+        LegalModel.literal, FactStatus.ofBool, FactStatus.and, FactStatus.or]
+  · cases t <;> cases c <;> cases o <;>
+      simp [art12ExternalEntryPermitted, art12EntryTargetsModel, SourceText.literalModel,
+        LegalModel.literal, FactStatus.ofBool, FactStatus.and, FactStatus.or]
+  · cases t <;> cases ent <;> cases c <;> cases o <;> cases h <;>
+      simp [art12GuardMayStop, art12ExternalEntryPermitted, art12EntryTargetsModel,
+        SourceText.literalModel, LegalModel.literal, FactStatus.ofBool, FactStatus.and,
+        FactStatus.or, FactStatus.not]
+  · cases t <;> cases ent <;> cases c <;> cases o <;> cases h <;>
+      simp [art12GuardMayStop, art12ExternalEntryPermitted, art12EntryTargetsModel,
+        SourceText.literalModel, LegalModel.literal, FactStatus.ofBool, FactStatus.and,
+        FactStatus.or, FactStatus.not]
+  · intro hc hh
+    subst hc; subst hh
+    cases t <;> cases ent <;> cases o <;>
+      simp [art12GuardMayStop, art12ExternalEntryPermitted, art12EntryTargetsModel,
+        SourceText.literalModel, LegalModel.literal, FactStatus.ofBool, FactStatus.and,
+        FactStatus.or, FactStatus.not]
+  · intro hent hh
+    subst hent; subst hh
+    simp [art12GuardMayStop, FactStatus.and, FactStatus.or]
 
 theorem art12_zone_requires_both_delineation_and_announcement (f : Art12ZoneFacts) :
     (art12ZoneValidlyEstablished f = .established ↔
@@ -464,14 +513,34 @@ theorem art12_zone_requires_both_delineation_and_announcement (f : Art12ZoneFact
     (art12ZoneValidlyEstablished f = .negated ↔
       f.delineatedJointly = .negated ∨ f.announcedByHksarGov = .negated) ∧
     (art12ZoneGovernanceCompliant f = .established ↔
-      f.delineatedJointly = .established ∧ f.announcedByHksarGov = .established ∧
+      f.jointlyProtectsMilitaryFacilities = .established ∧
+      f.hksarGovAssistsZoneSecurity = .established ∧
       f.protectsNonMilitaryInterestsUnderHkLaw = .established) ∧
     (art12ZoneGovernanceCompliant f = .negated ↔
-      f.delineatedJointly = .negated ∨ f.announcedByHksarGov = .negated ∨
-      f.protectsNonMilitaryInterestsUnderHkLaw = .negated) := by
-  rcases f with ⟨d, a, t, c, o, p⟩
-  cases d <;> cases a <;> cases p <;>
-    simp [art12ZoneValidlyEstablished, art12ZoneGovernanceCompliant, FactStatus.all, FactStatus.and]
+      f.jointlyProtectsMilitaryFacilities = .negated ∨
+      f.hksarGovAssistsZoneSecurity = .negated ∨
+      f.protectsNonMilitaryInterestsUnderHkLaw = .negated) ∧
+    (∀ s : FactStatus,
+      art12ZoneValidlyEstablished { f with hksarGovAssistsZoneSecurity := s } =
+        art12ZoneValidlyEstablished f ∧
+      art12ExternalEntryPermitted { f with hksarGovAssistsZoneSecurity := s } =
+        art12ExternalEntryPermitted f) ∧
+    (f.jointlyProtectsMilitaryFacilities = .established →
+      f.protectsNonMilitaryInterestsUnderHkLaw = .established →
+      art12ZoneGovernanceCompliant { f with hksarGovAssistsZoneSecurity := .established } = .established ∧
+      art12ZoneGovernanceCompliant { f with hksarGovAssistsZoneSecurity := .undetermined } = .undetermined ∧
+      art12ZoneGovernanceCompliant { f with hksarGovAssistsZoneSecurity := .negated } = .negated) := by
+  rcases f with ⟨jp, d, a, assist, t, ent, c, o, h, p⟩
+  refine ⟨?_, ?_, ?_, ?_, fun _ => ⟨rfl, rfl⟩, ?_⟩
+  · cases d <;> cases a <;> simp [art12ZoneValidlyEstablished, FactStatus.and]
+  · cases d <;> cases a <;> simp [art12ZoneValidlyEstablished, FactStatus.and]
+  · cases jp <;> cases assist <;> cases p <;>
+      simp [art12ZoneGovernanceCompliant, FactStatus.all, FactStatus.and]
+  · cases jp <;> cases assist <;> cases p <;>
+      simp [art12ZoneGovernanceCompliant, FactStatus.all, FactStatus.and]
+  · intro hjp hp
+    subst hjp; subst hp
+    simp [art12ZoneGovernanceCompliant, FactStatus.all, FactStatus.and]
 
 /-- 第 13 条：军事用地退出防务无偿移交（第 1 款）与特区公共用途换地及全部费用负担（第 2 款）。 -/
 @[legal_model] structure Art13PublicUseLandFacts where

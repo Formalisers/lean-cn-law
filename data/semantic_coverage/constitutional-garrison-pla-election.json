@@ -103,6 +103,12 @@
   },
   {
     "law_id": "cn_02_030",
+    "article": "12",
+    "module": "CnLaw.Semantics.Constitutional.HongKongGarrison.DutiesAndRelations",
+    "theorem": "CnLaw.Semantics.Constitutional.HongKongGarrison.DutiesAndRelations.art12_zone_requires_both_delineation_and_announcement"
+  },
+  {
+    "law_id": "cn_02_030",
     "article": "13",
     "module": "CnLaw.Semantics.Constitutional.HongKongGarrison.DutiesAndRelations",
     "theorem": "CnLaw.Semantics.Constitutional.HongKongGarrison.DutiesAndRelations.art13_public_use_compliant_iff"

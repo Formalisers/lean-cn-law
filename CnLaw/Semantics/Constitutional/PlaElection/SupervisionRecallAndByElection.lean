@@ -9,10 +9,10 @@ import CnLaw.Semantics.Constitutional.PlaElection.NominationAndVoting
 # 《中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法》监督、罢免、辞职、补选与附则（第 32–40 条）
 
 - **正式法名**：《中国人民解放军选举全国人民代表大会和县级以上地方各级人民代表大会代表的办法》（全国目录编号 `cn_02_029`）。
-- **版本与施行**：2021 年 4 月 29 日第十三届全国人民代表大会常务委员会第二十八次会议第三次修正，自 `2021-04-30` 起施行。
+- **版本与施行**：1981 年通过，1996 年修订，2012 年第一次修正，2021 年 4 月 29 日第十三届全国人民代表大会常务委员会第二十八次会议第二次修正，自 `2021-04-30` 起施行。
 - **已建模条款**：第七章与第八章全部九条（第 32–40 条），与同目录 `OrgAndFranchise`（第 1–17 条）、
   `NominationAndVoting`（第 18、20–31 条）及既有 `CnLaw.Findings.NationalZ3Discoveries`（第 19 条）
-  共同实现全法 40/40 条完整覆盖。
+  共同实现全法 40/40 条号登记。
 - **阅读导航**：
   1. 第 32–36 条：选民和原选举单位监督与罢免权、县级代表 10 人以上书面联名罢免及申辩印发主持程序、军人代表大会选举代表由团级以上选举委员会在大会会议期间提出罢免案及申辩表决程序、罢免一律无记名投票、县级罢免须原选区**全体选民过半数**通过（证成与第 29 条第 1 款当选分母的显性不对称）及双重备案义务；
   2. 第 37 条：分级书面辞职、全体人员过半数接受及双重备案，以及因执行任务无法召开军人代表大会时由团级以上选举委员会代为接受辞职的应急例外（严格限定于设区的市及以上和全国人大代表，不适用于县级直接选举代表）与及时通报/双重备案义务；
@@ -253,12 +253,37 @@ theorem art29_vs_art36_county_election_vs_recall_asymmetry (t : Tally) (f1 f2 : 
   · cases f1 <;> cases f2 <;> decide
   · cases f1 <;> cases f2 <;> decide
 
-/-! ## 第 37 条：代表辞职、全体过半数接受、应急委员会代为接受例外边界与双重备案 -/
+/-! ## 第 37 条：代表辞职、受理机关、全体过半数接受、应急委员会代为接受例外边界与双重备案 -/
+
+/-- 第 37 条第 1 款明列的两类书面辞职受理机关。 -/
+@[legal_model, legal_non_action] inductive Art37ResignationRecipient where
+  | originalElectoralUnitEc
+  | originalDistrictEcOrServicemensCommittee
+  deriving DecidableEq, Repr
+
+@[legal_model] def art37RecipientsModel : LegalModel (List Art37ResignationRecipient) :=
+  (SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 37, "1"⟩
+    "人民解放军选出的设区的市、自治州、省、自治区、直辖市和全国人民代表大会代表，可以向原选举单位的选举委员会书面提出辞职。人民解放军选出的县级人民代表大会代表，可以向原选区的选举委员会或者军人委员会书面提出辞职。接受辞职，须经军人代表大会或者军人大会全体人员的过半数通过，并报送各该级人民代表大会常务委员会和军队上一级选举委员会备案。").literalModel
+    "第 37 条第 1 款区分两类辞职受理机关：设区的市及以上和全国人大代表向原选举单位的选举委员会书面提出；县级人大代表向原选区的选举委员会或者军人委员会书面提出。"
+    "乡级人大代表不在本办法适用范围内。"
+    [.originalElectoralUnitEc, .originalDistrictEcOrServicemensCommittee]
+
+@[legal_model] def art37RecipientsMapping : EnumerationMapping art37RecipientsModel :=
+  art37RecipientsModel.mapAtoms
+    [("原选举单位的选举委员会", .originalElectoralUnitEc),
+     ("原选区的选举委员会或者军人委员会", .originalDistrictEcOrServicemensCommittee)]
+
+/-- 第 37 条第 1 款分级书面辞职法定受理机关。 -/
+@[legal_model] def art37ResignationRecipient : CongressLevel → Option Art37ResignationRecipient
+  | .townshipLevel => none
+  | .countyLevel => some .originalDistrictEcOrServicemensCommittee
+  | .prefecturalOrAutonomousPrefecture | .provincialLevel | .nationalPeoplesCongress =>
+    some .originalElectoralUnitEc
 
 @[legal_model] structure Art37ResignationFacts where
   level : CongressLevel
   submittedInWriting : FactStatus
-  unableToConveneCongressDueToMission : Bool
+  unableToConveneCongressDueToMission : FactStatus
   tallyIfAssemblyOrCongressMet : Tally
   acceptedByRegimentAndAboveEc : FactStatus
   notifiedCongressDeputiesTimely : FactStatus
@@ -267,53 +292,65 @@ theorem art29_vs_art36_county_election_vs_recall_asymmetry (t : Tally) (f1 f2 : 
   deriving DecidableEq, Repr
 
 /-- 第 37 条辞职生效与备案合规判定：
-- 常规路径：书面提出 + 军人代表大会或军人大会全体人员过半数通过 + 双重备案；
-- 第 37 条第 2 款应急例外：**仅限**设区的市/自治州/省级/全国人大代表（不含县级代表）因执行任务等原因无法召开军人代表大会时，可由团级以上选举委员会接受辞职、及时通报大会代表并完成双重备案。 -/
+- 县级代表（第 37 条第 1 款）：由原选区军人大会全体选民过半数通过并完成双重备案，**严格独立于**团级以上单位能否召开军人代表大会（`unableToConveneCongressDueToMission`）及委员会代受事实；仅有团级以上选举委员会代受而无合格军人大会表决时不得通过；
+- 设区的市/自治州/省级/全国人大代表：常规路径由军人代表大会全体代表过半数通过并双重备案；第 37 条第 2 款因执行任务等原因无法召开军人代表大会时，可由团级以上选举委员会代为接受、及时通报大会代表并完成双重备案；能否召开大会未决时保留三值保真。 -/
 @[legal_model] def art37ResignationAcceptedAndFiled (f : Art37ResignationFacts) : FactStatus :=
+  let regularVoteGate : FactStatus :=
+    match evaluateVote art36RecallVoteRule f.tallyIfAssemblyOrCongressMet with
+    | some .approved => .established
+    | some _ => .negated
+    | none => .undetermined
   match f.level with
   | .townshipLevel => .negated
   | .countyLevel =>
-    if f.unableToConveneCongressDueToMission then
-      -- 第 37 条第 2 款应急例外未授权选举委员会单方替代军人大会接受县级代表辞职
-      .negated
-    else
-      let voteOk :=
-        match evaluateVote art36RecallVoteRule f.tallyIfAssemblyOrCongressMet with
-        | some .approved => .established
-        | some _ => .negated
-        | none => .undetermined
-      FactStatus.all [f.submittedInWriting, voteOk, f.filedWithSameLevelPcsc, f.filedWithHigherMilitaryEc]
+    -- 县级代表经原选区军人大会表决，独立于团级以上军人代表大会能否召开；第 37 条第 2 款应急代受不适用于县级代表
+    FactStatus.all
+      [f.submittedInWriting, regularVoteGate, f.filedWithSameLevelPcsc, f.filedWithHigherMilitaryEc]
   | .prefecturalOrAutonomousPrefecture | .provincialLevel | .nationalPeoplesCongress =>
     let acceptGate :=
-      if f.unableToConveneCongressDueToMission then
+      match f.unableToConveneCongressDueToMission with
+      | .established =>
         FactStatus.all [f.acceptedByRegimentAndAboveEc, f.notifiedCongressDeputiesTimely]
-      else
-        match evaluateVote art36RecallVoteRule f.tallyIfAssemblyOrCongressMet with
-        | some .approved => .established
-        | some _ => .negated
-        | none => .undetermined
+      | .negated =>
+        regularVoteGate
+      | .undetermined =>
+        FactStatus.or regularVoteGate
+          (FactStatus.all [.undetermined, f.acceptedByRegimentAndAboveEc, f.notifiedCongressDeputiesTimely])
     FactStatus.all [f.submittedInWriting, acceptGate, f.filedWithSameLevelPcsc, f.filedWithHigherMilitaryEc]
 
-@[legal_model] def art37Binding : LegalModel (Art37ResignationFacts → FactStatus) :=
+@[legal_model] def art37Binding :
+    LegalModel ((CongressLevel → Option Art37ResignationRecipient) ×
+      (Art37ResignationFacts → FactStatus)) :=
   (SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 37, "1"⟩
     "人民解放军选出的设区的市、自治州、省、自治区、直辖市和全国人民代表大会代表，可以向原选举单位的选举委员会书面提出辞职。人民解放军选出的县级人民代表大会代表，可以向原选区的选举委员会或者军人委员会书面提出辞职。接受辞职，须经军人代表大会或者军人大会全体人员的过半数通过，并报送各该级人民代表大会常务委员会和军队上一级选举委员会备案。").literalModel
-    "辞职须书面提出，原则上经军人代表大会或军人大会全体人员过半数通过并双重备案；第 37 条第 2 款因执行任务无法召开军人代表大会由团级以上选举委员会代为接受辞职的应急例外，严格限定于设区的市及以上和全国人大代表，不覆盖县级代表。"
-    "应急例外下仍须及时通报原大会代表并完成双重备案。"
-    art37ResignationAcceptedAndFiled
+    "第一分量按层级指明书面辞职法定受理机关；第二分量判定辞职接受与双重备案合规：县级代表由军人大会全体选民过半数表决且独立于军人代表大会能否召开，不适用第 37 条第 2 款委员会应急代受；设区的市及以上和全国人大代表在无法召开军人代表大会时可适用委员会代受并须及时通报及双重备案。"
+    "应急例外下仍须及时通报原大会代表并完成双重备案；是否无法召开军人代表大会采用三值 FactStatus。"
+    (art37ResignationRecipient, art37ResignationAcceptedAndFiled)
     (methods := [.literal, .systematic])
     (supporting :=
-      [⟨SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 37, "2"⟩
+      [art37RecipientsModel.asRelatedSupport "第 37 条第 1 款两类书面辞职法定受理机关。",
+       ⟨SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 37, "2"⟩
         "因执行任务等原因无法召开军人代表大会的，团级以上单位的选举委员会可以接受各该级选出的设区的市、自治州、省、自治区、直辖市和全国人民代表大会代表辞职。选举委员会接受人民代表大会代表辞职后，应当及时通报选举产生该代表的军人代表大会的代表，并报送各该级人民代表大会常务委员会和军队上一级选举委员会备案。",
         .relatedProvision, "第 37 条第 2 款无法召开军人代表大会时的应急辞职接受规则。"⟩])
 
-/-- 第 37 条全称层级、常规表决与应急委员会代为接受辞职及三值保真定理：
-覆盖全部五个 `CongressLevel` 与 `unableToConveneCongressDueToMission = false / true` 全部路径，
-锁定 `= .established ↔` 与 `= .negated ↔` 双向充要条件。 -/
+/-- 第 37 条全称层级、县级独立常规表决、应急委员会代为接受与三值保真定理：
+1. 受理机关按县级 vs 设区的市及以上/全国精确区分；
+2. 县级代表常规表决严格独立于 `unableToConveneCongressDueToMission`、`acceptedByRegimentAndAboveEc` 及 `notifiedCongressDeputiesTimely`，仅依赖书面提出、军人大会全体过半数表决及双重备案（50/100 否、51/100 是；仅有委员会代受而无合格表决时为否）；
+3. 设区的市及以上和全国人大代表保留常规军人代表大会表决与第 37 条第 2 款应急委员会代受（含及时通报与双重备案）双路径。 -/
 theorem art37_emergency_bypass_excludes_county_level (f : Art37ResignationFacts) :
+    (art37ResignationRecipient .townshipLevel = none ∧
+     art37ResignationRecipient .countyLevel = some .originalDistrictEcOrServicemensCommittee ∧
+     art37ResignationRecipient .prefecturalOrAutonomousPrefecture = some .originalElectoralUnitEc ∧
+     art37ResignationRecipient .provincialLevel = some .originalElectoralUnitEc ∧
+     art37ResignationRecipient .nationalPeoplesCongress = some .originalElectoralUnitEc) ∧
     (f.level = .townshipLevel → art37ResignationAcceptedAndFiled f = .negated) ∧
-    (f.level = .countyLevel → f.unableToConveneCongressDueToMission = true →
-      art37ResignationAcceptedAndFiled f = .negated) ∧
-    (f.level ≠ .townshipLevel → f.unableToConveneCongressDueToMission = false →
+    (f.level = .countyLevel →
+      (∀ u a n : FactStatus,
+        art37ResignationAcceptedAndFiled
+          { f with unableToConveneCongressDueToMission := u,
+                   acceptedByRegimentAndAboveEc := a,
+                   notifiedCongressDeputiesTimely := n } =
+        art37ResignationAcceptedAndFiled f) ∧
       (art37ResignationAcceptedAndFiled f = .established ↔
         f.submittedInWriting = .established ∧
         evaluateVote art36RecallVoteRule f.tallyIfAssemblyOrCongressMet = some .approved ∧
@@ -325,7 +362,19 @@ theorem art37_emergency_bypass_excludes_county_level (f : Art37ResignationFacts)
         f.filedWithSameLevelPcsc = .negated ∨
         f.filedWithHigherMilitaryEc = .negated)) ∧
     ((f.level = .prefecturalOrAutonomousPrefecture ∨ f.level = .provincialLevel ∨
-        f.level = .nationalPeoplesCongress) → f.unableToConveneCongressDueToMission = true →
+        f.level = .nationalPeoplesCongress) → f.unableToConveneCongressDueToMission = .negated →
+      (art37ResignationAcceptedAndFiled f = .established ↔
+        f.submittedInWriting = .established ∧
+        evaluateVote art36RecallVoteRule f.tallyIfAssemblyOrCongressMet = some .approved ∧
+        f.filedWithSameLevelPcsc = .established ∧
+        f.filedWithHigherMilitaryEc = .established) ∧
+      (art37ResignationAcceptedAndFiled f = .negated ↔
+        f.submittedInWriting = .negated ∨
+        (∃ o, evaluateVote art36RecallVoteRule f.tallyIfAssemblyOrCongressMet = some o ∧ o ≠ .approved) ∨
+        f.filedWithSameLevelPcsc = .negated ∨
+        f.filedWithHigherMilitaryEc = .negated)) ∧
+    ((f.level = .prefecturalOrAutonomousPrefecture ∨ f.level = .provincialLevel ∨
+        f.level = .nationalPeoplesCongress) → f.unableToConveneCongressDueToMission = .established →
       (art37ResignationAcceptedAndFiled f = .established ↔
         f.submittedInWriting = .established ∧
         f.acceptedByRegimentAndAboveEc = .established ∧
@@ -337,16 +386,28 @@ theorem art37_emergency_bypass_excludes_county_level (f : Art37ResignationFacts)
         f.acceptedByRegimentAndAboveEc = .negated ∨
         f.notifiedCongressDeputiesTimely = .negated ∨
         f.filedWithSameLevelPcsc = .negated ∨
-        f.filedWithHigherMilitaryEc = .negated)) := by
+        f.filedWithHigherMilitaryEc = .negated)) ∧
+    (∀ u : FactStatus,
+      art37ResignationAcceptedAndFiled
+        ⟨.countyLevel, .established, u, ⟨100, 0, 60, 51⟩, .negated, .negated, .established, .established⟩ =
+        .established ∧
+      art37ResignationAcceptedAndFiled
+        ⟨.countyLevel, .established, u, ⟨100, 0, 60, 50⟩, .established, .established, .established, .established⟩ =
+        .negated) := by
   rcases f with ⟨lvl, w, em, t, acc, notf, p1, p2⟩
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, ?_, ?_, ?_, ?_, ?_⟩
   · intro hl; subst hl; rfl
-  · intro hl hem; subst hl hem; rfl
-  · intro hne hem
-    subst hem
-    cases lvl <;> try exact absurd rfl hne
-    all_goals
-      unfold art37ResignationAcceptedAndFiled
+  · intro hl
+    subst hl
+    refine ⟨fun _ _ _ => rfl, ?_, ?_⟩
+    · unfold art37ResignationAcceptedAndFiled
+      dsimp only
+      cases hv : evaluateVote art36RecallVoteRule t with
+      | none =>
+        cases w <;> cases p1 <;> cases p2 <;> simp [FactStatus.all, FactStatus.and]
+      | some o =>
+        cases o <;> cases w <;> cases p1 <;> cases p2 <;> simp [FactStatus.all, FactStatus.and]
+    · unfold art37ResignationAcceptedAndFiled
       dsimp only
       cases hv : evaluateVote art36RecallVoteRule t with
       | none =>
@@ -356,17 +417,37 @@ theorem art37_emergency_bypass_excludes_county_level (f : Art37ResignationFacts)
   · intro hl hem
     subst hem
     rcases hl with rfl | rfl | rfl <;>
+      (unfold art37ResignationAcceptedAndFiled
+       dsimp only
+       cases hv : evaluateVote art36RecallVoteRule t with
+       | none =>
+         cases w <;> cases p1 <;> cases p2 <;> simp [FactStatus.all, FactStatus.and]
+       | some o =>
+         cases o <;> cases w <;> cases p1 <;> cases p2 <;> simp [FactStatus.all, FactStatus.and])
+  · intro hl hem
+    subst hem
+    rcases hl with rfl | rfl | rfl <;>
       (cases w <;> cases acc <;> cases notf <;> cases p1 <;> cases p2 <;>
         simp [art37ResignationAcceptedAndFiled, FactStatus.all, FactStatus.and])
+  · intro u
+    cases u <;> decide
 
-/-! ## 第 38 条：出缺补选、地方代表调离行政区域资格自行终止与等额/差额补选放宽 -/
+/-! ## 第 38 条：原选区/原选举单位补选主体、地方代表调离行政区域资格自行终止与等额/差额补选放宽 -/
 
-/-- 第 38 条第 4 款：间接选举代表因执行任务等原因无法召开军人代表大会时的应急补选输入。 -/
+/-- 第 38 条第 4 款：间接选举代表因执行任务等原因无法召开军人代表大会时的应急补选输入（全部事实采用三值 `FactStatus`）。 -/
 @[legal_model] structure Art38EmergencyByElectionFacts where
   level : CongressLevel
-  unableToConveneCongressDueToMission : Bool
+  unableToConveneCongressDueToMission : FactStatus
   conductedBySameLevelEc : FactStatus
   deriving DecidableEq, Repr
+
+/-- 第 38 条第 1 款：普通补选的合法实施主体——代表在任期内因故出缺，须由原选区（县级）或者原选举单位（设区的市及以上/全国）补选，无关选区或无关选举单位无权办理。 -/
+@[legal_model] def art38OrdinaryByElectionBodyValid (level : CongressLevel)
+    (seatVacantInTerm conductedByOriginalDistrictOrUnit : FactStatus) : FactStatus :=
+  match level with
+  | .townshipLevel => .negated
+  | .countyLevel | .prefecturalOrAutonomousPrefecture | .provincialLevel | .nationalPeoplesCongress =>
+    FactStatus.and seatVacantInTerm conductedByOriginalDistrictOrUnit
 
 /-- 第 38 条第 2 款：县级以上地方各级人大代表调离本行政区域，其代表资格自行终止；全国人大代表不触发本款地方行政区域调离终止。 -/
 @[legal_model] def art38QualificationAutoTerminates (level : CongressLevel)
@@ -384,17 +465,19 @@ theorem art37_emergency_bypass_excludes_county_level (f : Art37ResignationFacts)
 @[legal_model] def art38EmergencyCommitteeByElectionAllowed (f : Art38EmergencyByElectionFacts) : FactStatus :=
   match f.level with
   | .prefecturalOrAutonomousPrefecture | .provincialLevel | .nationalPeoplesCongress =>
-    if f.unableToConveneCongressDueToMission then f.conductedBySameLevelEc else .negated
+    FactStatus.and f.unableToConveneCongressDueToMission f.conductedBySameLevelEc
   | .countyLevel | .townshipLevel => .negated
 
 @[legal_model] def art38Binding :
-    LegalModel ((CongressLevel → FactStatus → FactStatus) × (Nat → Nat → Bool) ×
+    LegalModel ((CongressLevel → FactStatus → FactStatus → FactStatus) ×
+      (CongressLevel → FactStatus → FactStatus) × (Nat → Nat → Bool) ×
       (Art38EmergencyByElectionFacts → FactStatus)) :=
   (SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 38, "3"⟩
     "补选代表时，代表候选人的名额可以多于应选代表的名额，也可以同应选代表的名额相等。").literalModel
-    "整合第 38 条四款：出缺由原选区或原选举单位补选；县级以上地方代表调离本行政区域资格自行终止；补选允许等额（`candidates = seats`）或差额（`candidates > seats`）；无法召开军人代表大会时可由本级选举委员会补选。"
-    "第 38 条第 3 款显性放宽第 19 条第 1 款换届强制差额要求。"
-    (art38QualificationAutoTerminates, art38ByElectionCandidateCountValid, art38EmergencyCommitteeByElectionAllowed)
+    "整合第 38 条四款：（1）普通补选主体资格（须存在任期内出缺并由原选区或原选举单位办理，无关选区或选举单位否定）；（2）县级以上地方代表调离本行政区域资格自行终止；（3）补选允许等额（`candidates = seats`）或差额（`candidates > seats`）；（4）无法召开军人代表大会时设区的市及以上与全国人大代表可由本级选举委员会补选。"
+    "第 38 条第 3 款显性放宽第 19 条第 1 款换届强制差额要求；第 38 条第 4 款排除县级系结合第 15–16 条军人大会 vs 军人代表大会架构作体系解释。"
+    (art38OrdinaryByElectionBodyValid, art38QualificationAutoTerminates,
+     art38ByElectionCandidateCountValid, art38EmergencyCommitteeByElectionAllowed)
     (methods := [.literal, .systematic])
     (supporting :=
       [⟨SourceText.mk ⟨.registered "cn_02_029", "2021-04-30", .ordinary 38, "1"⟩ "代表在任期内因故出缺，由原选区或者原选举单位补选。",
@@ -405,9 +488,16 @@ theorem art37_emergency_bypass_excludes_county_level (f : Art37ResignationFacts)
         .relatedProvision, "第 38 条第 4 款无法召开大会时由本级选举委员会补选。"⟩])
 
 /-- 第 38 条全称边界与三值保真定理：
-全称刻画补选人数边界、全部五个 `CongressLevel` 调离行政区域资格自动终止、以及全部层级与应急开关下的委员会补选规则。 -/
+全称刻画第 1 款普通补选主体（原选区/原选举单位 vs 无关选区对照）、第 2 款全部五个 `CongressLevel` 调离行政区域资格自动终止、
+第 3 款等额/差额补选人数边界、以及第 4 款全部层级与三值应急前提下的委员会补选规则。 -/
 theorem art38_equal_candidate_and_local_transfer_rules (seats cand : Nat)
-    (lvl : CongressLevel) (tr : FactStatus) (ef : Art38EmergencyByElectionFacts) :
+    (lvl : CongressLevel) (vac orig tr : FactStatus) (ef : Art38EmergencyByElectionFacts) :
+    (art38OrdinaryByElectionBodyValid lvl vac orig = .established ↔
+      lvl ≠ .townshipLevel ∧ vac = .established ∧ orig = .established) ∧
+    (art38OrdinaryByElectionBodyValid lvl vac orig = .negated ↔
+      lvl = .townshipLevel ∨ vac = .negated ∨ orig = .negated) ∧
+    art38OrdinaryByElectionBodyValid .countyLevel .established .established = .established ∧
+    art38OrdinaryByElectionBodyValid .countyLevel .established .negated = .negated ∧
     (art38ByElectionCandidateCountValid seats cand = true ↔ 0 < seats ∧ seats ≤ cand) ∧
     (art38QualificationAutoTerminates lvl tr =
       match lvl with
@@ -416,11 +506,13 @@ theorem art38_equal_candidate_and_local_transfer_rules (seats cand : Nat)
     (art38EmergencyCommitteeByElectionAllowed ef =
       match ef.level with
       | .prefecturalOrAutonomousPrefecture | .provincialLevel | .nationalPeoplesCongress =>
-        if ef.unableToConveneCongressDueToMission then ef.conductedBySameLevelEc else .negated
+        FactStatus.and ef.unableToConveneCongressDueToMission ef.conductedBySameLevelEc
       | .countyLevel | .townshipLevel => .negated) := by
-  refine ⟨?_, rfl, rfl⟩
-  unfold art38ByElectionCandidateCountValid
-  exact decide_eq_true_iff
+  refine ⟨?_, ?_, by decide, by decide, ?_, rfl, rfl⟩
+  · cases lvl <;> cases vac <;> cases orig <;> decide
+  · cases lvl <;> cases vac <;> cases orig <;> decide
+  · unfold art38ByElectionCandidateCountValid
+    exact decide_eq_true_iff
 
 /-! ## 第八章：附则（第 39–40 条） -/
 
