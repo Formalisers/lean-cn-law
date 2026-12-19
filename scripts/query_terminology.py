@@ -246,6 +246,7 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
         filters["law"] = law
     if article is not None:
         filters["article"] = article
+    day = date_key(effective_on) if effective_on is not None else None
     if filters:
         def matches_scope(row: dict) -> bool:
             registered_country, registered_department = source_scope(row)
@@ -256,9 +257,19 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
 
         scoped = []
         for row in matches:
-            models = [model for model in row["models"] if matches_scope(model)]
-            occurrences = [item for item in row.get("occurrences", []) if matches_scope(item)]
-            if matches_scope(row) or models or occurrences:
+            # With a version selector, --article addresses the definition in
+            # that version. A historical use must not pull another article in.
+            selected = None
+            if article is not None and (edition is not None or day is not None):
+                selected = definition_history(row, day, edition).get("selectedDefinition")
+                if not selected or not matches_scope(selected):
+                    continue
+            def in_scope(item):
+                return matches_scope(item) and (not selected or
+                    item.get("source", "").rsplit(":", 3)[-3:-2] == [selected["edition"]])
+            models = [model for model in row["models"] if in_scope(model)]
+            occurrences = [item for item in row.get("occurrences", []) if in_scope(item)]
+            if selected or matches_scope(row) or models or occurrences:
                 scoped.append({**row, "models": models, "totalCandidateCount": len(row["models"]),
                                **({"occurrences": occurrences} if "occurrences" in row else {})})
         matches = scoped
@@ -274,7 +285,6 @@ def lookup(index: dict, term: str, effective_on: str | None = None, *,
     result = {"commit": index["commit"], "dirty": index["dirty"], "modules": index["modules"],
               "query": term, "found": bool(matches or definitions), **filters,
               **({"lexicalDefinitions": definitions} if definitions else {})}
-    day = date_key(effective_on) if effective_on is not None else None
     if edition is not None:
         result["edition"] = edition
     if effective_on is None:
@@ -528,7 +538,7 @@ def main() -> None:
     parser.add_argument("--country", help="country code of the registered source, e.g. CN")
     parser.add_argument("--department", help="legal department of the source, e.g. 宪法, Constitution or 01")
     parser.add_argument("--law", help="exact registered law identifier")
-    parser.add_argument("--article", help="exact article key")
+    parser.add_argument("--article", help="with --edition or --at, require the selected definition in this article; otherwise search all recorded locations")
     parser.add_argument("--page", type=int, default=1, help="page of source occurrences")
     parser.add_argument("--page-size", type=int, default=20, help="source occurrences per page (1–100)")
     parser.add_argument("--references-to-field", nargs=2, metavar=("FIELD", "TARGET"),

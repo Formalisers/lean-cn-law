@@ -88,6 +88,14 @@ class TerminologyLookup(unittest.TestCase):
         self.assertEqual(select("2009-12-31")["selectedDefinition"]["source"], "law:v1:5:2")
         self.assertEqual(select("2010-01-01")["selectedDefinition"]["source"], "law:v2:6:3")
         self.assertEqual(select(edition="v1")["selectedDefinition"]["source"], "law:v1:5:2")
+        row["occurrences"] += [{"source":"law:v1:5:2"}, {"source":"law:v2:6:3"}]
+        for options in ({"edition":"v2"}, {"effective_on":"2010-01-01"}):
+            for old_or_reference in ("5", "7"):
+                self.assertFalse(MODULE.lookup(self.index, "同名", article=old_or_reference, **options)["found"])
+            moved = MODULE.lookup(self.index, "同名", article="6", **options)["matches"][0]
+            self.assertEqual(moved["selectedDefinition"]["source"], "law:v2:6:3")
+            self.assertEqual([item["source"] for item in moved["occurrences"]], ["law:v2:6:3"])
+        self.assertTrue(MODULE.lookup(self.index,"同名",article="7")["found"])
         self.assertEqual(select(edition="absent")["selectionStatus"], "unavailable")
         with self.assertRaises(ValueError):
             select("2010-01-01", "v1")
