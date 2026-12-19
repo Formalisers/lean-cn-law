@@ -1213,6 +1213,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     verifier_changed = bool(changed_paths & {
         "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
+        "CnLawNormVerify/MeaningReferences.lean",
         "CnLaw/Kernel/OrganizationIdentity.lean", "CnLaw/Kernel/LegalModel.lean",
         "scripts/generation/build_norm_verify.py", "scripts/norm_verify_registrations.json",
         "scripts/verification/normverify_deferrals.py", "scripts/verification/normverify_deferrals.json"})

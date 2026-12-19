@@ -1,7 +1,7 @@
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.TemporalOrganization
 import CnLawNormVerify.Comparison
-import CnLawNormVerify.Discovery
+import CnLawNormVerify.MeaningReferences
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Generated.EditionHistory
 import Lean.DeprecatedModule
