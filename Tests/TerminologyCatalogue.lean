@@ -357,6 +357,19 @@ example : inheritedMarkerAgrees .enacted1982 `leadership "的"
 example : inheritedMarkerAgrees .amended2018 `leadership "的"
     (stateNature.leadershipRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
 
+-- The two distinct word positions inherit one typed foundation model.
+example : inheritedMarkerAgrees .enacted1982 `foundationIntro "以"
+    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+
+example : inheritedMarkerAgrees .enacted1982 `foundationLink "为"
+    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+
+example : inheritedMarkerAgrees .amended2018 `foundationIntro "以"
+    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+
+example : inheritedMarkerAgrees .amended2018 `foundationLink "为"
+    (stateNature.foundationRef.project Unit) := ⟨rfl, HEq.rfl, rfl⟩
+
 example : inheritedMarkerAgrees .enacted1982 `coordination "、" orderedCoordination :=
   ⟨rfl, HEq.rfl, rfl⟩
 
