@@ -689,4 +689,21 @@ private def reuse (change : PrinciplesTree → PrinciplesTree) (which : Edition)
 #guard editions.all (reuse id)
 #guard editions.all fun edition => !(reuse (changeRelation false) edition)
 #guard editions.all fun edition => !(reuse (changeRelation true) edition)
+
+-- Review prose is not part of the grammar or of any selected role.
+private def extraExplanation (tree : PrinciplesTree) : PrinciplesTree :=
+  tree.fold fun label (children : List PrinciplesTree) =>
+    match label with
+    | .terminal category token =>
+      RoseTree.node (.terminal category { token with explanation := token.explanation ++ "（复核）" }) children
+    | _ => RoseTree.node label children
+
+#guard editions.all fun edition =>
+  reuse extraExplanation edition &&
+  ((publicOwnershipPrinciples.retainedSyntax edition).join.any fun tree =>
+    let changed := extraExplanation tree
+    tree.components.map (·.explanation) != changed.components.map (·.explanation) &&
+      tree.grammar == changed.grammar &&
+      publicOwnershipPrinciples.retainedSource.evaluate edition changed ==
+        publicOwnershipPrinciples.retainedSource.evaluate edition tree)
 CNLAW-END-TESTS -/
