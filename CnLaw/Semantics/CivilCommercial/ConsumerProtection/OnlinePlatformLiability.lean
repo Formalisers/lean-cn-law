@@ -48,64 +48,87 @@ theorem food_review_negated_iff (r f h c : FactStatus) :
   knew : FactStatus
   shouldKnow : FactStatus
 
+/-- 按同一主体、同一侵害分别记录认知、后续行为及相应请求。 -/
+@[legal_model] structure PlatformCase where
+  incident : Incident
+  omittedForIncident : FactStatus
+  claim : FactStatus
+
 /-- 第16条问平台是否未采取必要措施。每个输入对应一项商品安全问题或其他侵害。 -/
 @[legal_model] def platform : LegalModel
-    (Incident → FactStatus → FactStatus → FactStatus) :=
+    (PlatformCase → FactStatus) :=
   ⟨{ source := { provision := ⟨.registered "online_consumer_interp1", "2022-02-15", .ordinary 16, "1"⟩
                  quotation := "网络直播营销平台经营者知道或者应当知道网络直播间销售的商品不符合保障人身、财产安全的要求，或者有其他侵害消费者合法权益行为，未采取必要措施，消费者依据电子商务法第三十八条等规定主张网络直播营销平台经营者与直播间运营者承担连带责任的，人民法院应予支持。" }
      methods := [.literal]
      conclusion := "对不符人身、财产安全要求或其他侵害行为，平台知情或应知，未采取必要措施，支持消费者对平台和直播间运营者的连带责任请求。"
      scopeNote := "按每一项侵害核对该项措施。不得移入第17条的继续推广要件。"
      externalFacts := ["本次直播销售中的具体侵害、平台的认知、对此侵害未采取必要措施、依据电子商务法第38条等提出的请求。"] },
-   fun i omitted claim => i.occurred.and ((i.knew.or i.shouldKnow).and (omitted.and claim))⟩
+   fun r => r.incident.occurred.and ((r.incident.knew.or r.incident.shouldKnow).and (r.omittedForIncident.and r.claim))⟩
 
-theorem platform_iff (i : Incident) (o c : FactStatus) :
-    platform.expected i o c = .established ↔
-      i.occurred = .established ∧ (i.knew = .established ∨ i.shouldKnow = .established) ∧
-      o = .established ∧ c = .established := by
+theorem platform_iff (r : PlatformCase) :
+    platform.expected r = .established ↔
+      r.incident.occurred = .established ∧ (r.incident.knew = .established ∨ r.incident.shouldKnow = .established) ∧
+      r.omittedForIncident = .established ∧ r.claim = .established := by
   simp only [platform, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff]
 
-theorem platform_negated_iff (i : Incident) (o c : FactStatus) :
-    platform.expected i o c = .negated ↔
-      i.occurred = .negated ∨ (i.knew = .negated ∧ i.shouldKnow = .negated) ∨
-      o = .negated ∨ c = .negated := by
+theorem platform_negated_iff (r : PlatformCase) :
+    platform.expected r = .negated ↔
+      r.incident.occurred = .negated ∨ (r.incident.knew = .negated ∧ r.incident.shouldKnow = .negated) ∨
+      r.omittedForIncident = .negated ∨ r.claim = .negated := by
   simp only [platform, FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff]
+
+/-- 必须存在同一条完整记录，分别存在知情记录与遗漏记录不够。 -/
+theorem common_witness (records : List PlatformCase) :
+    FactStatus.any (records.map platform.expected) = .established ↔
+      ∃ r ∈ records, r.incident.occurred = .established ∧
+        (r.incident.knew = .established ∨ r.incident.shouldKnow = .established) ∧
+        r.omittedForIncident = .established ∧ r.claim = .established := by
+  simp [FactStatus.any_eq_established_iff, platform_iff]
+
+/-- 按同一主体、同一侵害分别记录认知、后续行为及相应请求。 -/
+@[legal_model] structure PromotionCase where
+  incident : Incident
+  continued : FactStatus
+  causedByPromotion : FactStatus
+  claim : FactStatus
 
 /-- 第17条另问直播间运营者对供货经营者的行为是否知情或应知，仍推广并因此致损。 -/
 @[legal_model] def promotion : LegalModel
-    (Incident → FactStatus → FactStatus → FactStatus → FactStatus) :=
+    (PromotionCase → FactStatus) :=
   ⟨{ source := { provision := ⟨.registered "online_consumer_interp1", "2022-02-15", .ordinary 17, "1"⟩
                  quotation := "直播间运营者知道或者应当知道经营者提供的商品不符合保障人身、财产安全的要求，或者有其他侵害消费者合法权益行为，仍为其推广，给消费者造成损害，消费者依据民法典第一千一百六十八条等规定主张直播间运营者与提供该商品的经营者承担连带责任的，人民法院应予支持。" }
      methods := [.literal]
      conclusion := "直播间运营者知情或应知仍推广且因此致损，支持消费者对运营者和供货经营者的连带责任请求。"
      scopeNote := "对商品安全问题或其他侵害逐项审查。平台知情不能替代直播间运营者知情。"
      externalFacts := ["供货经营者的具体侵害、运营者的认知、仍为其推广、推广致损、依据民法典第1168条等提出的请求。"] },
-   fun i continued caused claim =>
-     i.occurred.and ((i.knew.or i.shouldKnow).and (continued.and (caused.and claim)))⟩
+   fun r =>
+     r.incident.occurred.and ((r.incident.knew.or r.incident.shouldKnow).and (r.continued.and (r.causedByPromotion.and r.claim)))⟩
 
-theorem promotion_iff (i : Incident) (p h c : FactStatus) :
-    promotion.expected i p h c = .established ↔
-      i.occurred = .established ∧ (i.knew = .established ∨ i.shouldKnow = .established) ∧
-      p = .established ∧ h = .established ∧ c = .established := by
+theorem promotion_iff (r : PromotionCase) :
+    promotion.expected r = .established ↔
+      r.incident.occurred = .established ∧ (r.incident.knew = .established ∨ r.incident.shouldKnow = .established) ∧
+      r.continued = .established ∧ r.causedByPromotion = .established ∧ r.claim = .established := by
   simp only [promotion, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff]
 
-theorem promotion_negated_iff (i : Incident) (p h c : FactStatus) :
-    promotion.expected i p h c = .negated ↔
-      i.occurred = .negated ∨ (i.knew = .negated ∧ i.shouldKnow = .negated) ∨
-      p = .negated ∨ h = .negated ∨ c = .negated := by
+theorem promotion_negated_iff (r : PromotionCase) :
+    promotion.expected r = .negated ↔
+      r.incident.occurred = .negated ∨ (r.incident.knew = .negated ∧ r.incident.shouldKnow = .negated) ∨
+      r.continued = .negated ∨ r.causedByPromotion = .negated ∨ r.claim = .negated := by
   simp only [promotion, FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff]
 
 /-- 两主体各自应知且分别满足其余条件，推广与损害的因果待核只影响第17条。 -/
 theorem promotion_causation_separate (h : FactStatus) :
-    platform.expected ⟨.established, .undetermined, .established⟩ .established .established =
+    platform.expected ⟨⟨.established, .undetermined, .established⟩, .established, .established⟩ =
       .established ∧
-    promotion.expected ⟨.established, .negated, .established⟩ .established h .established = h := by
+    promotion.expected ⟨⟨.established, .negated, .established⟩, .established, h, .established⟩ = h := by
   cases h <;> decide
 
 /-- 第一项已采取措施，第二项未采取措施但既不知也不应知，不能跨行为拼接要件。 -/
 theorem no_borrowed_knowledge (a b : FactStatus) :
-    (platform.expected ⟨.established, .established, a⟩ .negated .established).or
-      (platform.expected ⟨b, .negated, .negated⟩ .established .established) = .negated := by
+    FactStatus.any ([
+      ⟨⟨.established, .established, a⟩, .negated, .established⟩,
+      ⟨⟨b, .negated, .negated⟩, .established, .established⟩
+    ].map platform.expected) = .negated := by
   cases a <;> cases b <;> decide
 
 /-! ## 第18、19条 网络餐饮 -/

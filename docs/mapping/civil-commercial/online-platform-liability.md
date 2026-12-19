@@ -9,7 +9,7 @@
 | 条款 | 改变结果的事实 | 证明 |
 | --- | --- | --- |
 | 第15条 | 直播间依法需取得食品经营许可，平台未尽法定资质审核义务并因此致损。仅有无证事实不能推知平台审核过程。 | `food_review_iff`、`food_review_negated_iff` |
-| 第16条 | 对商品安全问题或其他侵害，平台知道或应知且未采取必要措施。对第一项知情却已采取措施，第二项未采取措施但不知且不应知，不能拼成平台与直播间运营者的连带责任事由。 | `platform_iff`、`platform_negated_iff`、`no_borrowed_knowledge` |
+| 第16条 | 在同一记录内核实商品安全问题或其他侵害，平台知道或应知且未采取必要措施。对第一项知情却已采取措施，第二项未采取措施但不知且不应知，不能拼成平台与直播间运营者的连带责任事由。 | `platform_iff`、`platform_negated_iff`、`common_witness`、`no_borrowed_knowledge` |
 | 第17条 | 对供货经营者的行为，直播间运营者知道或应知仍推广并因此致损。推广因果待核只影响本项，不自动改变第16条。 | `promotion_iff`、`promotion_negated_iff`、`promotion_causation_separate` |
 | 第18条 | 对实名登记、许可证审查、报告、停止服务及其他依法确定的义务，分别核对是否触发、是否履行和遗漏是否致损。已报告不能代替依法应当停止服务。任一项违反致损可支持对平台与入网餐饮服务提供者的请求。 | `omission_iff`、`omission_negated_iff`、`catering_iff`、`catering_negated_iff`、`reporting_does_not_replace_stopping` |
 | 第19条 | 食品致损，消费者向入网餐饮服务提供者主张经营者责任，即使平台未违反前条义务，提供者仍不能以委托他人加工制作抗辩。 | `defence_rejected_iff`、`defence_not_rejected_here_iff`、`catering_independent` |
