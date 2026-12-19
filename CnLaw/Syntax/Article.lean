@@ -1163,6 +1163,27 @@ def ClauseTree.boundWordValueAt (node : ClauseTree Component)
     guard (word.text == spelling)
     return some bound
 
+/-- A first conjunct may enter or leave the phrase between printings.
+Only direct, selected siblings can turn a lexical phrase into a coordination. -/
+def Anchor.inSelection (a : Anchor) (hasConjunct : Bool) : Anchor :=
+  if hasConjunct && a.role != .sentence then { a with role := .coordination } else a
+
+/-- Specialize both copies of the lexical anchor after edition filtering.
+The role kept by the reader is independent of this assembled occurrence. -/
+def ClauseTree.selectConjuncts (tree : ClauseTree Component) : ClauseTree Component :=
+  if !tree.children.any (·.value.cat.dependency == some .conj) then tree else
+    RoseTree.node tree.value (tree.children.map fun child =>
+      match child.value with
+      | .terminal cat word =>
+        match cat.anchor, cat.tokenLayout with
+        | some a, .anchored b =>
+          if a == b then
+            let selected := a.inSelection true
+            RoseTree.node (.terminal { cat with anchor := some selected, tokenLayout := .anchored selected } word) child.children
+          else child
+        | _, _ => child
+      | _ => child)
+
 /-- Read only a direct lexical child of its actual parent. A missing
 versioned word is absent, but a duplicated or misattached occurrence is invalid. -/
 def ClauseTree.localValueAt (tree : ClauseTree Component) (anchor : Anchor) (value : Value) :
@@ -1170,13 +1191,15 @@ def ClauseTree.localValueAt (tree : ClauseTree Component) (anchor : Anchor) (val
   let hits := tree.subtrees.flatMap fun parent =>
     parent.children.filterMap fun child =>
       if child.value.cat.anchor.any (·.slot == anchor.slot) then
-        some (child.value.cat.anchor, ClauseTree.reviewPhraseKind parent.value
-          (parent.children.any (·.value.cat.dependency == some .conj)))
+        let coordinated := parent.children.any (·.value.cat.dependency == some .conj)
+        some (child.value.cat.anchor, ClauseTree.reviewPhraseKind parent.value coordinated,
+          ClauseTree.reviewPhraseKind parent.value false, anchor.inSelection coordinated)
       else none
   match hits with
   | [] => return none
-  | [(some actual, some role)] =>
-    guard (actual == anchor && role == anchor.role)
+  | [(some actual, some role, base, selected)] =>
+    guard (actual == selected && role == selected.role)
+    guard (anchor.role == .coordination || base == some anchor.role)
     return some value
   | _ => none
 
@@ -2931,7 +2954,7 @@ private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $[export_term $_id:ident]?
       $[condition_input $_input:ident]? => $_val:term) =>
     dep.any (·.getId == `conj)
-  | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
+  | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $[retained_from $_start:term]? $[through $_end:term]? $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
     marks.any (·.getId == `conj)
   | _ => false
 
@@ -3210,7 +3233,7 @@ private partial def anchorSelectedLine (parent : TSyntax `term)
   let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line |
     return ⟨← selectedAnchors parent line.raw⟩
   let role ← if tag.getId == `S then `(PhraseKind.sentence)
-    else if children.any directConjunct then `(PhraseKind.coordination)
+    else if children.any (fun c => directConjunct c && !containsVersionedNode c.raw) then `(PhraseKind.coordination)
     else if marks.any (·.getId == `adjunction) then `(PhraseKind.modifier)
     else if [`NOUN, `PROPN].contains tag.getId then `(PhraseKind.nominal)
     else if [`VERB, `AUX, `ADJ].contains tag.getId then `(PhraseKind.predicate)
@@ -3322,7 +3345,7 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
 
 -- Lower only the changed native spine. Unaffected children still
 -- use the ordinary authoring pipeline. The independent quotation is bound later.
-private partial def lowerRetainedLine (defaults editions : TSyntax `term)
+private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : TSyntax `term)
     (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `term) := do
   if !containsVersionedNode line.raw then
     let child ← lowerIndentedLine line
@@ -3354,7 +3377,7 @@ private partial def lowerRetainedLine (defaults editions : TSyntax `term)
         | some (e : TSyntax `term) => `(some $e)
         | none => `(none)
       let plain ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?)
-      let child ← lowerRetainedLine defaults editions plain
+      let child ← lowerRetainedLine inlineModel defaults editions plain
       let lo ← bound first
       let hi ← bound last
       return ← `(RetainedNode.within $defaults $editions $lo $hi $child)
@@ -3375,7 +3398,9 @@ private partial def lowerRetainedLine (defaults editions : TSyntax `term)
         `(ClauseTree.nativePhrase $pos $attachment $selected)
     let built ← lowerDependency native relations[0]?
     let built ← attachPhraseReview built review
-    let retained ← children.mapM (lowerRetainedLine defaults editions)
+    let built ← if inlineModel && children.any directConjunct then
+        `(ClauseTree.selectConjuncts $built) else pure built
+    let retained ← children.mapM (lowerRetainedLine inlineModel defaults editions)
     `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
   | _ => Macro.throwErrorAt line "put the edition range on the changed word or phrase"
 
@@ -3603,7 +3628,7 @@ macro_rules
               subjectGroup := some group
               prepared ← (children.set! 0 subject).mapM fun child => do
                 pure ⟨← relationAnchors group.members child.raw⟩
-          let rows ← prepared.mapM (lowerRetainedLine defaults editions)
+          let rows ← prepared.mapM (lowerRetainedLine inlineModel defaults editions)
           let assembled ← `(RetainedNode.assemble [$rows,*] (PhraseStructure.Tree.node ClauseCategory.S))
           let (assembled, words) ← lowerNamedModelWords mapping.getId
             (← lowerNestedIndentedTerms assembled.raw) #[]

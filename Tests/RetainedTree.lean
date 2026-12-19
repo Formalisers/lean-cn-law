@@ -367,18 +367,38 @@ formalized_article archived retained_from .amended2004 where
         model_word root_field marker : String := "anchor" =>
           { explanation := "只核对地址。", value := .term marker }
     | PUNCT "。"
-  | S varied source ({ conclusion := "档案定位", scopeNote := "测试", value := some () })
+  | S varied source ({ conclusion := "档案定位", scopeNote := "测试", value := some qualities })
     | NOUN "国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等"
     | PUNCT "、" through .amended2004
     | NOUN "团结"
     | PUNCT "、" through .amended2004
-    | NOUN "互助"
-    | ADJ "和谐" retained_from .amended2018
+    | NOUN collect_selected qualities
+      | NOUN "互助" =>
+          model_word aid : CnLaw.Objects.ObjectId := ⟨"aid"⟩ =>
+            { explanation := "旧版已有。", value := .term aid }
+      | ADJ "和谐" .conj retained_from .amended2018 =>
+          model_word harmony : CnLaw.Objects.ObjectId := ⟨"harmony"⟩ =>
+            { explanation := "新版新增。", value := .term harmony }
     | NOUN "关系"
     | PUNCT "。"
 
 #guard [Edition.amended2004, .amended2018].all fun edition =>
   (varied.readingAt edition).any (·.source.provision.paragraph == "1")
+
+-- The stable identifier survives the change from a single nominal to a
+-- coordination. Removing the dependency from the selected tree alone is invalid.
+#guard (varied.modelAt .amended2004).any (·.expected == [⟨"aid"⟩])
+#guard (varied.modelAt .amended2018).any (·.expected == [⟨"aid"⟩, ⟨"harmony"⟩])
+#guard (varied.retainedSyntax .amended2004).join.any fun tree =>
+  tree.layout.requiredAnchors == [⟨`aid, .nominal⟩] &&
+  varied.aidAtNode tree == some (some ⟨"aid"⟩) && varied.harmonyAtNode tree == some none
+#guard (varied.retainedSyntax .amended2018).join.any fun tree =>
+  let changed : ClauseTree ReviewTypeBinding := tree.fold fun label children =>
+    let node : ClauseTree ReviewTypeBinding := RoseTree.node label children
+    if label.cat.anchor.any (·.slot == `harmony) then node.withDependency .obj else node
+  tree.layout.requiredAnchors == [⟨`aid, .coordination⟩, ⟨`harmony, .coordination⟩] &&
+  varied.aidAtNode tree == some (some ⟨"aid"⟩) && varied.harmonyAtNode tree == some (some ⟨"harmony"⟩) &&
+  (varied.aidAtNode changed).isNone && (varied.retainedSource.evaluate .amended2018 changed).isNone
 
 end IndexShadow
 

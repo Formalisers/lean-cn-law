@@ -86,7 +86,7 @@ private unsafe def reviewPieces (decl : Name) (components : Expr) : MetaM Json :
 
 /-- Read the anchor and the payload of the actual generated accessor. A slot
 name by itself is not evidence of a binding. -/
-private unsafe def retainedAnchors (owner : Name) (i : ModuleIdx) : MetaM (List CnLaw.Syntax.Anchor) := do
+private unsafe def retainedAnchors (owner : Name) (i : ModuleIdx) (tree : CnLaw.Syntax.Tree) : MetaM (List CnLaw.Syntax.Anchor) := do
   let env ← getEnv
   let mut result := []
   for name in CnLaw.Syntax.formalizedNodePayloadTag.ext.getModuleEntries env i do
@@ -103,7 +103,12 @@ private unsafe def retainedAnchors (owner : Name) (i : ModuleIdx) : MetaM (List 
     unless direct && args.size >= 3 &&
         args.back!.isConstOf name && args[args.size - 3]! == mkBVar 0 do continue
     let anchor ← Meta.evalExpr CnLaw.Syntax.Anchor (mkConst ``CnLaw.Syntax.Anchor) args[args.size - 2]!
-    result := anchor :: result
+    let mut selected := anchor
+    if body.isAppOf ``CnLaw.Syntax.ClauseTree.localValueAt then
+      let [parent] := tree.subtrees.filter (fun p =>
+          p.children.any (·.value.cat.slot == some anchor.slot)) | continue
+      selected := anchor.inSelection (parent.children.any (·.value.cat.dependency == some .conj))
+    result := selected :: result
   return result
 
 /-- Evaluate every checked selection in the reader's own order. A sentence's
@@ -220,7 +225,7 @@ private unsafe def realizedMappings (i : ModuleIdx)
             extra := [("retainedReader", toJson (owner.str "modelInEdition").toString),
               ("selectionIndex", toJson index),
               ("selectionEditions", toJson (sources.map (·.provision.edition)))]
-            let readers ← retainedAnchors owner i
+            let readers ← retainedAnchors owner i tree
             recordRetained env.header.moduleNames[i]!.toString (owner.str "modelInEdition") src
             let anchors := tree.anchors
             let cells := (PhraseStructure.Tree.terminals tree).map fun (cat, text) =>
