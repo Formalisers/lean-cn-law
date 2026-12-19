@@ -14,7 +14,7 @@ import CnLaw.Semantics.Ecology.FisheriesAndIslandProtection.FisheriesGovernanceA
 本模块覆盖《渔业法》第三章未覆盖条款（第30、37—39条）与第四章未覆盖条款（第40—43、46—52条），共15条，
 并按“反隐藏冲突铁律”对全部三条《渔业法》全国审计待复核线索给出纯内核证明：
 1. **第30条捕捞限额制度与两项纯内核缺口/死锁证明**：
-   - **线索 `6ffb54ecead4`**：第2条涵盖全部内水，第30条第1款宣示对渔业资源实行捕捞限额制度，但第30条第2、4款条内仅明列海洋水域（国务院渔业渔政主管部门）、国家确定的重要江河湖泊（有关省级政府）及特殊种类资源（国务院渔业渔政主管部门规定）三类主体路径，条内未明列非国家确定之其他内水（如县域大型水库；条内未列不直接断言全法体系无授权）；先独立界定“普遍适用读法”与“限缩适用读法”下各自须配置第30条限额主体的水域类别，再与条内明列主体比对，并全称证成两读法的精确分歧域恰为 `otherInlandWater`（明确国家确定重要江河湖泊无误报分歧）；
+   - **线索 `6ffb54ecead4`**：第2条涵盖全部内水，第30条第1款宣示对渔业资源实行捕捞限额制度；但第30条第2款仅对海洋管辖海域（国务院渔业渔政主管部门确定，报国务院批准）与国家确定的重要江河、湖泊（有关省级人民政府确定或者协商确定）两类对象**条内直接写明**捕捞限额总量确定机关，第4款则将特殊种类渔业资源的捕捞限额管理**转致**国务院渔业渔政主管部门的有关规定（条内存在管理转致路径，但规则制定者不等同于条内直接写明之总量确定主体，须核配套规定，且不得从转致推定无授权），非国家确定之其他内水（如普通水库）在第30条第2、4款条内既未直接写明总量确定主体亦未设转致管理路径（条内未列不直接断言全法体系无授权）。模型将“条内管理路径”与“条内直接写明总量确定主体（三态，特殊种类为 `.undetermined` 待核配套规定）”严格区分，先独立界定普遍适用读法与限缩适用读法的适用范围，再对四类对象全称证成两读法在适用要求、条内管理路径满足性与直接总量确定主体口径上的精确分歧域均恰为 `otherInlandWater`；
    - **线索 `32fa566d7b56`**：跨省国家确定重要江河、湖泊的捕捞限额总量由有关省级政府“确定或者协商确定”，未像第7条第3款那样设置协商不成由上一级主管部门裁决的兜底机制——分别证明“共同协商读法下的僵局无解（`none`）”与“各自确定读法下的总量不唯一冲突（`100 ≠ 200`）”，并与第7条第3款形成直接体系对照定理；
    - **第30条第3款**：超额核减次年指标精确算术模型及单调性定理；
 2. **第45条第3—4款授权清单不对称（对应线索 `10ebf933f47e`）**：在不修改既有 `Fisheries/Catch.lean` 的前提下，证明第45条第3款明列四项授权制定事项（禁用捕捞方法、禁用渔具目录、最小网目尺寸、推荐渔具目录）并未包含第4款“幼鱼比例”；
@@ -44,10 +44,10 @@ attribute [legal_auxiliary "属于第2条内水范围但不在第30条第2款“
      supporting :=
        [⟨.inEdition ⟨"cn_07_004", "2026-05-01"⟩ (.ordinary 30) "4"
           "特殊种类渔业资源的捕捞限额管理，按照国务院渔业渔政主管部门的有关规定执行。",
-          .relatedProvision, "第30条第4款特殊种类渔业资源捕捞限额管理授权。"⟩]
+          .relatedProvision, "第30条第4款特殊种类渔业资源捕捞限额管理转致规定。"⟩]
      methods := [.literal, .systematic]
-     conclusion := "第30条第2款与第4款仅明列海洋管辖海域、国家确定的重要江河湖泊、特殊种类渔业资源三类限额确定路径。"
-     scopeNote := "非国家确定之其他内水（如普通县域大型水库）未被明列于第2款与第4款。" },
+     conclusion := "第30条第2款与第4款条内明列三类限额管理对象：海洋管辖海域与国家确定的重要江河、湖泊在第2款直接写明总量确定机关，特殊种类渔业资源在第4款转致国务院渔业渔政主管部门有关规定。"
+     scopeNote := "非国家确定之其他内水（如普通县域大型水库）未被明列于第2款与第4款；第4款转致管理与第2款直接写明总量确定主体须在模型中严格区分。" },
    [.marineJurisdictionalWaters, .nationalImportantRiverOrLake, .specialSpeciesResource]⟩
 
 @[legal_model] def art30QuotaClassMapping : LegalModel.EnumerationMapping art30ListedQuotaClasses where
@@ -56,35 +56,42 @@ attribute [legal_auxiliary "属于第2条内水范围但不在第30条第2款“
      ("国家确定的重要江河、湖泊", [.nationalImportantRiverOrLake]),
      ("特殊种类渔业资源", [.specialSpeciesResource])]
 
-/-- 第30条捕捞限额总量法定确定机关。 -/
+/-- 第30条第2款条内直接写明的捕捞限额总量法定确定机关（不含第4款仅作管理转致的规则制定主体）。 -/
 @[legal_model, legal_non_action] inductive QuotaSettingOrgan where
   | stateCouncilFisheriesDeptApprovedByCabinet
   | relevantProvincialGovernments
-  | stateCouncilFisheriesDeptSpecialRules
   deriving DecidableEq, Repr
 
 @[legal_model] def art30Organs : LegalModel (List QuotaSettingOrgan) :=
   ⟨{ source := art30ListedQuotaClasses.reading.source
-     supporting := art30ListedQuotaClasses.reading.supporting
      methods := [.literal]
-     conclusion := "第30条明列国务院渔业渔政主管部门（报国务院批准）、有关省级人民政府及国务院渔业渔政主管部门特殊规定三类确定路径。"
-     scopeNote := "限第30条单条授权主体。" },
-   [.stateCouncilFisheriesDeptApprovedByCabinet, .relevantProvincialGovernments, .stateCouncilFisheriesDeptSpecialRules]⟩
+     conclusion := "第30条第2款条内直接写明的捕捞限额总量确定机关为两类：国务院渔业渔政主管部门（报国务院批准）与有关省、自治区、直辖市人民政府；第4款特殊种类仅转致部门有关规定，不在此处径认规则制定者等同总量确定者。"
+     scopeNote := "仅列第30条第2款直接写明之总量确定机关。" },
+   [.stateCouncilFisheriesDeptApprovedByCabinet, .relevantProvincialGovernments]⟩
 
 @[legal_model] def art30OrganMapping : LegalModel.EnumerationMapping art30Organs where
   entries :=
     [("国务院渔业渔政主管部门确定，报国务院批准", [.stateCouncilFisheriesDeptApprovedByCabinet]),
-     ("有关省、自治区、直辖市人民政府确定或者协商确定", [.relevantProvincialGovernments]),
-     ("国务院渔业渔政主管部门的有关规定", [.stateCouncilFisheriesDeptSpecialRules])]
+     ("有关省、自治区、直辖市人民政府确定或者协商确定", [.relevantProvincialGovernments])]
 
-/-- 按第30条第2、4款条内明文解析捕捞限额总量确定主体：`otherInlandWater` 返回 `none`（表示第30条第2、4款条内未明列确定主体，不直接断言全法体系无授权）。 -/
-@[legal_model] def art30QuotaAuthority : QuotaWaterClass → Option QuotaSettingOrgan
-  | .marineJurisdictionalWaters => some .stateCouncilFisheriesDeptApprovedByCabinet
-  | .nationalImportantRiverOrLake => some .relevantProvincialGovernments
-  | .specialSpeciesResource => some .stateCouncilFisheriesDeptSpecialRules
-  | .otherInlandWater => none
+/-- 第30条第2、4款条内限额管理路径三分：
+- `directQuotaAuthority organ`：第30条第2款条内直接写明捕捞限额总量确定机关；
+- `delegatedToCompanionRules`：第30条第4款将特殊种类渔业资源限额管理转致国务院渔业渔政主管部门有关规定（存在条内管理转致路径，但总量确定主体须核配套规定，既不径认条内已直接写明确定主体，亦不得从转致推定无授权）；
+- `unlistedInArt30`：第30条第2、4款条内既未直接写明总量确定机关，亦未设置转致管理路径（仅反映本条条内未列，不直接断言全法体系无授权）。 -/
+@[legal_model, legal_non_action] inductive Art30ManagementPath where
+  | directQuotaAuthority (organ : QuotaSettingOrgan)
+  | delegatedToCompanionRules
+  | unlistedInArt30
+  deriving DecidableEq, Repr
 
-@[legal_model] def art30AuthorityModel : LegalModel (QuotaWaterClass → Option QuotaSettingOrgan) :=
+/-- 按第30条第2、4款条内明文解析四类水域/资源的限额管理路径。 -/
+@[legal_model] def art30QuotaAuthority : QuotaWaterClass → Art30ManagementPath
+  | .marineJurisdictionalWaters => .directQuotaAuthority .stateCouncilFisheriesDeptApprovedByCabinet
+  | .nationalImportantRiverOrLake => .directQuotaAuthority .relevantProvincialGovernments
+  | .specialSpeciesResource => .delegatedToCompanionRules
+  | .otherInlandWater => .unlistedInArt30
+
+@[legal_model] def art30AuthorityModel : LegalModel (QuotaWaterClass → Art30ManagementPath) :=
   ⟨{ source := art30ListedQuotaClasses.reading.source
      supporting :=
        [⟨.inEdition ⟨"cn_07_004", "2026-05-01"⟩ (.ordinary 30) "1"
@@ -92,78 +99,123 @@ attribute [legal_auxiliary "属于第2条内水范围但不在第30条第2款“
           .relatedProvision, "第30条第1款普遍宣示实行捕捞限额制度。"⟩] ++
        art30ListedQuotaClasses.reading.supporting
      methods := [.literal, .systematic]
-     conclusion := "第30条第2、4款条内明列海洋管辖海域、国家确定的重要江河湖泊与特殊种类渔业资源三类限额确定主体；非清单普通内水在本条条内未明列确定主体（返回 `none`），是否由其他条款或配套规范另行配置主体留待法学复核，不据条内未列直接断言全法体系无授权。"
-     scopeNote := "对应全国审计线索 6ffb54ecead4；普通内水是否须配置第30条限额主体，以下列先独立界定适用范围再比对条内主体的双竞争读法并列呈现。" },
+     conclusion := "第30条第2款对海洋管辖海域与国家确定的重要江河湖泊直接写明总量确定机关；第4款对特殊种类渔业资源采用“按照国务院渔业渔政主管部门的有关规定执行”的转致管理路径（独立于第2款已明列机关，总量确定主体待核配套规定，不得从转致推无授权）；非清单普通内水在第30条第2、4款条内未明列（`unlistedInArt30`，不据条内未列直接断言全法体系无授权）。"
+     scopeNote := "对应全国审计线索 6ffb54ecead4；普通内水是否须配置第30条限额管理路径与确定主体，以下列区分“条内管理路径”与“条内直接总量确定主体”的双竞争读法并列呈现。" },
    art30QuotaAuthority⟩
 
-/-- 第30条双竞争读法独立适用条件与条内主体比对输出：
-先独立给出两读法下哪些 `QuotaWaterClass` 类别须配置第30条限额确定主体，再与第30条第2、4款条内明列主体是否存在（`hasTextualArt30Authority`）比对，避免任一读法退化为恒真占位：
-- `universalRequiresAuthority`（普遍适用读法）：第30条第1款普遍适用于第2条涵盖的全部四类水域/资源，故全部类别均须配置限额主体（`true`）；
-- `scopedRequiresAuthority`（第2、4款限缩适用范围读法）：仅第30条第2、4款明列的三类对象（海洋管辖海域、国家确定重要江河湖泊、特殊种类）须配置第30条限额主体，非清单普通内水不纳入本条限额覆盖（`false`）；
-- `hasTextualArt30Authority`：第30条第2、4款条内是否明列了限额确定主体（仅反映本条条内明列情况，不直接断言全法体系无授权）；
-- `universalReadingSatisfied`：普遍适用读法下，该类别是否“无需配置主体或条内已明列主体”（`!universalRequiresAuthority || hasTextualArt30Authority`）；
-- `scopedReadingSatisfied`：限缩适用读法下，该类别是否“无需配置主体或条内已明列主体”（`!scopedRequiresAuthority || hasTextualArt30Authority`）。 -/
+/-- 第30条双竞争读法独立适用条件、条内管理路径与直接总量确定主体比对输出：
+- `universalRequiresPath`（普遍适用读法）：第30条第1款普遍适用于第2条涵盖的全部四类水域/资源（恒 `true`）；
+- `scopedRequiresPath`（第2、4款限缩适用读法）：仅第30条第2、4款明列的三类对象须配置第30条限额管理路径，非清单普通内水不纳入本条覆盖（`w != .otherInlandWater`）；
+- `hasTextualManagementPath`：第30条第2、4款条内是否明列了限额管理路径（含第2款直接确定机关与第4款转致管理规定）；
+- `directAuthorityNamedInArt30`：第30条条内是否**直接写明**捕捞限额总量确定主体（三态：海洋与重要江河湖泊为 `.established`；特殊种类仅作第4款转致，未核配套规定时为 `.undetermined`，既不径认已直接写明主体亦不从转致推无授权；非清单普通内水在条内未列为 `.negated`，仅指条内未列不推全法无授权）；
+- `universalManagementPathSatisfied` / `scopedManagementPathSatisfied`：按“存在条内管理路径”口径衡量两读法是否满足；
+- `universalDirectAuthorityMet` / `scopedDirectAuthorityMet`：按“总量确定主体是否已由本条直接明确”口径衡量两读法状态（特殊种类在两读法下均为 `.undetermined` 待核配套规定；非清单普通内水在普遍读法下为 `.negated`、在限缩读法下因本条不要求配置而为 `.established`）。 -/
 @[legal_model] structure Art30DualReadingEvaluation where
-  universalRequiresAuthority : Bool
-  scopedRequiresAuthority : Bool
-  hasTextualArt30Authority : Bool
-  universalReadingSatisfied : Bool
-  scopedReadingSatisfied : Bool
+  universalRequiresPath : Bool
+  scopedRequiresPath : Bool
+  hasTextualManagementPath : Bool
+  directAuthorityNamedInArt30 : FactStatus
+  universalManagementPathSatisfied : Bool
+  scopedManagementPathSatisfied : Bool
+  universalDirectAuthorityMet : FactStatus
+  scopedDirectAuthorityMet : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art30DualReadingsModel : LegalModel (QuotaWaterClass → Art30DualReadingEvaluation) :=
   ⟨{ source := art30AuthorityModel.reading.source
      supporting := art30AuthorityModel.reading.supporting
      methods := [.literal, .systematic, .purposive]
-     conclusion := "先独立刻画第30条普遍适用读法（四类均须配主体）与限缩适用读法（仅第2、4款明列三类须配主体）的适用范围，再比对第30条第2、4款条内主体配置：海洋、国家确定重要江河湖泊及特殊种类在两读法下均须配主体且条内均已配置（无分歧），仅非国家确定之其他内水在适用要求与条内满足性上均严格分歧。"
-     scopeNote := "仅衡量第30条条内明列主体与两竞争读法适用范围之比对，不据条内未列直接断言全法体系无授权；两竞争读法均交由法学复核。" },
+     conclusion := "严格区分“存在条内管理路径”与“条内直接写明总量确定主体”：海洋管辖海域与国家确定重要江河湖泊两项均满足且两读法无分歧；特殊种类渔业资源存在第4款转致管理路径（管理路径满足），但其总量确定主体须核国务院渔业渔政主管部门配套规定（`directAuthorityNamedInArt30 = .undetermined`，两读法均不误判为条内直接明确或无授权）；仅非国家确定之其他内水（如普通水库）在适用要求、条内管理路径满足性与直接总量确定主体口径上均严格分歧。"
+     scopeNote := "仅衡量第30条本条条文配置与两竞争读法之比对；第4款转致不推定无授权，普通内水条内未列亦不直接断言全法体系无授权，两竞争读法与配套规范衔接均交由法学复核。" },
    fun w =>
      let uReq := true
      let sReq := art30ListedQuotaClasses.expected.contains w
-     let hasAuth := (art30AuthorityModel.expected w).isSome
-     { universalRequiresAuthority := uReq
-       scopedRequiresAuthority := sReq
-       hasTextualArt30Authority := hasAuth
-       universalReadingSatisfied := !uReq || hasAuth
-       scopedReadingSatisfied := !sReq || hasAuth }⟩
+     let path := art30AuthorityModel.expected w
+     let hasPath := match path with
+       | .directQuotaAuthority _ => true
+       | .delegatedToCompanionRules => true
+       | .unlistedInArt30 => false
+     let directNamed : FactStatus := match path with
+       | .directQuotaAuthority _ => .established
+       | .delegatedToCompanionRules => .undetermined
+       | .unlistedInArt30 => .negated
+     { universalRequiresPath := uReq
+       scopedRequiresPath := sReq
+       hasTextualManagementPath := hasPath
+       directAuthorityNamedInArt30 := directNamed
+       universalManagementPathSatisfied := !uReq || hasPath
+       scopedManagementPathSatisfied := !sReq || hasPath
+       universalDirectAuthorityMet := if !uReq then .established else directNamed
+       scopedDirectAuthorityMet := if !sReq then .established else directNamed }⟩
 
-/-- 反隐藏条内主体比对与全分类精确分歧域定理（对应全国审计线索 `6ffb54ecead4`）：
-1. 全部四类 `QuotaWaterClass` 的第30条第2、4款条内明列主体均精确锁定（其中 `otherInlandWater` 条内未明列，返回 `none`；不直接断言全法体系无授权）；
-2. 对全部类别 `w : QuotaWaterClass`，独立证成两读法下的“是否须配主体”与“条内配置是否满足”之精确取值，确保国家确定的重要江河湖泊（`nationalImportantRiverOrLake`）在两读法下均须配主体且均满足、绝不被误报分歧；
-3. 对全部类别全称证成两读法在适用要求与条内满足性上的分歧域均充要等价于 `w = .otherInlandWater`，并给出对应非空真 `Interpretation.DisagreeOn`。 -/
+/-- 反隐藏条内路径/主体分离与全分类精确分歧域定理（对应全国审计线索 `6ffb54ecead4`）：
+1. 全部四类 `QuotaWaterClass` 的第30条管理路径精确三分：海洋与国家确定重要江河湖泊指向第2款直接总量确定机关，特殊种类指向第4款转致配套规定（`delegatedToCompanionRules`，与直接确定机关严格分离），普通内水为条内未列（`unlistedInArt30`）；
+2. 对全部类别 `w : QuotaWaterClass`，全称锁定八项输出字段，并显式复验普通海域、国家确定重要湖泊、特殊种类资源与非清单普通水库四分支：
+   - 普通海域与重要湖泊：条内管理路径与直接总量确定主体均成立；
+   - 特殊种类资源：条内存在第4款管理路径（`true`），但 `directAuthorityNamedInArt30` 及两读法直接主体状态均为 `.undetermined`（待核配套规定，既不等于 `.established` 亦不从转致推定 `.negated`）；
+   - 普通水库（`otherInlandWater`）：普遍读法与限缩读法在适用要求、条内路径满足性与直接主体状态上均分歧；
+3. 对全部类别全称证成两读法在全部三项比较维度上的精确分歧域均充要等价于 `w = .otherInlandWater`，并给出对应非空真 `Interpretation.DisagreeOn`。 -/
 theorem art30_other_inland_water_authority_gap_and_divergence :
     art2ScopeModel.expected (some .inlandWaters) .established = .established ∧
-    art30AuthorityModel.expected .marineJurisdictionalWaters = some .stateCouncilFisheriesDeptApprovedByCabinet ∧
-    art30AuthorityModel.expected .nationalImportantRiverOrLake = some .relevantProvincialGovernments ∧
-    art30AuthorityModel.expected .specialSpeciesResource = some .stateCouncilFisheriesDeptSpecialRules ∧
-    art30AuthorityModel.expected .otherInlandWater = none ∧
+    art30AuthorityModel.expected .marineJurisdictionalWaters =
+      .directQuotaAuthority .stateCouncilFisheriesDeptApprovedByCabinet ∧
+    art30AuthorityModel.expected .nationalImportantRiverOrLake =
+      .directQuotaAuthority .relevantProvincialGovernments ∧
+    art30AuthorityModel.expected .specialSpeciesResource = .delegatedToCompanionRules ∧
+    art30AuthorityModel.expected .otherInlandWater = .unlistedInArt30 ∧
     (∀ w : QuotaWaterClass,
-      (art30DualReadingsModel.expected w).universalRequiresAuthority = true ∧
-      (art30DualReadingsModel.expected w).scopedRequiresAuthority = (w != .otherInlandWater) ∧
-      (art30DualReadingsModel.expected w).hasTextualArt30Authority = (w != .otherInlandWater) ∧
-      (art30DualReadingsModel.expected w).universalReadingSatisfied = (w != .otherInlandWater) ∧
-      (art30DualReadingsModel.expected w).scopedReadingSatisfied = true) ∧
+      (art30DualReadingsModel.expected w).universalRequiresPath = true ∧
+      (art30DualReadingsModel.expected w).scopedRequiresPath = (w != .otherInlandWater) ∧
+      (art30DualReadingsModel.expected w).hasTextualManagementPath = (w != .otherInlandWater) ∧
+      (art30DualReadingsModel.expected w).directAuthorityNamedInArt30 =
+        (match w with
+         | .marineJurisdictionalWaters | .nationalImportantRiverOrLake => .established
+         | .specialSpeciesResource => .undetermined
+         | .otherInlandWater => .negated) ∧
+      (art30DualReadingsModel.expected w).universalManagementPathSatisfied = (w != .otherInlandWater) ∧
+      (art30DualReadingsModel.expected w).scopedManagementPathSatisfied = true ∧
+      (art30DualReadingsModel.expected w).universalDirectAuthorityMet =
+        (match w with
+         | .marineJurisdictionalWaters | .nationalImportantRiverOrLake => .established
+         | .specialSpeciesResource => .undetermined
+         | .otherInlandWater => .negated) ∧
+      (art30DualReadingsModel.expected w).scopedDirectAuthorityMet =
+        (match w with
+         | .specialSpeciesResource => .undetermined
+         | _ => .established)) ∧
+    (art30DualReadingsModel.expected .marineJurisdictionalWaters =
+      ⟨true, true, true, .established, true, true, .established, .established⟩) ∧
     (art30DualReadingsModel.expected .nationalImportantRiverOrLake =
-      ⟨true, true, true, true, true⟩) ∧
+      ⟨true, true, true, .established, true, true, .established, .established⟩) ∧
+    (art30DualReadingsModel.expected .specialSpeciesResource =
+      ⟨true, true, true, .undetermined, true, true, .undetermined, .undetermined⟩) ∧
     (art30DualReadingsModel.expected .otherInlandWater =
-      ⟨true, false, false, false, true⟩) ∧
+      ⟨true, false, false, .negated, false, true, .negated, .established⟩) ∧
     (∀ w : QuotaWaterClass,
-      ((art30DualReadingsModel.expected w).universalRequiresAuthority ≠
-       (art30DualReadingsModel.expected w).scopedRequiresAuthority) ↔ w = .otherInlandWater) ∧
+      ((art30DualReadingsModel.expected w).universalRequiresPath ≠
+       (art30DualReadingsModel.expected w).scopedRequiresPath) ↔ w = .otherInlandWater) ∧
     (∀ w : QuotaWaterClass,
-      ((art30DualReadingsModel.expected w).universalReadingSatisfied ≠
-       (art30DualReadingsModel.expected w).scopedReadingSatisfied) ↔ w = .otherInlandWater) ∧
+      ((art30DualReadingsModel.expected w).universalManagementPathSatisfied ≠
+       (art30DualReadingsModel.expected w).scopedManagementPathSatisfied) ↔ w = .otherInlandWater) ∧
+    (∀ w : QuotaWaterClass,
+      ((art30DualReadingsModel.expected w).universalDirectAuthorityMet ≠
+       (art30DualReadingsModel.expected w).scopedDirectAuthorityMet) ↔ w = .otherInlandWater) ∧
     Interpretation.DisagreeOn (fun _ : QuotaWaterClass => True)
-      (fun w => (art30DualReadingsModel.expected w).universalRequiresAuthority = true)
-      (fun w => (art30DualReadingsModel.expected w).scopedRequiresAuthority = true) ∧
+      (fun w => (art30DualReadingsModel.expected w).universalRequiresPath = true)
+      (fun w => (art30DualReadingsModel.expected w).scopedRequiresPath = true) ∧
     Interpretation.DisagreeOn (fun _ : QuotaWaterClass => True)
-      (fun w => (art30DualReadingsModel.expected w).universalReadingSatisfied = true)
-      (fun w => (art30DualReadingsModel.expected w).scopedReadingSatisfied = true) := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
+      (fun w => (art30DualReadingsModel.expected w).universalManagementPathSatisfied = true)
+      (fun w => (art30DualReadingsModel.expected w).scopedManagementPathSatisfied = true) ∧
+    Interpretation.DisagreeOn (fun _ : QuotaWaterClass => True)
+      (fun w => (art30DualReadingsModel.expected w).universalDirectAuthorityMet = .established)
+      (fun w => (art30DualReadingsModel.expected w).scopedDirectAuthorityMet = .established) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro w; cases w <;> decide
   · intro w; cases w <;> decide
   · intro w; cases w <;> decide
   · intro w; cases w <;> decide
   · refine ⟨.otherInlandWater, trivial, Or.inl ⟨rfl, by decide⟩⟩
+  · refine ⟨.otherInlandWater, trivial, Or.inr ⟨rfl, by decide⟩⟩
   · refine ⟨.otherInlandWater, trivial, Or.inr ⟨rfl, by decide⟩⟩
 
 /-- 跨省国家确定重要江河、湖泊捕捞限额总量协商输入（单位：精确吨或千克整数）。 -/

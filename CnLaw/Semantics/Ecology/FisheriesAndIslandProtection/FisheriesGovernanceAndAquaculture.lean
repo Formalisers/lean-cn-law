@@ -962,8 +962,14 @@ theorem art65_leap_year_and_fine_boundary :
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 0).art65p2RevokeAndFineTriggered = .established ∧
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 0).art65p2FineAdmissible = true ∧
     (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 5_000_000).art65p2FineAdmissible = true ∧
-    (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 5_000_001).art65p2FineAdmissible = false := by
-  decide
+    (art65Model.expected .negated .negated .established ⟨2027, 5, 1⟩ ⟨2028, 5, 1⟩ .established 5_000_001).art65p2FineAdmissible = false ∧
+    (∀ u p1 nj s c p2 f,
+      ((art65Model.expected u p1 nj s c p2 f).art65p1ForceDemolish = .established ↔
+        u = .established ∧ p1 = .established) ∧
+      ((art65Model.expected u p1 nj s c p2 f).art65p2FineAdmissible = true ↔ f ≤ 5_000_000)) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro u p1 nj s c p2 f
+  exact ⟨FactStatus.and_eq_established_iff u p1, by simp [art65Model]⟩
 
 /-- 第66条：无证生产苗种或生产经营未经审定新品种（1—10倍苗种价值必处罚款）与未保存记录（逾期2,000—20,000元必处）。 -/
 @[legal_model] def art66p1FineAdmissibleFen (seedlingValueFen fineFen : Nat) : Bool :=
@@ -1057,7 +1063,14 @@ theorem art67_fine_tier_boundaries :
     art67Model.expected .escapeRiskSevere 9_999_999 = false ∧
     art67Model.expected .escapeRiskSevere 10_000_000 = true ∧
     art67Model.expected .escapeRiskSevere 50_000_000 = true ∧
-    art67Model.expected .escapeRiskSevere 50_000_001 = false := by
-  decide
+    art67Model.expected .escapeRiskSevere 50_000_001 = false ∧
+    (∀ (t : Art67PenaltyTier) (f : Nat),
+      art67Model.expected t f = true ↔
+        match t with
+        | .overdueFilingOrPlan => 0 < f ∧ f ≤ 5_000_000
+        | .escapeRiskOrdinary => 5_000_000 ≤ f ∧ f ≤ 10_000_000
+        | .escapeRiskSevere => 10_000_000 ≤ f ∧ f ≤ 50_000_000) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro t f; cases t <;> simp [art67Model, art67FineAdmissibleFen]
 
 end CnLaw.Semantics.Ecology.FisheriesAndIslandProtection.FisheriesGovernanceAndAquaculture

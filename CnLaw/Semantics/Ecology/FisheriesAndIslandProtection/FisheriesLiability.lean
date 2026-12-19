@@ -162,8 +162,16 @@ theorem art69_bounds_and_six_calendar_months :
     (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 5, 1⟩ ⟨2026, 11, 1⟩) = (true, .established) ∧
     (art69Model.expected .breachTermsOrdinary 10_000_000 ⟨2026, 5, 1⟩ ⟨2026, 11, 2⟩) = (true, .negated) ∧
     (art69Model.expected .breachTermsSerious 10_000_000 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = true ∧
-    (art69Model.expected .breachTermsSerious 100_000_000 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = true := by
-  decide
+    (art69Model.expected .breachTermsSerious 100_000_000 ⟨2026, 5, 1⟩ ⟨2026, 5, 1⟩).1 = true ∧
+    (∀ (t : Art69Tier) (f : Nat) (s e : Ymd),
+      (art69Model.expected t f s e).1 = true ↔
+        match t with
+        | .unlicensedOrdinary => 0 < f ∧ f ≤ 20_000_000
+        | .unlicensedSerious => 20_000_000 ≤ f ∧ f ≤ 200_000_000
+        | .breachTermsOrdinary => 0 < f ∧ f ≤ 10_000_000
+        | .breachTermsSerious => 10_000_000 ≤ f ∧ f ≤ 100_000_000) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro t f s e; cases t <;> simp [art69Model, art69FineAndSuspensionCheck]
 
 /-- 第70条：涂改、伪造、变造、买卖、出租、出借或者以其他形式转让捕捞许可证（7类行为，必处1—10万元）。 -/
 @[legal_model, legal_non_action] inductive Art70LicenseAbuse where
@@ -413,8 +421,21 @@ theorem art75_shared_endpoint_and_bounds (g : Art75OffenseKind → FactStatus) :
     (art75Model.expected g false 5_000_001).2 = false ∧
     (art75Model.expected g true 4_999_999).2 = false ∧
     (art75Model.expected g true 20_000_000).2 = true ∧
-    (art75Model.expected g true 20_000_001).2 = false := by
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    (art75Model.expected g true 20_000_001).2 = false ∧
+    (∀ (serious : Bool) (f : Nat),
+      ((art75Model.expected g serious f).1 = .established ↔
+        g .safetyEquipmentDeficient = .established ∨ g .insufficientQualifiedCrew = .established ∨
+        g .exceededCertifiedZone = .established ∨ g .tamperedNavData = .established) ∧
+      ((art75Model.expected g serious f).2 = true ↔
+        if serious then 5_000_000 ≤ f ∧ f ≤ 20_000_000 else 0 < f ∧ f ≤ 5_000_000)) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro serious f
+  constructor
+  · change (((g .safetyEquipmentDeficient).or (g .insufficientQualifiedCrew)).or
+      (g .exceededCertifiedZone)).or (g .tamperedNavData) = .established ↔ _
+    cases g .safetyEquipmentDeficient <;> cases g .insufficientQualifiedCrew <;>
+      cases g .exceededCertifiedZone <;> cases g .tamperedNavData <;> decide
+  · cases serious <;> simp [art75Model]
 
 /-! ## 第三部分：炸毒电鱼、涉渔水工程双罚、开放水域放生与涉外违法（第77、79—82条） -/
 
@@ -465,8 +486,15 @@ theorem art77_zero_and_tier_endpoints :
     art77Model.expected .useSerious 200_000_000 = true ∧
     art77Model.expected .carryDevicesOnly 0 = true ∧
     art77Model.expected .carryDevicesOnly 10_000_000 = true ∧
-    art77Model.expected .carryDevicesOnly 10_000_001 = false := by
-  decide
+    art77Model.expected .carryDevicesOnly 10_000_001 = false ∧
+    (∀ (t : Art77Tier) (f : Nat),
+      art77Model.expected t f = true ↔
+        match t with
+        | .useOrdinary => 0 < f ∧ f ≤ 20_000_000
+        | .useSerious => 20_000_000 ≤ f ∧ f ≤ 200_000_000
+        | .carryDevicesOnly => f ≤ 10_000_000) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro t f; cases t <;> simp [art77Model, art77FineAdmissible]
 
 /-- 第79条：重要渔业水域工程未落实保护设施（双罚制：单位5万—100万、直接责任人员5万—20万；拒不改正单位升级100万—200万+报批停产停业；逾期代为治理）。 -/
 @[legal_model] structure Art79PenaltyCheck where
@@ -506,8 +534,18 @@ theorem art79_dual_fine_and_escalation_endpoints :
     (art79Model.expected false false 100_000_001 5_000_000).unitFineAdmissible = false ∧
     (art79Model.expected true true 99_999_999 5_000_000).unitFineAdmissible = false ∧
     (art79Model.expected true true 200_000_000 20_000_001).personFineAdmissible = false ∧
-    (art79Model.expected true true 200_000_000 20_000_000).canProposeShutdown = true := by
-  decide
+    (art79Model.expected true true 200_000_000 20_000_000).canProposeShutdown = true ∧
+    (∀ (refused overdue : Bool) (uFine pFine : Nat),
+      ((art79Model.expected refused overdue uFine pFine).unitFineAdmissible = true ↔
+        if refused then 100_000_000 ≤ uFine ∧ uFine ≤ 200_000_000
+        else 5_000_000 ≤ uFine ∧ uFine ≤ 100_000_000) ∧
+      ((art79Model.expected refused overdue uFine pFine).personFineAdmissible = true ↔
+        5_000_000 ≤ pFine ∧ pFine ≤ 20_000_000) ∧
+      (art79Model.expected refused overdue uFine pFine).canProposeShutdown = refused ∧
+      (art79Model.expected refused overdue uFine pFine).substituteRemediationAvailable = overdue) := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  intro refused overdue uFine pFine
+  cases refused <;> simp [art79Model]
 
 /-- 第80条：禁用投入品、保护区新建扩建排污口或造成生态破坏/渔业污染事故的跨法转致。 -/
 @[legal_model] def art80CrossLawRedirectModel :

@@ -366,8 +366,15 @@ theorem art64_report_handling_iff (f cg h : FactStatus) :
 theorem art83_coast_guard_cannot_directly_revoke_license :
     art83CompetenceModel.expected .coastGuardAgency true false = true ∧
     art83CompetenceModel.expected .coastGuardAgency true true = false ∧
-    art83CompetenceModel.expected .licenseIssuingOrgan true true = true := by
-  decide
+    art83CompetenceModel.expected .licenseIssuingOrgan true true = true ∧
+    (∀ (b : PenaltyDecidingBody) (isCg needsRev : Bool),
+      art83CompetenceModel.expected b isCg needsRev = true ↔
+        if isCg && needsRev then b = .licenseIssuingOrgan
+        else if isCg then b = .coastGuardAgency
+        else b = .fisheriesEnforcementAgency) := by
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  intro b isCg needsRev
+  cases b <;> cases isCg <;> cases needsRev <;> decide
 
 /-- 第83条第2款当场处罚相对人类型。 -/
 @[legal_model, legal_non_action] inductive OnTheSpotSubject where
