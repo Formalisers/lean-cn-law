@@ -471,37 +471,62 @@ theorem art5_p1_citizen_equality_iff (isCitizen equalBeforeLaw : FactStatus) :
     (isCitizen ≠ .established → art5p1Ref.expected isCitizen equalBeforeLaw = .undetermined) := by
   cases isCitizen <;> cases equalBeforeLaw <;> decide
 
-/-- 全称性质：第5条双款全输出刻画，分别给出公民平等、各民族平等合规与禁止条款违反的充要条件，以及未决状态保持。 -/
+/-- 全称性质：第5条双款全输出三值完整刻画，分别给出公民平等、禁止条款违反与各民族平等合规的成立与否定充要条件，以及非公民/未决身份保持。 -/
 theorem art5_prohibition_iff (f : Art5Facts) :
     ((art5Model.expected f).citizenEqualityStatus = .established ↔
       f.isPrcCitizen = .established ∧ f.treatedEquallyBeforeLaw = .established) ∧
+    ((art5Model.expected f).citizenEqualityStatus = .negated ↔
+      f.isPrcCitizen = .established ∧ f.treatedEquallyBeforeLaw = .negated) ∧
     ((art5Model.expected f).prohibitionViolated = .established ↔
       f.prohibitedActOccurred .discrimination = .established ∨
       f.prohibitedActOccurred .oppression = .established) ∧
+    ((art5Model.expected f).prohibitionViolated = .negated ↔
+      f.prohibitedActOccurred .discrimination = .negated ∧
+      f.prohibitedActOccurred .oppression = .negated) ∧
     ((art5Model.expected f).ethnicEqualityCompliant = .established ↔
       f.ethnicGroupEqualityRespected = .established ∧
       f.prohibitedActOccurred .discrimination = .negated ∧
       f.prohibitedActOccurred .oppression = .negated) ∧
-    (f.isPrcCitizen = .undetermined → (art5Model.expected f).citizenEqualityStatus = .undetermined) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
+    ((art5Model.expected f).ethnicEqualityCompliant = .negated ↔
+      f.ethnicGroupEqualityRespected = .negated ∨
+      f.prohibitedActOccurred .discrimination = .established ∨
+      f.prohibitedActOccurred .oppression = .established) ∧
+    (f.isPrcCitizen ≠ .established → (art5Model.expected f).citizenEqualityStatus = .undetermined) := by
+  have hnotEst : ∀ s : FactStatus, s.not = .established ↔ s = .negated := by
+    intro s; cases s <;> decide
+  have hnotNeg : ∀ s : FactStatus, s.not = .negated ↔ s = .established := by
+    intro s; cases s <;> decide
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · change (match f.isPrcCitizen with
       | .established => f.treatedEquallyBeforeLaw
       | .negated | .undetermined => .undetermined) = .established ↔ _
     cases f.isPrcCitizen <;> simp
+  · change (match f.isPrcCitizen with
+      | .established => f.treatedEquallyBeforeLaw
+      | .negated | .undetermined => .undetermined) = .negated ↔ _
+    cases f.isPrcCitizen <;> simp
   · change factAny [f.prohibitedActOccurred .discrimination, f.prohibitedActOccurred .oppression] = .established ↔ _
     rw [factAny_eq_established_iff]
     simp [eq_comm]
+  · change factAny [f.prohibitedActOccurred .discrimination, f.prohibitedActOccurred .oppression] = .negated ↔ _
+    rw [factAny_eq_negated_iff]
+    simp
   · change f.ethnicGroupEqualityRespected.and
       (factAny [f.prohibitedActOccurred .discrimination, f.prohibitedActOccurred .oppression]).not = .established ↔ _
-    have hnot : ∀ s : FactStatus, s.not = .established ↔ s = .negated := by
-      intro s; cases s <;> decide
-    rw [FactStatus.and_eq_established_iff, hnot, factAny_eq_negated_iff]
+    rw [FactStatus.and_eq_established_iff, hnotEst, factAny_eq_negated_iff]
     simp
-  · intro h
+  · change f.ethnicGroupEqualityRespected.and
+      (factAny [f.prohibitedActOccurred .discrimination, f.prohibitedActOccurred .oppression]).not = .negated ↔ _
+    rw [factAnd_eq_negated_iff, hnotNeg, factAny_eq_established_iff]
+    simp [eq_comm]
+  · intro hne
     change (match f.isPrcCitizen with
       | .established => f.treatedEquallyBeforeLaw
       | .negated | .undetermined => .undetermined) = .undetermined
-    rw [h]
+    cases hc : f.isPrcCitizen with
+    | established => exact absurd hc hne
+    | negated => rfl
+    | undetermined => rfl
 
 /-- 边界定理：即使第1款公民身份为否定或未查明，对任何民族实施歧视仍明确触发第2款禁令违反并否定民族平等合规。 -/
 theorem art5_discrimination_violates_regardless_of_citizenship
@@ -580,23 +605,32 @@ theorem art5_discrimination_violates_regardless_of_citizenship
   art6Axes.withExpected evalArt6
     (conclusion := "增进共同性与尊重包容差异性为合取要求，破坏民族团结与制造民族分裂为析取禁止条件。")
 
-/-- 全称性质：第6条国家双向平衡与禁止条款全输出充要条件，及未决事实保持性质。 -/
+/-- 全称性质：第6条国家双向平衡与禁止条款全输出三值完整充要刻画。 -/
 theorem art6_balance_and_prohibition_iff (f : Art6Facts) :
     ((art6Model.expected f).stateBalanceCompliant = .established ↔
       f.balanceFulfilled .enhanceCommonality = .established ∧
       f.balanceFulfilled .respectAndIncludeDiversity = .established ∧
       f.promotesMutualHelpAndHarmony = .established) ∧
+    ((art6Model.expected f).stateBalanceCompliant = .negated ↔
+      f.balanceFulfilled .enhanceCommonality = .negated ∨
+      f.balanceFulfilled .respectAndIncludeDiversity = .negated ∨
+      f.promotesMutualHelpAndHarmony = .negated) ∧
     ((art6Model.expected f).prohibitionViolated = .established ↔
       f.prohibitedConductOccurred .undermineEthnicUnity = .established ∨
       f.prohibitedConductOccurred .createEthnicSeparatism = .established) ∧
     ((art6Model.expected f).prohibitionViolated = .negated ↔
       f.prohibitedConductOccurred .undermineEthnicUnity = .negated ∧
       f.prohibitedConductOccurred .createEthnicSeparatism = .negated) := by
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · change (FactStatus.all [f.balanceFulfilled .enhanceCommonality,
         f.balanceFulfilled .respectAndIncludeDiversity]).and
       f.promotesMutualHelpAndHarmony = .established ↔ _
     simp [FactStatus.all, FactStatus.and_eq_established_iff, and_assoc]
+  · change (FactStatus.all [f.balanceFulfilled .enhanceCommonality,
+        f.balanceFulfilled .respectAndIncludeDiversity]).and
+      f.promotesMutualHelpAndHarmony = .negated ↔ _
+    rw [factAnd_eq_negated_iff, factAll_eq_negated_iff]
+    simp [or_assoc, eq_comm]
   · change factAny [f.prohibitedConductOccurred .undermineEthnicUnity,
         f.prohibitedConductOccurred .createEthnicSeparatism] = .established ↔ _
     rw [factAny_eq_established_iff]
@@ -933,21 +967,30 @@ theorem art9_rule_of_law_iff (f : Art9Facts) :
   art10Pretexts.withExpected evalArt10
     (conclusion := "第1款仅约束中华人民共和国公民，须同时维护国家统一、民族团结及主权、安全、发展三项利益；第2款反外部势力干涉与敌对行为不以行为人公民身份为要件。")
 
-/-- 全称性质：第10条双款全输出充要刻画（第1款公民义务与第2款反外部势力干涉/敌对行为），以及公民身份未决保持。 -/
+/-- 全称性质：第10条双款全输出三值完整充要刻画（第1款公民义务、第2款反外部势力干涉/敌对行为的成立与否定充要条件，以及非公民/未决身份保持）。 -/
 theorem art10_citizen_duty_iff (f : Art10Facts) :
     ((art10Model.expected f).citizenDutyCompliant = .established ↔
       f.isPrcCitizen = .established ∧
       f.upholdsUnityAndSolidarity = .established ∧
       (∀ i : Art10StateInterest, f.upholdsInterest i = .established)) ∧
+    ((art10Model.expected f).citizenDutyCompliant = .negated ↔
+      f.isPrcCitizen = .established ∧
+      (f.upholdsUnityAndSolidarity = .negated ∨
+        ∃ i : Art10StateInterest, f.upholdsInterest i = .negated)) ∧
     ((art10Model.expected f).opposedExternalActDetected = .established ↔
       f.externalInterference = .established ∨
       (f.targetsPrc = .established ∧
         (∃ p : Art10Pretext, f.usesPretext p = .established) ∧
         (∃ a : Art10HostileAct, f.commitsHostileAct a = .established))) ∧
-    (f.isPrcCitizen = .undetermined → (art10Model.expected f).citizenDutyCompliant = .undetermined) := by
+    ((art10Model.expected f).opposedExternalActDetected = .negated ↔
+      f.externalInterference = .negated ∧
+      (f.targetsPrc = .negated ∨
+        (∀ p : Art10Pretext, f.usesPretext p = .negated) ∨
+        (∀ a : Art10HostileAct, f.commitsHostileAct a = .negated))) ∧
+    (f.isPrcCitizen ≠ .established → (art10Model.expected f).citizenDutyCompliant = .undetermined) := by
   have hor : ∀ a b : FactStatus, a.or b = .established ↔ a = .established ∨ b = .established := by
     intro a b; cases a <;> cases b <;> decide
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · change (match f.isPrcCitizen with
       | .established =>
         f.upholdsUnityAndSolidarity.and (FactStatus.all (art10Interests.expected.map f.upholdsInterest))
@@ -966,6 +1009,25 @@ theorem art10_citizen_duty_iff (f : Art10Facts) :
         refine ⟨hu, fun x hx => ?_⟩
         rcases List.mem_map.mp hx with ⟨i, _, rfl⟩
         exact hall i
+  · change (match f.isPrcCitizen with
+      | .established =>
+        f.upholdsUnityAndSolidarity.and (FactStatus.all (art10Interests.expected.map f.upholdsInterest))
+      | .negated | .undetermined => .undetermined) = .negated ↔ _
+    cases hcit : f.isPrcCitizen with
+    | negated => simp
+    | undetermined => simp
+    | established =>
+      simp only [true_and, factAnd_eq_negated_iff, factAll_eq_negated_iff,
+        art10Interests, Edition.Family.literalModel, LegalModel.literal]
+      constructor
+      · rintro (hu | ⟨x, hx, hxn⟩)
+        · exact Or.inl hu
+        · rcases List.mem_map.mp hx with ⟨i, _, rfl⟩
+          exact Or.inr ⟨i, hxn⟩
+      · rintro (hu | ⟨i, hi⟩)
+        · exact Or.inl hu
+        · refine Or.inr ⟨f.upholdsInterest i, List.mem_map.mpr ⟨i, ?_, rfl⟩, hi⟩
+          cases i <;> decide
   · change f.externalInterference.or
       (f.targetsPrc.and ((factAny (art10Pretexts.expected.map f.usesPretext)).and
         (factAny (art10HostileActs.expected.map f.commitsHostileAct)))) = .established ↔ _
@@ -983,12 +1045,33 @@ theorem art10_citizen_duty_iff (f : Art10Facts) :
           ⟨f.commitsHostileAct a, List.mem_map.mpr ⟨a, ?_, rfl⟩, ha⟩⟩
         · cases p <;> decide
         · cases a <;> decide
-  · intro h
+  · change f.externalInterference.or
+      (f.targetsPrc.and ((factAny (art10Pretexts.expected.map f.usesPretext)).and
+        (factAny (art10HostileActs.expected.map f.commitsHostileAct)))) = .negated ↔ _
+    simp only [FactStatus.or_eq_negated_iff, factAnd_eq_negated_iff, factAny_eq_negated_iff,
+      art10Pretexts, art10HostileActs, LegalModel.withExpected, Edition.Family.literalModel, LegalModel.literal]
+    constructor
+    · rintro ⟨he, ht | hp | ha⟩
+      · exact ⟨he, Or.inl ht⟩
+      · refine ⟨he, Or.inr (Or.inl fun p => hp (f.usesPretext p) (List.mem_map.mpr ⟨p, ?_, rfl⟩))⟩
+        cases p <;> decide
+      · refine ⟨he, Or.inr (Or.inr fun a => ha (f.commitsHostileAct a) (List.mem_map.mpr ⟨a, ?_, rfl⟩))⟩
+        cases a <;> decide
+    · rintro ⟨he, ht | hp | ha⟩
+      · exact ⟨he, Or.inl ht⟩
+      · refine ⟨he, Or.inr (Or.inl fun x hx => ?_)⟩
+        rcases List.mem_map.mp hx with ⟨p, _, rfl⟩; exact hp p
+      · refine ⟨he, Or.inr (Or.inr fun y hy => ?_)⟩
+        rcases List.mem_map.mp hy with ⟨a, _, rfl⟩; exact ha a
+  · intro hne
     change (match f.isPrcCitizen with
       | .established =>
         f.upholdsUnityAndSolidarity.and (FactStatus.all (art10Interests.expected.map f.upholdsInterest))
       | .negated | .undetermined => .undetermined) = .undetermined
-    rw [h]
+    cases hc : f.isPrcCitizen with
+    | established => exact absurd hc hne
+    | negated => rfl
+    | undetermined => rfl
 
 /-- 边界定理：非中国公民针对中华人民共和国借口人权实施遏制打压时，第1款公民义务保持未决，第2款反干涉反对情形明确成立。 -/
 theorem art10_non_citizen_external_act_triggers_p2

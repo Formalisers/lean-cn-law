@@ -145,6 +145,12 @@
   },
   {
     "law_id": "cn_02_055",
+    "article": "15",
+    "module": "CnLaw.Semantics.Constitutional.EthnicUnity.SpiritualHome",
+    "theorem": "CnLaw.Semantics.Constitutional.EthnicUnity.SpiritualHome.art15_p5_minority_language_iff"
+  },
+  {
+    "law_id": "cn_02_055",
     "article": "16",
     "module": "CnLaw.Semantics.Constitutional.EthnicUnity.SpiritualHome",
     "theorem": "CnLaw.Semantics.Constitutional.EthnicUnity.SpiritualHome.art16_school_compliance_iff"
@@ -295,6 +301,12 @@
   },
   {
     "law_id": "cn_02_055",
+    "article": "43",
+    "module": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards",
+    "theorem": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards.art43_body_tier_iff"
+  },
+  {
+    "law_id": "cn_02_055",
     "article": "44",
     "module": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards",
     "theorem": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards.art44_mass_org_duty_iff"
@@ -364,6 +376,12 @@
     "article": "56",
     "module": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards",
     "theorem": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards.art56_invalid_date_fail_closed"
+  },
+  {
+    "law_id": "cn_02_055",
+    "article": "56",
+    "module": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards",
+    "theorem": "CnLaw.Semantics.Constitutional.EthnicUnity.GovernanceAndSafeguards.art56_full_three_valued_iff"
   },
   {
     "law_id": "cn_02_055",

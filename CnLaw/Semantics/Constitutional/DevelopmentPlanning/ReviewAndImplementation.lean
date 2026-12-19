@@ -289,17 +289,39 @@ theorem art18_without_deputies_negates :
   art19Steps.withExpected evalArt19Procedure
     (conclusion := "允许代表团审查与专门委员会审查以任意先后完成，但须在其后依次完成提审查结果报告、主席团审议通过印发、全体会议表决。")
 
-/-- 全称性质：完整刻画第19条会议审查批准程序成立的充要条件，以及绕过主席团审议通过印发环节时在穷尽/非穷尽记录下的精确输出。 -/
+/-- 全称性质：三态完整刻画第19条会议审查批准程序（任意事件序列在记录完整与不完整下的成立、否定与未决充要条件，及绕过主席团审议通过印发环节时的边界）。 -/
 theorem art19_without_presidium_approval_negates (xs : List Art19SessionStep) (c : Bool) :
-    (art19Model.expected xs c = .established ↔
-      ([Art19SessionStep.delegationsReview, .committeesReview, .reportToPresidium,
+    let matched : Prop :=
+      [Art19SessionStep.delegationsReview, .committeesReview, .reportToPresidium,
           .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs ∨
         [Art19SessionStep.committeesReview, .delegationsReview, .reportToPresidium,
-          .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs)) ∧
+          .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs
+    (art19Model.expected xs c = .established ↔ matched) ∧
+    (art19Model.expected xs c = .negated ↔ ¬ matched ∧ c = true) ∧
+    (art19Model.expected xs c = .undetermined ↔ ¬ matched ∧ c = false) ∧
     (Art19SessionStep.presidiumAdoptAndDistribute ∉ xs →
       art19Model.expected xs true = .negated ∧ art19Model.expected xs false = .undetermined) := by
-  constructor
+  dsimp only
+  refine ⟨?_, ?_, ?_, ?_⟩
   · change evalArt19Procedure xs c = .established ↔ _
+    unfold evalArt19Procedure
+    by_cases h1 : [Art19SessionStep.delegationsReview, .committeesReview, .reportToPresidium,
+        .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs
+    · simp [h1]
+    · by_cases h2 : [Art19SessionStep.committeesReview, .delegationsReview, .reportToPresidium,
+          .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs
+      · simp [h1, h2]
+      · cases c <;> simp [h1, h2]
+  · change evalArt19Procedure xs c = .negated ↔ _
+    unfold evalArt19Procedure
+    by_cases h1 : [Art19SessionStep.delegationsReview, .committeesReview, .reportToPresidium,
+        .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs
+    · simp [h1]
+    · by_cases h2 : [Art19SessionStep.committeesReview, .delegationsReview, .reportToPresidium,
+          .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs
+      · simp [h1, h2]
+      · cases c <;> simp [h1, h2]
+  · change evalArt19Procedure xs c = .undetermined ↔ _
     unfold evalArt19Procedure
     by_cases h1 : [Art19SessionStep.delegationsReview, .committeesReview, .reportToPresidium,
         .presidiumAdoptAndDistribute, .plenaryVoteOnResolution].Sublist xs
@@ -464,7 +486,7 @@ theorem art23_annual_plan_iff (f : Art23AnnualPlanReq → FactStatus) :
       .related ⟨⟨.registered "cn_02_056", "2026-03-12", 24, "2"⟩,
         "国家级国土空间规划、专项规划、区域规划应当依据国家发展规划编制，并按规定适时调整。"⟩
         "第24条第2款规定国家级国土空间规划、专项规划、区域规划依据国家发展规划编制并按规定适时调整。"])
-    (externalFacts := ["是否依据国家发展规划编制、是否履行目录清单备案衔接机制及七方面是否全部协调一致。"])
+    (externalFacts := ["规划所属类别、国家级规划是否依据国家发展规划编制、是否触发按规定适时调整情形及是否已适时调整、是否履行目录清单备案衔接机制及七方面是否全部协调一致。"])
 
 @[legal_model] def art24AspectsMapping : LegalModel.EnumerationMapping art24Aspects :=
   art24Aspects.mapAtoms
@@ -476,56 +498,114 @@ theorem art23_annual_plan_iff (f : Art23AnnualPlanReq → FactStatus) :
      ("重大工程项目", .majorProjects),
      ("风险防控", .riskPreventionAndControl)]
 
-/-- 第24条规划衔接评估输入。 -/
+/-- 第24条第2款明列的三类国家级下位规划类别及其他各级各类规划辅助边界。 -/
+@[legal_model, legal_non_action] inductive Art24PlanCategory where
+  | nationalTerritorialSpatial
+  | nationalSpecial
+  | nationalRegional
+  | otherSubordinatePlan
+  deriving DecidableEq, Repr
+
+attribute [legal_auxiliary "用于区分第24条第2款明列的三类国家级规划之外的其他各级各类规划"]
+  Art24PlanCategory.otherSubordinatePlan
+
+@[legal_model] def art24NationalCategories : LegalModel (List Art24PlanCategory) :=
+  LegalModel.literal
+    ⟨⟨.registered "cn_02_056", "2026-03-12", 24, "2"⟩,
+     "国家级国土空间规划、专项规划、区域规划应当依据国家发展规划编制，并按规定适时调整。"⟩
+    "第24条第2款对国家级国土空间规划、专项规划、区域规划设定依据国家发展规划编制及按规定适时调整两项义务。"
+    "须调整而未按规定适时调整的判定否定，须调整但履行情况待证的保持未决，无须调整的该项不受影响。"
+    [.nationalTerritorialSpatial, .nationalSpecial, .nationalRegional]
+    (externalFacts := ["规划是否属于国家级国土空间/专项/区域规划、是否触发规定调整情形及是否已按规定适时调整。"])
+
+@[legal_model] def art24NationalCategoriesMapping :
+    LegalModel.EnumerationMapping art24NationalCategories :=
+  art24NationalCategories.mapAtoms
+    [("国土空间规划", .nationalTerritorialSpatial),
+     ("专项规划", .nationalSpecial),
+     ("区域规划", .nationalRegional)]
+
+/-- 第24条规划编制、适时调整与衔接协调评估输入。 -/
 @[legal_model] structure Art24Facts where
+  planCategory : Art24PlanCategory
   compiledOnNationalPlanBasis : FactStatus
+  adjustmentRequiredByRules : FactStatus
+  timelyAdjustedAsRequired : FactStatus
   catalogFilingAndInfoSharingMet : FactStatus
   aspectAligned : Art24AlignmentAspect → FactStatus
 
-/-- 判定下位规划编制与衔接协调是否完整符合第24条三款要求。 -/
+/-- 判定各级各类规划是否符合第24条三款要求：三类国家级规划额外核验第2款“依据国家发展规划编制”与“按规定适时调整”（须调未调为否、须调待证为待、无须调整不受影响）；其他各级各类规划按第3款核验目录清单备案共享与七方面协调一致。 -/
 @[legal_model] def evalArt24 (f : Art24Facts) : FactStatus :=
-  (f.compiledOnNationalPlanBasis.and f.catalogFilingAndInfoSharingMet).and
+  let p2Ok :=
+    match f.planCategory with
+    | .nationalTerritorialSpatial | .nationalSpecial | .nationalRegional =>
+      let adjOk :=
+        match f.adjustmentRequiredByRules with
+        | .established => f.timelyAdjustedAsRequired
+        | .negated => .established
+        | .undetermined => .undetermined
+      f.compiledOnNationalPlanBasis.and adjOk
+    | .otherSubordinatePlan => .established
+  (p2Ok.and f.catalogFilingAndInfoSharingMet).and
     (FactStatus.all (art24Aspects.expected.map f.aspectAligned))
 
 @[legal_model] def art24Model : LegalModel (Art24Facts → FactStatus) :=
   art24Aspects.withExpected evalArt24
-    (conclusion := "须依据国家发展规划编制、履行目录清单备案与信息共享制度，并在全部七方面保持协调一致。")
+    (conclusion := "三类国家级下位规划须依据国家发展规划编制并在规定要求调整时适时调整；各级各类规划均须履行目录清单备案与信息共享制度，并在全部七方面保持协调一致。")
 
-/-- 全称性质：第24条规划衔接与七方面协调一致三值完整刻画。 -/
+/-- 全称性质：第24条按规划类别与是否应调分支的完整三值充要刻画。 -/
 theorem art24_plan_alignment_iff (f : Art24Facts) :
+    let isNationalP2 : Prop :=
+      f.planCategory = .nationalTerritorialSpatial ∨
+      f.planCategory = .nationalSpecial ∨
+      f.planCategory = .nationalRegional
     (art24Model.expected f = .established ↔
-      f.compiledOnNationalPlanBasis = .established ∧
+      (isNationalP2 →
+        f.compiledOnNationalPlanBasis = .established ∧
+        (f.adjustmentRequiredByRules = .negated ∨
+          (f.adjustmentRequiredByRules = .established ∧
+            f.timelyAdjustedAsRequired = .established))) ∧
       f.catalogFilingAndInfoSharingMet = .established ∧
       (∀ a : Art24AlignmentAspect, f.aspectAligned a = .established)) ∧
     (art24Model.expected f = .negated ↔
-      f.compiledOnNationalPlanBasis = .negated ∨
+      (isNationalP2 ∧
+        (f.compiledOnNationalPlanBasis = .negated ∨
+          (f.adjustmentRequiredByRules = .established ∧
+            f.timelyAdjustedAsRequired = .negated))) ∨
       f.catalogFilingAndInfoSharingMet = .negated ∨
       (∃ a : Art24AlignmentAspect, f.aspectAligned a = .negated)) := by
+  dsimp only
+  have hmem : ∀ a : Art24AlignmentAspect, a ∈ art24Aspects.expected := by
+    intro a; simp only [art24Aspects, LegalModel.literal]; cases a <;> decide
+  have hallEst : FactStatus.all (art24Aspects.expected.map f.aspectAligned) = .established ↔
+      ∀ a : Art24AlignmentAspect, f.aspectAligned a = .established := by
+    rw [FactStatus.all_eq_established_iff]
+    constructor
+    · intro h a; exact h (f.aspectAligned a) (List.mem_map.mpr ⟨a, hmem a, rfl⟩)
+    · intro h x hx; rcases List.mem_map.mp hx with ⟨a, _, rfl⟩; exact h a
+  have hallNeg : FactStatus.all (art24Aspects.expected.map f.aspectAligned) = .negated ↔
+      ∃ a : Art24AlignmentAspect, f.aspectAligned a = .negated := by
+    rw [factAll_eq_negated_iff]
+    constructor
+    · rintro ⟨x, hx, hxn⟩; rcases List.mem_map.mp hx with ⟨a, _, rfl⟩; exact ⟨a, hxn⟩
+    · rintro ⟨a, ha⟩; exact ⟨f.aspectAligned a, List.mem_map.mpr ⟨a, hmem a, rfl⟩, ha⟩
   constructor
   · change evalArt24 f = .established ↔ _
-    simp only [evalArt24, FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
-      art24Aspects, LegalModel.literal, and_assoc]
-    constructor
-    · rintro ⟨hc, hf, hall⟩
-      refine ⟨hc, hf, fun a => hall (f.aspectAligned a) (List.mem_map.mpr ⟨a, ?_, rfl⟩)⟩
-      cases a <;> decide
-    · rintro ⟨hc, hf, hall⟩
-      refine ⟨hc, hf, fun x hx => ?_⟩
-      rcases List.mem_map.mp hx with ⟨a, _, rfl⟩
-      exact hall a
+    unfold evalArt24
+    cases hc : f.planCategory with
+    | otherSubordinatePlan =>
+      simp [FactStatus.and_eq_established_iff, hallEst]
+    | nationalTerritorialSpatial | nationalSpecial | nationalRegional =>
+      cases hreq : f.adjustmentRequiredByRules <;>
+        simp [FactStatus.and_eq_established_iff, hallEst, and_assoc]
   · change evalArt24 f = .negated ↔ _
-    simp only [evalArt24, factAnd_eq_negated_iff, factAll_eq_negated_iff,
-      art24Aspects, LegalModel.literal, or_assoc]
-    constructor
-    · rintro (hc | hf | ⟨x, hx, hxn⟩)
-      · exact Or.inl hc
-      · exact Or.inr (Or.inl hf)
-      · rcases List.mem_map.mp hx with ⟨a, _, rfl⟩; exact Or.inr (Or.inr ⟨a, hxn⟩)
-    · rintro (hc | hf | ⟨a, ha⟩)
-      · exact Or.inl hc
-      · exact Or.inr (Or.inl hf)
-      · refine Or.inr (Or.inr ⟨f.aspectAligned a, List.mem_map.mpr ⟨a, ?_, rfl⟩, ha⟩)
-        cases a <;> decide
+    unfold evalArt24
+    cases hc : f.planCategory with
+    | otherSubordinatePlan =>
+      simp [factAnd_eq_negated_iff, hallNeg]
+    | nationalTerritorialSpatial | nationalSpecial | nationalRegional =>
+      cases hreq : f.adjustmentRequiredByRules <;>
+        simp [factAnd_eq_negated_iff, hallNeg, or_assoc]
 
 /-! ## 第25条：十类宏观政策协同与取向一致性 -/
 
@@ -837,7 +917,9 @@ example : art19Model.expected [.delegationsReview, .reportToPresidium, .committe
     .presidiumAdoptAndDistribute, .plenaryVoteOnResolution] true = .negated := by decide
 example : art22Model.expected (fun _ => .established) = .established := by decide
 example : art23Model.expected (fun _ => .established) = .established := by decide
-example : art24Model.expected ⟨.established, .established, fun _ => .established⟩ = .established := by decide
+example : art24Model.expected ⟨.nationalSpecial, .established, .negated, .negated, .established, fun _ => .established⟩ = .established := by decide
+example : art24Model.expected ⟨.nationalSpecial, .established, .established, .negated, .established, fun _ => .established⟩ = .negated := by decide
+example : art24Model.expected ⟨.nationalSpecial, .established, .established, .undetermined, .established, fun _ => .established⟩ = .undetermined := by decide
 example : art25Model.expected ⟨fun _ => .established, .established⟩ = .established := by decide
 example : art26Model.expected ⟨.established, .established, .ecoEnvironment, .established⟩ = .established := by decide
 example : art27Model.expected ⟨fun _ => .established, fun _ => .established, .negated⟩ = (.established, .negated) := by decide

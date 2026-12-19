@@ -231,17 +231,24 @@ theorem art11_five_identities_iff (f : Art11Facts) :
   art12Symbols.withExpected evalArt12
     (conclusion := "第1款要求国家完整开展五史教育与五观引导；第2款对中华人民共和国公民课以维护国家象征标志尊严等义务。")
 
-/-- 全称性质：第12条双款全输出充要刻画（第1款国家宣传教育与第2款公民维护国家象征标志尊严），及公民身份未决保持。 -/
+/-- 全称性质：第12条双款全输出三值完整充要刻画（第1款国家宣传教育与第2款公民维护国家象征标志尊严的成立与否定充要条件，及非公民/未决身份保持）。 -/
 theorem art12_education_iff (f : Art12Facts) :
     ((art12Model.expected f).stateEducationCompliant = .established ↔
       (∀ h : FiveHistories, f.historyEducated h = .established) ∧
       (∀ v : FiveViews, f.viewGuided v = .established)) ∧
+    ((art12Model.expected f).stateEducationCompliant = .negated ↔
+      (∃ h : FiveHistories, f.historyEducated h = .negated) ∨
+      (∃ v : FiveViews, f.viewGuided v = .negated)) ∧
     ((art12Model.expected f).citizenSymbolDutyCompliant = .established ↔
       f.isPrcCitizen = .established ∧
       f.enhancesStateConsciousnessAndPatriotism = .established ∧
       (∀ s : NationalSymbolKind, f.upholdsSymbolDignity s = .established)) ∧
-    (f.isPrcCitizen = .undetermined → (art12Model.expected f).citizenSymbolDutyCompliant = .undetermined) := by
-  refine ⟨?_, ?_, ?_⟩
+    ((art12Model.expected f).citizenSymbolDutyCompliant = .negated ↔
+      f.isPrcCitizen = .established ∧
+      (f.enhancesStateConsciousnessAndPatriotism = .negated ∨
+        ∃ s : NationalSymbolKind, f.upholdsSymbolDignity s = .negated)) ∧
+    (f.isPrcCitizen ≠ .established → (art12Model.expected f).citizenSymbolDutyCompliant = .undetermined) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · change (FactStatus.all (art12Histories.expected.map f.historyEducated)).and
       (FactStatus.all (art12Views.expected.map f.viewGuided)) = .established ↔ _
     simp only [FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
@@ -256,6 +263,19 @@ theorem art12_education_iff (f : Art12Facts) :
       refine ⟨fun x hx => ?_, fun y hy => ?_⟩
       · rcases List.mem_map.mp hx with ⟨h, _, rfl⟩; exact hh h
       · rcases List.mem_map.mp hy with ⟨v, _, rfl⟩; exact hv v
+  · change (FactStatus.all (art12Histories.expected.map f.historyEducated)).and
+      (FactStatus.all (art12Views.expected.map f.viewGuided)) = .negated ↔ _
+    simp only [factAnd_eq_negated_iff, factAll_eq_negated_iff,
+      art12Histories, art12Views, LegalModel.withExpected, Edition.Family.literalModel, LegalModel.literal]
+    constructor
+    · rintro (⟨x, hx, hxn⟩ | ⟨y, hy, hyn⟩)
+      · rcases List.mem_map.mp hx with ⟨h, _, rfl⟩; exact Or.inl ⟨h, hxn⟩
+      · rcases List.mem_map.mp hy with ⟨v, _, rfl⟩; exact Or.inr ⟨v, hyn⟩
+    · rintro (⟨h, hh⟩ | ⟨v, hv⟩)
+      · refine Or.inl ⟨f.historyEducated h, List.mem_map.mpr ⟨h, ?_, rfl⟩, hh⟩
+        cases h <;> decide
+      · refine Or.inr ⟨f.viewGuided v, List.mem_map.mpr ⟨v, ?_, rfl⟩, hv⟩
+        cases v <;> decide
   · change (match f.isPrcCitizen with
       | .established =>
         f.enhancesStateConsciousnessAndPatriotism.and
@@ -275,13 +295,35 @@ theorem art12_education_iff (f : Art12Facts) :
         refine ⟨he, fun x hx => ?_⟩
         rcases List.mem_map.mp hx with ⟨s, _, rfl⟩
         exact hall s
-  · intro h
+  · change (match f.isPrcCitizen with
+      | .established =>
+        f.enhancesStateConsciousnessAndPatriotism.and
+          (FactStatus.all (art12Symbols.expected.map f.upholdsSymbolDignity))
+      | .negated | .undetermined => .undetermined) = .negated ↔ _
+    cases hcit : f.isPrcCitizen with
+    | negated => simp
+    | undetermined => simp
+    | established =>
+      simp only [true_and, factAnd_eq_negated_iff, factAll_eq_negated_iff,
+        art12Symbols, Edition.Family.literalModel, LegalModel.literal]
+      constructor
+      · rintro (he | ⟨x, hx, hxn⟩)
+        · exact Or.inl he
+        · rcases List.mem_map.mp hx with ⟨s, _, rfl⟩; exact Or.inr ⟨s, hxn⟩
+      · rintro (he | ⟨s, hs⟩)
+        · exact Or.inl he
+        · refine Or.inr ⟨f.upholdsSymbolDignity s, List.mem_map.mpr ⟨s, ?_, rfl⟩, hs⟩
+          cases s <;> decide
+  · intro hne
     change (match f.isPrcCitizen with
       | .established =>
         f.enhancesStateConsciousnessAndPatriotism.and
           (FactStatus.all (art12Symbols.expected.map f.upholdsSymbolDignity))
       | .negated | .undetermined => .undetermined) = .undetermined
-    rw [h]
+    cases hc : f.isPrcCitizen with
+    | established => exact absurd hc hne
+    | negated => rfl
+    | undetermined => rfl
 
 /-! ## 第13条：中华文化传承发展与文化资源保护利用 -/
 
@@ -496,21 +538,36 @@ theorem art13_p3_duties_iff (f : Art13P3Facts) :
   art14Prohibited.withExpected evalArt14P3
     (conclusion := "公民实施侮辱、贬损、亵渎任一行为即触发第14条第3款禁止条款违反并否定合规。")
 
-/-- 全称性质：第14条第3款全输出充要刻画（合规状态、禁令违反及公民身份非成立时两项均保持未决）。 -/
+/-- 全称性质：第14条第3款全输出三值完整充要刻画（禁令违反与合规状态的成立、否定充要条件，及公民身份非成立时两项均保持未决）。 -/
 theorem art14_p3_violation_iff (f : Art14P3Facts) :
     ((art14P3Model.expected f).prohibitionViolated = .established ↔
       f.isPrcCitizen = .established ∧
       (f.committedProhibitedAct .insult = .established ∨
         f.committedProhibitedAct .disparage = .established ∨
         f.committedProhibitedAct .desecrate = .established)) ∧
+    ((art14P3Model.expected f).prohibitionViolated = .negated ↔
+      f.isPrcCitizen = .established ∧
+      f.committedProhibitedAct .insult = .negated ∧
+      f.committedProhibitedAct .disparage = .negated ∧
+      f.committedProhibitedAct .desecrate = .negated) ∧
     ((art14P3Model.expected f).dutyCompliant = .established ↔
       f.isPrcCitizen = .established ∧
       f.upholdsImageAndHistory = .established ∧
       f.committedProhibitedAct .insult = .negated ∧
       f.committedProhibitedAct .disparage = .negated ∧
       f.committedProhibitedAct .desecrate = .negated) ∧
+    ((art14P3Model.expected f).dutyCompliant = .negated ↔
+      f.isPrcCitizen = .established ∧
+      (f.upholdsImageAndHistory = .negated ∨
+        f.committedProhibitedAct .insult = .established ∨
+        f.committedProhibitedAct .disparage = .established ∨
+        f.committedProhibitedAct .desecrate = .established)) ∧
     (f.isPrcCitizen ≠ .established → art14P3Model.expected f = ⟨.undetermined, .undetermined⟩) := by
-  refine ⟨?_, ?_, ?_⟩
+  have hnotEst : ∀ s : FactStatus, s.not = .established ↔ s = .negated := by
+    intro s; cases s <;> decide
+  have hnotNeg : ∀ s : FactStatus, s.not = .negated ↔ s = .established := by
+    intro s; cases s <;> decide
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · change (evalArt14P3 f).prohibitionViolated = .established ↔ _
     cases hcit : f.isPrcCitizen with
     | negated => simp [evalArt14P3, hcit]
@@ -521,19 +578,38 @@ theorem art14_p3_violation_iff (f : Art14P3Facts) :
         f.committedProhibitedAct .desecrate] = .established ↔ _
       rw [factAny_eq_established_iff]
       simp [eq_comm]
+  · change (evalArt14P3 f).prohibitionViolated = .negated ↔ _
+    cases hcit : f.isPrcCitizen with
+    | negated => simp [evalArt14P3, hcit]
+    | undetermined => simp [evalArt14P3, hcit]
+    | established =>
+      simp only [evalArt14P3, hcit, true_and]
+      change factAny [f.committedProhibitedAct .insult, f.committedProhibitedAct .disparage,
+        f.committedProhibitedAct .desecrate] = .negated ↔ _
+      rw [factAny_eq_negated_iff]
+      simp
   · change (evalArt14P3 f).dutyCompliant = .established ↔ _
     cases hcit : f.isPrcCitizen with
     | negated => simp [evalArt14P3, hcit]
     | undetermined => simp [evalArt14P3, hcit]
     | established =>
       simp only [evalArt14P3, hcit, true_and]
-      have hnot : ∀ s : FactStatus, s.not = .established ↔ s = .negated := by
-        intro s; cases s <;> decide
       change f.upholdsImageAndHistory.and
         (factAny [f.committedProhibitedAct .insult, f.committedProhibitedAct .disparage,
           f.committedProhibitedAct .desecrate]).not = .established ↔ _
-      rw [FactStatus.and_eq_established_iff, hnot, factAny_eq_negated_iff]
+      rw [FactStatus.and_eq_established_iff, hnotEst, factAny_eq_negated_iff]
       simp
+  · change (evalArt14P3 f).dutyCompliant = .negated ↔ _
+    cases hcit : f.isPrcCitizen with
+    | negated => simp [evalArt14P3, hcit]
+    | undetermined => simp [evalArt14P3, hcit]
+    | established =>
+      simp only [evalArt14P3, hcit, true_and]
+      change f.upholdsImageAndHistory.and
+        (factAny [f.committedProhibitedAct .insult, f.committedProhibitedAct .disparage,
+          f.committedProhibitedAct .desecrate]).not = .negated ↔ _
+      rw [factAnd_eq_negated_iff, hnotNeg, factAny_eq_established_iff]
+      simp [eq_comm]
   · intro hne
     change evalArt14P3 f = ⟨.undetermined, .undetermined⟩
     cases hcit : f.isPrcCitizen with
@@ -662,6 +738,22 @@ theorem art14_p3_violation_iff (f : Art14P3Facts) :
      ("研究", .research),
      ("利用", .utilization)]
 
+/-- 第15条第5款少数民族语言文字保障与古籍工作评估输入。 -/
+@[legal_model] structure Art15P5Facts where
+  respectsAndSafeguardsMinorityLanguage : FactStatus
+  promotesStandardizationAndInformatization : FactStatus
+  ancientBookWorkSupported : MinorityAncientBookDuty → FactStatus
+
+/-- 判定国家是否履行第15条第5款尊重保障少数民族语言文字学习使用、推动规范化标准化信息化建设及支持古籍四项工作。 -/
+@[legal_model] def evalArt15P5 (f : Art15P5Facts) : FactStatus :=
+  f.respectsAndSafeguardsMinorityLanguage.and
+    (f.promotesStandardizationAndInformatization.and
+      (FactStatus.all (art15AncientBooks.expected.map f.ancientBookWorkSupported)))
+
+@[legal_model] def art15p5Model : LegalModel (Art15P5Facts → FactStatus) :=
+  art15AncientBooks.withExpected evalArt15P5
+    (conclusion := "第15条第5款要求国家同时尊重保障少数民族语言文字学习使用、推动规范化标准化信息化建设，并支持少数民族古籍保护、整理、研究和利用四项工作。")
+
 /-- 全称性质：第15条第1款禁止妨碍学习和使用国家通用语言文字的三值完整刻画。 -/
 theorem art15_p1_obstruct_iff (obstructLearning obstructUsing : FactStatus) :
     (art15p1Model.expected obstructLearning obstructUsing = .established ↔
@@ -737,6 +829,43 @@ theorem art15_p4_public_bilingual_iff (f : Art15P4Facts) :
 theorem art15_p3_missing_common_version_negates (minVer : FactStatus) :
     art15p3Model.expected ⟨.established, .established, .established, .negated, minVer⟩ = .negated := by
   cases minVer <;> decide
+
+/-- 全称性质：第15条第5款少数民族语言文字保障与古籍四项工作三值完整充要刻画。 -/
+theorem art15_p5_minority_language_iff (f : Art15P5Facts) :
+    (art15p5Model.expected f = .established ↔
+      f.respectsAndSafeguardsMinorityLanguage = .established ∧
+      f.promotesStandardizationAndInformatization = .established ∧
+      (∀ d : MinorityAncientBookDuty, f.ancientBookWorkSupported d = .established)) ∧
+    (art15p5Model.expected f = .negated ↔
+      f.respectsAndSafeguardsMinorityLanguage = .negated ∨
+      f.promotesStandardizationAndInformatization = .negated ∨
+      (∃ d : MinorityAncientBookDuty, f.ancientBookWorkSupported d = .negated)) := by
+  constructor
+  · change evalArt15P5 f = .established ↔ _
+    simp only [evalArt15P5, FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
+      art15AncientBooks, Edition.Family.literalModel, LegalModel.literal]
+    constructor
+    · rintro ⟨hr, hp, hall⟩
+      refine ⟨hr, hp, fun d => hall (f.ancientBookWorkSupported d) (List.mem_map.mpr ⟨d, ?_, rfl⟩)⟩
+      cases d <;> decide
+    · rintro ⟨hr, hp, hall⟩
+      refine ⟨hr, hp, fun x hx => ?_⟩
+      rcases List.mem_map.mp hx with ⟨d, _, rfl⟩
+      exact hall d
+  · change evalArt15P5 f = .negated ↔ _
+    simp only [evalArt15P5, factAnd_eq_negated_iff, factAll_eq_negated_iff,
+      art15AncientBooks, Edition.Family.literalModel, LegalModel.literal]
+    constructor
+    · rintro (hr | hp | ⟨x, hx, hxn⟩)
+      · exact Or.inl hr
+      · exact Or.inr (Or.inl hp)
+      · rcases List.mem_map.mp hx with ⟨d, _, rfl⟩
+        exact Or.inr (Or.inr ⟨d, hxn⟩)
+    · rintro (hr | hp | ⟨d, hd⟩)
+      · exact Or.inl hr
+      · exact Or.inr (Or.inl hp)
+      · refine Or.inr (Or.inr ⟨f.ancientBookWorkSupported d, List.mem_map.mpr ⟨d, ?_, rfl⟩, hd⟩)
+        cases d <;> decide
 
 /-! ## 第16条：学校教育全过程融合与国家统编教材 -/
 
@@ -1072,22 +1201,31 @@ theorem art18_education_systems_iff (f : Art18Facts) :
   art19Entities.withExpected evalArt19
     (conclusion := "第1款仅对新闻媒体、出版单位、网络服务提供者适用宣传展示义务；第2款由国家统筹推进国际传播与对外人文交流。")
 
-/-- 全称性质：第19条双款全输出刻画（第1款传播主体义务、第2款国际传播工作，及主体未决保持）。 -/
+/-- 全称性质：第19条双款全输出三值完整刻画（第1款传播主体义务的成立、否定充要与非适格/未决保持，及第2款国际传播工作等值）。 -/
 theorem art19_media_duty_iff (f : Art19Facts) :
     ((art19Model.expected f).1 = .established ↔
       f.isCoveredMediaEntity = .established ∧ f.conductsPublicityAndDisplay = .established) ∧
+    ((art19Model.expected f).1 = .negated ↔
+      f.isCoveredMediaEntity = .established ∧ f.conductsPublicityAndDisplay = .negated) ∧
     ((art19Model.expected f).2 = f.internationalCommAndExchange) ∧
-    (f.isCoveredMediaEntity = .undetermined → (art19Model.expected f).1 = .undetermined) := by
-  refine ⟨?_, rfl, ?_⟩
+    (f.isCoveredMediaEntity ≠ .established → (art19Model.expected f).1 = .undetermined) := by
+  refine ⟨?_, ?_, rfl, ?_⟩
   · change (match f.isCoveredMediaEntity with
       | .established => f.conductsPublicityAndDisplay
       | .negated | .undetermined => .undetermined) = .established ↔ _
     cases h : f.isCoveredMediaEntity <;> simp
-  · intro hund
+  · change (match f.isCoveredMediaEntity with
+      | .established => f.conductsPublicityAndDisplay
+      | .negated | .undetermined => .undetermined) = .negated ↔ _
+    cases h : f.isCoveredMediaEntity <;> simp
+  · intro hne
     change (match f.isCoveredMediaEntity with
       | .established => f.conductsPublicityAndDisplay
       | .negated | .undetermined => .undetermined) = .undetermined
-    rw [hund]
+    cases h : f.isCoveredMediaEntity with
+    | established => exact absurd h hne
+    | negated => rfl
+    | undetermined => rfl
 
 /-! ## 第20条：家庭家教家风建设与未成年人父母或监护人双轨义务 -/
 
@@ -1145,28 +1283,38 @@ theorem art19_media_duty_iff (f : Art19Facts) :
   art20FourLoves.withExpected evalArt20Guardian
     (conclusion := "未成年人的父母或其他监护人须履行四个热爱与一家亲正向引导，且不得灌输不利于民族团结进步的观念。")
 
-/-- 全称性质：第20条第2款监护人双轨全输出充要刻画（正向合规、禁令违反及身份未决保持）。 -/
+/-- 全称性质：第20条第2款监护人双轨全输出三值完整充要刻画（正向合规与禁令违反的成立、否定充要条件，及非监护人/未决身份保持）。 -/
 theorem art20_guardian_duty_iff (f : Art20GuardianFacts) :
     ((art20Model.expected f).positiveDutyCompliant = .established ↔
       f.isParentOrGuardianOfMinor = .established ∧
       (∀ l : Art20FourLoves, f.guidedLove l = .established) ∧
       f.instillsOneFamilyConcept = .established ∧
       f.instillsDetrimentalIdeas = .negated) ∧
+    ((art20Model.expected f).positiveDutyCompliant = .negated ↔
+      f.isParentOrGuardianOfMinor = .established ∧
+      ((∃ l : Art20FourLoves, f.guidedLove l = .negated) ∨
+        f.instillsOneFamilyConcept = .negated ∨
+        f.instillsDetrimentalIdeas = .established)) ∧
     ((art20Model.expected f).prohibitionViolated = .established ↔
       f.isParentOrGuardianOfMinor = .established ∧
       f.instillsDetrimentalIdeas = .established) ∧
+    ((art20Model.expected f).prohibitionViolated = .negated ↔
+      f.isParentOrGuardianOfMinor = .established ∧
+      f.instillsDetrimentalIdeas = .negated) ∧
     (f.isParentOrGuardianOfMinor ≠ .established →
       art20Model.expected f = ⟨.undetermined, .undetermined⟩) := by
-  refine ⟨?_, ?_, ?_⟩
+  have hnotEst : f.instillsDetrimentalIdeas.not = .established ↔ f.instillsDetrimentalIdeas = .negated := by
+    cases f.instillsDetrimentalIdeas <;> decide
+  have hnotNeg : f.instillsDetrimentalIdeas.not = .negated ↔ f.instillsDetrimentalIdeas = .established := by
+    cases f.instillsDetrimentalIdeas <;> decide
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · change (evalArt20Guardian f).positiveDutyCompliant = .established ↔ _
     cases hg : f.isParentOrGuardianOfMinor with
     | negated => simp [evalArt20Guardian, hg]
     | undetermined => simp [evalArt20Guardian, hg]
     | established =>
-      have hnot : f.instillsDetrimentalIdeas.not = .established ↔ f.instillsDetrimentalIdeas = .negated := by
-        cases f.instillsDetrimentalIdeas <;> decide
       simp only [evalArt20Guardian, hg, true_and, FactStatus.and_eq_established_iff,
-        FactStatus.all_eq_established_iff, hnot, art20FourLoves,
+        FactStatus.all_eq_established_iff, hnotEst, art20FourLoves,
         Edition.Family.literalModel, LegalModel.literal]
       constructor
       · rintro ⟨hall, h1, h2⟩
@@ -1176,7 +1324,27 @@ theorem art20_guardian_duty_iff (f : Art20GuardianFacts) :
         refine ⟨fun x hx => ?_, h1, h2⟩
         rcases List.mem_map.mp hx with ⟨l, _, rfl⟩
         exact hall l
+  · change (evalArt20Guardian f).positiveDutyCompliant = .negated ↔ _
+    cases hg : f.isParentOrGuardianOfMinor with
+    | negated => simp [evalArt20Guardian, hg]
+    | undetermined => simp [evalArt20Guardian, hg]
+    | established =>
+      simp only [evalArt20Guardian, hg, true_and, factAnd_eq_negated_iff,
+        factAll_eq_negated_iff, hnotNeg, art20FourLoves,
+        Edition.Family.literalModel, LegalModel.literal]
+      constructor
+      · rintro (⟨x, hx, hxn⟩ | h1 | h2)
+        · rcases List.mem_map.mp hx with ⟨l, _, rfl⟩; exact Or.inl ⟨l, hxn⟩
+        · exact Or.inr (Or.inl h1)
+        · exact Or.inr (Or.inr h2)
+      · rintro (⟨l, hl⟩ | h1 | h2)
+        · refine Or.inl ⟨f.guidedLove l, List.mem_map.mpr ⟨l, ?_, rfl⟩, hl⟩
+          cases l <;> decide
+        · exact Or.inr (Or.inl h1)
+        · exact Or.inr (Or.inr h2)
   · change (evalArt20Guardian f).prohibitionViolated = .established ↔ _
+    cases hg : f.isParentOrGuardianOfMinor <;> simp [evalArt20Guardian, hg]
+  · change (evalArt20Guardian f).prohibitionViolated = .negated ↔ _
     cases hg : f.isParentOrGuardianOfMinor <;> simp [evalArt20Guardian, hg]
   · intro hne
     change evalArt20Guardian f = ⟨.undetermined, .undetermined⟩

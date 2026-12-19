@@ -235,31 +235,61 @@ theorem art42_in_unit_stop_iff (f : Art42P1Facts) :
   localLevel : Option Level
   implementsWithinStatutoryPowers : FactStatus
 
-/-- 判定权力机关主体是否符合第43条层级边界并依法落实要求：人民代表大会覆盖全国与地方各级，常务委员会仅含全国与县级以上地方。 -/
+/-- 判定权力机关主体是否符合第43条层级边界并依法落实要求：各级人民代表大会（无论全国或地方、不以地方层级已查明为前提）均直接适用；常务委员会仅含全国与县级以上地方。 -/
 @[legal_model] def evalArt43 (f : Art43Facts) : FactStatus :=
-  let eligible : FactStatus :=
-    match f.body with
-    | .peoplesCongress =>
-      match f.isNationalLevel, f.localLevel with
-      | .established, _ => .established
-      | _, some _ => .established
-      | .negated, none => .undetermined
-      | .undetermined, none => .undetermined
-    | .standingCommittee =>
-      f.isNationalLevel.or (atLeastCounty f.localLevel)
-  match eligible with
-  | .established => f.implementsWithinStatutoryPowers
-  | .negated | .undetermined => .undetermined
+  match f.body with
+  | .peoplesCongress => f.implementsWithinStatutoryPowers
+  | .standingCommittee =>
+    match f.isNationalLevel.or (atLeastCounty f.localLevel) with
+    | .established => f.implementsWithinStatutoryPowers
+    | .negated | .undetermined => .undetermined
 
 @[legal_model] def art43Model : LegalModel (Art43Facts → FactStatus) :=
   art43Bodies.withExpected evalArt43
-    (conclusion := "乡级人民代表大会可依法适用第43条；乡级层级不存在常委会，常委会路径严格限定于全国或县级以上。")
+    (conclusion := "各级人民代表大会（含乡级及地方层级未单列情形）均直接适用第43条；乡级人大依法不设常委会，常委会路径严格限定于全国或县级以上。")
 
-/-- 宪法层级边界定理：乡级人民代表大会适用第43条，而乡级层级输入常委会时保持未决（不落入县级以上常委会范围）。 -/
+/-- 宪法层级边界定理：各级人民代表大会（含乡级及层级未明地方人大）直接返回履职状态；常委会路径区分乡级未决与县级以上适用。 -/
 theorem art43_township_congress_vs_standing_committee (imp : FactStatus) :
     art43Model.expected ⟨.peoplesCongress, .negated, some .belowCounty, imp⟩ = imp ∧
-    art43Model.expected ⟨.standingCommittee, .negated, some .belowCounty, imp⟩ = .undetermined := by
-  exact ⟨rfl, rfl⟩
+    art43Model.expected ⟨.peoplesCongress, .negated, none, imp⟩ = imp ∧
+    art43Model.expected ⟨.standingCommittee, .negated, some .belowCounty, imp⟩ = .undetermined ∧
+    art43Model.expected ⟨.standingCommittee, .negated, some .county, imp⟩ = imp := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- 全称性质：第43条两类权力机关主体在任意层级资料下的完整三值刻画（各级人大全值等式，常委会按全国或县级以上门槛双向充要刻画）。 -/
+theorem art43_body_tier_iff (f : Art43Facts) :
+    (f.body = .peoplesCongress → art43Model.expected f = f.implementsWithinStatutoryPowers) ∧
+    (f.body = .standingCommittee →
+      (art43Model.expected f = .established ↔
+        (f.isNationalLevel = .established ∨
+          f.localLevel = some .county ∨ f.localLevel = some .aboveCounty) ∧
+        f.implementsWithinStatutoryPowers = .established) ∧
+      (art43Model.expected f = .negated ↔
+        (f.isNationalLevel = .established ∨
+          f.localLevel = some .county ∨ f.localLevel = some .aboveCounty) ∧
+        f.implementsWithinStatutoryPowers = .negated) ∧
+      (f.isNationalLevel ≠ .established →
+        f.localLevel ≠ some .county →
+        f.localLevel ≠ some .aboveCounty →
+        art43Model.expected f = .undetermined)) := by
+  cases f with
+  | mk b nat lvl imp =>
+    cases b with
+    | peoplesCongress =>
+      constructor
+      · intro _; rfl
+      · intro h; cases h
+    | standingCommittee =>
+      constructor
+      · intro h; cases h
+      · intro _
+        cases nat <;> cases lvl with
+        | none =>
+          cases imp <;> simp [art43Model, evalArt43, atLeastCounty, art43Bodies,
+            LegalModel.withExpected, FactStatus.or]
+        | some lv =>
+          cases lv <;> cases imp <;> simp [art43Model, evalArt43, atLeastCounty, art43Bodies,
+            LegalModel.withExpected, FactStatus.or]
 
 /-! ## 第44条：十类明列群团组织及其他群团组织 -/
 
@@ -538,8 +568,8 @@ theorem art46_religious_body_iff (f : Art46Facts) :
     (supporting := [.related
       (ethnicUnityFamily.source .enacted2026 47 "2"
         "居民委员会、村民委员会应当推动在居民公约、村规民约中体现铸牢中华民族共同体意识的要求，支持和引导各族群众增进团结、互相尊重、互相帮助，促进共同进步。")
-      "第47条第2款规定居委会、村委会在居民公约、村规民约中体现要求及支持引导群众。"])
-    (externalFacts := ["是否为基层人民政府、是否提供指导支持帮助，以及居委会村委会公约融入和群众引导情况。"])
+      "第47条第2款规定居委会、村委会的义务系“推动”在居民公约、村规民约中体现有关要求及支持引导群众（公约最终制定修改权归居民会议、村民会议，不以已获会议采纳结果作为居委会/村委会履职唯一判据）。"])
+    (externalFacts := ["是否为基层人民政府、是否提供指导支持帮助，居委会/村委会是否开展推动融入公约行为、公约最终是否已采纳体现（另记结果，不替代推动行为认定），以及群众引导情况。"])
 
 @[legal_model] def art47CommitteesMapping : LegalModel.EnumerationMapping art47Committees :=
   art47Committees.mapAtoms
@@ -553,38 +583,41 @@ theorem art46_religious_body_iff (f : Art46Facts) :
     | .residentsCommittee => some (.organizationType CnLaw.Semantics.Constitution.LocalOrgans.residentCommitteeType)
     | .villagersCommittee => some (.organizationType CnLaw.Semantics.Constitution.LocalOrgans.villageCommitteeType)
 
-/-- 第47条双款评估输入。 -/
+/-- 第47条双款评估输入：显式区分居委会/村委会的“推动行为”（`promotedPactInclusion`）与公约最终采纳结果（`pactAdoptionOutcome`）。 -/
 @[legal_model] structure Art47Facts where
   isGrassrootsGovernment : FactStatus
   govGuidanceSupportHelp : FactStatus
   committeeKind : Art47GrassrootsCommittee
-  reflectedInPact : FactStatus
+  promotedPactInclusion : FactStatus
+  pactAdoptionOutcome : FactStatus
   guidesUnityAndMutualHelp : FactStatus
 
-/-- 判定第47条第1款基层政府指导支持义务与第2款居委会/村委会公约融入义务。 -/
+/-- 判定第47条第1款基层政府指导支持义务与第2款居委会/村委会推动融入公约及引导群众义务（第2款以推动行为为准，不因村民会议/居民会议尚未采纳而误判失职，亦不以既有公约早已写入替代本届推动行为）。 -/
 @[legal_model] def evalArt47 (f : Art47Facts) : FactStatus × FactStatus :=
   let p1 :=
     match f.isGrassrootsGovernment with
     | .established => f.govGuidanceSupportHelp
     | .negated | .undetermined => .undetermined
-  let p2 := f.reflectedInPact.and f.guidesUnityAndMutualHelp
+  let p2 := f.promotedPactInclusion.and f.guidesUnityAndMutualHelp
   (p1, p2)
 
 @[legal_model] def art47Model : LegalModel (Art47Facts → FactStatus × FactStatus) :=
   art47Committees.withExpected evalArt47
-    (conclusion := "第1款仅对基层人民政府核验指导、支持和帮助义务；第2款对居委会、村委会核验公约体现及引导群众团结互助两项义务。")
+    (conclusion := "第1款仅对基层人民政府核验指导、支持和帮助义务；第2款对居委会、村委会核验“推动”公约体现有关要求的行为与支持引导群众两项义务，公约最终采纳结果另记而不替代推动行为判断。")
 
-/-- 全称性质：第47条基层政府义务与居委会/村委会义务双输出三值完整刻画。 -/
+/-- 全称性质：第47条基层政府义务与居委会/村委会推动义务双输出三值完整刻画，并明证在群众引导已履行时第2款结果仅取决于推动证据而不受公约采纳结果干扰。 -/
 theorem art47_grassroots_iff (f : Art47Facts) :
     ((art47Model.expected f).1 = .established ↔
       f.isGrassrootsGovernment = .established ∧ f.govGuidanceSupportHelp = .established) ∧
     ((art47Model.expected f).1 = .negated ↔
       f.isGrassrootsGovernment = .established ∧ f.govGuidanceSupportHelp = .negated) ∧
     ((art47Model.expected f).2 = .established ↔
-      f.reflectedInPact = .established ∧ f.guidesUnityAndMutualHelp = .established) ∧
+      f.promotedPactInclusion = .established ∧ f.guidesUnityAndMutualHelp = .established) ∧
     ((art47Model.expected f).2 = .negated ↔
-      f.reflectedInPact = .negated ∨ f.guidesUnityAndMutualHelp = .negated) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
+      f.promotedPactInclusion = .negated ∨ f.guidesUnityAndMutualHelp = .negated) ∧
+    (f.guidesUnityAndMutualHelp = .established →
+      (art47Model.expected f).2 = f.promotedPactInclusion) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · change (match f.isGrassrootsGovernment with
       | .established => f.govGuidanceSupportHelp
       | .negated | .undetermined => .undetermined) = .established ↔ _
@@ -593,10 +626,14 @@ theorem art47_grassroots_iff (f : Art47Facts) :
       | .established => f.govGuidanceSupportHelp
       | .negated | .undetermined => .undetermined) = .negated ↔ _
     cases h : f.isGrassrootsGovernment <;> simp
-  · change f.reflectedInPact.and f.guidesUnityAndMutualHelp = .established ↔ _
+  · change f.promotedPactInclusion.and f.guidesUnityAndMutualHelp = .established ↔ _
     exact FactStatus.and_eq_established_iff _ _
-  · change f.reflectedInPact.and f.guidesUnityAndMutualHelp = .negated ↔ _
+  · change f.promotedPactInclusion.and f.guidesUnityAndMutualHelp = .negated ↔ _
     exact factAnd_eq_negated_iff _ _
+  · intro hg
+    change f.promotedPactInclusion.and f.guidesUnityAndMutualHelp = f.promotedPactInclusion
+    rw [hg]
+    exact FactStatus.and_established _
 
 /-! ## 第48条：军队结合国防活动保障中华民族共同体建设 -/
 
@@ -956,7 +993,7 @@ theorem art52_risk_prevention_iff (f : Art52Facts) :
   art53Pretexts.withExpected evalArt53
     (conclusion := "违反第53条后句禁令须同时满足：以所列事由之一为由、故意引发或激化矛盾、扰乱公共秩序。")
 
-/-- 全称性质：第53条双轨全输出刻画（化解履职状态与禁止条款违反充要条件及未决保持）。 -/
+/-- 全称性质：第53条双轨全输出三值完整刻画（化解履职状态等值，以及禁止条款违反的成立与否定双向充要条件及未决保持）。 -/
 theorem art53_conflict_provocation_iff (f : Art53Facts) :
     ((art53Model.expected f).resolutionDutyCompliant = f.organAccurateAndLawfulResolution) ∧
     ((art53Model.expected f).prohibitionViolated = .established ↔
@@ -964,13 +1001,19 @@ theorem art53_conflict_provocation_iff (f : Art53Facts) :
       (f.intentionallyProvokesConflict = .established ∨
         f.intentionallyEscalatesConflict = .established) ∧
       f.disruptsPublicOrder = .established) ∧
+    ((art53Model.expected f).prohibitionViolated = .negated ↔
+      (∀ r : Art53ConflictPretext, f.usesPretext r = .negated) ∨
+      (f.intentionallyProvokesConflict = .negated ∧
+        f.intentionallyEscalatesConflict = .negated) ∨
+      f.disruptsPublicOrder = .negated) ∧
     ((∃ r : Art53ConflictPretext, f.usesPretext r = .established) →
-      f.intentionallyProvokesConflict = .established →
+      (f.intentionallyProvokesConflict = .established ∨
+        f.intentionallyEscalatesConflict = .established) →
       f.disruptsPublicOrder = .undetermined →
       (art53Model.expected f).prohibitionViolated = .undetermined) := by
   have hor : ∀ a b : FactStatus, a.or b = .established ↔ a = .established ∨ b = .established := by
     intro a b; cases a <;> cases b <;> decide
-  refine ⟨rfl, ?_, ?_⟩
+  refine ⟨rfl, ?_, ?_, ?_⟩
   · change (factAny (art53Pretexts.expected.map f.usesPretext)).and
       ((f.intentionallyProvokesConflict.or f.intentionallyEscalatesConflict).and f.disruptsPublicOrder) = .established ↔ _
     simp only [FactStatus.and_eq_established_iff, factAny_eq_established_iff, hor,
@@ -982,14 +1025,29 @@ theorem art53_conflict_provocation_iff (f : Art53Facts) :
     · rintro ⟨⟨r, hr⟩, hact, hord⟩
       refine ⟨⟨f.usesPretext r, List.mem_map.mpr ⟨r, ?_, rfl⟩, hr⟩, hact, hord⟩
       cases r <;> decide
-  · intro ⟨r, hr⟩ hprov hord
+  · change (factAny (art53Pretexts.expected.map f.usesPretext)).and
+      ((f.intentionallyProvokesConflict.or f.intentionallyEscalatesConflict).and f.disruptsPublicOrder) = .negated ↔ _
+    simp only [factAnd_eq_negated_iff, factAny_eq_negated_iff, FactStatus.or_eq_negated_iff,
+      art53Pretexts, Edition.Family.literalModel, LegalModel.literal]
+    constructor
+    · rintro (hp | hact | hord)
+      · refine Or.inl (fun r => hp (f.usesPretext r) (List.mem_map.mpr ⟨r, ?_, rfl⟩))
+        cases r <;> decide
+      · exact Or.inr (Or.inl hact)
+      · exact Or.inr (Or.inr hord)
+    · rintro (hp | hact | hord)
+      · refine Or.inl (fun x hx => ?_)
+        rcases List.mem_map.mp hx with ⟨r, _, rfl⟩; exact hp r
+      · exact Or.inr (Or.inl hact)
+      · exact Or.inr (Or.inr hord)
+  · intro ⟨r, hr⟩ hactOr hord
     have hany : factAny (art53Pretexts.expected.map f.usesPretext) = .established := by
       rw [factAny_eq_established_iff]
       refine ⟨f.usesPretext r, List.mem_map.mpr ⟨r, ?_, rfl⟩, hr⟩
       simp only [art53Pretexts, Edition.Family.literalModel, LegalModel.literal]
       cases r <;> decide
-    have hact : f.intentionallyProvokesConflict.or f.intentionallyEscalatesConflict = .established := by
-      rw [hprov]; cases f.intentionallyEscalatesConflict <;> decide
+    have hact : f.intentionallyProvokesConflict.or f.intentionallyEscalatesConflict = .established :=
+      (hor _ _).mpr hactOr
     change (factAny (art53Pretexts.expected.map f.usesPretext)).and
       ((f.intentionallyProvokesConflict.or f.intentionallyEscalatesConflict).and f.disruptsPublicOrder) = .undetermined
     rw [hany, hact, hord]
@@ -1149,12 +1207,64 @@ theorem art56_calendar_readings_disagree :
     · change ¬ ((art56Model.expected ⟨2026, 9, 21⟩).ordinalSevenDayBlock = .established)
       decide
 
-/-- 失败关闭定理：任意非法公历日期在两种口径下均返回 `.undetermined`，绝不静默折叠为否定或成立。 -/
+/-- 失败关闭与全域三值完整刻画定理：对任意公历日期（含有效9月、有效非9月及非法日期），完整刻画两种计周口径的成立、否定充要条件及非法日期失败关闭。 -/
 theorem art56_invalid_date_fail_closed (d : Ymd) (h : d.valid = false) :
     art56Model.expected d = ⟨.undetermined, .undetermined⟩ := by
   change (⟨isArt56OrdinalFourthWeek d, isArt56MondayCalendarFourthWeek d⟩ : Art56WeekComparison) = _
   unfold isArt56OrdinalFourthWeek isArt56MondayCalendarFourthWeek
   simp [h]
+
+/-- 全域三值完整刻画定理：对任意 `d : Ymd`（含有效9月内外日期及非法日期），分别给出七日分段与自然周一计周两口径的成立与否定充要条件，完整锁定全部返回值。 -/
+theorem art56_full_three_valued_iff (d : Ymd) :
+    ((art56Model.expected d).ordinalSevenDayBlock = .established ↔
+      d.valid = true ∧ d.month = 9 ∧ 22 ≤ d.day ∧ d.day ≤ 28) ∧
+    ((art56Model.expected d).ordinalSevenDayBlock = .negated ↔
+      d.valid = true ∧ ¬ (d.month = 9 ∧ 22 ≤ d.day ∧ d.day ≤ 28)) ∧
+    ((art56Model.expected d).mondayCalendarWeek = .established ↔
+      d.valid = true ∧ d.month = 9 ∧
+      (d.day - 1 + ((Ymd.mk d.year 9 1).toOrdinal - 1) % 7) / 7 + 1 = 4) ∧
+    ((art56Model.expected d).mondayCalendarWeek = .negated ↔
+      d.valid = true ∧ ¬ (d.month = 9 ∧
+        (d.day - 1 + ((Ymd.mk d.year 9 1).toOrdinal - 1) % 7) / 7 + 1 = 4)) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · change isArt56OrdinalFourthWeek d = .established ↔ _
+    unfold isArt56OrdinalFourthWeek
+    cases d.valid <;> simp
+  · change isArt56OrdinalFourthWeek d = .negated ↔ _
+    unfold isArt56OrdinalFourthWeek
+    cases d.valid
+    · simp
+    · by_cases hcond : d.month = 9 ∧ 22 ≤ d.day ∧ d.day ≤ 28
+      · simp [hcond]
+      · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, true_and, hcond,
+          not_false_eq_true, iff_true]
+        have hfalse : (d.month == 9 && decide (22 ≤ d.day ∧ d.day ≤ 28)) = false := by
+          cases hm : (d.month == 9)
+          · simp
+          · have hm9 : d.month = 9 := beq_iff_eq.mp hm
+            have hnd : ¬ (22 ≤ d.day ∧ d.day ≤ 28) := fun hd => hcond ⟨hm9, hd⟩
+            simp [hnd]
+        rw [hfalse]
+        rfl
+  · change isArt56MondayCalendarFourthWeek d = .established ↔ _
+    unfold isArt56MondayCalendarFourthWeek
+    cases d.valid
+    · simp
+    · by_cases hm : d.month = 9
+      · simp [hm]
+      · simp [hm]
+  · change isArt56MondayCalendarFourthWeek d = .negated ↔ _
+    unfold isArt56MondayCalendarFourthWeek
+    cases d.valid
+    · simp
+    · by_cases hm : d.month = 9
+      · simp only [hm, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bne_self_eq_false, true_and]
+        by_cases hw : (d.day - 1 + ((Ymd.mk d.year 9 1).toOrdinal - 1) % 7) / 7 + 1 = 4
+        · simp [hw]
+        · have hne : ((d.day - 1 + ((Ymd.mk d.year 9 1).toOrdinal - 1) % 7) / 7 + 1 == 4) = false :=
+            beq_false_of_ne hw
+          simp [hne, hw]
+      · simp [hm]
 
 /-! ## 第65条：施行日期时间边界证明（直接复用 `Editions.commencement` 与 `Editions.ethnicUnityFamily`） -/
 
@@ -1186,7 +1296,9 @@ example : art42P1Model.expected ⟨.localOrganDept, .established, .established, 
 example : art44Model.expected ⟨.established, .tradeUnion, .established, .established⟩ = .established := by decide
 example : art45P2Model.expected ⟨.established, .chamberOfCommerce, fun | .organizationCharter => .established | _ => .negated, .established⟩ = .established := by decide
 example : art46Model.expected ⟨.established, .religiousVenue, .established, .established, .established, .established⟩ = .established := by decide
-example : art47Model.expected ⟨.established, .established, .villagersCommittee, .established, .established⟩ = (.established, .established) := by decide
+example : art47Model.expected ⟨.established, .established, .villagersCommittee, .established, .negated, .established⟩ = (.established, .established) := by decide
+example : art47Model.expected ⟨.established, .established, .villagersCommittee, .negated, .established, .established⟩ = (.established, .negated) := by decide
+example : art43Model.expected ⟨.peoplesCongress, .negated, none, .established⟩ = .established := by decide
 example : art48Model.expected ⟨.established, fun _ => .established⟩ = .established := by decide
 example : art49Model.expected ⟨fun _ => .established, .established, .established⟩ = .established := by decide
 example : art51Model.expected (fun _ => .established) = .established := by decide

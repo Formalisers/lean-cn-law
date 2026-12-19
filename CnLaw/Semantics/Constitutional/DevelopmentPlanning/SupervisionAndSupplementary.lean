@@ -524,66 +524,81 @@ attribute [legal_auxiliary "用于刻画第36条“县级以上地方”范围�
       .related ⟨⟨.registered "cn_02_056", "2026-03-12", 36, "3"⟩,
         "县级以上地方本行政区域内国民经济和社会发展五年规划纲要的编制、审查和批准、实施及其监督等程序，参照本法有关规定执行。"⟩
         "第36条第3款规定县级以上地方五年规划纲要程序参照本法有关规定执行。"])
-    (externalFacts := ["地方行政层级、草案报送衔接与批准后备案情况、与上级规划衔接及参照执行本法程序情况。"])
+    (externalFacts := ["地方行政层级、草案报送衔接与批准后备案情况、与上级规划衔接、因地制宜突出地方特色及参照执行本法程序情况。"])
 
 @[legal_model] def art36TiersMapping : LegalModel.EnumerationMapping art36Tiers :=
   art36Tiers.mapAtoms
     [("省、自治区、直辖市", .provincial),
      ("县级以上地方", .subProvincialAtLeastCounty)]
 
-/-- 第36条地方五年规划纲要评估输入。 -/
+/-- 第36条地方五年规划纲要评估输入（含第2款“因地制宜、突出地方特色”独立要件）。 -/
 @[legal_model] structure Art36Facts where
   tier : Art36LocalTier
   draftSentToCentralDeptForAlignment : FactStatus
   approvedByLocalCongressAndFiledWithCentralDept : FactStatus
   alignedWithSuperiorFiveYearPlan : FactStatus
+  locallyAdaptedAndDistinctive : FactStatus
   proceduresReferToThisLaw : FactStatus
 
-/-- 第36条评估结果：区分省级对中央主管部门的衔接备案义务与县级以上地方普遍的上级衔接和程序参照义务。 -/
+/-- 第36条评估结果：区分省级对中央主管部门的衔接备案义务与县级以上地方普遍的上级衔接、因地制宜突出特色和程序参照义务。 -/
 @[legal_model] structure Art36Outcome where
   centralDeptAlignmentAndFilingCompliant : FactStatus
   localAlignmentAndReferenceCompliant : FactStatus
   deriving DecidableEq, Repr
 
-/-- 判定地方五年规划纲要是否符合第36条各款要求：省级核验全部两档义务；市县级核验上级衔接与参照执行（无须直报国务院主管部门备案，返回 `.undetermined`）；乡级不在本条范围内，两项均返回 `.undetermined`。 -/
+/-- 判定地方五年规划纲要是否符合第36条各款要求：省级核验全部两档义务；市县级核验上级衔接、因地制宜突出特色与参照执行（无须直报国务院主管部门备案，返回 `.undetermined`）；乡级不在本条范围内，两项均返回 `.undetermined`。 -/
 @[legal_model] def evalArt36 (f : Art36Facts) : Art36Outcome :=
+  let localOk :=
+    f.alignedWithSuperiorFiveYearPlan.and
+      (f.locallyAdaptedAndDistinctive.and f.proceduresReferToThisLaw)
   match f.tier with
   | .provincial =>
     { centralDeptAlignmentAndFilingCompliant :=
         f.draftSentToCentralDeptForAlignment.and f.approvedByLocalCongressAndFiledWithCentralDept
-      localAlignmentAndReferenceCompliant :=
-        f.alignedWithSuperiorFiveYearPlan.and f.proceduresReferToThisLaw }
+      localAlignmentAndReferenceCompliant := localOk }
   | .subProvincialAtLeastCounty =>
     { centralDeptAlignmentAndFilingCompliant := .undetermined
-      localAlignmentAndReferenceCompliant :=
-        f.alignedWithSuperiorFiveYearPlan.and f.proceduresReferToThisLaw }
+      localAlignmentAndReferenceCompliant := localOk }
   | .belowCounty =>
     { centralDeptAlignmentAndFilingCompliant := .undetermined
       localAlignmentAndReferenceCompliant := .undetermined }
 
 @[legal_model] def art36Model : LegalModel (Art36Facts → Art36Outcome) :=
   art36Tiers.withExpected evalArt36
-    (conclusion := "省级须履行报国务院主管部门草案衔接与批准后备案双阶段义务；市县级适用上级衔接与参照执行，无直报国务院主管部门备案义务；乡级不落入第36条。")
+    (conclusion := "省级须履行报国务院主管部门草案衔接与批准后备案双阶段义务，并履行县级以上地方普遍义务；市县级须与上级衔接、因地制宜突出地方特色并参照本法程序执行，无直报国务院主管部门备案义务；乡级不落入第36条。")
 
-/-- 全称三级层级边界定理：对任意事实输入，完整刻画省级、市县级、乡级三类层级在两项输出上的精确行为。 -/
+/-- 全称三级层级边界与双向三值定理：对任意事实输入，完整刻画省级、市县级、乡级三类层级在全部适用分量上的成立与否定双向充要条件。 -/
 theorem art36_tier_boundaries (f : Art36Facts) :
     (f.tier = .provincial →
       ((art36Model.expected f).centralDeptAlignmentAndFilingCompliant = .established ↔
         f.draftSentToCentralDeptForAlignment = .established ∧
         f.approvedByLocalCongressAndFiledWithCentralDept = .established) ∧
+      ((art36Model.expected f).centralDeptAlignmentAndFilingCompliant = .negated ↔
+        f.draftSentToCentralDeptForAlignment = .negated ∨
+        f.approvedByLocalCongressAndFiledWithCentralDept = .negated) ∧
       ((art36Model.expected f).localAlignmentAndReferenceCompliant = .established ↔
         f.alignedWithSuperiorFiveYearPlan = .established ∧
-        f.proceduresReferToThisLaw = .established)) ∧
+        f.locallyAdaptedAndDistinctive = .established ∧
+        f.proceduresReferToThisLaw = .established) ∧
+      ((art36Model.expected f).localAlignmentAndReferenceCompliant = .negated ↔
+        f.alignedWithSuperiorFiveYearPlan = .negated ∨
+        f.locallyAdaptedAndDistinctive = .negated ∨
+        f.proceduresReferToThisLaw = .negated)) ∧
     (f.tier = .subProvincialAtLeastCounty →
       (art36Model.expected f).centralDeptAlignmentAndFilingCompliant = .undetermined ∧
       ((art36Model.expected f).localAlignmentAndReferenceCompliant = .established ↔
         f.alignedWithSuperiorFiveYearPlan = .established ∧
-        f.proceduresReferToThisLaw = .established)) ∧
+        f.locallyAdaptedAndDistinctive = .established ∧
+        f.proceduresReferToThisLaw = .established) ∧
+      ((art36Model.expected f).localAlignmentAndReferenceCompliant = .negated ↔
+        f.alignedWithSuperiorFiveYearPlan = .negated ∨
+        f.locallyAdaptedAndDistinctive = .negated ∨
+        f.proceduresReferToThisLaw = .negated)) ∧
     (f.tier = .belowCounty → art36Model.expected f = ⟨.undetermined, .undetermined⟩) := by
   cases f with
-  | mk t a b c d =>
+  | mk t a b c d e =>
     cases t <;> simp [art36Model, evalArt36, art36Tiers, LegalModel.withExpected,
-      FactStatus.and_eq_established_iff]
+      FactStatus.and_eq_established_iff, factAnd_eq_negated_iff, and_assoc]
 
 /-! ## 第37条：“一国两制”与支持港澳特别行政区主动对接国家发展规划 -/
 
@@ -705,7 +720,8 @@ example : art32Model.expected ⟨.established, fun _ => .established⟩ = .estab
 example : art33Model.expected ⟨.auditOrgan, .established, .established⟩ = .established := by decide
 example : art34Model.expected .region (fun _ => .established) = .established := by decide
 example : art35Model.expected ⟨.established, .established, fun | .derelictionOfDuty => .established | _ => .negated⟩ = .established := by decide
-example : art36Model.expected ⟨.provincial, .established, .established, .established, .established⟩ = ⟨.established, .established⟩ := by decide
+example : art36Model.expected ⟨.provincial, .established, .established, .established, .established, .established⟩ = ⟨.established, .established⟩ := by decide
+example : art36Model.expected ⟨.subProvincialAtLeastCounty, .undetermined, .undetermined, .established, .negated, .established⟩ = ⟨.undetermined, .negated⟩ := by decide
 example : art37Model.expected ⟨.hongKongSar, .established, .established, .established⟩ = .established := by decide
 
 end CnLaw.Semantics.Constitutional.DevelopmentPlanning.SupervisionAndSupplementary

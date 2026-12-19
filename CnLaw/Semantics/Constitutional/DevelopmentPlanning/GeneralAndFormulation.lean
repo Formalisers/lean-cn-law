@@ -162,24 +162,23 @@ theorem art1_purpose_iff (f : Art1Facts) :
   art2Stages.withExpected evalArt2Scope
     (conclusion := "国民经济和社会发展五年规划纲要（不论是否根据需要提出远景目标）在法定四大环节中均直接适用本法；远景目标系按需包含项而非强制前提。")
 
-/-- 全称性质：第2条全输出充要刻画（直接适用与包含按需远景目标两输出字段分别独立刻画，且含未决状态保持）。 -/
+/-- 全称性质：第2条全输出三值完整刻画（直接适用全值等式，以及包含按需远景目标的成立与否定充要条件）。 -/
 theorem art2_scope_five_year_outline_iff (f : Art2Facts) :
-    ((art2ScopeModel.expected f).governedByThisLaw = .established ↔
-      f.isNationalFiveYearOutline = .established) ∧
+    ((art2ScopeModel.expected f).governedByThisLaw = f.isNationalFiveYearOutline) ∧
     ((art2ScopeModel.expected f).includesLongRangeVision = .established ↔
       f.isNationalFiveYearOutline = .established ∧
       f.includesLongRangeVisionAsNeeded = .established) ∧
-    (f.isNationalFiveYearOutline = .undetermined →
-      (art2ScopeModel.expected f).governedByThisLaw = .undetermined) := by
+    ((art2ScopeModel.expected f).includesLongRangeVision = .negated ↔
+      f.isNationalFiveYearOutline = .negated ∨
+      f.includesLongRangeVisionAsNeeded = .negated) := by
   refine ⟨?_, ?_, ?_⟩
-  · change f.isNationalFiveYearOutline.and (FactStatus.ofBool (art2Stages.expected.contains f.stage)) = .established ↔ _
-    cases hst : f.stage <;>
-      simp [art2Stages, LegalModel.literal, FactStatus.ofBool, FactStatus.and_eq_established_iff]
+  · change f.isNationalFiveYearOutline.and (FactStatus.ofBool (art2Stages.expected.contains f.stage)) =
+      f.isNationalFiveYearOutline
+    cases hst : f.stage <;> cases ho : f.isNationalFiveYearOutline <;> decide
   · change f.isNationalFiveYearOutline.and f.includesLongRangeVisionAsNeeded = .established ↔ _
     exact FactStatus.and_eq_established_iff _ _
-  · intro hund
-    change f.isNationalFiveYearOutline.and (FactStatus.ofBool (art2Stages.expected.contains f.stage)) = .undetermined
-    cases hst : f.stage <;> simp [art2Stages, LegalModel.literal, FactStatus.ofBool, hund, FactStatus.and]
+  · change f.isNationalFiveYearOutline.and f.includesLongRangeVisionAsNeeded = .negated ↔ _
+    exact factAnd_eq_negated_iff _ _
 
 /-! ## 第3条：指导思想与核心治理要求 -/
 
@@ -352,7 +351,7 @@ theorem art4_plan_hierarchy_unique_lead (t : NationalPlanTier) :
     "第2款进一步要求体现战略性、宏观性、政策性并提升科学化、民主化、法治化、规范化水平。"
     [.centralPartyLeadership, .proceedFromReality, .nationwideChessboard,
       .promoteDemocracy, .statutoryPlanningPrinciple]
-    (externalFacts := ["制定和实施过程是否同时落实全部五项基本原则与四化水平要求。"])
+    (externalFacts := ["第1款：制定与实施过程是否落实全部五项基本原则；第2款（仅适用于制定阶段）：是否体现战略性宏观性政策性、增强指导和约束功能及达到四化水平要求。"])
 
 @[legal_model] def art5PrinciplesMapping : LegalModel.EnumerationMapping art5Principles :=
   art5Principles.mapAtoms
@@ -366,10 +365,10 @@ theorem art4_plan_hierarchy_unique_lead (t : NationalPlanTier) :
   LegalModel.literal
     ⟨⟨.registered "cn_02_056", "2026-03-12", 5, "2"⟩,
      "制定国家发展规划应当体现战略性、宏观性、政策性，增强指导和约束功能，提高规划编制的科学化、民主化、法治化、规范化水平。"⟩
-    "第5条第2款要求规划编制体现战略性、宏观性、政策性，并提高科学化、民主化、法治化、规范化四化水平。"
-    "仅刻画第5条第2款四化水平维度与三性合取要件。"
+    "第5条第2款专属于制定（编制）阶段，要求体现战略性、宏观性、政策性，增强指导和约束功能，并提高科学化、民主化、法治化、规范化四化水平。"
+    "第2款要求仅约束制定阶段，不叠加于单纯实施阶段核验。"
     [.scientific, .democratic, .ruleOfLaw, .standardized]
-    (externalFacts := ["规划编制是否体现战略性宏观性政策性及达到四化要求。"])
+    (externalFacts := ["规划制定阶段是否体现战略性宏观性政策性、增强指导和约束功能及达到四化水平要求。"])
 
 @[legal_model] def art5DimsMapping : LegalModel.EnumerationMapping art5Dims :=
   art5Dims.mapAtoms
@@ -378,57 +377,83 @@ theorem art4_plan_hierarchy_unique_lead (t : NationalPlanTier) :
      ("法治化", .ruleOfLaw),
      ("规范化", .standardized)]
 
-/-- 第5条双款评估输入。 -/
+/-- 第5条双款评估输入：区分第1款制定与实施共通的五项基本原则，以及第2款制定专属的三性、增强指导和约束功能与“四化”水平。 -/
 @[legal_model] structure Art5Facts where
   principleMet : Art5Principle → FactStatus
   reflectsStrategicMacroPolicy : FactStatus
+  enhancesGuidanceAndConstraint : FactStatus
   dimImproved : Art5ModernizationDim → FactStatus
 
-/-- 判定国家发展规划制定实施是否完整符合第5条五项基本原则及“四化”水平要求。 -/
-@[legal_model] def evalArt5 (f : Art5Facts) : FactStatus :=
-  (FactStatus.all (art5Principles.expected.map f.principleMet)).and
-    (f.reflectsStrategicMacroPolicy.and (FactStatus.all (art5Dims.expected.map f.dimImproved)))
+/-- 第5条双款分离评估结果：第1款共通五项原则独立输出（适用于制定与实施），第2款制定专属要求单独输出（不错误约束仅核实施的场景）。 -/
+@[legal_model] structure Art5Outcome where
+  formulationAndImplPrinciplesCompliant : FactStatus
+  formulationSpecificCompliant : FactStatus
+  deriving DecidableEq, Repr
 
-@[legal_model] def art5Model : LegalModel (Art5Facts → FactStatus) :=
+/-- 分别判定第5条第1款制定实施共通五项基本原则与第2款制定专属要求。 -/
+@[legal_model] def evalArt5 (f : Art5Facts) : Art5Outcome :=
+  { formulationAndImplPrinciplesCompliant :=
+      FactStatus.all (art5Principles.expected.map f.principleMet)
+    formulationSpecificCompliant :=
+      f.reflectsStrategicMacroPolicy.and
+        (f.enhancesGuidanceAndConstraint.and (FactStatus.all (art5Dims.expected.map f.dimImproved))) }
+
+@[legal_model] def art5Model : LegalModel (Art5Facts → Art5Outcome) :=
   art5Principles.withExpected evalArt5
-    (conclusion := "五项基本原则、三性体现及四化水平均须满足。")
+    (conclusion := "第1款五项基本原则适用于制定和实施全过程；第2款三性体现、增强指导和约束功能与四化水平专属于制定阶段，两项分开输出。")
 
-/-- 全称性质：第5条基本原则与四化要求三值完整刻画。 -/
+/-- 全称性质：第5条第1款制定实施共通原则与第2款制定专属要求双输出三值完整充要刻画。 -/
 theorem art5_principles_iff (f : Art5Facts) :
-    (art5Model.expected f = .established ↔
-      (∀ p : Art5Principle, f.principleMet p = .established) ∧
+    ((art5Model.expected f).formulationAndImplPrinciplesCompliant = .established ↔
+      (∀ p : Art5Principle, f.principleMet p = .established)) ∧
+    ((art5Model.expected f).formulationAndImplPrinciplesCompliant = .negated ↔
+      (∃ p : Art5Principle, f.principleMet p = .negated)) ∧
+    ((art5Model.expected f).formulationSpecificCompliant = .established ↔
       f.reflectsStrategicMacroPolicy = .established ∧
+      f.enhancesGuidanceAndConstraint = .established ∧
       (∀ d : Art5ModernizationDim, f.dimImproved d = .established)) ∧
-    (art5Model.expected f = .negated ↔
-      (∃ p : Art5Principle, f.principleMet p = .negated) ∨
+    ((art5Model.expected f).formulationSpecificCompliant = .negated ↔
       f.reflectsStrategicMacroPolicy = .negated ∨
+      f.enhancesGuidanceAndConstraint = .negated ∨
       (∃ d : Art5ModernizationDim, f.dimImproved d = .negated)) := by
-  constructor
-  · change evalArt5 f = .established ↔ _
-    simp only [evalArt5, FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
-      art5Principles, art5Dims, LegalModel.literal]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · change FactStatus.all (art5Principles.expected.map f.principleMet) = .established ↔ _
+    simp only [FactStatus.all_eq_established_iff, art5Principles, LegalModel.literal]
     constructor
-    · rintro ⟨hp, hr, hd⟩
-      refine ⟨fun p => hp (f.principleMet p) (List.mem_map.mpr ⟨p, ?_, rfl⟩), hr,
-              fun d => hd (f.dimImproved d) (List.mem_map.mpr ⟨d, ?_, rfl⟩)⟩
-      · cases p <;> decide
-      · cases d <;> decide
-    · rintro ⟨hp, hr, hd⟩
-      refine ⟨fun x hx => ?_, hr, fun y hy => ?_⟩
-      · rcases List.mem_map.mp hx with ⟨p, _, rfl⟩; exact hp p
-      · rcases List.mem_map.mp hy with ⟨d, _, rfl⟩; exact hd d
-  · change evalArt5 f = .negated ↔ _
-    simp only [evalArt5, factAnd_eq_negated_iff, factAll_eq_negated_iff,
-      art5Principles, art5Dims, LegalModel.literal]
+    · intro hp p
+      exact hp (f.principleMet p) (List.mem_map.mpr ⟨p, by cases p <;> decide, rfl⟩)
+    · intro hp x hx
+      rcases List.mem_map.mp hx with ⟨p, _, rfl⟩; exact hp p
+  · change FactStatus.all (art5Principles.expected.map f.principleMet) = .negated ↔ _
+    simp only [factAll_eq_negated_iff, art5Principles, LegalModel.literal]
     constructor
-    · rintro (⟨x, hx, hxn⟩ | hr | ⟨y, hy, hyn⟩)
-      · rcases List.mem_map.mp hx with ⟨p, _, rfl⟩; exact Or.inl ⟨p, hxn⟩
-      · exact Or.inr (Or.inl hr)
+    · rintro ⟨x, hx, hxn⟩
+      rcases List.mem_map.mp hx with ⟨p, _, rfl⟩; exact ⟨p, hxn⟩
+    · rintro ⟨p, hp⟩
+      exact ⟨f.principleMet p, List.mem_map.mpr ⟨p, by cases p <;> decide, rfl⟩, hp⟩
+  · change f.reflectsStrategicMacroPolicy.and
+      (f.enhancesGuidanceAndConstraint.and (FactStatus.all (art5Dims.expected.map f.dimImproved))) = .established ↔ _
+    simp only [FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff,
+      art5Dims, LegalModel.literal]
+    constructor
+    · rintro ⟨hr, hg, hd⟩
+      refine ⟨hr, hg, fun d => hd (f.dimImproved d) (List.mem_map.mpr ⟨d, ?_, rfl⟩)⟩
+      cases d <;> decide
+    · rintro ⟨hr, hg, hd⟩
+      refine ⟨hr, hg, fun y hy => ?_⟩
+      rcases List.mem_map.mp hy with ⟨d, _, rfl⟩; exact hd d
+  · change f.reflectsStrategicMacroPolicy.and
+      (f.enhancesGuidanceAndConstraint.and (FactStatus.all (art5Dims.expected.map f.dimImproved))) = .negated ↔ _
+    simp only [factAnd_eq_negated_iff, factAll_eq_negated_iff,
+      art5Dims, LegalModel.literal]
+    constructor
+    · rintro (hr | hg | ⟨y, hy, hyn⟩)
+      · exact Or.inl hr
+      · exact Or.inr (Or.inl hg)
       · rcases List.mem_map.mp hy with ⟨d, _, rfl⟩; exact Or.inr (Or.inr ⟨d, hyn⟩)
-    · rintro (⟨p, hp⟩ | hr | ⟨d, hd⟩)
-      · refine Or.inl ⟨f.principleMet p, List.mem_map.mpr ⟨p, ?_, rfl⟩, hp⟩
-        cases p <;> decide
-      · exact Or.inr (Or.inl hr)
+    · rintro (hr | hg | ⟨d, hd⟩)
+      · exact Or.inl hr
+      · exact Or.inr (Or.inl hg)
       · refine Or.inr (Or.inr ⟨f.dimImproved d, List.mem_map.mpr ⟨d, ?_, rfl⟩, hd⟩)
         cases d <;> decide
 
@@ -951,13 +976,13 @@ theorem art12_public_participation_iff (f : Art12Facts) :
     ⟨⟨.registered "cn_02_056", "2026-03-12", 13, "2"⟩,
      "专家参与咨询论证应当维护国家利益和社会公共利益，客观、公正、科学、严谨地提供咨询论证意见，并对咨询论证中所知悉的国家秘密、工作秘密等依法负有保密义务。"⟩
     "第13条第1款要求组织专家论证并形成论证报告；第2款要求专家维护国家利益和社会公共利益、客观公正科学严谨提供意见，并对知悉的国家秘密、工作秘密等依法保密。"
-    "专家未接触涉密信息时不触发泄密违约，但接触任一法定秘密时必须严格遵守保密义务。"
+    "专家未接触涉密信息时不触发违反保密义务，但接触任一法定秘密时必须严格依法履行保密义务；维护国家利益和社会公共利益独立于意见质量单独核验。"
     [.stateSecret, .workSecret, .otherProtectedSecret]
     (supporting := [.related
       ⟨⟨.registered "cn_02_056", "2026-03-12", 13, "1"⟩,
        "编制国家发展规划应当健全专家咨询论证制度，对国家发展规划编制中的有关重大问题组织相关领域专家进行论证，并形成论证报告。"⟩
       "第13条第1款规定组织专家论证并形成论证报告，与第15条第2款附送论证报告直接衔接。"])
-    (externalFacts := ["是否形成论证报告、专家是否客观公正科学严谨提供意见、是否知悉法定秘密及是否履行保密义务。"])
+    (externalFacts := ["是否形成论证报告、专家是否维护国家利益和社会公共利益、是否客观公正科学严谨提供意见、是否知悉法定秘密及是否履行保密义务。"])
 
 @[legal_model] def art13SecretsMapping : LegalModel.EnumerationMapping art13Secrets :=
   art13Secrets.mapAtoms
@@ -965,9 +990,10 @@ theorem art12_public_participation_iff (f : Art12Facts) :
      ("工作秘密", .workSecret),
      ("等依法负有保密义务", .otherProtectedSecret)]
 
-/-- 第13条双款评估输入。 -/
+/-- 第13条双款评估输入（含专家维护国家利益和社会公共利益独立要件）。 -/
 @[legal_model] structure Art13Facts where
   expertArgReportFormed : FactStatus
+  expertUpholdsNationalAndPublicInterest : FactStatus
   expertObjectiveFairScientificRigorous : FactStatus
   knowsSecret : Art13SecretKind → FactStatus
   preservesConfidentiality : FactStatus
@@ -978,7 +1004,7 @@ theorem art12_public_participation_iff (f : Art12Facts) :
   expertDutyCompliant : FactStatus
   deriving DecidableEq, Repr
 
-/-- 判定第13条两款合规状态：当专家知悉任一秘密时，保密义务成为必要合取条件；明确未接触秘密时不影响专家正面履职合规。 -/
+/-- 判定第13条两款合规状态：专家须同时维护国家利益和社会公共利益、客观公正科学严谨提供意见；当知悉任一秘密时，保密义务成为必要合取条件；明确未接触秘密时不触发保密条件。 -/
 @[legal_model] def evalArt13 (f : Art13Facts) : Art13Outcome :=
   let hasSecret := factAny (art13Secrets.expected.map f.knowsSecret)
   let secretCompliance :=
@@ -986,61 +1012,77 @@ theorem art12_public_participation_iff (f : Art12Facts) :
     | .established => f.preservesConfidentiality
     | .negated => .established
     | .undetermined => .undetermined
+  let coreDuty :=
+    f.expertUpholdsNationalAndPublicInterest.and f.expertObjectiveFairScientificRigorous
   { reportProcedureCompliant := f.expertArgReportFormed
-    expertDutyCompliant := f.expertObjectiveFairScientificRigorous.and secretCompliance }
+    expertDutyCompliant := coreDuty.and secretCompliance }
 
 @[legal_model] def art13Model : LegalModel (Art13Facts → Art13Outcome) :=
   art13Secrets.withExpected evalArt13
-    (conclusion := "编制机关须组织专家论证并形成论证报告；专家须客观公正科学严谨提供意见，知悉国家秘密、工作秘密等时须依法履行保密义务。")
+    (conclusion := "编制机关须组织专家论证并形成论证报告；专家须维护国家利益和社会公共利益、客观公正科学严谨提供意见，知悉国家秘密、工作秘密等时须依法履行保密义务。")
 
-/-- 全称性质：第13条全输出充要刻画（论证报告程序、专家涉密时的保密合取、无涉密时的独立合规及涉密未查明时的未决保持）。 -/
+/-- 全称性质：第13条全输出三值完整充要刻画（论证报告程序等值，以及专家履职在涉密、无涉密、涉密待查明全部情形下的成立与否定双向充要条件）。 -/
 theorem art13_expert_secrecy_iff (f : Art13Facts) :
     ((art13Model.expected f).reportProcedureCompliant = f.expertArgReportFormed) ∧
-    ((∃ k : Art13SecretKind, f.knowsSecret k = .established) →
-      ((art13Model.expected f).expertDutyCompliant = .established ↔
-        f.expertObjectiveFairScientificRigorous = .established ∧
-        f.preservesConfidentiality = .established)) ∧
-    ((∀ k : Art13SecretKind, f.knowsSecret k = .negated) →
-      (art13Model.expected f).expertDutyCompliant = f.expertObjectiveFairScientificRigorous) ∧
-    (factAny (art13Secrets.expected.map f.knowsSecret) = .undetermined →
-      f.expertObjectiveFairScientificRigorous = .established →
-      (art13Model.expected f).expertDutyCompliant = .undetermined) := by
-  refine ⟨rfl, ?_, ?_, ?_⟩
-  · intro hsec
-    have hany : factAny (art13Secrets.expected.map f.knowsSecret) = .established := by
-      rw [factAny_eq_established_iff]
-      rcases hsec with ⟨k, hk⟩
-      refine ⟨f.knowsSecret k, List.mem_map.mpr ⟨k, ?_, rfl⟩, hk⟩
-      simp only [art13Secrets, LegalModel.literal]
-      cases k <;> decide
-    change f.expertObjectiveFairScientificRigorous.and
+    ((art13Model.expected f).expertDutyCompliant = .established ↔
+      f.expertUpholdsNationalAndPublicInterest = .established ∧
+      f.expertObjectiveFairScientificRigorous = .established ∧
+      ((∀ k : Art13SecretKind, f.knowsSecret k = .negated) ∨
+        ((∃ k : Art13SecretKind, f.knowsSecret k = .established) ∧
+          f.preservesConfidentiality = .established))) ∧
+    ((art13Model.expected f).expertDutyCompliant = .negated ↔
+      f.expertUpholdsNationalAndPublicInterest = .negated ∨
+      f.expertObjectiveFairScientificRigorous = .negated ∨
+      ((∃ k : Art13SecretKind, f.knowsSecret k = .established) ∧
+        f.preservesConfidentiality = .negated)) := by
+  have hmem : ∀ k : Art13SecretKind, k ∈ art13Secrets.expected := by
+    intro k; simp only [art13Secrets, LegalModel.literal]; cases k <;> decide
+  have hex : factAny (art13Secrets.expected.map f.knowsSecret) = .established ↔
+      ∃ k : Art13SecretKind, f.knowsSecret k = .established := by
+    rw [factAny_eq_established_iff]
+    constructor
+    · rintro ⟨x, hx, hxe⟩; rcases List.mem_map.mp hx with ⟨k, _, rfl⟩; exact ⟨k, hxe⟩
+    · rintro ⟨k, hk⟩; exact ⟨f.knowsSecret k, List.mem_map.mpr ⟨k, hmem k, rfl⟩, hk⟩
+  have hneg : factAny (art13Secrets.expected.map f.knowsSecret) = .negated ↔
+      ∀ k : Art13SecretKind, f.knowsSecret k = .negated := by
+    rw [CnLaw.Semantics.Constitutional.EthnicUnity.GeneralPrinciples.factAny_eq_negated_iff]
+    constructor
+    · intro hall k; exact hall (f.knowsSecret k) (List.mem_map.mpr ⟨k, hmem k, rfl⟩)
+    · intro hall x hx; rcases List.mem_map.mp hx with ⟨k, _, rfl⟩; exact hall k
+  refine ⟨rfl, ?_, ?_⟩
+  · change (f.expertUpholdsNationalAndPublicInterest.and f.expertObjectiveFairScientificRigorous).and
       (match factAny (art13Secrets.expected.map f.knowsSecret) with
         | .established => f.preservesConfidentiality
         | .negated => .established
         | .undetermined => .undetermined) = .established ↔ _
-    rw [hany]
-    exact FactStatus.and_eq_established_iff _ _
-  · intro hnone
-    have hneg : factAny (art13Secrets.expected.map f.knowsSecret) = .negated := by
-      rw [CnLaw.Semantics.Constitutional.EthnicUnity.GeneralPrinciples.factAny_eq_negated_iff]
-      intro x hx
-      rcases List.mem_map.mp hx with ⟨k, _, rfl⟩
-      exact hnone k
-    change f.expertObjectiveFairScientificRigorous.and
+    cases hs : factAny (art13Secrets.expected.map f.knowsSecret) with
+    | established =>
+      have h1 : ∃ k, f.knowsSecret k = .established := hex.mp hs
+      have h2 : ¬ (∀ k, f.knowsSecret k = .negated) := by
+        intro ha; rcases h1 with ⟨k, hk⟩; rw [ha k] at hk; cases hk
+      simp [FactStatus.and_eq_established_iff, h1, h2, and_assoc]
+    | negated =>
+      have h2 : ∀ k, f.knowsSecret k = .negated := hneg.mp hs
+      simp [FactStatus.and_eq_established_iff, h2]
+    | undetermined =>
+      have h1 : ¬ (∃ k, f.knowsSecret k = .established) := by intro h; rw [hex.mpr h] at hs; cases hs
+      have h2 : ¬ (∀ k, f.knowsSecret k = .negated) := by intro h; rw [hneg.mpr h] at hs; cases hs
+      simp [FactStatus.and_eq_established_iff, h1, h2]
+  · change (f.expertUpholdsNationalAndPublicInterest.and f.expertObjectiveFairScientificRigorous).and
       (match factAny (art13Secrets.expected.map f.knowsSecret) with
         | .established => f.preservesConfidentiality
         | .negated => .established
-        | .undetermined => .undetermined) = f.expertObjectiveFairScientificRigorous
-    rw [hneg]
-    exact FactStatus.and_established _
-  · intro hund hobj
-    change f.expertObjectiveFairScientificRigorous.and
-      (match factAny (art13Secrets.expected.map f.knowsSecret) with
-        | .established => f.preservesConfidentiality
-        | .negated => .established
-        | .undetermined => .undetermined) = .undetermined
-    rw [hund, hobj]
-    rfl
+        | .undetermined => .undetermined) = .negated ↔ _
+    cases hs : factAny (art13Secrets.expected.map f.knowsSecret) with
+    | established =>
+      have h1 : ∃ k, f.knowsSecret k = .established := hex.mp hs
+      simp [factAnd_eq_negated_iff, h1, or_assoc]
+    | negated =>
+      have h1 : ¬ (∃ k, f.knowsSecret k = .established) := by intro h; rw [hex.mpr h] at hs; cases hs
+      simp [factAnd_eq_negated_iff, h1]
+    | undetermined =>
+      have h1 : ¬ (∃ k, f.knowsSecret k = .established) := by intro h; rw [hex.mpr h] at hs; cases hs
+      simp [factAnd_eq_negated_iff, h1]
 
 /-! ## 第14条：现代信息技术与四类辅助支持机构 -/
 
@@ -1196,7 +1238,8 @@ example : art2ScopeModel.expected ⟨.established, .negated, .formulation⟩ = �
 example : art2ScopeModel.expected ⟨.negated, .established, .formulation⟩ = ⟨.negated, .negated⟩ := by decide
 example : art3Model.expected (fun _ => .established) = .established := by decide
 example : art4PlanRoleModel.expected .nationalDevelopmentPlan = .overarchingLead := rfl
-example : art5Model.expected ⟨fun _ => .established, .established, fun _ => .established⟩ = .established := by decide
+example : art5Model.expected ⟨fun _ => .established, .established, .established, fun _ => .established⟩ = ⟨.established, .established⟩ := by decide
+example : art5Model.expected ⟨fun _ => .established, .undetermined, .undetermined, fun _ => .undetermined⟩ = ⟨.established, .undetermined⟩ := by decide
 example : art6Model.expected .established (fun _ => .established) = .established := by decide
 example : art7Model.expected ⟨.established, .established, .established⟩ = .established := by decide
 example : art8Model.expected (fun _ => .established) = .established := by decide
@@ -1204,8 +1247,10 @@ example : art9Model.expected ⟨fun _ => .established, fun _ => .established⟩ 
 example : art10Model.expected ⟨.established, fun _ => .established, .established⟩ = .established := by decide
 example : art11Model.expected ⟨fun _ => .established, .established, .established⟩ = .established := by decide
 example : art12Model.expected ⟨.established, fun _ => .established⟩ = .established := by decide
-example : art13Model.expected ⟨.established, .established, fun _ => .negated, .negated⟩ = ⟨.established, .established⟩ := by decide
-example : art13Model.expected ⟨.established, .established, fun | .stateSecret => .established | _ => .negated, .negated⟩ = ⟨.established, .negated⟩ := by decide
+example : art13Model.expected ⟨.established, .established, .established, fun _ => .negated, .negated⟩ = ⟨.established, .established⟩ := by decide
+example : art13Model.expected ⟨.established, .negated, .established, fun _ => .negated, .established⟩ = ⟨.established, .negated⟩ := by decide
+example : art13Model.expected ⟨.established, .established, .established, fun | .stateSecret => .established | _ => .negated, .negated⟩ = ⟨.established, .negated⟩ := by decide
+example : art13Model.expected ⟨.established, .established, .established, fun | .stateSecret => .established | _ => .negated, .undetermined⟩ = ⟨.established, .undetermined⟩ := by decide
 example : art14Model.expected ⟨.established, fun | .thinkTank => .established | _ => .negated⟩ = .established := by decide
 example : art15Model.expected ⟨.established, fun _ => .established, .established⟩ = .established := by decide
 
