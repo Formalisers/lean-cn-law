@@ -27,7 +27,9 @@ formalized_article article33
       | ADV "凡"
       -- AI 层级原文：动词短语·修饰｜具有中华人民共和国国籍的
       | VERB .adjunction
-        | VERB "具有"
+        | VERB "具有" =>
+            model_word hasNationality : ObjectId := ⟨"cn.constitution.art33.holdsNationality"⟩ =>
+              { explanation := "只以同一人的有效国籍作为本款认定的关系。", value := .term hasNationality }
         -- AI 层级原文：名词短语｜中华人民共和国国籍
         | NOUN
           | PROPN "中华人民共和国" =>
@@ -66,7 +68,14 @@ formalized_article article33
                 if country == defineCitizenship.nationalityState && category == defineCitizenship.citizenClass then
                   defineCitizenship.recognition.activeStatus
                     (inScope, evidence defineCitizenship.person, evidence defineCitizenship.nationality)
-                else .negated) => node }
+                else .negated) =>
+            model_phrase recognizeAt :
+              ((Time : Type) → Time → ObjectId → FactStatus → (ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → OrgId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun _ instant who scope classify nationalityRecord =>
+                recognition.activeStatus (scope, classify who defineCitizenship.person,
+                  nationalityRecord instant who defineCitizenship.nationalityState
+                    defineCitizenship.hasNationality defineCitizenship.nationality)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜中华人民共和国公民在法律面前一律平等。
@@ -86,8 +95,12 @@ formalized_article article33
         | ADP "在"
         -- AI 层级原文：名词短语｜法律面前
         | NOUN
-          | NOUN "法律"
-          | NOUN "面前"
+          | NOUN "法律" =>
+              model_word lawContext : ObjectId := constitutionalSupremacy.nationalLaw =>
+                { explanation := "平等的语境是法律，不代替核查具体待遇。", value := .term lawContext }
+          | NOUN "面前" =>
+              model_word legalTreatment : ObjectId := ⟨"cn.constitution.art33.legalTreatment"⟩ =>
+                { explanation := "说明平等适用的法律语境，不等同于个案待遇已经相同。", value := .term legalTreatment }
       | ADV "一律"
       | ADJ "平等" =>
           model_word equalityKind : ObjectId := ⟨"cn.constitution.art33.equalBeforeLaw"⟩ =>
@@ -104,7 +117,14 @@ formalized_article article33
               (fun kind inScope evidence =>
                 if kind == equalBeforeLaw.equalityKind then
                   equalBeforeLaw.equality.activeStatus (inScope, evidence equalBeforeLaw.equalityCitizen)
-                else .negated) => node }
+                else .negated) =>
+            model_phrase equalityInLegalContext :
+              (ObjectId → ObjectId → FactStatus → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun who context scope classify legalContext =>
+                equalityFor equalBeforeLaw.equalityKind
+                  (scope.and (legalContext context equalBeforeLaw.lawContext equalBeforeLaw.legalTreatment))
+                  (classify who)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家尊重和保障人权。
@@ -156,7 +176,9 @@ formalized_article article33
     | VERB
       -- AI 层级原文：动词短语｜享有宪法和法律规定的权利
       | VERB
-        | VERB "享有"
+        | VERB "享有" =>
+            model_word enjoy : ObjectId := ⟨"cn.constitution.art33.enjoyRight"⟩ =>
+              { explanation := "权利分支，不以前已履行义务为前提。", value := .term enjoy }
         -- AI 层级原文：名词短语｜宪法和法律规定的权利
         | NOUN
           -- AI 层级原文：动词短语·修饰｜宪法和法律规定的
@@ -168,7 +190,9 @@ formalized_article article33
               | CCONJ "和"
               | NOUN "法律" .conj =>
                   use_term constitutionalSupremacy.nationalLawTerm => ClauseTree.writtenToken .NOUN spelling
-            | VERB "规定"
+            | VERB "规定" =>
+                model_word rightPrescription : ObjectId := ⟨"cn.constitution.art33.rightPrescription"⟩ =>
+                  { explanation := "核实所主张权利的具体规定。", value := .term rightPrescription }
             | PART "的"
           | NOUN "权利" =>
               model_word sourcedRight : ObjectId := ⟨"cn.constitution.art33.sourcedRight"⟩ =>
@@ -184,13 +208,21 @@ formalized_article article33
                 (fun inScope evidence =>
                   rightsAndDuties.right.activeStatus
                     (inScope, evidence rightsAndDuties.entitledCitizen,
-                      evidence rightsAndDuties.sourcedRight)) => node }
+                      evidence rightsAndDuties.sourcedRight)) =>
+              model_phrase rightFrom :
+                (FactStatus → ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                  (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+                (fun scope person claim classify basis =>
+                  right.activeStatus (scope, classify person rightsAndDuties.entitledCitizen,
+                    basis person claim rightsAndDuties.enjoy rightsAndDuties.rightPrescription)) => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜同时必须履行宪法和法律规定的义务
       | VERB .conj
         | ADV "同时"
         | AUX "必须"
-        | VERB "履行"
+        | VERB "履行" =>
+            model_word perform : ObjectId := ⟨"cn.constitution.art33.performDuty"⟩ =>
+              { explanation := "义务分支，不以享有一项具体权利为前提。", value := .term perform }
         -- AI 层级原文：名词短语｜宪法和法律规定的义务
         | NOUN
           -- AI 层级原文：动词短语·修饰｜宪法和法律规定的
@@ -202,7 +234,9 @@ formalized_article article33
               | CCONJ "和"
               | NOUN "法律" .conj =>
                   use_term constitutionalSupremacy.nationalLawTerm => ClauseTree.writtenToken .NOUN spelling
-            | VERB "规定"
+            | VERB "规定" =>
+                model_word dutyPrescription : ObjectId := ⟨"cn.constitution.art33.dutyPrescription"⟩ =>
+                  { explanation := "核实义务的具体规定，与权利依据分别核对。", value := .term dutyPrescription }
             | PART "的"
           | NOUN "义务" =>
               model_word sourcedDuty : ObjectId := ⟨"cn.constitution.art33.sourcedDuty"⟩ =>
@@ -219,7 +253,13 @@ formalized_article article33
                 (fun inScope evidence =>
                   rightsAndDuties.duty.activeStatus
                     (inScope, evidence rightsAndDuties.entitledCitizen,
-                      evidence rightsAndDuties.sourcedDuty)) => node }
+                      evidence rightsAndDuties.sourcedDuty)) =>
+              model_phrase dutyFrom :
+                (FactStatus → ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                  (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+                (fun scope person act classify basis =>
+                  duty.activeStatus (scope, classify person rightsAndDuties.entitledCitizen,
+                    basis person act rightsAndDuties.perform rightsAndDuties.dutyPrescription)) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.CitizenshipAndRights

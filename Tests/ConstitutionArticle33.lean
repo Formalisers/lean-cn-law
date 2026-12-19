@@ -61,3 +61,24 @@ private def paired := rightsAndDuties.model.expected
   (fun key => if key == rightsAndDuties.sourcedDuty then .negated else .established) == .established
 #guard paired.dutyFor .established
   (fun key => if key == rightsAndDuties.sourcedRight then .negated else .established) == .established
+
+private def recognizedPerson : ObjectId := ⟨"case.person"⟩
+private def otherPerson : ObjectId := ⟨"case.other-person"⟩
+private def datedCitizenship (certified : ObjectId) (atTime : Nat) (status : FactStatus) :=
+  defineCitizenship.recognizeAt Nat 2018 recognizedPerson .established
+    (fun id kind => if id == recognizedPerson && kind == defineCitizenship.person then .established else .negated)
+    (fun time person nation relation category =>
+      if time == atTime && person == certified && nation == defineCitizenship.nationalityState &&
+         relation == defineCitizenship.hasNationality && category == defineCitizenship.nationality then status else .undetermined)
+
+#guard datedCitizenship recognizedPerson 2018 .established == .established
+#guard datedCitizenship recognizedPerson 2017 .established == .undetermined
+#guard datedCitizenship otherPerson 2018 .established == .undetermined
+#guard rightsAndDuties.rightFrom .established recognizedPerson otherPerson (fun _ _ => .established)
+  (fun _ _ act basis =>
+    if act == rightsAndDuties.perform && basis == rightsAndDuties.dutyPrescription then .established else .undetermined)
+  == .undetermined
+#guard rightsAndDuties.dutyFrom .established recognizedPerson otherPerson (fun _ _ => .established)
+  (fun _ _ act basis =>
+    if act == rightsAndDuties.perform && basis == rightsAndDuties.dutyPrescription then .established else .undetermined)
+  == .established
