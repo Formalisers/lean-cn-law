@@ -1,6 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：发展生产力、民生与社会保障
@@ -12,6 +13,7 @@ namespace CnLaw.Semantics.Constitution.EconomicDevelopment
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
+open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article14
   retained_from .enacted1982
@@ -39,7 +41,9 @@ formalized_article article14
           | NOUN
             -- AI 层级原文：名词短语·修饰｜劳动者的
             | NOUN .adjunction
-              | NOUN "劳动者"
+              | NOUN "劳动者" =>
+                  model_word workers : ObjectId := ⟨"cn.constitution.art14.productivityWorkers"⟩ =>
+                    { explanation := "同时限定积极性和技术水平，以劳动者为归属者。", value := .term workers }
               | PART "的"
             -- AI 层级原文：名词短语｜积极性和技术水平
             | NOUN
@@ -49,7 +53,9 @@ formalized_article article14
               | CCONJ "和"
               -- AI 层级原文：名词短语｜技术水平
               | NOUN .conj
-                | NOUN "技术"
+                | NOUN "技术" =>
+                    model_word skillDomain : ObjectId := ⟨"cn.constitution.art14.workerSkills"⟩ =>
+                      { explanation := "技术方面是本项水平的对象，而非任意水平。", value := .term skillDomain }
                 | NOUN "水平" =>
                     model_word skills : ObjectId := ⟨"cn.constitution.art14.skills"⟩ =>
                       { explanation := "同由提高所支配的劳动者技术水平。", value := .term skills }
@@ -63,9 +69,13 @@ formalized_article article14
           | NOUN
             -- AI 层级原文：形容词短语·修饰｜先进的
             | ADJ .adjunction
-              | ADJ "先进"
+              | ADJ "先进" =>
+                  model_word advanced : ObjectId := ⟨"cn.constitution.art14.advancedCharacter"⟩ =>
+                    { explanation := "限制推广对象，不能用任意科学技术代替。", value := .term advanced }
               | PART "的"
-            | NOUN "科学"
+            | NOUN "科学" =>
+                model_word science : ObjectId := ⟨"cn.constitution.art14.scienceAndTechnologyDomain"⟩ =>
+                  { explanation := "与技术共同形成被先进所限定的推广对象。", value := .term science }
             | NOUN "技术" =>
                 model_word advancedScience : ObjectId := ⟨"cn.constitution.art14.advancedScience"⟩ =>
                   { explanation := "推广的客体是整个经「先进」限定的科学技术。", value := .term advancedScience }
@@ -79,17 +89,27 @@ formalized_article article14
           | NOUN
             -- AI 层级原文：名词短语｜经济管理体制
             | NOUN
-              | NOUN "经济"
-              | NOUN "管理"
+              | NOUN "经济" =>
+                  model_word managementEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                    { explanation := "限定第一种管理体制属于经济管理。", value := .term managementEconomicDomain }
+              | NOUN "管理" =>
+                  model_word economicManagementAction : ObjectId := ⟨"cn.constitution.art14.economicManagementAction"⟩ =>
+                    { explanation := "管理是第一种体制的内容，不等同于经营活动。", value := .term economicManagementAction }
               | NOUN "体制" =>
                   model_word economicManagement : ObjectId := ⟨"cn.constitution.art14.economicManagement"⟩ =>
                     { explanation := "完善的第一个制度对象。", value := .term economicManagement }
             | CCONJ "和"
             -- AI 层级原文：名词短语｜企业经营管理制度
             | NOUN .conj
-              | NOUN "企业"
-              | VERB "经营"
-              | NOUN "管理"
+              | NOUN "企业" =>
+                  model_word enterprise : ObjectId := ⟨"cn.constitution.art14.enterprise"⟩ =>
+                    { explanation := "统领经营与管理的机构类别，不是具体公司。", value := .term enterprise }
+              | VERB "经营" =>
+                  model_word enterpriseOperations : ObjectId := ⟨"cn.constitution.art14.enterpriseOperations"⟩ =>
+                    { explanation := "限制第二种制度的经营方面。", value := .term enterpriseOperations }
+              | NOUN "管理" =>
+                  model_word enterpriseAdministration : ObjectId := ⟨"cn.constitution.art14.enterpriseAdministration"⟩ =>
+                    { explanation := "第二种制度中企业经营管理，与经济管理体制分别处理。", value := .term enterpriseAdministration }
               | NOUN "制度" =>
                   model_word enterpriseManagement : ObjectId := ⟨"cn.constitution.art14.enterpriseManagement"⟩ =>
                     { explanation := "完善的另一对象，不能由经济管理体制直接替代。", value := .term enterpriseManagement }
@@ -105,11 +125,15 @@ formalized_article article14
             -- AI 层级原文：名词短语·修饰｜各种形式的
             | NOUN .adjunction
               | DET "各种"
-              | NOUN "形式"
+              | NOUN "形式" =>
+                  model_word responsibilityForm : ObjectId := ⟨"cn.constitution.art14.responsibilityForm"⟩ =>
+                    { explanation := "形式不封闭枚举，但不能与另一制度的形式混用。", value := .term responsibilityForm }
               | PART "的"
             -- AI 层级原文：名词短语｜社会主义责任制
             | NOUN
-              | NOUN "社会主义"
+              | NOUN "社会主义" =>
+                  model_word responsibilitySocialism : ObjectId := stateNature.ideology =>
+                    { explanation := "修饰责任制，不认定任意责任制均符合本项。", value := .term responsibilitySocialism }
               | NOUN "责任制" =>
                   model_word socialistResponsibility : ObjectId := ⟨"cn.constitution.art14.socialistResponsibility"⟩ =>
                     { explanation := "实行的对象；「各种形式」不构成封闭清单。", value := .term socialistResponsibility }
@@ -122,7 +146,9 @@ formalized_article article14
                   value := .term improveWork }
           -- AI 层级原文：名词短语｜劳动组织
           | NOUN
-            | NOUN "劳动"
+            | NOUN "劳动" =>
+                model_word workOrganized : ObjectId := ⟨"cn.constitution.art14.workOrganized"⟩ =>
+                  { explanation := "被组织的是劳动，不把组织读成一个法律主体。", value := .term workOrganized }
             | NOUN "组织" =>
                 model_word laborOrganization : ObjectId := ⟨"cn.constitution.art14.laborOrganization"⟩ =>
                   { explanation := "这里指劳动的组织安排，不代表一个具体法人。", value := .term laborOrganization }
@@ -135,7 +161,36 @@ formalized_article article14
                (developProductivity.improveManagement, developProductivity.economicManagement),
                (developProductivity.improveManagement, developProductivity.enterpriseManagement),
                (developProductivity.useAccountability, developProductivity.socialistResponsibility),
-               (developProductivity.improveWork, developProductivity.laborOrganization)] => node }
+               (developProductivity.improveWork, developProductivity.laborOrganization)] =>
+            model_phrase measureFacets :
+              (ObjectId → ObjectId → List ObjectId) :=
+              (fun act target =>
+                if act == developProductivity.developWorkers then
+                  if target == developProductivity.workerInitiative then [developProductivity.workers]
+                  else if target == developProductivity.skills then
+                    [developProductivity.workers, developProductivity.skillDomain] else []
+                else if act == developProductivity.diffuseScience && target == developProductivity.advancedScience then
+                  [developProductivity.advanced, developProductivity.science]
+                else if act == developProductivity.improveManagement then
+                  if target == developProductivity.economicManagement then
+                    [developProductivity.managementEconomicDomain, developProductivity.economicManagementAction]
+                  else if target == developProductivity.enterpriseManagement then
+                    [developProductivity.enterprise, developProductivity.enterpriseOperations,
+                     developProductivity.enterpriseAdministration] else []
+                else if act == developProductivity.useAccountability && target == developProductivity.socialistResponsibility then
+                  [developProductivity.responsibilityForm, developProductivity.responsibilitySocialism]
+                else if act == developProductivity.improveWork && target == developProductivity.laborOrganization then
+                  [developProductivity.workOrganized]
+                else []) =>
+            model_phrase assessMeasures :
+              (FactStatus → OrgId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
+              (fun inScope actor evidence facet =>
+                let active := if actor == developProductivity.state then inScope else .negated
+                actionTargets.map fun (verb, target) =>
+                  let details := (measureFacets verb target).foldl
+                    (fun status key => status.and (facet verb target key)) .established
+                  (verb, target, active.and ((evidence verb target).and details))) => node }
     | PUNCT "，"
     -- AI 层级原文：介词短语·修饰｜以不断提高劳动生产率和经济效益
     | ADP .adjunction
@@ -143,32 +198,47 @@ formalized_article article14
       -- AI 层级原文：动词短语｜不断提高劳动生产率和经济效益
       | VERB
         | ADV "不断"
-        | VERB "提高"
+        | VERB "提高" =>
+            model_word increaseResults : ObjectId := ⟨"cn.constitution.art14.increaseProductivityResults"⟩ =>
+              { explanation := "用于目的从句，支配生产率和经济效益，不是第一项手段中的提高。", value := .term increaseResults }
         -- AI 层级原文：名词短语｜劳动生产率和经济效益
         | NOUN
           -- AI 层级原文：名词短语｜劳动生产率
           | NOUN export_term laborProductivityTerm
-            | NOUN "劳动"
+            | NOUN "劳动" =>
+                model_word workProductivity : ObjectId := ⟨"cn.constitution.art14.workOrganized"⟩ =>
+                  { explanation := "限定生产率具体量度劳动。", value := .term workProductivity }
             | NOUN "生产率" =>
                 model_word root_field productivity : ObjectId := ⟨"cn.constitution.art14.productivity"⟩ =>
                   { explanation := "目的之一，劳动生产率与后项经济效益不等同。", value := .term productivity }
           | CCONJ "和"
           -- AI 层级原文：名词短语｜经济效益
           | NOUN .conj export_term economicBenefitTerm
-            | NOUN "经济"
+            | NOUN "经济" =>
+                model_word benefitEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                  { explanation := "限定效益的领域，不推定其他效益。", value := .term benefitEconomicDomain }
             | NOUN "效益" =>
                 model_word root_field economicBenefit : ObjectId := ⟨"cn.constitution.art14.economicBenefit"⟩ =>
                   { explanation := "目的之二；并列不代表一个指标同时证明两个目标。",
                     value := .term economicBenefit }
       , { description := "「以」引出前述措施的目的；默认不覆盖最后一个谓语。"
-          syntaxRef := some `productivityPurposes }
+          syntaxRef := some `productivityPurposes
+          formalization := fun node =>
+            model_phrase purposeFacets : (List (ObjectId × ObjectId × ObjectId)) :=
+              [(developProductivity.increaseResults, developProductivity.productivity, developProductivity.workProductivity),
+               (developProductivity.increaseResults, developProductivity.economicBenefit,
+                developProductivity.benefitEconomicDomain)] => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜发展社会生产力
     | VERB
-      | VERB "发展"
+      | VERB "发展" =>
+          model_word developMain : ObjectId := ⟨"cn.constitution.art14.developProductiveForces"⟩ =>
+            { explanation := "默认主谓语；不同于目的从句中的提高。", value := .term developMain }
       -- AI 层级原文：名词短语｜社会生产力
       | NOUN export_term productiveForcesTerm
-        | NOUN "社会"
+        | NOUN "社会" =>
+            model_word socialScope : ObjectId := ⟨"cn.constitution.art14.socialProductionScope"⟩ =>
+              { explanation := "限定生产力的层面，不把个人产量直接当成社会生产力。", value := .term socialScope }
         | NOUN "生产力" =>
             model_word productiveForces : ObjectId := ⟨"cn.constitution.art14.productiveForces"⟩ =>
               { explanation := "主干所指的发展目标；与用来评价措施的生产率和效益分别记录。",
@@ -190,7 +260,9 @@ formalized_article article14
               { key := `sharedProductivityPurpose
                 model := ([developProductivity.productivity, developProductivity.economicBenefit,
                            developProductivity.productiveForces], none)
-                evidence := .different () (by decide) } => node }
+                evidence := .different () (by decide) } =>
+            model_phrase mainPredicate : (ObjectId × ObjectId × ObjectId) :=
+              (developProductivity.developMain, developProductivity.productiveForces, developProductivity.socialScope) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家厉行节约，反对浪费。

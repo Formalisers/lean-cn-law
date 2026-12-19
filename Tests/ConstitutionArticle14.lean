@@ -108,3 +108,17 @@ private def movePurposeTarget (tree : ClauseTree ReviewTypeBinding) : ClauseTree
   match productivityPurposeForTree moved (some `sharedProductivityPurpose) with
   | .error .invalidCandidateTree => true
   | _ => false
+
+private def measuresWithSkills (skillEvidence : FactStatus) :=
+  developProductivity.assessMeasures .established developProductivity.state (fun _ _ => .established)
+    (fun action target feature =>
+      if action == developProductivity.developWorkers && target == developProductivity.skills &&
+        feature == developProductivity.skillDomain then skillEvidence else .established)
+#guard (measuresWithSkills .undetermined).filter (fun x => x.2.2 == .undetermined) ==
+  [(developProductivity.developWorkers, developProductivity.skills, .undetermined)]
+#guard (measuresWithSkills .negated).filter (fun x => x.2.2 == .negated) ==
+  [(developProductivity.developWorkers, developProductivity.skills, .negated)]
+#guard (measuresWithSkills .established).length == 7
+#guard developProductivity.mainPredicate.2.1 == developProductivity.productiveForces
+#guard (developProductivity.purposeFacets.map (·.2.1)) ==
+  [developProductivity.productivity, developProductivity.economicBenefit]
