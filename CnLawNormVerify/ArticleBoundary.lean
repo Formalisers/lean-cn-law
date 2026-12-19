@@ -16,8 +16,13 @@ private partial def containsArticle (cmd : Syntax) : Bool :=
 
 -- Legacy tree expressions still elaborate in compatibility tests. In production,
 -- report each original expression once, before expansion can erase its origin.
+private partial def handSlot (stx : Syntax) : Bool :=
+  stx.getAtomVal == "at_slot" || stx.getArgs.any handSlot
+
 private partial def opaqueNodes (stx : Syntax) : Array Syntax :=
-  if stx.isOfKind `CnLaw.Syntax.articleOpaqueLine ||
+  if ([`CnLaw.Syntax.articleModelWord, `CnLaw.Syntax.articleParentRelationLeaf,
+       `CnLaw.Syntax.articleWrittenLinkedLeaf].contains stx.getKind && handSlot stx) ||
+     stx.isOfKind `CnLaw.Syntax.articleOpaqueLine ||
      stx.isOfKind `CnLaw.Syntax.articleIndentedTerm || stx[0].getAtomVal == "node_version" then
     #[stx]
   else stx.getArgs.flatMap opaqueNodes

@@ -71,6 +71,22 @@ class ArticleBoundary(unittest.TestCase):
             self.assertEqual([row["command"] for row in rows], lines)
             self.assertEqual(len(list(violations(rows, {}))), 3)
 
+    def test_reject_manual_word_and_relation_anchors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = CHAPTERS[0] + "ManualSlots.lean"
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_text(
+                "import CnLaw.Syntax.Article\nformalized_article demo retained_from .amended2004 where\n"
+                '  | S sample source archive\n    | NOUN\n'
+                '      | ADP "以" [] at_slot intro\n'
+                '      | VERB "为" [relation] at_slot link , { explanation := "test" }\n'
+                '      | NOUN "基础" => model_word basis : Nat := 1 at_slot ⟨`basis, .nominal⟩ => exampleNode\n'
+                '      | NOUN "at_slot" -- at_slot inside comments is inert\n')
+            rows = outside_commands([path], root)
+            self.assertEqual([row["line"] for row in rows], [5, 6, 7])
+            self.assertTrue(all("owning phrase" in msg for msg in violations(rows, {})))
+
     def test_phrase_windows_against_independent_printings(self):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
                         "CnLaw.Generated.Constitution.RetainedParagraphs",

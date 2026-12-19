@@ -48,6 +48,8 @@ def violations(rows, legacy):
         issue = ("put retained_from / through on the phrase root and indent its children"
                  if row["command"].startswith(("|", "(|", "node_version")) else
                  "command outside formalized_article")
+        if "at_slot" in row["command"]:
+            issue = "derive the binding from the owning phrase instead of writing at_slot"
         yield f'{row["path"]}:{row["line"]}: {issue}: {row["command"][:90]}'
 
 
