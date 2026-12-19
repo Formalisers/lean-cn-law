@@ -43,11 +43,11 @@ formalized_article article45
         -- AI 层级原文：名词短语｜年老、疾病或者丧失劳动能力
         | NOUN
           | ADJ "年老" =>
-              model_word oldAge : ObjectId := ⟨"cn.constitution.art42.oldAge"⟩ =>
+              model_word oldAge : ObjectId := ⟨"cn.constitution.art45.oldAge"⟩ =>
                 { explanation := "年龄属于本条保护的情形；确切适用标准另核。", value := .term oldAge }
           | PUNCT "、"
           | NOUN "疾病" .conj =>
-              model_word illness : ObjectId := ⟨"cn.constitution.art42.illness"⟩ =>
+              model_word illness : ObjectId := ⟨"cn.constitution.art45.illness"⟩ =>
                 { explanation := "疾病是一项独立情形，不要求同时年老。", value := .term illness }
           | CCONJ "或者" =>
               model_word either : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
@@ -55,7 +55,7 @@ formalized_article article45
           -- AI 层级原文：动词短语｜丧失劳动能力
           | VERB .conj
             | VERB "丧失" =>
-                model_word lost : ObjectId := ⟨"cn.constitution.art42.lost"⟩ =>
+                model_word lost : ObjectId := ⟨"cn.constitution.art45.lost"⟩ =>
                   { explanation := "本项核劳动能力丧失，而非仅处于失业。", value := .term lost }
             -- AI 层级原文：名词短语｜劳动能力
             | NOUN
@@ -67,7 +67,7 @@ formalized_article article45
                     { explanation := "沿用第四十二条劳动能力。", value := .term ability }
         | PART "的"
       | NOUN "情况" =>
-          model_word conditions : ObjectId := ⟨"cn.constitution.art42.conditions"⟩ =>
+          model_word conditions : ObjectId := ⟨"cn.constitution.art45.conditions"⟩ =>
             { explanation := "三类状态构成首项给付权的适用条件。", value := .term conditions }
       | ADP "下"
     | PUNCT "，"
@@ -89,7 +89,7 @@ formalized_article article45
               model_word providerSociety : ObjectId := protectRetiredLife.society =>
                 { explanation := "社会作为另一来源，不预先指定某一社会组织或给付数额。", value := .term providerSociety }
       | VERB "获得" =>
-          model_word receive : ObjectId := ⟨"cn.constitution.art42.receive"⟩ =>
+          model_word receive : ObjectId := ⟨"cn.constitution.art45.receive"⟩ =>
             { explanation := "记载可以从所列来源获得帮助。", value := .term receive }
       -- AI 层级原文：名词短语｜物质帮助的权利
       | NOUN
@@ -98,14 +98,14 @@ formalized_article article45
           -- AI 层级原文：名词短语｜物质帮助
           | NOUN export_term materialAssistanceTerm
             | NOUN "物质" =>
-                model_word material : ObjectId := ⟨"cn.constitution.art42.material"⟩ =>
+                model_word material : ObjectId := ⟨"cn.constitution.art45.material"⟩ =>
                   { explanation := "限定帮助的内容。", value := .term material }
             | NOUN "帮助" =>
-                model_word assistance : ObjectId := ⟨"cn.constitution.art42.assistance"⟩ =>
+                model_word assistance : ObjectId := ⟨"cn.constitution.art45.assistance"⟩ =>
                   { explanation := "物质帮助是权利客体，本条未列具体金额和方式。", value := .term assistance }
           | PART "的"
         | NOUN "权利" =>
-            model_word legalRight : ObjectId := ⟨"cn.constitution.art42.legalRight"⟩ =>
+            model_word legalRight : ObjectId := ⟨"cn.constitution.art45.legalRight"⟩ =>
               { explanation := "以法定情形和公民身份为前提。", value := .term legalRight }
       , { formalization := fun node =>
           model_phrase root_field rightToAssistance : (CnLaw.RulePair.Rule (FactStatus × (ObjectId → FactStatus)) (NKind × ObjectId × OrgId × ObjectId) FactStatus) :=
@@ -138,7 +138,7 @@ formalized_article article45
                 model_word root_field recipient : ObjectId := protectListedOwnership.citizen =>
                   { explanation := "复用公民身份；不把劳动资格等同于国籍。", value := .term recipient }
           | VERB "享受" =>
-              model_word enjoy : ObjectId := ⟨"cn.constitution.art42.enjoy"⟩ =>
+              model_word enjoy : ObjectId := ⟨"cn.constitution.art45.enjoy"⟩ =>
                 { explanation := "以公民能够享受权利为目标。", value := .term enjoy }
           | DET "这些"
           | NOUN "权利" =>
@@ -146,17 +146,17 @@ formalized_article article45
                 { explanation := "承接首句物质帮助的权利。", value := .term supportedRight }
           | PART "所"
           | VERB "需要" =>
-              model_word needed : ObjectId := ⟨"cn.constitution.art42.needed"⟩ =>
+              model_word needed : ObjectId := ⟨"cn.constitution.art45.needed"⟩ =>
                 { explanation := "三项事业共同服务于实现该项权利。", value := .term needed }
           | PART "的"
         -- AI 层级原文：名词短语｜社会保险、社会救济和医疗卫生事业
         | NOUN
           | NOUN "社会保险" export_term socialInsuranceTerm =>
-              model_word insurance : ObjectId := ⟨"cn.constitution.art42.insurance"⟩ =>
+              model_word insurance : ObjectId := ⟨"cn.constitution.art45.insurance"⟩ =>
                 { explanation := "社会保险是一项独立事业，不能与社会救济相互替代。", value := .term insurance }
           | PUNCT "、"
           | NOUN "社会救济" .conj export_term socialReliefTerm =>
-              model_word relief : ObjectId := ⟨"cn.constitution.art42.relief"⟩ =>
+              model_word relief : ObjectId := ⟨"cn.constitution.art45.relief"⟩ =>
                 { explanation := "社会救济是另一项事业，不被社会保险吸收。", value := .term relief }
           | CCONJ "和"
           -- AI 层级原文：名词短语｜医疗卫生事业
@@ -166,7 +166,7 @@ formalized_article article45
                   model_word medical : ObjectId := promotePublicHealth.healthServices =>
                     { explanation := "沿用第二十一条的医疗卫生概念。", value := .term medical }
             | NOUN "事业" =>
-                model_word service : ObjectId := ⟨"cn.constitution.art42.service"⟩ =>
+                model_word service : ObjectId := ⟨"cn.constitution.art45.service"⟩ =>
                   { explanation := "用医疗卫生事业支持权利实现。", value := .term service }
       , { formalization := fun node =>
           model_phrase root_field developmentRule : (CnLaw.RulePair.Rule (FactStatus × (OrgId → FactStatus)) (NKind × ObjectId × List ObjectId) FactStatus) :=
@@ -190,36 +190,36 @@ formalized_article article45
     -- AI 层级原文：动词短语｜保障残废军人的生活
     | VERB
       | VERB "保障" =>
-          model_word support : ObjectId := ⟨"cn.constitution.art42.support"⟩ =>
+          model_word support : ObjectId := ⟨"cn.constitution.art45.support"⟩ =>
             { explanation := "保障相应群体生活。", value := .term support }
       -- AI 层级原文：名词短语｜残废军人的生活
       | NOUN
         -- AI 层级原文：名词短语·修饰｜残废军人的
         | NOUN .adjunction
           | NOUN "残废军人" =>
-              model_word disabledServiceMember : ObjectId := ⟨"cn.constitution.art42.disabledServiceMember"⟩ =>
+              model_word disabledServiceMember : ObjectId := ⟨"cn.constitution.art45.disabledServiceMember"⟩ =>
                 { explanation := "法条原文。此处指相关有残疾的军人，不由本条认定具体资格。", value := .term disabledServiceMember }
           | PART "的"
         | NOUN "生活" =>
-            model_word livelihood : ObjectId := ⟨"cn.constitution.art42.livelihood"⟩ =>
+            model_word livelihood : ObjectId := ⟨"cn.constitution.art45.livelihood"⟩ =>
               { explanation := "生活是保障的对象，不在本句给出定额。", value := .term livelihood }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜抚恤烈士家属
     | VERB .conj
       | VERB "抚恤" =>
-          model_word bereavementSupport : ObjectId := ⟨"cn.constitution.art42.bereavementSupport"⟩ =>
+          model_word bereavementSupport : ObjectId := ⟨"cn.constitution.art45.bereavementSupport"⟩ =>
             { explanation := "抚恤这一措施单独指向烈士家属。", value := .term bereavementSupport }
       | NOUN "烈士家属" =>
-          model_word martyrFamily : ObjectId := ⟨"cn.constitution.art42.martyrFamily"⟩ =>
+          model_word martyrFamily : ObjectId := ⟨"cn.constitution.art45.martyrFamily"⟩ =>
             { explanation := "资格须依法核定，不以军人家属身份直接替代。", value := .term martyrFamily }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜优待军人家属
     | VERB .conj
       | VERB "优待" =>
-          model_word preferentialCare : ObjectId := ⟨"cn.constitution.art42.preferentialCare"⟩ =>
+          model_word preferentialCare : ObjectId := ⟨"cn.constitution.art45.preferentialCare"⟩ =>
             { explanation := "本项是对军人家属的优待。", value := .term preferentialCare }
       | NOUN "军人家属" =>
-          model_word serviceFamily : ObjectId := ⟨"cn.constitution.art42.serviceFamily"⟩ =>
+          model_word serviceFamily : ObjectId := ⟨"cn.constitution.art45.serviceFamily"⟩ =>
             { explanation := "与前一项的烈士家属区分，不假定互斥。", value := .term serviceFamily }
       , { formalization := fun node =>
           model_phrase root_field serviceProviders : (NKind × OrgId × ObjectId) :=
@@ -248,7 +248,7 @@ formalized_article article45
           model_word assistance : NKind := .duty =>
             { explanation := "提供安排上的帮助，不替当事人决定职业、学习或居住。", value := .term assistance }
       | VERB "安排" =>
-          model_word arrange : ObjectId := ⟨"cn.constitution.art42.arrange"⟩ =>
+          model_word arrange : ObjectId := ⟨"cn.constitution.art45.arrange"⟩ =>
             { explanation := "三项帮助分别作用于劳动、生活与教育。", value := .term arrange }
       -- AI 层级原文：名词短语｜盲、聋、哑和其他有残疾的公民的劳动、生活和教育
       | NOUN
@@ -259,25 +259,25 @@ formalized_article article45
             -- AI 层级原文：名词短语·修饰｜盲、聋、哑和其他有残疾的
             | NOUN .adjunction
               | NOUN "盲" =>
-                  model_word visualDisability : ObjectId := ⟨"cn.constitution.art42.visualDisability"⟩ =>
+                  model_word visualDisability : ObjectId := ⟨"cn.constitution.art45.visualDisability"⟩ =>
                     { explanation := "法条原字；表示视觉方面的残疾。", value := .term visualDisability }
               | PUNCT "、"
               | NOUN "聋" .conj =>
-                  model_word hearingDisability : ObjectId := ⟨"cn.constitution.art42.hearingDisability"⟩ =>
+                  model_word hearingDisability : ObjectId := ⟨"cn.constitution.art45.hearingDisability"⟩ =>
                     { explanation := "法条原字；表示听觉方面的残疾。", value := .term hearingDisability }
               | PUNCT "、"
               | NOUN "哑" .conj =>
-                  model_word speechDisability : ObjectId := ⟨"cn.constitution.art42.speechDisability"⟩ =>
+                  model_word speechDisability : ObjectId := ⟨"cn.constitution.art45.speechDisability"⟩ =>
                     { explanation := "法条原字；表示言语方面的残疾。", value := .term speechDisability }
               | CCONJ "和"
               -- AI 层级原文：动词短语｜其他有残疾
               | VERB .conj
                 | DET "其他"
                 | VERB "有" =>
-                    model_word has : ObjectId := ⟨"cn.constitution.art42.has"⟩ =>
+                    model_word has : ObjectId := ⟨"cn.constitution.art45.has"⟩ =>
                       { explanation := "核同一公民的残疾证据。", value := .term has }
                 | NOUN "残疾" =>
-                    model_word otherDisability : ObjectId := ⟨"cn.constitution.art42.otherDisability"⟩ =>
+                    model_word otherDisability : ObjectId := ⟨"cn.constitution.art45.otherDisability"⟩ =>
                       { explanation := "其他残疾独立纳入，不取决于是否属于列举三类。", value := .term otherDisability }
               | PART "的"
             | NOUN "公民" =>
@@ -293,11 +293,11 @@ formalized_article article45
                   { explanation := "帮助安排劳动，复用第四十二条。", value := .term labor }
           | PUNCT "、"
           | NOUN "生活" .conj =>
-              model_word life : ObjectId := ⟨"cn.constitution.art42.life"⟩ =>
+              model_word life : ObjectId := ⟨"cn.constitution.art45.life"⟩ =>
                 { explanation := "帮助安排生活是另一项。", value := .term life }
           | CCONJ "和"
           | NOUN "教育" .conj =>
-              model_word education : ObjectId := ⟨"cn.constitution.art42.education"⟩ =>
+              model_word education : ObjectId := ⟨"cn.constitution.art45.education"⟩ =>
                 { explanation := "帮助安排教育与劳动和生活并列。", value := .term education }
       , { formalization := fun node =>
           model_phrase root_field arrangementRule : (CnLaw.RulePair.Rule (FactStatus × (ObjectId → FactStatus)) (NKind × OrgId × ObjectId × List ObjectId) FactStatus) :=

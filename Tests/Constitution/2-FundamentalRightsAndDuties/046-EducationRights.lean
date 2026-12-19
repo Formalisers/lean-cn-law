@@ -24,6 +24,17 @@ private def dimension := cultivateFullDevelopment.model.expected.coversDimension
 #guard education.activeStatus (.established, fun _ => .undetermined) == .undetermined
 #guard education.activeStatus (.established, fun _ => .negated) == .negated
 
+private def student : ObjectId := ⟨"article46.case.student"⟩
+private def observedEducation (person : ObjectId) (status : FactStatus) :=
+  educationOfCitizens.educationReceivedBy person (fun actual role content =>
+    if actual == student && role == educationOfCitizens.citizen &&
+      content == educationOfCitizens.education then status else .undetermined)
+#guard [.established, .negated, .undetermined].all (fun status =>
+  observedEducation student status == status &&
+  education.activeStatus (.established, fun key =>
+    if key == educationOfCitizens.citizen then .established else .negated) == .established)
+#guard observedEducation ⟨"article46.case.other"⟩ .established == .undetermined
+
 private def state (id : OrgId) : FactStatus :=
   if id == cultivateFullDevelopment.state then .established else .negated
 #guard [cultivateFullDevelopment.youth, cultivateFullDevelopment.adolescents,
@@ -49,3 +60,22 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
     row.tree.constituentSpans.any (fun development =>
       spanText row development.span == "在品德、智力、体质等方面全面发展" &&
         development.parent == audience.parent)
+
+
+private def markerUnder (row : SentenceProjection) (phrase marker : String) : Bool :=
+  row.tree.constituentSpans.any fun parent =>
+    parent.phrase && spanText row parent.span == phrase &&
+    row.tree.constituentSpans.any (fun child =>
+      !child.phrase && spanText row child.span == marker && child.parent == some parent.id)
+
+#guard (sentences.filter (·.source.provision.paragraph == "1")).all fun row =>
+  markerUnder row "受教育的" "的" && markerUnder row "受教育的权利和义务" "和" &&
+  row.tree.constituentSpans.any (fun subjectMatter =>
+    spanText row subjectMatter.span == "受教育的" && subjectMatter.parent.isSome &&
+    ["权利", "义务"].all (fun label => row.tree.constituentSpans.any (fun node =>
+      spanText row node.span == label && node.parent == subjectMatter.parent)))
+
+#guard (sentences.filter (·.source.provision.paragraph == "2")).all fun row =>
+  markerUnder row "青年、少年、儿童" "、" &&
+  markerUnder row "品德、智力、体质等方面" "、" &&
+  markerUnder row "在品德、智力、体质等方面" "在"

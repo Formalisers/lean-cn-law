@@ -40,6 +40,27 @@ private def law (kind prescription : ObjectId) : FactStatus :=
   membership protectRetiredLife.retiredPerson protectRetiredLife.actualRetirement .undetermined) == .undetermined
 #guard protection.activeStatus (.established, fun _ _ => .negated) == .negated
 #guard protection.effect.2.2 == (implementRetirement.state, protectRetiredLife.society)
+#guard protectRetiredLife.protectedLife.subject == protectRetiredLife.livelihood
+#guard protectRetiredLife.protectedLife.property == protectRetiredLife.support
+
+private def retiree : ObjectId := ⟨"article44.case.retiree"⟩
+private def otherRetiree : ObjectId := ⟨"article44.case.other"⟩
+private def observedMeasures (subject : ObjectId) (stateStatus societyStatus : FactStatus) :=
+  protectRetiredLife.measuresFor subject
+    (fun who actor target action =>
+      if who == retiree && actor == implementRetirement.state && target == protectRetiredLife.livelihood &&
+        action == protectRetiredLife.support then stateStatus else .undetermined)
+    (fun who actor target action =>
+      if who == retiree && actor == protectRetiredLife.society && target == protectRetiredLife.livelihood &&
+        action == protectRetiredLife.support then societyStatus else .undetermined)
+
+private def evidenceStatuses : List FactStatus := [.established, .negated, .undetermined]
+#guard evidenceStatuses.all (fun a => evidenceStatuses.all (fun b =>
+  observedMeasures retiree a b == (a,b) &&
+  protection.activeStatus (.established,
+    membership protectRetiredLife.retiredPerson protectRetiredLife.actualRetirement) == .established))
+#guard observedMeasures otherRetiree .established .established == (.undetermined,.undetermined)
+
 #guard implementRetirement.termEntries.any (fun r => r.spelling == "退休制度" && r.declaresTerm)
 
 private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
@@ -49,4 +70,27 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
     spanText row first.span == "企业事业组织的职工" &&
     row.tree.constituentSpans.any (fun second =>
       spanText row second.span == "国家机关工作人员" && second.parent == first.parent)
+private def governanceEvidence (fact : FactStatus) (lawKey basisKey : ObjectId) : FactStatus :=
+  implement.activeStatus (.established, actor,
+    membership implementRetirement.officials implementRetirement.stateOrgan,
+    fun l b => if l == lawKey && b == basisKey then fact else .undetermined)
+#guard [.established, .negated, .undetermined].all (fun evidence =>
+  governanceEvidence evidence implementRetirement.law implementRetirement.legalBasis == evidence)
+#guard governanceEvidence .established implementRetirement.legalBasis implementRetirement.law == .undetermined
+
+private def markerUnder (row : SentenceProjection) (phrase marker : String) : Bool :=
+  row.tree.constituentSpans.any fun parent =>
+    parent.phrase && spanText row parent.span == phrase &&
+    row.tree.constituentSpans.any (fun child =>
+      !child.phrase && spanText row child.span == marker && child.parent == some parent.id)
+
+#guard (sentences.filter (·.source.quotation.startsWith "国家依照")).all fun row =>
+  markerUnder row "依照法律规定" "依照" &&
+  markerUnder row "企业事业组织的" "的" &&
+  markerUnder row "企业事业组织的职工和国家机关工作人员" "和" &&
+  markerUnder row "企业事业组织的职工和国家机关工作人员的" "的"
+#guard (sentences.filter (·.source.quotation.startsWith "退休人员的")).all fun row =>
+  markerUnder row "退休人员的" "的" && markerUnder row "国家和社会" "和" &&
+  markerUnder row "国家和社会的" "的"
+
 #print axioms implementRetirement.implement

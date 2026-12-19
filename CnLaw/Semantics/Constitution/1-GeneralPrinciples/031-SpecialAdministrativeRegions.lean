@@ -28,7 +28,7 @@ formalized_article article31
     | VERB
       -- AI 层级原文：介词短语·修饰｜在必要时
       | ADP .adjunction
-        | ADP "在"
+        | ADP "在" []
         -- AI 层级原文：名词短语｜必要时
         | NOUN
           | ADJ "必要" =>
@@ -77,7 +77,7 @@ formalized_article article31
       | VERB .adjunction
         -- AI 层级原文：介词短语·修饰｜在特别行政区内
         | ADP .adjunction
-          | ADP "在"
+          | ADP "在" []
           -- AI 层级原文：名词短语｜特别行政区
           | NOUN
             | ADJ "特别" =>
@@ -87,11 +87,11 @@ formalized_article article31
                 model_word root_field region : Unit := establishSpecialRegion.region =>
                   { explanation := "复用首句类别；这里限定区内实行的制度。", value := .term region }
             , { formalization := fun node => use_term establishSpecialRegion.specialRegionTerm => node }
-          | ADP "内"
+          | ADP "内" []
         | VERB "实行" =>
             model_word implementedRegime : ObjectId := ⟨"cn.constitution.art31.regionImplementation"⟩ =>
               { explanation := "制度在本区实行是客体限定，不表示立法已经完成。", value := .term implementedRegime }
-        | PART "的"
+        | PART "的" []
       | NOUN "制度" =>
           model_word regime : ObjectId := ⟨"cn.constitution.art31.regionRegime"⟩ =>
             { explanation := "在特别行政区内实行的制度；本句不指定具体制度。"
@@ -100,7 +100,9 @@ formalized_article article31
     | VERB
       -- AI 层级原文：介词短语·修饰｜按照具体情况
       | ADP .adjunction
-        | ADP "按照"
+        | ADP "按照" =>
+            model_word accordingTo : ((ObjectId → FactStatus) → ObjectId → FactStatus) := (fun evidence condition => evidence condition) =>
+              { explanation := "查询拟定该区制度的具体情况，不把设立必要性当作此项证据。", value := .term accordingTo }
         -- AI 层级原文：名词短语｜具体情况
         | NOUN
           | ADJ "具体" =>
@@ -112,7 +114,9 @@ formalized_article article31
                   value := .term circumstances }
       -- AI 层级原文：介词短语·修饰｜由全国人民代表大会
       | ADP .adjunction
-        | ADP "由"
+        | ADP "由" =>
+            model_word legislatedBy : (OrgRef → OrgRef → FactStatus) := (fun actor authorized => .ofBool (actor == authorized)) =>
+              { explanation := "对照原文明定的全国人大，而不是一切国家机关。", value := .term legislatedBy }
         | PROPN "全国人民代表大会" =>
             use_term powerOrgans.npcTerm =>
               model_word legislator : OrgRef := powerOrgans.npc =>
@@ -120,7 +124,9 @@ formalized_article article31
                   value := .term legislator }
       -- AI 层级原文：介词短语·修饰｜以法律
       | ADP .adjunction
-        | ADP "以"
+        | ADP "以" =>
+            model_word inLegislativeForm : (ObjectId → ObjectId → FactStatus) := (fun instrument expected => .ofBool (instrument == expected)) =>
+              { explanation := "分别核对立法形式，不以立法机关正确替代法律形式。", value := .term inLegislativeForm }
         | NOUN "法律" =>
             use_term constitutionalSupremacy.nationalLawTerm =>
               model_word law : ObjectId := constitutionalSupremacy.nationalLaw =>
@@ -139,9 +145,9 @@ formalized_article article31
               (fun who region form evidence =>
                 if region == prescribeSpecialRegionSystem.region then
                   prescribeSpecialRegionSystem.path
-                    (.ofBool (who == prescribeSpecialRegionSystem.legislator),
-                     .ofBool (form == prescribeSpecialRegionSystem.law),
-                     evidence prescribeSpecialRegionSystem.circumstances)
+                    (prescribeSpecialRegionSystem.legislatedBy who prescribeSpecialRegionSystem.legislator,
+                     prescribeSpecialRegionSystem.inLegislativeForm form prescribeSpecialRegionSystem.law,
+                     prescribeSpecialRegionSystem.accordingTo evidence prescribeSpecialRegionSystem.circumstances)
                 else .negated) =>
             model_phrase legislationOn :
               (OrgRef → Unit → ObjectId → ObjectId → ObjectId →
@@ -152,7 +158,12 @@ formalized_article article31
                 let target := classify regionId region prescribeSpecialRegionSystem.specialCategory
                 let specific := fun circumstances => context regionId proposal circumstances
                   prescribeSpecialRegionSystem.particular
-                target.and (legislativePath who region form specific)) => node }
+                target.and (legislativePath who region form specific)) =>
+            model_phrase actualImplementationOn :
+              (ObjectId → ObjectId → (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun regionId proposal evidence =>
+                evidence regionId proposal prescribeSpecialRegionSystem.regime
+                  prescribeSpecialRegionSystem.implementedRegime) => node }
     | PUNCT "。"
 
 /-- 旧投影所用首款读法由两个已核实的原文句子组成。 -/

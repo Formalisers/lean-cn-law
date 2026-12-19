@@ -40,29 +40,38 @@ formalized_article article46
       | NOUN
         -- AI 层级原文：动词短语·修饰｜受教育的
         | VERB .adjunction
-          | AUX "受"
+          | AUX "受" =>
+              model_word receives : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+                PropertyAttribution.mk =>
+                { explanation := "公民是接受教育的一方，不是提供教育的一方。", value := .term receives }
           | NOUN "教育" =>
               model_word education : ObjectId := developEducation.educationDomain =>
                 { explanation := "复用第十九条教育领域；此处是公民接受教育。",
                   value := .term education }
-          | PART "的"
+          | PART "的" []
         | NOUN "权利" =>
             model_word educationRight : NKind := .right =>
               { explanation := "确认公民有受教育的权利。", value := .term educationRight }
-        | CCONJ "和"
-        | NOUN "义务" =>
+        | CCONJ "和" []
+        | NOUN "义务" .conj =>
             model_word educationDuty : NKind := .duty =>
               { explanation := "同时规定受教育义务，不在本句确定具体学段和处罚。",
                 value := .term educationDuty }
       , { formalization := fun node =>
+            model_phrase root_field receivingEducation : (PropertyAttribution ObjectId ObjectId) :=
+              (educationOfCitizens.receives educationOfCitizens.citizen educationOfCitizens.education) =>
             model_phrase root_field educationRule :
               (CnLaw.RulePair.Rule (FactStatus × (ObjectId → FactStatus))
                 (List NKind × ObjectId) FactStatus) :=
               { applies := fun (scope, evidence) =>
-                  educationOfCitizens.qualifies scope (evidence educationOfCitizens.citizen)
+                  educationOfCitizens.qualifies scope (evidence receivingEducation.subject)
                 blocked := fun _ => .negated
                 effect := ([educationOfCitizens.educationRight, educationOfCitizens.educationDuty],
-                  educationOfCitizens.education) } => node }
+                  receivingEducation.property) } =>
+            model_phrase educationReceivedBy :
+              (ObjectId → (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun person evidence =>
+                evidence person receivingEducation.subject receivingEducation.property) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家培养青年、少年、儿童在品德、智力、体质等方面全面发展。
@@ -82,11 +91,11 @@ formalized_article article46
         | NOUN "青年" =>
             model_word youth : ObjectId := ⟨"cn.constitution.art46.youth"⟩ =>
               { explanation := "并列对象之一；本条不设具体年龄阈值。", value := .term youth }
-        | PUNCT "、"
+        | PUNCT "、" []
         | NOUN "少年" .conj =>
             model_word adolescents : ObjectId := ⟨"cn.constitution.art46.adolescents"⟩ =>
               { explanation := "并列对象之一，不要求还属于青年或儿童。", value := .term adolescents }
-        | PUNCT "、"
+        | PUNCT "、" []
         | NOUN "儿童" .conj =>
             model_word children : ObjectId := ⟨"cn.constitution.art46.children"⟩ =>
               { explanation := "并列对象之一；具体资格按适用依据核对。", value := .term children }
@@ -94,17 +103,19 @@ formalized_article article46
       | VERB
         -- AI 层级原文：名词短语｜在品德、智力、体质等方面
         | NOUN .advmod
-          | ADP "在"
+          | ADP "在" =>
+              model_word withinDimensions : (List ObjectId → ObjectId → Bool) := List.contains =>
+                { explanation := "限定全面发展的方面；列举之外仍要另核依据。", value := .term withinDimensions }
           -- AI 层级原文：名词短语｜品德、智力、体质等方面
           | NOUN
             | NOUN "品德" =>
                 model_word character : ObjectId := ⟨"cn.constitution.art46.character"⟩ =>
                   { explanation := "列举方面之一。", value := .term character }
-            | PUNCT "、"
+            | PUNCT "、" []
             | NOUN "智力" .conj =>
                 model_word intellect : ObjectId := ⟨"cn.constitution.art46.intellect"⟩ =>
                   { explanation := "列举方面之一，不替代品德和体质。", value := .term intellect }
-            | PUNCT "、"
+            | PUNCT "、" []
             | NOUN "体质" .conj =>
                 model_word physical : ObjectId := ⟨"cn.constitution.art46.physical"⟩ =>
                   { explanation := "列举方面之一。", value := .term physical }
@@ -140,7 +151,8 @@ formalized_article article46
             model_phrase root_field coversDimension :
               (ObjectId → (ObjectId → FactStatus) → FactStatus) :=
               (fun candidate evidence =>
-                cultivateFullDevelopment.openDimensions (cultivationRule.effect.2.2.2.contains candidate)
+                cultivateFullDevelopment.openDimensions
+                  (cultivateFullDevelopment.withinDimensions cultivationRule.effect.2.2.2 candidate)
                   (evidence candidate)) => node }
     | PUNCT "。"
 

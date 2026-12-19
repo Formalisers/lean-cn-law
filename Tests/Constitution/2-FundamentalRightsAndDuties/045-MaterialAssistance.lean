@@ -18,6 +18,8 @@ private def arrangements := disabilitySupport.model.expected.arrangementRule
   arrangements.effect.1]
 #guard right.effect.2.1 == systems.effect.2.1
 #guard systems.effect.2.2.eraseDups.length == 3
+#guard materialAssistance.oldAge.key == "cn.constitution.art45.oldAge"
+#guard servicesForMilitaryFamilies.martyrFamily.key == "cn.constitution.art45.martyrFamily"
 
 private def one (id : ObjectId) (status : FactStatus := .established) : ObjectId → FactStatus :=
   fun k => if k == id then status else .negated

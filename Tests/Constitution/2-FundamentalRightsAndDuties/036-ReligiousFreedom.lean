@@ -183,6 +183,29 @@ private def witnessTarget : ObjectId := ⟨"case.target"⟩
 private def witnessActivity : ObjectId := ⟨"case.activity"⟩
 private def otherActivity : ObjectId := ⟨"case.other-activity"⟩
 
+private def protectionQueries (normal actual : FactStatus) (actualTarget : ObjectId) :
+    FactStatus × FactStatus :=
+  let duty := protectNormalReligiousActivities.protectionOn
+    protectNormalReligiousActivities.state .established witnessActivity
+    (fun event act domain =>
+      if event == witnessActivity && act == protectNormalReligiousActivities.activity &&
+        domain == protectNormalReligiousActivities.religiousDomain then .established else .negated)
+    (fun event key =>
+      if event == witnessActivity && key == protectNormalReligiousActivities.normal then normal else actual)
+  let performed := protectNormalReligiousActivities.protectionPerformedOn
+    protectNormalReligiousActivities.state witnessActivity
+    (fun actor event key =>
+      if actor == protectNormalReligiousActivities.state && event == actualTarget &&
+        key == protectNormalReligiousActivities.protect then actual else .negated)
+  (duty, performed)
+
+-- The duty does not depend on whether protection happened, and actual
+-- protection does not establish that the event falls under this duty.
+private def protectionStates : List FactStatus := [.established, .negated, .undetermined]
+#guard protectionStates.all (fun normal =>
+  protectionStates.all (fun actual => protectionQueries normal actual witnessActivity == (normal, actual)))
+#guard protectionQueries .established .established otherActivity == (.established, .negated)
+
 private def caseAbuse (meansEvent : ObjectId) :=
   prohibitReligiousAbuse.abuseOn .established witnessActor witnessActivity (some witnessTarget)
     (fun who kind =>

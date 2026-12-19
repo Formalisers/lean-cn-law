@@ -79,3 +79,17 @@ private def proposedLaw (scope : ObjectId) :=
       then .established else .negated)
 #guard proposedLaw proposedRegion == .established
 #guard proposedLaw anotherRegion == .negated
+
+private def enactedIn (region proposal : ObjectId) (status : FactStatus) :=
+  prescribeSpecialRegionSystem.actualImplementationOn region proposal (fun r p regime action =>
+    if r == proposedRegion && p == draftRegime && regime == prescribeSpecialRegionSystem.regime &&
+      action == prescribeSpecialRegionSystem.implementedRegime then status else .undetermined)
+
+#guard [.established, .negated, .undetermined].all (fun status =>
+  enactedIn proposedRegion draftRegime status == status &&
+  proposedLaw proposedRegion == .established)
+#guard enactedIn anotherRegion draftRegime .established == .undetermined
+#guard enactedIn proposedRegion ⟨"case.other-regime"⟩ .established == .undetermined
+
+#guard regimePath (.organization npcOrgId) .specialAdministrativeRegion ⟨"not-a-law"⟩
+  (fun _ => .established) == .negated

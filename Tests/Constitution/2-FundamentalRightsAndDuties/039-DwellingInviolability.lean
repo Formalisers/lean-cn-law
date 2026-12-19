@@ -29,6 +29,19 @@ private def holder : FactStatus × FactStatus × FactStatus := (.established, .e
 #guard protection.activeStatus (.established, holder, .negated) == .negated
 #guard prohibition.effect.2 == protection.effect.2
 
+#guard dwellingInviolable.protectedAgainst.subject == dwellingInviolable.dwelling
+#guard dwellingInviolable.protectedAgainst.property == dwellingInviolable.infringement
+
+private def evaluateInfringement (place : ObjectId) (status : FactStatus) :=
+  dwellingInviolable.infringementAbsentOn place (fun where_ target action =>
+    if where_ == house && target == dwellingInviolable.dwelling &&
+      action == dwellingInviolable.infringement then status else .undetermined)
+#guard [.established, .negated, .undetermined].all (fun status =>
+  evaluateInfringement house status == status.not &&
+  evaluateInfringement otherHouse status == .undetermined &&
+  protection.activeStatus (.established, holder, .established) == .established)
+
+
 private def only (kind : ObjectId) (state : FactStatus := .established) : ObjectId → FactStatus :=
   fun k => if k == kind then state else .negated
 private def applies (act unlawfulness : ObjectId) (status : FactStatus := .established) :=
@@ -69,6 +82,17 @@ private def norm := CnLawNational.N.Constitution.S001.i_93.rules
 
 private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
   ((row.source.quotation.drop span.1).take (span.2 - span.1)).toString
+
+-- In every edition, “的” belongs to the resident modifier, not to the
+-- action or the dwelling head. The residence evidence is checked above.
+#guard sentences.all fun row =>
+  let residentModifier := if row.source.quotation == protectedText then "中华人民共和国公民的" else "公民的"
+  row.tree.constituentSpans.any fun modifier =>
+    modifier.phrase && modifier.parent.isSome && spanText row modifier.span == residentModifier &&
+    row.tree.constituentSpans.any (fun leaf =>
+      spanText row leaf.span == "的" && leaf.parent == some modifier.id) &&
+    row.tree.constituentSpans.any (fun head =>
+      spanText row head.span == "住宅" && head.parent == modifier.parent)
 
 #guard (sentences.filter (·.source.quotation == prohibitionText)).all fun row =>
   row.tree.constituentSpans.any fun alternatives =>

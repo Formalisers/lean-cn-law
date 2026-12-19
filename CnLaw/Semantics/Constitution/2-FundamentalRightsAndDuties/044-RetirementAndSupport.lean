@@ -31,7 +31,11 @@ formalized_article article44
     | VERB
       -- AI 层级原文：名词短语｜依照法律规定
       | NOUN .advmod
-        | ADP "依照"
+        | ADP "依照" =>
+            model_word accordingTo : ((ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → FactStatus) :=
+              (fun evidence statute basis => evidence statute basis) =>
+              { explanation := "把法律及其具体依据接到实行退休制度的条件；存在职责不证明已办妥退休。",
+                value := .term accordingTo }
         | NOUN "法律" =>
             model_word law : ObjectId := constitutionalSupremacy.nationalLaw =>
               { explanation := "退休制度的具体条件和程序由法律规定。", value := .term law }
@@ -65,12 +69,12 @@ formalized_article article44
                   | NOUN "组织" =>
                       model_word organizationalScope : ObjectId := ⟨"cn.constitution.art44.employingOrganization"⟩ =>
                         { explanation := "企业与事业共用组织中心语。", value := .term organizationalScope }
-                | PART "的"
+                | PART "的" []
               | NOUN "职工" =>
                   model_word employees : ObjectId := supportRest.employee =>
                     { explanation := "职工须属于该类组织；与国家机关工作人员分列。",
                       value := .term employees }
-            | CCONJ "和"
+            | CCONJ "和" []
             -- AI 层级原文：名词短语｜国家机关工作人员
             | NOUN .conj
               | NOUN "国家机关" =>
@@ -80,7 +84,7 @@ formalized_article article44
                   model_word officials : ObjectId := oversight.criticizedOfficial =>
                     { explanation := "核受雇或任职于国家机关，不以职工分支同行为前提。",
                       value := .term officials }
-          | PART "的"
+          | PART "的" []
         -- AI 层级原文：名词短语｜退休制度
         | NOUN export_term retirementSystemTerm
           | VERB "退休" =>
@@ -102,7 +106,7 @@ formalized_article article44
                     (belongsAs implementRetirement.employees implementRetirement.institution)
                   let official := belongsAs implementRetirement.officials implementRetirement.stateOrgan
                   scope.and ((actor implementRetirement.state).and
-                    ((legal implementRetirement.law implementRetirement.legalBasis).and (staff.or official)))
+                    ((implementRetirement.accordingTo legal implementRetirement.law implementRetirement.legalBasis).and (staff.or official)))
                 blocked := fun _ => .negated
                 effect := (implementRetirement.implementationModality, implementRetirement.retirementSystem) } => node }
     | PUNCT "。"
@@ -122,14 +126,18 @@ formalized_article article44
           | NOUN "人员" =>
               model_word retiredPerson : ObjectId := ⟨"cn.constitution.art44.retiredPerson"⟩ =>
                 { explanation := "第二句的受保护者。", value := .term retiredPerson }
-        | PART "的"
+        | PART "的" []
       | NOUN "生活" =>
           model_word livelihood : ObjectId := ⟨"cn.constitution.art44.livelihood"⟩ =>
             { explanation := "保障标的是退休人员生活，不在本条直接决定待遇数额。",
               value := .term livelihood }
     -- AI 层级原文：动词短语｜受到国家和社会的保障
     | VERB
-      | AUX "受到"
+      | AUX "受到" =>
+          model_word receives : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+            PropertyAttribution.mk =>
+            { explanation := "退休人员的生活是受保障对象；国家和社会是提供保障的两方。",
+              value := .term receives }
       -- AI 层级原文：名词短语·修饰｜国家和社会的
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜国家和社会
@@ -137,25 +145,35 @@ formalized_article article44
           | NOUN "国家" =>
               model_word state : OrgId := implementRetirement.state =>
                 { explanation := "保障的国家一方。", value := .term state }
-          | CCONJ "和"
+          | CCONJ "和" []
           | NOUN "社会" .conj =>
               model_word society : ObjectId := ⟨"cn.constitution.art44.society"⟩ =>
                 { explanation := "社会一方与国家并列；未指定某个组织承担具体款项。",
                   value := .term society }
-        | PART "的"
+        | PART "的" []
       | NOUN "保障" =>
-          model_word protectionModality : NKind := .right =>
-            { explanation := "确认退休人员生活应受到保障，不预判已经履行。",
-              value := .term protectionModality }
+          model_word support : ObjectId := ⟨"cn.constitution.art44.supportForRetiredLife"⟩ =>
+            { explanation := "保障是针对退休人员生活的行为，不预判任何一方已经履行。",
+              value := .term support }
       , { formalization := fun node =>
+            model_phrase root_field protectionModality : NKind := .right =>
+            model_phrase root_field protectedLife : (PropertyAttribution ObjectId ObjectId) :=
+              (protectRetiredLife.receives protectRetiredLife.livelihood protectRetiredLife.support) =>
             model_phrase root_field protection :
               (CnLaw.RulePair.Rule (FactStatus × (ObjectId → ObjectId → FactStatus))
                 (NKind × ObjectId × OrgId × ObjectId) FactStatus) :=
               { applies := fun (scope, retired) => scope.and
                   (retired protectRetiredLife.retiredPerson protectRetiredLife.actualRetirement)
                 blocked := fun _ => .negated
-                effect := (protectRetiredLife.protectionModality, protectRetiredLife.livelihood,
-                  protectRetiredLife.state, protectRetiredLife.society) } => node }
+                effect := (protectionModality, protectedLife.subject,
+                  protectRetiredLife.state, protectRetiredLife.society) } =>
+            model_phrase measuresFor :
+              (ObjectId → (ObjectId → OrgId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus × FactStatus) :=
+              (fun retiree stateEvidence societyEvidence =>
+                (stateEvidence retiree protectRetiredLife.state protectedLife.subject protectedLife.property,
+                 societyEvidence retiree protectRetiredLife.society protectedLife.subject protectedLife.property)) =>
+              node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.RetirementAndSupport

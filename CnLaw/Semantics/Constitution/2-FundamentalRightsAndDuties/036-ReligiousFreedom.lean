@@ -280,7 +280,7 @@ formalized_article article36
           | NOUN "活动" =>
               model_word activity : ObjectId := ⟨"cn.constitution.art36.activity"⟩ =>
                 { explanation := "第三款保护的是正常宗教活动；不等于认定所有活动均正常。", value := .term activity }
-      , { description := "「正常」是独立条件；缺证不等于不正常。",
+      , { description := "「正常」是独立条件；缺证不等于不正常。保护义务与实际保护行为分别取证，后者也不单独证明已充分履行。",
           formalization := fun node =>
             model_phrase root_field protection :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus × FactStatus) NKind FactStatus) :=
@@ -301,9 +301,14 @@ formalized_article article36
               (fun actor scope event classified applies =>
                 if actor != protectNormalReligiousActivities.state then .negated else
                   protection.activeStatus
-                    (scope.and (applies event protectNormalReligiousActivities.protect),
+                    (scope,
                      classified event protectNormalReligiousActivities.activity protectNormalReligiousActivities.religiousDomain,
-                     applies event protectNormalReligiousActivities.normal)) => node }
+                     applies event protectNormalReligiousActivities.normal)) =>
+            model_phrase protectionPerformedOn :
+              (OrgId → ObjectId → (OrgId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun actor event performed =>
+                if actor != protectNormalReligiousActivities.state then .negated else
+                  performed actor event protectNormalReligiousActivities.protect) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何人不得利用宗教进行破坏社会秩序、损害公民身体健康、妨碍国家教育制度的活动。
