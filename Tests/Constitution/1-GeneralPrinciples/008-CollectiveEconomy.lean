@@ -169,3 +169,24 @@ private def ruralHistoricalSlots (edition : Edition) (isCommune isLinkedContract
 #guard protectAndSupport.developmentCharacter.subject == protectAndSupport.development
 #guard protectAndSupport.developmentCharacter.property.1 ==
   protectAndSupport.protectedOrganizationCharacter.property.2.1
+
+private def limitedActions :=
+  [(boundedRuralRights.operate, boundedRuralRights.land),
+   (boundedRuralRights.operate, boundedRuralRights.hill),
+   (boundedRuralRights.operate, boundedRuralRights.sideline),
+   (boundedRuralRights.raise, boundedRuralRights.livestock)]
+private def onlyScopeFor (record request : CnLaw.Objects.ObjectId × CnLaw.Objects.ObjectId)
+    (lawStatus scopeStatus : Organization.FactStatus) :=
+  boundedRuralRights.rightForScopeSource .established (fun _ _ _ => .established)
+    (fun law prescription =>
+      if (law, prescription) == boundedRuralRights.scopeBasis.property then lawStatus else .negated)
+    (fun scope act target =>
+      if scope == boundedRuralRights.scopeBasis.subject && (act, target) == record then scopeStatus
+      else .undetermined)
+    request.1 request.2
+#guard limitedActions.all (fun activity =>
+  onlyScopeFor activity activity .established .established == .established &&
+  onlyScopeFor activity activity .undetermined .established == .undetermined &&
+  onlyScopeFor activity activity .established .negated == .negated)
+#guard limitedActions.all (fun fact => limitedActions.all (fun requested =>
+  fact == requested || onlyScopeFor fact requested .established .established == .undetermined))

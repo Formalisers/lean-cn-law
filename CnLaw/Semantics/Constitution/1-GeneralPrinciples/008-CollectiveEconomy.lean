@@ -347,7 +347,12 @@ formalized_article article8
       | VERB
         -- AI 层级原文：介词短语·修饰｜在法律规定的范围内
         | ADP .adjunction
-          | ADP "在"
+          | ADP "在" =>
+              model_word assessWithin :
+                ((ObjectId → ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → ObjectId → FactStatus) :=
+                (fun facts scope action object => facts scope action object) =>
+                { explanation := "检查所问动作和对象是否落在同一法定范围里，不借用另一项活动的范围证据。",
+                  value := .term assessWithin }
           -- AI 层级原文：名词短语｜法律规定的范围
           | NOUN
             -- AI 层级原文：动词短语·修饰｜法律规定的
@@ -365,9 +370,13 @@ formalized_article article8
             , { description := "整个「法律规定的范围」来自适用规范，不由本款的活动列表代替。"
                 formalization := fun node =>
                   model_phrase root_field statutoryScope : ObjectId := boundedRuralRights.statutoryScopeHead =>
-                  model_phrase scopeBasis : (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                  model_phrase root_field scopeBasis : (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
                     ⟨statutoryScope, (boundedRuralRights.scopeLaw, boundedRuralRights.scopePrescription)⟩ => node }
-          | ADP "内"
+          | ADP "内" =>
+              model_word legallyWithin : (FactStatus → FactStatus → FactStatus) :=
+                (fun source membership => source.and membership) =>
+                { explanation := "适用法律确有该范围，并且本项活动已核实在范围内；任一不明按三态处理。",
+                  value := .term legallyWithin }
           , { description := "同一法定范围限定经营与饲养；不另猜许可或禁止。",
               adjunctDistribution := .distributive }
         -- AI 层级原文：动词短语｜经营自留地、自留山、家庭副业和饲养自留畜
@@ -433,7 +442,7 @@ formalized_article article8
                   rule.activeStatus (force,
                     eligible boundedRuralRights.holder boundedRuralRights.participates
                       boundedRuralRights.participatingOrganization,
-                    within boundedRuralRights.statutoryScope action target,
+                    boundedRuralRights.assessWithin within boundedRuralRights.statutoryScope action target,
                     if pairs.contains (action, target) then .established else .negated)
                 else .undetermined) =>
             model_phrase rightForScopeSource :
@@ -442,8 +451,9 @@ formalized_article article8
                 ObjectId → ObjectId → FactStatus) :=
               (fun force eligible sourced within action target =>
                 rightFor force eligible (fun scope a b =>
-                  (sourced boundedRuralRights.scopeLaw boundedRuralRights.scopePrescription).and
-                    (within scope a b)) action target) => node }
+                  let basis := boundedRuralRights.scopeBasis
+                  boundedRuralRights.legallyWithin
+                    (sourced basis.property.1 basis.property.2) (within scope a b)) action target) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。
