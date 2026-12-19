@@ -267,23 +267,36 @@ formalized_article article14
 
   -- AI 层级原文：句子｜国家厉行节约，反对浪费。
   | S economize source 14 "2"
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "政策主体，不是个案处罚机关。", value := .term state }
     -- AI 层级原文：动词短语｜厉行节约，反对浪费
     | VERB
       -- AI 层级原文：动词短语｜厉行节约
       | VERB
-        | VERB "厉行"
+        | VERB "厉行" =>
+            model_word practiceThrift : ObjectId := ⟨"cn.constitution.art14.practiceThrift"⟩ =>
+              { explanation := "支配节约，表积极采取措施而不是单纯反对浪费。", value := .term practiceThrift }
         | NOUN "节约" =>
             model_word root_field thrift : ObjectId := ⟨"cn.constitution.art14.thrift"⟩ =>
               { explanation := "国家厉行的政策目的；未指明具体限额或处罚。", value := .term thrift }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜反对浪费
       | VERB .conj
-        | VERB "反对"
+        | VERB "反对" =>
+            model_word opposeWaste : ObjectId := ⟨"cn.constitution.art14.opposeWaste"⟩ =>
+              { explanation := "对象是浪费，不推出有权处罚。", value := .term opposeWaste }
         | NOUN "浪费" =>
             model_word root_field waste : ObjectId := ⟨"cn.constitution.art14.waste"⟩ =>
               { explanation := "与节约相配合，不从反对推得任何机关享有处罚权。", value := .term waste }
-      , { formalization := fun node => model_phrase root_field modality : NKind := .purpose => node }
+      , { formalization := fun node =>
+            model_phrase root_field modality : NKind := .purpose =>
+            model_phrase policyActions :
+              (FactStatus → OrgId → (ObjectId → ObjectId → FactStatus) → List (ObjectId × FactStatus)) :=
+                (fun applies who evidence =>
+                  let scope := if who == economize.state then applies else .negated
+                  [(economize.practiceThrift, scope.and (evidence economize.practiceThrift economize.thrift)),
+                   (economize.opposeWaste, scope.and (evidence economize.opposeWaste economize.waste))]) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家合理安排积累和消费，兼顾国家、集体和个人的利益，在发展生产的基础上，逐步改善人民的物质生活和文化生活。
@@ -320,14 +333,32 @@ formalized_article article14
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜国家、集体和个人
             | NOUN
-              | NOUN "国家"
+              | NOUN "国家" =>
+                  model_word nationalInterestHolder : OrgId := stateNature.subject.id =>
+                    { explanation := "在本短语里是利益主体，而不是独立出现的执行机关。", value := .term nationalInterestHolder }
               | PUNCT "、"
-              | NOUN "集体" .conj
+              | NOUN "集体" .conj =>
+                  model_word collectiveInterestHolder : ObjectId := ⟨"cn.constitution.art14.collectiveInterestHolder"⟩ =>
+                    { explanation := "独立核对集体一类人的利益。", value := .term collectiveInterestHolder }
               | CCONJ "和"
-              | NOUN "个人" .conj
+              | NOUN "个人" .conj =>
+                  model_word personalInterestHolder : ObjectId := ⟨"cn.constitution.art14.personalInterestHolder"⟩ =>
+                    { explanation := "按个人一类利益核对，不依列表次序设优先权。", value := .term personalInterestHolder }
             | PART "的"
-          | NOUN "利益"
-        , { description := "三类利益都纳入兼顾，不得仅凭并列顺序推出优先级。" }
+          | NOUN "利益" =>
+              model_word interest : ObjectId := ⟨"cn.constitution.art14.interestsForBalance"⟩ =>
+                { explanation := "兼顾的是三类主体利益，不是给三类主体分别下命令。", value := .term interest }
+        , { description := "三类利益都纳入兼顾，不得仅凭并列顺序推出优先级。"
+            formalization := fun node =>
+              model_phrase balanceByHolder :
+                (FactStatus → OrgId → (ObjectId → ObjectId → Sum OrgId ObjectId → FactStatus) →
+                  List (Sum OrgId ObjectId × FactStatus)) :=
+                (fun inScope who considered =>
+                  let status := if who == improveLiving.state then inScope else .negated
+                  [Sum.inl improveLiving.nationalInterestHolder, Sum.inr improveLiving.collectiveInterestHolder,
+                    Sum.inr improveLiving.personalInterestHolder].map
+                    (fun holder => (holder, status.and (considered improveLiving.balance improveLiving.interest holder)))) =>
+                  node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜在发展生产的基础上，逐步改善人民的物质生活和文化生活
       | VERB .conj
@@ -338,8 +369,12 @@ formalized_article article14
           | NOUN
             -- AI 层级原文：动词短语·修饰｜发展生产的
             | VERB .adjunction
-              | VERB "发展"
-              | NOUN "生产"
+              | VERB "发展" =>
+                  model_word developProduction : ObjectId := ⟨"cn.constitution.art14.developProduction"⟩ =>
+                    { explanation := "使生产发展，形成改善生活的共同基础。", value := .term developProduction }
+              | NOUN "生产" =>
+                  model_word production : ObjectId := ⟨"cn.constitution.art14.production"⟩ =>
+                    { explanation := "发展生产事实不能用经济增长这一单一表述或消费代替。", value := .term production }
               | PART "的"
             | NOUN "基础" =>
                 model_word productionBasis : ObjectId := ⟨"cn.constitution.art14.productionBasis"⟩ =>
@@ -349,7 +384,9 @@ formalized_article article14
         | ADV "逐步" =>
             model_word progressively : ObjectId := ⟨"cn.constitution.art14.progressively"⟩ =>
               { explanation := "说明发展的过程性，不给出自定期限。", value := .term progressively }
-        | VERB "改善"
+        | VERB "改善" =>
+            model_word improve : ObjectId := ⟨"cn.constitution.art14.improvePeopleLife"⟩ =>
+              { explanation := "改善统领两种生活；不是独立的资格或待遇。", value := .term improve }
         -- AI 层级原文：名词短语｜人民的物质生活和文化生活
         | NOUN
           -- AI 层级原文：名词短语·修饰｜人民的
@@ -361,7 +398,9 @@ formalized_article article14
           | NOUN
             -- AI 层级原文：名词短语｜物质生活
             | NOUN
-              | ADJ "物质"
+              | ADJ "物质" =>
+                  model_word materialAspect : ObjectId := ⟨"cn.constitution.art14.materialAspect"⟩ =>
+                    { explanation := "此处限定生活的物质方面。", value := .term materialAspect }
               | NOUN "生活" =>
                   model_word materialLife : ObjectId := ⟨"cn.constitution.art14.materialLife"⟩ =>
                     { explanation := "改善的独立方面，事实不能由另一方面代替。"
@@ -369,7 +408,9 @@ formalized_article article14
             | CCONJ "和"
             -- AI 层级原文：名词短语｜文化生活
             | NOUN .conj
-              | ADJ "文化"
+              | ADJ "文化" =>
+                  model_word culturalAspect : ObjectId := ⟨"cn.constitution.art14.culturalAspect"⟩ =>
+                    { explanation := "此处限定生活的文化方面。", value := .term culturalAspect }
               | NOUN "生活" =>
                   model_word culturalLife : ObjectId := ⟨"cn.constitution.art14.culturalLife"⟩ =>
                     { explanation := "改善的独立方面，事实不能由另一方面代替。"
@@ -379,7 +420,17 @@ formalized_article article14
               model_phrase root_field improvement :
                 (FactStatus × FactStatus × FactStatus → FactStatus × FactStatus) :=
                 (fun (productionBasis, material, cultural) =>
-                  (productionBasis.and material, productionBasis.and cultural)) => node }
+                  (productionBasis.and material, productionBasis.and cultural)) =>
+              model_phrase lifeAspects :
+                (FactStatus → OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) →
+                  (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × FactStatus)) :=
+                (fun inScope who basis evidence =>
+                  let status := if who == improveLiving.state then inScope else .negated
+                  let ready := status.and (basis improveLiving.productionBasis
+                    improveLiving.developProduction improveLiving.production)
+                  [(improveLiving.materialLife, improveLiving.materialAspect),
+                    (improveLiving.culturalLife, improveLiving.culturalAspect)].map fun (life, kind) =>
+                      (life, ready.and (evidence improveLiving.improve improveLiving.progressively life kind))) => node }
       , { description := "生产基础只进入末支；证据不足不抹去合理安排、兼顾利益两个独立判断。"
           formalization := fun node =>
             model_phrase root_field policies :
@@ -402,8 +453,12 @@ formalized_article article14
           { explanation := "制度建设义务的主体，并不直接决定个人待遇。", value := .term state }
     -- AI 层级原文：动词短语｜建立健全同经济发展水平相适应的社会保障制度
     | VERB
-      | VERB "建立"
-      | VERB "健全"
+      | VERB "建立" =>
+          model_word establish : ObjectId := ⟨"cn.constitution.art14.establishSocialSecurity"⟩ =>
+            { explanation := "建立制度是本款建设职责的内容之一。", value := .term establish }
+      | VERB "健全" =>
+          model_word improveSystem : ObjectId := ⟨"cn.constitution.art14.completeSocialSecurity"⟩ =>
+            { explanation := "健全针对同一制度，建立了不等于健全。", value := .term improveSystem }
       -- AI 层级原文：名词短语｜同经济发展水平相适应的社会保障制度
       | NOUN
         -- AI 层级原文：动词短语·修饰｜同经济发展水平相适应的
@@ -413,19 +468,29 @@ formalized_article article14
             | ADP "同"
             -- AI 层级原文：名词短语｜经济发展水平
             | NOUN
-              | NOUN "经济"
-              | VERB "发展"
+              | NOUN "经济" =>
+                  model_word economicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                    { explanation := "制度所参照的是经济方面的水平。", value := .term economicDomain }
+              | VERB "发展" =>
+                  model_word development : ObjectId := ⟨"cn.constitution.art14.economicDevelopment"⟩ =>
+                    { explanation := "衡量的是经济发展水平，不是该制度设立程度。", value := .term development }
               | NOUN "水平" =>
                 model_word level : ObjectId := ⟨"cn.constitution.art14.economicDevelopmentLevel"⟩ =>
                   { explanation := "是制度适配所参照的经济发展水平，不是义务产生的门槛。"
                     value := .term level }
           | ADV "相"
-          | VERB "适应"
+          | VERB "适应" =>
+              model_word fitRelation : ObjectId := ⟨"cn.constitution.art14.adequacyToEconomicLevel"⟩ =>
+                { explanation := "连接制度和经济发展水平，不是义务生效前提。", value := .term fitRelation }
           | PART "的"
         -- AI 层级原文：名词短语｜社会保障制度
         | NOUN export_term socialSecurityTerm
-          | NOUN "社会"
-          | NOUN "保障"
+          | NOUN "社会" =>
+              model_word socialScope : ObjectId := ⟨"cn.constitution.art14.socialSecurityScope"⟩ =>
+                { explanation := "制度定位于社会层面，不指定个案。", value := .term socialScope }
+          | NOUN "保障" =>
+              model_word securityPurpose : ObjectId := ⟨"cn.constitution.art14.socialSecurityPurpose"⟩ =>
+                { explanation := "制度用于保障，不能因此假定某一给付已经成立。", value := .term securityPurpose }
           | NOUN "制度" =>
               model_word system : ObjectId := ⟨"cn.constitution.art14.socialSecuritySystem"⟩ =>
                 { explanation := "一个制度，不是某种个案社会保障待遇。", value := .term system }
@@ -444,7 +509,25 @@ formalized_article article14
                 (establishSocialSecurity.duty.activeStatus scope,
                   scope.and (establishSocialSecurity.suitability (present establishSocialSecurity.system)
                     (fits establishSocialSecurity.system establishSocialSecurity.level)),
-                  establishSocialSecurity.duty.effect)) => node }
+                  establishSocialSecurity.duty.effect)) =>
+            model_phrase adequacy :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+              ⟨establishSocialSecurity.system, (establishSocialSecurity.fitRelation,
+                establishSocialSecurity.level, establishSocialSecurity.economicDomain)⟩ =>
+            model_phrase systemAxes :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+              ⟨establishSocialSecurity.system, (establishSocialSecurity.socialScope,
+                establishSocialSecurity.securityPurpose, establishSocialSecurity.development)⟩ =>
+            model_phrase actionsForSystem :
+              (FactStatus → OrgId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                FactStatus × List (ObjectId × FactStatus) × FactStatus) :=
+              (fun inScope actor evidence fits =>
+                let status := if actor == establishSocialSecurity.state then inScope else .negated
+                (status, [establishSocialSecurity.establish, establishSocialSecurity.improveSystem].map
+                    (fun action => (action, status.and (evidence action establishSocialSecurity.system))),
+                 status.and (fits establishSocialSecurity.system establishSocialSecurity.fitRelation
+                   establishSocialSecurity.level))) => node }
     | PUNCT "。"
 
 /-- Resolve an explicit purpose reading only when the declaration still

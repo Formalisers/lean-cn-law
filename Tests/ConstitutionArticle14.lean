@@ -122,3 +122,30 @@ private def measuresWithSkills (skillEvidence : FactStatus) :=
 #guard developProductivity.mainPredicate.2.1 == developProductivity.productiveForces
 #guard (developProductivity.purposeFacets.map (·.2.1)) ==
   [developProductivity.productivity, developProductivity.economicBenefit]
+
+#guard economize.policyActions .established economize.state
+  (fun action target => if action == economize.practiceThrift && target == economize.thrift
+    then .established else .undetermined) ==
+    [(economize.practiceThrift, .established), (economize.opposeWaste, .undetermined)]
+
+#guard improveLiving.balanceByHolder .established improveLiving.state
+  (fun act kind holder => if act == improveLiving.balance && kind == improveLiving.interest
+    then if holder == Sum.inr improveLiving.collectiveInterestHolder then .undetermined else .established
+    else .negated) ==
+  [(Sum.inl improveLiving.nationalInterestHolder, .established),
+   (Sum.inr improveLiving.collectiveInterestHolder, .undetermined),
+   (Sum.inr improveLiving.personalInterestHolder, .established)]
+#guard improveLiving.lifeAspects .established improveLiving.state
+  (fun foundation develop production => if foundation == improveLiving.productionBasis &&
+    develop == improveLiving.developProduction && production == improveLiving.production then .established else .negated)
+  (fun act manner life kind =>
+    if act != improveLiving.improve || manner != improveLiving.progressively then .negated
+    else if life == improveLiving.materialLife && kind == improveLiving.materialAspect then .established
+    else .undetermined) == [(improveLiving.materialLife, .established), (improveLiving.culturalLife, .undetermined)]
+
+#guard establishSocialSecurity.actionsForSystem .established establishSocialSecurity.state
+  (fun act sys => if act == establishSocialSecurity.establish && sys == establishSocialSecurity.system
+    then .established else .negated)
+  (fun _ _ _ => .undetermined) == (.established,
+    [(establishSocialSecurity.establish, .established), (establishSocialSecurity.improveSystem, .negated)],
+    .undetermined)
