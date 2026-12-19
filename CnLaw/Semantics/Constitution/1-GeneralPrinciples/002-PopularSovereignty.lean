@@ -310,14 +310,21 @@ formalized_article article2
 
 下列定型对照仍由 Norm 核验调用；不作为新的作者入口，也不代替上面句法树的
 行使机关和管理条件。第一款的 2018 年原文引用仍用于公布程序的授权来源。
+独立抽取将第二款列为行权，树内的「是」表示机关身份界定。第三款抽取仅将
+「依照法律规定」单列为条件，模型还核查途径和形式。不能据旧投影推定完整语义相同。
 -/
 
 /-- 区别全国人大这一具名机关和地方各级人大的机关类别。 -/
 @[legal_model] def statePowerOrganRefs : List OrgRef :=
-  powerOrgans.organs
+  let m := (powerOrgansHistory.ruleAt ⟨.amended2018, by decide⟩).expected
+  let (kind, state, power, organs) := powerOrgans.identificationOf
+  if kind == .definition && state == stateNature.subject.id &&
+      power == m.statePower && power.key == "cn.constitution.statePower" &&
+      m.actor == popularSovereignty.holder && organs == [m.npc, m.localCongress] &&
+      powerOrgans.levelQuantifier == .universal then organs else []
 
 @[legal_model] def statePowerOrganRefsBinding : LegalModel (List OrgRef) :=
-  ⟨{ source := constitutionFamily.source .amended2018 2 "2" "人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。"
+  ⟨{ source := (powerOrgansHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
      methods := [.literal,.systematic]
      conclusion := "本款所称人民行使国家权力的机关是全国人大和地方各级人大。"
      scopeNote := "机关相同与实际行权条件分开。"
@@ -336,15 +343,19 @@ example : statePowerOrganRefs.contains (.organization stateCouncilOrgId) = false
   deriving DecidableEq
 
 def popularSovereigntySource : CnLaw.LawSource.SourceText :=
-  editionFamily.source .amended2018 2 "1" "中华人民共和国的一切权力属于人民。"
+  (popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
 
 @[legal_model] def popularSovereigntyPrinciple : LegalModel (List StatePrinciple) :=
+  let m := (popularSovereigntyHistory.ruleAt ⟨.amended2018, by decide⟩).expected
+  let principles := if m.state.id == stateNature.subject.id && m.quantifier == .universal &&
+      m.power.key == "cn.constitution.allPower" && m.relation.key == "cn.constitution.art2.belongsToPeople" &&
+      m.holder.key == "cn.constitution.people" then [StatePrinciple.allPowerToPeople] else []
   ⟨{ source := popularSovereigntySource
-     methods := [.literal],conclusion := "中华人民共和国的一切权力属于人民。"
-     scopeNote := "权力来源原则，并未列举直接行权方式。" },[.allPowerToPeople]⟩
+     methods := [.literal],conclusion := popularSovereigntySource.quotation
+     scopeNote := "权力来源原则，并未列举直接行权方式。" }, principles⟩
 
 @[legal_model] def popularSovereigntyMapping : EnumerationMapping popularSovereigntyPrinciple :=
-  { entries := [("中华人民共和国的一切权力属于人民",[.allPowerToPeople])] }
+  { entries := [(String.join (popularSovereignty.components.dropLast.map (·.text)),[.allPowerToPeople])] }
 
 @[norm_projection] def popularSovereigntyProjection : EnumerationProjection popularSovereigntyPrinciple :=
   { relation := .purpose,actor := "中华人民共和国",prerequisites := []
@@ -356,12 +367,16 @@ def popularSovereigntySource : CnLaw.LawSource.SourceText :=
 
 /-- 第2条第二款在同一权力来源下分别明确全国人大和地方各级人大。 -/
 @[legal_model] def statePowerExercise : LegalModel (List (OrgRef × Action)) :=
-  ⟨statePowerOrganRefsBinding.reading,statePowerOrganRefs.map (fun ref => (ref,.exerciseAuthority))⟩
+  let m := (powerOrgansHistory.ruleAt ⟨.amended2018, by decide⟩).expected
+  let acts := if m.action.key == "cn.constitution.art2.exerciseStatePower" then
+      statePowerOrganRefs.map (fun ref => (ref, Action.exerciseAuthority))
+    else []
+  ⟨statePowerOrganRefsBinding.reading, acts⟩
 
 @[legal_model] def statePowerExerciseMapping : EnumerationMapping statePowerExercise :=
-  { entries := [("人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会",
+  { entries := [(String.join (powerOrgans.components.dropLast.map (·.text)),
       [(.organization npcOrgId,.exerciseAuthority),(.organizationType localCongressType,.exerciseAuthority)])]
-    termsPresent := by simp }
+    termsPresent := by simp; decide }
 
 @[legal_model, legal_organization_use] def statePowerExerciseRefs : OrganizationReferences statePowerExerciseMapping :=
   ⟨fun (ref,_) => some ref⟩
@@ -393,19 +408,31 @@ def publicManagementRequirementsFromEvidence (_matter : PublicManagementMatter)
 
 @[legal_model] def publicManagementRequirementsBinding :
     LegalModel (PublicManagementMatter → FactStatus → FactStatus → FactStatus) :=
-  ⟨{ source := constitutionFamily.source .amended2018 2 "3" "人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。"
+  ⟨{ source := (publicManagementHistory.ruleAt ⟨.amended2018, by decide⟩).reading.source
      methods := [.literal],conclusion := "人民通过依法规定的各种途径和形式管理国家、经济文化和社会事务。"
      scopeNote := "本款不闭合具体途径；实际适用法律和程序另核。"
      externalFacts := ["具体法律依据。", "实际采用的途径、形式及其适用程序。"] },
     publicManagementRequirements⟩
 
 @[legal_model] def publicManagementMatters : LegalModel (List (Action × PublicManagementMatter)) :=
-  ⟨publicManagementRequirementsBinding.reading,[(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)]⟩
+  let m := (publicManagementHistory.ruleAt ⟨.amended2018, by decide⟩).expected
+  let matters := if m.actor == popularSovereignty.holder &&
+      m.action.key == "cn.constitution.art2.managePublicAffairs" &&
+      publicManagement.manageEconomy == m.action && publicManagement.manageSociety == m.action &&
+      m.legalBasis.key == "cn.constitution.art2.legalBasis" && m.channels.key == "cn.constitution.channelsAndForms" then
+    [m.stateAffairs, m.economyCulture, m.socialAffairs].filterMap fun domain =>
+      match domain.key with
+      | "cn.constitution.stateAffairs" => some (Action.manage, PublicManagementMatter.stateAffairs)
+      | "cn.constitution.economyCultureAffairs" => some (.manage, .economyCulture)
+      | "cn.constitution.socialAffairs" => some (.manage, .socialAffairs)
+      | _ => none
+    else []
+  ⟨publicManagementRequirementsBinding.reading, matters⟩
 
 @[legal_model] def publicManagementMattersMapping : EnumerationMapping publicManagementMatters :=
-  { entries := [("人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务",
+  { entries := [(String.join (publicManagement.components.dropLast.map (·.text)),
     [(.manage,.stateAffairs),(.manage,.economyCulture),(.manage,.socialAffairs)])]
-    termsPresent := by simp }
+    termsPresent := by simp; decide }
 
 @[norm_projection] def publicManagementMattersProjection : EnumerationProjection publicManagementMatters :=
   { relation := .right,actor := "人民",prerequisites := ["依照法律规定"],auditModelOmissions := true
@@ -441,6 +468,17 @@ private def rows := article2.reviewProjection.sentences
 #guard editions.all fun edition =>
   ((rows.filter (·.source.provision.edition == edition)).map (·.source.quotation)) == quotations
 #guard rows.all fun row => String.join row.tree.tokens == row.source.quotation
+
+-- All compatibility readers must cite the 2018 occurrence, including when
+-- the same quotation was already in force in 1982.
+#guard [popularSovereigntyPrinciple.reading.source, statePowerOrganRefsBinding.reading.source,
+    publicManagementMatters.reading.source] ==
+  (rows.filter (·.source.provision.edition == "2018-03-11")).map (·.source)
+#guard statePowerExercise.reading.source == statePowerOrganRefsBinding.reading.source
+#guard popularSovereigntyPrinciple.expected == [.allPowerToPeople]
+#guard statePowerExercise.expected == statePowerOrganRefs.map (fun ref => (ref, .exerciseAuthority))
+#guard publicManagementMatters.expected ==
+  [(.manage, .stateAffairs), (.manage, .economyCulture), (.manage, .socialAffairs)]
 
 private def spansOf (row : SentenceProjection) (text : String) :=
   row.tree.constituentSpans.filter fun part =>
