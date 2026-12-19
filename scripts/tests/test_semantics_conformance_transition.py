@@ -28,6 +28,17 @@ class SemanticsConformanceTransitionTests(unittest.TestCase):
         return patch.object(article_boundary, "check_article_boundary",
                             side_effect=lambda paths: check(paths, root=root))
 
+    def test_shared_unit_constructor_is_checked_in_both_directions(self):
+        chapter = "CnLaw/Semantics/Constitution/1-GeneralPrinciples/"
+        paths = [chapter + name + ".lean" for name in (
+            "030-AdministrativeDivisions", "031-SpecialAdministrativeRegions", "029-NationalDefense")]
+        pair = [conformance.module_name_for_path(Path(path)) for path in paths[:2]]
+        for indices, expected in [([0], pair), ([1], pair), ([0, 1], pair),
+                                  ([2], [conformance.module_name_for_path(Path(paths[2]))])]:
+            diff = "".join(paths[i] + "\0" for i in indices).encode()
+            with self.subTest(indices=indices), patch.object(subprocess, "check_output", return_value=diff):
+                self.assertEqual(conformance.changed_modules("base"), expected)
+
     def test_large_catalog_uses_flat_input_in_order(self):
         names = [f"CnLaw.Semantics.Law.M{i}" for i in range(1600)]
         argument = conformance.module_argument(names)

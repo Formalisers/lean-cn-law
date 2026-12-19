@@ -268,12 +268,28 @@ def anti_bypass_transition_for_base(base: str, pr_number: int | None) -> tuple[b
     return anti_bypass_transition(pr_number, paths)
 
 
+def audit_shared_enumerations(modules: set[str]) -> set[str]:
+    """Select both sides of a split mapping without a reverse production import.
+
+    LocalOrgans.Unit is declared in the ordinary divisions article. Its special
+    administrative region constructor is mapped only by the next article.
+    Lean collects constructor evidence only from selected modules. Changing
+    either side (including removing the mapping) must recheck the declaration.
+    """
+    chapter = Path("CnLaw/Semantics/Constitution/1-GeneralPrinciples")
+    divisions = {module_name_for_path(chapter / name) for name in (
+        "030-AdministrativeDivisions.lean", "031-SpecialAdministrativeRegions.lean",
+    )}
+    return modules | divisions if modules & divisions else modules
+
+
 def changed_modules(base):
     output = subprocess.check_output(
         ["git", "diff", "--name-only", "-z", "--diff-filter=ACMR", base, "HEAD", "--", "CnLaw/Semantics"],
         cwd=ROOT,
     )
-    return sorted({module_name_for_path(Path(p)) for p in output.decode().split("\0") if p.endswith(".lean")})
+    changed = {module_name_for_path(Path(p)) for p in output.decode().split("\0") if p.endswith(".lean")}
+    return sorted(audit_shared_enumerations(changed))
 
 
 def scripts_lean_violations(base, root=ROOT, head="HEAD"):
@@ -476,7 +492,7 @@ def main(argv: list[str] | None = None):
     from verification.article_boundary import check_article_boundary
     check_article_boundary(source_path_for_module(m) for m in modules)
     # Central owners must be visible even if a parallel definition does not
-    # import the pre-existing owner. The checked set remains the diff only.
+    # import the pre-existing owner. Only the diff and its shared enumeration owners are checked.
     structural_imports, structures, complete_sources = structural_snapshot_inputs()
     registered_catalog = registered_law_catalog_inputs()
     imports = audit_imports(modules, structural_imports, args.base, inventory=args.inventory)
