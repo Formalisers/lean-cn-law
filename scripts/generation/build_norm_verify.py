@@ -1433,7 +1433,8 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
 ARTICLE_PRINTER = """
 private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article : CnLaw.ArticleId)
     (rows : List CnLawNormVerify.RecordCoverageRow) (title key : String)
-    (verifiedModels verifiedIntroductions : List (String × Bool)) : IO Unit := do
+    (verifiedModels verifiedIntroductions : List (String × Bool))
+    (sentenceComparisons : Array Lean.Json) : IO Unit := do
   IO.println (title ++ CnLawNormVerify.recordCoverageSummary rows)
   IO.println (reprStr rows)
   let records := rows.map fun (row : CnLawNormVerify.RecordCoverageRow) =>
@@ -1447,6 +1448,7 @@ private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article 
         row.coverage == CnLawNormVerify.RecordCoverage.typedSentence)),("structured",fields)]
   IO.println ("ARTICLE RECORD RESULT " ++ (Lean.Json.mkObj [
     ("key",Lean.Json.parse key |>.toOption.getD Lean.Json.null),
+    ("sentenceComparisons",Lean.toJson sentenceComparisons),
     ("records",Lean.toJson records),("verifiedModels",Lean.toJson verifiedModels),
     ("verifiedIntroductions",Lean.toJson verifiedIntroductions)]).compress)
 """
@@ -1545,7 +1547,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                     comparator = check["comparisonImport"]
                     imports.append(comparator)
                     if comparator == RULE_CHECK:
-                        reports.add(comparator)
+                        reports.add((comparator, lean_name(b["declaration"])))
                     reviewed = lean_name(check["arguments"][1]["declaration"])
                     claim = f"({comparator}.checkedEvidence {model} {reviewed} {name})"
                     claims.append(claim)
@@ -1569,13 +1571,25 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
         expr = f'CnLawNormVerify.articleRecordCoverage {name} ({coverage_model(rows[0])}.provision.article)'
         report.extend(["", f"private def reportCase{count} : IO Unit := do", f"  let rows := {expr}",
                        "    (" + " ++\n     ".join(claims) + ")",
-                       f'  printArticleCoverage {name} ({coverage_model(rows[0])}.provision.article) rows',
+                       '  let mut sentenceComparisons : Array Lean.Json := #[]' if reports else
+                       '  let sentenceComparisons : Array Lean.Json := #[]'])
+        for comparator, projection in sorted(reports):
+            # Keep the verdict and its source together. Never infer an agreement
+            # from the presence of an extracted record or parse the display line.
+            report.extend([
+                f'  for (src, verdict) in {comparator}.results {name} do',
+                '    IO.println ("SENTENCE " ++ src.provision.edition ++ " " ++ src.quotation ++ " " ++ reprStr verdict)',
+                f'    let keys := ({projection}.sentences.filter (·.source == src)).map (·.key.toString)',
+                '    let status := match verdict with',
+                '      | .agrees => "agrees"',
+                '      | .differs => "differs"',
+                '      | .unavailable => "unavailable"',
+                '    sentenceComparisons := sentenceComparisons.push (Lean.Json.mkObj [',
+                '      ("edition", Lean.toJson src.provision.edition), ("paragraph", Lean.toJson src.provision.paragraph),',
+                '      ("sentenceKeys", Lean.toJson keys), ("quote", Lean.toJson src.quotation), ("status", Lean.toJson status)])'])
+        report.extend([f'  printArticleCoverage {name} ({coverage_model(rows[0])}.provision.article) rows',
                        f'    {title} {json.dumps(json.dumps(list(key), ensure_ascii=False), ensure_ascii=False)}',
-                       f'    [{", ".join(verified_bindings)}] [{", ".join(verified_introductions)}]'])
-        for comparator in sorted(reports):
-            report.append(f'  for (src, verdict) in {comparator}.results {name} do')
-            report.append('    IO.println ("SENTENCE " ++ src.provision.edition ++ " " ++ '
-                          'src.quotation ++ " " ++ reprStr verdict)')
+                       f'    [{", ".join(verified_bindings)}] [{", ".join(verified_introductions)}] sentenceComparisons'])
         if revision:
             encoded_revision = json.dumps(revision, ensure_ascii=False)
             report.extend([f"  let targets := rows.filterMap (fun row => CnLawNormVerify.RecordCoverageRow.reviewTarget? row {name}",
@@ -1976,6 +1990,7 @@ def report_article_coverage(bindings, discovered, sources, base, conclusions_out
                             "snapshotSha256":source["sha256"],"currentSnapshot":current,
                             "owners":sorted({b["module"] for b in bindings if (b.get("directModel") or b.get("retainedReader")) and
                                 [b["law"],b["edition"],b["article"],b["suffix"]] == key}),
+                            **({"sentenceComparisons":row["sentenceComparisons"]} if row.get("sentenceComparisons") else {}),
                             **verdict})
     if len(conclusions) != count:
         raise ValueError("Incomplete machine conclusion output")

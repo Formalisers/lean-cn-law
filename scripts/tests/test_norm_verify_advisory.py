@@ -786,6 +786,15 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         check = v.sentence_projection(row, "Fixture.snapshot")
         self.assertEqual(check["arguments"][1]["declaration"], v.RULE_CHECK + ".governance")
         self.assertIn("article5.retainedEditions 5)", v.coverage_model(row))
+        source = dict(declaration="Fixture.snapshot", law=row["law"], edition=row["edition"],
+                      effective="2018-03-11", sha256="1"*64, items="Fixture.N.items",
+                      statute="Fixture.S.statute", fingerprint="Fixture.S.sha256")
+        driver, _, _ = v.render_article_coverage([row], {"Fixture":[check]}, {"Fixture.snapshot":source},
+                                                 {row["module"]})
+        self.assertIn("article5.reviewProjection.sentences.filter", driver)
+        self.assertIn('("sentenceComparisons",Lean.toJson sentenceComparisons)', driver)
+        for verdict in ("agrees", "differs", "unavailable"):
+            self.assertIn(f'| .{verdict} => "{verdict}"', driver)
         for change in [dict(selectionIndex=0), dict(selectionIndex=4), dict(selectionIndex=6),
                        dict(selectionWindow=ns+"article6.retainedEditions"), dict(sentence=ns+"unity"),
                        dict(selectionEditions=["2018-03-11"]*6)]:
