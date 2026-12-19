@@ -476,6 +476,34 @@ theorem art32_600_and_609_floor_vs_guideline_verification :
   refine ⟨(600, 59), by omega, Or.inl ⟨rfl, ?_⟩⟩
   simp [art32StrictMaxGuidelineCandidate, art32DelegateCountAssessment, delegateAssemblySpec]
 
+/-- 第 32 条第 2 款双末端判定全称充要定理：对任意成员总数 `n` 与代表人数 `k`，
+分别锁定文字底线支与严格参考支两项末端输出：
+- `literalStatutoryFloorMet = true ↔ 150 < n ∧ 51 ≤ k`（法定无例外 51 人底线，保留章程允许及偏离一般 10% 正当理由另核边界）；
+- `strictMaxGuidelineMet = true ↔ 150 < n ∧ max 51 (n / 10) ≤ k`（向下取整 10% 与 51 人取大值严格参考口径，保留已声明取整与未核验候选边界）。 -/
+theorem art32_delegate_count_assessment_iff (n k : Nat) :
+    ((art32DelegateCountAssessment.expected (n, k)).literalStatutoryFloorMet = true ↔
+      150 < n ∧ 51 ≤ k) ∧
+    ((art32DelegateCountAssessment.expected (n, k)).strictMaxGuidelineMet = true ↔
+      150 < n ∧ max 51 (n / 10) ≤ k) := by
+  unfold art32DelegateCountAssessment delegateAssemblySpec
+  dsimp only
+  constructor
+  · simp [Bool.and_eq_true, decide_eq_true_eq]
+  · rw [Nat.max_comm 51 (n / 10)]
+    simp [Bool.and_eq_true, decide_eq_true_eq]
+
+/-- 第 32 条第 2 款末端判定正常对照见证（显式排除恒定 `(true, false)` 等错接）：
+520 人选 52 名双真、520 人选 50 名双否、150 人选 51 名因未超过 150 人双否，600/609 人选 59 名分歧而选 60 名双真。 -/
+theorem art32_delegate_count_assessment_witnesses :
+    art32DelegateCountAssessment.expected (520, 52) = ⟨true, true⟩ ∧
+    art32DelegateCountAssessment.expected (520, 50) = ⟨false, false⟩ ∧
+    art32DelegateCountAssessment.expected (150, 51) = ⟨false, false⟩ ∧
+    art32DelegateCountAssessment.expected (600, 59) = ⟨true, false⟩ ∧
+    art32DelegateCountAssessment.expected (600, 60) = ⟨true, true⟩ ∧
+    art32DelegateCountAssessment.expected (609, 59) = ⟨true, false⟩ ∧
+    art32DelegateCountAssessment.expected (609, 60) = ⟨true, true⟩ := by
+  decide
+
 /-! ### 第 33–35、37–38 条：组织机构、会议记录签名、兼职规则与竞业/公务禁任矩阵 -/
 
 /-- 第 33、35、37、38 条共同涉及的合作社五类核心职务。 -/
@@ -577,6 +605,11 @@ theorem art33_art35_chair_may_be_manager_not_supervisor :
     orgGovernanceCompliant.expected ⟨.established, .established, .established, .manager, true⟩ = .negated := by
   decide
 
+theorem art35_dualHatManagerPermitted_iff (r : CoopOfficeRole) :
+    dualHatManagerPermitted.expected r = true ↔
+      r = .chair ∨ r = .director ∨ r = .manager := by
+  cases r <;> decide
+
 /-- 第 34 条：会议记录作成与出席人员签名双重要件。 -/
 @[legal_model] def coopMinutesValid : LegalModel (FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_03_021", "2018-07-01"⟩ 34 "1"
@@ -618,6 +651,18 @@ theorem art37_incumbent_supervisor_compete_asymmetry :
     competingCoopDualOfficeBarred.expected .supervisor .chair .established = .negated ∧
     competingCoopDualOfficeBarred.expected .supervisor .manager .established = .negated := by
   decide
+
+theorem art37_competingCoopDualOfficeBarred_tri_state_iff (home other : CoopOfficeRole)
+    (same : FactStatus) :
+    (competingCoopDualOfficeBarred.expected home other same = .established ↔
+      (home = .chair ∨ home = .director ∨ home = .manager) ∧
+      (other = .chair ∨ other = .director ∨ other = .supervisor ∨ other = .manager) ∧
+      same = .established) ∧
+    (competingCoopDualOfficeBarred.expected home other same = .negated ↔
+      (home = .supervisor ∨ home = .financeAccountingStaff) ∨
+      other = .financeAccountingStaff ∨
+      same = .negated) := by
+  cases home <;> cases other <;> cases same <;> decide
 
 /-- 第 38 条：执行与农民专业合作社业务有关公务的人员不得担任五类职务中任何一项。 -/
 @[legal_model] def publicOfficialDisqualified :

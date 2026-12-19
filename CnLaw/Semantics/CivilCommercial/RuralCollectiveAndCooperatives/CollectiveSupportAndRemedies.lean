@@ -498,6 +498,100 @@ theorem art60_fifteen_day_boundary (d : Nat) :
     simp [art60ExcludeStartDayCandidate, derivativeSuitAssessment, FactStatus.all, FactStatus.ofBool,
       FactStatus.or, FactStatus.and]
 
+/-- 第 60 条第 3 款等待支全称三态充要定理（任意满足前置书面请求的案件、任意相对整日差 `d` 与任意
+`supervisoryStillNotSued` 三态，在无明确拒绝时同时锁定 `includeStartDay` 与 `excludeStartDay` 两项末端结果）：
+- 计入首日口径：肯定 ↔ `15 ≤ d ∧ stillNotSued = .established`，否定 ↔ `d ≤ 14 ∨ stillNotSued = .negated`，
+  未定 ↔ `15 ≤ d ∧ stillNotSued = .undetermined`；
+- 不含首日口径：肯定 ↔ `16 ≤ d ∧ stillNotSued = .established`，否定 ↔ `d ≤ 15 ∨ stillNotSued = .negated`，
+  未定 ↔ `16 ≤ d ∧ stillNotSued = .undetermined`。
+两种计日均为未核验候选口径，不裁断法定起算。 -/
+theorem art60_wait_branch_tri_state_iff (f : DerivativeSuitFacts) (d : Nat)
+    (hDem : (derivativeSuitAssessment.expected f).preSuitDemandValid = .established)
+    (hNoRefuse : f.supervisoryRefused = .negated)
+    (hDays : f.daysSinceRequest = some d) :
+    let out := (derivativeSuitAssessment.expected f).memberDerivativeStanding
+    (out.includeStartDay = .established ↔ 15 ≤ d ∧ f.supervisoryStillNotSued = .established) ∧
+    (out.includeStartDay = .negated ↔ d ≤ 14 ∨ f.supervisoryStillNotSued = .negated) ∧
+    (out.includeStartDay = .undetermined ↔ 15 ≤ d ∧ f.supervisoryStillNotSued = .undetermined) ∧
+    (out.excludeStartDay = .established ↔ 16 ≤ d ∧ f.supervisoryStillNotSued = .established) ∧
+    (out.excludeStartDay = .negated ↔ d ≤ 15 ∨ f.supervisoryStillNotSued = .negated) ∧
+    (out.excludeStartDay = .undetermined ↔ 16 ≤ d ∧ f.supervisoryStillNotSued = .undetermined) := by
+  dsimp only [derivativeSuitAssessment] at hDem ⊢
+  rw [hDem, hNoRefuse, hDays]
+  have h1 :
+      ((FactStatus.established.and (FactStatus.negated.or
+          ((FactStatus.ofBool (decide (14 < d))).and f.supervisoryStillNotSued))) = .established ↔
+        15 ≤ d ∧ f.supervisoryStillNotSued = .established) ∧
+      ((FactStatus.established.and (FactStatus.negated.or
+          ((FactStatus.ofBool (decide (14 < d))).and f.supervisoryStillNotSued))) = .negated ↔
+        d ≤ 14 ∨ f.supervisoryStillNotSued = .negated) ∧
+      ((FactStatus.established.and (FactStatus.negated.or
+          ((FactStatus.ofBool (decide (14 < d))).and f.supervisoryStillNotSued))) = .undetermined ↔
+        15 ≤ d ∧ f.supervisoryStillNotSued = .undetermined) := by
+    by_cases h14 : 14 < d
+    · have h15 : 15 ≤ d := by omega
+      have hnot14 : ¬ (d ≤ 14) := by omega
+      cases f.supervisoryStillNotSued <;>
+        simp [h14, h15, hnot14, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+    · have hle14 : d ≤ 14 := by omega
+      have hnot15 : ¬ (15 ≤ d) := by omega
+      cases f.supervisoryStillNotSued <;>
+        simp [h14, hle14, hnot15, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+  have h2 :
+      ((FactStatus.established.and (FactStatus.negated.or
+          ((FactStatus.ofBool (decide (15 < d))).and f.supervisoryStillNotSued))) = .established ↔
+        16 ≤ d ∧ f.supervisoryStillNotSued = .established) ∧
+      ((FactStatus.established.and (FactStatus.negated.or
+          ((FactStatus.ofBool (decide (15 < d))).and f.supervisoryStillNotSued))) = .negated ↔
+        d ≤ 15 ∨ f.supervisoryStillNotSued = .negated) ∧
+      ((FactStatus.established.and (FactStatus.negated.or
+          ((FactStatus.ofBool (decide (15 < d))).and f.supervisoryStillNotSued))) = .undetermined ↔
+        16 ≤ d ∧ f.supervisoryStillNotSued = .undetermined) := by
+    by_cases h15 : 15 < d
+    · have h16 : 16 ≤ d := by omega
+      have hnot15 : ¬ (d ≤ 15) := by omega
+      cases f.supervisoryStillNotSued <;>
+        simp [h15, h16, hnot15, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+    · have hle15 : d ≤ 15 := by omega
+      have hnot16 : ¬ (16 ≤ d) := by omega
+      cases f.supervisoryStillNotSued <;>
+        simp [h15, hle15, hnot16, FactStatus.ofBool, FactStatus.or, FactStatus.and]
+  exact ⟨h1.1, h1.2.1, h1.2.2, h2.1, h2.2.1, h2.2.2⟩
+
+/-- 第 60 条第 3 款明确拒绝支保留定理：前置书面请求成立且监事会或监事明确拒绝起诉时，
+无论等待日数与 `supervisoryStillNotSued` 取何值，两种计日候选口径下的派生诉权均为肯定。 -/
+theorem art60_refusal_branch_preserved (f : DerivativeSuitFacts)
+    (hDem : (derivativeSuitAssessment.expected f).preSuitDemandValid = .established)
+    (hRefuse : f.supervisoryRefused = .established) :
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.includeStartDay = .established ∧
+    (derivativeSuitAssessment.expected f).memberDerivativeStanding.excludeStartDay = .established := by
+  dsimp only [derivativeSuitAssessment] at hDem ⊢
+  rw [hDem, hRefuse]
+  exact ⟨rfl, rfl⟩
+
+/-- 第 60 条第 3 款 `d = 16` 下 `supervisoryStillNotSued` 三态对照见证（显式排除删除 `supervisoryStillNotSued` 合取的错接）：
+监事已起诉（`.negated`）双否、未查明（`.undetermined`）双未定、仍未起诉（`.established`）双肯定；明确拒绝支仍双肯定。 -/
+theorem art60_wait_stillNotSued_tri_state_witnesses :
+    let mk := fun (refused stillNotSued : FactStatus) (days : Nat) =>
+      ({ defendantRole := .councilMember
+         dutyBreachCausingLoss := .established
+         orgFailedToSueTimely := .established
+         totalCapableMembers := 20
+         requestingCapableMembers := 10
+         writtenRequestToSupervisors := .established
+         supervisoryRefused := refused
+         daysSinceRequest := some days
+         supervisoryStillNotSued := stillNotSued } : DerivativeSuitFacts)
+    (derivativeSuitAssessment.expected (mk .negated .negated 16)).memberDerivativeStanding =
+      ⟨.negated, .negated⟩ ∧
+    (derivativeSuitAssessment.expected (mk .negated .undetermined 16)).memberDerivativeStanding =
+      ⟨.undetermined, .undetermined⟩ ∧
+    (derivativeSuitAssessment.expected (mk .negated .established 16)).memberDerivativeStanding =
+      ⟨.established, .established⟩ ∧
+    (derivativeSuitAssessment.expected (mk .established .negated 1)).memberDerivativeStanding =
+      ⟨.established, .established⟩ := by
+  decide
+
 /-- **反隐藏冲突发现二（第 60 条第 1–2 款监事自审分流空白，待法学复核）**：
 当致损被告本身就是监事（`defendantRole = .supervisor`）且成员向理事会（而非向被告监事本人）提出书面请求时
 （`writtenRequestToSupervisors = .negated`），第 60 条第 2 款字面仅接受向“监事会或者监事”提出书面请求，
@@ -552,6 +646,11 @@ theorem art62_superior_order_iff (i d s : FactStatus) :
     (localGovViolationRemedies.expected i d s).1 = .established ↔
       i = .established ∨ d = .established :=
   or_eq_established_iff i d
+
+theorem art62_serious_accountability_iff (i d s : FactStatus) :
+    (localGovViolationRemedies.expected i d s).2 = .established ↔
+      (i = .established ∨ d = .established) ∧ s = .established := by
+  simp [localGovViolationRemedies, FactStatus.and_eq_established_iff, or_eq_established_iff]
 
 /-- 第 63 条：农村集体经济组织不服行政机关行政行为时的行政复议与行政诉讼双轨救济。 -/
 @[legal_model] def orgAdminRemedyStanding : LegalModel (FactStatus → FactStatus × FactStatus) :=
