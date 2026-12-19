@@ -107,7 +107,12 @@ def project (fields : Fields) (name : Lean.Name) (sentence : SentenceProjection)
 
 /-- The first paragraph's simple shape also has an actual typed relation.
 Check both endpoints and its predicate before comparing the surface fields. -/
-private def principle (row : SentenceProjection) (effect : SimpleNormEffect) : Option Norm := do
+def projectPrinciple (name : Lean.Name) (row : SentenceProjection) (effect : SimpleNormEffect) : Option Norm := do
+  let [original] := article3.reviewProjection.sentences.filter (·.source == row.source) | none
+  guard (name == `CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism &&
+    row.source.provision.paragraph == "1" && row.key == original.key &&
+    row.tree.tokens == original.tree.tokens && democraticCentralism.subject.id == stateNature.subject.id &&
+    democraticCentralism.principleHead == democraticCentralism.principle)
   let link := democraticCentralism.principleRelation
   guard (link.participants true == .inl (id3 "stateOrgans") &&
     link.participants false == .inr (⟨"cn.constitution.democraticCentralism"⟩ : ObjectId) &&
@@ -126,10 +131,7 @@ def compareArticle (snapshot : NormSemanticsPilot.Snapshot) (articles : List Com
   let rows := comparePayloads snapshot articles bindings fun name row effect => do
     guard (snapshot.edition == "2018-03-11" && snapshot.law == "cn_01_001")
     match effect with
-    | .inl e =>
-      guard (name == `CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism &&
-        row.source.provision.paragraph == "1")
-      principle row e
+    | .inl e => projectPrinciple name row e
     | .inr e => project fields name row e
   rows.filter fun (source, _) => source.provision.article == .ordinary 3
 
@@ -147,6 +149,7 @@ def centralism : Aspect first ObjectId where
   select fields :=
     let link := democraticCentralism.principleRelation
     if democraticCentralism.normEffect.kind == .purpose &&
+        fields.subject.id == stateNature.subject.id && democraticCentralism.principleHead == fields.principle &&
         link.participants true == .inl fields.organs &&
         link.participants false == .inr fields.principle &&
         link.property == fields.implementation && fields.implementation == id3 "implementDemocraticCentralism" &&

@@ -955,15 +955,19 @@ private def changeFields (edit : Norm → Norm) : Snapshot :=
 -- Never treat the current edition's records as proof for a previous version.
 private def organizationRows := Semantics.Constitution.StateInstitutions.article3.reviewProjection.sentences
 private def checksRow (row : SentenceProjection) : Bool :=
-  if row.source.provision.paragraph == "1" then true else
-    let name := `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey
-    match relations.filter (·.sentence == name) with
-    | [binding] =>
+  let name := `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey
+  let wrong := { row with key := `wrongEvidence }
+  let checked := match effects.filter (·.sentence == name), relations.filter (·.sentence == name) with
+    | [binding], [] =>
+      binding.effect.kind == .purpose &&
+      (projectPrinciple name row binding.effect).isSome &&
+      (projectPrinciple name wrong binding.effect).isNone
+    | [], [binding] =>
       (project .extraction name row binding.effect).isSome &&
-      (project .extraction name {row with key := `wrongEvidence} binding.effect).isNone &&
-      (row.source.provision.edition == snapshot.edition ||
-        align snapshot discovered row.source == .positionUnavailable .unavailableEdition)
-    | _ => false
+      (project .extraction name wrong binding.effect).isNone
+    | _, _ => false
+  checked && (row.source.provision.edition == snapshot.edition ||
+    align snapshot discovered row.source == .positionUnavailable .unavailableEdition)
 
 private def rejectedRows := (organizationRows.filter fun row => !(checksRow row)).map fun row =>
   (row.source.provision.edition, row.source.provision.paragraph)
