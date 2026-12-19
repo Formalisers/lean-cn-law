@@ -28,7 +28,9 @@ formalized_article article24
       | ADP "通过"
       -- AI 层级原文：动词短语｜普及理想教育、道德教育、文化教育、纪律和法制教育
       | VERB
-        | VERB "普及"
+        | VERB "普及" =>
+            model_word popularize : ObjectId := ⟨"cn.constitution.art24.promoteCivicTeaching"⟩ =>
+              { explanation := "统领五种教育内容，不支配第二组制定执行。", value := .term popularize }
         -- AI 层级原文：名词短语｜理想教育、道德教育、文化教育、纪律和法制教育
         | NOUN
           -- AI 层级原文：名词短语｜理想教育
@@ -36,21 +38,27 @@ formalized_article article24
             | NOUN "理想" =>
                 model_word ideals : ObjectId := ⟨"cn.constitution.art24.ideals"⟩ =>
                     { explanation := "所普及教育的不同内容。", value := .term ideals }
-            | NOUN "教育"
+            | NOUN "教育" =>
+                model_word idealEducation : ObjectId := ⟨"cn.constitution.art24.civicEducation"⟩ =>
+                  { explanation := "理想是普及教育的内容，非个人制裁。", value := .term idealEducation }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜道德教育
           | NOUN .conj
             | NOUN "道德" =>
                 model_word ethics : ObjectId := ⟨"cn.constitution.art24.ethics"⟩ =>
                     { explanation := "与理想、文化等教育并列。", value := .term ethics }
-            | NOUN "教育"
+            | NOUN "教育" =>
+                model_word ethicsEducation : ObjectId := buildCivicCulture.idealEducation =>
+                  { explanation := "承接同一教育中心语，道德内容另有绑定。", value := .term ethicsEducation }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜文化教育
           | NOUN .conj
             | NOUN "文化" =>
                 model_word culture : ObjectId := ⟨"cn.constitution.art24.culture"⟩ =>
                     { explanation := "第一组途径的教育内容，不限定守则制定。", value := .term culture }
-            | NOUN "教育"
+            | NOUN "教育" =>
+                model_word culturalEducation : ObjectId := buildCivicCulture.idealEducation =>
+                  { explanation := "限定文化教育这一项途径，保持同一教育身份。", value := .term culturalEducation }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜纪律和法制教育
           | NOUN .conj
@@ -63,7 +71,9 @@ formalized_article article24
               | NOUN "法制" .conj =>
                   model_word legalEducation : ObjectId := ⟨"cn.constitution.art24.legalEducation"⟩ =>
                       { explanation := "是法制教育，不是个人守法违法判定。", value := .term legalEducation }
-            | NOUN "教育"
+            | NOUN "教育" =>
+                model_word sharedEducation : ObjectId := buildCivicCulture.idealEducation =>
+                  { explanation := "纪律与法制共用的教育中心语。", value := .term sharedEducation }
     | PUNCT "，"
     -- AI 层级原文：介词短语·修饰｜通过在城乡不同范围的群众中制定和执行各种守则、公约
     | ADP .adjunction
@@ -79,11 +89,19 @@ formalized_article article24
             | NOUN .adjunction
               -- AI 层级原文：名词短语｜城乡不同范围
               | NOUN
-                | NOUN "城乡"
-                | ADJ "不同"
-                | NOUN "范围"
+                | NOUN "城乡" =>
+                    model_word urbanRural : ObjectId := ⟨"cn.constitution.art24.urbanRuralApplicability"⟩ =>
+                      { explanation := "城乡都在本途径范围内。", value := .term urbanRural }
+                | ADJ "不同" =>
+                    model_word scopeDiversity : ObjectId := ⟨"cn.constitution.art24.varyingCommunityScopes"⟩ =>
+                      { explanation := "不规定一套固定范围适用于所有公约。", value := .term scopeDiversity }
+                | NOUN "范围" =>
+                    model_word localScope : ObjectId := ⟨"cn.constitution.art24.communityScope"⟩ =>
+                      { explanation := "须指向具体群众范围，不把规约放大为法律。", value := .term localScope }
               | PART "的"
-            | NOUN "群众"
+            | NOUN "群众" =>
+                model_word participants : ObjectId := ⟨"cn.constitution.art24.communityParticipants"⟩ =>
+                  { explanation := "制定、执行均在群众中进行。", value := .term participants }
           | ADP "中" =>
               model_word urbanRuralCommunities : ObjectId := ⟨"cn.constitution.art24.urbanRuralCommunities"⟩ =>
                   { explanation := "仅限定制定和执行公约这条途径。", value := .term urbanRuralCommunities }
@@ -118,24 +136,39 @@ formalized_article article24
               (fun context conduct => [buildCivicCulture.enact, buildCivicCulture.implement].flatMap fun action =>
                 [buildCivicCulture.codes, buildCivicCulture.conventions].map fun object =>
                   (action, object, (context buildCivicCulture.urbanRuralCommunities).and (conduct action object))) =>
-              node }
+            model_phrase communityForContext :
+              ((ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
+              (fun belongs conduct =>
+                let context := fun id => if id == buildCivicCulture.urbanRuralCommunities then
+                  belongs buildCivicCulture.urbanRural buildCivicCulture.scopeDiversity
+                    buildCivicCulture.localScope buildCivicCulture.participants else .negated
+                communityFor context conduct) => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜加强社会主义精神文明的建设
     | VERB
-      | VERB "加强"
+      | VERB "加强" =>
+          model_word strengthen : ObjectId := ⟨"cn.constitution.art24.strengthenCivilization"⟩ =>
+            { explanation := "两组手段均指向加强建设。", value := .term strengthen }
       -- AI 层级原文：名词短语｜社会主义精神文明的建设
       | NOUN
         -- AI 层级原文：名词短语·修饰｜社会主义精神文明的
         | NOUN .adjunction
           -- AI 层级原文：名词短语｜社会主义精神文明
           | NOUN export_term spiritualCivilizationTerm
-            | NOUN "社会主义"
-            | NOUN "精神"
+            | NOUN "社会主义" =>
+                model_word socialistCharacter : ObjectId := stateNature.ideology =>
+                  { explanation := "限定精神文明的社会主义性质。", value := .term socialistCharacter }
+            | NOUN "精神" =>
+                model_word spiritual : ObjectId := ⟨"cn.constitution.art24.spiritualAspect"⟩ =>
+                  { explanation := "与其他非此项文明目标有别。", value := .term spiritual }
             | NOUN "文明" =>
                 model_word spiritualCivilization : ObjectId := ⟨"cn.constitution.art24.spiritualCivilization"⟩ =>
                     { explanation := "本款所述建设目标。", value := .term spiritualCivilization }
           | PART "的"
-        | NOUN "建设"
+        | NOUN "建设" =>
+            model_word construction : ObjectId := ⟨"cn.constitution.art24.civilizationConstruction"⟩ =>
+              { explanation := "是加强的宾语，也是前两组活动的共同制度目标。", value := .term construction }
       , { formalization := fun node =>
             model_phrase root_field modality : NKind := .duty =>
             model_phrase root_field educationFor :
@@ -143,7 +176,24 @@ formalized_article article24
               (fun scope evidence =>
                 [buildCivicCulture.ideals, buildCivicCulture.ethics, buildCivicCulture.culture,
                  buildCivicCulture.discipline, buildCivicCulture.legalEducation].map fun topic =>
-                  (topic, scope.and (evidence topic))) => node }
+                  (topic, scope.and (evidence topic))) =>
+            model_phrase educationMeasuresFor :
+              (FactStatus → OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) →
+                List (ObjectId × FactStatus)) :=
+              (fun scope who evidence =>
+                let inScope := if who == buildCivicCulture.state then scope else .negated
+                [(buildCivicCulture.ideals, buildCivicCulture.idealEducation),
+                 (buildCivicCulture.ethics, buildCivicCulture.ethicsEducation),
+                 (buildCivicCulture.culture, buildCivicCulture.culturalEducation),
+                 (buildCivicCulture.discipline, buildCivicCulture.sharedEducation),
+                 (buildCivicCulture.legalEducation, buildCivicCulture.sharedEducation)].map
+                   fun (topic, program) => (topic, inScope.and
+                     (evidence buildCivicCulture.popularize program topic))) =>
+            model_phrase constructionPurpose :
+              (ObjectId × ObjectId × ObjectId × ObjectId × ObjectId) :=
+              (buildCivicCulture.strengthen, buildCivicCulture.construction,
+                buildCivicCulture.spiritualCivilization, buildCivicCulture.socialistCharacter,
+                buildCivicCulture.spiritual) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家提倡爱祖国、爱人民、爱劳动、爱科学、爱社会主义的公德，在人民中进行爱国主义、集体主义和国际主义、共产主义的教育，进行辩证唯物主义和历史唯物主义的教育，反对资本主义的、封建主义的和其他的腐朽思想。

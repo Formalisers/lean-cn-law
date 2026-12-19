@@ -67,3 +67,18 @@ private def eraseCoreValueModel (tree : ClauseTree ReviewTypeBinding) : ClauseTr
   let bad := eraseCoreValueModel tree
   (tree.components.map (·.text)) == (bad.components.map (·.text)) &&
   (civicAdvocacy.retainedSource.evaluate .amended2018 bad).isNone
+
+#guard (buildCivicCulture.educationMeasuresFor .established buildCivicCulture.state
+    (fun action school subject =>
+      if action == buildCivicCulture.popularize && school == buildCivicCulture.sharedEducation &&
+        subject == buildCivicCulture.legalEducation then .undetermined else .established)).filter
+      (·.2 == .undetermined) == [(buildCivicCulture.legalEducation, .undetermined)]
+#guard (buildCivicCulture.communityForContext
+    (fun rural diversity bounds group =>
+      if rural == buildCivicCulture.urbanRural && diversity == buildCivicCulture.scopeDiversity &&
+        bounds == buildCivicCulture.localScope && group == buildCivicCulture.participants
+        then .established else .negated)
+    (fun action kind =>
+      if action == buildCivicCulture.implement && kind == buildCivicCulture.conventions
+      then .established else .negated)).filter (·.2.2 == .established)
+  == [(buildCivicCulture.implement, buildCivicCulture.conventions, .established)]
