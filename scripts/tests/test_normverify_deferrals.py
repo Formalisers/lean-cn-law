@@ -72,6 +72,8 @@ class DeferralTest(unittest.TestCase):
         approved, _ = self.resolve(self.approval)
         checks = [dict(arguments=[dict(declaration=n)]) for n in
                   (self.model["declaration"],"Fixture.Model.second")]
+        # An approval for a declaration cannot suppress a reader selection.
+        checks.append(dict(arguments=[dict(retained_reader=self.model["declaration"], index=5)]))
         self.assertEqual(select_non_deferred(checks,approved),checks[1:])
 
     def test_deferral_does_not_credit_coverage_or_waive_other_scope(self):

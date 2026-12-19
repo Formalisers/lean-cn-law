@@ -78,7 +78,7 @@ def approved_deferrals(bindings, sources, root, base, affected=None):
 
 def select_non_deferred(checks, approved):
     """Do not suppress other projections in the same article or module."""
-    return [c for c in checks if c["arguments"][0]["declaration"] not in approved]
+    return [c for c in checks if c["arguments"][0].get("declaration") not in approved]
 
 
 def scoped_deferral_verdict(verdict, units, deferrals):
