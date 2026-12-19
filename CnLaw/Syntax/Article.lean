@@ -3072,6 +3072,15 @@ macro_rules
 /-- Resolve the actual printed sentence and evaluate its selected nodes. -/
 syntax "printed_tree " term:max num str str " => " term : term
 
+/-- Check resolved locals, so a global or shadowing binder with the same spelling is legal. -/
+elab "selected_scope% " "[" forbidden:ident,* "] " value:term : term => do
+  let e ← instantiateMVars (← Elab.Term.elabTerm value none)
+  for id in forbidden.getElems do
+    if let some decl := (← getLCtx).findFromUserName? id.getId then
+      if e.containsFVar decl.fvarId then
+        logErrorAt id m!"bind_selected cannot read {id} outside this phrase"
+  return e
+
 private structure SelectedPhrase where
   name : TSyntax `ident
   value : Option (TSyntax `term)
@@ -3089,6 +3098,7 @@ private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
     (bindings : Array SelectedPhrase) :
     MacroM (TSyntax `articleIndentedLine × Array SelectedPhrase) := do
   let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
+  let start := bindings.size
   let mut bindings := bindings
   let mut nested := #[]
   for child in children do
@@ -3101,7 +3111,8 @@ private partial def selectedPhrases (line : TSyntax `articleIndentedLine)
     | `(articlePhraseExport| collect_selected $id:ident) =>
       bindings := bindings.push ⟨id, none, selectedWords line.raw⟩
     | `(articlePhraseExport| bind_selected $id:ident := $value:term) =>
-      bindings := bindings.push ⟨id, some value, #[]⟩
+      let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
+      bindings := bindings.push ⟨id, some value, members⟩
     | _ => keep := keep.push spec
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
@@ -3121,7 +3132,9 @@ private def selectedEvaluator (syntaxAt : TSyntax `ident) (words : Array NamedMo
       Macro.throwErrorAt id "duplicate selected node name"
     names := names.insert id.getId
     if let some value := phrase.value then
-      body ← `(let $id := $value; $body)
+      let outside := (words.map (·.name) ++ phrases.map (·.name)).filter fun key =>
+        !names.contains key.getId && !phrase.members.contains key.getId
+      body ← `(let $id := selected_scope% [$outside,*] ($value); $body)
     else
       if phrase.members.isEmpty then Macro.throwErrorAt id "empty selected group"
       let mut readers := #[]

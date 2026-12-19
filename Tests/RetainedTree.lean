@@ -301,3 +301,10 @@ formalized_article badProjection retained_from .enacted1982 where
           { explanation := "直接投影", value := .term direct }
     | PUNCT "。"
 end ProjectedWordChecks
+
+-- Only actual references to an out-of-phrase local fail. A nested binder may shadow it.
+example (neighbor : Nat) : Nat := neighbor + selected_scope% [neighbor] ((fun neighbor => neighbor + 1) 2)
+
+/-- error: bind_selected cannot read neighbor outside this phrase -/
+#guard_msgs in
+example (neighbor : Nat) : Nat := selected_scope% [neighbor] (neighbor + 1)
