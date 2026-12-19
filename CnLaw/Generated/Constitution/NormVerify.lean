@@ -326,7 +326,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",34,0,"1","中华人民共和国年满十八周岁的公民，不分民族、种族、性别、职业、家庭出身、宗教信仰、教育程度、财产状况、居住期限，都有选举权和被选举权；但是依照法律被剥夺政治权利的人除外。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«034-ElectoralRights»"],"spans":[[0,16],[17,21],[22,24],[25,27],[28,30],[31,35],[36,40],[41,45],[46,50],[51,55],[56,66],[67,84]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",35,0,"1","中华人民共和国公民有言论、出版、集会、结社、游行、示威的自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»"],"spans":[[7,12],[13,15],[16,18],[19,21],[22,24],[25,27],[28,30]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",35,0,"1","中华人民共和国公民有言论、出版、集会、结社、游行、示威的自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»"],"spans":[[0,12],[13,15],[16,18],[19,21],[22,24],[25,30]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"1","中华人民共和国公民有宗教信仰自由。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[7,16]],"unmappedClauses":[]}
 

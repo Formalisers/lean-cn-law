@@ -25,7 +25,9 @@ formalized_article article35
     -- AI 层级原文：名词短语｜中华人民共和国公民
     | NOUN
       | PROPN "中华人民共和国" =>
-          use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+          use_term stateNature.prcTerm =>
+            model_word country : OrgId := stateNature.subject.id =>
+              { explanation := "限定公民身份所属国家。", value := .term country }
       | NOUN "公民" =>
           use_term protectListedOwnership.citizenTerm =>
             model_word citizen : ObjectId := protectListedOwnership.citizen =>
@@ -69,7 +71,8 @@ formalized_article article35
           | VERB "示威" .conj export_term demonstrationTerm =>
               model_word demonstration : ObjectId := ⟨"cn.constitution.art35.demonstration"⟩ =>
                 { explanation := "示威活动，与集会、游行分别识别。", value := .term demonstration }
-          | PART "的" []
+          | PART "的",
+            { explanation := "六项并列活动一起限定自由。", value := .term politicalFreedoms.freedomHead }
         | NOUN "自由" =>
             model_word freedomHead : ObjectId := ⟨"cn.constitution.art35.politicalFreedoms"⟩ =>
               { explanation := "六项并列动作共同修饰「自由」。", value := .term freedomHead }
@@ -95,7 +98,21 @@ formalized_article article35
                 let rule := politicalFreedoms.entitlement
                 if rule.effect.contains freedom then
                   rule.activeStatus (inScope, evidence politicalFreedoms.citizen)
-                else .negated) => node }
+                else .negated) =>
+            model_phrase freedomOf :
+              (ObjectId → ObjectId → FactStatus → (ObjectId → OrgId → ObjectId → FactStatus) →
+                Option (NKind × ObjectId × FactStatus)) :=
+              (fun holder activity scope identity => do
+                let (right, _) ← freedomsByActivity.find? (·.2 == activity)
+                return (.right, right, freedomFor right scope (identity holder politicalFreedoms.country))) =>
+            model_phrase protectionInCase :
+              (ObjectId → ObjectId → ObjectId → FactStatus → (ObjectId → OrgId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun holder activity event scope identity evidence =>
+                match freedomOf holder activity scope identity with
+                | some (_, right, applies) =>
+                  applies.and (evidence holder event activity freedomCategory right)
+                | none => .negated) => node }
     | PUNCT "。"
 
 /- CNLAW-EMBEDDED-TESTS
@@ -161,4 +178,41 @@ private def wordNames := ["言论", "出版", "集会", "结社", "游行", "示
     row.spelling == word ++ "自由" && row.sourceSegments.map (·.text) == [word, "自由"]))
 #guard (politicalFreedoms.termEntries.filter (fun row => row.declaresTerm &&
   row.spelling == "言论自由")).all (fun row => row.sourceSegments.map (·.firstToken) == [3, 15])
+
+open CnLaw.Objects CnLaw.Semantics.Constitution
+#guard associations.map (·.2.key) == [
+  "cn.constitution.art35.speech", "cn.constitution.art35.publication",
+  "cn.constitution.art35.assembly", "cn.constitution.art35.association",
+  "cn.constitution.art35.procession", "cn.constitution.art35.demonstration"]
+#guard sentences.all fun row =>
+  let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
+  groups.contains ["中华人民共和国公民", "有言论、出版、集会、结社、游行、示威的自由", "。"] &&
+  groups.contains ["言论", "、", "出版", "、", "集会", "、", "结社", "、", "游行", "、", "示威", "的"]
+#guard wordNames.zipIdx.all fun (word, idx) =>
+  let terms := politicalFreedoms.termEntries.filter (·.declaresTerm)
+  terms.any (fun e => e.spelling == word && e.firstToken == 3 + 2 * idx && e.tokenCount == 1) &&
+  terms.any (fun e => e.spelling == word ++ "自由" &&
+    e.sourceSegments.map (·.firstToken) == [3 + 2 * idx, 15])
+
+private def holder35 : ObjectId := ⟨"case.speaker"⟩
+private def citizen35 (holder : ObjectId) (nation : OrgId) (kind : ObjectId) : FactStatus :=
+  if holder == holder35 && nation == StateInstitutions.stateNature.subject.id &&
+     kind == PrivateProperty.protectListedOwnership.citizen then .established else .undetermined
+
+#guard associations.all fun (right, activity) =>
+  politicalFreedoms.freedomOf holder35 activity .established citizen35 == some (.right, right, .established) &&
+  politicalFreedoms.freedomOf ⟨"other"⟩ activity .established citizen35 == some (.right, right, .undetermined) &&
+  politicalFreedoms.freedomOf holder35 right .established citizen35 == none
+
+-- 只有同一人、同一活动、同一场合、相应自由的个案证据才能作答。
+private def speechCase (act event : ObjectId) (status : FactStatus) :=
+  politicalFreedoms.protectionInCase holder35 act event .established citizen35
+    fun who occasion activity head right =>
+      if who == holder35 && occasion == ⟨"case.address"⟩ && activity == politicalFreedoms.speech &&
+        head == ⟨"cn.constitution.art35.politicalFreedoms"⟩ &&
+        right == ⟨"cn.constitution.art35.freedomOfSpeech"⟩ then status else .undetermined
+#guard [.established, .negated, .undetermined].all fun status =>
+  speechCase politicalFreedoms.speech ⟨"case.address"⟩ status == status
+#guard speechCase politicalFreedoms.publication ⟨"case.address"⟩ .established == .undetermined
+#guard speechCase politicalFreedoms.speech ⟨"other"⟩ .established == .undetermined
 CNLAW-END-TESTS -/
