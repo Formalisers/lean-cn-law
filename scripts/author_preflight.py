@@ -12,7 +12,7 @@ import tempfile
 
 from lean_module_path import module_name_for_path
 from verification.verify_all import resolve_commit
-from verification.embedded_article_inventory import ARTICLE_TESTS
+from verification.embedded_article_inventory import ARTICLE_TESTS, EMBEDDED_TEST_DEPENDENCIES
 from verification.embedded_article_tests import END, START, read_embedded_article_tests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -186,6 +186,9 @@ def main(argv: list[str] | None = None) -> int:
         for command in quick_commands(modules, tests):
             run(*command)
         for path in embedded_articles:
+            prerequisites = EMBEDDED_TEST_DEPENDENCIES.get(path.removeprefix(ARTICLE_ROOT), ())
+            if prerequisites:
+                run("lake", "build", *prerequisites)
             run_selected_embedded_article(path)
         if args.terminology or args.base_index:
             if REGRESSION not in tests:

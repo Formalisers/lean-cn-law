@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from lean_module_path import module_name_for_path, source_path_for_module
 from verification.embedded_article_inventory import (
     EARLY_ARTICLE_TESTS, RETAINED_ARTICLE_TESTS, REMAINING_ARTICLE_TESTS,
+    EMBEDDED_TEST_DEPENDENCIES,
 )
 from verification.embedded_article_tests import read_embedded_article_tests
 
@@ -80,6 +81,9 @@ def lean_cmd(inner: str) -> list[str]:
 
 
 def run_embedded_article(article: str) -> None:
+    prerequisites = EMBEDDED_TEST_DEPENDENCIES.get(article, ())
+    if prerequisites:
+        run_cmd(lean_cmd("lake build " + " ".join(prerequisites)))
     embedded = ROOT / "CnLaw/Semantics/Constitution" / article
     print(f"Embedded article tests: {embedded.relative_to(ROOT)}", flush=True)
     run_cmd(lean_cmd("lake env lean --stdin"),

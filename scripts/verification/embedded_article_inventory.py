@@ -56,3 +56,10 @@ REMAINING_ARTICLE_TESTS = (
 )
 
 ARTICLE_TESTS = EARLY_ARTICLE_TESTS + RETAINED_ARTICLE_TESTS + REMAINING_ARTICLE_TESTS
+
+# These are imported only by the embedded test, never by the production target.
+EMBEDDED_TEST_DEPENDENCIES = {
+    "1-GeneralPrinciples/003-StateOrganization.lean": (
+        "CnLawNormVerify.ConstitutionOrganization", "CnLawNational.N.Constitution.S001",
+    ),
+}
