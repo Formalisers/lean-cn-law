@@ -159,7 +159,7 @@ python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-d
   - 英文：`docs/en/mapping/<dept>/<topic>.md`
   - `<dept>` 对应目录：`constitutional`、`civil-commercial`、`administrative`、`economic`、`social`、`ecology`、`criminal`、`procedural`、`cross-department`。
 - **全国法律专题登记**：按[贡献指南](../../../CONTRIBUTING.md)与 [`docs/decisions.md`](../../../docs/decisions.md) 确立的实质建模准入红线（拒绝仅照搬单句固定罚款的浅层占位模型），将明确法源、条款与实质公开定理登记在 `data/semantic_coverage/<topic>.json`，执行 `python scripts/semantic_coverage.py` 并区分本次新建与补录。
-- **宪法本典**：查 `CnLaw/Semantics/Constitution/`、`Tests/ConstitutionArticleN.lean` 及验证登记，不因 `semantic_coverage.py` 显示未登记就重复形式化或补一个全国专题分片。
+- **宪法本典**：查 `CnLaw/Semantics/Constitution/`、`Tests/Constitution/<章节>/<编号-条文名>.lean` 及验证登记，不因 `semantic_coverage.py` 显示未登记就重复形式化或补一个全国专题分片。
 - **独立专题笔记（按需）**：`docs/topics/<dept>/<topic>.md` 与 `docs/en/topics/<dept>/<topic>.md`。
 - **判例校准与回放位置**：历史 `scripts/judgments/*.lean` 仅作存量回归保留（只允许删除式迁出，CI 增量门禁拒绝新增或改写 `scripts/**/*.lean`，见 [`scripts/README.md`](../../../scripts/README.md)）；新的指导性案例校准或回放证明应直接放在所属 `CnLaw/Semantics/`、`CnLaw/Examples/` 或 `CnLawNormVerify/` 模块中。
 - **严禁在专题 PR 中手改以下全局自动生成热点与归档**（与 `.github/workflows/sync-status.yml` 和 `contributors.yml` 保持一致）：
@@ -169,3 +169,9 @@ python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-d
   - `README.md`、`README_EN.md` 自动同步区
   - `site/{,en/}index.html`、`site/{,en/}docs/dashboard.html`、`site/{,en/}defects/index.html`、`site/{,en/}research/phase-3.html`
   - 已冻结的一、二期研究与公众报告归档 HTML，以及无关的 `site/public/` 图文报告。
+
+## 作者预检参数
+
+从仓库根目录运行 `python scripts/author_preflight.py` 检查改动的 Lean 模块及测试。可在命令末尾指定某个仓库相对路径，只检查该文件。独立快照没有目标分支时可用 `--base HEAD <路径>` 做定向检查；不是提交前的真实目标基线。新导出术语、既有术语改名或新增竞争解释时加 `--terminology --base <目标提交>`。如基线已有术语，用 `--base-index <terminology-index.json>` 提供该精确提交的干净全量索引；草稿基线没有可用产物时，记为未运行，不用主分支的其他提交或空索引替代。完整本地核验可选 `--full`；若该草稿明确使用远端 CI，先做定向预检，等同一提交的远端结果，不把未运行计为通过。脚本会打印未运行的检查；本地通过不等于远端 CI 通过。
+
+「术语引用与依赖检查」和「语义完整性检查」分开。修改的语义文件包含 `use_term` 时，作者预检会在编译前检查索引与导入：可用 `--base-index`，或用 `--term-import-index <全量索引> --term-index-commit <索引提交>` 分别指定引用索引。缺少索引、引用不唯一或出现导入环都须先修；已有间接导入不重复补。 预检默认只报缺项；加 `--fix-term-imports` 才在编译前把缺失的普通 Lean 导入写回原文件头。它先用 Lean 核对所有改后的文件头，有环或索引不合格时不写。通过只说明引用和依赖可核验，不代表模型覆盖完整。后文有权解释的索引关联不是 Lean 反向导入。

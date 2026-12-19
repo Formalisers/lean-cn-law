@@ -46,7 +46,7 @@
 
 `withClauseLink` 只标记原节点上的分句关系，不从文字推出法律规则。例中的 `0` 和 `2` 是从零起数的直接子节点，逗号也占一个位置；不要写成整句词序。非对称的关系才有支持与中心方向。必要时才写这两个位置，不因为有逗号就添加链接。底层需要从既有子树构造新节点时才使用 `ClauseTree.linked`；已经有作者树就别用它重新列子树。
 
-[运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认人工句法树上的条件链接；它不测试正式条文生成几个法源记录。法律模型仍按实际法源另写；本例不代表现行法。正式条文见[第三十七条第二款](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PersonalFreedom.lean)，其中的条件链接与法律模型分别接受测试。
+[运行夹具](../../../Tests/ArticleExactText.lean)：`lake env lean Tests/ArticleExactText.lean`。它核对整句逐词与标点，并确认人工句法树上的条件链接；它不测试正式条文生成几个法源记录。法律模型仍按实际法源另写；本例不代表现行法。正式条文见[第三十七条第二款](../../../CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)，其中的条件链接与法律模型分别接受测试。
 
 ## 让条件真正参与模型
 
@@ -115,4 +115,4 @@ python scripts/query_terminology.py --index /path/to/terminology.json \
 
 `syntaxCandidates` 在分歧节点登记。以当前挂接为 `fromTargets`，备选挂接为 `target`；一个修饰组对应一个当前目标。检查在树与版别选定后运行：定位到原树的词段，无需复制正文，不允许重复、重叠、跨版缺失或只换名不换挂接。候选保持非默认。
 
-结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/FundamentalRightsAndDuties/PersonalFreedom.lean)和[它的对照](../../../Tests/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)。
+结构成立不等于已有法律模型。需要可推理的候选时，加同句唯一 `key`，用 `SyntaxModelAlternative` 绑定类型一致的模型及同输入证据。若选定观察不变则给等价证明，否则给具体区分输入；调用 `ClauseTree.selectSyntaxModel` 时不指定则走主树，显式选择失败不回落。见[第三十七条](../../../CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)和[它的对照](../../../Tests/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean)。
