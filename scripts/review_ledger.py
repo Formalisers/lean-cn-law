@@ -506,6 +506,19 @@ def ingest_notes(notes_path, *, reviewer, source, kind="independent", root=ROOT,
         for alias in row.get("aliases", []):
             by_alias[alias] = row
 
+    retired_split_ids = (
+        dict(collected.get("retired_split_ids"))
+        if isinstance(collected.get("retired_split_ids"), dict)
+        else {}
+    )
+    if not retired_split_ids:
+        shards_dir = Path(root) / "data" / "defect_findings"
+        if shards_dir.is_dir() and any(shards_dir.glob("*.json")):
+            import build_defect_ledger
+            retired_split_ids = build_defect_ledger.load_and_validate_defect_shards(Path(root)).get(
+                "retired_split_ids", {}
+            )
+
     seen_raw_ids = set()
     seen_targets = set()
     entries = []
@@ -517,6 +530,12 @@ def ingest_notes(notes_path, *, reviewer, source, kind="independent", root=ROOT,
             raise ValueError(f"Invalid or duplicate record ID: {rid!r}")
         seen_raw_ids.add(rid)
         if rid not in by_canonical:
+            if rid in retired_split_ids:
+                raise ValueError(
+                    f"Record {rid} references a retired pre-split finding ID split across paragraphs "
+                    f"{retired_split_ids[rid]}; please recheck each paragraph's current material "
+                    "(原跨款合并线索已按款拆分为独立条目，请按各款当前材料分别重核)"
+                )
             if rid in by_alias:
                 raise ValueError(
                     f"Record {rid} uses a former merged alias of {by_alias[rid]['id']}; "

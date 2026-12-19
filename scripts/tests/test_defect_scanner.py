@@ -262,6 +262,187 @@ class DefectScannerDetectorsTests(unittest.TestCase):
         self.assertEqual(w_thr["base_x_fen"], 5000000)
         self.assertTrue(w_thr["ceiling_inversion"])
 
+        # Cross-paragraph same-parameter regression (PR #2731 review minimal counterexample):
+        # Art. 10 p1 ("甲单位") and p2 ("乙单位") share identical zero-base fallback penalty parameters,
+        # while p1 also carries a duplicate same-paragraph norm. Same-paragraph duplicate MUST deduplicate
+        # to 1, whereas p1 and p2 MUST produce 2 distinct stable keys end-to-end through
+        # `scan_statute` -> `build_finding_shard_template` with distinct verbatim quotes and locations.
+        shared_tail = "有违法所得的，处违法所得一倍以上五倍以下的罚款；没有违法所得的，处十万元以上五十万元以下的罚款。"
+        p1_quote = f"甲单位{shared_tail}"
+        p2_quote = f"乙单位{shared_tail}"
+        st_same_params = _make_statute(
+            [
+                _make_article(
+                    "10",
+                    {
+                        "1": [
+                            _make_norm(p1_quote, kind="penalty", who="甲单位"),
+                            _make_norm(p1_quote, kind="penalty", who="甲单位"),  # same-paragraph duplicate
+                        ],
+                        "2": [
+                            _make_norm(p2_quote, kind="penalty", who="乙单位"),
+                        ],
+                    },
+                ),
+                _make_article(
+                    "11",
+                    {
+                        "1": [
+                            _make_norm(
+                                f"丙单位{shared_tail}",
+                                kind="penalty",
+                                who="丙单位",
+                            )
+                        ],
+                    },
+                ),
+            ]
+        )
+        statute_report_a = ds.scan_statute(st_same_params, detectors=("penalty_or_tier_cliff",))
+        statute_report_b = ds.scan_statute(st_same_params, detectors=("penalty_or_tier_cliff",))
+        art10_scan_hits = [f for f in statute_report_a["scanner_findings"] if f["articles"] == ["10"]]
+        self.assertEqual(len(art10_scan_hits), 2)
+        self.assertEqual(
+            [f["id"] for f in statute_report_a["scanner_findings"]],
+            [f["id"] for f in statute_report_b["scanner_findings"]],
+        )
+        self.assertNotEqual(art10_scan_hits[0]["id"], art10_scan_hits[1]["id"])
+        self.assertEqual(art10_scan_hits[0]["paragraphs"], ["1"])
+        self.assertEqual(art10_scan_hits[1]["paragraphs"], ["2"])
+        self.assertEqual(art10_scan_hits[0]["witness"]["paragraph"], 1)
+        self.assertEqual(art10_scan_hits[1]["witness"]["paragraph"], 2)
+        self.assertEqual(art10_scan_hits[0]["quote"], p1_quote)
+        self.assertEqual(art10_scan_hits[1]["quote"], p2_quote)
+        self.assertIn("第10条第1款", art10_scan_hits[0]["title_zh"])
+        self.assertIn("第10条第2款", art10_scan_hits[1]["title_zh"])
+
+        payload_same_params = {
+            "schema_version": ds.SCHEMA_VERSION,
+            "doctrinal_notice": "测试初筛线索",
+            "statutes": [statute_report_a],
+        }
+        shard_tpl_a = ds.build_finding_shard_template(ROOT, payload_same_params)
+        shard_tpl_b = ds.build_finding_shard_template(ROOT, payload_same_params)
+        self.assertEqual(shard_tpl_a, shard_tpl_b)
+        art10_shard_entries = [f for f in shard_tpl_a["findings"] if f["articles"] == [10]]
+        self.assertEqual(len(art10_shard_entries), 2)
+        self.assertNotEqual(art10_shard_entries[0]["id"], art10_shard_entries[1]["id"])
+        self.assertIn("-art10-p1-penalty-", art10_shard_entries[0]["id"])
+        self.assertIn("-art10-p2-penalty-", art10_shard_entries[1]["id"])
+        self.assertEqual(art10_shard_entries[0]["paragraphs"], [1])
+        self.assertEqual(art10_shard_entries[1]["paragraphs"], [2])
+        self.assertEqual(art10_shard_entries[0]["quote"], p1_quote)
+        self.assertEqual(art10_shard_entries[1]["quote"], p2_quote)
+        self.assertEqual(
+            art10_shard_entries[0]["lean_theorems"],
+            ["TODO_art10_p1_penalty_or_tier_cliff_witness"],
+        )
+        self.assertEqual(
+            art10_shard_entries[1]["lean_theorems"],
+            ["TODO_art10_p2_penalty_or_tier_cliff_witness"],
+        )
+
+        # Short-hash / finding-ID collision guard:
+        # 1) Same-origin duplicate in `scanner_findings` still deduplicates to 1;
+        # 2) Two distinct origins sharing an identical 6-char prefix (or even full 12-char `id`!)
+        #    MUST both survive with distinct schema-valid IDs and NEVER be silently dropped.
+        forced_uid = "69a16959c3a6"
+        f_origin_1 = {
+            **art10_scan_hits[0],
+            "id": forced_uid,
+            "paragraphs": ["1"],
+            "origin_key": "forced|collision|origin_1",
+        }
+        f_origin_1_dup = dict(f_origin_1)
+        f_origin_2 = {
+            **art10_scan_hits[1],
+            "id": forced_uid,
+            "paragraphs": ["1"],  # even if paragraph slug & 12-char uid both collide!
+            "origin_key": "forced|collision|origin_2",
+        }
+        colliding_payload = {
+            "schema_version": ds.SCHEMA_VERSION,
+            "doctrinal_notice": "短标识冲突保全测试",
+            "statutes": [
+                {
+                    **statute_report_a,
+                    "scanner_findings": [f_origin_1, f_origin_1_dup, f_origin_2],
+                }
+            ],
+        }
+        colliding_shard = ds.build_finding_shard_template(ROOT, colliding_payload)
+        self.assertEqual(len(colliding_shard["findings"]), 2)
+        c_ids = [f["id"] for f in colliding_shard["findings"]]
+        self.assertEqual(len(set(c_ids)), 2)
+        for cid in c_ids:
+            self.assertRegex(cid, r"^[a-z0-9][a-z0-9_-]{2,63}$")
+        self.assertEqual([f["quote"] for f in colliding_shard["findings"]], [p1_quote, p2_quote])
+
+        # Also verify `_allocate_unique_finding_id` expands hex prefix on 12-char SHA-1 collision
+        seed_x = "scan|synthetic|seed_x"
+        full_x = ds._full_digest(seed_x)
+        seen_id_map: dict[str, str] = {full_x[:12]: "scan|synthetic|already_taken_other_seed"}
+        expanded_id = ds._allocate_unique_finding_id(seed_x, seen_id_map)
+        self.assertEqual(expanded_id, full_x[:16])
+        self.assertEqual(ds._allocate_unique_finding_id(seed_x, seen_id_map), full_x[:16])
+
+        # Legacy shard migration (`migrate_finding_shard`):
+        # - Old collapsed Art. 10 key (`cn_99_001-art10-penalty-69a169`) splits 1-to-2 into p1 & p2 with `split_from_ids`;
+        # - Old single-paragraph Art. 11 key migrates 1-to-1 with `legacy_ids`, preserving curated proof metadata.
+        art11_hit = next(f for f in statute_report_a["scanner_findings"] if f["articles"] == ["11"])
+        old_art10_collapsed_id = ds._compute_legacy_shard_fid("cn_99_001", art10_scan_hits[0])
+        self.assertEqual(old_art10_collapsed_id, "cn_99_001-art10-penalty-69a169")
+        old_art11_single_id = ds._compute_legacy_shard_fid("cn_99_001", art11_hit)
+        legacy_shard_doc = {
+            "schema": ds.SHARD_SCHEMA_VERSION,
+            "findings": [
+                {
+                    "id": old_art10_collapsed_id,
+                    "law_id": "cn_99_001",
+                    "articles": [10],
+                    "topic_class": "arithmetic_or_penalty_inversion",
+                    "priority": "high",
+                    "title_zh": "旧版合并第10条线索",
+                    "summary_zh": "旧版丢款号导致第二款漏收。",
+                    "counterexample_zh": "反例情景：基数 1 元倒挂。",
+                    "quote": p1_quote,
+                    "lean_file": "CnLaw/Semantics/CivilCommercial/Cn99001/DeepModel.lean",
+                    "lean_theorems": ["CnLaw.Semantics.CivilCommercial.Cn99001.art10_old_witness"],
+                },
+                {
+                    "id": old_art11_single_id,
+                    "law_id": "cn_99_001",
+                    "articles": [11],
+                    "topic_class": "arithmetic_or_penalty_inversion",
+                    "priority": "high",
+                    "title_zh": "旧版单款第11条线索",
+                    "summary_zh": "单款无歧义升级款号标识。",
+                    "counterexample_zh": "反例情景：基数 1 元倒挂。",
+                    "quote": f"丙单位{shared_tail}",
+                    "lean_file": "CnLaw/Semantics/CivilCommercial/Cn99001/CustomProof.lean",
+                    "lean_theorems": ["CnLaw.Semantics.CivilCommercial.Cn99001.art11_proved_witness"],
+                },
+            ],
+            "proof_links": [],
+        }
+        migrated_shard = ds.migrate_finding_shard(ROOT, legacy_shard_doc, payload_same_params)
+        mig_art10 = [f for f in migrated_shard["findings"] if f["articles"] == [10]]
+        mig_art11 = [f for f in migrated_shard["findings"] if f["articles"] == [11]]
+        self.assertEqual(len(mig_art10), 2)
+        for mf in mig_art10:
+            self.assertEqual(mf.get("split_from_ids"), [old_art10_collapsed_id])
+            self.assertNotIn("legacy_ids", mf)
+        self.assertEqual(len(mig_art11), 1)
+        self.assertEqual(mig_art11[0].get("legacy_ids"), [old_art11_single_id])
+        self.assertEqual(
+            mig_art11[0]["lean_file"],
+            "CnLaw/Semantics/CivilCommercial/Cn99001/CustomProof.lean",
+        )
+        self.assertEqual(
+            mig_art11[0]["lean_theorems"],
+            ["CnLaw.Semantics.CivilCommercial.Cn99001.art11_proved_witness"],
+        )
+
         # Negative clean controls: floor-clamped `不足X按X计算`, monotone tier, personal-actor fine
         st_clean = _make_statute(
             [

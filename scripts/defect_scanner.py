@@ -1414,8 +1414,49 @@ _BARE_INTERNAL_ART_RE = re.compile(
 )
 
 
+def _full_digest(seed: str) -> str:
+    return hashlib.sha1(seed.encode("utf-8")).hexdigest()
+
+
 def _deterministic_id(seed: str) -> str:
-    return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:12]
+    return _full_digest(seed)[:12]
+
+
+def _allocate_unique_finding_id(seed: str, seen_ids: dict[str, str]) -> str:
+    """Allocate a deterministic hex ID for canonical `seed`, expanding prefix length on any hash collision."""
+    full = _full_digest(seed)
+    for length in (12, 16, 20, 24, 32, 40):
+        cand = full[:length]
+        prev = seen_ids.get(cand)
+        if prev is None or prev == seed:
+            seen_ids[cand] = seed
+            return cand
+    raise ValueError(f"Irreconcilable SHA-1 identity collision between {seed!r} and {seen_ids.get(full)!r}")
+
+
+def _live_paragraph_texts(article: ArticleRecord) -> list[tuple[str, str]]:
+    """Return `(para_no, paragraph_text)` for all active paragraphs, falling back to `("", full_text)`."""
+    units: list[tuple[str, str]] = []
+    for pno, pst in article.paragraphs:
+        if pst != "inForce":
+            continue
+        ptxt = article.paragraph_text(pno)
+        if ptxt:
+            units.append((pno, ptxt))
+    if not units:
+        full = article.full_text()
+        if full:
+            units.append(("", full))
+    return units
+
+
+def _article_para_label_zh(article: ArticleRecord, paragraphs: list[str] | tuple[str, ...]) -> str:
+    cleaned = [str(p).strip() for p in paragraphs if str(p).strip()]
+    if cleaned and (len(article.paragraphs) > 1 or len(cleaned) > 1 or cleaned[0] != "1"):
+        if len(cleaned) == 1:
+            return f"第{article.article_key}条第{cleaned[0]}款"
+        return f"第{article.article_key}条第{'、'.join(cleaned)}款"
+    return f"第{article.article_key}条"
 
 
 def _verbatim_sentences(block: str) -> list[str]:
@@ -1430,16 +1471,33 @@ def _verbatim_sentences(block: str) -> list[str]:
 def _pick_verbatim_quote(article: ArticleRecord, needle: str = "", para_no: str = "") -> str:
     """Return a 100% verbatim quote from `CnLawNational/N` or `corpus/` containing `needle`.
 
+    When `para_no` is provided and paragraph-scoped norms/corpus exist for `para_no`,
+    searches strictly within that paragraph so cross-paragraph findings with shared
+    clauses never steal another paragraph's quote.
     When `needle` is provided, NEVER falls back to an unrelated first sentence: returns `""`
-    if no verbatim source in `article` contains `needle`.
+    if no verbatim source contains `needle`.
     """
+    if para_no:
+        para_candidates: list[str] = []
+        if para_no in article.norms_by_para:
+            para_candidates.extend(n.quote for n in article.norms_by_para[para_no] if n.quote)
+        if para_no in article.corpus_paras and article.corpus_paras[para_no]:
+            cp = article.corpus_paras[para_no]
+            if len(cp) <= 240:
+                para_candidates.append(cp)
+                para_candidates.extend(_verbatim_sentences(cp))
+            else:
+                para_candidates.extend(_verbatim_sentences(cp))
+                para_candidates.append(cp)
+        if para_candidates:
+            if needle:
+                for q in para_candidates:
+                    if needle in q:
+                        return q
+                return ""
+            return para_candidates[0]
+
     candidates: list[str] = []
-    if para_no and para_no in article.norms_by_para:
-        candidates.extend(n.quote for n in article.norms_by_para[para_no] if n.quote)
-    if para_no and para_no in article.corpus_paras and article.corpus_paras[para_no]:
-        cp = article.corpus_paras[para_no]
-        candidates.extend(_verbatim_sentences(cp))
-        candidates.append(cp)
     candidates.extend(n.quote for _, n in article.all_norms() if n.quote)
     for cp in article.corpus_paras.values():
         if cp:
@@ -1550,128 +1608,152 @@ def _extract_article_comparisons(article: ArticleRecord) -> list[dict[str, Any]]
     if not full or _COMP_FAST_GUARD_RE.search(full) is None:
         return []
     entries: list[dict[str, Any]] = []
-    for pat_re, op, guard_tokens in _COMPILED_COMP_PATTERNS:
-        if guard_tokens and not any(tok in full for tok in guard_tokens):
-            continue
-        for m in pat_re.finditer(full):
-            nv = _normalize_comp_match(m)
-            if nv is None:
-                continue
-            # Guard negation prefixes before positive `>=` / `>` bounds (e.g. `不足五万元以上` / `不超过...`)
-            if op in (">=", ">") and _NEGATION_PREFIX_RE.search(full[max(0, m.start() - 6) : m.start()]):
-                continue
-            after = full[m.end() : m.end() + 14]
-            if _SANCTION_TAIL_RE.match(after):
-                continue
-            if op == ">=":
-                following = _FOLLOWING_UPPER_RE.match(full, m.end())
-                if following is not None and _normalize_comp_match(following) is not None:
+    clause_offset = 0
+    for pno, ptxt in _live_paragraph_texts(article):
+        if _COMP_FAST_GUARD_RE.search(ptxt) is not None:
+            for pat_re, op, guard_tokens in _COMPILED_COMP_PATTERNS:
+                if guard_tokens and not any(tok in ptxt for tok in guard_tokens):
                     continue
-            if op == "<=" and _PRECEDING_GE_TO_RE.search(full[max(0, m.start() - 4) : m.start()]):
-                continue
-            c_idx, clause = _clause_around(full, m.start(), m.end())
-            conseq = _consequence_signature(clause, m.group(0))
-            entries.append(
-                {
-                    "article_key": article.article_key,
-                    "op": op,
-                    "unit": nv[0],
-                    "val": nv[1],
-                    "start": m.start(),
-                    "end": m.end(),
-                    "token": m.group(0),
-                    "clause_idx": c_idx,
-                    "clause": clause,
-                    "conseq": conseq,
-                    "custodial_kind": _custodial_penalty_kind(clause) if nv[0] in ("month", "year") else "",
-                }
-            )
-    # Also include `年满X周岁` (`>= X`, guarded against `未满`/`不满`) for age qualification/dismissal collisions
-    if "周岁" in full and "满" in full:
-        for m in _AGE_YEARS_RE.finditer(full):
-            v = parse_cn_number(m.group(1))
-            if v is not None and v.denominator == 1:
-                c_idx, clause = _clause_around(full, m.start(), m.end())
-                entries.append(
-                    {
-                        "article_key": article.article_key,
-                        "op": ">=",
-                        "unit": "age_year",
-                        "val": v,
-                        "start": m.start(),
-                        "end": m.end(),
-                        "token": m.group(0),
-                        "clause_idx": c_idx,
-                        "clause": clause,
-                        "conseq": _consequence_signature(clause, m.group(0)),
-                        "custodial_kind": "",
-                    }
-                )
+                for m in pat_re.finditer(ptxt):
+                    nv = _normalize_comp_match(m)
+                    if nv is None:
+                        continue
+                    # Guard negation prefixes before positive `>=` / `>` bounds (e.g. `不足五万元以上` / `不超过...`)
+                    if op in (">=", ">") and _NEGATION_PREFIX_RE.search(ptxt[max(0, m.start() - 6) : m.start()]):
+                        continue
+                    after = ptxt[m.end() : m.end() + 14]
+                    if _SANCTION_TAIL_RE.match(after):
+                        continue
+                    if op == ">=":
+                        following = _FOLLOWING_UPPER_RE.match(ptxt, m.end())
+                        if following is not None and _normalize_comp_match(following) is not None:
+                            continue
+                    if op == "<=" and _PRECEDING_GE_TO_RE.search(ptxt[max(0, m.start() - 4) : m.start()]):
+                        continue
+                    c_idx, clause = _clause_around(ptxt, m.start(), m.end())
+                    conseq = _consequence_signature(clause, m.group(0))
+                    entries.append(
+                        {
+                            "article_key": article.article_key,
+                            "para_no": pno,
+                            "para_text": ptxt,
+                            "op": op,
+                            "unit": nv[0],
+                            "val": nv[1],
+                            "start": m.start(),
+                            "end": m.end(),
+                            "token": m.group(0),
+                            "clause_idx": clause_offset + c_idx,
+                            "clause": clause,
+                            "conseq": conseq,
+                            "custodial_kind": _custodial_penalty_kind(clause) if nv[0] in ("month", "year") else "",
+                        }
+                    )
+        # Also include `年满X周岁` (`>= X`, guarded against `未满`/`不满`) for age qualification/dismissal collisions
+        if "周岁" in ptxt and "满" in ptxt:
+            for m in _AGE_YEARS_RE.finditer(ptxt):
+                v = parse_cn_number(m.group(1))
+                if v is not None and v.denominator == 1:
+                    c_idx, clause = _clause_around(ptxt, m.start(), m.end())
+                    entries.append(
+                        {
+                            "article_key": article.article_key,
+                            "para_no": pno,
+                            "para_text": ptxt,
+                            "op": ">=",
+                            "unit": "age_year",
+                            "val": v,
+                            "start": m.start(),
+                            "end": m.end(),
+                            "token": m.group(0),
+                            "clause_idx": clause_offset + c_idx,
+                            "clause": clause,
+                            "conseq": _consequence_signature(clause, m.group(0)),
+                            "custodial_kind": "",
+                        }
+                    )
+        clause_offset += ptxt.count("。") + ptxt.count("；") + ptxt.count("\n") + 1
     return entries
 
 
 def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
-    seen_keys: set[tuple[Any, ...]] = set()
+    seen_seeds: set[str] = set()
+    seen_ids: dict[str, str] = {}
     live_articles = [a for a in statute.articles if a.article_key not in statute.deleted_keys]
     comps_by_art: dict[str, list[dict[str, Any]]] = {
         a.article_key: _extract_article_comparisons(a) for a in live_articles
     }
 
     for idx, art in enumerate(live_articles):
-        full = art.full_text()
         comps = comps_by_art[art.article_key]
         by_uv: dict[tuple[str, Fraction], list[dict[str, Any]]] = defaultdict(list)
+        by_puv: dict[tuple[str, str, Fraction], list[dict[str, Any]]] = defaultdict(list)
         by_unit: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        by_punit: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
         for c in comps:
             by_uv[(c["unit"], c["val"])].append(c)
+            by_puv[(c["para_no"], c["unit"], c["val"])].append(c)
             by_unit[c["unit"]].append(c)
+            by_punit[(c["para_no"], c["unit"])].append(c)
 
         # 1A) Same-article strict inequality vacuum (`> V` vs `< V` without `>=` / `<=`)
-        #     and inclusive endpoint collision (`>= V` vs `<= V` across distinct divergent clauses)
-        for (unit, val), lst in sorted(by_uv.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        #     and inclusive endpoint collision (`>= V` vs `<= V` across distinct divergent clauses).
+        #     Evaluate intra-paragraph pairs first so cross-paragraph identical thresholds never swallow each other;
+        #     fall back to cross-paragraph pairing within the article only when neither paragraph had an intra-paragraph pair.
+        para_matched_gap_uv: set[tuple[str, str, Fraction]] = set()
+        para_matched_col_uv: set[tuple[str, str, Fraction]] = set()
+
+        for (pno, unit, val), lst in sorted(by_puv.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])):
             ops = {c["op"] for c in lst}
+            paras = [pno] if pno else []
+            para_tag = f"|p{pno}" if pno else ""
+            loc_zh = _article_para_label_zh(art, paras)
             if ">" in ops and "<" in ops and ">=" not in ops and "<=" not in ops:
                 gt_c = next(c for c in lst if c["op"] == ">")
                 lt_c = next(c for c in lst if c["op"] == "<")
                 solved = solve_boundary_anomaly(anomaly_kind="boundary_gap", threshold_a=val)
                 if solved["sat"]:
                     w_disp = _format_unit_witness(val, unit)
-                    dedup = ("gap", art.article_key, unit, _frac_str(val))
-                    if dedup not in seen_keys:
-                        quote = _pick_verbatim_quote(art, gt_c["token"]) or _pick_verbatim_quote(art, lt_c["token"])
-                        if not quote:
-                            continue
-                        seen_keys.add(dedup)
-                        findings.append(
-                            {
-                                "id": _deterministic_id(f"scan|boundary_gap|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"),
-                                "detector": "boundary_collision_or_gap",
-                                "subkind": "strict_point_vacuum",
-                                "law_id": statute.law_id,
-                                "articles": [art.article_key],
-                                "topic_class": "threshold_or_boundary_gap",
-                                "hypothesis_taxonomy": "legislativeDefect",
-                                "priority": "high",
-                                "witness": {
-                                    "unit": unit,
-                                    "x_star": solved["witness_x"],
-                                    "x_star_display": w_disp,
-                                    "tokens": [gt_c["token"], lt_c["token"]],
-                                    "solver": solved["solver"],
-                                },
-                                "title_zh": f"第{art.article_key}条临界值 {w_disp} 双侧均采严格不等号，导致临界点字面落空",
-                                "summary_zh": (
-                                    f"同条对同一临界值 {w_disp} 分别使用不含本数的「{gt_c['token']}」与「{lt_c['token']}」，"
-                                    f"且无含本数兜底分支，致恰好等于 {w_disp} 时落入字面规则空白。"
-                                ),
-                                "counterexample_zh": (
-                                    f"反例情景：取临界值 x* = {w_disp}，该值既不满足「{gt_c['token']}」（严格大于），"
-                                    f"也不满足「{lt_c['token']}」（严格小于），两分支均无法适用。"
-                                ),
-                                "quote": quote,
-                            }
-                        )
+                    seed = f"scan|boundary_gap|{statute.law_id}|{art.article_key}{para_tag}|{unit}|{_frac_str(val)}"
+                    legacy_seed = f"scan|boundary_gap|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"
+                    if seed not in seen_seeds:
+                        quote = _pick_verbatim_quote(art, gt_c["token"], pno) or _pick_verbatim_quote(art, lt_c["token"], pno)
+                        if quote:
+                            seen_seeds.add(seed)
+                            para_matched_gap_uv.add((pno, unit, val))
+                            findings.append(
+                                {
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
+                                    "detector": "boundary_collision_or_gap",
+                                    "subkind": "strict_point_vacuum",
+                                    "law_id": statute.law_id,
+                                    "articles": [art.article_key],
+                                    "paragraphs": paras,
+                                    "topic_class": "threshold_or_boundary_gap",
+                                    "hypothesis_taxonomy": "legislativeDefect",
+                                    "priority": "high",
+                                    "witness": {
+                                        "unit": unit,
+                                        "x_star": solved["witness_x"],
+                                        "x_star_display": w_disp,
+                                        "tokens": [gt_c["token"], lt_c["token"]],
+                                        "solver": solved["solver"],
+                                    },
+                                    "title_zh": f"{loc_zh}临界值 {w_disp} 双侧均采严格不等号，导致临界点字面落空",
+                                    "summary_zh": (
+                                        f"同条对同一临界值 {w_disp} 分别使用不含本数的「{gt_c['token']}」与「{lt_c['token']}」，"
+                                        f"且无含本数兜底分支，致恰好等于 {w_disp} 时落入字面规则空白。"
+                                    ),
+                                    "counterexample_zh": (
+                                        f"反例情景：取临界值 x* = {w_disp}，该值既不满足「{gt_c['token']}」（严格大于），"
+                                        f"也不满足「{lt_c['token']}」（严格小于），两分支均无法适用。"
+                                    ),
+                                    "quote": quote,
+                                }
+                            )
 
             if ">=" in ops and "<=" in ops:
                 ge_list = [c for c in lst if c["op"] == ">="]
@@ -1686,9 +1768,10 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                             and ge_c["custodial_kind"] != le_c["custodial_kind"]
                         ):
                             continue
-                        # Require condition markers (`的，` / `，`) and genuinely divergent consequences
-                        after_ge = full[ge_c["end"] : ge_c["end"] + 4]
-                        after_le = full[le_c["end"] : le_c["end"] + 4]
+                        ge_txt = ge_c["para_text"]
+                        le_txt = le_c["para_text"]
+                        after_ge = ge_txt[ge_c["end"] : ge_c["end"] + 4]
+                        after_le = le_txt[le_c["end"] : le_c["end"] + 4]
                         if not (_AFTER_DE_COMMA_RE.match(after_ge) and _AFTER_DE_COMMA_RE.match(after_le)):
                             continue
                         if not ge_c["conseq"] or not le_c["conseq"] or norm_ws(ge_c["conseq"]) == norm_ws(le_c["conseq"]):
@@ -1699,20 +1782,25 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                         if not solved["sat"]:
                             continue
                         w_disp = _format_unit_witness(val, unit)
-                        dedup = ("collision", art.article_key, unit, _frac_str(val))
-                        if dedup in seen_keys:
+                        seed = f"scan|boundary_collision|{statute.law_id}|{art.article_key}{para_tag}|{unit}|{_frac_str(val)}"
+                        legacy_seed = f"scan|boundary_collision|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"
+                        if seed in seen_seeds:
                             continue
-                        quote = _pick_verbatim_quote(art, ge_c["token"]) or _pick_verbatim_quote(art, le_c["token"])
+                        quote = _pick_verbatim_quote(art, ge_c["token"], pno) or _pick_verbatim_quote(art, le_c["token"], pno)
                         if not quote:
                             continue
-                        seen_keys.add(dedup)
+                        seen_seeds.add(seed)
+                        para_matched_col_uv.add((pno, unit, val))
                         findings.append(
                             {
-                                "id": _deterministic_id(f"scan|boundary_collision|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"),
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": legacy_seed,
                                 "detector": "boundary_collision_or_gap",
                                 "subkind": "inclusive_endpoint_collision",
                                 "law_id": statute.law_id,
                                 "articles": [art.article_key],
+                                "paragraphs": paras,
                                 "topic_class": "threshold_or_boundary_gap",
                                 "hypothesis_taxonomy": "legislativeDefect",
                                 "priority": "high",
@@ -1724,7 +1812,7 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                                     "consequences": [ge_c["conseq"][:60], le_c["conseq"][:60]],
                                     "solver": solved["solver"],
                                 },
-                                "title_zh": f"第{art.article_key}条临界值 {w_disp} 双侧均使用含本数「以上/以下」，两档后果在端点重叠冲突",
+                                "title_zh": f"{loc_zh}临界值 {w_disp} 双侧均使用含本数「以上/以下」，两档后果在端点重叠冲突",
                                 "summary_zh": (
                                     f"依《民法典》第1259条与《刑法》第99条，「以上」「以下」「以内」均包含本数（未使用「不满」「超过」「不足」切分）。"
                                     f"本条对临界值 {w_disp} 同时规定「{ge_c['token']}」与「{le_c['token']}」且对应不同法律后果。"
@@ -1737,16 +1825,220 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                             }
                         )
 
+        # Cross-paragraph within the same article when neither endpoint paragraph already formed an intra-paragraph pair
+        for (unit, val), lst in sorted(by_uv.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+            rem_gap = [c for c in lst if (c["para_no"], unit, val) not in para_matched_gap_uv]
+            ops_gap = {c["op"] for c in rem_gap}
+            if ">" in ops_gap and "<" in ops_gap and not ({c["op"] for c in lst} & {">=", "<="}):
+                gt_c = next((c for c in rem_gap if c["op"] == ">"), None)
+                lt_c = (
+                    next((c for c in rem_gap if c["op"] == "<" and c["para_no"] != gt_c["para_no"]), None)
+                    if gt_c is not None
+                    else None
+                )
+                solved = (
+                    solve_boundary_anomaly(anomaly_kind="boundary_gap", threshold_a=val)
+                    if (gt_c is not None and lt_c is not None)
+                    else {"sat": False}
+                )
+                if solved["sat"]:
+                    paras = list(dict.fromkeys(p for p in (gt_c["para_no"], lt_c["para_no"]) if p))
+                    para_tag = f"|p{'_'.join(paras)}" if paras else ""
+                    loc_zh = _article_para_label_zh(art, paras)
+                    w_disp = _format_unit_witness(val, unit)
+                    seed = f"scan|boundary_gap|{statute.law_id}|{art.article_key}{para_tag}|{unit}|{_frac_str(val)}"
+                    legacy_seed = f"scan|boundary_gap|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"
+                    if seed not in seen_seeds:
+                        quote = _pick_verbatim_quote(art, gt_c["token"], gt_c["para_no"]) or _pick_verbatim_quote(
+                            art, lt_c["token"], lt_c["para_no"]
+                        )
+                        if quote:
+                            seen_seeds.add(seed)
+                            findings.append(
+                                {
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
+                                    "detector": "boundary_collision_or_gap",
+                                    "subkind": "strict_point_vacuum",
+                                    "law_id": statute.law_id,
+                                    "articles": [art.article_key],
+                                    "paragraphs": paras,
+                                    "topic_class": "threshold_or_boundary_gap",
+                                    "hypothesis_taxonomy": "legislativeDefect",
+                                    "priority": "high",
+                                    "witness": {
+                                        "unit": unit,
+                                        "x_star": solved["witness_x"],
+                                        "x_star_display": w_disp,
+                                        "tokens": [gt_c["token"], lt_c["token"]],
+                                        "solver": solved["solver"],
+                                    },
+                                    "title_zh": f"{loc_zh}临界值 {w_disp} 双侧均采严格不等号，导致临界点字面落空",
+                                    "summary_zh": (
+                                        f"同条对同一临界值 {w_disp} 分别使用不含本数的「{gt_c['token']}」与「{lt_c['token']}」，"
+                                        f"且无含本数兜底分支，致恰好等于 {w_disp} 时落入字面规则空白。"
+                                    ),
+                                    "counterexample_zh": (
+                                        f"反例情景：取临界值 x* = {w_disp}，该值既不满足「{gt_c['token']}」（严格大于），"
+                                        f"也不满足「{lt_c['token']}」（严格小于），两分支均无法适用。"
+                                    ),
+                                    "quote": quote,
+                                }
+                            )
+
+            rem_col = [c for c in lst if (c["para_no"], unit, val) not in para_matched_col_uv]
+            ge_list = [c for c in rem_col if c["op"] == ">="]
+            le_list = [c for c in rem_col if c["op"] == "<="]
+            for ge_c in ge_list:
+                for le_c in le_list:
+                    if ge_c["para_no"] == le_c["para_no"] or ge_c["clause_idx"] == le_c["clause_idx"]:
+                        continue
+                    if (
+                        ge_c.get("custodial_kind")
+                        and le_c.get("custodial_kind")
+                        and ge_c["custodial_kind"] != le_c["custodial_kind"]
+                    ):
+                        continue
+                    ge_txt = ge_c["para_text"]
+                    le_txt = le_c["para_text"]
+                    after_ge = ge_txt[ge_c["end"] : ge_c["end"] + 4]
+                    after_le = le_txt[le_c["end"] : le_c["end"] + 4]
+                    if not (_AFTER_DE_COMMA_RE.match(after_ge) and _AFTER_DE_COMMA_RE.match(after_le)):
+                        continue
+                    if not ge_c["conseq"] or not le_c["conseq"] or norm_ws(ge_c["conseq"]) == norm_ws(le_c["conseq"]):
+                        continue
+                    if _is_continuous_deduction_at_boundary(le_c["clause"], ge_c["clause"], val):
+                        continue
+                    solved = solve_boundary_anomaly(anomaly_kind="boundary_collision", threshold_a=val)
+                    if not solved["sat"]:
+                        continue
+                    paras = list(dict.fromkeys(p for p in (ge_c["para_no"], le_c["para_no"]) if p))
+                    para_tag = f"|p{'_'.join(paras)}" if paras else ""
+                    loc_zh = _article_para_label_zh(art, paras)
+                    w_disp = _format_unit_witness(val, unit)
+                    seed = f"scan|boundary_collision|{statute.law_id}|{art.article_key}{para_tag}|{unit}|{_frac_str(val)}"
+                    legacy_seed = f"scan|boundary_collision|{statute.law_id}|{art.article_key}|{unit}|{_frac_str(val)}"
+                    if seed in seen_seeds:
+                        continue
+                    quote = _pick_verbatim_quote(art, ge_c["token"], ge_c["para_no"]) or _pick_verbatim_quote(
+                        art, le_c["token"], le_c["para_no"]
+                    )
+                    if not quote:
+                        continue
+                    seen_seeds.add(seed)
+                    findings.append(
+                        {
+                            "id": _allocate_unique_finding_id(seed, seen_ids),
+                            "origin_key": seed,
+                            "legacy_origin_key": legacy_seed,
+                            "detector": "boundary_collision_or_gap",
+                            "subkind": "inclusive_endpoint_collision",
+                            "law_id": statute.law_id,
+                            "articles": [art.article_key],
+                            "paragraphs": paras,
+                            "topic_class": "threshold_or_boundary_gap",
+                            "hypothesis_taxonomy": "legislativeDefect",
+                            "priority": "high",
+                            "witness": {
+                                "unit": unit,
+                                "x_star": solved["witness_x"],
+                                "x_star_display": w_disp,
+                                "tokens": [ge_c["token"], le_c["token"]],
+                                "consequences": [ge_c["conseq"][:60], le_c["conseq"][:60]],
+                                "solver": solved["solver"],
+                            },
+                            "title_zh": f"{loc_zh}临界值 {w_disp} 双侧均使用含本数「以上/以下」，两档后果在端点重叠冲突",
+                            "summary_zh": (
+                                f"依《民法典》第1259条与《刑法》第99条，「以上」「以下」「以内」均包含本数（未使用「不满」「超过」「不足」切分）。"
+                                f"本条对临界值 {w_disp} 同时规定「{ge_c['token']}」与「{le_c['token']}」且对应不同法律后果。"
+                            ),
+                            "counterexample_zh": (
+                                f"反例情景：当数值恰好等于临界点 x* = {w_disp} 时，同时满足「{ge_c['token']}」"
+                                f"（后果：{ge_c['conseq'][:45]}）与「{le_c['token']}」（后果：{le_c['conseq'][:45]}）。"
+                            ),
+                            "quote": quote,
+                        }
+                    )
+
         # 1B) Discrete integer gap (`x <= A` vs `x >= A + 2` on integer units `person` / `day` / `age_year`)
         for unit in ("person", "day", "age_year"):
-            ulist = by_unit.get(unit, [])
-            le_ints = [c for c in ulist if c["op"] == "<=" and c["val"].denominator == 1]
-            ge_ints = [c for c in ulist if c["op"] == ">=" and c["val"].denominator == 1]
-            covered_vals = {c["val"] for c in ulist}
-            for le_c in le_ints:
-                for ge_c in ge_ints:
-                    if ge_c["val"] - le_c["val"] == 2 and (le_c["val"] + 1) not in covered_vals:
-                        if le_c["clause_idx"] == ge_c["clause_idx"]:
+            para_matched_int_gap: set[tuple[str, str]] = set()
+            for (pno, u_cur), ulist in sorted(by_punit.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+                if u_cur != unit:
+                    continue
+                le_ints = [c for c in ulist if c["op"] == "<=" and c["val"].denominator == 1]
+                ge_ints = [c for c in ulist if c["op"] == ">=" and c["val"].denominator == 1]
+                covered_vals = {c["val"] for c in ulist}
+                paras = [pno] if pno else []
+                para_tag = f"|p{pno}" if pno else ""
+                loc_zh = _article_para_label_zh(art, paras)
+                for le_c in le_ints:
+                    for ge_c in ge_ints:
+                        if ge_c["val"] - le_c["val"] == 2 and (le_c["val"] + 1) not in covered_vals:
+                            if le_c["clause_idx"] == ge_c["clause_idx"]:
+                                continue
+                            solved = solve_boundary_anomaly(
+                                anomaly_kind="boundary_gap",
+                                threshold_a=le_c["val"],
+                                threshold_b=ge_c["val"],
+                                integer_domain=True,
+                            )
+                            if solved["sat"]:
+                                w_disp = _format_unit_witness(solved["witness_fraction"], unit)
+                                seed = f"scan|int_gap|{statute.law_id}|{art.article_key}{para_tag}|{unit}|{solved['witness_x']}"
+                                legacy_seed = f"scan|int_gap|{statute.law_id}|{art.article_key}|{unit}|{solved['witness_x']}"
+                                if seed not in seen_seeds:
+                                    quote = _pick_verbatim_quote(art, le_c["token"], pno) or _pick_verbatim_quote(
+                                        art, ge_c["token"], pno
+                                    )
+                                    if not quote:
+                                        continue
+                                    seen_seeds.add(seed)
+                                    para_matched_int_gap.add((pno, str(solved["witness_x"])))
+                                    findings.append(
+                                        {
+                                            "id": _allocate_unique_finding_id(seed, seen_ids),
+                                            "origin_key": seed,
+                                            "legacy_origin_key": legacy_seed,
+                                            "detector": "boundary_collision_or_gap",
+                                            "subkind": "discrete_integer_vacuum",
+                                            "law_id": statute.law_id,
+                                            "articles": [art.article_key],
+                                            "paragraphs": paras,
+                                            "topic_class": "threshold_or_boundary_gap",
+                                            "hypothesis_taxonomy": "legislativeDefect",
+                                            "priority": "high",
+                                            "witness": {
+                                                "unit": unit,
+                                                "x_star": solved["witness_x"],
+                                                "x_star_display": w_disp,
+                                                "tokens": [le_c["token"], ge_c["token"]],
+                                                "solver": solved["solver"],
+                                            },
+                                            "title_zh": f"{loc_zh}离散分档「{le_c['token']}」与「{ge_c['token']}」之间遗漏整数点 {w_disp}",
+                                            "summary_zh": (
+                                                f"离散计数单位分档在「{le_c['token']}」与「{ge_c['token']}」之间跳空 1 个整数单位，"
+                                                f"导致 {w_disp} 无对应规则覆盖。"
+                                            ),
+                                            "counterexample_zh": (
+                                                f"反例情景：取离散整数值 x* = {w_disp}，既不满足「{le_c['token']}」也不满足「{ge_c['token']}」。"
+                                            ),
+                                            "quote": quote,
+                                        }
+                                    )
+
+            ulist_all = by_unit.get(unit, [])
+            le_ints_all = [c for c in ulist_all if c["op"] == "<=" and c["val"].denominator == 1]
+            ge_ints_all = [c for c in ulist_all if c["op"] == ">=" and c["val"].denominator == 1]
+            covered_all = {c["val"] for c in ulist_all}
+            for le_c in le_ints_all:
+                for ge_c in ge_ints_all:
+                    if le_c["para_no"] == ge_c["para_no"]:
+                        continue
+                    if ge_c["val"] - le_c["val"] == 2 and (le_c["val"] + 1) not in covered_all:
+                        wx_s = str(int(le_c["val"] + 1))
+                        if (le_c["para_no"], wx_s) in para_matched_int_gap or (ge_c["para_no"], wx_s) in para_matched_int_gap:
                             continue
                         solved = solve_boundary_anomaly(
                             anomaly_kind="boundary_gap",
@@ -1755,20 +2047,29 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                             integer_domain=True,
                         )
                         if solved["sat"]:
+                            paras = list(dict.fromkeys(p for p in (le_c["para_no"], ge_c["para_no"]) if p))
+                            para_tag = f"|p{'_'.join(paras)}" if paras else ""
+                            loc_zh = _article_para_label_zh(art, paras)
                             w_disp = _format_unit_witness(solved["witness_fraction"], unit)
-                            dedup = ("int_gap", art.article_key, unit, solved["witness_x"])
-                            if dedup not in seen_keys:
-                                quote = _pick_verbatim_quote(art, le_c["token"]) or _pick_verbatim_quote(art, ge_c["token"])
+                            seed = f"scan|int_gap|{statute.law_id}|{art.article_key}{para_tag}|{unit}|{solved['witness_x']}"
+                            legacy_seed = f"scan|int_gap|{statute.law_id}|{art.article_key}|{unit}|{solved['witness_x']}"
+                            if seed not in seen_seeds:
+                                quote = _pick_verbatim_quote(art, le_c["token"], le_c["para_no"]) or _pick_verbatim_quote(
+                                    art, ge_c["token"], ge_c["para_no"]
+                                )
                                 if not quote:
                                     continue
-                                seen_keys.add(dedup)
+                                seen_seeds.add(seed)
                                 findings.append(
                                     {
-                                        "id": _deterministic_id(f"scan|int_gap|{statute.law_id}|{art.article_key}|{unit}|{solved['witness_x']}"),
+                                        "id": _allocate_unique_finding_id(seed, seen_ids),
+                                        "origin_key": seed,
+                                        "legacy_origin_key": legacy_seed,
                                         "detector": "boundary_collision_or_gap",
                                         "subkind": "discrete_integer_vacuum",
                                         "law_id": statute.law_id,
                                         "articles": [art.article_key],
+                                        "paragraphs": paras,
                                         "topic_class": "threshold_or_boundary_gap",
                                         "hypothesis_taxonomy": "legislativeDefect",
                                         "priority": "high",
@@ -1779,7 +2080,7 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                                             "tokens": [le_c["token"], ge_c["token"]],
                                             "solver": solved["solver"],
                                         },
-                                        "title_zh": f"第{art.article_key}条离散分档「{le_c['token']}」与「{ge_c['token']}」之间遗漏整数点 {w_disp}",
+                                        "title_zh": f"{loc_zh}离散分档「{le_c['token']}」与「{ge_c['token']}」之间遗漏整数点 {w_disp}",
                                         "summary_zh": (
                                             f"离散计数单位分档在「{le_c['token']}」与「{ge_c['token']}」之间跳空 1 个整数单位，"
                                             f"导致 {w_disp} 无对应规则覆盖。"
@@ -1791,37 +2092,46 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                                     }
                                 )
 
-        # 1C) Strict `超过` applied to statutory `最低` threshold
-        m_smin = _STRICT_MIN_RE.search(full)
-        if m_smin and "等于或者" not in full[max(0, m_smin.start() - 6) : m_smin.start() + 6]:
-            phrase = m_smin.group(0)
-            dedup = ("strict_min", art.article_key, phrase)
-            if dedup not in seen_keys:
-                quote = _pick_verbatim_quote(art, phrase)
-                if quote:
-                    seen_keys.add(dedup)
-                    findings.append(
-                        {
-                            "id": _deterministic_id(f"scan|strict_min|{statute.law_id}|{art.article_key}|{phrase}"),
-                            "detector": "boundary_collision_or_gap",
-                            "subkind": "strict_gt_on_minimum_threshold",
-                            "law_id": statute.law_id,
-                            "articles": [art.article_key],
-                            "topic_class": "threshold_or_boundary_gap",
-                            "hypothesis_taxonomy": "legislativeDefect",
-                            "priority": "high",
-                            "witness": {
-                                "unit": "statutory_minimum",
-                                "x_star": "min_threshold",
-                                "matched_phrase": phrase,
-                                "solver": "exact_fraction+z3" if z3 is not None else "exact_fraction",
-                            },
-                            "title_zh": f"第{art.article_key}条对法定最低门槛使用不含本数的「超过」，导致恰好达标点被排除",
-                            "summary_zh": f"条文以严格大于词「{phrase}」界定达标条件，致使实际数额恰好等于法定最低门槛时反不满足字面要件。",
-                            "counterexample_zh": f"反例情景：当实际数值 x* 恰好等于法定最低门槛时，满足 x* >= 最低门槛，但不满足严格不等式「{phrase}」。",
-                            "quote": quote,
-                        }
-                    )
+        # 1C) Strict `超过` applied to statutory `最低` threshold (per paragraph)
+        for pno, ptxt in _live_paragraph_texts(art):
+            for m_smin in _STRICT_MIN_RE.finditer(ptxt):
+                if "等于或者" in ptxt[max(0, m_smin.start() - 6) : m_smin.start() + 6]:
+                    continue
+                phrase = m_smin.group(0)
+                paras = [pno] if pno else []
+                para_tag = f"|p{pno}" if pno else ""
+                loc_zh = _article_para_label_zh(art, paras)
+                seed = f"scan|strict_min|{statute.law_id}|{art.article_key}{para_tag}|{phrase}"
+                legacy_seed = f"scan|strict_min|{statute.law_id}|{art.article_key}|{phrase}"
+                if seed not in seen_seeds:
+                    quote = _pick_verbatim_quote(art, phrase, pno)
+                    if quote:
+                        seen_seeds.add(seed)
+                        findings.append(
+                            {
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": legacy_seed,
+                                "detector": "boundary_collision_or_gap",
+                                "subkind": "strict_gt_on_minimum_threshold",
+                                "law_id": statute.law_id,
+                                "articles": [art.article_key],
+                                "paragraphs": paras,
+                                "topic_class": "threshold_or_boundary_gap",
+                                "hypothesis_taxonomy": "legislativeDefect",
+                                "priority": "high",
+                                "witness": {
+                                    "unit": "statutory_minimum",
+                                    "x_star": "min_threshold",
+                                    "matched_phrase": phrase,
+                                    "solver": "exact_fraction+z3" if z3 is not None else "exact_fraction",
+                                },
+                                "title_zh": f"{loc_zh}对法定最低门槛使用不含本数的「超过」，导致恰好达标点被排除",
+                                "summary_zh": f"条文以严格大于词「{phrase}」界定达标条件，致使实际数额恰好等于法定最低门槛时反不满足字面要件。",
+                                "counterexample_zh": f"反例情景：当实际数值 x* 恰好等于法定最低门槛时，满足 x* >= 最低门槛，但不满足严格不等式「{phrase}」。",
+                                "quote": quote,
+                            }
+                        )
 
         # 1D) Consecutive-article (`art_i` and `art_{i+1}`) boundary collision or strict gap on the same `(unit, val)`
         if idx + 1 < len(live_articles):
@@ -1844,18 +2154,19 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                     c_b = next(c for c in nxt_lst if c["op"] in (">", "<") and c["op"] != c_a["op"])
                     solved = solve_boundary_anomaly(anomaly_kind="boundary_gap", threshold_a=val)
                     w_disp = _format_unit_witness(val, unit)
-                    dedup = ("cross_gap", art.article_key, next_art.article_key, unit, _frac_str(val))
-                    if solved["sat"] and dedup not in seen_keys:
-                        seen_keys.add(dedup)
+                    seed = f"scan|cross_gap|{statute.law_id}|{art.article_key}|{next_art.article_key}|{unit}|{_frac_str(val)}"
+                    if solved["sat"] and seed not in seen_seeds:
+                        seen_seeds.add(seed)
                         findings.append(
                             {
-                                "id": _deterministic_id(
-                                    f"scan|cross_gap|{statute.law_id}|{art.article_key}|{next_art.article_key}|{unit}|{_frac_str(val)}"
-                                ),
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": seed,
                                 "detector": "boundary_collision_or_gap",
                                 "subkind": "consecutive_article_point_vacuum",
                                 "law_id": statute.law_id,
                                 "articles": [art.article_key, next_art.article_key],
+                                "paragraphs": [],
                                 "topic_class": "threshold_or_boundary_gap",
                                 "hypothesis_taxonomy": "legislativeDefect",
                                 "priority": "high",
@@ -1890,18 +2201,19 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                             continue
                         solved = solve_boundary_anomaly(anomaly_kind="boundary_collision", threshold_a=val)
                         w_disp = _format_unit_witness(val, unit)
-                        dedup = ("cross_col", art.article_key, next_art.article_key, unit, _frac_str(val))
-                        if solved["sat"] and dedup not in seen_keys:
-                            seen_keys.add(dedup)
+                        seed = f"scan|cross_col|{statute.law_id}|{art.article_key}|{next_art.article_key}|{unit}|{_frac_str(val)}"
+                        if solved["sat"] and seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(
-                                        f"scan|cross_col|{statute.law_id}|{art.article_key}|{next_art.article_key}|{unit}|{_frac_str(val)}"
-                                    ),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": seed,
                                     "detector": "boundary_collision_or_gap",
                                     "subkind": "consecutive_article_endpoint_collision",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key, next_art.article_key],
+                                    "paragraphs": [],
                                     "topic_class": "threshold_or_boundary_gap",
                                     "hypothesis_taxonomy": "interpretiveGap",
                                     "priority": "standard",
@@ -1955,18 +2267,19 @@ def detect_boundary_collision_or_gap(statute: StatuteScanInput) -> list[dict[str
                     continue
                 solved = solve_boundary_anomaly(anomaly_kind="boundary_collision", threshold_a=age_val)
                 w_disp = _format_unit_witness(age_val, "age_year")
-                dedup = ("age_col", art_le.article_key, art_ge.article_key, _frac_str(age_val))
-                if solved["sat"] and dedup not in seen_keys:
-                    seen_keys.add(dedup)
+                seed = f"scan|age_col|{statute.law_id}|{art_le.article_key}|{art_ge.article_key}|{_frac_str(age_val)}"
+                if solved["sat"] and seed not in seen_seeds:
+                    seen_seeds.add(seed)
                     findings.append(
                         {
-                            "id": _deterministic_id(
-                                f"scan|age_col|{statute.law_id}|{art_le.article_key}|{art_ge.article_key}|{_frac_str(age_val)}"
-                            ),
+                            "id": _allocate_unique_finding_id(seed, seen_ids),
+                            "origin_key": seed,
+                            "legacy_origin_key": seed,
                             "detector": "boundary_collision_or_gap",
                             "subkind": "qualification_vs_dismissal_age_collision",
                             "law_id": statute.law_id,
                             "articles": [art_le.article_key, art_ge.article_key],
+                            "paragraphs": [],
                             "topic_class": "threshold_or_boundary_gap",
                             "hypothesis_taxonomy": "legislativeDefect",
                             "priority": "high",
@@ -2080,10 +2393,11 @@ def _clause_prefix_context(sent: str, start: int, raw: str, lookback: int = 95) 
 
 def detect_penalty_or_tier_cliff(statute: StatuteScanInput) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
+    seen_ids: dict[str, str] = {}
     for art in statute.articles:
         if art.article_key in statute.deleted_keys:
             continue
-        seen_art: set[tuple[Any, ...]] = set()
+        seen_art: set[str] = set()
         # Scan paragraph texts + individual penalty norm quotes so multi-clause & single-norm rules both match
         candidate_units: list[tuple[str, str]] = []
         for pno, _ in art.paragraphs:
@@ -2179,11 +2493,23 @@ def detect_penalty_or_tier_cliff(statute: StatuteScanInput) -> list[dict[str, An
                     if not solved["has_inversion"]:
                         continue
 
-                    # Include paragraph path `pno` in dedup key so p1 and p2 never swallow each other (#2339)
-                    dedup = (pno, subkind, thr_fen, f_lo, f_hi, _frac_str(p_lo), _frac_str(p_hi))
-                    if dedup in seen_art:
+                    # Unify dedup key & finding ID seed on `(law_id, article_key, paragraph, subkind, rule_params)`
+                    paras = [pno] if pno else []
+                    para_tag = f"|p{pno}" if pno else ""
+                    seed = (
+                        f"scan|penalty_cliff|{statute.law_id}|{art.article_key}{para_tag}|"
+                        f"{subkind}|{thr_fen}|{f_lo}|{f_hi}|{_frac_str(p_lo)}|{_frac_str(p_hi)}"
+                    )
+                    legacy_seed = (
+                        f"scan|penalty_cliff|{statute.law_id}|{art.article_key}|"
+                        f"{subkind}|{thr_fen}|{f_lo}|{f_hi}|{_frac_str(p_lo)}|{_frac_str(p_hi)}"
+                    )
+                    if seed in seen_art:
                         continue
-                    seen_art.add(dedup)
+                    quote = _pick_verbatim_quote(art, p_raw, pno) or _pick_verbatim_quote(art, f_raw, pno)
+                    if not quote:
+                        continue
+                    seen_art.add(seed)
 
                     wx_fen = int(solved["base_x_fen"])
                     base_zh = _fmt_fen(wx_fen)
@@ -2201,44 +2527,49 @@ def detect_penalty_or_tier_cliff(statute: StatuteScanInput) -> list[dict[str, An
                     else:
                         inv_tag = "罚款下限断崖倒挂"
 
+                    loc_zh = _article_para_label_zh(art, paras)
                     if subkind == "zero_base_fallback_cliff":
-                        title_zh = f"第{art.article_key}条无基数定额兜底与小额比例计罚之间出现{inv_tag}"
+                        title_zh = f"{loc_zh}无基数定额兜底与小额比例计罚之间出现{inv_tag}"
                         ce_zh = (
                             f"反例情景：无违法基数（0 元）时适用定额兜底档 {fix_lo_zh}至 {fix_hi_zh}；"
                             f"当计算基数为 {base_zh}（{wx_fen} 分）时，按比例/倍数档计罚反降至 {prop_lo_zh}至 {prop_hi_zh}。"
                         )
                     elif subkind == "severity_tier_inversion":
-                        title_zh = f"第{art.article_key}条较重情形比例罚与一般情形定额罚在低基数区间出现{inv_tag}"
+                        title_zh = f"{loc_zh}较重情形比例罚与一般情形定额罚在低基数区间出现{inv_tag}"
                         ce_zh = (
                             f"反例情景：取计算基数 {base_zh}（{wx_fen} 分）时，较轻/一般情形定额档为 {fix_lo_zh}至 {fix_hi_zh}，"
                             f"而较重情形比例档反为 {prop_lo_zh}至 {prop_hi_zh}。"
                         )
                     else:
-                        title_zh = f"第{art.article_key}条分档门槛 {_fmt_fen(thr_fen)} 处定额罚与倍数罚出现{inv_tag}"
+                        title_zh = f"{loc_zh}分档门槛 {_fmt_fen(thr_fen)} 处定额罚与倍数罚出现{inv_tag}"
                         ce_zh = (
                             f"反例情景：基数低于 {_fmt_fen(thr_fen)} 时定额档为 {fix_lo_zh}至 {fix_hi_zh}，"
                             f"基数达到 {base_zh}（{wx_fen} 分）进入比例档后反降至 {prop_lo_zh}至 {prop_hi_zh}。"
                         )
 
-                    quote = _pick_verbatim_quote(art, p_raw, pno) or _pick_verbatim_quote(art, f_raw, pno)
-                    if not quote:
-                        continue
+                    witness_out: dict[str, Any] = {
+                        **solved,
+                        "article": art.article_key,
+                    }
+                    if pno:
+                        witness_out["paragraph"] = int(pno) if pno.isdigit() else pno
                     findings.append(
                         {
-                            "id": _deterministic_id(
-                                f"scan|penalty_cliff|{statute.law_id}|{art.article_key}|{subkind}|{thr_fen}|{f_lo}|{f_hi}|{_frac_str(p_lo)}|{_frac_str(p_hi)}"
-                            ),
+                            "id": _allocate_unique_finding_id(seed, seen_ids),
+                            "origin_key": seed,
+                            "legacy_origin_key": legacy_seed,
                             "detector": "penalty_or_tier_cliff",
                             "subkind": subkind,
                             "law_id": statute.law_id,
                             "articles": [art.article_key],
+                            "paragraphs": paras,
                             "topic_class": "arithmetic_or_penalty_inversion",
                             "hypothesis_taxonomy": "legislativeDefect",
                             "priority": "high",
-                            "witness": solved,
+                            "witness": witness_out,
                             "title_zh": title_zh,
                             "summary_zh": (
-                                f"条文将比例/倍数罚款（「{p_raw}」）与定额/兜底罚款（「{f_raw}」）并列而未设保底折算，"
+                                f"{loc_zh}将比例/倍数罚款（「{p_raw}」）与定额/兜底罚款（「{f_raw}」）并列而未设保底折算，"
                                 f"在基数 x* = {base_zh}（{wx_fen} 分）处触发{inv_tag}。"
                             ),
                             "counterexample_zh": ce_zh,
@@ -2494,7 +2825,8 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
             eff_conds = _extract_effective_conds(norm)
             by_actor[actor].append((art, pno, norm, core_str, bigrams, verbs, eff_conds))
 
-    seen_pairs: set[tuple[str, str, str, str, str]] = set()
+    seen_seeds: set[str] = set()
+    seen_ids: dict[str, str] = {}
     modality_zh = {"duty": "义务（应当/必须）", "prohibition": "禁令（不得/禁止）", "permission": "允许（可以）"}
 
     for actor, bucket in sorted(by_actor.items()):
@@ -2537,11 +2869,20 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
                 if not quote:
                     continue
 
-                arts = sorted(dict.fromkeys([art_a.article_key, art_b.article_key]), key=lambda x: (x == "body", x))
-                pair_sig = (actor, arts[0], arts[-1], min(na.kind, nb.kind), max(na.kind, nb.kind))
-                if pair_sig in seen_pairs:
+                ep_a = (art_a.article_key, pno_a, na.kind)
+                ep_b = (art_b.article_key, pno_b, nb.kind)
+                lo_ep, hi_ep = (ep_a, ep_b) if ep_a <= ep_b else (ep_b, ep_a)
+                seed = (
+                    f"scan|deontic|{statute.law_id}|{actor}|{first_va}|"
+                    f"{lo_ep[0]}:{lo_ep[1]}:{lo_ep[2]}|{hi_ep[0]}:{hi_ep[1]}:{hi_ep[2]}"
+                )
+                legacy_seed = (
+                    f"scan|deontic|{statute.law_id}|{actor}|"
+                    f"{art_a.article_key}:{pno_a}|{art_b.article_key}:{pno_b}|{na.kind}|{nb.kind}"
+                )
+                if seed in seen_seeds:
                     continue
-                seen_pairs.add(pair_sig)
+                seen_seeds.add(seed)
 
                 shared_kw = "、".join(sorted(shared)[:4])
                 is_hard_clash = {na.kind, nb.kind} == {"duty", "prohibition"}
@@ -2550,15 +2891,17 @@ def detect_deontic_tension(statute: StatuteScanInput) -> list[dict[str, Any]]:
                     if same_article
                     else f"第{art_a.article_key}条与第{art_b.article_key}条"
                 )
+                paras = list(dict.fromkeys(p for p in (pno_a, pno_b) if p)) if same_article else []
                 findings.append(
                     {
-                        "id": _deterministic_id(
-                            f"scan|deontic|{statute.law_id}|{actor}|{art_a.article_key}:{pno_a}|{art_b.article_key}:{pno_b}|{na.kind}|{nb.kind}"
-                        ),
+                        "id": _allocate_unique_finding_id(seed, seen_ids),
+                        "origin_key": seed,
+                        "legacy_origin_key": legacy_seed,
                         "detector": "deontic_tension",
                         "subkind": "must_vs_prohibited" if is_hard_clash else "mandatory_vs_permissive",
                         "law_id": statute.law_id,
                         "articles": [art_a.article_key] if same_article else [art_a.article_key, art_b.article_key],
+                        "paragraphs": paras,
                         "topic_class": "obligation_or_ambiguity_gap",
                         "hypothesis_taxonomy": "interpretiveGap",
                         "priority": "standard",
@@ -2608,6 +2951,7 @@ def detect_voting_denominator_ambiguity(statute: StatuteScanInput) -> list[dict[
     genuinely omit their denominator pool (`全体/总额/总数` vs `出席/到会/参加/所持表决权`) or mix
     contradictory denominator qualifiers on the SAME single resolution threshold."""
     findings: list[dict[str, Any]] = []
+    seen_ids: dict[str, str] = {}
     live_articles = [a for a in statute.articles if a.article_key not in statute.deleted_keys]
 
     exclusion_articles: list[tuple[str, str]] = []
@@ -2638,98 +2982,109 @@ def detect_voting_denominator_ambiguity(statute: StatuteScanInput) -> list[dict[
                         nearby_excl = (ex_key, ex_tok)
                         break
 
-        seen_art: set[tuple[str, str]] = set()
-        for sent in re.split(r"[。；\n]+", full):
-            sent = sent.strip()
-            if not sent or not any(rx.search(sent) for rx, _, _, _ in _VOTING_RATIO_SPECS):
-                continue
-            for clause in re.split(r"[，]+", sent):
-                clause = clause.strip()
-                if not clause or _VOTING_NON_PASS_FILTER_RE.search(clause):
+        seen_art: set[str] = set()
+        for pno, ptxt in _live_paragraph_texts(art):
+            paras = [pno] if pno else []
+            para_tag = f"|p{pno}" if pno else ""
+            loc_zh = _article_para_label_zh(art, paras)
+            for sent in re.split(r"[。；\n]+", ptxt):
+                sent = sent.strip()
+                if not sent or not any(rx.search(sent) for rx, _, _, _ in _VOTING_RATIO_SPECS):
                     continue
-                m = _VOTING_PASS_CLAUSE_RE.search(clause) or _VOTING_REVERSE_PASS_CLAUSE_RE.search(clause)
-                if m is None:
-                    continue
-                prefix = m.group("prefix")
-                mid = m.group("mid")
-                if "获得" in prefix and "选票" in (prefix + mid):
-                    continue
-                ratio_label = m.group("ratio")
-                ratio, strict_gt = _VOTING_RATIO_MAP[ratio_label]
+                for clause in re.split(r"[，]+", sent):
+                    clause = clause.strip()
+                    if not clause or _VOTING_NON_PASS_FILTER_RE.search(clause):
+                        continue
+                    m = _VOTING_PASS_CLAUSE_RE.search(clause) or _VOTING_REVERSE_PASS_CLAUSE_RE.search(clause)
+                    if m is None:
+                        continue
+                    prefix = m.group("prefix")
+                    mid = m.group("mid")
+                    if "获得" in prefix and "选票" in (prefix + mid):
+                        continue
+                    ratio_label = m.group("ratio")
+                    ratio, strict_gt = _VOTING_RATIO_MAP[ratio_label]
 
-                has_conflict = bool(_CONFLICTING_SINGLE_CLAUSE_DENOM_RE.search(clause))
-                has_explicit = bool(_EXPLICIT_VOTING_DENOM_RE.search(clause))
-                if not has_conflict and has_explicit:
-                    continue
+                    has_conflict = bool(_CONFLICTING_SINGLE_CLAUSE_DENOM_RE.search(clause))
+                    has_explicit = bool(_EXPLICIT_VOTING_DENOM_RE.search(clause))
+                    if not has_conflict and has_explicit:
+                        continue
 
-                subkind = (
-                    "contradictory_voting_denominator"
-                    if has_conflict
-                    else "unspecified_voting_denominator"
-                )
-                if (ratio_label, subkind) in seen_art:
-                    continue
-                quote = _pick_verbatim_quote(art, clause)
-                if not quote:
-                    continue
-                seen_art.add((ratio_label, subkind))
-
-                related_arts = [art.article_key]
-                excl_note = ""
-                if same_art_excl:
-                    excl_note = f"（同条并含表决资格规定「{same_art_excl.group(0)}」）"
-                elif nearby_excl:
-                    related_arts = sorted(
-                        dict.fromkeys([nearby_excl[0], art.article_key]),
-                        key=lambda k: statute.by_key[k].base_no,
+                    subkind = (
+                        "contradictory_voting_denominator"
+                        if has_conflict
+                        else "unspecified_voting_denominator"
                     )
-                    excl_note = f"（关联第{nearby_excl[0]}条表决资格规定「{nearby_excl[1]}」）"
+                    seed = f"scan|voting|{statute.law_id}|{art.article_key}{para_tag}|{ratio_label}|{subkind}"
+                    legacy_seed = f"scan|voting|{statute.law_id}|{art.article_key}|{ratio_label}|{subkind}"
+                    if seed in seen_art:
+                        continue
+                    quote = _pick_verbatim_quote(art, clause, pno)
+                    if not quote:
+                        continue
+                    seen_art.add(seed)
 
-                witness = solve_voting_denominator_witness(ratio, strict_gt=strict_gt)
-                if has_conflict:
-                    title_zh = f"第{art.article_key}条表决通过条款「{clause}」在同一门槛内并置出席基数与全体总额分母"
-                    summary_zh = (
-                        f"表决通过分句「{clause}」在同一决议门槛上同时出现出席/到会限定与全体/总额限定{excl_note}，"
-                        f"需通过多解释 `Interpretation.Reading` 明确分母基数。"
-                    )
-                else:
-                    title_zh = f"第{art.article_key}条表决通过条款「{clause}」未明示按全体基数抑或出席/到会基数计票"
-                    summary_zh = (
-                        f"表决通过分句「{clause}」仅规定多数决比例「{ratio_label}」而未明示分母为全体组成人员/全体成员"
-                        f"抑或出席/到会并有表决权人员{excl_note}，不同分母口径直接影响决议是否通过。"
-                    )
+                    related_arts = [art.article_key]
+                    excl_note = ""
+                    if same_art_excl:
+                        excl_note = f"（同条并含表决资格规定「{same_art_excl.group(0)}」）"
+                    elif nearby_excl:
+                        related_arts = sorted(
+                            dict.fromkeys([nearby_excl[0], art.article_key]),
+                            key=lambda k: statute.by_key[k].base_no,
+                        )
+                        excl_note = f"（关联第{nearby_excl[0]}条表决资格规定「{nearby_excl[1]}」）"
 
-                findings.append(
-                    {
-                        "id": _deterministic_id(
-                            f"scan|voting|{statute.law_id}|{art.article_key}|{ratio_label}|{subkind}"
-                        ),
-                        "detector": "voting_denominator_ambiguity",
-                        "subkind": subkind,
-                        "law_id": statute.law_id,
-                        "articles": [art.article_key],
-                        "related_articles": related_arts,
-                        "topic_class": "obligation_or_ambiguity_gap",
-                        "hypothesis_taxonomy": "interpretiveGap",
-                        "priority": "standard",
-                        "witness": {
-                            **witness,
-                            "ratio_phrase": ratio_label,
-                            "matched_clause": clause,
-                            "has_explicit_denominator": has_explicit,
-                            "has_conflicting_denominator": has_conflict,
-                            "related_exclusion_articles": related_arts,
-                        },
-                        "title_zh": title_zh,
-                        "summary_zh": summary_zh,
-                        "counterexample_zh": (
-                            f"反例情景：设全体基数为 {witness['total_pool']}、实际出席/到会有效表决基数为 {witness['sub_pool']}、"
-                            f"赞成数为 {witness['yes_votes']}：按出席/到会分母计为 {witness['sub_pool_share']}（满足「{ratio_label}」通过），"
-                            f"按全体基数分母计为 {witness['total_pool_share']}（未达「{ratio_label}」否决）。"
-                        ),
-                        "quote": quote,
+                    witness = solve_voting_denominator_witness(ratio, strict_gt=strict_gt)
+                    if has_conflict:
+                        title_zh = f"{loc_zh}表决通过条款「{clause}」在同一门槛内并置出席基数与全体总额分母"
+                        summary_zh = (
+                            f"表决通过分句「{clause}」在同一决议门槛上同时出现出席/到会限定与全体/总额限定{excl_note}，"
+                            f"需通过多解释 `Interpretation.Reading` 明确分母基数。"
+                        )
+                    else:
+                        title_zh = f"{loc_zh}表决通过条款「{clause}」未明示按全体基数抑或出席/到会基数计票"
+                        summary_zh = (
+                            f"表决通过分句「{clause}」仅规定多数决比例「{ratio_label}」而未明示分母为全体组成人员/全体成员"
+                            f"抑或出席/到会并有表决权人员{excl_note}，不同分母口径直接影响决议是否通过。"
+                        )
+
+                    witness_out: dict[str, Any] = {
+                        **witness,
+                        "article": art.article_key,
+                        "ratio_phrase": ratio_label,
+                        "matched_clause": clause,
+                        "has_explicit_denominator": has_explicit,
+                        "has_conflicting_denominator": has_conflict,
+                        "related_exclusion_articles": related_arts,
                     }
-                )
+                    if pno:
+                        witness_out["paragraph"] = int(pno) if pno.isdigit() else pno
+                    findings.append(
+                        {
+                            "id": _allocate_unique_finding_id(seed, seen_ids),
+                            "origin_key": seed,
+                            "legacy_origin_key": legacy_seed,
+                            "detector": "voting_denominator_ambiguity",
+                            "subkind": subkind,
+                            "law_id": statute.law_id,
+                            "articles": [art.article_key],
+                            "paragraphs": paras,
+                            "related_articles": related_arts,
+                            "topic_class": "obligation_or_ambiguity_gap",
+                            "hypothesis_taxonomy": "interpretiveGap",
+                            "priority": "standard",
+                            "witness": witness_out,
+                            "title_zh": title_zh,
+                            "summary_zh": summary_zh,
+                            "counterexample_zh": (
+                                f"反例情景：设全体基数为 {witness['total_pool']}、实际出席/到会有效表决基数为 {witness['sub_pool']}、"
+                                f"赞成数为 {witness['yes_votes']}：按出席/到会分母计为 {witness['sub_pool_share']}（满足「{ratio_label}」通过），"
+                                f"按全体基数分母计为 {witness['total_pool_share']}（未达「{ratio_label}」否决）。"
+                            ),
+                            "quote": quote,
+                        }
+                    )
 
     return findings
 
@@ -2755,7 +3110,8 @@ def detect_deadline_or_hierarchy_window(statute: StatuteScanInput) -> list[dict[
     or special-law administrative reconsideration (< 60d) / direct administrative litigation (< 6m / 180d)
     windows lagging behind general law."""
     findings: list[dict[str, Any]] = []
-    seen: set[tuple[Any, ...]] = set()
+    seen_seeds: set[str] = set()
+    seen_ids: dict[str, str] = {}
 
     for art in statute.articles:
         if art.article_key in statute.deleted_keys:
@@ -2763,113 +3119,140 @@ def detect_deadline_or_hierarchy_window(statute: StatuteScanInput) -> list[dict[
         full = art.full_text()
         if not full:
             continue
+        para_units = _live_paragraph_texts(art)
 
         # 5A) Special-law administrative reconsideration window < 60 days vs 2023 Admin Reconsideration Law Art. 20
         if statute.short_title != "行政复议法" and "复议" in full:
-            for sent in _SENT_PERIOD_SPLIT_RE.split(full):
-                if "复议" not in sent or _JUDICIAL_RECONSIDER_FILTER_RE.search(sent):
+            for pno, ptxt in para_units:
+                if "复议" not in ptxt:
                     continue
-                if statute.short_title == "集会游行示威法" and art.article_key == "13":
-                    continue
-                m_rec = _RECONSIDER_RE.search(sent)
-                if not m_rec:
-                    continue
-                nv = parse_cn_number(m_rec.group(1))
-                if nv is None or nv.denominator != 1:
-                    continue
-                d_spec = int(nv.numerator)
-                if d_spec >= 60:
-                    continue
-                dedup = ("reconsider_lt_60", art.article_key, d_spec)
-                if dedup in seen:
-                    continue
-                seen.add(dedup)
-                findings.append(
-                    {
-                        "id": _deterministic_id(f"scan|reconsider_lt_60|{statute.law_id}|{art.article_key}|{d_spec}"),
-                        "detector": "deadline_or_hierarchy_window",
-                        "subkind": "special_admin_reconsideration_lt_60d",
-                        "law_id": statute.law_id,
-                        "articles": [art.article_key],
-                        "topic_class": "procedure_or_limitation_clash",
-                        "hypothesis_taxonomy": "legislativeDefect",
-                        "priority": "high",
-                        "witness": {
-                            "special_law_days": d_spec,
-                            "general_law_days": 60,
-                            "min_conflict_day": d_spec + 1,
-                            "max_conflict_day": 60,
-                            "conflict_window_days": 60 - d_spec,
-                            "general_law_authority": "《行政复议法》（2023修订）第20条第1款（仅允许法律规定超过60日）",
-                        },
-                        "title_zh": f"第{art.article_key}条行政复议申请期限为 {d_spec} 日，低于现行《行政复议法》60 日底线",
-                        "summary_zh": (
-                            f"2023年修订《行政复议法》第20条第1款确立60日一般复议期限，且但书仅允许「超过六十日」的特别法例外；"
-                            f"本条仍保留 {d_spec} 日短期限，形成跨法救济窗口冲突。"
-                        ),
-                        "counterexample_zh": (
-                            f"反例情景：当事人在知道行政行为之日起第 {d_spec + 1} 日至第 60 日（共 {60 - d_spec} 日冲突窗口）申请行政复议，"
-                            f"依本条已超期失权，依《行政复议法》第20条仍属法定期限内。"
-                        ),
-                        "quote": _pick_verbatim_quote(art, m_rec.group(0)),
-                    }
-                )
+                paras = [pno] if pno else []
+                para_tag = f"|p{pno}" if pno else ""
+                loc_zh = _article_para_label_zh(art, paras)
+                for sent in _SENT_PERIOD_SPLIT_RE.split(ptxt):
+                    if "复议" not in sent or _JUDICIAL_RECONSIDER_FILTER_RE.search(sent):
+                        continue
+                    if statute.short_title == "集会游行示威法" and art.article_key == "13":
+                        continue
+                    m_rec = _RECONSIDER_RE.search(sent)
+                    if not m_rec:
+                        continue
+                    nv = parse_cn_number(m_rec.group(1))
+                    if nv is None or nv.denominator != 1:
+                        continue
+                    d_spec = int(nv.numerator)
+                    if d_spec >= 60:
+                        continue
+                    seed = f"scan|reconsider_lt_60|{statute.law_id}|{art.article_key}{para_tag}|{d_spec}"
+                    legacy_seed = f"scan|reconsider_lt_60|{statute.law_id}|{art.article_key}|{d_spec}"
+                    if seed in seen_seeds:
+                        continue
+                    quote = _pick_verbatim_quote(art, m_rec.group(0), pno)
+                    if not quote:
+                        continue
+                    seen_seeds.add(seed)
+                    findings.append(
+                        {
+                            "id": _allocate_unique_finding_id(seed, seen_ids),
+                            "origin_key": seed,
+                            "legacy_origin_key": legacy_seed,
+                            "detector": "deadline_or_hierarchy_window",
+                            "subkind": "special_admin_reconsideration_lt_60d",
+                            "law_id": statute.law_id,
+                            "articles": [art.article_key],
+                            "paragraphs": paras,
+                            "topic_class": "procedure_or_limitation_clash",
+                            "hypothesis_taxonomy": "legislativeDefect",
+                            "priority": "high",
+                            "witness": {
+                                "special_law_days": d_spec,
+                                "general_law_days": 60,
+                                "min_conflict_day": d_spec + 1,
+                                "max_conflict_day": 60,
+                                "conflict_window_days": 60 - d_spec,
+                                "general_law_authority": "《行政复议法》（2023修订）第20条第1款（仅允许法律规定超过60日）",
+                            },
+                            "title_zh": f"{loc_zh}行政复议申请期限为 {d_spec} 日，低于现行《行政复议法》60 日底线",
+                            "summary_zh": (
+                                f"2023年修订《行政复议法》第20条第1款确立60日一般复议期限，且但书仅允许「超过六十日」的特别法例外；"
+                                f"本条仍保留 {d_spec} 日短期限，形成跨法救济窗口冲突。"
+                            ),
+                            "counterexample_zh": (
+                                f"反例情景：当事人在知道行政行为之日起第 {d_spec + 1} 日至第 60 日（共 {60 - d_spec} 日冲突窗口）申请行政复议，"
+                                f"依本条已超期失权，依《行政复议法》第20条仍属法定期限内。"
+                            ),
+                            "quote": quote,
+                        }
+                    )
 
         # 5B) Special-law direct administrative litigation window < 6 months / 180 days vs Admin Litigation Law Art. 46
         if statute.short_title != "行政诉讼法" and ("诉讼" in full or "起诉" in full):
-            for sent in _SENT_PERIOD_SPLIT_RE.split(full):
-                if ("诉讼" not in sent and "起诉" not in sent) or _CIVIL_OR_POST_RECON_LIT_FILTER_RE.search(sent):
+            for pno, ptxt in para_units:
+                if "诉讼" not in ptxt and "起诉" not in ptxt:
                     continue
-                if not _ADMIN_CONTEXT_RE.search(sent) and not _ADMIN_CONTEXT_RE.search(full):
-                    continue
-                for m_lit in _ADMIN_LIT_DAYS_RE.finditer(sent):
-                    # Double-check immediate clause before match does not refer to reconsideration decision (`复议决定`)
-                    prefix = sent[max(0, m_lit.start() - 35) : m_lit.start()]
-                    if "复议决定" in prefix or "复议期满" in prefix or "裁定" in prefix:
+                paras = [pno] if pno else []
+                para_tag = f"|p{pno}" if pno else ""
+                loc_zh = _article_para_label_zh(art, paras)
+                for sent in _SENT_PERIOD_SPLIT_RE.split(ptxt):
+                    if ("诉讼" not in sent and "起诉" not in sent) or _CIVIL_OR_POST_RECON_LIT_FILTER_RE.search(sent):
                         continue
-                    nv = parse_cn_number(m_lit.group(1))
-                    unit = m_lit.group(2)
-                    if nv is None or nv.denominator != 1:
+                    if not _ADMIN_CONTEXT_RE.search(sent) and not _ADMIN_CONTEXT_RE.search(full):
                         continue
-                    val_i = int(nv.numerator)
-                    _, max_days = _duration_to_days_bounds(val_i, unit)
-                    if (unit == "个月" and val_i >= 6) or max_days >= 180:
-                        continue
-                    dedup = ("admin_lit_lt_180", art.article_key, val_i, unit)
-                    if dedup in seen:
-                        continue
-                    seen.add(dedup)
-                    disp = f"{val_i}{unit}"
-                    findings.append(
-                        {
-                            "id": _deterministic_id(f"scan|admin_lit_lt_180|{statute.law_id}|{art.article_key}|{val_i}|{unit}"),
-                            "detector": "deadline_or_hierarchy_window",
-                            "subkind": "special_admin_litigation_lt_6m",
-                            "law_id": statute.law_id,
-                            "articles": [art.article_key],
-                            "topic_class": "procedure_or_limitation_clash",
-                            "hypothesis_taxonomy": "interpretiveGap",
-                            "priority": "standard",
-                            "witness": {
-                                "special_law_window": disp,
-                                "special_law_max_days": max_days,
-                                "general_law_floor_days": 180,
-                                "min_conflict_day": max_days + 1,
-                                "max_conflict_day": 180,
-                                "general_law_authority": "《行政诉讼法》第46条第1款（6个月一般直接起诉期限，含「法律另有规定的除外」转致）",
-                            },
-                            "title_zh": f"第{art.article_key}条直接提起行政诉讼期限为 {disp}，显著短于《行政诉讼法》6 个月一般期限",
-                            "summary_zh": (
-                                f"本条规定的直接起诉窗口为 {disp}（不超过 {max_days} 日），短于现行《行政诉讼法》第46条第1款 6 个月基准"
-                                f"（虽有「法律另有规定的除外」授权，仍须核查是否为旧法未联动修订或立法有意设置短时效）。"
-                            ),
-                            "counterexample_zh": (
-                                f"反例情景：当事人在第 {max_days + 1} 日至第 180 日间直接向人民法院起诉，"
-                                f"依《行政诉讼法》第46条一般期限尚未届满，但依本条特别短时效已丧失起诉权。"
-                            ),
-                            "quote": _pick_verbatim_quote(art, m_lit.group(0)),
-                        }
-                    )
+                    for m_lit in _ADMIN_LIT_DAYS_RE.finditer(sent):
+                        # Double-check immediate clause before match does not refer to reconsideration decision (`复议决定`)
+                        prefix = sent[max(0, m_lit.start() - 35) : m_lit.start()]
+                        if "复议决定" in prefix or "复议期满" in prefix or "裁定" in prefix:
+                            continue
+                        nv = parse_cn_number(m_lit.group(1))
+                        unit = m_lit.group(2)
+                        if nv is None or nv.denominator != 1:
+                            continue
+                        val_i = int(nv.numerator)
+                        _, max_days = _duration_to_days_bounds(val_i, unit)
+                        if (unit == "个月" and val_i >= 6) or max_days >= 180:
+                            continue
+                        seed = f"scan|admin_lit_lt_180|{statute.law_id}|{art.article_key}{para_tag}|{val_i}|{unit}"
+                        legacy_seed = f"scan|admin_lit_lt_180|{statute.law_id}|{art.article_key}|{val_i}|{unit}"
+                        if seed in seen_seeds:
+                            continue
+                        quote = _pick_verbatim_quote(art, m_lit.group(0), pno)
+                        if not quote:
+                            continue
+                        seen_seeds.add(seed)
+                        disp = f"{val_i}{unit}"
+                        findings.append(
+                            {
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": legacy_seed,
+                                "detector": "deadline_or_hierarchy_window",
+                                "subkind": "special_admin_litigation_lt_6m",
+                                "law_id": statute.law_id,
+                                "articles": [art.article_key],
+                                "paragraphs": paras,
+                                "topic_class": "procedure_or_limitation_clash",
+                                "hypothesis_taxonomy": "interpretiveGap",
+                                "priority": "standard",
+                                "witness": {
+                                    "special_law_window": disp,
+                                    "special_law_max_days": max_days,
+                                    "general_law_floor_days": 180,
+                                    "min_conflict_day": max_days + 1,
+                                    "max_conflict_day": 180,
+                                    "general_law_authority": "《行政诉讼法》第46条第1款（6个月一般直接起诉期限，含「法律另有规定的除外」转致）",
+                                },
+                                "title_zh": f"{loc_zh}直接提起行政诉讼期限为 {disp}，显著短于《行政诉讼法》6 个月一般期限",
+                                "summary_zh": (
+                                    f"本条规定的直接起诉窗口为 {disp}（不超过 {max_days} 日），短于现行《行政诉讼法》第46条第1款 6 个月基准"
+                                    f"（虽有「法律另有规定的除外」授权，仍须核查是否为旧法未联动修订或立法有意设置短时效）。"
+                                ),
+                                "counterexample_zh": (
+                                    f"反例情景：当事人在第 {max_days + 1} 日至第 180 日间直接向人民法院起诉，"
+                                    f"依《行政诉讼法》第46条一般期限尚未届满，但依本条特别短时效已丧失起诉权。"
+                                ),
+                                "quote": quote,
+                            }
+                        )
 
         # 5C) Multi-stage procedural deadline chains:
         #   (i) Upper-bounded validity/authorization cap without floor vs mandatory advance lead time
@@ -2891,16 +3274,26 @@ def detect_deadline_or_hierarchy_window(statute: StatuteScanInput) -> list[dict[
                 if lead_u >= 1 and cap_u >= 1:
                     unsat_vals = [t for t in range(1, min(cap_u, lead_u - 1) + 1)]
                     if unsat_vals:
-                        dedup = ("lead_unsat", art.article_key, cap_u, lead_u, u_name)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        paras = [
+                            pno
+                            for pno, ptxt in para_units
+                            if pno and (m_cap.group(0) in ptxt or m_lead.group(0) in ptxt)
+                        ]
+                        para_tag = f"|p{'_'.join(paras)}" if paras else ""
+                        seed = f"scan|lead_unsat|{statute.law_id}|{art.article_key}{para_tag}|{cap_u}|{lead_u}|{u_name}"
+                        legacy_seed = f"scan|lead_unsat|{statute.law_id}|{art.article_key}|{cap_u}|{lead_u}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|lead_unsat|{statute.law_id}|{art.article_key}|{cap_u}|{lead_u}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "deadline_or_hierarchy_window",
                                     "subkind": "advance_lead_exceeds_short_outer_duration",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "procedure_or_limitation_clash",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
@@ -2932,16 +3325,26 @@ def detect_deadline_or_hierarchy_window(statute: StatuteScanInput) -> list[dict[
             if no and ns and no.denominator == 1 and ns.denominator == 1:
                 op_d, sub_d = int(no.numerator), int(ns.numerator)
                 if sub_d < op_d:
-                    dedup = ("order_gap", art.article_key, sub_d, op_d)
-                    if dedup not in seen:
-                        seen.add(dedup)
+                    paras = [
+                        pno
+                        for pno, ptxt in para_units
+                        if pno and (m_op.group(0) in ptxt or m_sub.group(0) in ptxt)
+                    ]
+                    para_tag = f"|p{'_'.join(paras)}" if paras else ""
+                    seed = f"scan|order_gap|{statute.law_id}|{art.article_key}{para_tag}|{sub_d}|{op_d}"
+                    legacy_seed = f"scan|order_gap|{statute.law_id}|{art.article_key}|{sub_d}|{op_d}"
+                    if seed not in seen_seeds:
+                        seen_seeds.add(seed)
                         findings.append(
                             {
-                                "id": _deterministic_id(f"scan|order_gap|{statute.law_id}|{art.article_key}|{sub_d}|{op_d}"),
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": legacy_seed,
                                 "detector": "deadline_or_hierarchy_window",
                                 "subkind": "submission_before_objection_window_closes",
                                 "law_id": statute.law_id,
                                 "articles": [art.article_key],
+                                "paragraphs": paras,
                                 "topic_class": "procedure_or_limitation_clash",
                                 "hypothesis_taxonomy": "interpretiveGap",
                                 "priority": "high",
@@ -2976,16 +3379,27 @@ def detect_deadline_or_hierarchy_window(statute: StatuteScanInput) -> list[dict[
                         stage_days.append((int(ns.numerator), ms.group(0)))
                 total_sub = sum(d for d, _ in stage_days)
                 if len(stage_days) >= 2 and total_sub > outer_d:
-                    dedup = ("sum_exceeds_outer", art.article_key, outer_d, total_sub)
-                    if dedup not in seen:
-                        seen.add(dedup)
+                    matched_toks = [m_outer.group(0), *(tok for _, tok in stage_days)]
+                    paras = [
+                        pno
+                        for pno, ptxt in para_units
+                        if pno and any(tok in ptxt for tok in matched_toks)
+                    ]
+                    para_tag = f"|p{'_'.join(paras)}" if paras else ""
+                    seed = f"scan|sum_exceeds|{statute.law_id}|{art.article_key}{para_tag}|{outer_d}|{total_sub}"
+                    legacy_seed = f"scan|sum_exceeds|{statute.law_id}|{art.article_key}|{outer_d}|{total_sub}"
+                    if seed not in seen_seeds:
+                        seen_seeds.add(seed)
                         findings.append(
                             {
-                                "id": _deterministic_id(f"scan|sum_exceeds|{statute.law_id}|{art.article_key}|{outer_d}|{total_sub}"),
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": legacy_seed,
                                 "detector": "deadline_or_hierarchy_window",
                                 "subkind": "sub_deadlines_sum_exceeds_outer_cap",
                                 "law_id": statute.law_id,
                                 "articles": [art.article_key],
+                                "paragraphs": paras,
                                 "topic_class": "procedure_or_limitation_clash",
                                 "hypothesis_taxonomy": "legislativeDefect",
                                 "priority": "high",
@@ -3035,7 +3449,8 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
     if statute.is_unnumbered_body:
         return []
     findings: list[dict[str, Any]] = []
-    seen: set[tuple[Any, ...]] = set()
+    seen_seeds: set[str] = set()
+    seen_ids: dict[str, str] = {}
 
     numbered_articles = [a for a in statute.articles if a.article_key != "body"]
     predecessor: dict[str, ArticleRecord] = {}
@@ -3056,6 +3471,8 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
             ptxt = art.paragraph_text(pno)
             if not ptxt or ("条" not in ptxt and "款" not in ptxt):
                 continue
+            paras = [pno] if pno else []
+            loc_zh = _article_para_label_zh(art, paras)
 
             for sent in _REF_SENT_SPLIT_RE.split(ptxt):
                 sent = sent.strip()
@@ -3068,16 +3485,20 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
 
                 # 6A) `前款` in paragraph 1 (`p1`)
                 if p_int == 1 and _PREV_PARA_RE.search(masked):
-                    dedup = ("prev_p1", art.article_key)
-                    if dedup not in seen:
-                        seen.add(dedup)
+                    seed = f"scan|prev_p1|{statute.law_id}|{art.article_key}|p{pno}"
+                    legacy_seed = f"scan|prev_p1|{statute.law_id}|{art.article_key}"
+                    if seed not in seen_seeds:
+                        seen_seeds.add(seed)
                         findings.append(
                             {
-                                "id": _deterministic_id(f"scan|prev_p1|{statute.law_id}|{art.article_key}"),
+                                "id": _allocate_unique_finding_id(seed, seen_ids),
+                                "origin_key": seed,
+                                "legacy_origin_key": legacy_seed,
                                 "detector": "dangling_internal_referral",
                                 "subkind": "prev_para_in_paragraph_1",
                                 "law_id": statute.law_id,
                                 "articles": [art.article_key],
+                                "paragraphs": paras,
                                 "topic_class": "stale_or_broken_ref",
                                 "hypothesis_taxonomy": "legislativeDefect",
                                 "priority": "high",
@@ -3093,16 +3514,20 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
                 for m_pn in _PREV_N_PARA_RE.finditer(masked):
                     n_req = parse_cn_numeral(m_pn.group(1))
                     if n_req is not None and (p_int <= n_req or total_paras <= n_req):
-                        dedup = ("prev_n", art.article_key, pno, n_req)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        seed = f"scan|prev_n|{statute.law_id}|{art.article_key}|p{pno}|{n_req}"
+                        legacy_seed = f"scan|prev_n|{statute.law_id}|{art.article_key}|{pno}|{n_req}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|prev_n|{statute.law_id}|{art.article_key}|{pno}|{n_req}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "dangling_internal_referral",
                                     "subkind": "prev_n_paras_insufficient",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "stale_or_broken_ref",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
@@ -3131,21 +3556,26 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
                 for m_tp in _THIS_ART_PARA_RE.finditer(masked):
                     tp = parse_cn_numeral(m_tp.group(1))
                     if tp is not None and str(tp) not in live_paras:
-                        dedup = ("this_para", art.article_key, pno, tp)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        seed = f"scan|this_para|{statute.law_id}|{art.article_key}|p{pno}|{tp}"
+                        legacy_seed = f"scan|this_para|{statute.law_id}|{art.article_key}|{pno}|{tp}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|this_para|{statute.law_id}|{art.article_key}|{pno}|{tp}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "dangling_internal_referral",
                                     "subkind": "missing_same_article_paragraph",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "stale_or_broken_ref",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
                                     "witness": {
                                         "article": art.article_key,
+                                        "paragraph": p_int,
                                         "target_paragraph": tp,
                                         "actual_paragraphs": total_paras,
                                         "token": m_tp.group(0),
@@ -3163,51 +3593,61 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
                     t_para = parse_cn_numeral(m_pa.group(1)) if m_pa.group(1) else None
                     if prev_rec is None or prev_rec.article_key in statute.deleted_keys:
                         reason = "首条之前不存在前条" if prev_rec is None else f"前条（第{prev_rec.article_key}条）已被删去或失效"
-                        dedup = ("prev_art", art.article_key, pno)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        seed = f"scan|prev_art|{statute.law_id}|{art.article_key}|p{pno}"
+                        legacy_seed = f"scan|prev_art|{statute.law_id}|{art.article_key}|{pno}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|prev_art|{statute.law_id}|{art.article_key}|{pno}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "dangling_internal_referral",
                                     "subkind": "dangling_previous_article",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "stale_or_broken_ref",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
                                     "witness": {
                                         "article": art.article_key,
+                                        "paragraph": p_int,
                                         "predecessor": prev_rec.article_key if prev_rec else None,
                                         "token": m_pa.group(0),
                                     },
-                                    "title_zh": f"第{art.article_key}条援引「{m_pa.group(0)}」，但{reason}",
+                                    "title_zh": f"{loc_zh}援引「{m_pa.group(0)}」，但{reason}",
                                     "summary_zh": f"第{art.article_key}条第{pno}款援引「{m_pa.group(0)}」，{reason}。",
                                     "counterexample_zh": f"反例情景：解析第{art.article_key}条之「{m_pa.group(0)}」时目标条文不存在或已删去。",
                                     "quote": _pick_verbatim_quote(art, m_pa.group(0), pno),
                                 }
                             )
                     elif t_para is not None and not any(p == str(t_para) and st == "inForce" for p, st in prev_rec.paragraphs):
-                        dedup = ("prev_art_para", art.article_key, pno, t_para)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        seed = f"scan|prev_art_p|{statute.law_id}|{art.article_key}|p{pno}|{t_para}"
+                        legacy_seed = f"scan|prev_art_p|{statute.law_id}|{art.article_key}|{pno}|{t_para}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|prev_art_p|{statute.law_id}|{art.article_key}|{pno}|{t_para}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "dangling_internal_referral",
                                     "subkind": "missing_previous_article_paragraph",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "stale_or_broken_ref",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
                                     "witness": {
                                         "article": art.article_key,
+                                        "paragraph": p_int,
                                         "predecessor": prev_rec.article_key,
                                         "target_paragraph": t_para,
                                         "actual_paragraphs": len(prev_rec.paragraphs),
                                     },
-                                    "title_zh": f"第{art.article_key}条援引「{m_pa.group(0)}」，但前条（第{prev_rec.article_key}条）仅有 {len(prev_rec.paragraphs)} 款",
+                                    "title_zh": f"{loc_zh}援引「{m_pa.group(0)}」，但前条（第{prev_rec.article_key}条）仅有 {len(prev_rec.paragraphs)} 款",
                                     "summary_zh": f"对前条第{t_para}款的引用超出第{prev_rec.article_key}条实际款数。",
                                     "counterexample_zh": f"反例情景：第{prev_rec.article_key}条仅含 {len(prev_rec.paragraphs)} 款，不存在第{t_para}款。",
                                     "quote": _pick_verbatim_quote(art, m_pa.group(0), pno),
@@ -3232,54 +3672,64 @@ def detect_dangling_internal_referral(statute: StatuteScanInput) -> list[dict[st
                         is_del = target_rec is not None and t_key in statute.deleted_keys
                         subk = "ref_to_deleted_article" if is_del else "ref_to_nonexistent_article"
                         reason = f"第{t_key}条已删去/失效" if is_del else f"本法现行骨架（最大第{max_base}条）不存在第{t_key}条"
-                        dedup = (subk, art.article_key, t_key)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        seed = f"scan|{subk}|{statute.law_id}|{art.article_key}|p{pno}|{t_key}"
+                        legacy_seed = f"scan|{subk}|{statute.law_id}|{art.article_key}|{t_key}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|{subk}|{statute.law_id}|{art.article_key}|{t_key}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "dangling_internal_referral",
                                     "subkind": subk,
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "stale_or_broken_ref",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
                                     "witness": {
                                         "source_article": art.article_key,
+                                        "source_paragraph": p_int,
                                         "target_article": t_key,
                                         "target_deleted": is_del,
                                         "statute_max_article": max_base,
                                         "token": raw_tok,
                                     },
-                                    "title_zh": f"第{art.article_key}条法内援引「{raw_tok}」指向不存在或已删去的第{t_key}条",
+                                    "title_zh": f"{loc_zh}法内援引「{raw_tok}」指向不存在或已删去的第{t_key}条",
                                     "summary_zh": f"第{art.article_key}条第{pno}款援引「{raw_tok}」，但{reason}。",
                                     "counterexample_zh": f"反例情景：在《{statute.short_title}》现行有效条文集合中解析目标条号 {t_key} 失败（{reason}）。",
                                     "quote": _pick_verbatim_quote(art, raw_tok, pno),
                                 }
                             )
                     elif t_para is not None and not any(p == str(t_para) and st == "inForce" for p, st in target_rec.paragraphs):
-                        dedup = ("ref_missing_para", art.article_key, t_key, t_para)
-                        if dedup not in seen:
-                            seen.add(dedup)
+                        seed = f"scan|ref_para|{statute.law_id}|{art.article_key}|p{pno}|{t_key}|{t_para}"
+                        legacy_seed = f"scan|ref_para|{statute.law_id}|{art.article_key}|{t_key}|{t_para}"
+                        if seed not in seen_seeds:
+                            seen_seeds.add(seed)
                             findings.append(
                                 {
-                                    "id": _deterministic_id(f"scan|ref_para|{statute.law_id}|{art.article_key}|{t_key}|{t_para}"),
+                                    "id": _allocate_unique_finding_id(seed, seen_ids),
+                                    "origin_key": seed,
+                                    "legacy_origin_key": legacy_seed,
                                     "detector": "dangling_internal_referral",
                                     "subkind": "ref_to_nonexistent_paragraph",
                                     "law_id": statute.law_id,
                                     "articles": [art.article_key],
+                                    "paragraphs": paras,
                                     "topic_class": "stale_or_broken_ref",
                                     "hypothesis_taxonomy": "legislativeDefect",
                                     "priority": "high",
                                     "witness": {
                                         "source_article": art.article_key,
+                                        "source_paragraph": p_int,
                                         "target_article": t_key,
                                         "target_paragraph": t_para,
                                         "actual_paragraphs": len(target_rec.paragraphs),
                                         "token": raw_tok,
                                     },
-                                    "title_zh": f"第{art.article_key}条法内援引「{raw_tok}」，但第{t_key}条仅有 {len(target_rec.paragraphs)} 款",
+                                    "title_zh": f"{loc_zh}法内援引「{raw_tok}」，但第{t_key}条仅有 {len(target_rec.paragraphs)} 款",
                                     "summary_zh": f"第{art.article_key}条第{pno}款援引第{t_key}条第{t_para}款，超出目标条文实际款数（{len(target_rec.paragraphs)} 款）。",
                                     "counterexample_zh": f"反例情景：第{t_key}条有效款数为 {len(target_rec.paragraphs)}，目标第{t_para}款不存在。",
                                     "quote": _pick_verbatim_quote(art, raw_tok, pno),
@@ -3649,15 +4099,21 @@ def build_proof_obligations(scan_payload: dict[str, Any]) -> dict[str, Any]:
                 for fn in det_leads:
                     hyp = fn["hypothesis_taxonomy"]
                     det = fn["detector"]
+                    fn_paras = [str(p).strip() for p in (fn.get("paragraphs") or ()) if str(p).strip()]
+                    thm_loc = (
+                        f"art{akey}_p{'_'.join(fn_paras)}"
+                        if fn_paras and (art.get("paragraph_count", 0) > 1 or len(fn_paras) > 1 or fn_paras[0] != "1")
+                        else f"art{akey}"
+                    )
                     if hyp == "interpretiveGap" or det in ("voting_denominator_ambiguity", "deontic_tension"):
                         req = [
-                            f"art{akey}_{det}_readings_diverge : 用 CnLaw/Kernel/Interpretation.lean 并列建立候选合法解释分支（Reading），在纯内核证明见证场景（{fn['counterexample_zh']}）下结论严格分歧；若存在 n >= 3 种解释，须证齐全部 C(n,2) 对 Interpretation.DisagreeOn 定理",
-                            f"art{akey}_reading_well_formed : 绑定 @[legal_model] + LawIdentity.registered \"{st['law_id']}\" + {art_expr}（缺失事实输入须保留 Option.none，不得静默坍缩为 false；自然月/年期间须用 CnLaw.Kernel.TimePeriod）",
+                            f"{thm_loc}_{det}_readings_diverge : 用 CnLaw/Kernel/Interpretation.lean 并列建立候选合法解释分支（Reading），在纯内核证明见证场景（{fn['counterexample_zh']}）下结论严格分歧；若存在 n >= 3 种解释，须证齐全部 C(n,2) 对 Interpretation.DisagreeOn 定理",
+                            f"{thm_loc}_reading_well_formed : 绑定 @[legal_model] + LawIdentity.registered \"{st['law_id']}\" + {art_expr}（缺失事实输入须保留 Option.none，不得静默坍缩为 false；自然月/年期间须用 CnLaw.Kernel.TimePeriod）",
                         ]
                     else:
                         req = [
-                            f"art{akey}_{det}_witness : 按法定原文忠实建立可执行规则（反隐藏冲突铁律：严禁收窄输入域或弱化结论），证成具体见证反例（{fn['counterexample_zh']}）",
-                            f"art{akey}_{det}_patched_monotone_or_partition : （可选修法对照）证成候选修法补丁在全定义域消除倒挂/真空/悬空引用",
+                            f"{thm_loc}_{det}_witness : 按法定原文忠实建立可执行规则（反隐藏冲突铁律：严禁收窄输入域或弱化结论），证成具体见证反例（{fn['counterexample_zh']}）",
+                            f"{thm_loc}_{det}_patched_monotone_or_partition : （可选修法对照）证成候选修法补丁在全定义域消除倒挂/真空/悬空引用",
                         ]
                     obligations.append(
                         {
@@ -3781,14 +4237,138 @@ def render_obligations_markdown(ob_payload: dict[str, Any], root: Path = ROOT) -
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _slugify_finding_id(law_id: str, article_key: str, tag: str, uid: str) -> str:
-    raw = f"{law_id}-art{article_key}-{tag}-{uid[:6]}".lower()
-    cleaned = re.sub(r"[^a-z0-9_-]+", "-", raw).strip("-")
-    return cleaned[:63]
+_SHARD_FINDING_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{2,63}$")
+
+
+def _format_para_slug(paragraphs: list[str] | tuple[str, ...] | None) -> str:
+    if not paragraphs:
+        return ""
+    cleaned = [str(p).strip() for p in paragraphs if str(p).strip()]
+    return ("p" + "_".join(cleaned)) if cleaned else ""
+
+
+def _slugify_finding_id(
+    law_id: str,
+    article_key: str,
+    tag: str,
+    uid: str,
+    *,
+    paragraphs: list[str] | tuple[str, ...] | None = None,
+    hash_len: int = 6,
+    collision_suffix: str = "",
+) -> str:
+    para_part = _format_para_slug(paragraphs)
+    loc_part = f"art{article_key}-{para_part}" if para_part else f"art{article_key}"
+    tail_raw = f"{uid[:hash_len]}-{collision_suffix}" if collision_suffix else uid[:hash_len]
+    tail = re.sub(r"[^a-z0-9_-]+", "-", tail_raw.lower()).strip("-")
+    head = re.sub(r"[^a-z0-9_-]+", "-", f"{law_id}-{loc_part}-{tag}".lower()).strip("-")
+    raw = f"{head}-{tail}" if tail else head
+    if len(raw) > 64:
+        budget = max(3, 64 - len(tail) - 1)
+        raw = f"{head[:budget].rstrip('_-')}-{tail}"[:64]
+    cleaned = raw.strip("-")
+    if not _SHARD_FINDING_ID_RE.fullmatch(cleaned):
+        raise ValueError(f"Generated invalid shard finding id {cleaned!r}")
+    return cleaned
+
+
+def _legacy_slugify_finding_id(law_id: str, article_key: str, tag: str, uid: str) -> str:
+    """Pre-paragraph shard slug formula (`{law_id}-art{article_key}-{tag}-{uid[:6]}`) for migration mapping."""
+    return _slugify_finding_id(law_id, article_key, tag, uid, paragraphs=None, hash_len=6)
+
+
+def _finding_origin_signature(law_id: str, fn: dict[str, Any]) -> tuple[Any, ...]:
+    """Canonical origin signature used to distinguish genuine duplicate hits from short-ID collisions."""
+    arts = tuple(str(a) for a in (fn.get("articles") or ()))
+    paras = tuple(str(p) for p in (fn.get("paragraphs") or ()))
+    explicit_origin = fn.get("origin_key")
+    if isinstance(explicit_origin, str) and explicit_origin:
+        return ("origin_key", law_id, arts, paras, str(fn.get("detector") or ""), explicit_origin)
+    witness_json = json.dumps(fn.get("witness"), ensure_ascii=False, sort_keys=True)
+    return (
+        "structural",
+        law_id,
+        arts,
+        paras,
+        str(fn.get("detector") or ""),
+        str(fn.get("subkind") or ""),
+        witness_json,
+        str(fn.get("quote") or ""),
+    )
+
+
+def _allocate_shard_finding_id(
+    law_id: str,
+    article_key: str,
+    tag: str,
+    uid: str,
+    *,
+    paragraphs: list[str] | tuple[str, ...] | None,
+    origin_sig: tuple[Any, ...],
+    seen_fids: dict[str, tuple[Any, ...]],
+) -> str | None:
+    """Allocate a unique shard finding ID for `origin_sig`.
+
+    Returns `None` iff `origin_sig` is already present (same-origin duplicate deduplicates to 1).
+    Never silently drops a distinct `origin_sig` when a short hash prefix collides: expands the
+    digest prefix or appends a deterministic origin-digest disambiguator, raising `ValueError`
+    if no valid unique ID can be formed.
+    """
+    candidates: list[str] = []
+    for hlen in (6, 8, 10, 12, 16):
+        candidates.append(
+            _slugify_finding_id(law_id, article_key, tag, uid, paragraphs=paragraphs, hash_len=hlen)
+        )
+        if hlen >= len(uid):
+            break
+    origin_digest = hashlib.sha1(repr(origin_sig).encode("utf-8")).hexdigest()
+    for sfx_len in (6, 8, 12):
+        candidates.append(
+            _slugify_finding_id(
+                law_id,
+                article_key,
+                tag,
+                uid,
+                paragraphs=paragraphs,
+                hash_len=6,
+                collision_suffix=f"c{origin_digest[:sfx_len]}",
+            )
+        )
+    for counter in range(2, 64):
+        candidates.append(
+            _slugify_finding_id(
+                law_id,
+                article_key,
+                tag,
+                uid,
+                paragraphs=paragraphs,
+                hash_len=6,
+                collision_suffix=f"c{counter}",
+            )
+        )
+
+    for cand in dict.fromkeys(candidates):
+        existing_origin = seen_fids.get(cand)
+        if existing_origin is None:
+            seen_fids[cand] = origin_sig
+            return cand
+        if existing_origin == origin_sig:
+            return None
+    raise ValueError(
+        f"Irreconcilable shard finding ID collision for {law_id} art {article_key} ({tag}, uid={uid!r})"
+    )
 
 
 def _article_json_value(article_key: str) -> int | str:
     return int(article_key) if article_key.isdigit() else article_key
+
+
+def _compute_legacy_shard_fid(law_id: str, fn: dict[str, Any]) -> str:
+    akey0 = str(fn["articles"][0])
+    tag = str(fn["detector"]).split("_")[0]
+    legacy_seed = fn.get("legacy_origin_key")
+    legacy_uid = _deterministic_id(legacy_seed) if isinstance(legacy_seed, str) and legacy_seed else str(fn["id"])
+    return _legacy_slugify_finding_id(law_id, akey0, tag, legacy_uid)
 
 
 def build_finding_shard_template(
@@ -3798,7 +4378,8 @@ def build_finding_shard_template(
     """Emit a ready-to-fill JSON shard matching `data/defect_findings/<law_id>.json` (`cnlaw.defect_findings_shard.v1`)."""
     findings_out: list[dict[str, Any]] = []
     proof_links_out: list[dict[str, Any]] = []
-    seen_fids: set[str] = set()
+    seen_fids: dict[str, tuple[Any, ...]] = {}
+    seen_origins: set[tuple[Any, ...]] = set()
     seen_links: set[tuple[str, str]] = set()
 
     linkable_channels = {
@@ -3814,7 +4395,11 @@ def build_finding_shard_template(
 
     for st in scan_payload["statutes"]:
         lean_file = _suggested_lean_file(st)
-        st_input = load_statute_scan_input(root, statutes_by_id[st["law_id"]], corpus_lookup=corpus_lookup)
+        st_input = (
+            load_statute_scan_input(root, statutes_by_id[st["law_id"]], corpus_lookup=corpus_lookup)
+            if st["law_id"] in statutes_by_id
+            else None
+        )
 
         for art in st["articles"]:
             akey = art["article"]
@@ -3835,20 +4420,42 @@ def build_finding_shard_template(
                         proof_links_out.append(entry)
 
         for fn in st["scanner_findings"]:
-            akey0 = fn["articles"][0]
-            fid = _slugify_finding_id(st["law_id"], akey0, fn["detector"].split("_")[0], fn["id"])
-            if fid in seen_fids:
+            akey0 = str(fn["articles"][0])
+            paras = [str(p).strip() for p in (fn.get("paragraphs") or ()) if str(p).strip()]
+            origin_sig = _finding_origin_signature(st["law_id"], fn)
+            if origin_sig in seen_origins:
                 continue
-            seen_fids.add(fid)
+            fid = _allocate_shard_finding_id(
+                st["law_id"],
+                akey0,
+                fn["detector"].split("_")[0],
+                str(fn["id"]),
+                paragraphs=paras,
+                origin_sig=origin_sig,
+                seen_fids=seen_fids,
+            )
+            if fid is None:
+                continue
+            seen_origins.add(origin_sig)
+
             topic = fn["topic_class"] if fn["topic_class"] in TOPIC_LABELS else DETECTOR_DEFAULT_TOPIC[fn["detector"]]
             quote = fn["quote"]
-            if not quote and akey0 in st_input.by_key:
-                quote = _pick_verbatim_quote(st_input.by_key[akey0])
-            findings_out.append(
+            if not quote and st_input is not None and akey0 in st_input.by_key:
+                quote = _pick_verbatim_quote(
+                    st_input.by_key[akey0],
+                    para_no=paras[0] if len(paras) == 1 else "",
+                )
+            para_slug = _format_para_slug(paras)
+            thm_loc = f"art{akey0}_{para_slug}" if para_slug else f"art{akey0}"
+            finding_entry: dict[str, Any] = {
+                "id": fid,
+                "law_id": st["law_id"],
+                "articles": [_article_json_value(ak) for ak in fn["articles"]],
+            }
+            if paras:
+                finding_entry["paragraphs"] = [_article_json_value(p) for p in paras]
+            finding_entry.update(
                 {
-                    "id": fid,
-                    "law_id": st["law_id"],
-                    "articles": [_article_json_value(ak) for ak in fn["articles"]],
                     "topic_class": topic,
                     "priority": fn.get("priority", "standard"),
                     "title_zh": fn["title_zh"],
@@ -3856,15 +4463,16 @@ def build_finding_shard_template(
                     "counterexample_zh": fn["counterexample_zh"],
                     "quote": quote,
                     "lean_file": lean_file,
-                    "lean_theorems": [f"TODO_art{akey0}_{fn['detector']}_witness"],
+                    "lean_theorems": [f"TODO_{thm_loc}_{fn['detector']}_witness"],
                 }
             )
+            findings_out.append(finding_entry)
 
         # If a specific clean article was requested with `--emit-finding-template` and had 0 pre-detected findings/links,
         # still emit 1 valid pre-quoted skeleton entry so the contributor doesn't have to copy-paste statutory text manually.
         if not findings_out and not proof_links_out and len(st["articles"]) == 1:
             akey0 = st["articles"][0]["article"]
-            art_rec = st_input.by_key.get(akey0)
+            art_rec = st_input.by_key.get(akey0) if st_input is not None else None
             quote = _pick_verbatim_quote(art_rec) if art_rec is not None else ""
             findings_out.append(
                 {
@@ -3886,6 +4494,114 @@ def build_finding_shard_template(
         "schema": SHARD_SCHEMA_VERSION,
         "findings": findings_out,
         "proof_links": proof_links_out,
+    }
+
+
+def migrate_finding_shard(
+    root: Path,
+    existing_shard: dict[str, Any],
+    scan_payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Migrate a pre-paragraph `cnlaw.defect_findings_shard.v1` shard onto paragraph-qualified finding IDs.
+
+    - Unambiguous 1-to-1 renames preserve curated proof references (`lean_file`, `lean_theorems`,
+      `patch_theorems`, etc.) and record `legacy_ids: [old_id]` so historical review links stay attributed.
+    - Ambiguous 1-to-N cross-paragraph splits emit all `N` distinct paragraph entries and record
+      `split_from_ids: [old_id]` on each split entry so stale review opinions on the collapsed key
+      fail closed until re-verified/re-adopted per paragraph.
+    - Curated findings whose IDs were not legacy scanner slugs are preserved verbatim.
+    """
+    fresh = build_finding_shard_template(root, scan_payload)
+    fresh_by_id = {f["id"]: dict(f) for f in fresh["findings"]}
+
+    # Map legacy paragraph-less shard slug -> ordered list of new paragraph-qualified finding IDs
+    legacy_to_new_ids: dict[str, list[str]] = defaultdict(list)
+    seen_map_origins: set[tuple[Any, ...]] = set()
+    probe_fids: dict[str, tuple[Any, ...]] = {}
+    for st in scan_payload["statutes"]:
+        for fn in st["scanner_findings"]:
+            akey0 = str(fn["articles"][0])
+            paras = [str(p).strip() for p in (fn.get("paragraphs") or ()) if str(p).strip()]
+            origin_sig = _finding_origin_signature(st["law_id"], fn)
+            if origin_sig in seen_map_origins:
+                continue
+            new_fid = _allocate_shard_finding_id(
+                st["law_id"],
+                akey0,
+                fn["detector"].split("_")[0],
+                str(fn["id"]),
+                paragraphs=paras,
+                origin_sig=origin_sig,
+                seen_fids=probe_fids,
+            )
+            if new_fid is None:
+                continue
+            seen_map_origins.add(origin_sig)
+            leg_fid = _compute_legacy_shard_fid(st["law_id"], fn)
+            if new_fid not in legacy_to_new_ids[leg_fid]:
+                legacy_to_new_ids[leg_fid].append(new_fid)
+
+    existing_findings = list(existing_shard.get("findings") or [])
+    existing_by_id: dict[str, dict[str, Any]] = {
+        str(f["id"]): f for f in existing_findings if isinstance(f, dict) and isinstance(f.get("id"), str)
+    }
+
+    consumed_old_ids: set[str] = set()
+    migrated_findings: list[dict[str, Any]] = []
+
+    for new_fid, new_entry in fresh_by_id.items():
+        migrated_findings.append(new_entry)
+
+    for leg_fid, mapped_new_ids in legacy_to_new_ids.items():
+        if leg_fid not in existing_by_id:
+            continue
+        old_f = existing_by_id[leg_fid]
+        consumed_old_ids.add(leg_fid)
+        if len(mapped_new_ids) == 1:
+            target_new = fresh_by_id[mapped_new_ids[0]]
+            for keep_key in (
+                "lean_file",
+                "lean_theorems",
+                "patch_theorems",
+                "summary_en",
+                "target_citation",
+                "official_url",
+            ):
+                if keep_key in old_f:
+                    target_new[keep_key] = old_f[keep_key]
+            if leg_fid != target_new["id"]:
+                prior_leg = list(old_f.get("legacy_ids") or [])
+                target_new["legacy_ids"] = list(dict.fromkeys([*prior_leg, leg_fid]))
+        else:
+            for split_new_id in mapped_new_ids:
+                target_new = fresh_by_id[split_new_id]
+                prior_splits = list(target_new.get("split_from_ids") or [])
+                if leg_fid != target_new["id"]:
+                    target_new["split_from_ids"] = list(dict.fromkeys([*prior_splits, leg_fid]))
+
+    # Preserve any hand-authored findings in existing_shard not produced by legacy scanner slugs
+    for old_f in existing_findings:
+        if not isinstance(old_f, dict):
+            continue
+        oid = str(old_f.get("id") or "")
+        if oid and oid not in consumed_old_ids and oid not in fresh_by_id:
+            migrated_findings.append(dict(old_f))
+
+    merged_links: list[dict[str, Any]] = []
+    seen_link_keys: set[tuple[str, str, str]] = set()
+    for pl in [*(existing_shard.get("proof_links") or []), *fresh["proof_links"]]:
+        if not isinstance(pl, dict):
+            continue
+        lk = (str(pl.get("target_channel") or ""), str(pl.get("target_id") or ""), str(pl.get("lean_file") or ""))
+        if lk in seen_link_keys:
+            continue
+        seen_link_keys.add(lk)
+        merged_links.append(dict(pl))
+
+    return {
+        "schema": SHARD_SCHEMA_VERSION,
+        "findings": migrated_findings,
+        "proof_links": merged_links,
     }
 
 
@@ -3978,6 +4694,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Emit a pre-quoted JSON shard template compatible with data/defect_findings/<law_id>.json",
     )
+    parser.add_argument(
+        "--migrate-shard",
+        type=Path,
+        metavar="SHARD_JSON",
+        help="Migrate an existing pre-paragraph shard JSON onto paragraph-qualified IDs (preserving 1:1 legacy_ids & 1:N split_from_ids)",
+    )
     parser.add_argument("--json", action="store_true", help="Output deterministic JSON")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root override (for isolated tests)")
     return parser
@@ -3998,8 +4720,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--article and --articles are mutually exclusive")
     if args.articles and args.articles[0] > args.articles[1]:
         parser.error("START article must be <= END article")
-    if args.emit_obligations and args.emit_finding_template:
-        parser.error("--emit-obligations and --emit-finding-template are mutually exclusive")
+    if args.emit_obligations and (args.emit_finding_template or args.migrate_shard is not None):
+        parser.error("--emit-obligations cannot be combined with --emit-finding-template or --migrate-shard")
 
     detectors = tuple(dict.fromkeys(args.detector)) if args.detector else DETECTOR_NAMES
     art_start, art_end = (args.articles[0], args.articles[1]) if args.articles else (None, None)
@@ -4015,6 +4737,13 @@ def main(argv: list[str] | None = None) -> int:
             art_end=art_end,
             single_article=args.article,
         )
+        if args.migrate_shard is not None:
+            existing_doc = json.loads(args.migrate_shard.read_text(encoding="utf-8"))
+            if not isinstance(existing_doc, dict):
+                raise ValueError("--migrate-shard expects a schema v1 JSON object")
+            migrated = migrate_finding_shard(args.root.resolve(), existing_doc, payload)
+            sys.stdout.write(json.dumps(migrated, ensure_ascii=False, indent=2) + "\n")
+            return 0
     except (ValueError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

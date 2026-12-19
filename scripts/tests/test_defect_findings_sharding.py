@@ -1531,6 +1531,408 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
         self.assertEqual(radopt_by_id[self.ids["sem_id"]]["review_bucket"], "confirmed")
         self.assertEqual(radopt_by_id[self.ids["sem_id"]]["taxonomy"], "interpretiveGap")
 
+    def test_cross_paragraph_shards_paragraph_quote_check_and_key_migration_attribution(self) -> None:
+        import build_review
+        import review_ledger
+
+        ed = "8cfb75cfc5f3fb8a27e225d57c8d5203f5c9c90f"
+        # Add distinct public theorems for Art. 14 p1, Art. 14 p2, and Art. 17_1 p1
+        demo_price_path = self.root / "CnLaw" / "Semantics" / "Economic" / "DemoPriceLaw.lean"
+        _write_utf8_lf(
+            demo_price_path,
+            demo_price_path.read_text(encoding="utf-8").replace(
+                "end CnLaw.Semantics.Economic.DemoPriceLaw",
+                "theorem art14_p2_shutdown_discretion_witness : True := True.intro\nend CnLaw.Semantics.Economic.DemoPriceLaw",
+            ),
+        )
+
+        # 1. Fail-closed paragraph validation:
+        #    (a) Paragraph 9 does not exist on Art. 14 (only p1 & p2 are inForce in S001.lean);
+        #    (b) Paragraph 2 exists, but attaching Paragraph 1's quote to `paragraphs: [2]` MUST fail closed!
+        self._write_shard(
+            "cn_05_001_bad_para.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": "cn_05_001-art14-p9-bad",
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "paragraphs": [9],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "第14条不存在的第9款",
+                        "summary_zh": "校验不存在款号。",
+                        "counterexample_zh": "反例情景：基数 100 元。",
+                        "quote": "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"],
+                    }
+                ],
+                "proof_links": [],
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "unknown or inactive paragraph '9'"):
+            bdl.load_and_validate_defect_shards(self.root)
+
+        self._write_shard(
+            "cn_05_001_bad_para.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": "cn_05_001-art14-p2-wrong-quote",
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "paragraphs": [2],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "第14条第2款误用第1款引文",
+                        "summary_zh": "校验跨款错引拒绝。",
+                        "counterexample_zh": "反例情景：基数 100 元。",
+                        "quote": "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_p2_shutdown_discretion_witness"],
+                    }
+                ],
+                "proof_links": [],
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "quote"):
+            bdl.load_and_validate_defect_shards(self.root)
+        (self.root / "data" / "defect_findings" / "cn_05_001_bad_para.json").unlink()
+
+        # 2. Ambiguous 1-to-N `legacy_ids` claimed by two findings MUST fail closed
+        old_collapsed_id = "cn_05_001-art14-penalty-legacy0"
+        old_1to1_id = "cn_05_001-art17_1-conflict-old111"
+        p1_id = "cn_05_001-art14-p1-penalty-111111"
+        p2_id = "cn_05_001-art14-p2-penalty-222222"
+        new_1to1_id = "cn_05_001-art17_1-p1-conflict-333333"
+
+        self._write_shard(
+            "cn_05_001_ambiguous_legacy.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": p1_id,
+                        "legacy_ids": [old_collapsed_id],
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "paragraphs": [1],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "第14条第1款无违法所得兜底倒挂",
+                        "summary_zh": "第14条第1款定额兜底与五倍上限倒挂。",
+                        "counterexample_zh": "反例情景：违法所得 1,000 元时上限低于无违法所得兜底下限。",
+                        "quote": "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"],
+                    },
+                    {
+                        "id": p2_id,
+                        "legacy_ids": [old_collapsed_id],
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "paragraphs": [2],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "第14条第2款情节严重停业整顿适用边界",
+                        "summary_zh": "第14条第2款独立主体与裁量阶梯核对。",
+                        "counterexample_zh": "反例情景：情节严重档与第1款并罚衔接场景。",
+                        "quote": "情节严重的，责令停业整顿，或者由市场监督管理部门吊销营业执照。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_p2_shutdown_discretion_witness"],
+                    },
+                ],
+                "proof_links": [],
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "ambiguous 1-to-N legacy_id"):
+            bdl.load_and_validate_defect_shards(self.root)
+        (self.root / "data" / "defect_findings" / "cn_05_001_ambiguous_legacy.json").unlink()
+
+        # 3. Valid migrated shard:
+        #    - `p1_id` and `p2_id` split from `old_collapsed_id` via `split_from_ids` (remain 2 distinct ledger entries!);
+        #    - `new_1to1_id` migrated 1-to-1 from `old_1to1_id` via `legacy_ids`.
+        self._write_shard(
+            "cn_05_001.json",
+            {
+                "schema": "cnlaw.defect_findings_shard.v1",
+                "findings": [
+                    {
+                        "id": p1_id,
+                        "split_from_ids": [old_collapsed_id],
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "paragraphs": [1],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "第14条第1款无违法所得兜底倒挂",
+                        "summary_zh": "第14条第1款定额兜底与五倍上限倒挂。",
+                        "counterexample_zh": "反例情景：违法所得 1,000 元时上限低于无违法所得兜底下限。",
+                        "quote": "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"],
+                    },
+                    {
+                        "id": p2_id,
+                        "split_from_ids": [old_collapsed_id],
+                        "law_id": "cn_05_001",
+                        "articles": [14],
+                        "paragraphs": [2],
+                        "topic_class": "arithmetic_or_penalty_inversion",
+                        "priority": "high",
+                        "title_zh": "第14条第2款情节严重停业整顿适用边界",
+                        "summary_zh": "第14条第2款独立主体与裁量阶梯核对。",
+                        "counterexample_zh": "反例情景：情节严重档与第1款并罚衔接场景。",
+                        "quote": "情节严重的，责令停业整顿，或者由市场监督管理部门吊销营业执照。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_p2_shutdown_discretion_witness"],
+                    },
+                    {
+                        "id": new_1to1_id,
+                        "legacy_ids": [old_1to1_id],
+                        "law_id": "cn_05_001",
+                        "articles": ["17_1"],
+                        "paragraphs": [1],
+                        "topic_class": "obligation_or_ambiguity_gap",
+                        "priority": "standard",
+                        "title_zh": "第17条之一第1款平台标价附加费边界",
+                        "summary_zh": "单款无歧义升级款号标识后保留历史复核意见归属。",
+                        "counterexample_zh": "反例情景：平台在公示标价外另收服务费 5 元。",
+                        "quote": "平台经营者应当依法公示收费项目与计价规则，不得在标价之外加价。",
+                        "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                        "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art17_1_surcharge_conflict"],
+                    },
+                ],
+                "proof_links": [],
+            },
+        )
+
+        # Verify both p1 and p2 survive as 2 distinct ledger entries with paragraph-accurate citations
+        ledger_clean = bdl.build_ledger(self.root)
+        by_pid = {it["primary_id"]: it for it in ledger_clean["items"]}
+        self.assertIn(p1_id, by_pid)
+        self.assertIn(p2_id, by_pid)
+        self.assertIn(new_1to1_id, by_pid)
+        self.assertEqual(by_pid[p1_id]["citation_zh"], "《示范价格法》第14条第1款")
+        self.assertEqual(by_pid[p2_id]["citation_zh"], "《示范价格法》第14条第2款")
+        self.assertEqual(by_pid[p1_id]["paragraphs"], [1])
+        self.assertEqual(by_pid[p2_id]["paragraphs"], [2])
+        self.assertEqual(by_pid[new_1to1_id]["legacy_ids"], [old_1to1_id])
+
+        # 4. Any lingering review link referencing retired pre-split `old_collapsed_id` MUST fail closed
+        links_file = self.root / "docs" / "review" / "links" / "2026-12-19.jsonl"
+        _write_utf8_lf(
+            links_file,
+            json.dumps(
+                {
+                    "ids": [old_collapsed_id],
+                    "kind": "independent",
+                    "reviewer": "陈律师",
+                    "reason": "针对旧版未拆款题目的历史意见",
+                    "edition": ed,
+                    "source": "issues/445#issuecomment-2001",
+                },
+                ensure_ascii=False,
+            )
+            + "\n",
+        )
+        with self.assertRaisesRegex(ValueError, "retired pre-split finding ID"):
+            bdl.build_ledger(self.root)
+
+        # 5. Unambiguous 1-to-1 `old_1to1_id` historical opinions attribute cleanly to `new_1to1_id`,
+        #    and honor full reopen -> independent (no resurrection) -> explicit re-adopt lifecycle!
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(obj, ensure_ascii=False)
+                for obj in [
+                    {
+                        "ids": [old_1to1_id],
+                        "kind": "independent",
+                        "reviewer": "陈律师",
+                        "reason": "旧标识下的独立复核意见",
+                        "edition": ed,
+                        "source": "issues/445#issuecomment-2002",
+                    },
+                    {
+                        "ids": [old_1to1_id],
+                        "kind": "adopted",
+                        "disposition": "interpretiveGap",
+                        "reviewer": "维护团队",
+                        "reason": "采纳旧标识独立复核意见",
+                        "edition": ed,
+                        "source": "pull/2731",
+                    },
+                ]
+            )
+            + "\n",
+        )
+        migrated_adopted = bdl.build_ledger(self.root)
+        mig_by_pid = {it["primary_id"]: it for it in migrated_adopted["items"]}
+        self.assertEqual(mig_by_pid[new_1to1_id]["review_bucket"], "confirmed")
+        self.assertEqual(mig_by_pid[new_1to1_id]["taxonomy"], "interpretiveGap")
+
+        # Reopen on new_1to1_id + independent (without adopted) keeps it in candidate_to_review,
+        # and explicit adopted('constructiveLeave') updates disposition cleanly
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(obj, ensure_ascii=False)
+                for obj in [
+                    {
+                        "ids": [old_1to1_id],
+                        "kind": "independent",
+                        "reviewer": "陈律师",
+                        "reason": "旧标识下的独立复核意见",
+                        "edition": ed,
+                        "source": "issues/445#issuecomment-2002",
+                    },
+                    {
+                        "ids": [old_1to1_id],
+                        "kind": "adopted",
+                        "disposition": "interpretiveGap",
+                        "reviewer": "维护团队",
+                        "reason": "采纳旧标识独立复核意见",
+                        "edition": ed,
+                        "source": "pull/2731",
+                    },
+                    {
+                        "ids": [new_1to1_id],
+                        "kind": "reopened",
+                        "reviewer": "林教授",
+                        "reason": "结合价格法实施细则重开核对",
+                        "edition": ed,
+                        "source": "issues/445#issuecomment-2003",
+                    },
+                    {
+                        "ids": [new_1to1_id],
+                        "kind": "independent",
+                        "reviewer": "赵律师",
+                        "reason": "重开后按新标识完成复核",
+                        "edition": ed,
+                        "source": "issues/445#issuecomment-2004",
+                    },
+                ]
+            )
+            + "\n",
+        )
+        reopened_only = bdl.build_ledger(self.root)
+        ro_by_pid = {it["primary_id"]: it for it in reopened_only["items"]}
+        self.assertEqual(ro_by_pid[new_1to1_id]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(ro_by_pid[new_1to1_id]["taxonomy"])
+
+        # Also verify `review_ledger.ingest_notes` rejects both `old_collapsed_id` (retired split)
+        # and `old_1to1_id` (former alias), while accepting fresh notes on `p1_id` & `p2_id`!
+        links_file.unlink()
+        review_ledger_src = bdl.build_ledger(self.root, include_source_proofs=True)
+        q_groups = build_review.questions(review_ledger_src, [], [], [], [])
+        q_rows = [r for grp in q_groups for r in grp]
+        for r in q_rows:
+            r["edition"] = ed
+            r["key"] = build_review.question_key(r)
+        build_review.evidence(self.root, q_rows)
+        synth_collected = {"edition": ed, "groups": q_groups}
+
+        q_by_id = {r["id"]: r for r in q_rows}
+        self.assertIn(p1_id, q_by_id)
+        self.assertIn(p2_id, q_by_id)
+        self.assertIn(new_1to1_id, q_by_id)
+        self.assertIn(old_1to1_id, q_by_id[new_1to1_id]["aliases"])
+
+        stale_split_notes = self.root / "stale_split_notes.json"
+        _write_utf8_lf(
+            stale_split_notes,
+            json.dumps(
+                {
+                    "version": f"review-2/{ed}",
+                    "records": [
+                        {
+                            "id": old_collapsed_id,
+                            "key": q_by_id[p1_id]["key"],
+                            "finished": True,
+                            "choice": "yes",
+                            "reason": "旧版未拆款导出记录",
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "retired pre-split finding ID"):
+            review_ledger.ingest_notes(
+                stale_split_notes,
+                reviewer="陈律师",
+                source="issues/445#issuecomment-3001",
+                root=self.root,
+                collected=synth_collected,
+            )
+
+        stale_alias_notes = self.root / "stale_alias_notes.json"
+        _write_utf8_lf(
+            stale_alias_notes,
+            json.dumps(
+                {
+                    "version": f"review-2/{ed}",
+                    "records": [
+                        {
+                            "id": old_1to1_id,
+                            "key": q_by_id[new_1to1_id]["key"],
+                            "finished": True,
+                            "choice": "yes",
+                            "reason": "旧版别名导出记录",
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "former merged alias"):
+            review_ledger.ingest_notes(
+                stale_alias_notes,
+                reviewer="陈律师",
+                source="issues/445#issuecomment-3002",
+                root=self.root,
+                collected=synth_collected,
+            )
+
+        fresh_para_notes = self.root / "fresh_para_notes.json"
+        _write_utf8_lf(
+            fresh_para_notes,
+            json.dumps(
+                {
+                    "version": f"review-2/{ed}",
+                    "records": [
+                        {
+                            "id": p1_id,
+                            "key": q_by_id[p1_id]["key"],
+                            "finished": True,
+                            "choice": "yes",
+                            "reason": "核实第14条第1款经营者罚则确有倒挂",
+                        },
+                        {
+                            "id": p2_id,
+                            "key": q_by_id[p2_id]["key"],
+                            "finished": True,
+                            "choice": "no",
+                            "reason": "第14条第2款系情节严重加重档，属立法阶梯设计",
+                        },
+                    ],
+                },
+                ensure_ascii=False,
+            ),
+        )
+        ingested = review_ledger.ingest_notes(
+            fresh_para_notes,
+            reviewer="陈律师",
+            source="issues/445#issuecomment-3003",
+            root=self.root,
+            collected=synth_collected,
+        )
+        self.assertEqual([e["ids"] for e in ingested], [[p1_id], [p2_id]])
+
 
 if __name__ == "__main__":
     unittest.main()

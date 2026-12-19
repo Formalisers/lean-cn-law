@@ -1245,7 +1245,10 @@ def _normalize_article_keys(
     return keys, sorted(base_ints)
 
 
-def _format_article_keys_zh(article_keys: list[str]) -> str:
+def _format_article_keys_zh(
+    article_keys: list[str],
+    paragraph_keys: list[str] | None = None,
+) -> str:
     labels: list[str] = []
     for key in article_keys:
         if key == "body":
@@ -1255,12 +1258,91 @@ def _format_article_keys_zh(article_keys: list[str]) -> str:
             labels.append(f"第{base}条之{suffix}")
         else:
             labels.append(f"第{key}条")
-    return "、".join(labels)
+    art_str = "、".join(labels)
+    if art_str and paragraph_keys and len(article_keys) == 1 and article_keys[0] != "body":
+        para_str = f"第{paragraph_keys[0]}款" if len(paragraph_keys) == 1 else f"第{'、'.join(paragraph_keys)}款"
+        return f"{art_str}{para_str}"
+    return art_str
 
 
-def _article_obj_to_text(article: Any) -> str:
+_SEC_SUBS_LINE_RE = re.compile(
+    r'^def\s+s_\S+\s*:\s*Sec\s*:=\s*⟨"([^"]+)",\s*"([^"]+)",\s*\d+,\s*\.([A-Za-z]+),\s*\[(.*?)\],'
+)
+_SEC_SUB_PAIR_RE = re.compile(r'\("([^"]+)",\s*\.([A-Za-z]+)\)')
+
+
+def _live_article_paragraphs(root: Path, statute: dict[str, Any]) -> dict[str, set[str]]:
+    """Return `{article_key: {inForce_para_no, ...}}` from `CnLawNational/S`."""
+    mod_base = root.joinpath(*str(statute["module"]).split("."))
+    sources: list[Path] = []
+    main_lean = mod_base.with_suffix(".lean")
+    if main_lean.is_file():
+        sources.append(main_lean)
+    if mod_base.is_dir():
+        sources.extend(sorted(mod_base.glob("Part*.lean")))
+    out: dict[str, set[str]] = {}
+    for src in sources:
+        for line in src.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("def s_"):
+                continue
+            m = _SEC_SUBS_LINE_RE.match(line)
+            if m is None:
+                continue
+            sec_id, lid, art_status, subs_raw = m.groups()
+            if lid != statute["law_id"] or art_status != "inForce":
+                continue
+            akey = sec_id.split("#art", 1)[1] if "#art" in sec_id else "body"
+            live_p = {pno for pno, pst in _SEC_SUB_PAIR_RE.findall(subs_raw) if pst == "inForce"}
+            out.setdefault(akey, set()).update(live_p)
+    return out
+
+
+def _normalize_paragraph_keys(
+    raw_paragraphs: Any,
+    *,
+    where: str,
+    article_keys: list[str],
+    live_paras_for_article: set[str] | None = None,
+) -> tuple[list[str], list[int]]:
+    if not isinstance(raw_paragraphs, list) or not raw_paragraphs:
+        raise ValueError(f"{where}: paragraphs must be a non-empty list when provided")
+    if len(article_keys) != 1 or article_keys[0] == "body":
+        raise ValueError(
+            f"{where}: paragraphs requires a single numbered target article (got articles={article_keys!r})"
+        )
+    pkeys: list[str] = []
+    pints: list[int] = []
+    seen: set[str] = set()
+    for idx, item in enumerate(raw_paragraphs):
+        if type(item) is int:
+            if item <= 0:
+                raise ValueError(f"{where}: paragraphs[{idx}] must be a positive integer (got {item!r})")
+            pkey = str(item)
+            pint = item
+        elif isinstance(item, str) and item.isdigit() and int(item) > 0 and item == str(int(item)):
+            pkey = item
+            pint = int(item)
+        else:
+            raise ValueError(f"{where}: paragraphs[{idx}] must be a positive integer (got {item!r})")
+        if pkey in seen:
+            raise ValueError(f"{where}: duplicate paragraph {pkey!r} in paragraphs")
+        if live_paras_for_article is not None and pkey not in live_paras_for_article:
+            raise ValueError(
+                f"{where}: unknown or inactive paragraph {pkey!r} on article {article_keys[0]!r} "
+                f"(live paragraphs: {sorted(live_paras_for_article)})"
+            )
+        seen.add(pkey)
+        pkeys.append(pkey)
+        pints.append(pint)
+    return pkeys, pints
+
+
+def _article_obj_to_text(article: Any, wanted_paras: set[str] | None = None) -> str:
     blocks: list[str] = []
-    for para in getattr(article, "paragraphs", ()):
+    for idx, para in enumerate(getattr(article, "paragraphs", ()), 1):
+        pno = str(getattr(para, "para_no", idx))
+        if wanted_paras is not None and pno not in wanted_paras:
+            continue
         if getattr(para, "text", ""):
             blocks.append(para.text)
         for item in getattr(para, "items", ()):
@@ -1269,7 +1351,12 @@ def _article_obj_to_text(article: Any) -> str:
     return "\n".join(blocks)
 
 
-def _parse_corpus_entry_articles(root: Path, entry: dict[str, Any]) -> dict[str, str]:
+def _parse_corpus_entry_articles(
+    root: Path,
+    entry: dict[str, Any],
+    *,
+    wanted_paras: set[str] | None = None,
+) -> dict[str, str]:
     local_file = str(entry.get("local_file") or entry.get("file") or "").strip()
     if not local_file:
         raise ValueError("Corpus entry missing local_file/file path")
@@ -1297,14 +1384,18 @@ def _parse_corpus_entry_articles(root: Path, entry: dict[str, Any]) -> dict[str,
     out: dict[str, str] = {}
     for art in articles:
         akey = "body" if art.article_no == 0 else str(art.article_no)
-        txt = _article_obj_to_text(art)
+        txt = _article_obj_to_text(art, wanted_paras=wanted_paras)
         if txt:
             out[akey] = (out[akey] + "\n" + txt) if akey in out else txt
     return out
 
 
 def _load_national_norm_quotes_for_articles(
-    root: Path, statute: dict[str, Any], wanted_keys: set[str]
+    root: Path,
+    statute: dict[str, Any],
+    wanted_keys: set[str],
+    *,
+    wanted_paras: set[str] | None = None,
 ) -> dict[str, list[str]]:
     n_mod = str(statute["module"]).replace(".S.", ".N.", 1)
     mod_path = root.joinpath(*n_mod.split("."))
@@ -1318,9 +1409,11 @@ def _load_national_norm_quotes_for_articles(
     by_article: dict[str, list[str]] = {k: [] for k in wanted_keys}
     for src_path in sources:
         text = src_path.read_text(encoding="utf-8")
-        for sec_name, _para, norms_blob in _NORM_ITEM_RE.findall(text):
+        for sec_name, para_no, norms_blob in _NORM_ITEM_RE.findall(text):
             akey = sec_to_key.get(sec_name)
             if akey is None:
+                continue
+            if wanted_paras is not None and para_no not in wanted_paras:
                 continue
             for raw_q in _NORM_QUOTE_TAIL_RE.findall(norms_blob):
                 unesc = _unescape_lean_string(raw_q)
@@ -1335,13 +1428,16 @@ def extract_verified_article_texts(
     law_id: str | None = None,
     law: str | None = None,
     article_keys: list[str] | tuple[str, ...],
+    paragraph_keys: list[str] | tuple[str, ...] | None = None,
     statutes_cache: dict[str, dict[str, Any]] | None = None,
     manifest_cache: list[dict[str, Any]] | None = None,
     parsed_corpus_cache: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Collect verified verbatim statutory text & Layer-2 norm quotes strictly for (law_id/law, article_keys)."""
+    """Collect verified verbatim statutory text & Layer-2 norm quotes strictly for (law_id/law, article_keys[, paragraph_keys])."""
     wanted = list(article_keys)
     wanted_set = set(wanted)
+    wanted_para_set = set(paragraph_keys) if paragraph_keys else None
+    para_cache_suffix = f":p={','.join(sorted(wanted_para_set))}" if wanted_para_set else ""
     full_texts: list[str] = []
     norm_quotes_by_article: dict[str, list[str]] = {k: [] for k in wanted}
 
@@ -1378,11 +1474,14 @@ def extract_verified_article_texts(
             if not source_rows:
                 raise ValueError(f"Empty corpus source manifest: {nat_source_path}")
             for srow in source_rows:
-                cache_key = f"nat_src:{nat_source_path.as_posix()}:{srow.get('local_file') or srow.get('file')}"
+                cache_key = (
+                    f"nat_src:{nat_source_path.as_posix()}:"
+                    f"{srow.get('local_file') or srow.get('file')}{para_cache_suffix}"
+                )
                 if parsed_corpus_cache is not None and cache_key in parsed_corpus_cache:
                     art_map = parsed_corpus_cache[cache_key]
                 else:
-                    art_map = _parse_corpus_entry_articles(root, srow)
+                    art_map = _parse_corpus_entry_articles(root, srow, wanted_paras=wanted_para_set)
                     if parsed_corpus_cache is not None:
                         parsed_corpus_cache[cache_key] = art_map
                 for k in wanted:
@@ -1409,13 +1508,16 @@ def extract_verified_article_texts(
                                 "format": "single_md",
                                 "sha256": expected_sha,
                             },
+                            wanted_paras=wanted_para_set,
                         )
                         for k in wanted:
                             if k in art_map:
                                 full_texts.append(art_map[k])
 
         # 1c. Layer-2 CnLawNational/N verbatim compiled norm quotes
-        norm_quotes_by_article = _load_national_norm_quotes_for_articles(root, statute, wanted_set)
+        norm_quotes_by_article = _load_national_norm_quotes_for_articles(
+            root, statute, wanted_set, wanted_paras=wanted_para_set
+        )
 
     # 2. Check corpus/manifest.json entries (for both national laws & sub-national regulations/interpretations)
     if manifest_cache is None:
@@ -1455,11 +1557,11 @@ def extract_verified_article_texts(
                 matched_entry = True
         if not matched_entry:
             continue
-        cid = str(entry.get("id") or entry.get("local_file"))
+        cid = f"{entry.get('id') or entry.get('local_file')}{para_cache_suffix}"
         if parsed_corpus_cache is not None and cid in parsed_corpus_cache:
             art_map = parsed_corpus_cache[cid]
         else:
-            art_map = _parse_corpus_entry_articles(root, entry)
+            art_map = _parse_corpus_entry_articles(root, entry, wanted_paras=wanted_para_set)
             if parsed_corpus_cache is not None:
                 parsed_corpus_cache[cid] = art_map
         for k in wanted:
@@ -1710,13 +1812,13 @@ def load_and_validate_defect_shards(
     """Fail-closed validator & loader for conflict-free `data/defect_findings/*.json` shards."""
     shards_dir = root / DEFECT_SHARDS_REL
     if not shards_dir.exists():
-        return {"shards": [], "findings": [], "proof_links": [], "proof_links_by_target": {}}
+        return {"shards": [], "findings": [], "proof_links": [], "proof_links_by_target": {}, "retired_split_ids": {}}
     if shards_dir.is_symlink() or not shards_dir.is_dir():
         raise ValueError(f"Invalid defect findings directory: {DEFECT_SHARDS_REL}")
 
     shard_paths = sorted(shards_dir.glob("*.json"))
     if not shard_paths:
-        return {"shards": [], "findings": [], "proof_links": [], "proof_links_by_target": {}}
+        return {"shards": [], "findings": [], "proof_links": [], "proof_links_by_target": {}, "retired_split_ids": {}}
 
     eager_theorems: dict[str, list[str]] | None = theorems_by_module
     if eager_theorems is None and sync_registry.discover_public_theorems_by_module is not _ORIG_DISCOVER_PUBLIC_THEOREMS:
@@ -1735,6 +1837,7 @@ def load_and_validate_defect_shards(
 
     statutes_cache: dict[str, dict[str, Any]] | None = None
     live_articles_cache: dict[str, set[str]] = {}
+    live_paragraphs_cache: dict[str, dict[str, set[str]]] = {}
     manifest_cache: list[dict[str, Any]] | None = None
     parsed_corpus_cache: dict[str, dict[str, str]] = {}
     upstream_ids_cache: dict[str, set[str]] = {}
@@ -1756,6 +1859,8 @@ def load_and_validate_defect_shards(
         return manifest_cache
 
     seen_finding_ids: dict[str, str] = {}
+    seen_legacy_ids: dict[str, tuple[str, str]] = {}
+    retired_split_ids: dict[str, list[str]] = {}
     seen_proof_targets_shard: dict[tuple[str, str], str] = {}
     seen_proof_target_files: set[tuple[str, str, str]] = set()
 
@@ -1766,11 +1871,14 @@ def load_and_validate_defect_shards(
 
     finding_allowed_keys = {
         "id",
+        "legacy_ids",
+        "split_from_ids",
         "law_id",
         "law",
         "department",
         "citation_zh",
         "articles",
+        "paragraphs",
         "topic_class",
         "priority",
         "title_zh",
@@ -1880,7 +1988,72 @@ def load_and_validate_defect_shards(
                 )
             if fid in seen_finding_ids:
                 raise ValueError(f"{where}: duplicate finding id {fid!r} (already defined in {seen_finding_ids[fid]})")
+            if fid in seen_legacy_ids:
+                raise ValueError(
+                    f"{where}: finding id {fid!r} collides with legacy_ids entry on {seen_legacy_ids[fid][0]} ({seen_legacy_ids[fid][1]})"
+                )
+            if fid in retired_split_ids:
+                raise ValueError(
+                    f"{where}: finding id {fid!r} collides with retired split_from_ids entry (split into {retired_split_ids[fid]})"
+                )
             seen_finding_ids[fid] = where
+
+            legacy_ids_out: list[str] = []
+            if "legacy_ids" in fobj and fobj["legacy_ids"] is not None:
+                raw_leg = fobj["legacy_ids"]
+                if not isinstance(raw_leg, list):
+                    raise ValueError(f"{where}: legacy_ids must be a list of finding ID strings")
+                for l_idx, lid_old in enumerate(raw_leg):
+                    if not isinstance(lid_old, str) or not FINDING_ID_RE.fullmatch(lid_old):
+                        raise ValueError(
+                            f"{where}: legacy_ids[{l_idx}] must match {FINDING_ID_RE.pattern!r} (got {lid_old!r})"
+                        )
+                    if lid_old == fid:
+                        raise ValueError(f"{where}: legacy_ids[{l_idx}] cannot equal active finding id {fid!r}")
+                    if lid_old in legacy_ids_out:
+                        raise ValueError(f"{where}: duplicate legacy_id {lid_old!r} in legacy_ids")
+                    if lid_old in seen_finding_ids:
+                        raise ValueError(
+                            f"{where}: legacy_id {lid_old!r} collides with active finding id in {seen_finding_ids[lid_old]}"
+                        )
+                    if lid_old in seen_legacy_ids:
+                        raise ValueError(
+                            f"{where}: ambiguous 1-to-N legacy_id {lid_old!r} already claimed by "
+                            f"{seen_legacy_ids[lid_old][0]} ({seen_legacy_ids[lid_old][1]}); use split_from_ids for cross-paragraph splits"
+                        )
+                    if lid_old in retired_split_ids:
+                        raise ValueError(
+                            f"{where}: legacy_id {lid_old!r} conflicts with retired split_from_ids entry"
+                        )
+                    seen_legacy_ids[lid_old] = (fid, where)
+                    legacy_ids_out.append(lid_old)
+
+            split_from_out: list[str] = []
+            if "split_from_ids" in fobj and fobj["split_from_ids"] is not None:
+                raw_split = fobj["split_from_ids"]
+                if not isinstance(raw_split, list):
+                    raise ValueError(f"{where}: split_from_ids must be a list of retired finding ID strings")
+                for s_idx, sid_old in enumerate(raw_split):
+                    if not isinstance(sid_old, str) or not FINDING_ID_RE.fullmatch(sid_old):
+                        raise ValueError(
+                            f"{where}: split_from_ids[{s_idx}] must match {FINDING_ID_RE.pattern!r} (got {sid_old!r})"
+                        )
+                    if sid_old == fid:
+                        raise ValueError(f"{where}: split_from_ids[{s_idx}] cannot equal active finding id {fid!r}")
+                    if sid_old in split_from_out:
+                        raise ValueError(f"{where}: duplicate split_from_id {sid_old!r} in split_from_ids")
+                    if sid_old in seen_finding_ids:
+                        raise ValueError(
+                            f"{where}: split_from_id {sid_old!r} collides with active finding id in {seen_finding_ids[sid_old]}"
+                        )
+                    if sid_old in seen_legacy_ids:
+                        raise ValueError(
+                            f"{where}: split_from_id {sid_old!r} conflicts with 1-to-1 legacy_ids entry on {seen_legacy_ids[sid_old][0]}"
+                        )
+                    split_from_out.append(sid_old)
+                    repls = retired_split_ids.setdefault(sid_old, [])
+                    if fid not in repls:
+                        repls.append(fid)
 
             topic_class = fobj.get("topic_class")
             if not isinstance(topic_class, str) or topic_class not in TOPIC_LABELS:
@@ -1907,6 +2080,8 @@ def load_and_validate_defect_shards(
 
             raw_law_id = fobj.get("law_id")
             law_id: str | None = None
+            paragraph_keys: list[str] = []
+            paragraph_ints: list[int] = []
             if raw_law_id is not None and raw_law_id != "":
                 if not isinstance(raw_law_id, str) or raw_law_id != raw_law_id.strip():
                     raise ValueError(f"{where}: law_id must be a trimmed string")
@@ -1920,6 +2095,20 @@ def load_and_validate_defect_shards(
                 article_keys, article_ints = _normalize_article_keys(
                     fobj.get("articles"), where=where, live_keys=live_articles_cache[law_id]
                 )
+                if "paragraphs" in fobj and fobj["paragraphs"] is not None:
+                    if law_id not in live_paragraphs_cache:
+                        live_paragraphs_cache[law_id] = _live_article_paragraphs(root, statute)
+                    live_p_for_art = (
+                        live_paragraphs_cache[law_id].get(article_keys[0])
+                        if len(article_keys) == 1
+                        else None
+                    )
+                    paragraph_keys, paragraph_ints = _normalize_paragraph_keys(
+                        fobj["paragraphs"],
+                        where=where,
+                        article_keys=article_keys,
+                        live_paras_for_article=live_p_for_art,
+                    )
                 canonical_law = normalize_law_name(statute["short_title"])
                 canonical_full = normalize_law_name(statute["title_zh"])
                 if "law" in fobj and fobj["law"] is not None:
@@ -1941,7 +2130,7 @@ def load_and_validate_defect_shards(
                     if canonical_law not in normalize_law_name(citation_zh) and canonical_full not in normalize_law_name(citation_zh):
                         raise ValueError(f"{where}: citation_zh {citation_zh!r} must reference {statute['short_title']!r}")
                 else:
-                    art_zh = _format_article_keys_zh(article_keys)
+                    art_zh = _format_article_keys_zh(article_keys, paragraph_keys or None)
                     citation_zh = f"《{canonical_law}》{art_zh}" if art_zh else f"《{canonical_law}》"
                 law_name = canonical_law
             else:
@@ -1966,12 +2155,20 @@ def load_and_validate_defect_shards(
                 article_keys, article_ints = _normalize_article_keys(
                     fobj.get("articles"), where=where, live_keys=None
                 )
+                if "paragraphs" in fobj and fobj["paragraphs"] is not None:
+                    paragraph_keys, paragraph_ints = _normalize_paragraph_keys(
+                        fobj["paragraphs"],
+                        where=where,
+                        article_keys=article_keys,
+                        live_paras_for_article=None,
+                    )
 
             verified_pool = extract_verified_article_texts(
                 root,
                 law_id=law_id,
                 law=law_name,
                 article_keys=article_keys,
+                paragraph_keys=paragraph_keys or None,
                 statutes_cache=statutes_cache,
                 manifest_cache=_get_manifest(),
                 parsed_corpus_cache=parsed_corpus_cache,
@@ -1988,10 +2185,14 @@ def load_and_validate_defect_shards(
                     "source_channel": "deep_semantics_exposed",
                     "source_id": fid,
                     "id": fid,
+                    "legacy_ids": legacy_ids_out,
+                    "split_from_ids": split_from_out,
                     "law_id": law_id,
                     "law": law_name,
                     "articles": article_ints,
                     "article_keys": article_keys,
+                    "paragraphs": paragraph_ints,
+                    "paragraph_keys": paragraph_keys,
                     "citation_zh": citation_zh,
                     "department": dept,
                     "topic_class": topic_class,
@@ -2084,6 +2285,7 @@ def load_and_validate_defect_shards(
         "findings": validated_findings,
         "proof_links": validated_proof_links,
         "proof_links_by_target": proof_links_by_target,
+        "retired_split_ids": {k: sorted(v) for k, v in retired_split_ids.items()},
     }
 
 
@@ -2129,6 +2331,7 @@ def _apply_review_link_dispositions(
     entries: list[dict[str, Any]],
     *,
     include_source_proofs: bool = False,
+    retired_split_ids: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """Replay sharded `docs/review/links/*.jsonl` dispositions on top of adjudicated entries.
 
@@ -2139,6 +2342,7 @@ def _apply_review_link_dispositions(
     valid new ``disposition``. Conflicting dispositions across channels without an
     intervening ``reopened`` event fail closed with ``ValueError``.
     """
+    retired_map = retired_split_ids or {}
     by_id: dict[str, dict[str, Any]] = {}
     state: dict[str, str] = {}
     active_disp: dict[str, str] = {}
@@ -2151,7 +2355,13 @@ def _apply_review_link_dispositions(
         elif entry["review_bucket"] == "resolved_false_positive":
             state[ekey] = "decision"
             active_disp[ekey] = "falsePositive"
-        for rid in dict.fromkeys([entry["primary_id"], *(s["id"] for s in entry["source_ids"])]):
+        for rid in dict.fromkeys(
+            [
+                entry["primary_id"],
+                *(s["id"] for s in entry["source_ids"]),
+                *(entry.get("legacy_ids") or ()),
+            ]
+        ):
             if rid:
                 by_id[rid] = entry
 
@@ -2205,6 +2415,12 @@ def _apply_review_link_dispositions(
                     raise ValueError(f"Missing legal review evidence in {path}")
             matched_entries: dict[str, tuple[str, dict[str, Any]]] = {}
             for rid in ids:
+                if rid in retired_map:
+                    raise ValueError(
+                        f"Review link in {path} references retired pre-split finding ID {rid!r} "
+                        f"(split across paragraphs into {retired_map[rid]}); "
+                        "re-attribute or reopen/re-adopt on the specific paragraph ID(s)"
+                    )
                 if rid in by_id:
                     ent = by_id[rid]
                     matched_entries.setdefault(ent["id"], (rid, ent))
@@ -2298,7 +2514,7 @@ def _make_entry(inc: dict[str, Any]) -> dict[str, Any]:
     primary_lean_file = lean_files[0] if lean_files else ""
     lean_theorems = sorted({t for t in (inc.get("lean_theorems") or []) if t})
     has_proof = bool(inc.get("has_lean_proof") and (primary_lean_file or lean_theorems))
-    return {
+    out_entry: dict[str, Any] = {
         "id": f"{inc['source_channel']}:{inc['source_id']}",
         "primary_id": inc["source_id"],
         "review_bucket": inc["review_bucket"],
@@ -2326,6 +2542,11 @@ def _make_entry(inc: dict[str, Any]) -> dict[str, Any]:
         "source_ids": [{"channel": inc["source_channel"], "id": inc["source_id"]}],
         "_raw_kind": inc.get("raw_kind", ""),
     }
+    if inc.get("paragraphs"):
+        out_entry["paragraphs"] = list(inc["paragraphs"])
+    if inc.get("legacy_ids"):
+        out_entry["legacy_ids"] = list(inc["legacy_ids"])
+    return out_entry
 
 
 BUCKET_SORT_RANK: dict[str, int] = {
@@ -2433,6 +2654,7 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
     shard_bundle = load_and_validate_defect_shards(root)
     shard_findings: list[dict[str, Any]] = shard_bundle["findings"]
     proof_links_by_target: dict[tuple[str, str], list[dict[str, Any]]] = shard_bundle["proof_links_by_target"]
+    retired_split_ids: dict[str, list[str]] = shard_bundle.get("retired_split_ids", {})
 
     proof_by_cand, z3_resolved_a = _load_proof_indices(root)
     apply_proof_scopes(root, proof_by_cand)
@@ -3003,22 +3225,39 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
     else:
         deep_exposed = raw_deep_exposed
 
+    multi_shard_group_counts: Counter[tuple[str, tuple[int, ...], str]] = Counter(
+        (sf["law"], tuple(sorted(set(sf.get("articles") or ()))), sf["topic_class"])
+        for sf in shard_findings
+    )
     combined_deep_records = list(deep_exposed) + list(shard_findings)
     channel_raw_counts["deep_semantics_exposed"] = len(combined_deep_records)
     deep_exposed_new_unique = 0
     for inc in combined_deep_records:
         is_explicit_shard_finding = "shard" in inc
+        has_sibling_shard_findings = (
+            is_explicit_shard_finding
+            and multi_shard_group_counts[
+                (inc["law"], tuple(sorted(set(inc.get("articles") or ()))), inc["topic_class"])
+            ]
+            > 1
+        )
         inc_spec = _specific_theorems(inc["lean_theorems"])
         matched = None
         for existing in entries:
             # Never collapse two distinct deep_semantics_exposed groups or shard findings into each other
             if existing["source_channels"] == ["deep_semantics_exposed"]:
                 continue
+            if is_explicit_shard_finding and existing.get("_has_explicit_shard_finding"):
+                continue
             if existing["law"] != inc["law"]:
                 continue
             if inc_spec and (inc_spec & _specific_theorems(existing["lean_theorems"])):
                 matched = existing
                 break
+            # When a shard defines 2+ distinct findings on the same (law, article, topic_class)
+            # (e.g. cross-paragraph p1 vs p2), never merge by bare article+topic heuristic without theorem match
+            if has_sibling_shard_findings:
+                continue
             # Explicit shard findings carry author-curated problem identity; only merge on non-theorem
             # heuristics when they match an upstream candidate without collapsing distinct defects
             if (
@@ -3041,7 +3280,12 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
                     continue
                 matched = existing
                 break
-        add_source(inc, matched)
+        target_entry = add_source(inc, matched)
+        if is_explicit_shard_finding:
+            target_entry["_has_explicit_shard_finding"] = True
+            if inc.get("legacy_ids"):
+                prev_leg = list(target_entry.get("legacy_ids") or [])
+                target_entry["legacy_ids"] = list(dict.fromkeys([*prev_leg, *inc["legacy_ids"]]))
         if matched is None:
             deep_exposed_new_unique += 1
 
@@ -3057,10 +3301,12 @@ def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> d
         root,
         entries,
         include_source_proofs=include_source_proofs,
+        retired_split_ids=retired_split_ids,
     )
     dept_rank = {d: i for i, d in enumerate(DEPARTMENT_ORDER)}
     for e in entries:
         e.pop("_raw_kind", None)
+        e.pop("_has_explicit_shard_finding", None)
         urls = _make_review_urls(e["department"], e["citation_zh"], e["primary_id"], e["review_bucket"])
         e.update(urls)
         e["lean_file_url"] = f"{GITHUB_BLOB}/{e['lean_file']}" if e["lean_file"] else ""
