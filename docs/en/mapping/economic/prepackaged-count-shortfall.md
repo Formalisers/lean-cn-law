@@ -12,6 +12,8 @@ If these packages are a sample, Article 9(2) directs the lot assessment to the m
 
 ## Sources and proofs
 
+Module `CnLaw.Semantics.Economic.PrepackagedGoods.CountShortfall`, namespace `CnLaw.Semantics.PrepackagedGoods.CountShortfall`.
+
 SAMR issued the [Measures for Metrological Supervision of Prepackaged Commodities](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2023/art_7ca30c3e1b47458cace623dbaab78389.html) by Order 70 on 16 March 2023. Article 21 brought them into effect on 1 June 2023 and repealed the earlier measures under Order 75. The [Lean model](../../../../CnLaw/Semantics/Economic/PrepackagedGoods/CountShortfall.lean) cites the count cells and double-asterisk note in [Annex 3](https://www.samr.gov.cn/cms_files/filemanager/1647978232/attach/20234/W020230322568972597689.docx) through Article 8, using plain text for the subscript in Qn. Counts refer to items inside each package.
 
 | Authority | Boundary | Theorems |
@@ -31,3 +33,7 @@ Before calling `assess`, establish domestic activity, sale purpose, prepackaging
 Once counts are verified, uncertainty about the Article 10 standard suspends only individual comparisons. Uncertainty about whether the data cover the whole lot suspends only the mean comparison. Each `unknown` input produces `unresolved` for the affected comparison. Only an empty list submitted as a whole lot yields `noData`. These states record missing evidence or data. For each comparison, `within` means the corresponding inequality holds and `below` means it fails.
 
 For verified inputs in scope, `each_position` preserves the result at each original index and `whole_below_iff` characterizes a shortfall for a nonempty whole batch. For 101 declared units and counts of 98, 104 and 101, only the first package exceeds the allowance. The mean is exactly 101. `report_boundaries` keeps an empty list, sampling and unknown evidence distinct.
+
+For verified whole lots in scope, `report_whole_average` shows that the report preserves the Article 9(1) mean comparison whether a separate shortfall standard applies, is absent or is still being checked. If all three packages in a lot contain exactly the declared 101 units each, the mean meets the threshold.
+
+For any marked and actual counts, `within_iff` covers the single-package result when no special standard applies. With 102 marked items, the tolerance is two. A package containing exactly 100 items is within tolerance. If the only other package contains 104 items, the lot mean is exactly 102.

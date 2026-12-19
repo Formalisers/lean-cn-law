@@ -183,6 +183,12 @@ theorem hundred_step (n : Nat) (h : 0 < n) :
   have hb : ¬ 100 * n + 1 ≤ 50 := by omega
   simp [tolerance, ha, hb] <;> omega
 
+/-- 没有专门标准时，恰好短缺允许的个数仍在界内。 -/
+theorem within_iff (q a : Nat) :
+    single.expected .absent q a = .within ↔ q ≤ a + tolerance.expected q := by
+  change (if q ≤ a + tolerance.expected q then Result.within else Result.below) = _ ↔ _
+  split <;> simp_all
+
 theorem shortage_iff (q a : Nat) :
     single.expected .absent q a = .below ↔ tolerance.expected q < q - a := by
   change (if q ≤ a + tolerance.expected q then Result.within else Result.below) = _ ↔ _
@@ -256,6 +262,12 @@ theorem each_position (s : Standard) (e : Evidence) (q : Nat) (xs : List Nat) (i
       xs[i]?.map (single.expected s q) := by
   simp [assess]
 
+/-- 适用且检验已核实的整批，单件短缺标准的状态不改变报告中的批平均结果。 -/
+theorem report_whole_average (s : Standard) (q : Nat) (xs : List Nat) :
+    (assess.expected ⟨true, false, false, true, s, .whole⟩ q xs).2 =
+      average.expected .whole q xs := by
+  rfl
+
 theorem whole_below_iff (s : Standard) (q : Nat) (xs : List Nat) :
     (assess.expected ⟨true, false, false, true, s, .whole⟩ q xs).2 = .below ↔
       xs ≠ [] ∧ xs.sum < q * xs.length := by
@@ -274,5 +286,12 @@ theorem report_boundaries (s : Standard) (q : Nat) (xs : List Nat) :
 
 example : assess.expected ⟨true, false, false, true, .absent, .whole⟩ 101 [98, 104, 101] =
     ([.below, .within, .within], .within) := by decide
+
+example :
+    (assess.expected ⟨true, false, false, true, .absent, .whole⟩ 101 [101, 101, 101]).2 =
+      .within := by decide
+
+example : assess.expected ⟨true, false, false, true, .absent, .whole⟩ 102 [100, 104] =
+    ([.within, .within], .within) := by decide
 
 end CnLaw.Semantics.PrepackagedGoods.CountShortfall

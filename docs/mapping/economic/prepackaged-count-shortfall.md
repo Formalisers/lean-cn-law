@@ -12,6 +12,8 @@
 
 ## 法源与证明
 
+模块 `CnLaw.Semantics.Economic.PrepackagedGoods.CountShortfall`，命名空间 `CnLaw.Semantics.PrepackagedGoods.CountShortfall`。
+
 [《定量包装商品计量监督管理办法》](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2023/art_7ca30c3e1b47458cace623dbaab78389.html)由国家市场监督管理总局令第 70 号于 2023 年 3 月 16 日公布，自 2023 年 6 月 1 日起施行。第二十一条同时废止原第 75 号令公布的办法。使用本版[附件 3 原表](https://www.samr.gov.cn/cms_files/filemanager/1647978232/attach/20234/W020230322568972597689.docx)计数栏和注 **。第八条引入附件，模型按单元格引用，Qn 中的下标按纯文本表示。
 
 [Lean 模型](../../../CnLaw/Semantics/Economic/PrepackagedGoods/CountShortfall.lean)中的标注数是每包内装个数。单件差额只检查短缺方向。
@@ -33,3 +35,7 @@
 实际含量已核实后，第十条的标准情况未知只暂停逐件判断，数据是否覆盖整批未知只暂停批平均判断。两种未知都用 `unknown` 输入，相应结果为 `unresolved`。只有按整批输入空列表才返回 `noData`。这些状态记录缺证或缺数据。单件和批平均各自的 `within` 与 `below` 分别表示满足和不满足对应的不等式。
 
 对已核实且适用的清单，`each_position` 保留每件商品在原清单中的位置，`whole_below_iff` 证明非空整批不足的充要条件。标注101件，实数为98、104、101时，只有首件超出允许短缺量，平均恰好达标。`report_boundaries` 区分空表、抽样和证据类型未明。
+
+无论单件允许短缺量是否另有标准，或标准情况是否查明，`report_whole_average` 都保证适用范围内、检验已核实的整批报告直接给出第九条第一款的平均比较结果。例如每包标注 101 个，整批三包各有 101 个，批平均恰好达标。
+
+没有专门标准时，`within_iff` 对任意标注个数和实有个数刻画单件界内条件。例如每包标注 102 个，允许短缺 2 个。第一包实有 100 个，恰在界内。若整批只有两包，另一包实有 104 个，批平均也恰好达到 102 个。
