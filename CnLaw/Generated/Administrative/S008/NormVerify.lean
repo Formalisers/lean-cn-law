@@ -13,6 +13,8 @@ def NormSemanticsPilot.snapshot_cn_04_008 : CnLawNormVerify.Snapshot :=
 #guard CnLawNormVerify.snapshotMatchesSource NormSemanticsPilot.snapshot_cn_04_008 CnLawNational.S.Administrative.S008.statute "2018-12-29"
 #guard CnLawNational.S.Administrative.S008.sha256 == "81ac9f98b558fcda96d2b09c4ece2ee94865756cc292306ca7a3eb15fe1b02f2"
 
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",2,0,"3","实施义务教育，不收学费、杂费。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[9,11],[12,14]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",12,0,"1","地方各级人民政府应当保障适龄儿童、少年在户籍所在地学校就近入学。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolAccess"],"spans":[[0,31]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",12,0,"1","适龄儿童、少年免试入学。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolAccess"],"spans":[[0,11]],"unmappedClauses":[]}
@@ -51,6 +53,10 @@ def NormSemanticsPilot.snapshot_cn_04_008 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",27,0,"1","对违反学校管理制度的学生，学校应当予以批评教育，不得开除。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolAccess"],"spans":[[0,23],[24,28]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",30,0,"2","教师职务分为初级职务、中级职务和高级职务。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[6,10],[11,15],[16,20]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",31,0,"3","在民族地区和边远贫困地区工作的教师享有艰苦贫困地区补助津贴。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[1,5],[6,12]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",38,0,"1","教科书根据国家教育方针和课程标准编写，内容力求精简，精选必备的基础知识、基本技能，经济实用，保证质量。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,50]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",38,0,"2","国家机关工作人员和教科书审查人员，不得参与或者变相参与教科书的编写工作。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,35]],"unmappedClauses":[]}
@@ -61,17 +67,23 @@ def NormSemanticsPilot.snapshot_cn_04_008 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",39,0,"2","未经审定的教科书，不得出版、选用。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,16]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",42,0,"2","国务院和地方各级人民政府"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[0,3],[4,12]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",42,0,"2","国务院和地方各级人民政府将义务教育经费纳入财政预算，按照教职工编制标准、工资标准和学校建设标准、学生人均公用经费标准等，及时足额拨付义务教育经费"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[0,3],[4,12],[28,35],[36,40],[41,47],[48,58]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",42,0,"2","按照教职工编制标准、工资标准和学校建设标准、学生人均公用经费标准等"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[2,9],[10,14],[15,21],[22,32]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",44,0,"1","义务教育经费投入实行国务院和地方各级人民政府根据职责共同负担，省、自治区、直辖市人民政府负责统筹落实的体制。农村义务教育所需经费，由各级人民政府根据国务院的规定分项目、按比例分担。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,89]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",44,0,"2","各级人民政府对家庭经济困难的适龄儿童、少年免费提供教科书并补助寄宿生生活费。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,37]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",44,0,"3","义务教育经费保障的具体办法由国务院规定。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,19]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",49,0,"1","任何组织和个人不得侵占、挪用义务教育经费"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.TeacherFunding"],"spans":[[9,11],[12,14]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",53,0,"0","县级以上人民政府或者其教育行政部门有下列情形之一的，由上级人民政府或者其教育行政部门责令限期改正、通报批评；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予行政处分：\n（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的。\n县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,87],[89,108],[113,128],[130,186]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",53,0,"1","县级以上人民政府或者其教育行政部门有下列情形之一的，由上级人民政府或者其教育行政部门责令限期改正、通报批评；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予行政处分："],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,87]],"unmappedClauses":[]}
-
--- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",53,0,"2","（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,39]],"unmappedClauses":[]}
-
--- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",53,0,"3","县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,56]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_04_008","2018-12-29",56,0,"1","学校违反国家规定收取费用的，由县级人民政府教育行政部门责令退还所收费用；对直接负责的主管人员和其他直接责任人员依法给予处分。"],"owners":["CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement"],"spans":[[0,61]],"unmappedClauses":[]}
 
@@ -203,14 +215,6 @@ def NormSemanticsPilot.snapshot_cn_04_008 : CnLawNormVerify.Snapshot :=
     CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art25NoFeeProjection
     NormSemanticsPilot.snapshot_cn_04_008)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement","key":["cn_04_008","2018-12-29",53,0,"2","（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的。","List CnLaw.Semantics.CompulsoryEducation.SchoolManagement.Art53p2Items","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art53p2Scope
-    CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art53p2Projection
-    NormSemanticsPilot.snapshot_cn_04_008)
-
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement","key":["cn_04_008","2018-12-29",39,0,"1","教科书的审定办法由国务院教育行政部门规定。","List CnLaw.Semantics.CompulsoryEducation.SchoolManagement.Art39p1Rules","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
@@ -233,14 +237,6 @@ def NormSemanticsPilot.snapshot_cn_04_008 : CnLawNormVerify.Snapshot :=
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art44p3Scope
     CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art44p3Projection
-    NormSemanticsPilot.snapshot_cn_04_008)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement","key":["cn_04_008","2018-12-29",53,0,"3","县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任。","List CnLaw.Semantics.CompulsoryEducation.SchoolManagement.Art53p3Dropout","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art53p3Scope
-    CnLaw.Semantics.CompulsoryEducation.SchoolManagement.art53p3Projection
     NormSemanticsPilot.snapshot_cn_04_008)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Administrative.CompulsoryEducation.SchoolManagement","key":["cn_04_008","2018-12-29",22,0,"1","不得将学校分为重点学校和非重点学校。","List CnLaw.Semantics.CompulsoryEducation.SchoolManagement.Art22p1NoKeySchool","enumeration"]}

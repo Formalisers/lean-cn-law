@@ -605,46 +605,86 @@ example :
       ["将学校分为重点学校和非重点学校的",
        "改变或者变相改变公办学校性质的"])
 
-/-- 第53条第2段：对应第1段两项禁止情形（忠实保留官方文本原貌）。 -/
-@[legal_model, legal_non_action] inductive Art53p2Items where
-  | keySchoolAndPublicConversionProhibition
+/-- 第53条法定款项与上游锁定镜像抽取段号对应说明：
+    全国人大常委会公报（2018-12-29 修正本）第53条共两款：第1款（`1`）含两项（`1.1`“（一）…”与
+    `1.2`“（二）…”），第2款（`2`）为县级教育行政部门或乡镇政府未采取措施组织入学或防止辍学的责任。
+    上游锁定镜像 `lexifina/china-law@8cfb75c` 将第1款第1项印作混排括号“（一)”，致上游骨架与抽取把两项
+    合并编入自然段键 `"2"`（含子项 `"2.2"`），并将法定第2款顺延编入自然段键 `"3"`。
+    为同时保持锁定镜像字节校验一致与法定款项定位准确，此处在条文级 `"0"` 显式区分四个法定单元及其与
+    抽取段号的对应关系，不再对错位键 `"2"`、`"3"` 声明 `@[norm_projection]`，避免将错位抽取报为法定款项完整对齐。 -/
+@[legal_model, legal_non_action] inductive Art53StatutoryUnit where
+  | para1Lead
+  | para1Item1KeySchool
+  | para1Item2PublicConversion
+  | para2DropoutPrevention
   deriving DecidableEq, Repr
 
-@[legal_model] def art53p2Scope : LegalModel (List Art53p2Items) :=
-  (LawSource.SourceText.inEdition ⟨"cn_04_008", "2018-12-29"⟩ (.ordinary 53) "2"
-    "（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的。").literalModel
-    "明列第53条两项政府及其教育行政部门违法情形。"
-    "对应第53条第2段两项列举原文。"
-    [.keySchoolAndPublicConversionProhibition]
+/-- 第53条全条法定单元模型（锚定条文级 `"0"`，保留锁定镜像字节原貌且不混淆法定第2款与抽取段 `"2"`）。 -/
+@[legal_model] def art53StatutoryUnitsScope : LegalModel (List Art53StatutoryUnit) :=
+  (LawSource.SourceText.inEdition ⟨"cn_04_008", "2018-12-29"⟩ (.ordinary 53) "0"
+    "县级以上人民政府或者其教育行政部门有下列情形之一的，由上级人民政府或者其教育行政部门责令限期改正、通报批评；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予行政处分：\n（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的。\n县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任。").literalModel
+    "显式区分义务教育法第53条法定款项（1、1.1、1.2、2）与上游锁定镜像因“（一)”混排产生的抽取段号（1、2、2.2、3）。"
+    "保留锁定镜像字节不变，在条文级保留完整原文映射并显式列出法定款项与抽取段号对应；不对错位抽取键 2、3 声明投影，诚实维持第53条部分覆盖待上游校准，既有责任计算 `administrativeResponse` 保持不变。"
+    [.para1Lead, .para1Item1KeySchool, .para1Item2PublicConversion, .para2DropoutPrevention]
+    (supporting := [
+      .related (LawSource.SourceText.inEdition ⟨"cn_04_008", "2018-12-29"⟩ (.ordinary 53) "1"
+        "县级以上人民政府或者其教育行政部门有下列情形之一的，由上级人民政府或者其教育行政部门责令限期改正、通报批评；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予行政处分：")
+        "法定第1款统领句，法定键与抽取键均为 1。",
+      .related (LawSource.SourceText.inEdition ⟨"cn_04_008", "2018-12-29"⟩ (.ordinary 53) "1.1"
+        "将学校分为重点学校和非重点学校的；")
+        "法定第1款第1项（公报标号“（一）”，镜像误排为“（一)”致抽取归入段 2）。",
+      .related (LawSource.SourceText.inEdition ⟨"cn_04_008", "2018-12-29"⟩ (.ordinary 53) "1.2"
+        "改变或者变相改变公办学校性质的。")
+        "法定第1款第2项（公报标号“（二）”，抽取归入段 2 子项 2.2）。"
+    ])
 
-@[legal_model] def art53p2Mapping : LegalModel.EnumerationMapping art53p2Scope :=
-  art53p2Scope.mapSingle "（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的"
+@[legal_model] def art53StatutoryUnitsMapping : LegalModel.EnumerationMapping art53StatutoryUnitsScope :=
+  art53StatutoryUnitsScope.mapEntries [
+    ("县级以上人民政府或者其教育行政部门有下列情形之一的，由上级人民政府或者其教育行政部门责令限期改正、通报批评；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予行政处分", [.para1Lead]),
+    ("（一)将学校分为重点学校和非重点学校的", [.para1Item1KeySchool]),
+    ("改变或者变相改变公办学校性质的", [.para1Item2PublicConversion]),
+    ("县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任", [.para2DropoutPrevention])
+  ]
 
-@[norm_projection] def art53p2Projection : LegalModel.EnumerationProjection art53p2Scope :=
-  art53p2Mapping.statement .prohibition "县级以上人民政府或者其教育行政部门"
-    (decode := art53p2Mapping.decodeExact
-      "不得将学校分为重点学校和非重点学校，不得改变或者变相改变公办学校性质"
-      "（一)将学校分为重点学校和非重点学校的；\n（二）改变或者变相改变公办学校性质的")
-
-/-- 第53条第3段：未采取措施组织入学或防止辍学的法律责任。 -/
-@[legal_model, legal_non_action] inductive Art53p3Dropout where
-  | pursueDropoutPreventionLiability
+/-- 第53条法定款项键与上游锁定镜像抽取段号的显式对照记录。 -/
+@[legal_auxiliary "仅用于记录第53条法定款项键与上游锁定镜像抽取段号之间的显式对应，不新增实体法律规范"]
+structure Art53LocatorLink where
+  statutoryKey : String
+  unit : Art53StatutoryUnit
+  officialGazetteText : String
+  upstreamExtractionKey : String
   deriving DecidableEq, Repr
 
-@[legal_model] def art53p3Scope : LegalModel (List Art53p3Dropout) :=
-  (LawSource.SourceText.inEdition ⟨"cn_04_008", "2018-12-29"⟩ (.ordinary 53) "3"
-    "县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任。").literalModel
-    "县级教育行政部门或乡镇政府未采取措施组织入学或防止辍学的依前款追究责任。"
-    "对应第53条第3段。"
-    [.pursueDropoutPreventionLiability]
+@[legal_auxiliary "第53条法定款项键（1、1.1、1.2、2）与上游锁定镜像抽取段号（1、2、2.2、3）的显式对照表"]
+def art53LocatorLinks : List Art53LocatorLink :=
+  [ ⟨"1", .para1Lead,
+     "县级以上人民政府或者其教育行政部门有下列情形之一的，由上级人民政府或者其教育行政部门责令限期改正、通报批评；情节严重的，对直接负责的主管人员和其他直接责任人员依法给予行政处分：",
+     "1"⟩,
+    ⟨"1.1", .para1Item1KeySchool,
+     "（一）将学校分为重点学校和非重点学校的；",
+     "2"⟩,
+    ⟨"1.2", .para1Item2PublicConversion,
+     "（二）改变或者变相改变公办学校性质的。",
+     "2.2"⟩,
+    ⟨"2", .para2DropoutPrevention,
+     "县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任。",
+     "3"⟩ ]
 
-@[legal_model] def art53p3Mapping : LegalModel.EnumerationMapping art53p3Scope :=
-  art53p3Scope.mapSingle "县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，依照前款规定追究法律责任"
+@[legal_auxiliary "按法定款项键唯一检索第53条对应法定单元，用于区分法定定位与上游抽取段号"]
+def lookupArt53Statutory (key : String) : Option Art53LocatorLink :=
+  match art53LocatorLinks.filter (fun row => row.statutoryKey == key) with
+  | [row] => some row
+  | _ => none
 
-@[norm_projection] def art53p3Projection : LegalModel.EnumerationProjection art53p3Scope :=
-  art53p3Mapping.statement .penalty "县级人民政府教育行政部门或者乡镇人民政府"
-    (decode := art53p3Mapping.decodeWrapped "县级人民政府教育行政部门或者乡镇人民政府未采取措施组织适龄儿童、少年入学或者防止辍学的，")
-    (prerequisites := ["未采取措施组织适龄儿童、少年入学或者防止辍学"])
+/-- 验证第53条法定款项键 `1`、`1.1`、`1.2`、`2` 各自唯一命中其法定单元，
+    法定键 `2` 命中未组织入学/防辍学条款（不误落第1款列项），`3` 非法定款项键。 -/
+theorem art53_statutory_keys_unique :
+    (lookupArt53Statutory "1").map Art53LocatorLink.unit = some .para1Lead ∧
+    (lookupArt53Statutory "1.1").map Art53LocatorLink.unit = some .para1Item1KeySchool ∧
+    (lookupArt53Statutory "1.2").map Art53LocatorLink.unit = some .para1Item2PublicConversion ∧
+    (lookupArt53Statutory "2").map Art53LocatorLink.unit = some .para2DropoutPrevention ∧
+    lookupArt53Statutory "3" = none := by
+  decide
 
 /-- 第56条第1款：学校违规收费责令退费及处分责任。 -/
 @[legal_model, legal_non_action] inductive Art56p1Refund where

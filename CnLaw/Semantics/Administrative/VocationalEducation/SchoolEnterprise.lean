@@ -743,11 +743,15 @@ example :
   | signCooperationAgreement
   deriving DecidableEq, Repr
 
+/-- 第40条第3款第2句对照边界说明：法定触发条件为实际“开展合作”（参见业务模型 `agreement` 及
+    `agreement_shortfall`），不以事先建立常设合作机制为额外门槛。上游抽取记录在条件字段中使用
+    “与相关行业组织、企业、事业单位等建立合作机制”指代本款合作情境，本投影仅用于与该既有抽取记录
+    做结构对照，不得据此将常设合作机制作为扩大或收窄法定签约义务的依据。 -/
 @[legal_model] def art40p3Scope : LegalModel (List Art40p3Duty) :=
   (LawSource.SourceText.inEdition ⟨"cn_04_029", "2022-04-20"⟩ (.ordinary 40) "3"
     "开展合作的，应当签订协议，明确双方权利义务。").literalModel
-    "开展合作的应当签订协议并明确双方权利义务。"
-    "对应第40条第3款第2句；受上游抽取省略第1句鼓励条款限制保留部分覆盖边界。"
+    "实际开展本款合作的应当签订协议并明确双方权利义务，不以另行建立常设合作机制为额外前提。"
+    "对应第40条第3款第2句；抽取条件中的“建立合作机制”仅为对本款合作情境的简称，不构成业务函数 `agreement` 的附加门槛；受上游抽取省略第1句鼓励条款限制保留部分覆盖边界。"
     [.signCooperationAgreement]
 
 @[legal_model] def art40p3Mapping : LegalModel.EnumerationMapping art40p3Scope :=
