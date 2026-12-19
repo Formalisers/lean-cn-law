@@ -174,3 +174,19 @@ private def otherRightsAt (edition : Edition) (rightsStatus interestsStatus : Fa
   == some [(.duty, protectRights.right, .negated), (.duty, protectRights.interest, .undetermined)]
 #guard otherRightsAt .amended2018 .undetermined .established
   == some [(.duty, protectRights.right, .undetermined), (.duty, protectRights.interest, .established)]
+
+#guard administerIndividual.meansKind.subject == administerIndividual.administrativeMeans
+#guard (administerIndividual.actions .established administerIndividual.state (fun _ => .established)
+  (fun _ means => if means == administerIndividual.publicAdministration then .established else .undetermined)).all
+  (fun (_, status) => status == .undetermined)
+#guard privateSupplement.supplementRelation.subject == permitPrivateEconomy.privateEconomy
+#guard privateSupplement.supplementRelation.property.1 != permitPrivateEconomy.privateEconomy
+#guard privateSupplement.supplementFromSource .established
+  (fun subject character =>
+    if subject == permitPrivateEconomy.privateEconomy && character == permitPrivateEconomy.privateCharacter
+      then .established else .negated) == .established
+#guard privateSupplement.supplementFromSource .established
+  (fun subject character =>
+    if subject == individualSupplement.individualEconomy && character == individualSupplement.individualCharacter
+      then .established else .negated) == .negated
+#guard privateSupplement.supplementFromSource .undetermined (fun _ _ => .established) == .undetermined

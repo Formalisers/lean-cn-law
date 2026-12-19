@@ -411,11 +411,16 @@ formalized_article article11
         | ADP "通过"
         -- AI 层级原文：名词短语｜行政管理
         | NOUN export_term administrativeMeansTerm
-          | NOUN "行政"
+          | NOUN "行政" =>
+              model_word publicAdministration : ObjectId := ⟨"cn.constitution.art11.administrativeCapacity"⟩ =>
+                { explanation := "把管理途径限定为行政管理，而不是泛称一切管理。", value := .term publicAdministration }
           | NOUN "管理" =>
               model_word administrativeMeans : ObjectId := ⟨"cn.constitution.art11.administrativeMeans"⟩ =>
                 { explanation := "三项行为共用的途径是整个行政管理，不是任意管理。"
                   value := .term administrativeMeans }
+          , { formalization := fun node =>
+                model_phrase meansKind : (PropertyAttribution ObjectId ObjectId) :=
+                  ⟨administerIndividual.administrativeMeans, administerIndividual.publicAdministration⟩ => node }
       | PUNCT "，"
       -- AI 层级原文：动词短语｜指导、帮助和监督
       | VERB
@@ -432,8 +437,12 @@ formalized_article article11
               { explanation := "通过行政管理，针对个体经济采取本项行为。", value := .term superviseIndividual }
       -- AI 层级原文：名词短语｜个体经济
       | NOUN
-        | ADJ "个体"
-        | NOUN "经济"
+        | ADJ "个体" =>
+            model_word objectCharacter : ObjectId := individualSupplement.individualCharacter =>
+              { explanation := "旧款只列个体经济，不能扩大到全部非公有制经济。", value := .term objectCharacter }
+        | NOUN "经济" =>
+            model_word regulatedEconomy : ObjectId := individualSupplement.individualEconomy =>
+              { explanation := "三项行为共享的是这一个经济类别。", value := .term regulatedEconomy }
         , { formalization := fun node => use_term individualSupplement.individualEconomyTerm => node }
       , { description := "指导、帮助和监督共享对象和途径；不据此赋予任意措施。"
           formalization := fun node =>
@@ -442,7 +451,7 @@ formalized_article article11
                 (ObjectId → ObjectId → FactStatus) → List (ObjectId × FactStatus)) :=
               (fun inScope actor classify means =>
                 let covered := if actor == administerIndividual.state then
-                  inScope.and (classify individualSupplement.individualEconomy) else .negated
+                  inScope.and (classify administerIndividual.regulatedEconomy) else .negated
                 [administerIndividual.guideIndividual, administerIndividual.helpIndividual,
                  administerIndividual.superviseIndividual].map fun action =>
                   (action, covered.and (means action administerIndividual.administrativeMeans))) => node }
@@ -452,8 +461,12 @@ formalized_article article11
   | S privateSupplement source 11 "3" retained_from .amended1988 through .amended1993
     -- AI 层级原文：名词短语｜私营经济
     | NOUN
-      | ADJ "私营"
-      | NOUN "经济"
+      | ADJ "私营" =>
+          model_word subjectCharacter : ObjectId := permitPrivateEconomy.privateCharacter =>
+            { explanation := "旧版以私营性质限定本句主语，不是个体经济。", value := .term subjectCharacter }
+      | NOUN "经济" =>
+          model_word subjectEconomy : ObjectId := permitPrivateEconomy.privateEconomy =>
+            { explanation := "这是补充关系的主体，不是它补充的对象。", value := .term subjectEconomy }
       , { formalization := fun node => use_term permitPrivateEconomy.privateEconomyTerm => node }
     | AUX "是"
     -- AI 层级原文：名词短语｜社会主义公有制经济的补充
@@ -462,15 +475,31 @@ formalized_article article11
       | NOUN .adjunction
         -- AI 层级原文：名词短语｜社会主义公有制经济
         | NOUN
-          | NOUN "社会主义"
-          | NOUN "公有制"
-          | NOUN "经济"
+          | NOUN "社会主义" =>
+              use_term stateNature.socialismTerm =>
+                model_word complementedIdeology : ObjectId := stateNature.ideology =>
+                  { explanation := "修饰补充关系的客体。", value := .term complementedIdeology }
+          | NOUN "公有制" =>
+              model_word complementedOwnership : ObjectId := publicOwnershipFoundation.publicOwnership =>
+                { explanation := "客体的所有制取自第六条，不改变私营经济本身的性质。", value := .term complementedOwnership }
+          | NOUN "经济" =>
+              model_word complementedDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                { explanation := "以公有制经济为被补充者，而非某一资产。", value := .term complementedDomain }
         | PART "的"
       | NOUN "补充" =>
           model_word root_field supplement :
             (FactStatus × FactStatus → FactStatus) :=
             (fun (inScope, privateEconomy) => inScope.and privateEconomy) =>
               { explanation := "旧第三款定性为补充，不与 1999 年的市场经济组成部分混同。", value := .term supplement }
+      , { formalization := fun node =>
+            model_phrase supplementRelation :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+              ⟨privateSupplement.subjectEconomy, (privateSupplement.complementedDomain,
+                privateSupplement.complementedOwnership, privateSupplement.complementedIdeology)⟩ =>
+            model_phrase supplementFromSource :
+              (FactStatus → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun withinEdition classifies => withinEdition.and
+                (classifies privateSupplement.subjectEconomy privateSupplement.subjectCharacter)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保护私营经济的合法的权利和利益，对私营经济实行引导、监督和管理。
