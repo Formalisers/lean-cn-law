@@ -38,7 +38,7 @@ example (facts : FactStatus × FactStatus × FactStatus × FactStatus × FactSta
       (protectInheritance.modelAt .amended2004).map (fun m => (m.expected.1 facts).2) := rfl
 
 private def acquisition := acquirePrivateProperty.model.expected.acquisition
-#guard acquirePrivateProperty.model.expected.property == privatePropertyRight.model.expected.property
+#guard acquirePrivateProperty.property == privatePropertyRight.model.expected.property
 #guard acquisition
   (.established, .established, .established, .established, .established, .established, .negated, .established)
     == (.established, .established)
@@ -162,3 +162,24 @@ private def modernProtection (owned : ObjectId) (valid : FactStatus) :=
 #guard modernProtection olderHome .established == (.established, .right)
 #guard modernProtection olderHome .undetermined == (.undetermined, .right)
 #guard modernProtection otherHome .established == (.negated, .right)
+
+open acquirePrivateProperty in
+private def modernAcquisition (lawfulAction exercisedAction exercisedAsset : ObjectId) :=
+  acquisitionForAsset .established state olderOwner olderHome
+    (fun owner id => if owner == olderOwner && id == citizenScope then .established else .negated)
+    (fun owner asset cls => if owner == olderOwner && asset == olderHome && cls == privateCharacter
+      then .established else .negated)
+    (fun asset reason qual needId => if asset == olderHome && reason == interest && qual == publicPurpose &&
+      needId == need then .established else .negated)
+    (fun asset act law rule => if asset == olderHome && act == lawfulAction && law == statute && rule == basis
+      then .established else .negated)
+    (fun _ _ _ => .established)
+    (fun asset scope act => if asset == exercisedAsset && scope == implementation && act == exercisedAction
+      then .established else .negated)
+
+#guard modernAcquisition acquirePrivateProperty.taking acquirePrivateProperty.taking olderHome
+  == ((.power, .established), (.duty, acquirePrivateProperty.compensation, .established))
+#guard modernAcquisition acquirePrivateProperty.taking acquirePrivateProperty.requisition olderHome
+  == ((.power, .established), (.duty, acquirePrivateProperty.compensation, .negated))
+#guard modernAcquisition acquirePrivateProperty.taking acquirePrivateProperty.taking otherHome
+  == ((.power, .established), (.duty, acquirePrivateProperty.compensation, .negated))

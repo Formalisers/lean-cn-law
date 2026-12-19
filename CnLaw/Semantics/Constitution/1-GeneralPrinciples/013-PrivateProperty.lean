@@ -306,8 +306,12 @@ formalized_article article13
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜公共利益
             | NOUN
-              | ADJ "公共"
-              | NOUN "利益"
+              | ADJ "公共" =>
+                  model_word publicPurpose : ObjectId := ⟨"cn.constitution.art10.publicCharacter"⟩ =>
+                    { explanation := "此处的目的也必须是公共的，不以执行者自己的利益代替。", value := .term publicPurpose }
+              | NOUN "利益" =>
+                  model_word interest : ObjectId := ⟨"cn.constitution.art10.publicInterest"⟩ =>
+                    { explanation := "复用第十条公共利益，但仍须核对本次措施的具体需要。", value := .term interest }
               , { formalization := fun node => use_term acquireLand.publicInterestTerm => node }
             | PART "的"
           | NOUN "需要" =>
@@ -322,7 +326,9 @@ formalized_article article13
         | ADP "依照"
         -- AI 层级原文：名词短语｜法律规定
         | NOUN
-          | NOUN "法律"
+          | NOUN "法律" =>
+              model_word statute : ObjectId := ⟨"cn.constitution.art13.statuteForAcquisition"⟩ =>
+                { explanation := "须为本次征收或征用适用的法律，不得从土地规则自动转用。", value := .term statute }
           | NOUN "规定" =>
               model_word basis : ObjectId := ⟨"cn.constitution.art13.acquisitionLegalBasis"⟩ =>
                 { explanation := "两种取得方式都须另有法律依据。", value := .term basis }
@@ -334,18 +340,24 @@ formalized_article article13
           -- AI 层级原文：名词短语·修饰｜公民的
           | NOUN .adjunction
             | NOUN "公民" =>
-                use_term protectListedOwnership.citizenTerm => ClauseTree.writtenToken .NOUN spelling
+                use_term protectListedOwnership.citizenTerm =>
+                  model_word citizenScope : ObjectId := protectListedOwnership.citizen =>
+                    { explanation := "核对同一财产的权利人是否为公民。", value := .term citizenScope }
             | PART "的"
           -- AI 层级原文：名词短语｜私有财产
           | NOUN
-            | ADJ "私有"
+            | ADJ "私有" =>
+                model_word privateCharacter : ObjectId := privatePropertyRight.privateCharacter =>
+                  { explanation := "连接本条的私有权属条件，不从公民身份推定所有权。", value := .term privateCharacter }
             | NOUN "财产" =>
-                model_word root_field property : ObjectId := privatePropertyRight.property =>
+                model_word property : ObjectId := privatePropertyRight.property =>
                   { explanation := "复用所指财产概念；本款的适用条件以本款法源证据为准。",
                     value := .term property }
       -- AI 层级原文：动词短语｜实行征收或者征用并给予补偿
       | VERB
-        | VERB "实行"
+        | VERB "实行" =>
+            model_word implementation : ObjectId := ⟨"cn.constitution.art13.implementation"⟩ =>
+              { explanation := "补偿依附于已实行的行为，而不是仅有权实行。", value := .term implementation }
         -- AI 层级原文：动词短语｜征收或者征用
         | VERB
           | VERB "征收" =>
@@ -358,7 +370,9 @@ formalized_article article13
         | ADV "并"
         -- AI 层级原文：动词短语｜给予补偿
         | VERB
-          | VERB "给予"
+          | VERB "给予" =>
+              model_word grant : ObjectId := ⟨"cn.constitution.art13.grantCompensation"⟩ =>
+                { explanation := "在已实行的一支上产生给予补偿的职责，不表示已支付。", value := .term grant }
           | NOUN "补偿" =>
               model_word compensation : ObjectId := ⟨"cn.constitution.art13.compensation"⟩ =>
                 { explanation := "补偿附随于实际依法实行的那一支，不限于征用。", value := .term compensation }
@@ -377,8 +391,8 @@ formalized_article article13
                 ((NKind × FactStatus) × (NKind × ObjectId × FactStatus))) :=
               (fun inScope actor classify condition authorized exercised =>
                 let scope := if actor == acquirePrivateProperty.state then inScope else .negated
-                let citizen := classify protectListedOwnership.citizen
-                let asset := classify privatePropertyRight.property
+                let citizen := classify acquirePrivateProperty.citizenScope
+                let asset := classify acquirePrivateProperty.property
                 let need := condition acquirePrivateProperty.need
                 let basis := condition acquirePrivateProperty.basis
                 let taking := authorized acquirePrivateProperty.taking
@@ -392,7 +406,32 @@ formalized_article article13
                   (exercised acquirePrivateProperty.requisition)
                 ((acquirePrivateProperty.acquisitionModality, power),
                   (.duty, acquirePrivateProperty.compensation, takingCompensation.or requisitionCompensation))) =>
-              node }
+            model_phrase compensationAction : (PropertyAttribution ObjectId ObjectId) :=
+              ⟨acquirePrivateProperty.compensation, acquirePrivateProperty.grant⟩ =>
+            model_phrase acquisitionForAsset :
+              (FactStatus → OrgId → ObjectId → ObjectId →
+                (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                ((NKind × FactStatus) × (NKind × ObjectId × FactStatus))) :=
+              (fun inScope actor owner asset identity hasPrivateTitle purpose legal authorizes exercises =>
+                let scope := if actor == acquirePrivateProperty.state then inScope else .negated
+                let qualifyingTitle := (identity owner acquirePrivateProperty.citizenScope).and
+                  (hasPrivateTitle owner asset acquirePrivateProperty.privateCharacter)
+                let needed := purpose asset acquirePrivateProperty.interest acquirePrivateProperty.publicPurpose
+                  acquirePrivateProperty.need
+                let each := fun act =>
+                  let allowed := (scope.and qualifyingTitle).and (needed.and
+                    ((legal asset act acquirePrivateProperty.statute acquirePrivateProperty.basis).and
+                      (authorizes owner asset act)))
+                  (allowed, allowed.and (exercises asset acquirePrivateProperty.implementation act))
+                let (takePower, takeDuty) := each acquirePrivateProperty.taking
+                let (requestPower, requestDuty) := each acquirePrivateProperty.requisition
+                ((acquirePrivateProperty.acquisitionModality, takePower.or requestPower),
+                 (.duty, acquirePrivateProperty.compensation, takeDuty.or requestDuty))) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.PrivateProperty
