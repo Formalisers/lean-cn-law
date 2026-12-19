@@ -596,6 +596,8 @@ private def declaredTerms := publicManagement.termEntries.filter (·.declaresTer
 #guard publicManagement.economyFacet != publicManagement.cultureFacet
 #guard publicManagement.affairsDomains.lookup publicManagement.model.expected.economyCulture ==
   some [publicManagement.economyFacet, publicManagement.cultureFacet]
+#guard publicManagement.affairsDomains.lookup publicManagement.model.expected.socialAffairs ==
+  some [publicManagement.socialFacet]
 #guard powerOrgans.localLevelAxes ==
   (powerOrgans.localLevel, powerOrgans.level, .universal)
 open CnLaw CnLaw.Semantics.OrganizationAuthority CnLaw.Semantics.Constitution.LocalOrgans in
@@ -629,6 +631,13 @@ private def readsBothManagementConditions
     query matter .established .negated == .negated &&
     query matter .undetermined .established == .undetermined &&
     query matter .negated .established == .negated
+
+-- Each matter consumes the very same two inputs through either entry point.
+-- The truth-table checks below independently test their combination.
+example (matter : PublicManagementMatter) (evidence : CnLaw.Objects.ObjectId → FactStatus) :
+    publicManagementRequirementsFromEvidence matter evidence =
+      some (publicManagementRequirementsBinding.expected matter
+        (evidence publicManagement.legalBasis) (evidence publicManagement.channels)) := rfl
 
 #guard readsBothManagementConditions publicManagementRequirementsBinding.expected
 
