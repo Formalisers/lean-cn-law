@@ -626,6 +626,32 @@ private def statuses9 : List FactStatus := [.established, .negated, .undetermine
   statuses9.all fun quality =>
     preserve.activeStatus (.established, left, right, quality) == (left.or right).and quality
 
+-- 公开入口须把各证据按原键传给已独立核验的规则，未定不得折为否定。
+#guard [resourceOwnership.exceptionForest, resourceOwnership.exceptionMountain,
+        resourceOwnership.exceptionGrassland, resourceOwnership.exceptionWasteland,
+        resourceOwnership.exceptionTidalFlat].all fun kind =>
+  statuses9.all fun category => statuses9.all fun statute => statuses9.all fun title =>
+    resourceOwnership.ownershipForLegalBasis
+      (fun key => if key == resourceOwnership.resources then .established
+        else if key == kind then category else .negated)
+      (fun law relation =>
+        if law == resourceOwnership.collectiveLaw && relation == resourceOwnership.collectivePrescription
+        then statute else .undetermined)
+      (fun mode => if mode == resourceOwnership.collectiveOwnerMode then title else .undetermined) ==
+    ownership (.established, category, statute.and title)
+
+#guard statuses9.all fun force => statuses9.all fun organization => statuses9.all fun person =>
+  statuses9.all fun encroach => statuses9.all fun damage => statuses9.all fun resource =>
+    prohibitEncroachment.prohibitionFor force
+      (fun key => if key == prohibitEncroachment.organization then organization
+        else if key == prohibitEncroachment.person then person else .undetermined)
+      (fun key => if key == prohibitEncroachment.resources then resource else .undetermined)
+      (fun act target =>
+        if target != prohibitEncroachment.resources then .undetermined
+        else if act == prohibitEncroachment.encroach then encroach
+        else if act == prohibitEncroachment.damage then damage else .undetermined) ==
+    rule.activeStatus (force, organization, person, encroach, damage, resource)
+
 private def hasModifier (t : Tree) (path : List Nat) :=
   (t.atPath? path).any fun part =>
     match part.value with | .phrase _ .adjunction => true | _ => false
