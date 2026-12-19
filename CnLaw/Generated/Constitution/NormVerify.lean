@@ -352,11 +352,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","禁止用任何方法对公民进行侮辱、诽谤和诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[0,14],[15,22]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[7,9],[10,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[0,16]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。禁止非法搜查或者非法侵入公民的住宅。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[7,9],[10,16],[17,31],[32,34]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","中华人民共和国公民的住宅不受侵犯。禁止非法搜查或者非法侵入公民的住宅。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[0,16],[17,34]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","禁止非法搜查或者非法侵入公民的住宅。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[0,14],[15,17]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",39,0,"1","禁止非法搜查或者非法侵入公民的住宅。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»"],"spans":[[0,17]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",40,0,"1","中华人民共和国公民的通信自由和通信秘密受法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»"],"spans":[[7,9],[10,14],[15,19],[20,22],[23,25]],"unmappedClauses":[]}
 

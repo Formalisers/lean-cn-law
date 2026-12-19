@@ -29,7 +29,9 @@ formalized_article article39
         -- AI 层级原文：名词短语｜中华人民共和国公民
         | NOUN
           | PROPN "中华人民共和国" =>
-              use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+              use_term stateNature.prcTerm =>
+                model_word country : OrgId := defineCitizenship.citizenshipState =>
+                  { explanation := "沿用第三十三条所指的国籍国家。", value := .term country }
           | NOUN "公民" =>
               use_term protectListedOwnership.citizenTerm =>
                 model_word citizenship :
@@ -37,7 +39,8 @@ formalized_article article39
                   defineCitizenship.model.expected.recognition =>
                   { explanation := "公民身份沿用第三十三条，不等同于房屋所有权。",
                     value := .term citizenship }
-        | PART "的" []
+        | PART "的",
+          { explanation := "住宅与该公民的居住关系须另证，不要求所有权。", value := .term dwellingInviolable.citizenship }
       | NOUN "住宅" export_term dwellingTerm =>
           model_word dwelling : ObjectId := ⟨"cn.constitution.art39.dwelling"⟩ =>
             { explanation := "公民生活居住的住宅；是否属于同一公民的住宅须另以事实核实。",
@@ -66,6 +69,16 @@ formalized_article article39
                   scope.and ((citizenship.activeStatus identity).and residence)
                 blocked := fun _ => .negated
                 effect := (rightModality, protectedAgainst.subject) } =>
+            model_phrase protectedAt :
+              ((Time : Type) → Time → ObjectId → ObjectId → FactStatus →
+                (ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → OrgId → ObjectId → ObjectId → FactStatus) →
+                (Time → ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
+              (fun _ instant person home scope classify nationality resides =>
+                protection.activeStatus (scope, (scope, classify person defineCitizenship.person,
+                  nationality instant person dwellingInviolable.country
+                    defineCitizenship.hasNationality defineCitizenship.nationality),
+                  resides instant person home protectedAgainst.subject)) =>
             model_phrase infringementAbsentOn :
               (ObjectId → (ObjectId → ObjectId → ObjectId → FactStatus) → FactStatus) :=
               (fun residence evidence => dwellingInviolable.negation
@@ -81,7 +94,7 @@ formalized_article article39
     -- AI 层级原文：动词短语｜非法搜查或者非法侵入公民的住宅
     | VERB
       -- AI 层级原文：动词短语｜非法搜查或者非法侵入
-      | VERB
+      | VERB collect_selected branches
         -- AI 层级原文：动词短语｜非法搜查
         | VERB
           | ADV "非法" .advmod =>
@@ -114,7 +127,8 @@ formalized_article article39
                   defineCitizenship.model.expected.recognition =>
                   { explanation := "所核身份是住宅关联的公民，不是实施搜查或侵入的人。",
                     value := .term targetCitizen }
-          | PART "的" []
+          | PART "的",
+            { explanation := "住宅与该公民的居住关系须另证，不要求所有权。", value := .term prohibitDwellingIntrusions.targetCitizen }
         | NOUN "住宅" =>
             use_term dwellingInviolable.dwellingTerm =>
               model_word targetDwelling : ObjectId := dwellingInviolable.dwelling =>
@@ -127,11 +141,10 @@ formalized_article article39
                 (FactStatus × FactStatus × FactStatus × (ObjectId → FactStatus) × (ObjectId → FactStatus))
                 (NKind × ObjectId) FactStatus) :=
               { applies := fun (scope, citizen, residence, acts, unlawful) =>
-                  let search := (acts prohibitDwellingIntrusions.search).and
-                    (unlawful prohibitDwellingIntrusions.unlawfulSearch)
-                  let entry := (acts prohibitDwellingIntrusions.entry).and
-                    (unlawful prohibitDwellingIntrusions.unlawfulEntry)
-                  scope.and (citizen.and (residence.and (prohibitDwellingIntrusions.either search entry)))
+                  let prohibited := prohibitDwellingIntrusions.branches.map fun (condition, act) =>
+                    (acts act).and (unlawful condition)
+                  scope.and (citizen.and (residence.and
+                    (prohibited.foldr prohibitDwellingIntrusions.either .negated)))
                 blocked := fun _ => .negated
                 effect := (prohibitDwellingIntrusions.banModality, prohibitDwellingIntrusions.targetDwelling) } =>
             model_phrase prohibitAt :
@@ -156,6 +169,7 @@ end CnLaw.Semantics.Constitution.DwellingInviolability
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»
 import CnLawNational.N.Constitution.S001.Part001
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
 open CnLaw.Semantics.Constitution.DwellingInviolability
@@ -259,4 +273,62 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
       spanText row first.span == "非法搜查" &&
         row.tree.constituentSpans.any (fun second =>
           spanText row second.span == "非法侵入" && second.parent == first.parent))
+
+open CnLaw.Semantics.Constitution
+open prohibitDwellingIntrusions (branches unlawfulSearch search unlawfulEntry entry prohibitAt)
+#guard sentences.all fun row =>
+  let same := sentences.filter (·.source.provision.edition == row.source.provision.edition)
+  let edition := editionFamily.namedReferences.find? (·.reference.key == row.source.provision.edition)
+  let groups := row.tree.subtrees.map fun node => node.children.map (String.join ∘ Tree.tokens)
+  row.source.provision.paragraph == "1" && same.map (·.source.quotation) == [protectedText, prohibitionText] &&
+    (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
+      e.reference 39 1).any (·.quotation == protectedText ++ prohibitionText) &&
+    if row.source.quotation == protectedText then
+      groups.contains ["中华人民共和国公民的", "住宅"] && groups.contains ["不", "受", "侵犯"]
+    else
+      groups.contains ["非法搜查或者非法侵入", "公民的住宅"] &&
+      groups.contains ["非法搜查", "或者", "非法侵入"] &&
+      ["搜查", "侵入"].all fun act =>
+        row.tree.subtrees.any fun node =>
+          node.children.map (String.join ∘ Tree.tokens) == ["非法", act] &&
+          node.children.head?.any (·.value.cat.dependency == some .advmod) &&
+          (node.value.cat.dependency == some .conj) == (act == "侵入")
+
+#guard branches == [(unlawfulSearch, search), (unlawfulEntry, entry)]
+#guard branches == [(⟨"cn.constitution.art39.unlawfulDwellingSearch"⟩, ⟨"cn.constitution.art39.searchDwelling"⟩),
+  (⟨"cn.constitution.art39.unlawfulDwellingEntry"⟩, ⟨"cn.constitution.art39.enterDwelling"⟩)]
+private def states39 : List FactStatus := [.established, .negated, .undetermined]
+#guard states39.all fun scope => states39.all fun citizen => states39.all fun home =>
+  states39.all fun s => states39.all fun us => states39.all fun e => states39.all fun ue =>
+    let actual := prohibition.activeStatus (scope, citizen, home,
+      (fun key => if key == search then s else if key == entry then e else .undetermined),
+      (fun key => if key == unlawfulSearch then us else if key == unlawfulEntry then ue else .undetermined))
+    actual == ((scope.and citizen).and home).and ((s.and us).or (e.and ue))
+
+private def classify39 (person kind : ObjectId) : FactStatus :=
+  if person == resident && kind == defineCitizenship.person then .established else .undetermined
+private def nationality39 (day : Nat) (person : ObjectId) (country : OrgId) (relation kind : ObjectId) :=
+  if day == 5 && person == resident && country == defineCitizenship.nationalityState &&
+      relation == defineCitizenship.hasNationality && kind == defineCitizenship.nationality
+  then FactStatus.established else FactStatus.undetermined
+private def resides39 (day : Nat) (person place kind : ObjectId) :=
+  if day == 5 && person == resident && place == house && kind == dwellingInviolable.dwelling
+  then FactStatus.established else FactStatus.undetermined
+#guard [house, otherHouse].map (fun place =>
+  dwellingInviolable.protectedAt Nat 5 resident place .established classify39 nationality39 resides39) ==
+  [.established, .undetermined]
+
+private def incident39 (act legality : ObjectId) (id : ObjectId := event) :=
+  let evidence := fun (wanted : ObjectId) (day : Nat) (ev place key : ObjectId) =>
+    if day == 5 && ev == event && place == house && key == wanted
+    then FactStatus.established else FactStatus.undetermined
+  prohibitAt Nat 5 id resident house .established classify39 nationality39 resides39
+    (evidence act) (evidence legality)
+open PersonalFreedom.prohibitDetentionAndSearch (searchAction) in
+#guard incident39 search unlawfulSearch == .established &&
+  incident39 entry unlawfulEntry == .established &&
+  incident39 search unlawfulEntry == .undetermined &&
+  incident39 entry unlawfulEntry otherEvent == .undetermined &&
+  incident39 searchAction unlawfulSearch == .undetermined &&
+  incident39 search PersonalFreedom.prohibitDetentionAndSearch.unlawfulSearch == .undetermined
 CNLAW-END-TESTS -/
