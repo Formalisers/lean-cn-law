@@ -76,6 +76,24 @@ private def claim (k : CompensationKey) (why : FactStatus := .established)
 #guard claim { key with injuredCitizen := ⟨"different-citizen"⟩ } == .undetermined
 #guard claim { key with claimant := ⟨"different-claimant"⟩ } == .undetermined
 #guard claim { key with loss := ⟨"different-loss"⟩ } == .undetermined
+private def otherCase : CompensationKey := {key with loss := ⟨"other-loss"⟩}
+private def sameCase (witness : CompensationKey) (status : FactStatus := .established)
+    (observed : CompensationKey) : FactStatus :=
+  if observed == witness then status else .undetermined
+
+private def splitClaim (actorCase infringementCase damageCase causeCase basisCase : CompensationKey) :=
+  seekCompensation.compensationFor key (sameCase key)
+    (fun observed kind => if kind == seekCompensation.responsibleOfficial
+      then sameCase actorCase .established observed else .negated)
+    (sameCase infringementCase) (sameCase damageCase) (sameCase causeCase) (sameCase basisCase)
+
+#guard splitClaim key key key key key == .established
+#guard splitClaim otherCase key key key key == .undetermined
+#guard splitClaim key otherCase key key key == .undetermined
+#guard splitClaim key key otherCase key key == .undetermined
+#guard splitClaim key key key otherCase key == .undetermined
+#guard splitClaim key key key key otherCase == .undetermined
+
 #guard seekCompensation.termEntries.any (fun t => t.spelling == "赔偿" && t.declaresTerm)
 #guard handlePetitions.termEntries.any (fun t => t.spelling == "申诉" && !t.declaresTerm)
 #print axioms seekCompensation.compensationFor

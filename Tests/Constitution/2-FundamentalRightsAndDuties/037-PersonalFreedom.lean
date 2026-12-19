@@ -283,6 +283,38 @@ private def searchBan := thirdSentence.bodySearchBan
     key == prohibitDetentionAndSearch.unlawfulOther then .established else .negated)
   (some `onlyDeprivation)).toOption == some (.established, .negated)
 
+-- Each action must read its own identity and the correct legality evidence.
+private def conductCases : List (CnLaw.Objects.ObjectId × CnLaw.Objects.ObjectId × Bool) :=
+  [(thirdSentence.detentionAction, prohibitDetentionAndSearch.unlawfulDetention, false),
+   (thirdSentence.deprivationAction, prohibitDetentionAndSearch.unlawfulOther, false),
+   (thirdSentence.restrictionAction, prohibitDetentionAndSearch.unlawfulOther, false),
+   (thirdSentence.searchAction, prohibitDetentionAndSearch.unlawfulSearch, true)]
+
+private def conductStatuses : List FactStatus := [.established, .negated, .undetermined]
+#guard (conductCases.map (·.1)).eraseDups.length == 4
+#guard [prohibitDetentionAndSearch.unlawfulDetention, prohibitDetentionAndSearch.unlawfulOther,
+    prohibitDetentionAndSearch.unlawfulSearch].eraseDups.length == 3
+#guard conductCases.all (fun (action, legality, isSearch) =>
+  conductStatuses.all (fun act =>
+    conductStatuses.all (fun legal =>
+      let status := act.and legal
+      let result := if isSearch then (.negated, status) else (status, .negated)
+      (article37ConductStatusForEvidence .established .established (fun key =>
+        if key == action then act else if key == legality then legal
+        else if key == prohibitDetentionAndSearch.otherMeans then .established
+        else .negated)).toOption == some result)))
+
+private def detentionVersusDeprivation (action : CnLaw.Objects.ObjectId) (method : FactStatus) :=
+  (article37ConductStatusForEvidence .established .established (fun key =>
+    if key == action || key == prohibitDetentionAndSearch.unlawfulDetention ||
+      key == prohibitDetentionAndSearch.unlawfulOther then .established
+    else if key == prohibitDetentionAndSearch.otherMeans then method
+    else .negated)).toOption
+
+#guard [.negated, .undetermined].all (fun method =>
+  detentionVersusDeprivation thirdSentence.detentionAction method == some (.established, .negated) &&
+  detentionVersusDeprivation thirdSentence.deprivationAction method == some (method, .negated))
+
 #guard personalFreedomInviolable.protectedSphere.subject == personalFreedomInviolable.personalFreedom
 #guard prohibitDetentionAndSearch.libertyScope.subject == personalFreedomInviolable.personalFreedom
 #guard prohibitDetentionAndSearch.libertyScope.property == personalFreedomInviolable.personalSphere

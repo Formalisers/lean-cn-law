@@ -51,6 +51,19 @@ private def query (target : CreativeWorkKey) :=
 #guard query { key with work := ⟨"other-work"⟩ } == .undetermined
 #guard query { key with citizen := ⟨"other-citizen"⟩ } == .undetermined
 
+private def otherWork : CreativeWorkKey := {key with work := ⟨"unrelated-work"⟩}
+private def splitSupport (statusWork areaWork benefitWork : CreativeWorkKey) :=
+  encourageCreativeWork.supportFor key .established state
+    (fun observed => if observed == statusWork then citizenAndCreative else fun _ => .undetermined)
+    (fun observed => if observed == areaWork then one encourageCreativeWork.education
+      else fun _ => .undetermined)
+    (fun observed => supportsBenefit (if observed == benefitWork then .established else .undetermined))
+
+#guard splitSupport key key key == .established
+#guard splitSupport otherWork key key == .undetermined
+#guard splitSupport key otherWork key == .undetermined
+#guard splitSupport key key otherWork == .undetermined
+
 private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
   ((row.source.quotation.drop span.1).take (span.2 - span.1)).toString
 #guard (sentences.filter (·.source.quotation.startsWith "国家对于")).all fun row =>

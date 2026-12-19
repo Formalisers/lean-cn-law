@@ -57,6 +57,21 @@ private def payAssessment (k : EqualPayKey Nat) (findWork equalPay : FactStatus)
   (.established, .undetermined)
 #guard payAssessment {pair with atTime := 1} .established .negated == (.established, .undetermined)
 
+-- Separate evidence for the two comparator categories. An implementation that
+-- queries either category twice cannot pass the asymmetric cases.
+private def comparisonRoles (woman man : FactStatus) : FactStatus × FactStatus :=
+  stateEqualityMeasures.assessPay Nat pair .established state
+    (fun key role =>
+      if role == equalLifeRights.women && key.woman == pair.woman then woman
+      else if role == equalLifeRights.men && key.man == pair.man then man
+      else .negated)
+    (fun _ _ _ => .established)
+    (fun _ _ _ => .negated)
+
+private def roleStatuses : List FactStatus := [.established, .negated, .undetermined]
+#guard roleStatuses.all (fun woman =>
+  roleStatuses.all (fun man => comparisonRoles woman man == (woman.and man, woman.and man)))
+
 #guard equalLifeRights.termEntries.any (fun t => t.spelling == "妇女" && t.declaresTerm)
 #guard stateEqualityMeasures.termEntries.any (fun t => t.spelling == "同工同酬" && t.declaresTerm)
 #print axioms stateEqualityMeasures.assessPay
