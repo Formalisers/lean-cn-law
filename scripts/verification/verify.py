@@ -703,7 +703,8 @@ def main(argv: list[str] | None = None) -> int:
         run_embedded_article(article)
     run_cmd(lean_cmd("lake env lean Tests/SemanticCompleteness.lean"))
     run_cmd(lean_cmd("lake env lean Tests/AuthorMinimalArticle.lean"))
-    run_cmd(lean_cmd("lake build CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
+    run_cmd(lean_cmd("lake build CnLawNormVerify.ConstitutionRuleOfLaw CnLawNormVerify.ConstitutionEthnicRelations "
+                     "CnLawNormVerify.ConstitutionOrganization CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
                      "CnLawNational.S.Constitution.S001"))
     run_cmd(lean_cmd("lake env lean Tests/Constitution/NormWitnesses.lean"))
     run_cmd(lean_cmd("lake env lean Tests/Constitution/ConstitutionNormProjections.lean"))

@@ -84,6 +84,7 @@ formalized_article article5
                   ⟨target, (ruleOfLawState.socialist, ruleOfLawState.aimKind)⟩ => node }
       , { description := "两个谓语共享同一国家主体，但分别指向治理原则与建设目标。"
           formalization := fun node =>
+            model_phrase principle : NKind := .purpose =>
             model_phrase stateTasks : (List (ObjectRelation Bool (OrgId ⊕ ObjectId) ObjectId)) :=
               ([(ruleOfLawState.implementation, ruleOfLawState.governing),
                 (ruleOfLawState.building, ruleOfLawState.target)].map fun (action, goal) =>

@@ -34,6 +34,7 @@ import CnLawNormVerify.ConstitutionStateNature
 import CnLawNormVerify.ConstitutionSovereignty
 import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
+import CnLawNormVerify.ConstitutionRuleOfLaw
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
@@ -62,6 +63,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFuncti
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalWork
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.Editions
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.HistoricalOrganization
 import CnLawNational.N.Constitution.S001
@@ -7631,6 +7633,46 @@ end
     (CnLaw.LegalModel.HistoricalQuotationProjection.witnessAt? CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSecondParagraphHistoricalTexts 5 "第一百一十一条　")
     "第一百一十一条　城市和农村按居民居住地区设立的居民委员会或者村民委员会是基层群众性自治组织。居民委员会、村民委员会的主任、副主任和委员由居民选举。居民委员会、村民委员会同基层政权的相互关系由法律规定。\n居民委员会、村民委员会设人民调解、治安保卫、公共卫生等委员会，办理本居住地区的公共事务和公益事业，调解民间纠纷，协助维护社会治安，并且向人民政府反映群众的意见、要求和提出建议。"
     .exactParagraph)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»","key":["cn_01_001","2018-03-11",5,0,"1","中华人民共和国实行依法治国，建设社会主义法治国家。","CnLawNormVerify.ConstitutionRuleOfLaw.governance","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionRuleOfLaw.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.RuleOfLaw.ruleOfLawState.modelAt CnLaw.Semantics.Constitution.RuleOfLaw.article5.retainedEditions 5)
+    CnLawNormVerify.ConstitutionRuleOfLaw.governance
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»","key":["cn_01_001","2018-03-11",5,0,"2","国家维护社会主义法制的统一和尊严。","CnLawNormVerify.ConstitutionRuleOfLaw.unity","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionRuleOfLaw.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.RuleOfLaw.legalUnity.modelAt CnLaw.Semantics.Constitution.RuleOfLaw.article5.retainedEditions 5)
+    CnLawNormVerify.ConstitutionRuleOfLaw.unity
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»","key":["cn_01_001","2018-03-11",5,0,"3","一切法律、行政法规和地方性法规都不得同宪法相抵触。","CnLawNormVerify.ConstitutionRuleOfLaw.supremacy","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionRuleOfLaw.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.RuleOfLaw.constitutionalSupremacy.modelAt CnLaw.Semantics.Constitution.RuleOfLaw.article5.retainedEditions 5)
+    CnLawNormVerify.ConstitutionRuleOfLaw.supremacy
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»","key":["cn_01_001","2018-03-11",5,0,"4","一切国家机关和武装力量、各政党和各社会团体、各企业事业组织都必须遵守宪法和法律。","CnLawNormVerify.ConstitutionRuleOfLaw.compliance","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionRuleOfLaw.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.RuleOfLaw.complianceDuty.modelAt CnLaw.Semantics.Constitution.RuleOfLaw.article5.retainedEditions 5)
+    CnLawNormVerify.ConstitutionRuleOfLaw.compliance
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»","key":["cn_01_001","2018-03-11",5,0,"5","任何组织或者个人都不得有超越宪法和法律的特权。","CnLawNormVerify.ConstitutionRuleOfLaw.privilege","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionRuleOfLaw.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.RuleOfLaw.noPrivilege.modelAt CnLaw.Semantics.Constitution.RuleOfLaw.article5.retainedEditions 5)
+    CnLawNormVerify.ConstitutionRuleOfLaw.privilege
+    NormSemanticsPilot.constitution)
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.optionalHistoricalQuotationRegressions

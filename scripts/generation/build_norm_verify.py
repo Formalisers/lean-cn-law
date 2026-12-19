@@ -49,6 +49,13 @@ def normalize_include_relpath(rel: str, *, path_cls: type[PurePath] | None = Non
 
 
 def render_argument(argument: dict[str, str], output: Path) -> str:
+    if set(argument) == {"printed_reader", "window", "index"}:
+        reader, window = lean_name(argument["printed_reader"]), lean_name(argument["window"])
+        index = argument["index"]
+        if (type(index) is not int or index < 0 or not reader.endswith(".modelAt")
+                or not window.endswith(".retainedEditions")):
+            raise ValueError("Invalid printed model selection")
+        return f"(CnLawNormVerify.CheckedSentence.selectPrinted {reader} {window} {index})"
     if set(argument) == {"retained_reader", "index"}:
         reader, index = lean_name(argument["retained_reader"]), argument["index"]
         if type(index) is not int or index < 0 or not reader.endswith(".modelInEdition"):
@@ -853,7 +860,16 @@ SENTENCE_REPLACEMENTS = {
 # Match a reviewed model history in exactly one module and printed edition.
 ETHNIC_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"
 ETHNIC_CHECK = "CnLawNormVerify.ConstitutionEthnicRelations"
+RULE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"
+RULE_CHECK = "CnLawNormVerify.ConstitutionRuleOfLaw"
 SENTENCE_CHECKS = {
+    # The pursuit duty is reported as a difference, never as verified coverage.
+    (RULE_OWNER, "cn_01_001", "2018-03-11", 5, 0): {
+        f"CnLaw.Semantics.Constitution.RuleOfLaw.{sentence}.modelAt": f"{RULE_CHECK}.{review}"
+        for sentence, review in (("ruleOfLawState", "governance"), ("legalUnity", "unity"),
+                                 ("constitutionalSupremacy", "supremacy"), ("complianceDuty", "compliance"),
+                                 ("noPrivilege", "privilege"))
+    },
     (STATE_NATURE_OWNER, "cn_01_001", "2018-03-11", 1, 0):
         {history: reviewed for history, (reviewed, _) in SENTENCE_REPLACEMENTS.items()},
     (ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0): {
@@ -875,7 +891,7 @@ def reviewed_sentence(binding: dict) -> str | None:
         history = binding["retainedReader"]
     elif binding.get("directModel") and len(binding.get("models", [])) == 1:
         history = binding["models"][0]
-        if history.endswith(".modelInEdition"):
+        if history.endswith((".modelInEdition", ".modelAt")):
             return None
     else:
         return None
@@ -1348,6 +1364,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
+        "CnLawNormVerify/ConstitutionRuleOfLaw.lean",
         "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ConstitutionEthnicRelations.lean",
         "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
@@ -1443,11 +1460,21 @@ def model_argument(binding: dict) -> dict:
     index = binding.get("selectionIndex")
     editions = binding.get("selectionEditions")
     # Reject stale indices before elaborating equality of two large models.
-    if (reader != binding["sentence"] + ".modelInEdition"
+    printed = "selectionWindow" in binding
+    suffix = ".modelAt" if printed else ".modelInEdition"
+    if (reader != binding["sentence"] + suffix
             or not isinstance(editions, list) or type(index) is not int
             or not 0 <= index < len(editions) or editions[index] != binding["edition"]
             or editions.count(binding["edition"]) != 1):
         raise ValueError(f"Invalid retained model selection: {reader}")
+    if printed:
+        window = lean_name(binding["selectionWindow"])
+        article = lean_name(binding["declaration"]).removesuffix(".reviewProjection")
+        if (binding["declaration"] != article + ".reviewProjection"
+                or window != article + ".retainedEditions"
+                or reader.rsplit(".", 2)[0] != article.rsplit(".", 1)[0]):
+            raise ValueError(f"Invalid printed model window: {window}")
+        return {"printed_reader": reader, "window": window, "index": index}
     return {"retained_reader": reader, "index": index}
 
 
@@ -1506,6 +1533,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
         verified_bindings = []
         verified_introductions = []
         diagnoses = []
+        reports = set()
         for b in rows:
             model = coverage_model(b)
             imports.append(module_import(b["module"]))
@@ -1516,6 +1544,8 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                 if check.get("comparisonImport"):
                     comparator = check["comparisonImport"]
                     imports.append(comparator)
+                    if comparator == RULE_CHECK:
+                        reports.add(comparator)
                     reviewed = lean_name(check["arguments"][1]["declaration"])
                     claim = f"({comparator}.checkedEvidence {model} {reviewed} {name})"
                     claims.append(claim)
@@ -1542,6 +1572,10 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                        f'  printArticleCoverage {name} ({coverage_model(rows[0])}.provision.article) rows',
                        f'    {title} {json.dumps(json.dumps(list(key), ensure_ascii=False), ensure_ascii=False)}',
                        f'    [{", ".join(verified_bindings)}] [{", ".join(verified_introductions)}]'])
+        for comparator in sorted(reports):
+            report.append(f'  for (src, verdict) in {comparator}.results {name} do')
+            report.append('    IO.println ("SENTENCE " ++ src.provision.edition ++ " " ++ '
+                          'src.quotation ++ " " ++ reprStr verdict)')
         if revision:
             encoded_revision = json.dumps(revision, ensure_ascii=False)
             report.extend([f"  let targets := rows.filterMap (fun row => CnLawNormVerify.RecordCoverageRow.reviewTarget? row {name}",

@@ -13,6 +13,13 @@ def selectRetained {α β : Type} {editions : List α}
     (valid : index < editions.attach.length := by decide) :=
   reader editions.attach[index]
 
+/-- A relocated sentence can be absent before insertion. Require the
+compiled reader to succeed at this exact position in the article window. -/
+def selectPrinted {α β : Type} (reader : α → Option (LegalModel β))
+    (editions : List α) (index : Nat) (valid : index < editions.length := by decide)
+    (existsAt : (reader editions[index]).isSome := by decide +kernel) :=
+  (reader editions[index]).get existsAt
+
 def evidence (source : LawSource.SourceText) (snapshot : Snapshot)
     (results : List (LawSource.SourceText × Result)) : List RecordEvidence := Id.run do
   let [(_, .agrees)] := results.filter (·.1 == source) | return []

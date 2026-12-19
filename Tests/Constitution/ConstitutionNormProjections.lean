@@ -1,5 +1,6 @@
 import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
+import CnLawNormVerify.ConstitutionRuleOfLaw
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
@@ -211,6 +212,46 @@ private def article5Records := article5National.flatMap fun row =>
     (.established, .negated, .established) with
   | .ok .duty => true
   | _ => false
+
+section
+open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionRuleOfLaw
+open CnLaw.Semantics.Constitution.RuleOfLaw
+
+private def compiled5 : List CompiledArticle :=
+  (normverify_compiled_articles).filter (·.ownerNamespace == `CnLaw.Semantics.Constitution.RuleOfLaw)
+private def modalities5 : List CompiledModality := normverify_modalities
+private def answers5 (base : Snapshot) (articles := compiled5) (effects := modalities5) :=
+  (compareArticle base articles effects).map Prod.snd
+private def expected5 : List Result := [.agrees, .agrees, .agrees, .agrees, .differs, .agrees]
+private def change5 (quote : String) (alter : CnLaw.Norm → List CnLaw.Norm) : Snapshot :=
+  { source with items := source.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 5 then
+        { item with rules := item.rules.flatMap fun rule => if rule.quote == quote then alter rule else [rule] }
+      else item }
+
+#guard answers5 source == expected5
+#guard (answers5 { source with edition := "2004-03-14" }) == List.replicate 6 .unavailable
+#guard answers5 source [] == List.replicate 6 .unavailable
+#guard answers5 source (compiled5 ++ compiled5) == List.replicate 6 .unavailable
+#guard answers5 (change5 compliance.quotation (fun r => [{ r with who := "个人" }])) ==
+  expected5.set 3 .differs
+#guard answers5 (change5 privilege.quotation (fun r => [{ r with kind := .permission }])) ==
+  expected5.set 5 .differs
+#guard answers5 (change5 supremacy.quotation (fun r => [{ r with what := "不得同法律相抵触" }])) ==
+  expected5.set 2 .differs
+#guard answers5 (change5 governance.quotation (fun _ => [])) == expected5.set 0 .unavailable
+#guard answers5 (change5 unity.quotation (fun r => [r,r])) == expected5.set 1 .unavailable
+#guard answers5 source compiled5 (modalities5.filter (·.declaration != ``complianceDuty.modality)) ==
+  expected5.set 3 .unavailable
+
+-- Preserve both differences, including the quantifier in the actual subject.
+#guard pursuit.expected.modality == .duty && (evidence pursuit.reading.source source).isEmpty
+#guard answers5 (change5 pursuit.quotation (fun r => [{ r with kind := .duty }])) == expected5
+#guard answers5 (change5 pursuit.quotation (fun r => [{ r with who := "一切违反宪法和法律的行为" }])) == expected5
+#guard answers5 (change5 pursuit.quotation (fun r =>
+  [{ r with kind := .duty, who := "一切违反宪法和法律的行为" }])) == expected5.set 4 .agrees
+
+end
 
 open CnLaw.Semantics.Constitution.EconomicSystem in
 private def article6Texts :=

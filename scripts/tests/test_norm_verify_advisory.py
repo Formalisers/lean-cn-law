@@ -773,6 +773,28 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             report(row, row)
 
+    def test_printed_selection_keeps_pre_insertion_holes_and_rejects_cross_wiring(self):
+        from generation import build_norm_verify as v
+        ns = "CnLaw.Semantics.Constitution.RuleOfLaw."
+        row = dict(kind="realized_positions", registration="registered", law="cn_01_001",
+                   edition="2018-03-11", article=5, suffix=0, module=v.RULE_OWNER,
+                   paragraph="1", quotation="fixture", sentence=ns+"ruleOfLawState",
+                   declaration=ns+"article5.reviewProjection", retainedReader=ns+"ruleOfLawState.modelAt",
+                   selectionWindow=ns+"article5.retainedEditions", selectionIndex=5,
+                   selectionEditions=[None, None, None, "1999-03-15", "2004-03-14", "2018-03-11"],
+                   mappedText=[{"kind":"ordered"}])
+        check = v.sentence_projection(row, "Fixture.snapshot")
+        self.assertEqual(check["arguments"][1]["declaration"], v.RULE_CHECK + ".governance")
+        self.assertIn("article5.retainedEditions 5)", v.coverage_model(row))
+        for change in [dict(selectionIndex=0), dict(selectionIndex=4), dict(selectionIndex=6),
+                       dict(selectionWindow=ns+"article6.retainedEditions"), dict(sentence=ns+"unity"),
+                       dict(selectionEditions=["2018-03-11"]*6)]:
+            with self.assertRaises(ValueError):
+                v.model_argument(dict(row, **change))
+        for change in [dict(edition="2004-03-14"), dict(article=6), dict(module=v.ETHNIC_OWNER),
+                       dict(retainedReader=ns+"accountability.modelAt"), dict(mappedText=[])]:
+            self.assertIsNone(v.sentence_projection(dict(row, **change), "Fixture.snapshot"))
+
     def test_article_two_node_identities_preserve_one_exact_enumeration_each(self):
         from generation import build_norm_verify as v
         owner = v.SOVEREIGNTY_OWNER

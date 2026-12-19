@@ -108,6 +108,42 @@ private def selectedSources {α β : Type} {es : List α}
     (reader : CnLaw.Edition.Selection es → LegalModel β) : List SourceText :=
   es.attach.map fun e => (reader e).reading.source
 
+private def printedSources {α β : Type} (reader : α → Option (LegalModel β))
+    (editions : List α) : List (Option SourceText) :=
+  editions.map fun e => (reader e).map (·.reading.source)
+
+/-- Read the compiled optional model at every edition of the enclosing
+article, retaining holes before insertion. A position alone is insufficient. -/
+private unsafe def printedSelections (owner editions : Name) (i : ModuleIdx)
+    (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List (Option SourceText)) := do
+  let env ← getEnv
+  let name := owner.str "modelAt"
+  let binding := owner.str "retainedBinding"
+  let some (.lam _ _ body _) := (env.find? name).bind (·.value?)
+    | throwError "Missing printed model reader for {owner}"
+  let some checked := (env.find? binding).bind (·.value?)
+    | throwError "Missing printed source binding for {owner}"
+  let args := checked.getAppArgs
+  let read := body.getAppArgs
+  unless [name, binding, editions, owner.str "model", owner.str "syntax"].all
+      (fun n => env.getModuleIdxFor? n == some i) &&
+      checked.isAppOf ``CnLaw.Syntax.ArticleSentence.checkedPrintedSourceFor && args.size >= 6 &&
+      args[args.size - 6]!.isConstOf (owner.str "model") &&
+      args[args.size - 4]!.isConstOf (owner.str "syntax") &&
+      body.isAppOf ``Option.map && read.size >= 2 &&
+      read[read.size - 2]!.isAppOf ``CnLaw.Syntax.RetainedSentenceBinding.model &&
+      read.back! == mkApp (mkConst binding) (mkBVar 0) do
+    throwError "Unexpected printed model reader for {owner}"
+  let sources ← Meta.evalExpr (List (Option SourceText))
+    (mkApp (mkConst ``List [0]) (mkApp (mkConst ``Option [0]) (mkConst ``SourceText)))
+    (← Meta.mkAppM ``printedSources #[mkConst name, mkConst editions])
+  let present := sources.reduceOption
+  unless present.length == sentences.length && present.all (fun src =>
+      (present.filter (·.provision.edition == src.provision.edition)).length == 1 &&
+      (sentences.filter (·.source == src)).length == 1) do
+    throwError "Missing or ambiguous printed selection for {owner}"
+  return sources
+
 private unsafe def retainedSelections (owner : Name) (i : ModuleIdx)
     (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List SourceText) := do
   let env ← getEnv
@@ -138,6 +174,7 @@ private unsafe def realizedMappings (i : ModuleIdx)
   for decl in CnLaw.Syntax.articleProjectionTag.ext.getModuleEntries env i do
     let article ← Meta.evalExpr CnLaw.Syntax.ArticleProjection
       (mkConst ``CnLaw.Syntax.ArticleProjection) (mkConst decl)
+    let mut printed : NameMap (List (Option SourceText)) := {}
     let mut selections : NameMap (List SourceText) := {}
     for sentence in article.sentences do
       let owner := decl.getPrefix.getPrefix ++ sentence.legacyDeclarationKey
@@ -153,6 +190,19 @@ private unsafe def realizedMappings (i : ModuleIdx)
         let authored := owner.str "syntax"
         if let some value := (env.find? fixed).bind (·.value?) then
           if value.isAppOf ``CnLaw.Syntax.RetainedNode.fixedFor && value.getAppArgs.back!.isConstOf authored then
+            let editions := decl.getPrefix.str "retainedEditions"
+            let sources ← match printed.find? owner with
+              | some cached => pure cached
+              | none => printedSelections owner editions i (article.sentences.filter
+                  (·.legacyDeclarationKey == sentence.legacyDeclarationKey))
+            printed := printed.insert owner sources
+            let some index := sources.findIdx? (· == some src)
+              | throwError "Missing printed model at {owner}"
+            let reader := owner.str "modelAt"
+            extra := [("retainedReader", toJson reader.toString),
+              ("selectionWindow", toJson editions.toString), ("selectionIndex", toJson index),
+              ("selectionEditions", toJson (sources.map fun s => s.map (·.provision.edition)))]
+            recordRetained env.header.moduleNames[i]!.toString reader src
             let components ← Meta.mkAppM ``CnLaw.Syntax.ClauseTree.components #[mkConst authored]
             pure (← reviewPieces authored components)
           else
