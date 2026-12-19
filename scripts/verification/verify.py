@@ -30,6 +30,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from lean_module_path import module_name_for_path, source_path_for_module
+from verification.embedded_article_tests import extract_embedded_tests
 
 
 def run_cmd(
@@ -687,7 +688,10 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
     run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
     run_cmd(lean_cmd("lake env lean Tests/EditionCommencementGaps.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/Constitution/1-GeneralPrinciples/003-StateOrganization.lean"))
+    embedded = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples/003-StateOrganization.lean"
+    print(f"Embedded article tests: {embedded.relative_to(ROOT)}", flush=True)
+    run_cmd(lean_cmd("lake env lean --stdin"),
+            input_text=extract_embedded_tests(embedded.read_text(encoding="utf-8")))
     run_cmd(lean_cmd("lake env lean Tests/Constitution/1-GeneralPrinciples/004-EthnicRelations.lean"))
     run_cmd(lean_cmd("lake env lean Tests/Constitution/ConstitutionSourceRelocation.lean"))
     run_cmd(lean_cmd("lake env lean Tests/Constitution/1-GeneralPrinciples/006-EconomicSystem.lean"))
