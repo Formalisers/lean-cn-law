@@ -53,7 +53,8 @@ formalized_article article25
               | NOUN "人口" =>
                   model_word population : ObjectId := ⟨"cn.constitution.art25.population"⟩ =>
                     { explanation := "增长所指为人口，不是某个个人或户。", value := .term population }
-              | PART "的"
+              | PART "的",
+                { explanation := "限定增长的主体为人口。", value := .term populationPolicy.population }
             | NOUN "增长" =>
                 model_word populationGrowth : ObjectId := ⟨"cn.constitution.art25.populationGrowth"⟩ =>
                   { explanation := "协调关系的一方，不是已经测得的增长率或个案事实。",
@@ -62,15 +63,16 @@ formalized_article article25
           | VERB
             -- AI 层级原文：介词短语·修饰｜同经济和社会发展计划
             | ADP .adjunction
-              | ADP "同"
+              | ADP "同",
+                { explanation := "引入适应关系的比较项。", value := .term populationPolicy.developmentPlan }
               -- AI 层级原文：名词短语｜经济和社会发展计划
               | NOUN export_term developmentPlanTerm
                 -- AI 层级原文：名词短语·修饰｜经济和社会
-                | NOUN .adjunction
+                | NOUN .adjunction collect_selected dimensions
                   | NOUN "经济" =>
                       model_word economicScope : ObjectId := publicOwnershipFoundation.economicDomain =>
                         { explanation := "发展计划的经济维度之一。", value := .term economicScope }
-                  | CCONJ "和"
+                  | CCONJ "和" []
                   | NOUN "社会" .conj =>
                       model_word socialScope : ObjectId := ⟨"cn.constitution.art25.socialDevelopmentDomain"⟩ =>
                         { explanation := "发展计划的社会维度，不能由经济维度代替。", value := .term socialScope }
@@ -82,7 +84,8 @@ formalized_article article25
                       ⟨"cn.constitution.art25.economicAndSocialDevelopmentPlan"⟩ =>
                         { explanation := "经济和社会共享「发展计划」，未指定具体计划、年份或指标。",
                           value := .term developmentPlan }
-            | ADV "相"
+            | ADV "相",
+              { explanation := "修饰适应，要求两端相符。", value := .term populationPolicy.compatibility }
             | VERB "适应" =>
                 model_word compatibility : ObjectId := ⟨"cn.constitution.art25.growthPlanCompatibility"⟩ =>
                   { explanation := "关系的一端是人口增长，另一端是经济社会发展计划；须核二者是否相符。"
@@ -99,45 +102,46 @@ formalized_article article25
               (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
               ⟨populationPolicy.goal, (populationPolicy.policy,
                 populationPolicy.populationGrowth, populationPolicy.developmentPlan)⟩ =>
+            model_phrase assessPopulationPolicy :
+              (ClauseTree CnLaw.LegalModel.ReviewTypeBinding → OrgId → (ObjectId → FactStatus) →
+               (ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → ObjectId → FactStatus) →
+               Option (FactStatus × FactStatus)) :=
+              (fun tree actor present implementation relation => do
+                let [_, predicate, _] := tree.children | none
+                guard (predicate.value.cat.link == some (.purpose, some 2, some 0))
+                let [action, _, purpose] := predicate.children | none
+                let [_, policy] := action.children | none
+                let [_, clause] := purpose.children | none
+                let [growth, comparison] := clause.children | none
+                let [reference, _, _] := comparison.children | none
+                let [_, plan] := reference.children | none
+                let [_, _] := policy.children | none
+                let [_, _] := growth.children | none
+                let [domains, _, _] := plan.children | none
+                let [_, _, _] := domains.children | none
+                let (policyKey, growthKey, planKey) := purposeScope.property
+                let scope := if actor == populationPolicy.state then FactStatus.established else .negated
+                return (scope.and (implementation populationPolicy.promote policyKey),
+                  scope.and (populationPolicy.alignment
+                    (present growthKey, present planKey,
+                     relation populationPolicy.compatibility growthKey planKey)))) =>
+            model_phrase assessAlignmentWithEvidence :
+              (ClauseTree CnLaw.LegalModel.ReviewTypeBinding → OrgId →
+               (ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → ObjectId → FactStatus) →
+               (ObjectId → ObjectId → ObjectId → FactStatus) → (ObjectId → ObjectId → ObjectId → FactStatus) →
+               Option (FactStatus × FactStatus)) :=
+              (fun tree actor observes planIncludes implements comparable =>
+                assessPopulationPolicy tree actor
+                  (fun target => if target == populationPolicy.populationGrowth then
+                    observes populationPolicy.population target
+                  else if target == populationPolicy.developmentPlan then
+                    populationPolicy.dimensions.foldl (fun status dim =>
+                      status.and (planIncludes target populationPolicy.development dim)) .established
+                  else .negated)
+                  (fun act policy => implements act policy populationPolicy.birthPlanning)
+                  comparable) =>
               node.withClauseLink .purpose (some 2) (some 0) }
     | PUNCT "。"
-
-/-- Reject a mismatched purpose edge rather than inferring an achieved outcome
-from the implementation of the policy alone. -/
-def assessPopulationPolicy (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding)
-    (actor : OrgId) (present : ObjectId → FactStatus)
-    (implementation : ObjectId → ObjectId → FactStatus)
-    (relation : ObjectId → ObjectId → ObjectId → FactStatus) : Option (FactStatus × FactStatus) := do
-  let [goal] := tree.subtrees.filter (fun part =>
-    match part.value.cat.link with
-    | some (.purpose, some 2, some 0) => true
-    | _ => false) | none
-  let [action, _, purpose] := goal.children | none
-  let spell := fun part => String.join ((ClauseTree.components part).map (·.text))
-  guard (spell action == "推行计划生育" && spell purpose == "使人口的增长同经济和社会发展计划相适应")
-  let scope := if actor == populationPolicy.state then FactStatus.established else .negated
-  return (scope.and (implementation populationPolicy.promote populationPolicy.policy),
-    scope.and (populationPolicy.model.expected.alignment
-      (present populationPolicy.populationGrowth, present populationPolicy.developmentPlan,
-       relation populationPolicy.compatibility populationPolicy.populationGrowth populationPolicy.developmentPlan)))
-
-/-- Read one development plan and its relation to this population observation.
-The development requirements do not flow back to prove policy implementation. -/
-def assessAlignmentWithEvidence (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) (actor : OrgId)
-    (observes : ObjectId → ObjectId → FactStatus)
-    (planIncludes : ObjectId → ObjectId → ObjectId → FactStatus)
-    (implements : ObjectId → ObjectId → ObjectId → FactStatus)
-    (comparable : ObjectId → ObjectId → ObjectId → FactStatus) :
-    Option (FactStatus × FactStatus) :=
-  assessPopulationPolicy tree actor
-    (fun target => if target == populationPolicy.populationGrowth then
-      observes populationPolicy.population target
-      else if target == populationPolicy.developmentPlan then
-        (planIncludes target populationPolicy.development populationPolicy.economicScope).and
-          (planIncludes target populationPolicy.development populationPolicy.socialScope)
-      else .negated)
-    (fun act policy => implements act policy populationPolicy.birthPlanning)
-    comparable
 
 end CnLaw.Semantics.Constitution.PopulationPolicy
 
@@ -147,6 +151,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPoli
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
 open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.PopulationPolicy
+open populationPolicy
 
 private def sentences := article25.reviewProjection.sentences
 #guard sentences.length == 6
@@ -215,4 +220,12 @@ private def typedAlignment (social : FactStatus) :=
 #guard typedAlignment .established == some (.established, .established)
 #guard typedAlignment .undetermined == some (.established, .undetermined)
 #guard typedAlignment .negated == some (.established, .negated)
+
+#guard dimensions == [economicScope, socialScope]
+#guard assessPopulationPolicy populationPolicy.syntax ⟨"individual"⟩ (fun _ => .established)
+  (fun _ _ => .established) (fun _ _ _ => .established) == some (.negated, .negated)
+#guard assessAlignmentWithEvidence populationPolicy.syntax state
+  (fun _ _ => .established) (fun _ _ _ => .established)
+  (fun _ _ kind => if kind == developmentPlan then .established else .undetermined)
+  (fun _ _ _ => .established) == some (.undetermined, .established)
 CNLAW-END-TESTS -/

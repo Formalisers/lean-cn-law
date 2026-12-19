@@ -266,7 +266,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",24,0,"2","国家倡导社会主义核心价值观，提倡爱祖国、爱人民、爱劳动、爱科学、爱社会主义的公德，在人民中进行爱国主义、集体主义和国际主义、共产主义的教育，进行辩证唯物主义和历史唯物主义的教育，反对资本主义的、封建主义的和其他的腐朽思想。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation»"],"spans":[[0,13],[14,19],[20,23],[24,27],[28,31],[32,40],[41,51],[52,61],[62,69],[70,88],[89,96],[97,110]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",25,0,"1","国家推行计划生育，使人口的增长同经济和社会发展计划相适应。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»"],"spans":[[0,8],[9,12],[13,15],[16,18],[19,25],[26,28]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",25,0,"1","国家推行计划生育，使人口的增长同经济和社会发展计划相适应。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»"],"spans":[[0,8],[9,28]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",26,0,"1","国家保护和改善生活环境和生态环境，防治污染和其他公害。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»"],"spans":[[0,4],[5,11],[12,16],[17,21],[22,26]],"unmappedClauses":[]}
 
