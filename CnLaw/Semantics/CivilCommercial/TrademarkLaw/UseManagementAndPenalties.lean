@@ -134,6 +134,20 @@ theorem art51_continuous_at_threshold_and_monotone :
   dsimp only
   split <;> split <;> omega
 
+/-- **第 51 条两档罚款上限精确公式全称定理**：
+对任意违法经营额精确锁定无经营额（`none`）与低于 50,000 元（`t < 5_000_000` 分）时固定上限 `1_000_000` 分（1 万元），
+以及 `t ≥ 5_000_000` 分时精确等于 `t / 5`（20% 上限）。 -/
+theorem art51_fine_ceiling_exact (t : Nat) :
+    art51FineCeilingFen.expected none = 1000000 ∧
+    (t < 5000000 → art51FineCeilingFen.expected (some t) = 1000000) ∧
+    (5000000 ≤ t → art51FineCeilingFen.expected (some t) = t / 5) := by
+  refine ⟨rfl, ?_, ?_⟩
+  · intro hlt
+    have hnot : ¬ (5000000 ≤ t) := by omega
+    simp [art51FineCeilingFen, hnot]
+  · intro hge
+    simp [art51FineCeilingFen, hge]
+
 /-- 第 52 条违规类型与行政措施（制止、限期改正、可通报 + 同口径罚款上限）。 -/
 @[legal_model] structure Art52SanctionResult where
   violationEstablished : FactStatus
@@ -174,6 +188,42 @@ theorem art52_continuous_and_monotone_when_violated (t₁ t₂ : Nat) (hle : t�
 theorem art52_no_violation_zero_fine (t : Option Nat) :
     (art52UnregisteredMisuseSanction.expected .negated .negated t).fineCeilingFen = 0 := rfl
 
+/-- **第 52 条四分量及精确罚款上限全称定理**：
+对任意冒充注册商标、违反第 10 条及违法经营额输入，锁定全部四项输出及违规成立时的精确两档上限（无经营额或低于 5 万元为 1 万元；`t ≥ 5_000_000` 分为 `t / 5`）与未成立归零。 -/
+theorem art52_unregistered_misuse_exact (p v : FactStatus) (turnoverOpt : Option Nat) :
+    let viol := p.or v
+    let res := art52UnregisteredMisuseSanction.expected p v turnoverOpt
+    res.violationEstablished = viol ∧
+    res.stopAndRectifyOrdered = viol ∧
+    res.publicNoticePermitted = viol ∧
+    (viol = .established → turnoverOpt = none → res.fineCeilingFen = 1000000) ∧
+    (viol = .established → ∀ t : Nat, turnoverOpt = some t → t < 5000000 → res.fineCeilingFen = 1000000) ∧
+    (viol = .established → ∀ t : Nat, turnoverOpt = some t → 5000000 ≤ t → res.fineCeilingFen = t / 5) ∧
+    (viol ≠ .established → res.fineCeilingFen = 0) := by
+  refine ⟨rfl, rfl, rfl, ?_, ?_, ?_, ?_⟩
+  · intro hv hNone
+    unfold art52UnregisteredMisuseSanction
+    dsimp only
+    rw [hv, hNone]
+  · intro hv t hSome hlt
+    have hnot : ¬ (5000000 ≤ t) := by omega
+    unfold art52UnregisteredMisuseSanction
+    dsimp only
+    rw [hv, hSome]
+    simp [hnot]
+  · intro hv t hSome hge
+    unfold art52UnregisteredMisuseSanction
+    dsimp only
+    rw [hv, hSome]
+    simp [hge]
+  · intro hNe
+    unfold art52UnregisteredMisuseSanction
+    dsimp only
+    cases h : p.or v
+    · exact False.elim (hNe h)
+    · rfl
+    · rfl
+
 /-- 第 53 条：违反第 14 条第 5 款商业使用“驰名商标”字样的，由地方执法部门责令改正，处 10 万元定额罚款。 -/
 @[legal_model] def art53WellKnownAdPenaltyFen : LegalModel (FactStatus → FactStatus × Nat) :=
   ⟨{ source := family.source .v2019 53 "1"
@@ -194,6 +244,13 @@ theorem art53_violation_fixed_100k_yuan :
 
 theorem art53_compliant_zero_fine :
     art53WellKnownAdPenaltyFen.expected .negated = (.negated, 0) := rfl
+
+/-- 第 53 条三态全称等式：补充锁定违规状态未明（`.undetermined`）时返回 `(.undetermined, 0)`。 -/
+theorem art53_well_known_ad_penalty_eq :
+    art53WellKnownAdPenaltyFen.expected .established = (.established, 10000000) ∧
+    art53WellKnownAdPenaltyFen.expected .negated = (.negated, 0) ∧
+    art53WellKnownAdPenaltyFen.expected .undetermined = (.undetermined, 0) :=
+  ⟨rfl, rfl, rfl⟩
 
 /-! ## 第 54 条：撤销或不予撤销决定的 15 日复审、9+3 个月决定与 30 日诉讼 -/
 

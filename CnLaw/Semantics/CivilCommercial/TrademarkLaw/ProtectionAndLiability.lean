@@ -320,8 +320,134 @@ theorem art60_innocent_lawful_source_seller_cease_only (sched : DaySchedule) (d 
     let res := art60AdminEnforcement.expected sched f
     res.orderStopInfringement = .established ∧
     res.confiscateAndDestroy = .negated ∧
-    res.fineCeilingFen = 0 := by
+    res.fineCeilingFen = 0 ∧
+    res.aggravatedPenaltyRequired = .negated := by
   simp [art60AdminEnforcement, FactStatus.not, FactStatus.and]
+
+/-- **第 60 条第 2 款非豁免案件精确两档罚款上限全称定理**：
+对任意日历 `sched` 与任意满足侵权成立且不适用合法来源例外的案件 `f`（其余前科、情节与日期字段均任意）：
+1. 无违法经营额（`none`）或违法经营额低于 50,000 元（`t < 5_000_000` 分）时，罚款上限精确等于固定值 `25,000,000` 分（25 万元）；
+2. 违法经营额 `t ≥ 5_000_000` 分时，罚款上限精确等于 `5 * t` 分（拒绝将高档恒定封顶于 25 万元的退化实现）；
+3. 侵权未成立、合法来源豁免成立或相关事实未明（`nonExempt ≠ .established`）时，罚款上限精确为 `0`。 -/
+theorem art60_non_exempt_fine_ceiling_exact (sched : DaySchedule) (f : Art60AdminFacts) :
+    (f.infringementEstablished = .established → f.innocentLawfulSourceWithSupplier = .negated →
+      f.turnoverFen = none → (art60AdminEnforcement.expected sched f).fineCeilingFen = 25000000) ∧
+    (f.infringementEstablished = .established → f.innocentLawfulSourceWithSupplier = .negated →
+      ∀ t : Nat, f.turnoverFen = some t → t < 5000000 →
+        (art60AdminEnforcement.expected sched f).fineCeilingFen = 25000000) ∧
+    (f.infringementEstablished = .established → f.innocentLawfulSourceWithSupplier = .negated →
+      ∀ t : Nat, f.turnoverFen = some t → 5000000 ≤ t →
+        (art60AdminEnforcement.expected sched f).fineCeilingFen = 5 * t) ∧
+    (f.infringementEstablished.and f.innocentLawfulSourceWithSupplier.not ≠ .established →
+      (art60AdminEnforcement.expected sched f).fineCeilingFen = 0) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro hInf hNonEx hNone
+    simp [art60AdminEnforcement, hInf, hNonEx, hNone, FactStatus.not, FactStatus.and]
+  · intro hInf hNonEx t hSome hlt
+    have hnot : ¬ (5000000 ≤ t) := by omega
+    simp [art60AdminEnforcement, hInf, hNonEx, hSome, hnot, FactStatus.not, FactStatus.and]
+  · intro hInf hNonEx t hSome hge
+    simp [art60AdminEnforcement, hInf, hNonEx, hSome, hge, FactStatus.not, FactStatus.and]
+  · intro hNe
+    unfold art60AdminEnforcement
+    dsimp only
+    cases h : f.infringementEstablished.and f.innocentLawfulSourceWithSupplier.not
+    · exact False.elim (hNe h)
+    · rfl
+    · rfl
+
+/-- **第 60 条第 2 款全分量与从重处罚全称锁定定理**：
+对任意日历 `sched` 与任意案件 `f`，精确锁定责令停止、没收销毁、从重处罚及民事起诉分量；
+其中从重处罚输出恒等于 `nonExempt ∧ (五年内前次侵权 ∨ 其他严重情节)`，
+且从重处罚成立当且仅当侵权成立、不适用合法来源例外，并满足公历五年内至少一次前科或其他严重情节；
+无过错合法来源销售者即使存在前科或其他严重情节亦不触发没收销毁、罚款与本款从重处罚。 -/
+theorem art60_aggravated_penalty_exact (sched : DaySchedule) (f : Art60AdminFacts) :
+    let nonExempt := f.infringementEstablished.and f.innocentLawfulSourceWithSupplier.not
+    let recidivismInFiveYears : FactStatus := match f.priorInfringementDay with
+      | none => .negated
+      | some prev =>
+        (withinCalendarPeriod sched prev f.currentInfringementDay (.years 5) f.recidivismClock).and
+          (FactStatus.ofBool (decide (1 ≤ f.priorOffenseCountInFiveYears)))
+    let res := art60AdminEnforcement.expected sched f
+    res.orderStopInfringement = f.infringementEstablished ∧
+    res.confiscateAndDestroy = nonExempt ∧
+    res.aggravatedPenaltyRequired = nonExempt.and (recidivismInFiveYears.or f.otherSeriousCircumstances) ∧
+    res.civilDamagesSuitAvailable = f.infringementEstablished ∧
+    (res.aggravatedPenaltyRequired = .established ↔
+      f.infringementEstablished = .established ∧
+      f.innocentLawfulSourceWithSupplier = .negated ∧
+      ((∃ prev : Ymd, f.priorInfringementDay = some prev ∧
+          withinCalendarPeriod sched prev f.currentInfringementDay (.years 5) f.recidivismClock = .established ∧
+          1 ≤ f.priorOffenseCountInFiveYears) ∨
+        f.otherSeriousCircumstances = .established)) ∧
+    (f.infringementEstablished = .established → f.innocentLawfulSourceWithSupplier = .established →
+      res.orderStopInfringement = .established ∧
+      res.confiscateAndDestroy = .negated ∧
+      res.fineCeilingFen = 0 ∧
+      res.aggravatedPenaltyRequired = .negated) := by
+  refine ⟨rfl, rfl, rfl, rfl, ?_, ?_⟩
+  · have hOr : ∀ a b : FactStatus, a.or b = .established ↔ a = .established ∨ b = .established := by
+      intro a b; cases a <;> cases b <;> decide
+    have hNot : ∀ a : FactStatus, a.not = .established ↔ a = .negated := by
+      intro a; cases a <;> decide
+    have hBool : ∀ b : Bool, FactStatus.ofBool b = .established ↔ b = true := by
+      intro b; cases b <;> decide
+    simp only [art60AdminEnforcement, FactStatus.and_eq_established_iff, hOr, hNot]
+    constructor
+    · intro ⟨⟨hInf, hNonEx⟩, hAgg⟩
+      refine ⟨hInf, hNonEx, ?_⟩
+      cases hAgg with
+      | inl hRec =>
+        cases hPrev : f.priorInfringementDay with
+        | none =>
+          rw [hPrev] at hRec
+          cases hRec
+        | some prev =>
+          rw [hPrev] at hRec
+          simp only [FactStatus.and_eq_established_iff, hBool, decide_eq_true_eq] at hRec
+          exact Or.inl ⟨prev, rfl, hRec.1, hRec.2⟩
+      | inr hSer => exact Or.inr hSer
+    · intro ⟨hInf, hNonEx, hAgg⟩
+      refine ⟨⟨hInf, hNonEx⟩, ?_⟩
+      cases hAgg with
+      | inl hRec =>
+        rcases hRec with ⟨prev, hPrev, hWithin, hCnt⟩
+        left
+        rw [hPrev]
+        simp only [FactStatus.and_eq_established_iff, hBool, decide_eq_true_eq]
+        exact ⟨hWithin, hCnt⟩
+      | inr hSer => exact Or.inr hSer
+  · intro hInf hExempt
+    simp [art60AdminEnforcement, hInf, hExempt, FactStatus.not, FactStatus.and]
+
+/-- **第 60 条第 2 款典型场景复验定理（含 60,000 元五倍上限与从重/合法来源对照）**：
+以全工作日历与 2025-01-01 为当次日期，核验：
+① 49,999.99 元与 50,000 元上限均为 250,000 元且无加重情形时不从重；
+② 60,000 元上限为 300,000 元（30,000,000 分，拒绝恒定 250,000 元封顶）；
+③ 另有其他严重情节或五年内有前次侵权时均触发从重（拒绝恒关闭从重）；
+④ 无过错合法来源销售者即使有其他严重情节仍仅停售，免没收、免罚款、免从重。 -/
+theorem art60_review_scenarios_verified :
+    let allWork : DaySchedule := fun _ => .workday
+    let d : Ymd := ⟨2025, 1, 1⟩
+    let c49999 : Art60AdminFacts := ⟨.established, .negated, some 4999999, none, d, none, 0, .negated⟩
+    let c50000 : Art60AdminFacts := ⟨.established, .negated, some 5000000, none, d, none, 0, .negated⟩
+    let c60000 : Art60AdminFacts := ⟨.established, .negated, some 6000000, none, d, none, 0, .negated⟩
+    let cSerious : Art60AdminFacts := ⟨.established, .negated, some 6000000, none, d, none, 0, .established⟩
+    let cRecid : Art60AdminFacts :=
+      ⟨.established, .negated, some 6000000, some ⟨2021, 1, 1⟩, d, some (600, 1440), 1, .negated⟩
+    let cLawfulSource : Art60AdminFacts :=
+      ⟨.established, .established, some 6000000, some ⟨2021, 1, 1⟩, d, some (600, 1440), 1, .established⟩
+    (art60AdminEnforcement.expected allWork c49999).fineCeilingFen = 25000000 ∧
+    (art60AdminEnforcement.expected allWork c50000).fineCeilingFen = 25000000 ∧
+    (art60AdminEnforcement.expected allWork c60000).fineCeilingFen = 30000000 ∧
+    (art60AdminEnforcement.expected allWork c60000).aggravatedPenaltyRequired = .negated ∧
+    (art60AdminEnforcement.expected allWork cSerious).aggravatedPenaltyRequired = .established ∧
+    (art60AdminEnforcement.expected allWork cRecid).aggravatedPenaltyRequired = .established ∧
+    (art60AdminEnforcement.expected allWork cLawfulSource).orderStopInfringement = .established ∧
+    (art60AdminEnforcement.expected allWork cLawfulSource).confiscateAndDestroy = .negated ∧
+    (art60AdminEnforcement.expected allWork cLawfulSource).fineCeilingFen = 0 ∧
+    (art60AdminEnforcement.expected allWork cLawfulSource).aggravatedPenaltyRequired = .negated := by
+  decide
 
 /-- 第 61 条：行政查处职权及涉嫌犯罪及时移送司法机关义务。 -/
 @[legal_model] def art61AdminInvestigateAndCriminalReferral :
@@ -338,6 +464,11 @@ theorem art60_innocent_lawful_source_seller_cease_only (sched : DaySchedule) (d 
 theorem art61_suspected_crime_requires_referral :
     art61AdminInvestigateAndCriminalReferral.expected .established .established =
       (.established, .established) := rfl
+
+/-- 第 61 条双分量全称等式：对任意侵权与涉罪状态精确锁定查处权与及时移送司法机关义务。 -/
+theorem art61_investigate_and_referral_eq (infringementExists suspectedCrime : FactStatus) :
+    art61AdminInvestigateAndCriminalReferral.expected infringementExists suspectedCrime =
+      (infringementExists, infringementExists.and suspectedCrime) := rfl
 
 /-- 第 62 条第 1 款县级以上市场监管部门的四项法定调查检查职权。 -/
 @[legal_model, legal_non_action] inductive Art62Power where
