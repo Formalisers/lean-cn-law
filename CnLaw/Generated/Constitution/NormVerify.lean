@@ -364,15 +364,15 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",40,0,"1","除因国家安全或者追查刑事犯罪的需要，由公安机关或者检察机关依照法律规定的程序对通信进行检查外，任何组织或者个人不得以任何理由侵犯公民的通信自由和通信秘密。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»"],"spans":[[0,17],[18,46],[47,76]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"1","中华人民共和国公民对于任何国家机关和国家工作人员，有提出批评和建议的权利；对于任何国家机关和国家工作人员的违法失职行为，有向有关国家机关提出申诉、控告或者检举的权利，但是不得捏造或者歪曲事实进行诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[7,9],[13,17],[18,24],[25,30],[31,33],[34,36],[41,45],[46,52],[53,59],[60,61],[62,72],[73,75],[77,79],[80,82],[85,89],[91,101]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"1","中华人民共和国公民对于任何国家机关和国家工作人员，有提出批评和建议的权利；对于任何国家机关和国家工作人员的违法失职行为，有向有关国家机关提出申诉、控告或者检举的权利，但是不得捏造或者歪曲事实进行诬告陷害。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[0,24],[25,36],[37,59],[60,72],[73,82],[83,101]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","任何人不得压制和打击报复。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,7],[8,12]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","任何人不得压制和打击报复。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[0,12]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","对于公民的申诉、控告或者检举，有关国家机关必须查清事实，负责处理。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,4],[5,7],[8,10],[12,14],[15,27],[28,32]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","对于公民的申诉、控告或者检举，有关国家机关必须查清事实，负责处理。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[0,7],[8,14],[15,27],[28,32]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","对于公民的申诉、控告或者检举，有关国家机关必须查清事实，负责处理。任何人不得压制和打击报复。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,4],[5,7],[8,10],[12,14],[15,27],[28,32],[35,40],[41,45]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"2","对于公民的申诉、控告或者检举，有关国家机关必须查清事实，负责处理。任何人不得压制和打击报复。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[0,7],[8,14],[15,27],[28,32],[33,45]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"3","由于国家机关和国家工作人员侵犯公民权利而受到损失的人，有依照法律规定取得赔偿的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[2,6],[7,19],[22,24],[25,26],[27,28],[30,38],[39,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",41,0,"3","由于国家机关和国家工作人员侵犯公民权利而受到损失的人，有依照法律规定取得赔偿的权利。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»"],"spans":[[0,26],[27,41]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",42,0,"1","中华人民共和国公民有劳动的权利和义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»"],"spans":[[7,12],[13,15],[16,18]],"unmappedClauses":[]}
 
