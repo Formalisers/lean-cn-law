@@ -1,6 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
@@ -39,7 +40,8 @@ formalized_article article19
             | NOUN "社会主义" =>
                 model_word socialistEducationCharacter : ObjectId := stateNature.ideology =>
                   { explanation := "说明教育事业的限定方式。", value := .term socialistEducationCharacter }
-            | PART "的"
+            | PART "的",
+                { explanation := "将社会主义这一性质限定于教育事业。", value := .term developEducation.socialistEducationCharacter }
           -- AI 层级原文：名词短语｜教育事业
           | NOUN
             | NOUN "教育" =>
@@ -65,8 +67,11 @@ formalized_article article19
                   model_word countrywide : ObjectId := ⟨"cn.constitution.art19.countrywide"⟩ =>
                     { explanation := "限定所称人民为全国范围，不限于某个教育阶段。", value := .term countrywide }
               | NOUN "人民" =>
-                  use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
-            | PART "的"
+                  use_term popularSovereignty.peopleTerm =>
+                    model_word people : ObjectId := popularSovereignty.holder =>
+                      { explanation := "提高科学文化水平面向全国人民，不仅是下文受教育的劳动者。", value := .term people }
+            | PART "的",
+                { explanation := "科学文化水平的主体为全国人民。", value := .term (developEducation.people, developEducation.countrywide) }
           -- AI 层级原文：名词短语｜科学文化水平
           | NOUN
             | NOUN "科学" =>
@@ -84,14 +89,14 @@ formalized_article article19
             model_phrase root_field duties :
               (OrgId → List (NKind × ObjectId × ObjectId)) :=
               (fun who => if who == developEducation.state then
-                [(.duty, developEducation.expansion, developEducation.education),
-                 (.duty, developEducation.advanceLiteracy, developEducation.literacy)] else []) =>
+                [(developEducation.modality, developEducation.expansion, developEducation.education),
+                 (developEducation.modality, developEducation.advanceLiteracy, developEducation.literacy)] else []) =>
             model_phrase dutiesWithFacets :
               (OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
               (fun who evidence => (duties who).map fun (_, act, object) =>
                 let aspects := if act == developEducation.expansion then
                   [developEducation.socialistEducationCharacter, developEducation.educationDomain]
-                else [developEducation.countrywide, developEducation.scienceAspect, developEducation.cultureAspect]
+                else [developEducation.people, developEducation.countrywide, developEducation.scienceAspect, developEducation.cultureAspect]
                 (act, object, aspects.foldl
                   (fun status aspect => status.and (evidence act object aspect)) .established)) => node }
     | PUNCT "。"
@@ -110,7 +115,10 @@ formalized_article article19
               { explanation := "举办各种学校，无封闭的学校类型表。", value := .term runSchools }
         -- AI 层级原文：名词短语｜各种学校
         | NOUN
-          | DET "各种"
+          | DET "各种" =>
+              model_word schoolKinds : CnLaw.LegalModel.ScopeQuantifier :=
+                .universal =>
+                  { explanation := "对适用的学校种类逐项考察，不限于某一类，也不在这里列出封闭名单。", value := .term schoolKinds }
           | NOUN "学校" =>
               model_word schools : ObjectId := ⟨"cn.constitution.art19.schools"⟩ =>
                 { explanation := "「各种」不设封闭的学校种类清单。", value := .term schools }
@@ -139,7 +147,7 @@ formalized_article article19
             model_word expandFurtherEducation : ObjectId := ⟨"cn.constitution.art19.expandFurtherEducation"⟩ =>
               { explanation := "同时支配中等、职业、高等教育。", value := .term expandFurtherEducation }
         -- AI 层级原文：名词短语｜中等教育、职业教育和高等教育
-        | NOUN
+        | NOUN collect_selected further
           -- AI 层级原文：名词短语｜中等教育
           | NOUN export_term secondaryEducationTerm
             | ADJ "中等" =>
@@ -157,7 +165,7 @@ formalized_article article19
             | NOUN "教育" =>
                 model_word vocational : ObjectId := ⟨"cn.constitution.art19.vocationalEducation"⟩ =>
                   { explanation := "发展共有三类列举对象之一：职业教育。", value := .term vocational }
-          | CCONJ "和"
+          | CCONJ "和" []
           -- AI 层级原文：名词短语｜高等教育
           | NOUN .conj export_term higherEducationTerm
             | ADJ "高等" =>
@@ -169,7 +177,10 @@ formalized_article article19
       | PUNCT "，"
       -- AI 层级原文：动词短语｜并且发展学前教育
       | VERB .conj
-        | CCONJ "并且"
+        | CCONJ "并且" =>
+            model_word also : (List (ObjectId × ObjectId) → ObjectId → ObjectId → List (ObjectId × ObjectId)) :=
+              (fun prior action target => prior ++ [(action, target)]) =>
+                { explanation := "学前教育另由第二个发展支配，不能并入初等义务教育。", value := .term also }
         | VERB "发展" =>
             model_word expandPreschool : ObjectId := ⟨"cn.constitution.art19.expandPreschool"⟩ =>
               { explanation := "并且另列发展学前教育。", value := .term expandPreschool }
@@ -185,12 +196,11 @@ formalized_article article19
       , { formalization := fun node =>
             model_phrase root_field modality : NKind := .duty =>
             model_phrase root_field priorities : (List (ObjectId × ObjectId)) :=
-              [(educationalStages.runSchools, educationalStages.schools),
-               (educationalStages.universalize, educationalStages.compulsoryPrimary),
-               (educationalStages.expandFurtherEducation, educationalStages.secondary),
-               (educationalStages.expandFurtherEducation, educationalStages.vocational),
-               (educationalStages.expandFurtherEducation, educationalStages.higher),
-               (educationalStages.expandPreschool, educationalStages.preschool)] =>
+              (educationalStages.also
+                ([(educationalStages.runSchools, educationalStages.schools),
+                  (educationalStages.universalize, educationalStages.compulsoryPrimary)] ++
+                 educationalStages.further.map (fun (_, target) => (educationalStages.expandFurtherEducation, target)))
+                educationalStages.expandPreschool educationalStages.preschool) =>
             model_phrase stageEvidence :
               (FactStatus → OrgId → (ObjectId → ObjectId → FactStatus) →
                 (ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × ObjectId × FactStatus)) :=
@@ -199,10 +209,9 @@ formalized_article article19
                 priorities.map fun (act, target) =>
                   let facets := if target == educationalStages.compulsoryPrimary then
                     [educationalStages.primaryLevel, educationalStages.compulsoryCharacter]
-                  else if target == educationalStages.secondary then [educationalStages.secondaryLevel]
-                  else if target == educationalStages.vocational then [educationalStages.vocationalNature]
-                  else if target == educationalStages.higher then [educationalStages.higherLevel]
-                  else if target == educationalStages.preschool then [educationalStages.preschoolLevel] else []
+                  else if target == educationalStages.preschool then [educationalStages.preschoolLevel]
+                  else educationalStages.further.filterMap fun (facet, stage) =>
+                    if stage == target then some facet else none
                   let tested := facets.foldl (fun status aspect => status.and (feature act target aspect)) .established
                   (act, target, (scope.and (observe act target)).and tested)) => node }
     | PUNCT "。"
@@ -221,9 +230,12 @@ formalized_article article19
               { explanation := "制定发展教育设施的职责，不要求受教育者先属于所列劳动类别。", value := .term expandFacilities }
         -- AI 层级原文：名词短语｜各种教育设施
         | NOUN
-          | DET "各种"
+          | DET "各种" =>
+              model_word facilityKinds : CnLaw.LegalModel.ScopeQuantifier :=
+                .universal =>
+                  { explanation := "对适用的教育设施种类逐项考察，不限于某一类，也不在这里列出封闭名单。", value := .term facilityKinds }
           | NOUN "教育" =>
-              model_word facilitiesPurpose : ObjectId := ⟨"cn.constitution.art19.educationDomain"⟩ =>
+              model_word facilitiesPurpose : ObjectId := developEducation.educationDomain =>
                 { explanation := "设施就是教育用途，非任意建筑。", value := .term facilitiesPurpose }
           | NOUN "设施" =>
               model_word facilities : ObjectId := ⟨"cn.constitution.art19.educationFacilities"⟩ =>
@@ -270,7 +282,8 @@ formalized_article article19
               | NOUN "人员" =>
                   model_word stateStaff : ObjectId := ⟨"cn.constitution.art19.stateStaff"⟩ =>
                     { explanation := "这个完整短语指国家工作人员。", value := .term stateStaff }
-            | CCONJ "和"
+            | CCONJ "和",
+                { explanation := "四类受教对象择一，限定后面的教育。", value := .term widerEducation.participants }
             -- AI 层级原文：名词短语｜其他劳动者
             | NOUN .conj
               | ADJ "其他" =>
@@ -288,7 +301,7 @@ formalized_article article19
           -- AI 层级原文：名词短语·修饰｜政治、文化、科学、技术、业务的
           | NOUN .adjunction
             -- AI 层级原文：名词短语｜政治、文化、科学、技术、业务
-            | NOUN
+            | NOUN collect_selected subjects
               | NOUN "政治" =>
                   model_word politics : ObjectId := ⟨"cn.constitution.art19.politics"⟩ =>
                     { explanation := "五项教育内容均由进行教育统领。", value := .term politics }
@@ -308,7 +321,8 @@ formalized_article article19
               | NOUN "业务" .conj =>
                   model_word professionalSkills : ObjectId := ⟨"cn.constitution.art19.professionalSkills"⟩ =>
                     { explanation := "业务教育内容。", value := .term professionalSkills }
-            | PART "的"
+            | PART "的",
+                { explanation := "前列五项共同修饰教育。", value := .term widerEducation.subjects }
           | NOUN "教育" =>
               model_word instruction : ObjectId := ⟨"cn.constitution.art19.instruction"⟩ =>
                 { explanation := "此处是给予列明对象的教育，而非主持学校或发展设施。", value := .term instruction }
@@ -338,8 +352,7 @@ formalized_article article19
                    classify widerEducation.stateStaff, classify widerEducation.otherWorkers)
                 ([(widerEducation.facilities, scope), (widerEducation.removeIlliteracy, scope),
                   (widerEducation.selfStudy, scope)],
-                 [widerEducation.politics, widerEducation.culture, widerEducation.science,
-                  widerEducation.technology, widerEducation.professionalSkills].map fun topic =>
+                 widerEducation.subjects.map fun topic =>
                     (topic, scope.and participants))) =>
             model_phrase scopeByObject :
               (FactStatus → OrgId → (ObjectId → FactStatus) →
@@ -396,7 +409,7 @@ formalized_article article19
             -- AI 层级原文：名词短语｜企业事业组织
             | NOUN
               -- AI 层级原文：名词短语·修饰｜企业事业
-              | NOUN .adjunction
+              | NOUN .adjunction collect_selected stateBodies
                 | NOUN "企业" =>
                     model_word enterpriseBranch : ObjectId := ⟨"cn.constitution.art19.educationEnterpriseOrganizer"⟩ =>
                       { explanation := "国家企业和国家事业组织的一个方面，与下项分开。", value := .term enterpriseBranch }
@@ -406,7 +419,8 @@ formalized_article article19
               | NOUN "组织" =>
                   model_word stateInstitution : ObjectId := ⟨"cn.constitution.art19.stateInstitution"⟩ =>
                     { explanation := "国家企业事业组织是第二类办学主体。", value := .term stateInstitution }
-          | CCONJ "和"
+          | CCONJ "和",
+              { explanation := "举办者按类别分别认定，符合其中一类即可。", value := .term FactStatus.or }
           -- AI 层级原文：名词短语｜其他社会力量
           | NOUN .conj
             | ADJ "其他" =>
@@ -422,7 +436,10 @@ formalized_article article19
         | VERB
           -- AI 层级原文：介词短语·修饰｜依照法律规定
           | ADP .adjunction
-            | ADP "依照"
+            | ADP "依照" =>
+                model_word accordingTo : (ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) → FactStatus) :=
+                  CnLaw.Semantics.Constitution.StateEnterprise.democraticManagement.accordingTo =>
+                    { explanation := "按法律规定查举办行为。三类主体均在此范围之内。", value := .term accordingTo }
             -- AI 层级原文：名词短语｜法律规定
             | NOUN
               | NOUN "法律" =>
@@ -436,9 +453,12 @@ formalized_article article19
                 { explanation := "国家鼓励的是举办教育事业这一行为。", value := .term operate }
           -- AI 层级原文：名词短语｜各种教育事业
           | NOUN
-            | DET "各种"
+            | DET "各种" =>
+                model_word educationKinds : CnLaw.LegalModel.ScopeQuantifier :=
+                  .universal =>
+                    { explanation := "对适用的教育事业种类逐项考察，不限于某一类，也不在这里列出封闭名单。", value := .term educationKinds }
             | NOUN "教育" =>
-                model_word educationDomain : ObjectId := ⟨"cn.constitution.art19.educationDomain"⟩ =>
+                model_word educationDomain : ObjectId := developEducation.educationDomain =>
                   { explanation := "举办事项是教育，不限于学校。", value := .term educationDomain }
             | NOUN "事业" =>
                 model_word educationalEnterprise : ObjectId := ⟨"cn.constitution.art19.institutionalEducation"⟩ =>
@@ -458,7 +478,8 @@ formalized_article article19
                 encourageSocialEducation.support.activeStatus
                   (scope, classify encourageSocialEducation.collectiveOrganization,
                    classify encourageSocialEducation.stateInstitution, classify encourageSocialEducation.otherSocial,
-                   legal encourageSocialEducation.schoolLegalBasis)) =>
+                   encourageSocialEducation.accordingTo encourageSocialEducation.statute
+                     encourageSocialEducation.schoolLegalBasis (fun _ => legal))) =>
             model_phrase encouragementFor :
               (FactStatus → OrgId → ObjectId → (ObjectId → ObjectId → FactStatus) →
                 (ObjectId → ObjectId → OrgId → FactStatus) →
@@ -468,13 +489,14 @@ formalized_article article19
                 let inScope := if who == encourageSocialEducation.state then scope else .negated
                 let collective := classify organizer encourageSocialEducation.collectiveOrganization
                 let stateBodies :=
-                  (stateLink organizer encourageSocialEducation.enterpriseBranch encourageSocialEducation.institutionalState).or
-                  (stateLink organizer encourageSocialEducation.institutionBranch encourageSocialEducation.institutionalState)
+                  encourageSocialEducation.stateBodies.foldl (fun status branch =>
+                    status.or (stateLink organizer branch encourageSocialEducation.institutionalState)) FactStatus.negated
                 let other := (classify organizer encourageSocialEducation.otherSocial).and
                   ((classify organizer encourageSocialEducation.otherCategory).and
                     (classify organizer encourageSocialEducation.socialScope))
-                let valid := legal organizer encourageSocialEducation.operate encourageSocialEducation.educationalEnterprise
+                let valid := encourageSocialEducation.accordingTo
                   encourageSocialEducation.statute encourageSocialEducation.schoolLegalBasis
+                  (legal organizer encourageSocialEducation.operate encourageSocialEducation.educationalEnterprise)
                 (encourageSocialEducation.support.activeStatus (inScope, collective, stateBodies, other, valid),
                   encourageSocialEducation.support.effect, encourageSocialEducation.encourage)) => node }
     | PUNCT "。"
@@ -494,12 +516,13 @@ formalized_article article19
         -- AI 层级原文：动词短语·修饰｜全国通用的
         | VERB .adjunction
           | NOUN "全国" =>
-              model_word countrywide : ObjectId := ⟨"cn.constitution.art19.countrywide"⟩ =>
+              model_word countrywide : ObjectId := developEducation.countrywide =>
                 { explanation := "限定通用范围为全国，不推出只允许一种语言。", value := .term countrywide }
           | VERB "通用" =>
               model_word commonUsage : ObjectId := ⟨"cn.constitution.art19.commonUsage"⟩ =>
                 { explanation := "修饰要推广的普通话，不是对其他语言的禁令。", value := .term commonUsage }
-          | PART "的"
+          | PART "的",
+              { explanation := "全国通用限定普通话，不是对其他语言的禁止。", value := .term (promotePutonghua.commonUsage, promotePutonghua.countrywide) }
         | NOUN "普通话" export_term putonghuaTerm =>
             model_word putonghua : ObjectId := ⟨"cn.constitution.art19.putonghua"⟩ =>
               { explanation := "推广的对象；本款并未规定禁止使用其他语言或方言。",
@@ -641,4 +664,33 @@ private def childrenFor (tree : Tree) (text : String) (expected : List String) :
   childrenFor row.tree "国家企业事业组织" ["国家", "企业事业组织"] &&
   childrenFor row.tree "企业事业组织" ["企业事业", "组织"] &&
   childrenFor row.tree "企业事业" ["企业", "事业"])
+
+#guard sentences.all fun row => String.join (Tree.tokens row.tree) == row.source.quotation
+#guard (developEducation.dutiesWithFacets developEducation.state
+  (fun _ _ aspect => if aspect == StateInstitutions.popularSovereignty.holder then .undetermined
+                     else .established)).map (·.2.2) == [.established, .undetermined]
+
+open educationalStages in
+#guard further == [(secondaryLevel, secondary), (vocationalNature, vocational), (higherLevel, higher)]
+open educationalStages in
+#guard further.all fun (missing, stage) =>
+  (stageEvidence .established state (fun _ _ => .established)
+    (fun act target facet => if act == expandFurtherEducation && target == stage && facet == missing
+      then .undetermined else .established)).filter (·.2.2 != .established) ==
+      [(expandFurtherEducation, stage, .undetermined)]
+
+open widerEducation in
+#guard subjects == [politics, culture, science, technology, professionalSkills]
+open widerEducation in
+#guard subjects.all fun missing =>
+  let (_, results) := scopeByObject .established state
+    (fun who => if who == farmers then .established else .negated)
+    (fun act target topic => if act != provideInstruction || target != instruction then .negated
+                             else if topic == missing then .undetermined else .established)
+  results.map (·.1) == subjects &&
+  results.filter (·.2 != .established) == [(missing, .undetermined)]
+#guard (widerEducation.scopeByObject .established ⟨"other"⟩ (fun _ => .established)
+    (fun _ _ _ => .established)).2.all (·.2 == .negated)
+#guard systemEncouragement encourageSocialEducation.enterpriseBranch .negated
+  == (.negated, .purpose, encourageSocialEducation.encourage)
 CNLAW-END-TESTS -/

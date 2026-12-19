@@ -240,15 +240,15 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",18,0,"2","它们的合法的权利和利益受中华人民共和国法律的保护。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»"],"spans":[[0,24]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"1","国家发展社会主义的教育事业，提高全国人民的科学文化水平。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,8],[9,13],[14,18],[21,27]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"1","国家发展社会主义的教育事业，提高全国人民的科学文化水平。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,13],[14,27]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"2","国家举办各种学校，普及初等义务教育，发展中等教育、职业教育和高等教育，并且发展学前教育。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,4],[6,8],[9,17],[18,24],[25,29],[30,34],[37,43]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"2","国家举办各种学校，普及初等义务教育，发展中等教育、职业教育和高等教育，并且发展学前教育。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,8],[9,17],[18,24],[25,34],[35,43]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"3","国家发展各种教育设施，扫除文盲，对工人、农民、国家工作人员和其他劳动者进行政治、文化、科学、技术、业务的教育，鼓励自学成才。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,4],[6,10],[11,15],[16,19],[20,22],[23,29],[30,39],[40,42],[43,45],[46,48],[49,51],[52,54],[55,61]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"3","国家发展各种教育设施，扫除文盲，对工人、农民、国家工作人员和其他劳动者进行政治、文化、科学、技术、业务的教育，鼓励自学成才。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,10],[11,15],[16,19],[20,22],[23,39],[40,42],[43,45],[46,48],[49,54],[55,61]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"4","国家鼓励集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,10],[11,19],[20,26],[28,34],[36,40]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"4","国家鼓励集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,10],[11,40]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"5","国家推广全国通用的普通话。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,8],[9,12]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"5","国家推广全国通用的普通话。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,12]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",20,0,"1","国家发展自然科学和社会科学事业，普及科学和技术知识，奖励科学研究成果和技术发明创造。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»"],"spans":[[0,8],[9,15],[16,20],[21,25],[26,34],[35,41]],"unmappedClauses":[]}
 

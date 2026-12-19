@@ -3020,7 +3020,41 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
     | none => Macro.throwErrorAt line "an inherited relation requires one relation on the direct parent"
   | _ => pure line
 
-private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
+private partial def selectedWords (s : Syntax) : Array Name :=
+  if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
+      $[at_slot $_:term]? $[exposes $_:ident]? $[as_value $_:ident]? => $_:term) :=
+      (⟨s⟩ : TSyntax `term) then #[id.getId]
+  else s.getArgs.flatMap selectedWords
+
+/-- In a fixed coordination each direct member contributes its own typed words,
+in printing order. Preserve the member boundary even when a member is itself
+a phrase. Never infer a head from a spelling or silently drop a bare member. -/
+private def fixedCoordination (mapping : Name) (id : TSyntax `ident)
+    (children : Array (TSyntax `articleIndentedLine)) : MacroM (TSyntax `term) := do
+  if mapping.isAnonymous then Macro.throwErrorAt id "expected a fixed sentence owner"
+  let mut members : Array (TSyntax `term) := #[]
+  let mut arity := 0
+  for line in children do
+    match line with
+    | `(articleIndentedLine| | $tag:ident $_text:str)
+    | `(articleIndentedLine| | $tag:ident $_text:str [] $[, $_note:term]?) =>
+      if [`PUNCT, `CCONJ].contains tag.getId then continue
+    | _ => pure ()
+    if directConjunct line == members.isEmpty then
+      Macro.throwErrorAt line "expected one initial member followed by .conj members"
+    let values := (selectedWords line.raw).map fun key => mkIdentFrom line (mapping ++ key)
+    if values.isEmpty || (!members.isEmpty && arity != values.size) then
+      Macro.throwErrorAt line "each coordinated member needs the same nonempty typed structure"
+    arity := values.size
+    let mut value : TSyntax `term := ⟨values.back!.raw⟩
+    for word in values.pop.reverse do
+      value ← `(($word, $value))
+    members := members.push value
+  if members.size < 2 then Macro.throwErrorAt id "expected at least two coordinated members"
+  `([$members,*])
+
+private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
+    (mapping : Name := .anonymous) :
     MacroM (TSyntax `labelledTree) := do
   match line with
   | `(articleIndentedLine| | ($node:term)) => `(labelledTree| ($node))
@@ -3109,8 +3143,21 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
         if marks.any (·.getId == `adjunction) || children.any directConjunct then
           pure (some (.grammatical (String.join (children.toList.map (writtenQuotation ·.raw)))))
         else pure none
-    let native ← children.mapM fun child => do
-      lowerIndentedLine (← inheritParentRelation parent child)
+    -- A conjunction linking this collection denotes its actual ordered
+    -- members. It does not decide how evidence for those members combines.
+    let collections := exports.filterMap fun spec => match spec with
+      | `(articlePhraseExport| collect_selected $id:ident) => some id
+      | _ => none
+    if collections.size > 1 then
+      Macro.throwErrorAt line "expected one collection per coordination"
+    let native ← children.mapM fun (child : TSyntax `articleIndentedLine) => do
+      if let `(articleIndentedLine| | $pos:ident $text:str []) := child then
+        if !collections.isEmpty && pos.getId == `CCONJ && name.isNone && pair.isNone then
+          let id := collections[0]!
+          let members := mkIdentFrom id (mapping ++ id.getId)
+          return ← lowerIndentedLine (← `(articleIndentedLine| | $pos $text ,
+            { explanation := "连接本短语内按原文顺序列举的成员。", value := .term $members })) mapping
+      lowerIndentedLine (← inheritParentRelation parent child) mapping
     let tree ← lowerPhraseTags tag marks native
     let child ← attachPhraseReview tree review
     let child ← match name, relation with
@@ -3124,6 +3171,9 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
         child ← `(export_term $id [$parts:str,*] => $child)
       | `(articlePhraseExport| export_term $id:ident) =>
         child ← `(export_term $id => $child)
+      | `(articlePhraseExport| collect_selected $id:ident) =>
+        let values ← fixedCoordination mapping id children
+        child ← `(model_phrase root_field $id : (type_of% $values) := $values => $child)
       | _ => Macro.throwErrorAt spec "invalid phrase term export"
     `(labelledTree| ($child))
   | _ =>
@@ -3138,7 +3188,7 @@ syntax:max (name := articleIndentedTerm) withPosition(
 private def lowerIndentedTerm (tree : TSyntax `term) : MacroM (TSyntax `term) := do
   let `((| $tag:ident $[. $marks:ident]* $children:articleIndentedLine* $[, $review:term]?)) := tree
     | Macro.throwErrorAt tree "expected an indented tree"
-  let native ← children.mapM lowerIndentedLine
+  let native ← children.mapM (fun child => lowerIndentedLine child)
   let tree ← lowerPhraseTags tag marks native
   attachPhraseReview tree review
 
@@ -3258,12 +3308,6 @@ private partial def anchorSelectedLine (parent : TSyntax `term)
     else pure parent
   let nested ← children.mapM (anchorSelectedLine role)
   `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
-
-private partial def selectedWords (s : Syntax) : Array Name :=
-  if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
-      $[at_slot $_:term]? $[exposes $_:ident]? $[as_value $_:ident]? => $_:term) :=
-      (⟨s⟩ : TSyntax `term) then #[id.getId]
-  else s.getArgs.flatMap selectedWords
 
 /-- Collect phrase bindings in dependency order before lowering the native tree.
 A collection owns its lexical children, including version-specific alternatives. -/
@@ -3824,7 +3868,7 @@ macro_rules
             Macro.throwErrorAt authoredItem "compact source requires explicit original words"
           let quotation := quote text
           let reading := mkIdentFrom mapping (mapping.getId.str "reading")
-          let native ← children.mapM lowerIndentedLine
+          let native ← children.mapM (fun child => lowerIndentedLine child mapping.getId)
           let evidence ← `(
             { source := CnLaw.Edition.Family.source $family $edition $article $paragraph $quotation
               methods := [.literal], conclusion := $quotation
@@ -3832,7 +3876,7 @@ macro_rules
           pure (mapping, reading, evidence, editionScope, ← `(ltree% [S $native*]))
         | `(articleSentenceSpec| | S $mapping:ident source $legalReading:term
             $[$editionScope:articleEditionScope]? $children:articleIndentedLine*) => do
-          let native ← children.mapM lowerIndentedLine
+          let native ← children.mapM (fun child => lowerIndentedLine child mapping.getId)
           let reading := mkIdentFrom mapping (mapping.getId.str "reading")
           pure (mapping, reading, legalReading, editionScope, ← `(ltree% [S $native*]))
         | _ => Macro.throwErrorAt authoredItem "expected a sentence with a source"
