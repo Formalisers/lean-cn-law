@@ -131,3 +131,25 @@ private def scopedPermission (partnerLawfulness : FactStatus) :=
   [(.permission, permitInvestment.investment, .negated), (.permission, permitInvestment.cooperation, .established)]
 #guard scopedPermission .undetermined ==
   [(.permission, permitInvestment.investment, .negated), (.permission, permitInvestment.cooperation, .undetermined)]
+
+private def jointHolder : ObjectId := ⟨"facts.joint-holder"⟩
+private def foreignPerson : ObjectId := ⟨"facts.foreign-person"⟩
+private def located (id : ObjectId) (whereId : OrgId) (kind : ObjectId) :=
+  if id == jointHolder && whereId == entitiesComply.territory && kind == entitiesComply.domesticPresence
+  then FactStatus.established else .negated
+private def jointClassification (operation : FactStatus) (id kind facet : ObjectId) : FactStatus :=
+  if id != jointHolder || kind != entitiesComply.jointVenture then .negated
+  else if facet == entitiesComply.counterpartCountries || facet == entitiesComply.jointCapital then .established
+  else if facet == entitiesComply.jointOperation then operation else .negated
+
+#guard entitiesComply.complianceOn .established jointHolder located (jointClassification .established)
+  (fun _ _ _ _ => .undetermined) == (.duty, .established, .undetermined)
+#guard entitiesComply.complianceOn .established jointHolder located (jointClassification .undetermined)
+  (fun _ _ _ _ => .established) == (.duty, .undetermined, .undetermined)
+#guard protectEntities.protectionOn .established jointHolder located (jointClassification .established)
+  (fun id target condition country statute =>
+    if id == jointHolder && target == protectEntities.lawfulRight && country == protectEntities.protectingState &&
+      condition == protectEntities.lawfulness && statute == protectEntities.statute then .established else .undetermined)
+  == [(.right, protectEntities.lawfulRight, .established), (.right, protectEntities.lawfulInterest, .undetermined)]
+#guard (protectEntities.protectionOn .established foreignPerson located (jointClassification .established)
+  (fun _ _ _ _ _ => .established)).all (·.2.2 == .negated)

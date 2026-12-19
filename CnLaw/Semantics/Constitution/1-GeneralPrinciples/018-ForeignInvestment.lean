@@ -216,7 +216,9 @@ formalized_article article18
         | ADP "在"
         -- AI 层级原文：名词短语｜中国境内
         | NOUN
-          | PROPN "中国"
+          | PROPN "中国" =>
+              model_word territory : OrgId := stateNature.subject.id =>
+                { explanation := "与实际境内存在一同核对，不是合作相对方的国别。", value := .term territory }
           | NOUN "境内" =>
               model_word domesticPresence : ObjectId := ⟨"cn.constitution.art18.domesticPresence"⟩ =>
                 { explanation := "境内限定共用于三类组织。", value := .term domesticPresence }
@@ -225,16 +227,24 @@ formalized_article article18
       | NOUN
         -- AI 层级原文：名词短语｜外国企业
         | NOUN
-          | ADJ "外国"
+          | ADJ "外国" =>
+              model_word foreignEnterpriseLink : ObjectId := ⟨"cn.constitution.art18.foreignEnterpriseLink"⟩ =>
+                { explanation := "本款第一类组织须具有外国联系。", value := .term foreignEnterpriseLink }
           | NOUN "企业" =>
               model_word foreignEnterprise : ObjectId := ⟨"cn.constitution.art18.foreignEnterprise"⟩ =>
                 { explanation := "属于境内适用时的第一类组织。", value := .term foreignEnterprise }
         | CCONJ "和"
         -- AI 层级原文：名词短语｜其他外国经济组织
         | NOUN .conj
-          | ADJ "其他"
-          | ADJ "外国"
-          | NOUN "经济"
+          | ADJ "其他" =>
+              model_word otherOrganizationCategory : ObjectId := ⟨"cn.constitution.art18.otherForeignOrganizationCategory"⟩ =>
+                { explanation := "第一类以外另列经济组织，不包括自然人。", value := .term otherOrganizationCategory }
+          | ADJ "外国" =>
+              model_word foreignOrganizationLink : ObjectId := ⟨"cn.constitution.art18.foreignOrganizationLink"⟩ =>
+                { explanation := "本款第二类组织也须有外国联系。", value := .term foreignOrganizationLink }
+          | NOUN "经济" =>
+              model_word organizationDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                { explanation := "限定第二类须为经济组织。", value := .term organizationDomain }
           | NOUN "组织" =>
               model_word otherForeignEconomicOrg : ObjectId := ⟨"cn.constitution.art18.otherForeignEconomicOrg"⟩ =>
                 { explanation := "其他外国经济组织是第二类。", value := .term otherForeignEconomicOrg }
@@ -243,9 +253,15 @@ formalized_article article18
         | NOUN .conj
           -- AI 层级原文：动词短语·修饰｜中外合资经营的
           | VERB .adjunction
-            | ADJ "中外"
-            | ADJ "合资"
-            | VERB "经营"
+            | ADJ "中外" =>
+                model_word counterpartCountries : ObjectId := ⟨"cn.constitution.art18.chineseAndForeignJointVenture"⟩ =>
+                  { explanation := "合资的双方范围涉及中外，不等同于单一外国企业。", value := .term counterpartCountries }
+            | ADJ "合资" =>
+                model_word jointCapital : ObjectId := ⟨"cn.constitution.art18.jointCapital"⟩ =>
+                  { explanation := "限定合资经营，不能用任意一次合作代替。", value := .term jointCapital }
+            | VERB "经营" =>
+                model_word jointOperation : ObjectId := ⟨"cn.constitution.art18.jointOperation"⟩ =>
+                  { explanation := "共同经营方面，区别于只持有财产。", value := .term jointOperation }
             | PART "的"
           | NOUN "企业" =>
               model_word jointVenture : ObjectId := ⟨"cn.constitution.art18.jointVenture"⟩ =>
@@ -260,7 +276,20 @@ formalized_article article18
               ((ObjectId → FactStatus) → FactStatus × FactStatus × FactStatus × FactStatus) :=
               (fun evidence =>
                 (evidence entitiesComply.domesticPresence, evidence entitiesComply.foreignEnterprise,
-                 evidence entitiesComply.otherForeignEconomicOrg, evidence entitiesComply.jointVenture)) => node }
+                 evidence entitiesComply.otherForeignEconomicOrg, evidence entitiesComply.jointVenture)) =>
+            model_phrase root_field detailedEntities :
+              (ObjectId → (ObjectId → OrgId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                FactStatus × FactStatus × FactStatus × FactStatus) :=
+              (fun id placed kind =>
+                let atHome := placed id entitiesComply.territory entitiesComply.domesticPresence
+                let enterprise := kind id entitiesComply.foreignEnterprise entitiesComply.foreignEnterpriseLink
+                let economicOrg := (kind id entitiesComply.otherForeignEconomicOrg entitiesComply.foreignOrganizationLink).and
+                  (kind id entitiesComply.otherForeignEconomicOrg entitiesComply.organizationDomain)
+                let joint := (kind id entitiesComply.jointVenture entitiesComply.counterpartCountries).and
+                  ((kind id entitiesComply.jointVenture entitiesComply.jointCapital).and
+                   (kind id entitiesComply.jointVenture entitiesComply.jointOperation))
+                (atHome, enterprise, economicOrg, joint)) => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜都必须遵守中华人民共和国的法律
     | VERB
@@ -268,29 +297,47 @@ formalized_article article18
           model_word allEntities : ScopeQuantifier := .universal =>
             { explanation := "三类境内组织中符合任一类别者均受该义务约束。"
               value := .term allEntities }
-      | AUX "必须"
-      | VERB "遵守"
+      | AUX "必须" =>
+          model_word kind : NKind := .duty =>
+            { explanation := "设定职责，不是实际合规的事实。", value := .term kind }
+      | VERB "遵守" =>
+          model_word comply : ObjectId := ⟨"cn.constitution.art18.complianceAction"⟩ =>
+            { explanation := "行为是遵守中国法律，职责成立并不表示行为已完成。", value := .term comply }
       -- AI 层级原文：名词短语｜中华人民共和国的法律
       | NOUN
         -- AI 层级原文：名词短语·修饰｜中华人民共和国的
         | NOUN .adjunction
           | PROPN "中华人民共和国" =>
-              use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+              use_term stateNature.prcTerm =>
+                model_word governingState : OrgId := stateNature.subject.id =>
+                  { explanation := "指明须遵守法律的制定法域。", value := .term governingState }
           | PART "的"
-        | NOUN "法律"
+        | NOUN "法律" =>
+            model_word statute : ObjectId := ⟨"cn.constitution.art18.applicablePRCLaw"⟩ =>
+              { explanation := "境内组织依法遵守的是中华人民共和国法律。", value := .term statute }
       , { formalization := fun node =>
             model_phrase root_field rule :
               (CnLaw.RulePair.Rule (FactStatus × FactStatus) NKind FactStatus) :=
               { applies := fun (inScope, listedEntity) => inScope.and listedEntity
                 blocked := fun _ => .negated
-                effect := .duty } =>
+                effect := entitiesComply.kind } =>
             model_phrase root_field complianceDuty :
               (FactStatus → (ObjectId → FactStatus) → Option (NKind × FactStatus)) :=
               (fun scope evidence => do
                 guard (entitiesComply.allEntities == .universal)
                 let rule := entitiesComply.rule
                 return (rule.effect, rule.activeStatus
-                  (scope, entitiesComply.scope (entitiesComply.entityFacts evidence)))) => node }
+                  (scope, entitiesComply.scope (entitiesComply.entityFacts evidence)))) =>
+            model_phrase complianceOn :
+              (FactStatus → ObjectId → (ObjectId → OrgId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → OrgId → ObjectId → FactStatus) → NKind × FactStatus × FactStatus) :=
+              (fun scope id located classification observes =>
+                let rule := entitiesComply.rule
+                let duty := rule.activeStatus
+                   (scope, entitiesComply.scope (entitiesComply.detailedEntities id located classification))
+                (rule.effect, duty, duty.and
+                  (observes id entitiesComply.comply entitiesComply.governingState entitiesComply.statute))) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜它们的合法的权利和利益受中华人民共和国法律的保护。
@@ -330,10 +377,16 @@ formalized_article article18
           -- AI 层级原文：名词短语｜中华人民共和国法律
           | NOUN
             | PROPN "中华人民共和国" =>
-                use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
-            | NOUN "法律"
+                use_term stateNature.prcTerm =>
+                  model_word protectingState : OrgId := stateNature.subject.id =>
+                    { explanation := "这里只确定保护法源的法域。", value := .term protectingState }
+            | NOUN "法律" =>
+                model_word statute : ObjectId := ⟨"cn.constitution.art18.protectivePRCLaw"⟩ =>
+                  { explanation := "是权益保护的法源。", value := .term statute }
           | PART "的"
-        | NOUN "保护"
+        | NOUN "保护" =>
+            model_word protectionKind : NKind := .right =>
+              { explanation := "表达受保护的权利，不选择个案救济机关。", value := .term protectionKind }
       , { description := "保护的是回指对象的合法权益，不以本句顶替个案的资格和权利证据。",
           formalization := fun node =>
             model_phrase root_field protection :
@@ -342,7 +395,7 @@ formalized_article article18
               { applies := fun (inScope, target, lawfulInterest) =>
                   inScope.and ((entityScope target).and lawfulInterest)
                 blocked := fun _ => .negated
-                effect := .right } =>
+                effect := protectEntities.protectionKind } =>
             model_phrase root_field protectionFor :
               (FactStatus → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
                 List (NKind × ObjectId × FactStatus)) :=
@@ -351,6 +404,17 @@ formalized_article article18
                 let entity := entitiesComply.entityFacts evidence
                 [protectEntities.lawfulRight, protectEntities.lawfulInterest].map fun target =>
                   (rule.effect, target, rule.activeStatus (scope, entity, lawful protectEntities.lawfulness target))) =>
+            model_phrase protectionOn :
+              (FactStatus → ObjectId → (ObjectId → OrgId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → OrgId → ObjectId → FactStatus) →
+                List (NKind × ObjectId × FactStatus)) :=
+              (fun scope holder location classify lawful =>
+                let rule := protectEntities.protection
+                let entity := entitiesComply.detailedEntities holder location classify
+                [protectEntities.lawfulRight, protectEntities.lawfulInterest].map fun target =>
+                  (rule.effect, target, rule.activeStatus (scope, entity,
+                    lawful holder target protectEntities.lawfulness protectEntities.protectingState protectEntities.statute))) =>
               node }
     | PUNCT "。"
 
