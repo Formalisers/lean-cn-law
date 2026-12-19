@@ -386,20 +386,19 @@ attribute [legal_auxiliary "第77条第1款仅称“公民和组织”，第2款
         | some .foreignIndividual => .undetermined
         | some .prcCitizen | some .organization =>
           FactStatus.all (art77Obligations.expected.map f.obligationFulfilled)
-      let p2 := match f.actor with
-        | none => .undetermined
-        | some _ => f.commitsEndangeringAct.not.and f.fundsOrAssistsEndangerer.not
+      let p2 := f.commitsEndangeringAct.not.and f.fundsOrAssistsEndangerer.not
       (p1, p2))
     (supporting := [.related art77Obligations.reading.source "第 77 条第 1 款列明公民和组织的七项积极义务。"])
 
-theorem art77_prohibition_applies_to_any_actor (a : Art77ActorKind) (ob : CitizenOrgObligation → FactStatus)
+theorem art77_prohibition_applies_to_any_actor (ma : Option Art77ActorKind) (ob : CitizenOrgObligation → FactStatus)
     (endg fund : FactStatus) :
-    ((art77DutiesAndProhibitions.expected ⟨some a, ob, endg, fund⟩).2 = .established ↔
+    (art77DutiesAndProhibitions.expected ⟨ma, ob, endg, fund⟩).2 = endg.not.and fund.not ∧
+    ((art77DutiesAndProhibitions.expected ⟨ma, ob, endg, fund⟩).2 = .established ↔
       endg = .negated ∧ fund = .negated) ∧
-    ((art77DutiesAndProhibitions.expected ⟨some a, ob, endg, fund⟩).2 = .negated ↔
+    ((art77DutiesAndProhibitions.expected ⟨ma, ob, endg, fund⟩).2 = .negated ↔
       endg = .established ∨ fund = .established) ∧
-    (art77DutiesAndProhibitions.expected ⟨none, ob, endg, fund⟩) = (.undetermined, .undetermined) := by
-  refine ⟨?_, ?_, rfl⟩
+    (art77DutiesAndProhibitions.expected ⟨none, ob, endg, fund⟩).1 = .undetermined := by
+  refine ⟨rfl, ?_, ?_, rfl⟩
   · change endg.not.and fund.not = .established ↔ _
     rw [FactStatus.and_eq_established_iff, not_eq_established_iff, not_eq_established_iff]
   · change endg.not.and fund.not = .negated ↔ _
@@ -410,18 +409,26 @@ theorem art77_citizen_obligations_iff (ob : CitizenOrgObligation → FactStatus)
       ∀ o ∈ art77Obligations.expected, ob o = .established) ∧
     ((art77DutiesAndProhibitions.expected ⟨some .prcCitizen, ob, endg, fund⟩).1 = .negated ↔
       ∃ o ∈ art77Obligations.expected, ob o = .negated) ∧
+    ((art77DutiesAndProhibitions.expected ⟨some .organization, ob, endg, fund⟩).1 = .established ↔
+      ∀ o ∈ art77Obligations.expected, ob o = .established) ∧
+    ((art77DutiesAndProhibitions.expected ⟨some .organization, ob, endg, fund⟩).1 = .negated ↔
+      ∃ o ∈ art77Obligations.expected, ob o = .negated) ∧
+    (art77DutiesAndProhibitions.expected ⟨some .organization, ob, endg, fund⟩).1 =
+      FactStatus.all (art77Obligations.expected.map ob) ∧
     (art77DutiesAndProhibitions.expected ⟨some .foreignIndividual, ob, endg, fund⟩).1 = .undetermined := by
-  refine ⟨?_, ?_, rfl⟩
-  · change FactStatus.all (art77Obligations.expected.map ob) = .established ↔ _
+  have hallEst : FactStatus.all (art77Obligations.expected.map ob) = .established ↔
+      ∀ o ∈ art77Obligations.expected, ob o = .established := by
     rw [FactStatus.all_eq_established_iff]
     constructor
     · exact fun h o ho => h _ (List.mem_map_of_mem ho)
     · intro h x hx; rcases List.mem_map.mp hx with ⟨o, ho, rfl⟩; exact h o ho
-  · change FactStatus.all (art77Obligations.expected.map ob) = .negated ↔ _
+  have hallNeg : FactStatus.all (art77Obligations.expected.map ob) = .negated ↔
+      ∃ o ∈ art77Obligations.expected, ob o = .negated := by
     rw [all_eq_negated_iff]
     constructor
     · rintro ⟨x, hx, hneg⟩; rcases List.mem_map.mp hx with ⟨o, ho, rfl⟩; exact ⟨o, ho, hneg⟩
     · rintro ⟨o, ho, hneg⟩; exact ⟨_, List.mem_map_of_mem ho, hneg⟩
+  exact ⟨hallEst, hallNeg, hallEst, hallNeg, rfl, rfl⟩
 
 /-- 针对第 77 条第 1 款积极义务适用主体的情形输入：显式区分主体类别与是否身处中国境内（避免任一候选解释退化为重言式 `True`）。 -/
 @[legal_model] structure Art77ScopeCase where

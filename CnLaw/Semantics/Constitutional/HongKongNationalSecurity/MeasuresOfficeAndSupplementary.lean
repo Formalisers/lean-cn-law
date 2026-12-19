@@ -90,15 +90,17 @@ private theorem not_eq_negated_iff (a : FactStatus) :
 
 @[legal_model] structure Art43MeasureFacts where
   isPoliceNsDeptHandlingNsCase : FactStatus
+  isOtherAuthorizedAgencyTakingArt43P1Measure : FactStatus
   measure : Art43SpecialMeasure
+  measureObjectPreconditionMet : FactStatus
   chiefExecutiveApproved : FactStatus
   reasonableSuspicionExists : FactStatus
-  committeeSupervisionApplies : FactStatus
   ceWithCommitteeAuthorizedForRules : FactStatus
 
 @[legal_model] structure Art43Outcome where
   measureAuthorizedByPrimaryStatute : FactStatus
-  committeeSupervisionDuty : FactStatus
+  institutionalSupervisionDutyExists : FactStatus
+  concreteMeasureSupervisionTriggered : FactStatus
   implementationRulesAuthority : FactStatus
   deriving DecidableEq, Repr
 
@@ -108,16 +110,19 @@ private theorem not_eq_negated_iff (a : FactStatus) :
       let specificGate := match f.measure with
         | .interceptionAndCovertSurveillance => f.chiefExecutiveApproved.and f.reasonableSuspicionExists
         | .requireAnswersMaterialsOrInformation => f.reasonableSuspicionExists
-        | _ => .established
+        | _ => f.measureObjectPreconditionMet
       { measureAuthorizedByPrimaryStatute := f.isPoliceNsDeptHandlingNsCase.and specificGate
-        committeeSupervisionDuty := f.isPoliceNsDeptHandlingNsCase.and f.committeeSupervisionApplies
+        institutionalSupervisionDutyExists := FactStatus.ofBool (art43SpecialMeasures.expected.contains f.measure)
+        concreteMeasureSupervisionTriggered :=
+          f.isPoliceNsDeptHandlingNsCase.or f.isOtherAuthorizedAgencyTakingArt43P1Measure
         implementationRulesAuthority := f.ceWithCommitteeAuthorizedForRules })
-    (conclusion := "警务处国安部门采取第（六）项截取通讯和秘密监察必须经行政长官批准且存在合理怀疑；第（七）项须存在合理怀疑；全部措施受第 2 款国安委监督，实施细则由第 3 款授权行政长官会同国安委制定。")
-    (scopeNote := "第（一）至（五）项在主法条外仍须满足《实施细则》规定的法庭手令或律政司/保安局审批条件。")
+    (conclusion := "第 1 款权限严格限于警务处维护国家安全部门办理危害国家安全犯罪案件，且第（一）至（五）项须同时满足对应法定对象要件（`measureObjectPreconditionMet`），第（六）项须经行政长官批准且存在合理怀疑，第（七）项须存在合理怀疑；第 2 款区分国安委的常态制度性监督职责（`institutionalSupervisionDutyExists`）与对警务处国安部门或其他依法采取第 1 款措施的有关执法机构之具体行为监督（`concreteMeasureSupervisionTriggered`，换其他依法执法机构不丢失监督，亦不反向授予其他机构第 1 款权力）；第 3 款 `implementationRulesAuthority` 如实传递外部核定之行政长官会同国安委联合制定权结果。")
+    (scopeNote := "第（一）至（五）项的法定对象要件分别为：可能存有犯罪证据的处所/车辆/设备、涉嫌实施危害国安犯罪的人员、与犯罪相关的财产、信息发布人或有关服务商、外国/境外政治性组织或其代理人（具体手令与申请程序另见自 2020-07-07 施行、2026-03-23 修订之《第四十三条实施细则》）；第 3 款输出仅传递外部核定之联合主体授权判断，不独立推出行政长官单独行事的制定权。")
 
 theorem art43_item6_interception_requires_ce_approval_and_suspicion (f : Art43MeasureFacts) :
-    (art43MeasureGate.expected f).committeeSupervisionDuty =
-      f.isPoliceNsDeptHandlingNsCase.and f.committeeSupervisionApplies ∧
+    (art43MeasureGate.expected f).institutionalSupervisionDutyExists = .established ∧
+    (art43MeasureGate.expected f).concreteMeasureSupervisionTriggered =
+      f.isPoliceNsDeptHandlingNsCase.or f.isOtherAuthorizedAgencyTakingArt43P1Measure ∧
     (art43MeasureGate.expected f).implementationRulesAuthority = f.ceWithCommitteeAuthorizedForRules ∧
     (f.measure = .interceptionAndCovertSurveillance →
       (art43MeasureGate.expected f).measureAuthorizedByPrimaryStatute =
@@ -127,14 +132,31 @@ theorem art43_item6_interception_requires_ce_approval_and_suspicion (f : Art43Me
         f.isPoliceNsDeptHandlingNsCase.and f.reasonableSuspicionExists) ∧
     (f.measure ≠ .interceptionAndCovertSurveillance →
       f.measure ≠ .requireAnswersMaterialsOrInformation →
-      (art43MeasureGate.expected f).measureAuthorizedByPrimaryStatute = f.isPoliceNsDeptHandlingNsCase) := by
-  rcases f with ⟨dept, m, ce, susp, sup, rules⟩
-  refine ⟨rfl, rfl, ?_, ?_, ?_⟩
+      (art43MeasureGate.expected f).measureAuthorizedByPrimaryStatute =
+        f.isPoliceNsDeptHandlingNsCase.and f.measureObjectPreconditionMet) := by
+  rcases f with ⟨dept, otherAg, m, obj, ce, susp, rules⟩
+  have hmem : art43SpecialMeasures.expected.contains m = true := by cases m <;> decide
+  refine ⟨?_, rfl, rfl, ?_, ?_, ?_⟩
+  · change FactStatus.ofBool (art43SpecialMeasures.expected.contains m) = .established
+    rw [hmem]; rfl
   · intro hm; subst hm; rfl
   · intro hm; subst hm; rfl
   · intro h1 h2
     cases m <;> try contradiction
-    all_goals exact FactStatus.and_established dept
+    all_goals rfl
+
+/-- 第 43 条对象要件与跨执法机构监督分离定理：
+（1）第（一）至（五）项对不符合对象要件（如无关设备/非涉嫌者/无犯罪关联财产/无关旁人/普通本地商户）均返回 `.negated`，对象未明时返回 `.undetermined`；
+（2）其他有权执法机构依法采取第 1 款措施时，第 2 款国安委具体监督保持 `.established`，同时第 1 款警务处国安部门专属主法条授权仍为 `.negated`（不反向扩权）；
+（3）未采取具体措施时，具体行为监督为 `.negated` 而制度性监督职责仍为 `.established`。 -/
+theorem art43_object_preconditions_and_other_agency_supervision :
+    (art43MeasureGate.expected ⟨.established, .negated, .searchPremisesVehiclesAndDevices, .negated, .negated, .negated, .established⟩).measureAuthorizedByPrimaryStatute = .negated ∧
+    (art43MeasureGate.expected ⟨.established, .negated, .searchPremisesVehiclesAndDevices, .undetermined, .negated, .negated, .established⟩).measureAuthorizedByPrimaryStatute = .undetermined ∧
+    (art43MeasureGate.expected ⟨.negated, .established, .searchPremisesVehiclesAndDevices, .established, .negated, .negated, .established⟩).concreteMeasureSupervisionTriggered = .established ∧
+    (art43MeasureGate.expected ⟨.negated, .established, .searchPremisesVehiclesAndDevices, .established, .negated, .negated, .established⟩).measureAuthorizedByPrimaryStatute = .negated ∧
+    (art43MeasureGate.expected ⟨.negated, .negated, .searchPremisesVehiclesAndDevices, .negated, .negated, .negated, .established⟩).concreteMeasureSupervisionTriggered = .negated ∧
+    (art43MeasureGate.expected ⟨.negated, .negated, .searchPremisesVehiclesAndDevices, .negated, .negated, .negated, .established⟩).institutionalSupervisionDutyExists = .established :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- 第 45 条明列的香港特区四级审理危害国家安全犯罪案件的法院。 -/
 @[legal_model, legal_non_action] inductive HksarTrialCourt where
@@ -493,38 +515,55 @@ theorem art59_witness_duty_iff (f : Art59WitnessFacts) :
       f.isArt55OsnsJurisdiction = .negated ∨ f.knowsNslCrimeCaseFacts = .negated) :=
   ⟨FactStatus.and_eq_established_iff _ _, and_eq_negated_iff _ _⟩
 
-/-- 第 60 条驻港国安公署及其人员的职务豁免边界模型。 -/
+/-- 第 60 条驻港国安公署及其人员、车辆的职务豁免边界模型（严格区分第 1 款行为管辖主体与第 2 款人员及车辆免检搜扣对象）。 -/
 @[legal_model] structure Art60ImmunityFacts where
   isOsnsOrPersonnel : FactStatus
+  isOsnsVehicleOrConveyance : FactStatus
   performingDutyUnderNsl : FactStatus
   holdsOsnsCredentialsOrCert : FactStatus
+  otherHksarRightsAndImmunitiesPreserved : FactStatus
 
 @[legal_model] structure Art60ImmunityOutcome where
   exemptFromHksarJurisdiction : FactStatus
   exemptFromHksarInspectionSearchDetention : FactStatus
+  otherStatutoryRightsPreserved : FactStatus
   deriving DecidableEq, Repr
 
 @[legal_model] def art60OsnsImmunity : LegalModel (Art60ImmunityFacts → Art60ImmunityOutcome) :=
   (SourceText.inEdition ⟨"cn_02_047", "2020-06-30"⟩ 60 "1"
     "驻香港特别行政区维护国家安全公署及其人员依据本法执行职务的行为，不受香港特别行政区管辖。").literalModel
-    "第 60 条第 1 款豁免不受香港特区管辖严格以“依据本法执行职务的行为”为要件；第 2 款免受香港执法人员检查、搜查和扣押严格以“持有公署制发证件或证明文件”且“在执行职务时”为双要件。"
-    "第 60 条第 3 款保留香港特区法律规定的其他权利和豁免，但不将非职务私人行为纳入第 1、2 款豁免。"
+    "第 60 条第 1 款管辖豁免仅及于驻港国安公署及其人员依据本法执行职务的行为（不自动赋予单纯车辆第 1 款行为管辖豁免）；第 2 款免受香港执法人员检查、搜查和扣押同时覆盖持有公署制发证件或证明文件且在执行职务时的人员和车辆等；第 3 款保留驻港国安公署及其人员依香港特区法律享有的其他权利和豁免。"
+    "非职务私人行为即便持证亦不享有第 1、2 款豁免；持证执行职务的公署车辆享有第 2 款免受检查搜查扣押豁免而不触发第 1 款行为管辖豁免，未持证车辆不享有第 2 款豁免。"
     (fun f =>
+      let p2Subject := f.isOsnsOrPersonnel.or f.isOsnsVehicleOrConveyance
       { exemptFromHksarJurisdiction := f.isOsnsOrPersonnel.and f.performingDutyUnderNsl
-        exemptFromHksarInspectionSearchDetention := FactStatus.all [f.isOsnsOrPersonnel, f.performingDutyUnderNsl, f.holdsOsnsCredentialsOrCert] })
+        exemptFromHksarInspectionSearchDetention :=
+          FactStatus.all [p2Subject, f.performingDutyUnderNsl, f.holdsOsnsCredentialsOrCert]
+        otherStatutoryRightsPreserved := f.isOsnsOrPersonnel.and f.otherHksarRightsAndImmunitiesPreserved })
     (supporting := [
       .related (SourceText.inEdition ⟨"cn_02_047", "2020-06-30"⟩ 60 "2"
         "持有驻香港特别行政区维护国家安全公署制发的证件或者证明文件的人员和车辆等在执行职务时不受香港特别行政区执法人员检查、搜查和扣押。")
-        "第 60 条第 2 款执行职务且持证件免受检查搜查扣押。",
+        "第 60 条第 2 款执行职务且持证件的人员和车辆等免受检查搜查扣押。",
       .related (SourceText.inEdition ⟨"cn_02_047", "2020-06-30"⟩ 60 "3"
         "驻香港特别行政区维护国家安全公署及其人员享有香港特别行政区法律规定的其他权利和豁免。")
         "第 60 条第 3 款其他权利和豁免。"])
 
-/-- 跨条文边界定理（第 50 条第 2–3 款 vs 第 60 条第 1–2 款）：
-当公署人员并非依据本法执行职务（例如非职务私人行为）时，即使持有公署证件，也不享有第 60 条第 1 款管辖豁免与第 2 款免受检查搜查扣押豁免（均为 `.negated`），且若违反香港特区法律即违背第 50 条合规义务。 -/
+/-- 跨条文边界定理（第 50 条第 2–3 款 vs 第 60 条第 1–3 款）：
+当公署人员并非依据本法执行职务（例如非职务私人行为）时，即使持有公署证件，也不享有第 60 条第 1 款管辖豁免与第 2 款免受检查搜查扣押豁免（均为 `.negated`），同时第 3 款依香港特区法律享有的其他权利和豁免仍按输入保留，且若违反香港特区法律即违背第 50 条合规义务。 -/
 theorem art50_art60_non_duty_acts_not_immune :
-    art60OsnsImmunity.expected ⟨.established, .negated, .established⟩ = ⟨.negated, .negated⟩ ∧
+    art60OsnsImmunity.expected ⟨.established, .negated, .negated, .established, .established⟩ =
+      ⟨.negated, .negated, .established⟩ ∧
     art50OsnsCompliance.expected ⟨.established, .negated, .established, .negated, .established⟩ = .negated :=
+  ⟨rfl, rfl⟩
+
+/-- 第 60 条第 2 款持证与未持证执行职务车辆对照定理：
+（1）持证执行职务的公署车辆免受检查搜查扣押（第 2 款 `.established`），但不被误赋予第 1 款公署及人员行为管辖豁免（`.negated`）；
+（2）未持证执行职务的车辆第 1、2 款均为 `.negated`。 -/
+theorem art60_vehicle_credentialed_vs_uncredentialed_contrasts :
+    art60OsnsImmunity.expected ⟨.negated, .established, .established, .established, .negated⟩ =
+      ⟨.negated, .established, .negated⟩ ∧
+    art60OsnsImmunity.expected ⟨.negated, .established, .established, .negated, .negated⟩ =
+      ⟨.negated, .negated, .negated⟩ :=
   ⟨rfl, rfl⟩
 
 theorem art60_universal_immunity_iff (f : Art60ImmunityFacts) :
@@ -533,12 +572,22 @@ theorem art60_universal_immunity_iff (f : Art60ImmunityFacts) :
     ((art60OsnsImmunity.expected f).exemptFromHksarJurisdiction = .negated ↔
       f.isOsnsOrPersonnel = .negated ∨ f.performingDutyUnderNsl = .negated) ∧
     ((art60OsnsImmunity.expected f).exemptFromHksarInspectionSearchDetention = .established ↔
-      f.isOsnsOrPersonnel = .established ∧ f.performingDutyUnderNsl = .established ∧ f.holdsOsnsCredentialsOrCert = .established) ∧
+      (f.isOsnsOrPersonnel = .established ∨ f.isOsnsVehicleOrConveyance = .established) ∧
+      f.performingDutyUnderNsl = .established ∧ f.holdsOsnsCredentialsOrCert = .established) ∧
     ((art60OsnsImmunity.expected f).exemptFromHksarInspectionSearchDetention = .negated ↔
-      f.isOsnsOrPersonnel = .negated ∨ f.performingDutyUnderNsl = .negated ∨ f.holdsOsnsCredentialsOrCert = .negated) := by
-  refine ⟨FactStatus.and_eq_established_iff _ _, and_eq_negated_iff _ _, ?_, ?_⟩
-  · change FactStatus.all _ = .established ↔ _; rw [FactStatus.all_eq_established_iff]; simp
-  · change FactStatus.all _ = .negated ↔ _; rw [all_eq_negated_iff]; simp only [List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left]
+      (f.isOsnsOrPersonnel = .negated ∧ f.isOsnsVehicleOrConveyance = .negated) ∨
+      f.performingDutyUnderNsl = .negated ∨ f.holdsOsnsCredentialsOrCert = .negated) ∧
+    (art60OsnsImmunity.expected f).otherStatutoryRightsPreserved =
+      f.isOsnsOrPersonnel.and f.otherHksarRightsAndImmunitiesPreserved := by
+  refine ⟨FactStatus.and_eq_established_iff _ _, and_eq_negated_iff _ _, ?_, ?_, rfl⟩
+  · change FactStatus.all _ = .established ↔ _
+    rw [FactStatus.all_eq_established_iff]
+    simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+      or_eq_established_iff]
+  · change FactStatus.all _ = .negated ↔ _
+    rw [all_eq_negated_iff]
+    simp only [List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left,
+      FactStatus.or_eq_negated_iff]
 
 @[legal_model] structure Art61CoopFacts where
   osnsPerformingDutiesUnderNsl : FactStatus
@@ -670,7 +719,7 @@ theorem art63_confidentiality_iff (a : Art63ConfidentialityActor) (info : FactSt
         | .revocationOfLicenceOrPermit => ⟨["取消注册或者注册豁免，或者取消牌照"], false, false⟩)
       | _ => none)
     (conclusion := "仅当香港特区适用本法成立时返回精确对应的香港本地术语转换；非香港特区管辖或待核时返回 none。")
-    (scopeNote := "显性标注“拘役”“管制”为参照适用（`isReferenceApplicable = true`）以及“没收财产”→“充公犯罪所得”的语义收窄标记（`narrowsToCrimeProceeds = true`）。")
+    (scopeNote := "显性标注“拘役”“管制”为参照适用（`isReferenceApplicable = true`）以及“没收财产”→“充公犯罪所得”的语义转换标记（`narrowsToCrimeProceeds = true`，仅供与内地《刑法》第 59 条可及合法个人财产之一般没收财产对比，绝不得据此推出免除第 32 条对用于或拟用于犯罪资金、工具之追缴没收）。")
 
 theorem art64_translation_scope_and_narrowing (t : MainlandPenaltyTerm) :
     art64TerminologyTranslation.expected .established .fixedTermImprisonment = some ⟨["监禁"], false, false⟩ ∧
@@ -724,12 +773,12 @@ theorem art65_exclusive_to_npcsc :
 /-! ## 四、匿名临界回归样例 -/
 
 example :
-    (art43MeasureGate.expected ⟨.established, .interceptionAndCovertSurveillance, .negated, .established, .established, .established⟩).measureAuthorizedByPrimaryStatute = .negated := rfl
+    (art43MeasureGate.expected ⟨.established, .negated, .interceptionAndCovertSurveillance, .established, .negated, .established, .established⟩).measureAuthorizedByPrimaryStatute = .negated := rfl
 
 example :
-    (art43MeasureGate.expected ⟨.established, .interceptionAndCovertSurveillance, .undetermined, .established, .established, .established⟩).measureAuthorizedByPrimaryStatute = .undetermined := rfl
+    (art43MeasureGate.expected ⟨.established, .negated, .interceptionAndCovertSurveillance, .established, .undetermined, .established, .established⟩).measureAuthorizedByPrimaryStatute = .undetermined := rfl
 
 example :
-    art60OsnsImmunity.expected ⟨.established, .established, .negated⟩ = ⟨.established, .negated⟩ := rfl
+    art60OsnsImmunity.expected ⟨.established, .negated, .established, .negated, .established⟩ = ⟨.established, .negated, .established⟩ := rfl
 
 end CnLaw.Semantics.Constitutional.HongKongNationalSecurity.MeasuresOfficeAndSupplementary

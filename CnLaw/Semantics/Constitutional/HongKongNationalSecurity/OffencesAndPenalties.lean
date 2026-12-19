@@ -283,8 +283,8 @@ theorem art21_inciting_secession_iff (f : Art21Facts) :
     (conclusion := "第 21 条情节严重处 5–10 年有期徒刑，情节较轻处 5 年以下、拘役或管制；未明列的“情节一般”在主模型返回 none 以防单边确定化。")
     (scopeNote := "下方并列两条 `.unverified` 候选解释证成中间情节精确分歧域，并证成与第 20 条第 2 款的量刑下限/上限倒挂。")
 
-/-- 跨条文量刑倒挂定理（第 20 条第 2 款 vs 第 21 条）：
-1. 煽动/资助情节严重（第 21 条）法定最低刑 5 年严格高于实行分裂国家罪“积极参加”（第 20 条第 2 款）最低刑 3 年；
+/-- 跨条文法定刑端点对照定理（第 20 条第 2 款 vs 第 21 条）：
+1. 煽动/资助情节严重（第 21 条）法定最低刑 5 年严格高于实行分裂国家罪“积极参加”（第 20 条第 2 款）最低刑 3 年（两档 5–10 年与 3–10 年存在交集，端点差不推出个案必然倒挂）；
 2. 煽动/资助情节较轻（第 21 条）法定最高刑 5 年严格高于实行分裂国家罪“其他参加”（第 20 条第 2 款）最高刑 3 年。 -/
 theorem art20_art21_sentencing_floor_and_ceiling_inversion :
     ∃ b21s b21m,
@@ -463,9 +463,32 @@ theorem art22_subversion_requires_unlawful_means (f : Art22Facts)
     (scopeNote := "未明列“情节一般”保持 none，详见 `art21_middle_severity_disagreement`。")
 
 theorem art22_art23_sentencing_inversion :
-    ∃ b23s, art23Sentencing.expected .serious = some b23s ∧
-      (art22Sentencing.expected .activeParticipant).minYears < b23s.minYears :=
-  ⟨⟨5, some 10, false, false, .noneSpecified⟩, rfl, by decide⟩
+    ∃ b23s b23m,
+      art23Sentencing.expected .serious = some b23s ∧
+      art23Sentencing.expected .minor = some b23m ∧
+      art23Sentencing.expected .ordinaryUnlisted = none ∧
+      (art22Sentencing.expected .activeParticipant).minYears < b23s.minYears ∧
+      (art22Sentencing.expected .otherParticipant).maxYears = some 3 ∧
+      b23m.maxYears = some 5 :=
+  ⟨⟨5, some 10, false, false, .noneSpecified⟩, ⟨0, some 5, false, true, .noneSpecified⟩,
+    rfl, rfl, rfl, by decide, rfl, rfl⟩
+
+/-- 第 20、21、22、23 条全档法定刑完整穷举等值定理（含第 21、23 条未明列“情节一般”档 `none`）：
+将四条全部角色档与情节档的上下限、无期、拘役管制及财产刑字段逐一锁死，任何单档上限或下限偏移均无法通过编译。 -/
+theorem art20_to_art23_all_tiers_exact_spec :
+    (art20Sentencing.expected .principalOrGrave = ⟨10, none, true, false, .noneSpecified⟩) ∧
+    (art20Sentencing.expected .activeParticipant = ⟨3, some 10, false, false, .noneSpecified⟩) ∧
+    (art20Sentencing.expected .otherParticipant = ⟨0, some 3, false, true, .noneSpecified⟩) ∧
+    (art21Sentencing.expected .serious = some ⟨5, some 10, false, false, .noneSpecified⟩) ∧
+    (art21Sentencing.expected .minor = some ⟨0, some 5, false, true, .noneSpecified⟩) ∧
+    (art21Sentencing.expected .ordinaryUnlisted = none) ∧
+    (art22Sentencing.expected .principalOrGrave = ⟨10, none, true, false, .noneSpecified⟩) ∧
+    (art22Sentencing.expected .activeParticipant = ⟨3, some 10, false, false, .noneSpecified⟩) ∧
+    (art22Sentencing.expected .otherParticipant = ⟨0, some 3, false, true, .noneSpecified⟩) ∧
+    (art23Sentencing.expected .serious = some ⟨5, some 10, false, false, .noneSpecified⟩) ∧
+    (art23Sentencing.expected .minor = some ⟨0, some 5, false, true, .noneSpecified⟩) ∧
+    (art23Sentencing.expected .ordinaryUnlisted = none) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem art23_inciting_subversion_iff (f : Art23Facts) :
     (art23IncitingSubversionOffence.expected f = .established ↔
@@ -1197,6 +1220,7 @@ theorem art34_non_permanent_resident_deportation_iff (f : Art34DeportationFacts)
 @[legal_model] structure Art35Facts where
   convictedByCourtOfNsOffence : FactStatus
   previouslySworeOrDeclaredAllegiance : FactStatus
+  holdsListedIncumbentOfficeStatus : FactStatus
   holdsIncumbentOffice : Option Art35IncumbentOffice
 
 @[legal_model] structure Art35Outcome where
@@ -1208,25 +1232,32 @@ theorem art34_non_permanent_resident_deportation_iff (f : Art34DeportationFacts)
 @[legal_model] def art35DisqualificationAndLossOfOffice : LegalModel (Art35Facts → Art35Outcome) :=
   (SourceText.inEdition ⟨"cn_02_047", "2020-06-30"⟩ 35 "2"
     "前款规定资格或者职务的丧失，由负责组织、管理有关选举或者公职任免的机构宣布。").literalModel
-    "经法院判决犯危害国家安全罪行即丧失参选及公职资格并触发主管机构宣布；若同时为曾经宣誓/声明的五类在任人员，则即时丧失该等职务。"
-    "未作法院定罪判决前不触发第 35 条（与第 5 条第 2 款无罪推定一致）。"
+    "经法院判决犯危害国家安全罪行即丧失参选及公职资格并触发主管机构宣布；若同时为曾经宣誓/声明且确证担任五类在任职务之一的人员，则即时丧失该等职务；在任状态未查清时即时失职输出保持 `.undetermined`。"
+    "未作法院定罪判决前不触发第 35 条（与第 5 条第 2 款无罪推定一致）；通过 `holdsListedIncumbentOfficeStatus` 严格区分“确无在任职务（`.negated`）”与“在任情况尚未查清（`.undetermined`）”。"
     (fun f =>
       let inc := match f.holdsIncumbentOffice with
-        | none => .negated
-        | some o => FactStatus.ofBool (art35IncumbentOffices.expected.contains o)
+        | some o => f.holdsListedIncumbentOfficeStatus.and (FactStatus.ofBool (art35IncumbentOffices.expected.contains o))
+        | none => match f.holdsListedIncumbentOfficeStatus with
+          | .negated => .negated
+          | .undetermined => .undetermined
+          | .established => .undetermined
       let lossOffice := FactStatus.all [f.convictedByCourtOfNsOffence, f.previouslySworeOrDeclaredAllegiance, inc]
       { losesCandidacyAndPublicOfficeEligibility := f.convictedByCourtOfNsOffence
         immediatelyLosesIncumbentOffice := lossOffice
         declarationByResponsibleBodyTriggered := f.convictedByCourtOfNsOffence })
     (supporting := [.related art35IncumbentOffices.reading.source "第 35 条第 1 款资格与职务即时丧失要件。"])
 
-theorem art35_requires_court_conviction (sworn : FactStatus) (off : Option Art35IncumbentOffice) :
-    art35DisqualificationAndLossOfOffice.expected ⟨.negated, sworn, off⟩ = ⟨.negated, .negated, .negated⟩ := rfl
+theorem art35_requires_court_conviction (sworn incStatus : FactStatus) (off : Option Art35IncumbentOffice) :
+    art35DisqualificationAndLossOfOffice.expected ⟨.negated, sworn, incStatus, off⟩ = ⟨.negated, .negated, .negated⟩ := rfl
 
 theorem art35_sworn_incumbent_loses_office_on_conviction (o : Art35IncumbentOffice) :
-    art35DisqualificationAndLossOfOffice.expected ⟨.established, .established, some o⟩ =
-      ⟨.established, .established, .established⟩ := by
-  cases o <;> rfl
+    art35DisqualificationAndLossOfOffice.expected ⟨.established, .established, .established, some o⟩ =
+      ⟨.established, .established, .established⟩ ∧
+    art35DisqualificationAndLossOfOffice.expected ⟨.established, .established, .negated, none⟩ =
+      ⟨.established, .negated, .established⟩ ∧
+    art35DisqualificationAndLossOfOffice.expected ⟨.established, .established, .undetermined, none⟩ =
+      ⟨.established, .undetermined, .established⟩ := by
+  cases o <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem art35_universal_outcome_fields (f : Art35Facts) :
     (art35DisqualificationAndLossOfOffice.expected f).losesCandidacyAndPublicOfficeEligibility = f.convictedByCourtOfNsOffence ∧
@@ -1234,33 +1265,30 @@ theorem art35_universal_outcome_fields (f : Art35Facts) :
     ((art35DisqualificationAndLossOfOffice.expected f).immediatelyLosesIncumbentOffice = .established ↔
       f.convictedByCourtOfNsOffence = .established ∧
       f.previouslySworeOrDeclaredAllegiance = .established ∧
+      f.holdsListedIncumbentOfficeStatus = .established ∧
       f.holdsIncumbentOffice.isSome = true) ∧
     ((art35DisqualificationAndLossOfOffice.expected f).immediatelyLosesIncumbentOffice = .negated ↔
       f.convictedByCourtOfNsOffence = .negated ∨
       f.previouslySworeOrDeclaredAllegiance = .negated ∨
-      f.holdsIncumbentOffice = none) := by
-  rcases f with ⟨c, s, off⟩
+      f.holdsListedIncumbentOfficeStatus = .negated) := by
+  rcases f with ⟨c, s, st, off⟩
   refine ⟨rfl, rfl, ?_, ?_⟩
   · cases off with
     | none =>
-      change FactStatus.all [c, s, .negated] = .established ↔ _
-      rw [FactStatus.all_eq_established_iff]
-      simp
+      cases st <;> cases c <;> cases s <;> decide
     | some o =>
       have hmem : art35IncumbentOffices.expected.contains o = true := by cases o <;> decide
-      change FactStatus.all [c, s, FactStatus.ofBool (art35IncumbentOffices.expected.contains o)] = .established ↔ _
+      change FactStatus.all [c, s, st.and (FactStatus.ofBool (art35IncumbentOffices.expected.contains o))] = .established ↔ _
       rw [hmem, FactStatus.all_eq_established_iff]
-      simp [FactStatus.ofBool]
+      simp [FactStatus.ofBool, FactStatus.and_established]
   · cases off with
     | none =>
-      change FactStatus.all [c, s, .negated] = .negated ↔ _
-      rw [all_eq_negated_iff]
-      simp
+      cases st <;> cases c <;> cases s <;> decide
     | some o =>
       have hmem : art35IncumbentOffices.expected.contains o = true := by cases o <;> decide
-      change FactStatus.all [c, s, FactStatus.ofBool (art35IncumbentOffices.expected.contains o)] = .negated ↔ _
+      change FactStatus.all [c, s, st.and (FactStatus.ofBool (art35IncumbentOffices.expected.contains o))] = .negated ↔ _
       rw [hmem, all_eq_negated_iff]
-      simp only [List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left, FactStatus.ofBool, reduceCtorEq]
+      simp [FactStatus.ofBool, FactStatus.and_established, eq_comm]
 
 /-! ## 六、匿名临界回归样例 -/
 

@@ -661,7 +661,7 @@ theorem art13_seat_count_and_sg_appointment (f : Art13SecretariatFacts) :
   (SourceText.inEdition ⟨"cn_02_047", "2020-06-30"⟩ 14 "1"
     "香港特别行政区维护国家安全委员会的职责为：\n（一）分析研判香港特别行政区维护国家安全形势，规划有关工作，制定香港特别行政区维护国家安全政策；\n（二）推进香港特别行政区维护国家安全的法律制度和执行机制建设；\n（三）协调香港特别行政区维护国家安全的重点工作和重大行动。").literalModel
     "第 14 条第 1 款明列维护国家安全委员会三项职责。"
-    "2022 年 12 月 30 日全国人大常委会关于第 14 条和第 47 条的解释进一步明确：法院未就海外律师担任辩护人/诉讼代理人取得行政长官证明书时，由委员会依本条作出判断和决定，具有可执行法律效力。"
+    "2022 年 12 月 30 日全国人大常委会关于第 14 条和第 47 条的解释进一步明确：香港特区法院在审理危害国家安全犯罪案件中，就不具有香港特别行政区全面执业资格的海外律师是否可以担任辩护人或者诉讼代理人问题未向行政长官提出并取得证明书时，由香港特区维护国家安全委员会依第 14 条作出判断和决定，具有可执行法律效力。"
     [.analyzeSituationPlanAndFormulatePolicy, .advanceLegalSystemAndEnforcementMechanism,
      .coordinateKeyWorkAndMajorOperations]
 
@@ -852,8 +852,8 @@ theorem art17_police_ns_competence_iff (f : Art17DutyCheckFacts) :
 @[legal_model] def art18DojNsProsecution : LegalModel (Art18DojProsecutionFacts → FactStatus × FactStatus) :=
   (SourceText.inEdition ⟨"cn_02_047", "2020-06-30"⟩ 18 "1"
     "香港特别行政区律政司设立专门的国家安全犯罪案件检控部门，负责危害国家安全犯罪案件的检控工作和其他相关法律事务。该部门检控官由律政司长征得香港特别行政区维护国家安全委员会同意后任命。").literalModel
-    "第一分量为律政司国安检控部门检控官的合法任命（律政司长任命 + 征得香港特区维护国家安全委员会同意）；第二分量为该部门负责人的合法任命就职（行政长官任命 + 任命前书面征求第 48 条驻港国安公署意见 + 四项就职宣誓）。"
-    "显性区分两类任命的审批对象：检控官征得香港国安委同意（拘束性同意），负责人书面征求驻港国安公署意见（事前书面征询）。"
+    "第一分量为律政司国安检控部门检控官的合法任命（律政司长任命 + 任命时已事前征得香港特区维护国家安全委员会同意）；第二分量为该部门负责人的合法任命就职（行政长官任命 + 任命前书面征求第 48 条驻港国安公署意见 + 四项就职宣誓）。"
+    "显性区分两类任命的审批对象：检控官须在任命前征得香港国安委同意（`committeeConsentObtained` 按任命时点是否已取得事前同意核定：事后补同意录为 `.negated`，时序不清录为 `.undetermined`，不将补同意视作有效事前同意）；负责人须事前书面征求驻港国安公署意见。"
     (fun f =>
       let prosecutorValid := f.appointedBySecretaryForJustice.and f.committeeConsentObtained
       let headValid := FactStatus.all [f.headAppointedByChiefExecutive, f.headPriorWrittenConsultationWithOsns,

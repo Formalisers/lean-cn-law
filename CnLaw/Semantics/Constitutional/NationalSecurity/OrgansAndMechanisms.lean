@@ -499,15 +499,17 @@ theorem art51_intel_system_iff (f : IntelSystemFacts) :
       (collectAuth, reportDuty))
     (supporting := [.related art52CollectionOrgans.reading.source "第 52 条第 1 款规定三类专门搜集机关。"])
 
-theorem art52_collection_and_reporting_iff (c : IntelCollectionOrgan) (law dept got : FactStatus) :
+theorem art52_collection_and_reporting_iff (c : IntelCollectionOrgan) (mc : Option IntelCollectionOrgan)
+    (law dept got : FactStatus) :
     (art52CollectionAndReporting.expected ⟨some c, law, dept, got⟩).1 = law ∧
     (art52CollectionAndReporting.expected ⟨none, law, dept, got⟩).1 = .undetermined ∧
-    ((art52CollectionAndReporting.expected ⟨some c, law, dept, got⟩).2 = .established ↔
+    (art52CollectionAndReporting.expected ⟨mc, law, dept, got⟩).2 = dept.and got ∧
+    ((art52CollectionAndReporting.expected ⟨mc, law, dept, got⟩).2 = .established ↔
       dept = .established ∧ got = .established) ∧
-    ((art52CollectionAndReporting.expected ⟨some c, law, dept, got⟩).2 = .negated ↔
+    ((art52CollectionAndReporting.expected ⟨mc, law, dept, got⟩).2 = .negated ↔
       dept = .negated ∨ got = .negated) := by
   have hmem : art52CollectionOrgans.expected.contains c = true := by cases c <;> decide
-  refine ⟨?_, rfl, FactStatus.and_eq_established_iff _ _, and_eq_negated_iff _ _⟩
+  refine ⟨?_, rfl, rfl, FactStatus.and_eq_established_iff _ _, and_eq_negated_iff _ _⟩
   change (FactStatus.ofBool (art52CollectionOrgans.expected.contains c)).and law = law
   rw [hmem]
   exact FactStatus.established_and law

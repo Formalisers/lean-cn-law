@@ -565,7 +565,7 @@ theorem art26_ethnic_security_iff (f : EthnicSecurityFacts) :
     (art26EthnicSecurity.expected f).1 = f.regionalAutonomyAndEqualityUpheld ∧
     (art26EthnicSecurity.expected f).2 = f.ethnicSeparatismPresent := ⟨rfl, rfl⟩
 
-/-- 第 27 条宗教信仰自由保护与违法宗教活动/邪教取缔的双重界限。 -/
+/-- 第 27 条宗教信仰自由保护、反对境外干涉、惩治利用宗教违法犯罪及取缔邪教的分离判定结果。 -/
 @[legal_model] structure ReligionAndCultFacts where
   isNormalReligiousActivity : FactStatus
   independentSelfManaged : FactStatus
@@ -573,55 +573,61 @@ theorem art26_ethnic_security_iff (f : EthnicSecurityFacts) :
   foreignInterferenceInDomesticReligion : FactStatus
   isCultOrganizationOrActivity : FactStatus
 
-@[legal_model] def art27ReligionAndCults : LegalModel (ReligionAndCultFacts → FactStatus × FactStatus) :=
+@[legal_model] structure Art27Outcome where
+  normalReligiousActivityProtected : FactStatus
+  opposeForeignInterferenceTriggered : FactStatus
+  preventAndPunishReligiousCrimeTriggered : FactStatus
+  banCultOrganizationTriggered : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art27ReligionAndCults : LegalModel (ReligionAndCultFacts → Art27Outcome) :=
   (SourceText.inEdition ⟨"cn_02_040", "2015-07-01"⟩ 27 "1"
     "国家依法保护公民宗教信仰自由和正常宗教活动，坚持宗教独立自主自办的原则，防范、制止和依法惩治利用宗教名义进行危害国家安全的违法犯罪活动，反对境外势力干涉境内宗教事务，维护正常宗教活动秩序。").literalModel
-    "第一分量为依法受保护的正常宗教活动判定（须为正常宗教活动、坚持独立自主自办且排除利用宗教危害国家安全、境外干涉与邪教情形）；第二分量为触发依法防范、制止、惩治或取缔邪教义务的情形。"
-    "严禁将合法正常宗教活动与邪教或利用宗教危害国家安全违法犯罪活动混为一谈。"
+    "将第 27 条四项规范后果分列：`normalReligiousActivityProtected` 仅要求属正常宗教活动、坚持独立自主自办且排除利用宗教危害国家安全与邪教活动（外部境外干涉企图本身不取消正常自主宗教活动受保护地位）；其余三项分别独立对应反对境外干涉、防范惩治利用宗教违法犯罪以及依法取缔邪教组织。"
+    "参照《宗教事务条例》第 4、62 条，正常、自主的宗教活动遭到境外干扰而未被控制、组织者抵制干扰且未涉犯罪或邪教时，仍继续受保护并同步触发反干涉响应；严禁将合法正常宗教活动与邪教或利用宗教危害国家安全违法犯罪活动混为一谈。"
     (fun f =>
-      let prohibited := (f.usesReligionForNsCrime.or f.foreignInterferenceInDomesticReligion).or f.isCultOrganizationOrActivity
-      let protectedNormal := FactStatus.all [f.isNormalReligiousActivity, f.independentSelfManaged, prohibited.not]
-      (protectedNormal, prohibited))
+      { normalReligiousActivityProtected :=
+          FactStatus.all [f.isNormalReligiousActivity, f.independentSelfManaged,
+            f.usesReligionForNsCrime.not, f.isCultOrganizationOrActivity.not]
+        opposeForeignInterferenceTriggered := f.foreignInterferenceInDomesticReligion
+        preventAndPunishReligiousCrimeTriggered := f.usesReligionForNsCrime
+        banCultOrganizationTriggered := f.isCultOrganizationOrActivity })
     (supporting := [.related (SourceText.inEdition ⟨"cn_02_040", "2015-07-01"⟩ 27 "2"
       "国家依法取缔邪教组织，防范、制止和依法惩治邪教违法犯罪活动。")
       "第 27 条第 2 款明确依法取缔邪教组织并惩治邪教违法犯罪。"])
 
 theorem art27_normal_religion_protected_and_cult_outlawed (f : ReligionAndCultFacts) :
-    ((art27ReligionAndCults.expected f).1 = .established ↔
+    ((art27ReligionAndCults.expected f).normalReligiousActivityProtected = .established ↔
       f.isNormalReligiousActivity = .established ∧
       f.independentSelfManaged = .established ∧
       f.usesReligionForNsCrime = .negated ∧
-      f.foreignInterferenceInDomesticReligion = .negated ∧
       f.isCultOrganizationOrActivity = .negated) ∧
-    ((art27ReligionAndCults.expected f).1 = .negated ↔
+    ((art27ReligionAndCults.expected f).normalReligiousActivityProtected = .negated ↔
       f.isNormalReligiousActivity = .negated ∨
       f.independentSelfManaged = .negated ∨
       f.usesReligionForNsCrime = .established ∨
-      f.foreignInterferenceInDomesticReligion = .established ∨
       f.isCultOrganizationOrActivity = .established) ∧
-    ((art27ReligionAndCults.expected f).2 = .established ↔
-      f.usesReligionForNsCrime = .established ∨
-      f.foreignInterferenceInDomesticReligion = .established ∨
-      f.isCultOrganizationOrActivity = .established) ∧
-    ((art27ReligionAndCults.expected f).2 = .negated ↔
-      f.usesReligionForNsCrime = .negated ∧
-      f.foreignInterferenceInDomesticReligion = .negated ∧
-      f.isCultOrganizationOrActivity = .negated) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
+    (art27ReligionAndCults.expected f).opposeForeignInterferenceTriggered = f.foreignInterferenceInDomesticReligion ∧
+    (art27ReligionAndCults.expected f).preventAndPunishReligiousCrimeTriggered = f.usesReligionForNsCrime ∧
+    (art27ReligionAndCults.expected f).banCultOrganizationTriggered = f.isCultOrganizationOrActivity := by
+  refine ⟨?_, ?_, rfl, rfl, rfl⟩
   · change FactStatus.all [f.isNormalReligiousActivity, f.independentSelfManaged,
-        ((f.usesReligionForNsCrime.or f.foreignInterferenceInDomesticReligion).or f.isCultOrganizationOrActivity).not] = .established ↔ _
+        f.usesReligionForNsCrime.not, f.isCultOrganizationOrActivity.not] = .established ↔ _
     rw [FactStatus.all_eq_established_iff]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-      not_eq_established_iff, FactStatus.or_eq_negated_iff, and_assoc]
+      not_eq_established_iff]
   · change FactStatus.all [f.isNormalReligiousActivity, f.independentSelfManaged,
-        ((f.usesReligionForNsCrime.or f.foreignInterferenceInDomesticReligion).or f.isCultOrganizationOrActivity).not] = .negated ↔ _
+        f.usesReligionForNsCrime.not, f.isCultOrganizationOrActivity.not] = .negated ↔ _
     rw [all_eq_negated_iff]
     simp only [List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left,
-      not_eq_negated_iff, or_eq_established_iff, or_assoc]
-  · change (f.usesReligionForNsCrime.or f.foreignInterferenceInDomesticReligion).or f.isCultOrganizationOrActivity = .established ↔ _
-    simp only [or_eq_established_iff, or_assoc]
-  · change (f.usesReligionForNsCrime.or f.foreignInterferenceInDomesticReligion).or f.isCultOrganizationOrActivity = .negated ↔ _
-    simp only [FactStatus.or_eq_negated_iff, and_assoc]
+      not_eq_negated_iff]
+
+/-- 第 27 条第 1 款正常宗教受保护不受境外干涉取消定理：
+在正常性、独立自主自办成立且无利用宗教犯罪及邪教前提下，无论是否存在境外干涉企图或干涉尚待核定，正常宗教活动仍持续受保护，同时反干涉响应独立反映境外干涉状态。 -/
+theorem art27_foreign_interference_does_not_cancel_normal_protection (fi : FactStatus) :
+    (art27ReligionAndCults.expected ⟨.established, .established, .negated, fi, .negated⟩).normalReligiousActivityProtected = .established ∧
+    (art27ReligionAndCults.expected ⟨.established, .established, .negated, fi, .negated⟩).opposeForeignInterferenceTriggered = fi := by
+  exact ⟨rfl, rfl⟩
 
 /-- 第 28 条反恐怖主义依法开展的五项明列工作。 -/
 @[legal_model, legal_non_action] inductive CounterTerrorWork where
@@ -648,41 +654,62 @@ theorem art27_normal_religion_protected_and_cult_outlawed (f : ReligionAndCultFa
      ("资金监管", .financialSupervision)]
 
 @[legal_model] structure CounterTerrorFacts where
-  terrorismOrExtremismPresent : FactStatus
+  capacityBuildingCarriedOut : FactStatus
   workAuthorized : CounterTerrorWork → FactStatus
+  extremismPresent : FactStatus
+  terroristOrganizationIdentified : FactStatus
+  violentTerroristActivityOccurred : FactStatus
 
-@[legal_model] def art28CounterTerrorism : LegalModel (CounterTerrorFacts → FactStatus) :=
+@[legal_model] structure Art28Outcome where
+  capacityBuildingCompliant : FactStatus
+  allFiveWorksAuthorized : FactStatus
+  extremismOppositionTriggered : FactStatus
+  banTerroristOrgDutyTriggered : FactStatus
+  punishViolentTerrorismDutyTriggered : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art28CounterTerrorism : LegalModel (CounterTerrorFacts → Art28Outcome) :=
   art28CounterTerrorWorks.withExpected
     (fun f =>
-      f.terrorismOrExtremismPresent.and
-        (FactStatus.all (art28CounterTerrorWorks.expected.map f.workAuthorized)))
-    (conclusion := "存在恐怖主义或极端主义威胁且依法具备全部五项反恐工作机制时，完整触发第 28 条反恐处置与取缔义务。")
-    (scopeNote := "仅刻画第 28 条宏观能力与触发要件。")
+      { capacityBuildingCompliant := f.capacityBuildingCarriedOut
+        allFiveWorksAuthorized := FactStatus.all (art28CounterTerrorWorks.expected.map f.workAuthorized)
+        extremismOppositionTriggered := f.extremismPresent
+        banTerroristOrgDutyTriggered := f.terroristOrganizationIdentified
+        punishViolentTerrorismDutyTriggered := f.violentTerroristActivityOccurred })
+    (conclusion := "将第 28 条五项并列义务彻底分离：常态反恐能力建设、五类依法反恐工作机制完备性、反对极端主义、依法取缔已认定恐怖活动组织、严厉惩治暴力恐怖活动各自独立判定，五类工作授权不构成取缔组织或惩治暴恐的前置条件，仅有极端主义风险亦不自动推出存在可取缔恐怖活动组织。")
+    (scopeNote := "仅刻画第 28 条并列义务的独立边界，不以缺乏某项工作授权取消取缔组织或惩治暴恐义务。")
 
 theorem art28_counter_terrorism_iff (f : CounterTerrorFacts) :
-    (art28CounterTerrorism.expected f = .established ↔
-      f.terrorismOrExtremismPresent = .established ∧
-      (∀ w ∈ art28CounterTerrorWorks.expected, f.workAuthorized w = .established)) ∧
-    (art28CounterTerrorism.expected f = .negated ↔
-      f.terrorismOrExtremismPresent = .negated ∨
-      (∃ w ∈ art28CounterTerrorWorks.expected, f.workAuthorized w = .negated)) := by
-  change (f.terrorismOrExtremismPresent.and
-      (FactStatus.all (art28CounterTerrorWorks.expected.map f.workAuthorized)) = .established ↔ _) ∧
-    (f.terrorismOrExtremismPresent.and
-      (FactStatus.all (art28CounterTerrorWorks.expected.map f.workAuthorized)) = .negated ↔ _)
-  constructor
-  · rw [FactStatus.and_eq_established_iff, FactStatus.all_eq_established_iff]
+    (art28CounterTerrorism.expected f).capacityBuildingCompliant = f.capacityBuildingCarriedOut ∧
+    ((art28CounterTerrorism.expected f).allFiveWorksAuthorized = .established ↔
+      ∀ w ∈ art28CounterTerrorWorks.expected, f.workAuthorized w = .established) ∧
+    ((art28CounterTerrorism.expected f).allFiveWorksAuthorized = .negated ↔
+      ∃ w ∈ art28CounterTerrorWorks.expected, f.workAuthorized w = .negated) ∧
+    (art28CounterTerrorism.expected f).extremismOppositionTriggered = f.extremismPresent ∧
+    (art28CounterTerrorism.expected f).banTerroristOrgDutyTriggered = f.terroristOrganizationIdentified ∧
+    (art28CounterTerrorism.expected f).punishViolentTerrorismDutyTriggered = f.violentTerroristActivityOccurred := by
+  refine ⟨rfl, ?_, ?_, rfl, rfl, rfl⟩
+  · change FactStatus.all (art28CounterTerrorWorks.expected.map f.workAuthorized) = .established ↔ _
+    rw [FactStatus.all_eq_established_iff]
     constructor
-    · rintro ⟨ht, hw⟩; exact ⟨ht, fun w hmem => hw _ (List.mem_map_of_mem hmem)⟩
-    · rintro ⟨ht, hw⟩; refine ⟨ht, fun x hx => ?_⟩; rcases List.mem_map.mp hx with ⟨w, hmem, rfl⟩; exact hw w hmem
-  · rw [and_eq_negated_iff, all_eq_negated_iff]
+    · exact fun h w hmem => h _ (List.mem_map_of_mem hmem)
+    · intro h x hx; rcases List.mem_map.mp hx with ⟨w, hmem, rfl⟩; exact h w hmem
+  · change FactStatus.all (art28CounterTerrorWorks.expected.map f.workAuthorized) = .negated ↔ _
+    rw [all_eq_negated_iff]
     constructor
-    · rintro (ht | ⟨x, hx, hneg⟩)
-      · exact Or.inl ht
-      · rcases List.mem_map.mp hx with ⟨w, hmem, rfl⟩; exact Or.inr ⟨w, hmem, hneg⟩
-    · rintro (ht | ⟨w, hmem, hneg⟩)
-      · exact Or.inl ht
-      · exact Or.inr ⟨_, List.mem_map_of_mem hmem, hneg⟩
+    · rintro ⟨x, hx, hneg⟩; rcases List.mem_map.mp hx with ⟨w, hmem, rfl⟩; exact ⟨w, hmem, hneg⟩
+    · rintro ⟨w, hmem, hneg⟩; exact ⟨_, List.mem_map_of_mem hmem, hneg⟩
+
+/-- 第 28 条取缔组织及惩治暴恐与五类工作授权独立定理：
+（1）对已认定恐怖活动组织，即使五类反恐工作全部未获授权（或任一项未授权/未明），依法取缔义务仍为 `.established`；
+（2）仅有极端主义风险且五类工作齐备、尚无恐怖活动组织与暴恐活动时，取缔组织与惩治暴恐输出均为 `.negated`。 -/
+theorem art28_ban_and_punishment_independent_of_five_works (wAuth : CounterTerrorWork → FactStatus) :
+    (art28CounterTerrorism.expected ⟨.established, wAuth, .negated, .established, .negated⟩).banTerroristOrgDutyTriggered = .established ∧
+    (art28CounterTerrorism.expected ⟨.established, fun _ => .negated, .negated, .established, .established⟩).banTerroristOrgDutyTriggered = .established ∧
+    (art28CounterTerrorism.expected ⟨.established, fun _ => .negated, .negated, .established, .established⟩).punishViolentTerrorismDutyTriggered = .established ∧
+    (art28CounterTerrorism.expected ⟨.established, fun _ => .established, .established, .negated, .negated⟩).banTerroristOrgDutyTriggered = .negated ∧
+    (art28CounterTerrorism.expected ⟨.established, fun _ => .established, .established, .negated, .negated⟩).punishViolentTerrorismDutyTriggered = .negated :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 @[legal_model] structure SocialPublicSafetyFacts where
   disputeResolutionMechanism : FactStatus
@@ -925,29 +952,47 @@ theorem art32_frontier_security_iff (f : FrontierSecurityFacts) :
   threatenedOrInfringed : FactStatus
   measuresLawfulAndNecessary : FactStatus
 
-@[legal_model] def art33OverseasProtection : LegalModel (OverseasProtectionFacts → FactStatus) :=
+@[legal_model] structure Art33Outcome where
+  preventiveProtectionBasis : FactStatus
+  emergencyResponseBasis : FactStatus
+  deriving DecidableEq, Repr
+
+@[legal_model] def art33OverseasProtection : LegalModel (OverseasProtectionFacts → Art33Outcome) :=
   art33OverseasTargets.withExpected
     (fun f =>
       match f.target with
-      | none => .undetermined
+      | none => ⟨.undetermined, .undetermined⟩
       | some t =>
         let listed := FactStatus.ofBool (art33OverseasTargets.expected.contains t)
-        FactStatus.all [listed, f.threatenedOrInfringed, f.measuresLawfulAndNecessary])
-    (conclusion := "海外中国公民、组织、机构或国家海外利益面临威胁侵害且拟采取措施依法必要时，触发第 33 条海外保护依据。")
-    (scopeNote := "不替代驻在国主权与国际法领事规则。")
+        { preventiveProtectionBasis := listed.and f.measuresLawfulAndNecessary
+          emergencyResponseBasis := FactStatus.all [listed, f.threatenedOrInfringed, f.measuresLawfulAndNecessary] })
+    (conclusion := "区分第 33 条预防性保护（`preventiveProtectionBasis`，对象明确且措施依法必要时即成立，不以已发生具体威胁侵害为前提）与遇险应急响应（`emergencyResponseBasis`，另以存在现实威胁或侵害为要件）；措施不合法或不必要时两项均为否定。")
+    (scopeNote := "参照《领事保护与协助条例》第 3、18 条（2023-09-01 施行），日常海外安全预防指导不以针对个别对象的现实威胁为前提；不替代驻在国主权与国际法领事规则。")
 
 theorem art33_overseas_protection_iff (t : OverseasProtectedTarget) (th m : FactStatus) :
-    (art33OverseasProtection.expected ⟨some t, th, m⟩ = .established ↔
+    ((art33OverseasProtection.expected ⟨some t, th, m⟩).preventiveProtectionBasis = m) ∧
+    ((art33OverseasProtection.expected ⟨some t, th, m⟩).emergencyResponseBasis = .established ↔
       th = .established ∧ m = .established) ∧
-    (art33OverseasProtection.expected ⟨some t, th, m⟩ = .negated ↔
+    ((art33OverseasProtection.expected ⟨some t, th, m⟩).emergencyResponseBasis = .negated ↔
       th = .negated ∨ m = .negated) ∧
-    art33OverseasProtection.expected ⟨none, th, m⟩ = .undetermined := by
+    art33OverseasProtection.expected ⟨none, th, m⟩ = ⟨.undetermined, .undetermined⟩ := by
   have hmem : art33OverseasTargets.expected.contains t = true := by cases t <;> decide
-  refine ⟨?_, ?_, rfl⟩
+  refine ⟨?_, ?_, ?_, rfl⟩
+  · change (FactStatus.ofBool (art33OverseasTargets.expected.contains t)).and m = m
+    rw [hmem]
+    exact FactStatus.established_and m
   · change FactStatus.all [FactStatus.ofBool (art33OverseasTargets.expected.contains t), th, m] = .established ↔ _
     rw [hmem, FactStatus.all_eq_established_iff]; simp [FactStatus.ofBool]
   · change FactStatus.all [FactStatus.ofBool (art33OverseasTargets.expected.contains t), th, m] = .negated ↔ _
     rw [hmem, all_eq_negated_iff]; simp only [List.mem_cons, List.not_mem_nil, or_false, exists_eq_or_imp, exists_eq_left, FactStatus.ofBool, reduceCtorEq, false_or]
+
+/-- 第 33 条预防与应急对照回归定理：
+海外中国公民尚无具体威胁时，依法必要的日常安全指导仍享有预防性保护依据（`.established`），仅应急响应为 `.negated`；
+若措施不合法或不必要，则预防与应急两项均为 `.negated`。 -/
+theorem art33_preventive_without_threat_and_unlawful_barred :
+    art33OverseasProtection.expected ⟨some .chineseCitizen, .negated, .established⟩ = ⟨.established, .negated⟩ ∧
+    art33OverseasProtection.expected ⟨some .chineseCitizen, .established, .negated⟩ = ⟨.negated, .negated⟩ :=
+  ⟨rfl, rfl⟩
 
 @[legal_model] structure DynamicTaskFacts where
   socioEconomicDevelopmentNeed : FactStatus
@@ -970,12 +1015,18 @@ theorem art34_dynamic_task_iff (f : DynamicTaskFacts) :
 /-! ## 六、匿名临界回归样例 -/
 
 example :
-    (art27ReligionAndCults.expected ⟨.established, .established, .negated, .negated, .negated⟩) = (.established, .negated) := rfl
+    (art27ReligionAndCults.expected ⟨.established, .established, .negated, .negated, .negated⟩) =
+      ⟨.established, .negated, .negated, .negated⟩ := rfl
 
 example :
-    (art27ReligionAndCults.expected ⟨.established, .established, .negated, .negated, .established⟩) = (.negated, .established) := rfl
+    (art27ReligionAndCults.expected ⟨.established, .established, .negated, .established, .negated⟩) =
+      ⟨.established, .established, .negated, .negated⟩ := rfl
 
 example :
-    art33OverseasProtection.expected ⟨none, .established, .established⟩ = .undetermined := rfl
+    (art27ReligionAndCults.expected ⟨.established, .established, .negated, .negated, .established⟩) =
+      ⟨.negated, .negated, .negated, .established⟩ := rfl
+
+example :
+    art33OverseasProtection.expected ⟨none, .established, .established⟩ = ⟨.undetermined, .undetermined⟩ := rfl
 
 end CnLaw.Semantics.Constitutional.NationalSecurity.SecurityTasks
