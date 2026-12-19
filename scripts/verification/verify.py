@@ -671,13 +671,14 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle40.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle41.lean"))
     run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle42.lean"))
+    run_cmd(lean_cmd("lake env lean Tests/ConstitutionArticle43.lean"))
     run_cmd([sys.executable, "corpus/constitution-history/render_retained_paragraphs.py",
              "3:3", "4:1", "6:1", "6:2", "7:1", "31:1",
              "--article", "5", "--article", "8", "--article", "9", "--article", "10",
              "--article", "11", "--article", "12", "--article", "13", "--article", "14",
              "--article", "15", "--article", "16", "--article", "17", "--article", "18",
              "--article", "19", "--article", "20", "--article", "21", "--article", "22", "--article", "23",
-             "--article", "24", "--article", "25", "--article", "26", "--article", "27", "--article", "28", "--article", "29", "--article", "30", "--article", "32", "--article", "33", "--article", "34", "--article", "35", "--article", "36", "--article", "37", "--article", "38", "--article", "39", "--article", "40", "--article", "41", "--article", "42", "--check"])
+             "--article", "24", "--article", "25", "--article", "26", "--article", "27", "--article", "28", "--article", "29", "--article", "30", "--article", "32", "--article", "33", "--article", "34", "--article", "35", "--article", "36", "--article", "37", "--article", "38", "--article", "39", "--article", "40", "--article", "41", "--article", "42", "--article", "43", "--check"])
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
     run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
     run_cmd(lean_cmd("lake env lean Tests/EditionCommencementGaps.lean"))
