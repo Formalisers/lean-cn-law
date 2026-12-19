@@ -250,7 +250,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",19,0,"5","国家推广全国通用的普通话。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»"],"spans":[[0,12]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",20,0,"1","国家发展自然科学和社会科学事业，普及科学和技术知识，奖励科学研究成果和技术发明创造。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»"],"spans":[[0,8],[9,15],[16,20],[21,25],[26,34],[35,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",20,0,"1","国家发展自然科学和社会科学事业，普及科学和技术知识，奖励科学研究成果和技术发明创造。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»"],"spans":[[0,15],[16,25],[26,41]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",21,0,"1","国家发展医疗卫生事业，发展现代医药和我国传统医药，鼓励和支持农村集体经济组织、国家企业事业组织和街道组织举办各种医疗卫生设施，开展群众性的卫生活动，保护人民健康。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»"],"spans":[[0,10],[11,17],[18,24],[25,27],[28,38],[39,47],[48,54],[56,62],[63,68],[69,73],[74,76],[78,80]],"unmappedClauses":[]}
 
