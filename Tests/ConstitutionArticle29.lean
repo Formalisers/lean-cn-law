@@ -42,3 +42,14 @@ private def missions := constitutionalMissions.model.expected
    some buildDefenseInstitutions.defenseCapacity)
 #guard (buildDefenseInstitutions.model.expected.buildFor ⟨"differentActor"⟩) == ([], none)
 #guard armedForcesBelong.termEntries.any (fun entry => !entry.declaresTerm && entry.spelling == "武装力量")
+
+#guard armedForcesBelong.owningPrinciple.subject == armedForcesBelong.forces
+#guard armedForcesBelong.owningPrinciple.property.2.1 == armedForcesBelong.holder
+#guard (constitutionalMissions.scopeFor constitutionalMissions.forces).filter
+  (fun row => row.2.2.2 == some constitutionalMissions.effort) ==
+  [(.purpose, constitutionalMissions.publicService, constitutionalMissions.publicService,
+    some constitutionalMissions.effort)]
+#guard (buildDefenseInstitutions.dutiesWithContext buildDefenseInstitutions.state).filter
+  (fun row => row.1 == buildDefenseInstitutions.augment) ==
+  [(buildDefenseInstitutions.augment, buildDefenseInstitutions.defenseCapacity,
+    some buildDefenseInstitutions.defenseDomain)]
