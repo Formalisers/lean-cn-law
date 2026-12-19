@@ -36,7 +36,7 @@
 | --- | --- | --- |
 | 42–43 | 假币供给端与需求端 15 日拘留、1 万元上限及刑行分流；不知情运输/持有/使用不触发罚则；第 43 条“明知”是否修饰“购买”的多解释分歧。 | `art42_unwitting_transport_no_liability`, `art43_unwitting_purchase_divergence`, `art43_unwitting_hold_or_use_no_liability` |
 | 19, 44–45 | 非法使用人民币图样四项强制并处与 5 万元上限；代币票券替代目的与 20 万元上限；证出第 19 条“故意毁损人民币”在本法第七章缺乏直接罚则（实务援引《人民币管理条例》第 43 条）。 | `art44_fine_ceiling_boundary`, `art19_deliberate_destruction_lacks_direct_ch7_penalty`, `art45_purpose_and_ceiling_boundary` |
-| 46–47 | 对应第 32 条九项检查行为的特别法优先与兜底双罚制；证出 50 万元违法所得分界处下限连续而上限跃升 +50 万元（200 万至 250 万）的算术断崖；澄清第 32 条检查权与第 30 条贷款禁令无规范冲突；行政诉讼救济权。 | `art46_lex_specialis_preempts_residual`, `art46_upper_bound_500k_cliff`, `art46_sub_500k_fivefold_exceeds_cap`, `art32_art46_supervision_consistent_with_art30_ban`, `art47_litigation_right_iff` |
+| 46–47 | 对应第 32 条九项检查行为的特别法优先与兜底双罚制；除 50 万元分界相邻点外，对任意行为类别、违法所得及犯罪标志全称锁定两档完整输出（单位上下限、责任人员 5 万–50 万区间、没收标记与刑责，显性复验 60 万元得单位 60 万–300 万元并排除高档上限封死于 250 万元的错误变体）；澄清第 32 条检查权与第 30 条贷款禁令无规范冲突；行政诉讼救济权。 | `art46_lex_specialis_preempts_residual`, `art46_upper_bound_500k_cliff`, `art46_sub_500k_fivefold_exceeds_cap`, `art46SupervisoryPenalty_full_tiers`, `art46_600k_and_high_tier_uncapped_check`, `art32_art46_supervision_consistent_with_art30_ban`, `art47_litigation_right_iff` |
 | 48–51 | 央行内部违法与外部强令违法追责（致损方触发赔偿）；证出第 29 条财政透支/包销国债禁令未列入第 48–49 条专项追责清单；工作人员泄密与贪污渎职的刑行互斥分流。 | `art48_compensation_requires_loss`, `art49_coercion_requires_art30_breach`, `art50_criminal_and_discipline_split`, `art51_misconduct_split`, `ch4_art29_not_in_art48_or_art49_special_triggers` |
 
 #### 4. `CnLaw.Semantics.Economic.CentralBankAndBankingSupervision.BankingSupervisionOrg`（`cn_05_035` 第一、二、六章）
@@ -61,8 +61,8 @@
 | 条款 | 建模核心与关键边界 | 公开证明 |
 | --- | --- | --- |
 | 43 | 监管人员七类失职行为（第 1 款）与贪污泄密含个人隐私（第 2 款）在“构成犯罪”时行政处分适用条件的条内不对称。 | `art43_para1_vs_para2_criminal_gate_asymmetry` |
-| 44–45 | 无照设立/非法经营强制取缔与非犯罪 50 万元分界罚款；四类持牌机构重大违法 50 万元分界罚款与停业吊销加重条件；两处 50 万元分界处上限均跃升 +50 万元，且第 44 条与第 45 条在构成犯罪时行政罚款前置条件表述不对称。 | `art44_upper_bound_500k_cliff`, `art45_cliff_and_escalation`, `art44_vs_art45_criminal_fine_text_asymmetry` |
-| 46–49 | 第 46 条六类违法全五分量全称刻画（强制立即责令改正、本条自身明文未单列没收、20 万–50 万立即罚款、情节特别严重或逾期不改时可选停业整顿/吊销许可证、刑责严格绑定构罪要件；复验虚假报表一般情形与特别严重但不构罪情形）与第 47 条未按规定报送报表“先责令改正、逾期才罚 10 万–30 万”对比；第 48 条第 2 项个人 5 万–50 万罚款受“机构行为尚不构成犯罪”阻断而第 1/3 项不受此限；第 49 条须以监管人员依法履职为前提。 | `art46_immediate_fine_and_escalation`, `art47_cure_safe_harbor_vs_art46_immediate_fine`, `art48_item2_barred_when_institution_crime`, `art49_unlawful_inspection_no_obstruction_liability` |
+| 44–45 | 无照设立/非法经营强制取缔与非犯罪 50 万元分界罚款；四类持牌机构重大违法 50 万元分界罚款与停业吊销加重条件；两处 50 万元分界处上限均跃升 +50 万元，且第 44 条与第 45 条在构成犯罪时行政罚款前置条件表述不对称；并补齐两条款低/高两档全分量全称刻画。 | `art44_upper_bound_500k_cliff`, `art44UnauthorizedBankingPenalty_spec`, `art45_cliff_and_escalation`, `art45MajorInstitutionalPenalty_spec`, `art44_vs_art45_criminal_fine_text_asymmetry` |
+| 46–49 | 第 46 条六类违法全五分量全称刻画（强制立即责令改正、本条自身明文未单列没收、20 万–50 万立即罚款、情节特别严重或逾期不改时可选停业整顿/吊销许可证、刑责严格绑定构罪要件；复验虚假报表一般情形与特别严重但不构罪情形）与第 47 条未按规定报送报表“先责令改正、逾期才罚 10 万–30 万”对比；第 48 条第 2 项个人 5 万–50 万罚款受“机构行为尚不构成犯罪”阻断而第 1/3 项不受此限（含全分量全称刻画）；第 49 条须以监管人员依法履职为前提。 | `art46_immediate_fine_and_escalation`, `art47_cure_safe_harbor_vs_art46_immediate_fine`, `art48_item2_barred_when_institution_crime`, `art48PersonalMeasureEligibility_spec`, `art49_unlawful_inspection_no_obstruction_liability` |
 | 跨法对照 | 证明央行法第 46 条与银监法第 44、45 条 50 万元罚款断崖完全同构；两法信息共享机制对称；境外管辖边界差；兼职禁令中“基金会”列举差异。 | `cross_law_500k_penalty_cliff_uniformity`, `cross_law_info_sharing_symmetry`, `cross_law_overseas_jurisdiction_delta`, `cross_law_moonlighting_foundation_delta` |
 
 ### 待法学复核线索说明

@@ -276,6 +276,63 @@ theorem art46_sub_500k_fivefold_exceeds_cap (b : Art32InspectionBehavior) (g : N
   refine ⟨?_, by omega⟩
   simp [art46SupervisoryPenalty, hnot, hpos]
 
+/-- 第 46 条全分量全称双档定理：
+对任意第 32 条行为类别 `b`、任意违法所得 `g : Nat`（单位：分）及任意犯罪标志 `c : Bool`：
+1. 特别法律、行政法规有处罚规定时恒转交特别规定；
+2. 特别处罚不存在且无违法所得（`g = 0`）或违法所得不足 50 万元（`0 < g < 50,000,000`）时，
+   单位罚款恒锁定 `[50,000,000, 200,000,000]`、责任人员罚款恒锁定 `[5,000,000, 50,000,000]`、
+   没收标记严格为 `decide (0 < g)`、刑责严格为 `c`；
+3. 特别处罚不存在且违法所得 50 万元以上（`50,000,000 ≤ g`）时，
+   单位罚款恒锁定 `[g, 5 * g]`（一倍以上五倍以下，不封顶于 250 万元）、责任人员罚款恒锁定 `[5,000,000, 50,000,000]`、
+   没收标记为 `true`、刑责严格为 `c`。 -/
+theorem art46SupervisoryPenalty_full_tiers (b : Art32InspectionBehavior) (g : Nat) (c : Bool) :
+    art46SupervisoryPenalty.expected b true g c = .deferToSpecialLawOrReg ∧
+    (g < 50000000 →
+      art46SupervisoryPenalty.expected b false g c =
+        .pbocResidualPenalty ⟨50000000, 200000000⟩ ⟨5000000, 50000000⟩ (decide (0 < g)) c) ∧
+    (g = 0 →
+      art46SupervisoryPenalty.expected b false g c =
+        .pbocResidualPenalty ⟨50000000, 200000000⟩ ⟨5000000, 50000000⟩ false c) ∧
+    (0 < g → g < 50000000 →
+      art46SupervisoryPenalty.expected b false g c =
+        .pbocResidualPenalty ⟨50000000, 200000000⟩ ⟨5000000, 50000000⟩ true c) ∧
+    (50000000 ≤ g →
+      art46SupervisoryPenalty.expected b false g c =
+        .pbocResidualPenalty ⟨g, 5 * g⟩ ⟨5000000, 50000000⟩ true c) := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_⟩
+  · intro hlt
+    have hnot : ¬ (50000000 ≤ g) := by omega
+    simp [art46SupervisoryPenalty, hnot]
+  · intro hz
+    subst hz
+    simp [art46SupervisoryPenalty]
+  · intro hpos hlt
+    have hnot : ¬ (50000000 ≤ g) := by omega
+    simp [art46SupervisoryPenalty, hnot, hpos]
+  · intro hge
+    have hpos : 0 < g := by omega
+    simp [art46SupervisoryPenalty, hge, hpos]
+
+/-- 第 46 条 60 万元高档复验与“上限封死在 250 万元”错误变体排除定理：
+1. 违法所得 60 万元（`60,000,000` 分）、无特别处罚且未构罪时，单位罚款为 60 万至 300 万元
+   （`60,000,000` 至 `300,000,000` 分）、责任人员 5 万至 50 万元、没收所得为真、刑责为假；
+2. 已有特别处罚规定时，即便违法所得 60 万元仍优先转交特别规定；
+3. 对任意严格高于 50 万元的违法所得 `g > 50,000,000`，高档单位罚款上限 `5 * g` 严格大于
+   `max g 250,000,000`，显性排除将高档上限封死在 250 万元的错误实现。 -/
+theorem art46_600k_and_high_tier_uncapped_check (b : Art32InspectionBehavior) (c : Bool) :
+    art46SupervisoryPenalty.expected b false 60000000 false =
+      .pbocResidualPenalty ⟨60000000, 300000000⟩ ⟨5000000, 50000000⟩ true false ∧
+    art46SupervisoryPenalty.expected b true 60000000 c = .deferToSpecialLawOrReg ∧
+    (∀ g : Nat, 50000000 < g →
+      art46SupervisoryPenalty.expected b false g c ≠
+        .pbocResidualPenalty ⟨g, Nat.max g 250000000⟩ ⟨5000000, 50000000⟩ true c) := by
+  refine ⟨by simp [art46SupervisoryPenalty], rfl, ?_⟩
+  intro g hgt heq
+  have hge : 50000000 ≤ g := by omega
+  have hpos : 0 < g := by omega
+  simp [art46SupervisoryPenalty, hge, hpos, Nat.max_def] at heq
+  split at heq <;> omega
+
 /-- 澄清自动初筛候选（第 32 条 vs 第 30 条）：第 32 条第 1 款涵盖的检查监督权与第 46 条行政处罚权，
 对象均为外部市场主体的违规行为，与第 30 条对央行自身发放贷款的禁令属于不同规范维度，不存在规范冲突。 -/
 theorem art32_art46_supervision_consistent_with_art30_ban (b : Art32InspectionBehavior) :

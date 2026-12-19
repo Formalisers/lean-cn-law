@@ -141,6 +141,30 @@ theorem art44_upper_bound_500k_cliff :
       some ⟨true, true, false, none⟩ := by
   decide
 
+/-- 第 44 条全分量全称双档刻画：对任意擅自设立/非法经营标志、违法所得 `g` 与犯罪标志 `c`，
+完整锁定不触发、构罪移送及非犯罪下低档（`< 50 万元`）与高档（`≥ 50 万元`，一倍至五倍）全部四个输出字段。 -/
+theorem art44UnauthorizedBankingPenalty_spec (u il : Bool) (g : Nat) (c : Bool) :
+    (u = false → il = false → art44UnauthorizedBankingPenalty.expected u il g c = none) ∧
+    ((u = true ∨ il = true) → c = true →
+      art44UnauthorizedBankingPenalty.expected u il g c =
+        some ⟨true, true, false, none⟩) ∧
+    ((u = true ∨ il = true) → c = false → g < 50000000 →
+      art44UnauthorizedBankingPenalty.expected u il g c =
+        some ⟨true, false, decide (0 < g), some ⟨50000000, 200000000⟩⟩) ∧
+    ((u = true ∨ il = true) → c = false → 50000000 ≤ g →
+      art44UnauthorizedBankingPenalty.expected u il g c =
+        some ⟨true, false, true, some ⟨g, 5 * g⟩⟩) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro hu hil; simp [art44UnauthorizedBankingPenalty, hu, hil]
+  · intro hor hc
+    rcases hor with rfl | rfl <;> simp [art44UnauthorizedBankingPenalty, hc]
+  · intro hor hc hlt
+    have hnot : ¬ (50000000 ≤ g) := by omega
+    rcases hor with rfl | rfl <;> simp [art44UnauthorizedBankingPenalty, hc, hnot]
+  · intro hor hc hge
+    have hpos : 0 < g := by omega
+    rcases hor with rfl | rfl <;> simp [art44UnauthorizedBankingPenalty, hc, hge, hpos]
+
 /-- 第 45 条明列的银行业金融机构四类重大行政违法行为。 -/
 @[legal_model, legal_non_action] inductive Art45Violation where
   | unapprovedBranchEstablishment
@@ -202,6 +226,31 @@ theorem art45_cliff_and_escalation (v : Art45Violation) (s o c : Bool) :
   · simp [art45MajorInstitutionalPenalty]
   · simp [art45MajorInstitutionalPenalty]
   · cases s <;> cases o <;> simp [art45MajorInstitutionalPenalty]
+
+/-- 第 45 条全分量全称双档刻画：对任意四类违法、违法所得 `g` 及特别严重/逾期不改/构罪标志，
+完整锁定责令改正、没收违法所得、低档/高档（一倍至五倍）罚款区间、停业吊销授权及刑事责任全部五项字段。 -/
+theorem art45MajorInstitutionalPenalty_spec (v : Art45Violation) (g : Nat) (s o c : Bool) :
+    (g < 50000000 →
+      art45MajorInstitutionalPenalty.expected v g s o c =
+        { orderRectification := true
+          confiscateIllegalGain := decide (0 < g)
+          fineRange := ⟨50000000, 200000000⟩
+          maySuspendOrRevokeLicense := s || o
+          criminalProsecution := c }) ∧
+    (50000000 ≤ g →
+      art45MajorInstitutionalPenalty.expected v g s o c =
+        { orderRectification := true
+          confiscateIllegalGain := true
+          fineRange := ⟨g, 5 * g⟩
+          maySuspendOrRevokeLicense := s || o
+          criminalProsecution := c }) := by
+  constructor
+  · intro hlt
+    have hnot : ¬ (50000000 ≤ g) := by omega
+    simp [art45MajorInstitutionalPenalty, hnot]
+  · intro hge
+    have hpos : 0 < g := by omega
+    simp [art45MajorInstitutionalPenalty, hge, hpos]
 
 /-- **条间不对称定理（第 44 条 vs 第 45 条刑行罚款前置条件差异）**：
 在违法所得 50 万元且构成犯罪时，第 44 条明文将没收与罚款限定于“尚不构成犯罪”（返回 `none`），
@@ -358,6 +407,25 @@ theorem art48_item2_barred_when_institution_crime :
     art48PersonalMeasureEligibility.expected true false .warningAndPersonalFine =
       (true, some ⟨5000000, 50000000⟩) := by
   decide
+
+/-- 第 48 条全分量全称刻画：对任意机构违法、机构构罪标志与三类个人处分措施，完整锁定可用性与个人罚款区间。 -/
+theorem art48PersonalMeasureEligibility_spec (violated instCrime : Bool) (m : Art48PersonalMeasure) :
+    (violated = false → art48PersonalMeasureEligibility.expected violated instCrime m = (false, none)) ∧
+    (violated = true → m = .orderInstitutionalDiscipline →
+      art48PersonalMeasureEligibility.expected violated instCrime m = (true, none)) ∧
+    (violated = true → m = .disqualificationAndIndustryBan →
+      art48PersonalMeasureEligibility.expected violated instCrime m = (true, none)) ∧
+    (violated = true → m = .warningAndPersonalFine → instCrime = true →
+      art48PersonalMeasureEligibility.expected violated instCrime m = (false, none)) ∧
+    (violated = true → m = .warningAndPersonalFine → instCrime = false →
+      art48PersonalMeasureEligibility.expected violated instCrime m =
+        (true, some ⟨5000000, 50000000⟩)) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro hv; simp [art48PersonalMeasureEligibility, hv]
+  · intro hv hm; simp [art48PersonalMeasureEligibility, hv, hm]
+  · intro hv hm; simp [art48PersonalMeasureEligibility, hv, hm]
+  · intro hv hm hc; simp [art48PersonalMeasureEligibility, hv, hm, hc]
+  · intro hv hm hc; simp [art48PersonalMeasureEligibility, hv, hm, hc]
 
 /-- 第 49 条：阻碍银行业监督管理机构工作人员依法执行检查、调查职务的治安与刑事责任分流。
 返回 `(是否由公安机关给予治安管理处罚, 是否依法追究刑事责任)`。 -/
