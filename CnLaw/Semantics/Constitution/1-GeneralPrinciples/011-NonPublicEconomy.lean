@@ -691,12 +691,12 @@ formalized_article article11
               model_word encourage : ObjectId := ⟨"cn.constitution.art11.encourage"⟩
                 at_slot ⟨`encourage, .coordination⟩ =>
                   { explanation := "促进发展，并不决定具体资助。", value := .term encourage }
-          | PUNCT "、"
+          | PUNCT "、" []
           | VERB "支持" .conj =>
               model_word support : ObjectId := ⟨"cn.constitution.art11.support"⟩
                 at_slot ⟨`support, .coordination⟩ =>
                   { explanation := "与鼓励、引导共用发展对象。", value := .term support }
-          | CCONJ "和"
+          | CCONJ "和" []
           | VERB "引导" .conj =>
               model_word guide : ObjectId := ⟨"cn.constitution.art11.guide"⟩
                 at_slot ⟨`guide, .coordination⟩ =>
@@ -715,18 +715,23 @@ formalized_article article11
                     at_slot ⟨`promotionEconomy, .nominal⟩ =>
                     { explanation := "本分支的经济对象，与另一分支分别由树定位。", value := .term promotionEconomy }
               , { formalization := fun node => use_term marketComponent.nonPublicEconomyTerm => node }
-            | PART "的"
+            | PART "的" []
           | NOUN "发展" =>
               model_word development : ObjectId := ⟨"cn.constitution.art11.nonPublicDevelopment"⟩
                 at_slot ⟨`development, .nominal⟩ =>
                   { explanation := "三项促进动作共同指向发展，不要求发展结果已经发生。", value := .term development }
-      | PUNCT "，"
+      | PUNCT "，" []
       -- AI 层级原文：动词短语｜并对非公有制经济依法实行监督和管理
       | VERB .conj
         | ADV "并"
         -- AI 层级原文：介词短语·修饰｜对非公有制经济
         | ADP .adjunction
-          | ADP "对"
+          | ADP "对" =>
+              model_word regulatorTarget : ((ObjectId → FactStatus) → ObjectId → FactStatus) :=
+                (fun classification economy => classification economy)
+                at_slot ⟨`regulatorTarget, .modifier⟩ =>
+                  { explanation := "依法监管指向本分支的经济对象，不读取另一分支的发展结果。",
+                    value := .term regulatorTarget }
           -- AI 层级原文：名词短语｜非公有制经济
           | NOUN
             | ADJ "非公有制" =>
@@ -739,7 +744,13 @@ formalized_article article11
             , { formalization := fun node => use_term marketComponent.nonPublicEconomyTerm => node }
         -- AI 层级原文：介词短语·修饰｜依法
         | ADP .adjunction
-          | ADP "依"
+          | ADP "依" =>
+              model_word accordingTo :
+                ((ObjectId → ObjectId → ObjectId → FactStatus) → ObjectId → ObjectId → ObjectId → FactStatus) :=
+                (fun evidence implementation behavior basis => evidence implementation behavior basis)
+                at_slot ⟨`accordingTo, .modifier⟩ =>
+                  { explanation := "分别核对监督、管理的法律依据；两项不能互借，也不约束促进发展。",
+                    value := .term accordingTo }
           | NOUN "法" =>
               model_word legalBasis : ObjectId := ⟨"cn.constitution.art11.legalBasis"⟩
                 at_slot ⟨`legalBasis, .modifier⟩ =>
@@ -754,7 +765,7 @@ formalized_article article11
               model_word supervise : ObjectId := ⟨"cn.constitution.art11.supervise"⟩
                 at_slot ⟨`supervise, .coordination⟩ =>
                   { explanation := "对非公有制经济依法实施监督。", value := .term supervise }
-          | CCONJ "和"
+          | CCONJ "和" []
           | VERB "管理" .conj =>
               model_word manage : ObjectId := ⟨"cn.constitution.art11.manage"⟩
                 at_slot ⟨`manage, .coordination⟩ =>
@@ -786,15 +797,17 @@ formalized_article article11
                   promoteAndSupervise.supervisionEconomy
                 let implementation ← checked branch ⟨`implementation, .predicate⟩ "实行"
                   promoteAndSupervise.implementation
+                let regulated ← checked branch ⟨`regulatorTarget, .modifier⟩ "对" promoteAndSupervise.regulatorTarget
+                let lawful ← checked branch ⟨`accordingTo, .modifier⟩ "依" promoteAndSupervise.accordingTo
                 let basis ← (checked branch ⟨`legalBasis, .modifier⟩ "法" promoteAndSupervise.legalBasis)
                 let superviseId ← (checked branch ⟨`supervise, .coordination⟩ "监督" promoteAndSupervise.supervise)
                 let manageId ← (checked branch ⟨`manage, .coordination⟩ "管理" promoteAndSupervise.manage)
                 let inForce := if who == stateId then inScope else .negated
                 let promotion := (inForce.and (nonPublic promotesEconomy)).and (promotes promotesEconomy target)
-                let supervision := inForce.and (nonPublic regulatesEconomy)
+                let supervision := inForce.and (regulated nonPublic regulatesEconomy)
                 return ([(.duty, encourageId, promotion), (.duty, supportId, promotion), (.duty, guideId, promotion)],
-                   [(.duty, superviseId, supervision.and (byLaw implementation superviseId basis)),
-                    (.duty, manageId, supervision.and (byLaw implementation manageId basis))])
+                   [(.duty, superviseId, supervision.and (lawful byLaw implementation superviseId basis)),
+                    (.duty, manageId, supervision.and (lawful byLaw implementation manageId basis))])
               ) => node }
     | PUNCT "。"
 

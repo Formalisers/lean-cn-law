@@ -225,3 +225,9 @@ private def otherRightsAt (edition : Edition) (rightsStatus interestsStatus : Fa
 -- Unknown development scope affects every promotion duty, not either regulatory duty.
 #guard (competenceExamples .amended2018 .established .established .undetermined).any (fun (promotion, regulation) =>
   promotion.all (·.2.2 == .undetermined) && regulation.all (·.2.2 == .established))
+
+-- The two supervision actions must each read their own legal evidence.
+#guard [CnLaw.Organization.FactStatus.established, .negated, .undetermined].all (fun a =>
+  [CnLaw.Organization.FactStatus.established, .negated, .undetermined].all (fun b =>
+    (competenceExamples .amended2018 a b .established).any (fun (promotion, regulation) =>
+      promotion.all (·.2.2 == .established) && regulation.map (·.2.2) == [a, b])))
