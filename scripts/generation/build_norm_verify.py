@@ -848,6 +848,21 @@ def projection_inventory(check: dict) -> dict | None:
     return {"owner": check["ownerImport"], "key": check["projectionKey"]}
 
 
+# The four Article 2 enumerations still run. Three changed their result types
+# to the actual node identities. Never let one OrganRef check pay for both
+# organ membership and the exercise relation on the same quotation.
+SOVEREIGNTY_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»"
+_OLD_ACTION = "CnLaw.Semantics.Shared.ActionVocabulary.Action"
+_MATTER = STATE_NAMESPACE + "PublicManagementMatter"
+SOVEREIGNTY_REPLACEMENTS = {
+    ("1", "List CnLaw.Objects.ObjectId"): "List " + STATE_NAMESPACE + "StatePrinciple",
+    ("2", "List (CnLaw.Organization.OrgRef × CnLaw.Objects.ObjectId)"):
+        f"List (CnLaw.Organization.OrgRef × {_OLD_ACTION})",
+    ("3", f"List (CnLaw.Objects.ObjectId × {_MATTER})"):
+        f"List\n  ({_OLD_ACTION} ×\n    {_MATTER})",
+}
+
+
 def missing_projection_inventory(previous: list[dict], current: list[dict],
                                  affected: set[str]) -> list[str]:
     def key(row):
@@ -861,11 +876,17 @@ def missing_projection_inventory(previous: list[dict], current: list[dict],
     replacements = dict(SENTENCE_REPLACEMENTS.values())
     for row in current:
         k = row["key"]
-        if (row["owner"] != STATE_NATURE_OWNER or not spare[key(row)] or len(k) != 8
-                or k[:4] != ["cn_01_001", "2018-03-11", 1, 0] or k[-1] != "typedSentence"
-                or k[-2] not in replacements):
+        if not spare[key(row)] or len(k) != 8:
             continue
-        legacy = key({"key":k[:6] + [replacements[k[-2]], "enumeration"]})
+        if (row["owner"] == STATE_NATURE_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 1, 0]
+                and k[-1] == "typedSentence" and k[-2] in replacements):
+            old_type = replacements[k[-2]]
+        elif (row["owner"] == SOVEREIGNTY_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 2, 0]
+              and k[-1] == "enumeration" and (k[4], k[-2]) in SOVEREIGNTY_REPLACEMENTS):
+            old_type = SOVEREIGNTY_REPLACEMENTS[k[4], k[-2]]
+        else:
+            continue
+        legacy = key({"key": k[:6] + [old_type, "enumeration"]})
         if missing[legacy]:
             missing[legacy] -= 1
             spare[key(row)] -= 1

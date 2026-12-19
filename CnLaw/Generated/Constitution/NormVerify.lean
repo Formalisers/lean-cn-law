@@ -4221,7 +4221,7 @@ end
     CnLaw.Semantics.Constitution.LocalOrgans.localCongressNames
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"3","人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。","List\n  (CnLaw.Semantics.Shared.ActionVocabulary.Action ×\n    CnLaw.Semantics.Constitution.StateInstitutions.PublicManagementMatter)","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"3","人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。","List (CnLaw.Objects.ObjectId × CnLaw.Semantics.Constitution.StateInstitutions.PublicManagementMatter)","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
@@ -4237,7 +4237,7 @@ end
     CnLaw.Semantics.Constitution.StateInstitutions.statePowerOrganRefsProjection
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"2","人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。","List (CnLaw.Organization.OrgRef × CnLaw.Semantics.Shared.ActionVocabulary.Action)","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"2","人民行使国家权力的机关是全国人民代表大会和地方各级人民代表大会。","List (CnLaw.Organization.OrgRef × CnLaw.Objects.ObjectId)","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
@@ -4245,7 +4245,7 @@ end
     CnLaw.Semantics.Constitution.StateInstitutions.statePowerExerciseProjection
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。","List CnLaw.Semantics.Constitution.StateInstitutions.StatePrinciple","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»","key":["cn_01_001","2018-03-11",2,0,"1","中华人民共和国的一切权力属于人民。","List CnLaw.Objects.ObjectId","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions

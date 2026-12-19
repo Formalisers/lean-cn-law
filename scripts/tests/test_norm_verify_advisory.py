@@ -724,6 +724,29 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertNotIn("Fixture.Comparator.checkedEvidence Fixture.second", driver)
         self.assertNotIn("Fixture.Comparator.checkedEvidence Fixture.other", driver)
 
+    def test_article_two_node_identities_preserve_one_exact_enumeration_each(self):
+        from generation import build_norm_verify as v
+        owner = v.SOVEREIGNTY_OWNER
+        def missing(old, new):
+            return len(v.missing_projection_inventory(old, new, {owner}))
+        for (paragraph, new_type), old_type in v.SOVEREIGNTY_REPLACEMENTS.items():
+            prefix = ["cn_01_001", "2018-03-11", 2, 0, paragraph, "fixture"]
+            old = dict(owner=owner, key=prefix + [old_type, "enumeration"])
+            new = dict(owner=owner, key=prefix + [new_type, "enumeration"])
+            self.assertEqual(missing([old], [new]), 0)
+            self.assertEqual(missing([old, old], [new]), 1)
+            self.assertEqual(missing([old, new], [new]), 1)
+            self.assertEqual(missing([new], [old]), 1)
+            self.assertEqual(missing([old], [dict(new, owner="Other")]), 1)
+            for i in range(8):
+                changed = new["key"].copy()
+                changed[i] = "other"
+                self.assertEqual(missing([old], [dict(new, key=changed)]), 1)
+        organs = dict(owner=owner, key=prefix[:4] + ["2", "fixture", "List CnLaw.Organization.OrgRef", "enumeration"])
+        exercise = dict(owner=owner, key=organs["key"][:6] +
+                        [f"List (CnLaw.Organization.OrgRef × {v._OLD_ACTION})", "enumeration"])
+        self.assertEqual(missing([organs, exercise], [organs, organs]), 1)
+
     def test_typed_sentence_replaces_only_one_exact_reviewed_aspect(self):
         from generation import build_norm_verify as v
         for history, (reviewed, legacy) in v.SENTENCE_REPLACEMENTS.items():
