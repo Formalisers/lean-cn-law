@@ -36,7 +36,9 @@ formalized_article article37
         -- AI 层级原文：名词短语｜中华人民共和国公民
         | NOUN
           | PROPN "中华人民共和国" =>
-              use_term stateNature.prcTerm => ClauseTree.writtenToken .PROPN spelling
+              use_term stateNature.prcTerm =>
+                model_word country : OrgId := defineCitizenship.citizenshipState =>
+                  { explanation := "公民所属国家复用第三十三条。", value := .term country }
           | NOUN "公民" =>
               use_term protectListedOwnership.citizenTerm =>
                 model_word root_field citizenForFreedom :
@@ -44,7 +46,8 @@ formalized_article article37
                   defineCitizenship.model.expected.recognition =>
                   { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
                     value := .term citizenForFreedom }
-        | PART "的" []
+        | PART "的",
+          { explanation := "公民是人身自由的享有者。", value := .term personalFreedomInviolable.citizenForFreedom }
       -- AI 层级原文：名词短语｜人身自由
       | NOUN export_term personalFreedomTerm
         | NOUN "人身" =>
@@ -57,8 +60,10 @@ formalized_article article37
                 value := .term personalFreedom }
     -- AI 层级原文：动词短语｜不受侵犯
     | VERB
-      | ADV "不"
-      | AUX "受"
+      | ADV "不",
+        { explanation := "否定侵犯。", value := .term personalFreedomInviolable.inviolability }
+      | AUX "受",
+        { explanation := "人身自由是受保护对象。", value := .term personalFreedomInviolable.personalFreedom }
       | VERB "侵犯" =>
           model_word inviolability : NKind := .right =>
             { explanation := "「不受侵犯」确认权利，不预先认定个案构成侵犯。", value := .term inviolability }
@@ -71,7 +76,12 @@ formalized_article article37
                 effect := (personalFreedomInviolable.inviolability, personalFreedomInviolable.personalFreedom) } =>
             model_phrase protectedSphere :
               (PropertyAttribution ObjectId ObjectId) :=
-              ⟨personalFreedomInviolable.personalFreedom, personalFreedomInviolable.personalSphere⟩ => node }
+              ⟨personalFreedomInviolable.personalFreedom, personalFreedomInviolable.personalSphere⟩ =>
+            model_phrase protectedFor :
+              (ObjectId → FactStatus → (ObjectId → OrgId → ObjectId → FactStatus) → FactStatus) :=
+              (fun person scope identity =>
+                entitlement.activeStatus (scope, identity person personalFreedomInviolable.country
+                  defineCitizenship.citizenClass)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何公民，非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕。
@@ -96,7 +106,7 @@ formalized_article article37
       | S
         | ADP "非经"
           , { explanation := "「经」引出程序方式；「非」否定下列程序是否整体满足。",
-              value := .fromSyntax }
+              value := .term arrestProtection.arrestModality }
         -- AI 层级原文：从句｜人民检察院批准或者决定或者人民法院决定
         | S
           -- AI 层级原文：从句｜人民检察院批准或者决定
@@ -113,14 +123,16 @@ formalized_article article37
                     ⟨"cn.constitution.art37.procuratorateApproval"⟩ =>
                       { explanation := "人民检察院批准逮捕这一授权路径；具体批准行为另证。"
                         value := .term procuratorateApproval  }
-              | CCONJ "或者" []
+              | CCONJ "或者",
+                { explanation := "检察院的批准、决定择一。", value := .term arrestProtection.authorizationRoutes }
               | VERB "决定" .conj condition_input procuratorateDecision =>
                   model_word root_field procuratorateDecision : ObjectId :=
                     ⟨"cn.constitution.art37.procuratorateDecision"⟩ =>
                       { explanation := "人民检察院决定逮捕这一授权路径，与批准并列而非同一动作。"
                         value := .term procuratorateDecision  }
               , { description := "检察院批准和检察院决定择一。", conditionGrouping := some .any }
-          | CCONJ "或者"
+          | CCONJ "或者",
+            { explanation := "检察院的两条路径与法院决定择一。", value := .term arrestProtection.authorizationRoutes }
           -- AI 层级原文：从句｜人民法院决定
           | S .conj
             | PROPN "人民法院" =>
@@ -142,8 +154,10 @@ formalized_article article37
         | PUNCT "，"
         -- AI 层级原文：动词短语｜并由公安机关执行
         | VERB
-          | ADV "并"
-          | ADP "由"
+          | ADV "并",
+            { explanation := "执行条件与授权条件须共同满足。", value := .term arrestProtection.publicSecurityExecution }
+          | ADP "由",
+            { explanation := "指定执行机关。", value := .term arrestProtection.publicSecurityOrganization }
           | PROPN "公安机关" =>
               model_word root_field publicSecurityOrganization : OrgType := publicSecurityType =>
                 { explanation := "复用宪法第一百四十条提到的公安机关类别；具体执行机关另核。",
@@ -159,8 +173,10 @@ formalized_article article37
       | PUNCT "，"
       -- AI 层级原文：动词短语｜不受逮捕
       | VERB
-        | ADV "不"
-        | AUX "受"
+        | ADV "不",
+          { explanation := "欠缺法定程序时禁止逮捕。", value := .term arrestProtection.arrestModality }
+        | AUX "受",
+          { explanation := "受逮捕的对象是本句公民。", value := .term arrestProtection.arrest }
         | VERB "逮捕" =>
             model_word root_field arrest : ObjectId :=
               ⟨"cn.constitution.art37.arrest"⟩ =>
@@ -168,7 +184,22 @@ formalized_article article37
                 value := .term arrest }
         , { description := "没有合法的批准、决定路径或没有公安机关执行时，不得逮捕；不由此确定具体逮捕程序或责任。",
             formalization := fun node =>
-              model_phrase root_field arrestModality : NKind := .prohibition => node }
+              model_phrase root_field arrestModality : NKind := .prohibition =>
+              model_phrase arrestInputs :
+                (FactStatus → ObjectId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                  (ObjectId → ObjectId → ObjectId → FactStatus) →
+                  (ObjectId → ObjectId → OrgType → ObjectId → FactStatus) →
+                  FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus × FactStatus) :=
+                (fun scope person event identity occurs procedure =>
+                  let forCase := procedure person event
+                  let procuratorate := forCase arrestProtection.procuratorateOrganization
+                  (scope, identity person defineCitizenship.citizenClass,
+                   occurs person event arrestProtection.arrest,
+                   procuratorate arrestProtection.procuratorateApproval,
+                   procuratorate arrestProtection.procuratorateDecision,
+                   forCase arrestProtection.courtOrganization arrestProtection.courtDecision,
+                   forCase arrestProtection.publicSecurityOrganization arrestProtection.publicSecurityExecution)) =>
+                node }
       , { formalization := fun node => node.withClauseLink .conditional (some 0) (some 2) }
     | PUNCT "。"
 
@@ -190,12 +221,14 @@ formalized_article article37
           | VERB "拘禁" condition_input detentionAction =>
               model_word root_field detentionAction : ObjectId := ⟨"cn.constitution.art37.detention"⟩ =>
                 { explanation := "拘禁行为；是否非法另由证据核定。", value := .term detentionAction }
-        | CCONJ "和"
+        | CCONJ "和",
+          { explanation := "连接两类独立禁止的行为。", value := .term prohibitDetentionAndSearch.detentionModality }
         -- AI 层级原文：动词短语｜以其他方法非法剥夺或者限制公民的人身自由
         | VERB .conj
           -- AI 层级原文：介词短语·修饰｜以其他方法
           | ADP .adjunction
-            | ADP "以"
+            | ADP "以",
+              { explanation := "引入方式限定。", value := .term prohibitDetentionAndSearch.otherMeans }
             -- AI 层级原文：名词短语｜其他方法
             | NOUN
               | ADJ "其他" =>
@@ -219,7 +252,8 @@ formalized_article article37
                     { explanation := "剥夺公民的人身自由；其他方法与非法性另证。", value := .term deprivationAction }
               , { description := "「剥夺」是并列行为中的第一项，备选读法可只由此项承接「以其他方法」。",
                   syntaxRef := some `deprivationOnly }
-            | CCONJ "或者"
+            | CCONJ "或者",
+              { explanation := "剥夺和限制择一，均以人身自由为对象。", value := .term prohibitDetentionAndSearch.libertyObject }
             -- AI 层级原文：动词短语｜限制
             | VERB .conj
               | VERB "限制" condition_input restrictionAction =>
@@ -237,7 +271,8 @@ formalized_article article37
                       defineCitizenship.model.expected.recognition =>
                       { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
                         value := .term citizenForDeprivation }
-              | PART "的" []
+              | PART "的",
+                { explanation := "公民的人身自由。", value := .term prohibitDetentionAndSearch.citizenForDeprivation }
             -- AI 层级原文：名词短语｜人身自由
             | NOUN
               | NOUN "人身" =>
@@ -302,7 +337,8 @@ formalized_article article37
                     defineCitizenship.model.expected.recognition =>
                     { explanation := "沿用第三十三条第一款的公民身份认定；缺证不作否定。",
                       value := .term citizenForSearch }
-            | PART "的" []
+            | PART "的",
+              { explanation := "搜查对象为公民的身体。", value := .term prohibitDetentionAndSearch.citizenForSearch }
           | NOUN "身体" =>
               model_word searchObject : ObjectId :=
                 ⟨"cn.constitution.art37.body"⟩ =>
@@ -319,7 +355,23 @@ formalized_article article37
                     inScope.and (citizen.and (search.and unlawfulSearch))
                   blocked := fun _ => .negated
                   effect := (prohibitDetentionAndSearch.searchModality,
-                    prohibitDetentionAndSearch.body) } => node }
+                    prohibitDetentionAndSearch.body) } =>
+              model_phrase evidenceFor :
+                (ObjectId → ObjectId → (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                  ObjectId → FactStatus) :=
+                (fun person event evidence key =>
+                  let lookup := evidence person event key
+                  if key == prohibitDetentionAndSearch.searchAction ||
+                     key == prohibitDetentionAndSearch.unlawfulSearch then lookup body
+                  else if key == prohibitDetentionAndSearch.detentionAction ||
+                          key == prohibitDetentionAndSearch.unlawfulDetention then lookup person
+                  else if key == prohibitDetentionAndSearch.otherMeans then
+                    lookup prohibitDetentionAndSearch.otherCategory
+                  else if key == prohibitDetentionAndSearch.deprivationAction ||
+                          key == prohibitDetentionAndSearch.restrictionAction ||
+                          key == prohibitDetentionAndSearch.unlawfulOther then
+                    lookup prohibitDetentionAndSearch.personalFreedom
+                  else .undetermined) => node }
     | PUNCT "。"
 
 /-- Inputs from the case. The procedural formula and scope come from the selected
@@ -753,4 +805,107 @@ private def detentionVersusDeprivation (action : CnLaw.Objects.ObjectId) (method
 #guard personalFreedomInviolable.protectedSphere.subject == personalFreedomInviolable.personalFreedom
 #guard prohibitDetentionAndSearch.libertyScope.subject == personalFreedomInviolable.personalFreedom
 #guard prohibitDetentionAndSearch.libertyScope.property == personalFreedomInviolable.personalSphere
+
+-- 固定程序事实的 81 组仍保留。这里把外层效力、身份和逮捕事实全部放开，
+-- 并用独立的右结合公式检查实际编译结果。失败的编译不可能等于 .ok。
+private theorem authorizationAssoc (a b c : FactStatus) :
+    (a.or b).or c = a.or (b.or c) := by
+  cases a <;> cases b <;> cases c <;> rfl
+
+private theorem arrestAll (scope citizen arrest a b c execution : FactStatus) :
+    (arrestRuleFromTree.map fun rule =>
+      rule.activeStatus (scope, citizen, arrest, a, b, c, execution)) =
+    .ok (scope.and (citizen.and (arrest.and ((a.or (b.or c)).and execution).not))) := by
+  rw [← authorizationAssoc, ← FactStatus.and_established (scope.and _)]
+  rfl
+
+private theorem arrestNationalityAll (scope person nationality arrest a b c execution : FactStatus) :
+    arrestStatusFromNationality scope person nationality arrest a b c execution =
+    .ok (scope.and ((person.and nationality).and (arrest.and ((a.or (b.or c)).and execution).not))) := by
+  have h : arrestProtection.model.expected.citizenForArrest.activeStatus
+      (.established, person, nationality) = person.and nationality := by
+    cases person <;> cases nationality <;> rfl
+  rw [← h]
+  exact arrestAll scope _ arrest a b c execution
+
+-- 固定前三项后，程序四项可按「存在任一路径且公安执行」的三态归类。
+-- 用同一证据状态的批准、否定的两项决定、肯定的执行作代表，不合并未知与否定。
+private theorem arrestRepresentative (scope citizen arrest a b c execution : FactStatus) :
+    let run := fun x y z w => arrestRuleFromTree.map fun rule =>
+      rule.activeStatus (scope, citizen, arrest, x, y, z, w)
+    let key := (a.or (b.or c)).and execution
+    run a b c execution = run key .negated .negated .established := by
+  dsimp only
+  rw [arrestAll, arrestAll]
+  generalize (a.or (b.or c)).and execution = key
+  cases key <;> rfl
+
+#print axioms arrestRepresentative
+#print axioms arrestNationalityAll
+
+open CnLaw.Objects CnLaw.Semantics.Constitution
+private def person37 : ObjectId := ⟨"case.person"⟩
+private def event37 : ObjectId := ⟨"case.arrest"⟩
+#guard statuses.all fun status =>
+  personalFreedomInviolable.protectedFor person37 .established
+    (fun who country kind => if who == person37 && country == StateInstitutions.stateNature.subject.id &&
+       kind == PrivateProperty.protectListedOwnership.citizen then status else .undetermined) == status
+
+private def procedure37 (record : ObjectId) (issuer : OrgType) (act : ObjectId)
+    (execution : FactStatus) : ArrestFacts :=
+  arrestProtection.arrestInputs .established person37 event37
+    (fun who kind => .ofBool (who == person37 && kind == PrivateProperty.protectListedOwnership.citizen))
+    (fun who event key => .ofBool (who == person37 && event == event37 && key == secondSentence.arrest))
+    (fun who event org key =>
+      if who != person37 || event != record then .undetermined
+      else if org == publicSecurityType && key == secondSentence.publicSecurityExecution then execution
+      else .ofBool (org == issuer && key == act))
+
+#guard procedure37 event37 peopleProcuratorateType secondSentence.procuratorateApproval .established ==
+  (.established, .established, .established, .established, .negated, .negated, .established)
+#guard procedure37 event37 peopleProcuratorateType secondSentence.procuratorateDecision .established ==
+  (.established, .established, .established, .negated, .established, .negated, .established)
+#guard procedure37 event37 peopleCourtType secondSentence.courtDecision .established ==
+  (.established, .established, .established, .negated, .negated, .established, .established)
+-- 此处肯定的是逮捕禁令适用，错误机关的行为不能满足程序条件。
+#guard arrestRule.any fun active =>
+  let check := fun org act => active (procedure37 event37 org act .established)
+  check peopleCourtType secondSentence.procuratorateApproval == .established &&
+  check peopleProcuratorateType secondSentence.courtDecision == .established &&
+  check publicSecurityType secondSentence.procuratorateDecision == .established &&
+  active (procedure37 person37 peopleCourtType secondSentence.courtDecision .established) == .undetermined &&
+  statuses.all fun status =>
+    active (procedure37 event37 peopleCourtType secondSentence.courtDecision status) == status.not
+
+open prohibitDetentionAndSearch in
+private def selected37 (action target record : ObjectId) (method : FactStatus)
+    (choice : Option Lean.Name) :=
+  article37ConductStatusForEvidence .established .established
+    (evidenceFor person37 event37 fun who event key object =>
+      if who != person37 || event != record then .undetermined
+      else if key == otherMeans then
+        if object == otherCategory then method else .undetermined
+      else if key == action || key == unlawfulOther || key == unlawfulSearch || key == unlawfulDetention then
+        if object == target then .established else .undetermined
+      else .negated) choice
+
+open prohibitDetentionAndSearch in
+#guard statuses.all fun method =>
+  let query := selected37 restrictionAction personalFreedom event37 method
+  (query none).toOption == some (method, .negated) &&
+  (query (some `onlyDeprivation)).toOption == some (.established, .negated) &&
+  (selected37 deprivationAction personalFreedom event37 method (some `onlyDeprivation)).toOption ==
+    some (method, .negated) &&
+  (selected37 detentionAction person37 event37 method none).toOption == some (.established, .negated) &&
+  (selected37 searchAction body event37 method (some `onlyDeprivation)).toOption == some (.negated, .established)
+open prohibitDetentionAndSearch in
+#guard (selected37 searchAction personalFreedom event37 .established none).toOption ==
+  some (.negated, .undetermined)
+open prohibitDetentionAndSearch in
+#guard (selected37 searchAction body person37 .established none).toOption ==
+  some (.undetermined, .undetermined)
+open prohibitDetentionAndSearch in
+#guard match selected37 restrictionAction personalFreedom event37 .negated (some `absent) with
+  | .error .unknownCandidate => true
+  | _ => false
 CNLAW-END-TESTS -/

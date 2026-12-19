@@ -340,11 +340,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",36,0,"4","宗教团体和宗教事务不受外国势力的支配。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»"],"spans":[[0,18]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"1","中华人民共和国公民的人身自由不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[7,9],[10,14],[16,18]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"1","中华人民共和国公民的人身自由不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,18]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"2","任何公民，非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,4],[7,14],[16,18],[20,26],[29,35],[38,40]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"2","任何公民，非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行，不受逮捕。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,4],[5,26],[27,35],[36,40]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"3","禁止非法拘禁和以其他方法非法剥夺或者限制公民的人身自由，禁止非法搜查公民的身体。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,6],[8,16],[18,22],[23,27],[28,36],[37,39]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",37,0,"3","禁止非法拘禁和以其他方法非法剥夺或者限制公民的人身自由，禁止非法搜查公民的身体。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»"],"spans":[[0,27],[28,39]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",38,0,"1","中华人民共和国公民的人格尊严不受侵犯。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»"],"spans":[[7,9],[10,14],[16,18]],"unmappedClauses":[]}
 
