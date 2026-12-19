@@ -172,19 +172,19 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",9,0,"2","禁止任何组织或者个人用任何手段侵占或者破坏自然资源。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"],"spans":[[0,25]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"1","城市的土地属于国家所有。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,2],[3,11]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"1","城市的土地属于国家所有。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,11]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"2","农村和城市郊区的土地，除由法律规定属于国家所有的以外，属于集体所有；宅基地和自留地、自留山，也属于集体所有。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,2],[3,7],[8,10],[13,23],[27,33],[34,37],[38,41],[42,45],[47,53]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"2","农村和城市郊区的土地，除由法律规定属于国家所有的以外，属于集体所有；宅基地和自留地、自留山，也属于集体所有。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,10],[11,26],[27,33],[34,41],[42,45],[46,53]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"3","国家为了公共利益的需要，可以依照法律规定对土地实行征收或者征用并给予补偿。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,8],[9,11],[12,20],[21,27],[29,31],[32,36]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"3","国家为了公共利益的需要，可以依照法律规定对土地实行征收或者征用并给予补偿。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,11],[12,36]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","任何组织或者个人不得侵占、买卖或者以其他形式非法转让土地。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,4],[6,12],[13,15],[18,28]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","任何组织或者个人不得侵占、买卖或者以其他形式非法转让土地。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,12],[13,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","任何组织或者个人不得侵占、买卖或者以其他形式非法转让土地。土地的使用权可以依照法律的规定转让。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,4],[6,12],[13,15],[18,28],[29,31],[32,41],[42,46]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","任何组织或者个人不得侵占、买卖或者以其他形式非法转让土地。土地的使用权可以依照法律的规定转让。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,12],[13,28],[29,46]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","土地的使用权可以依照法律的规定转让。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,2],[3,12],[13,17]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"4","土地的使用权可以依照法律的规定转让。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,17]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"5","一切使用土地的组织和个人必须合理地利用土地。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,6],[7,9],[10,16],[17,21]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",10,0,"5","一切使用土地的组织和个人必须合理地利用土地。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"],"spans":[[0,21]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",11,0,"1","在法律规定范围内的个体经济、私营经济等非公有制经济，是社会主义市场经济的重要组成部分。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»"],"spans":[[1,7],[9,13],[14,18],[19,25],[27,35],[36,42]],"unmappedClauses":[]}
 

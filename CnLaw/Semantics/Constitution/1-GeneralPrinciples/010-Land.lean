@@ -367,14 +367,18 @@ formalized_article article10
                 model_word taking : ObjectId := ⟨"cn.constitution.art10.expropriation"⟩ =>
                     { explanation := "2004 年进入本款的独立方式，不与「征用」同一建模。",
                       value := .term taking }
-            | CCONJ "或者"
-              , { explanation := "权力可依征收或征用任一方式判断。", value := .term FactStatus.or }
+            | CCONJ "或者" =>
+                model_word eitherMode : (FactStatus → FactStatus → FactStatus) :=
+                  FactStatus.or =>
+                  { explanation := "权力可依征收或征用任一方式判断。", value := .term eitherMode }
             | VERB "征用" .conj =>
                 model_word requisition : ObjectId := acquireLand.earlierRequisition =>
                     { explanation := "沿用此前的征用；2004 年起与征收为两个独立选项。"
                       value := .term requisition }
-          | ADV "并"
-            , { explanation := "任一方式依法实施后才触发本款补偿判断。", value := .term FactStatus.and }
+          | ADV "并" =>
+              model_word compensationWhenExercised : (FactStatus → FactStatus → FactStatus) :=
+                FactStatus.and =>
+                { explanation := "任一方式依法实施后才触发本款补偿判断。", value := .term compensationWhenExercised }
           -- AI 层级原文：动词短语｜给予补偿
           | VERB
             | VERB "给予" =>
@@ -449,8 +453,10 @@ formalized_article article10
           | VERB "出租" =>
               model_word rental : ObjectId := ⟨"cn.constitution.art10.rental"⟩ =>
                   { explanation := "旧版在禁止动作中另列出租；新版不在此单列。", value := .term rental }
-        | CCONJ "或者"
-          , { explanation := "任一被禁止行为均可满足行为条件，末项另须非法。", value := .term FactStatus.or }
+        | CCONJ "或者" =>
+            model_word eitherConduct : (FactStatus → FactStatus → FactStatus) :=
+              FactStatus.or =>
+              { explanation := "任一被禁止行为均可满足行为条件，末项另须非法。", value := .term eitherConduct }
         -- AI 层级原文：动词短语｜以其他形式非法转让
         | VERB .conj bind_selected otherMeans := (mannerOf alternativeManner mannerHead transfer)
           -- AI 层级原文：介词短语·修饰｜以其他形式
@@ -755,6 +761,10 @@ private def printings10 :=
         ((e == .enacted1982) == (other == .enacted1982))
 
 -- 旧版不能以征收代征用；新版任一方式均须目的和法律依据，补偿另核实施。
+example : acquireLand.eitherMode = FactStatus.or := rfl
+example : acquireLand.compensationWhenExercised = FactStatus.and := rfl
+example : prohibitLandTransfer.eitherConduct = FactStatus.or := rfl
+
 private def states10 := [FactStatus.established, .negated, .undetermined]
 #guard printings10.all fun e =>
   (acquireLand.modelAt e).any fun model =>
