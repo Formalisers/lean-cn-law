@@ -845,6 +845,22 @@ private def isRetainedSupervisionPinUse (env : Environment) (user target : Name)
     `CnLaw.Semantics.Constitution.SupervisionCommissions.courtRenumbering,
     `CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionVersionAt].contains user
 
+/-- Keep the driver's full module set and the iteration state of each scan.
+Each independent unit gets Lean's normal command budget. Check the limit
+even when its last operation did not enter the elaborator. -/
+private structure AuditUnits (ρ : Type) where
+  items : ρ
+
+private def auditUnit {α : Type} (work : MetaM α) : MetaM α :=
+  withCurrHeartbeats do
+    let result ← work
+    Core.checkSystem "auditSemantics"
+    return result
+
+private instance {ρ α : Type} [ForIn MetaM ρ α] : ForIn MetaM (AuditUnits ρ) α where
+  forIn units init visit := ForIn.forIn units.items init fun item state =>
+    auditUnit (visit item state)
+
 unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (advisory : Bool := false) (strictValidity : Bool := false)
     (structures : List NormSemanticsPilot.SourceStructure := [])
     (completeSources : List NormSemanticsPilot.CompleteSourceEvidence := [])
@@ -863,7 +879,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   let mut antiBypassIssues : Std.HashMap String (Array String) := {}
   let mut strictErrors : Array String := #[]
   let mut families : Array FamilyOwner := #[]
-  for i in [:env.header.moduleNames.size] do
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
     for decl in editionFamilyTag.ext.getModuleEntries env i do
@@ -936,7 +952,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
     unless tid.isEmpty do
       registeredInstruments := registeredInstruments.insert tid
       registeredTitles := addRegisteredTitle registeredTitles tid title
-  for i in [:env.header.moduleNames.size] do
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
     for decl in modelTag.ext.getModuleEntries env i do
@@ -1009,7 +1025,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   let reviewed := CnLaw.Generated.ValidityEvents.reviewed
   let mut checkedEvents : Array (String × Provision) := #[]
   let mut mixedClaims : Array (String × Provision × Name) := #[]
-  for decl in roots do
+  for decl in AuditUnits.mk roots do
     let m := moduleOf env decl
     unless selectedModules.contains m do continue
     let modelType ← Meta.whnf (← getConstInfo decl).type
@@ -1071,7 +1087,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   -- Find source/interpretation-bound, typed adapters from local action types
   -- to the common abstraction. Merely importing Shared is not evidence.
   let mut actionAdapters : Std.HashMap Name (Array Name) := {}
-  for decl in roots do
+  for decl in AuditUnits.mk roots do
     let modelType ← Meta.whnf (← getConstInfo decl).type
     let target ← Meta.forallTelescope modelType.getAppArgs[0]! fun xs result => do
       if xs.size != 1 then return none
@@ -1090,7 +1106,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   let constructorCache : ConstructorCache ← IO.mkRef {}
   let mut mapped : Std.HashSet Name := {}
   let mut mappedConstructors : Std.HashSet Name := {}
-  for i in [:env.header.moduleNames.size] do
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
     for decl in modelTag.ext.getModuleEntries env i do
@@ -1174,7 +1190,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
           incomplete := incomplete.insert m ((incomplete.getD m #[]).push s!"{decl}: enumeration mapping must reference a complete model in the same topic")
   -- Independent review descriptors have their own classification, and their
   -- dependent target must be the exact complete legal model in the same topic.
-  for i in [:env.header.moduleNames.size] do
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
     for decl in projectionTag.ext.getModuleEntries env i do
@@ -1220,7 +1236,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   let mut organizationNames : Std.HashMap String (Array (CnLaw.Organization.OrgRef × Name)) := {}
   let mut distinctions : List (CnLaw.Organization.OrgId × CnLaw.Organization.OrgId) := []
   let mut organizationUses : Std.HashMap Name (Array Name) := {}
-  for i in [:env.header.moduleNames.size] do
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
     for decl in organizationDistinctionTag.ext.getModuleEntries env i do
@@ -1246,8 +1262,8 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       if selectedModules.contains m then
         newOrganizationIssues := newOrganizationIssues.insert m ((newOrganizationIssues.getD m #[]).push
           s!"{decl}: organization use must reference a complete local EnumerationMapping")
-  let temporalOwners ← temporalOrganizationOwners env
-  for i in [:env.header.moduleNames.size] do
+  let temporalOwners ← auditUnit <| temporalOrganizationOwners env
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     if !ordinary m then continue
     for decl in organizationTag.ext.getModuleEntries env i do
@@ -1309,7 +1325,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   -- AI: Typed words of a versioned ordered mapping already have a proof that
   -- their text reconstructs the exact bound clause. Register their canonical
   -- identity here, not as a second Norm model or an unrelated raw key.
-  for (decl, info) in env.constants do
+  for (decl, info) in AuditUnits.mk env.constants do
     let m := moduleOf env decl
     unless ordinary m do continue
     unless (versionedComponentsTag.getParam? env decl).isSome do continue
@@ -1362,7 +1378,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
   -- label, its typed meaning must reference the defined organ/category. A local
   -- enum is permitted, but it must project to the common organization reference.
   -- Other words are not guessed to be legal organization names.
-  for i in [:env.header.moduleNames.size] do
+  for i in AuditUnits.mk [:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!.toString
     unless selectedModules.contains m do continue
     for decl in modelTag.ext.getModuleEntries env i do
@@ -1394,7 +1410,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
             if let some (owner, _) := organizationKeys.get? (``CnLaw.Organization.OrgId, id.key) then
               unless temporalOwners.contains owner do
                 logWarning m!"deprecated organization word '{name}' at {decl}: its mapped organization {owner} still has only an OrgId. The reference itself remains valid."
-  for decl in roots do
+  for decl in AuditUnits.mk roots do
     let c ← getConstInfo decl
     let m := moduleOf env decl
     let modelType ← Meta.whnf c.type
@@ -1407,7 +1423,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
       if meaningType.isAppOf ``List && !mapped.contains decl then
         incomplete := incomplete.insert m ((incomplete.getD m #[]).push s!"{decl}: missing complete EnumerationMapping")
   let covered := dependencies env roots
-  let judgmentCovered ← meaningDependencies env roots
+  let judgmentCovered ← auditUnit <| meaningDependencies env roots
   let mut rootModules : Std.HashSet String := {}
   for root in roots do
     rootModules := rootModules.insert (moduleOf env root)
@@ -1427,7 +1443,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
     match m with
       | some m => (m, n, c) :: rows
       | none => rows
-  for (m, n, c) in constants do
+  for (m, n, c) in AuditUnits.mk constants do
     if selectedModules.contains m then
       byModule := byModule.insert m ((byModule.getD m #[]).push (n, c))
     if ordinary m then
@@ -1464,7 +1480,7 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
     let key := name.toString
     if selectedModules.contains key then
       moduleIndex := moduleIndex.insert key ((moduleIndex.getD key #[]).push name)
-  for m in modules do
+  for m in AuditUnits.mk modules do
     let before := errors.size
     errors := errors ++ incomplete.getD m #[]
     let independent := validityIncomplete.getD m #[]

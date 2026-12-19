@@ -324,11 +324,18 @@ namespace {namespace}
 end {namespace}
 """
         left, right = "CnLaw.Semantics.Shared.OrgOwnerA", "CnLaw.Semantics.Shared.OrgOwnerB"
-        results = self.audit_edition_cases([(left, owner("OrgOwnerA")), (right, owner("OrgOwnerB"))],
-                                            [([left], False), ([right], False)])
+        results = self.audit_edition_cases(
+            [(left, owner("OrgOwnerA")), (right, owner("OrgOwnerB"))],
+            [([left], False), ([right], False), ([left, right], False), ([right, left], False)])
         for result in results:
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("duplicate organization key", result.stdout + result.stderr)
+        # A separate computation budget must not isolate the owners or stop
+        # the scan after the first failing module.
+        for result, order in zip(results[2:], ([left, right], [right, left])):
+            reports = [line.split(":")[0] for line in result.stdout.splitlines()
+                       if line.startswith("ARCHITECTURE ")]
+            self.assertEqual(reports, [f"ARCHITECTURE REVIEW {name}" for name in order])
 
     def test_registered_organization_names_require_reused_typed_roles(self):
         owner = "CnLaw.Semantics.Shared.KnownOrganization"
