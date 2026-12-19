@@ -136,7 +136,22 @@ def compareArticle (snapshot : NormSemanticsPilot.Snapshot) (articles : List Com
   rows.filter fun (source, _) => source.provision.article == .ordinary 3
 
 open CnLawNormVerify.CheckedAspect
-export CnLawNormVerify.CheckedAspect (regressions checkedEvidence describe)
+export CnLawNormVerify.CheckedAspect (describe)
+
+/-- The enumeration checks preserve their separate coverage contributions.
+A field match alone cannot supply evidence for a missing or conflicting relation. -/
+private def agrees (source : LawSource.SourceText) (snapshot : Snapshot) : Bool :=
+  let rows := compareArticle snapshot normverify_compiled_articles normverify_simple_effects
+    normverify_relational_effects
+  (rows.filter (·.1 == source)).map Prod.snd == [.agrees]
+
+def checkedEvidence {α β : Type} [DecidableEq β] (model : LegalModel α)
+    (aspect : Aspect model β) (snapshot : Snapshot) : List RecordEvidence :=
+  if agrees model.reading.source snapshot then CheckedAspect.checkedEvidence model aspect snapshot else []
+
+def regressions {α β : Type} [DecidableEq β] (model : LegalModel α)
+    (aspect : Aspect model β) (snapshot : Snapshot) : List Bool :=
+  agrees model.reading.source snapshot :: CheckedAspect.regressions model aspect snapshot
 
 private def first := democraticCentralismHistory.ruleAt ⟨.amended2018, by decide⟩
 private def second := representativeOriginHistory.ruleAt ⟨.amended2018, by decide⟩

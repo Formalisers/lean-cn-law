@@ -923,6 +923,16 @@ private def compareRelations (base : Snapshot) (models : List CompiledRelation)
   (⟨`CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism, ⟨.purpose, none⟩⟩ ::
     relations)).map Prod.snd == [.unavailable, .agrees, .agrees, .agrees]
 
+-- Matching subject and predicate strings cannot establish the three relations.
+private def simpleThird : CompiledEffect :=
+  ⟨`CnLaw.Semantics.Constitution.StateInstitutions.stateOrganAccountability, ⟨.procedure⟩⟩
+
+#guard results snapshot (simpleThird :: effects) ==
+  [.agrees, .unavailable, .agrees, .unavailable]
+#guard [relations, relations.filter (·.sentence != simpleThird.sentence)].all fun candidates =>
+  (compareArticle snapshot compiled (simpleThird :: effects) candidates).map Prod.snd ==
+    [.agrees, .agrees, .unavailable, .agrees]
+
 -- The literal subject/predicate split differs in paragraphs 2 and 4.
 -- Retain that observation alongside the explicit extractor field convention.
 #guard compareRelations snapshot relations .syntax == [.differs, .agrees, .differs]
@@ -950,6 +960,9 @@ private def changeFields (edit : Norm → Norm) : Snapshot :=
   List.replicate 3 .differs
 #guard compareRelations (changeFields fun r => { r with kind := .power }) relations ==
   List.replicate 3 .differs
+
+#guard !(checkedEvidence accountability classes snapshot).isEmpty
+#guard (checkedEvidence accountability classes (changeFields fun r => { r with exc := ["unsupported"] })).isEmpty
 
 -- Earlier editions have a model, but no independent historical snapshot here.
 -- Never treat the current edition's records as proof for a previous version.
