@@ -881,6 +881,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-Retir
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.Permits
