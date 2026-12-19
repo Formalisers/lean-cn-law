@@ -918,6 +918,27 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
             self.assertIn(reviewed,driver)
             self.assertIn("Fixture.rule",driver)
 
+    def test_only_selected_guarantee_receives_a_typed_projection(self):
+        from generation import build_norm_verify as v
+        owner = "CnLaw.Semantics.Constitution.StateOwnershipEconomy."
+        sentence = owner + "protectEconomy"
+        model = dict(module=v.ECONOMY_OWNER, kind="realized_positions", registration="registered",
+                     law="cn_01_001", edition="2018-03-11", article=7, suffix=0,
+                     paragraph="1", quotation="fixture", declaration=owner + "article7.reviewProjection",
+                     sentence=sentence, retainedReader=sentence + ".modelInEdition", selectionIndex=5,
+                     selectionEditions=["v1", "v2", "v3", "v4", "2004-03-14", "2018-03-11"],
+                     mappedText=[{"kind": "ordered"}])
+        check = v.sentence_projection(model, "Fixture.snapshot")
+        self.assertEqual(check["arguments"][1]["declaration"], v.ECONOMY_CHECK + ".guarantee")
+        self.assertIn(check["function"], v.REQUIRED_PROJECTION_FUNCTIONS)
+        first = owner + "economicRole"
+        self.assertIsNone(v.sentence_projection(dict(model, sentence=first,
+                          retainedReader=first + ".modelInEdition"), "Fixture.snapshot"))
+        self.assertIsNone(v.sentence_projection(dict(model, edition="2004-03-14",
+                          selectionIndex=4), "Fixture.snapshot"))
+        with self.assertRaises(ValueError):
+            v.sentence_projection(dict(model, selectionIndex=4), "Fixture.snapshot")
+
     def test_new_sentence_checks_are_scoped_without_legacy_substitutions(self):
         from generation import build_norm_verify as v
         table = v.SENTENCE_CHECKS[v.ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0]

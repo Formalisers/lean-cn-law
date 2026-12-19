@@ -35,6 +35,7 @@ import CnLawNormVerify.ConstitutionSovereignty
 import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
 import CnLawNormVerify.ConstitutionRuleOfLaw
+import CnLawNormVerify.ConstitutionEconomy
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
@@ -66,6 +67,7 @@ import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.HistoricalOrganization
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 import CnLawNational.N.Constitution.S001
 import CnLawNational.S.Constitution.S001
 
@@ -140,11 +142,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",6,0,"2","国家在社会主义初级阶段，坚持公有制为主体、多种所有制经济共同发展的基本经济制度，坚持按劳分配为主体、多种分配方式并存的分配制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»"],"spans":[[0,11],[12,20],[21,39],[40,49],[50,63]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国家保障国有经济的巩固和发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,11],[12,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国家保障国有经济的巩固和发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国有经济，即社会主义全民所有制经济，是国民经济中的主导力量。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,4],[5,6],[10,17],[18,24],[25,29]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国有经济，即社会主义全民所有制经济，是国民经济中的主导力量。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,4],[5,17],[18,29]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国有经济，即社会主义全民所有制经济，是国民经济中的主导力量。国家保障国有经济的巩固和发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,4],[5,6],[10,17],[18,24],[25,29],[30,41],[42,44]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",7,0,"1","国有经济，即社会主义全民所有制经济，是国民经济中的主导力量。国家保障国有经济的巩固和发展。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"],"spans":[[0,4],[5,17],[18,29],[30,44]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",8,0,"1","农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"],"spans":[[0,2],[4,6],[7,9],[10,12],[13,16],[18,20],[21,25],[27,42]],"unmappedClauses":[]}
 
@@ -9024,4 +9026,12 @@ end
   (CnLawNormVerify.ConstitutionEthnicRelations.regressions
     (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelInEdition 5)
     CnLawNormVerify.ConstitutionEthnicRelations.protection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»","key":["cn_01_001","2018-03-11",7,0,"1","国家保障国有经济的巩固和发展。","CnLawNormVerify.ConstitutionEconomy.guarantee","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEconomy.regressions
+    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelInEdition 5)
+    CnLawNormVerify.ConstitutionEconomy.guarantee
     NormSemanticsPilot.constitution)

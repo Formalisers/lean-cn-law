@@ -862,7 +862,13 @@ ETHNIC_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-Ethni
 ETHNIC_CHECK = "CnLawNormVerify.ConstitutionEthnicRelations"
 RULE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"
 RULE_CHECK = "CnLawNormVerify.ConstitutionRuleOfLaw"
+ECONOMY_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"
+ECONOMY_CHECK = "CnLawNormVerify.ConstitutionEconomy"
 SENTENCE_CHECKS = {
+    (ECONOMY_OWNER, "cn_01_001", "2018-03-11", 7, 0): {
+        "CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelInEdition":
+            ECONOMY_CHECK + ".guarantee",
+    },
     # The pursuit duty is reported as a difference, never as verified coverage.
     (RULE_OWNER, "cn_01_001", "2018-03-11", 5, 0): {
         f"CnLaw.Semantics.Constitution.RuleOfLaw.{sentence}.modelAt": f"{RULE_CHECK}.{review}"
@@ -1364,7 +1370,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
-        "CnLawNormVerify/ConstitutionRuleOfLaw.lean",
+        "CnLawNormVerify/ConstitutionRuleOfLaw.lean", "CnLawNormVerify/ConstitutionEconomy.lean",
         "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ConstitutionEthnicRelations.lean",
         "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
@@ -1546,7 +1552,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
                 if check.get("comparisonImport"):
                     comparator = check["comparisonImport"]
                     imports.append(comparator)
-                    if comparator == RULE_CHECK:
+                    if comparator in (RULE_CHECK, ECONOMY_CHECK):
                         reports.add((comparator, lean_name(b["declaration"])))
                     reviewed = lean_name(check["arguments"][1]["declaration"])
                     claim = f"({comparator}.checkedEvidence {model} {reviewed} {name})"

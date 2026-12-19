@@ -25,9 +25,8 @@ formalized_article article7
            let [subject, head] := operated ++ owned | none
            let [mode] := copula ++ apposition | none
            guard (head == ownershipEconomyHead && allPeopleHolder == publicOwnershipFoundation.allPeopleOwner &&
-             socialist == stateNature.ideology && nationalScope == stateNature.subject.id &&
-             leadingCharacter != leading)
-           let relation := withinEconomy context leading leadershipLink
+             socialist == stateNature.ideology && nationalScope == stateNature.subject.id)
+           let relation := withinEconomy scopedForce.subject scopedForce.property.1 leadershipLink
            return (subject, mode, ownership, (relation.subject, relation.property.1, relation.property.2)) })
     -- AI 层级原文：名词短语｜国营经济
     | NOUN through .amended1988 collect_selected operated export_term stateRunEconomyTerm
@@ -97,7 +96,7 @@ formalized_article article7
               { explanation := "第二个「是」表达在国民经济中的主导地位，不是前面的所有制说明。"
                 value := .term leadershipLink }
       -- AI 层级原文：名词短语｜国民经济中的主导力量
-      | NOUN
+      | NOUN bind_selected scopedForce := (scopeLink context (leading, leadingCharacter))
         -- AI 层级原文：介词短语·修饰｜国民经济中的
         | ADP .adjunction
           -- AI 层级原文：名词短语｜国民经济
@@ -116,7 +115,11 @@ formalized_article article7
                 (fun scope character predicate => ⟨scope, (character, predicate)⟩) =>
                   { explanation := "主导地位在国民经济范围内成立，不改换为经济体自身或特定行业。",
                     value := .term withinEconomy }
-          | PART "的" []
+          | PART "的" =>
+              model_word scopeLink :
+                (ObjectId → ObjectId × ObjectId → PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+                PropertyAttribution.mk =>
+                  { explanation := "把国民经济这一范围接到整个主导力量短语。", value := .term scopeLink }
         -- AI 层级原文：名词短语｜主导力量
         | NOUN
           | ADJ "主导" =>
@@ -136,7 +139,7 @@ formalized_article article7
          value := do
            let [subject, head] := operated ++ owned | none
            guard (head == publicOwnershipFoundation.economicDomain)
-           let aspects := protectedAspects subject secure develop
+           let aspects := protectedAspects subject both.1 both.2
            return (state, aspects.subject, (aspects.property, guarantee)) })
     | NOUN "国家" =>
         model_word state : OrgId := stateNature.subject.id =>
@@ -176,11 +179,13 @@ formalized_article article7
                   { explanation := "巩固和发展都属于当版所指经济，不仅限定巩固。",
                     value := .term protectedAspects }
         -- AI 层级原文：名词短语｜巩固和发展
-        | NOUN
+        | NOUN bind_selected both := (aspectPair secure develop)
           | NOUN "巩固" =>
               model_word secure : ObjectId := ⟨"cn.constitution.art7.consolidation"⟩ =>
                 { explanation := "保障的一个方面，不与「发展」等同。", value := .term secure }
-          | CCONJ "和" []
+          | CCONJ "和" =>
+              model_word aspectPair : (ObjectId → ObjectId → ObjectId × ObjectId) := Prod.mk =>
+                { explanation := "巩固与发展并列，同受保障。", value := .term aspectPair }
           | NOUN "发展" .conj =>
               model_word develop : ObjectId := ⟨"cn.constitution.art7.development"⟩ =>
                 { explanation := "保障的另一方面，不预设政策路径或具体投资。",
@@ -355,4 +360,13 @@ private def located (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
 #guard (sentenceIndex.rows.find? (·.1 == .ordinary 7)).any fun row =>
   (located { sentenceIndex with rows := (.ordinary 70, row.2) :: sentenceIndex.rows }).isNone
 
+#guard editions.all fun e =>
+  ((economicRole.retainedSyntax e).join).any (fun tree =>
+    ((economicRole.scopeLinkAtNode tree).join).any fun link =>
+      let bounded := link economicRole.context (economicRole.leading, economicRole.leadingCharacter)
+      bounded.subject == economicRole.context &&
+      bounded.property == (economicRole.leading, economicRole.leadingCharacter)) &&
+  ((protectEconomy.retainedSyntax e).join).any (fun tree =>
+    ((protectEconomy.aspectPairAtNode tree).join).any fun link =>
+      link protectEconomy.secure protectEconomy.develop == (protectEconomy.secure, protectEconomy.develop))
 CNLAW-END-TESTS -/

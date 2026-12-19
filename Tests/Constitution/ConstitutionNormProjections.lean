@@ -1,3 +1,4 @@
+import CnLawNormVerify.ConstitutionEconomy
 import CnLawNormVerify.ConstitutionOrganization
 import CnLawNormVerify.ConstitutionEthnicRelations
 import CnLawNormVerify.ConstitutionRuleOfLaw
@@ -719,5 +720,23 @@ private def article37Norms := (source.items.filter fun row =>
 #guard article37Norms.map (·.2.who) == ["中华人民共和国公民", "任何公民", "任何组织或个人"]
 #guard article37Norms.map (·.2.cond) ==
   [[], ["非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行"], []]
+
+section
+open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionEconomy
+open CnLaw.Semantics.Constitution.StateOwnershipEconomy
+private def duty : CompiledModality := ⟨``protectEconomy.guarantee, .duty⟩
+private def compareGuarantee (payloads : List CompiledModality) (snapshot : Snapshot := source) :=
+  (compareArticle snapshot normverify_compiled_articles payloads).map (·.2)
+#guard (results source).map (·.2) == [.unavailable, .agrees]
+#guard compareGuarantee [] == [.unavailable, .unavailable]
+#guard compareGuarantee [duty, duty] == [.unavailable, .unavailable]
+#guard compareGuarantee [{ duty with declaration := ``protectEconomy.secure }] == [.unavailable, .unavailable]
+#guard compareGuarantee [{ duty with effect := .power }] == [.unavailable, .unavailable]
+#guard compareGuarantee [duty] { source with edition := "1988-04-12" } == [.unavailable, .unavailable]
+#guard compareGuarantee [duty] { source with items := [] } == [.unavailable, .unavailable]
+#guard compareGuarantee [duty] { source with items := source.items.map fun item =>
+  { item with rules := item.rules.map fun rule => { rule with who := "其他" } } } == [.unavailable, .differs]
+#guard (CheckedSentence.regressions guarantee source evidence).all id
+end
 
 end CnLawNormVerify.ConstitutionProjectionTests
