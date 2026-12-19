@@ -274,10 +274,14 @@ example : afterClosure .bankruptcy true 100 71 = some 29 := by decide
 
 @[legal_model] def afterClosureRule : LegalModel (Route → Bool → Nat → Nat → Option Nat) :=
   ((fun p q => LawSource.SourceText.mk ⟨.pending "spc_fashi_2012_16" "最高人民法院关于个人独资企业清算是否可以参照适用企业破产法规定的破产清算程序的批复", "2012-12-18", ArticleId.body, p⟩ q) "2"
-    "依照前款规定参照适用企业破产法规定的破产清算程序终结后，个人独资企业的债权人就破产清算程序中未获清偿的债权，仍有权向个人独资企业投资人主张清偿。").literalModel
-    "参照破产清算程序终结后，债权人仍可就未获清偿差额向投资人主张清偿。"
-    "限法释〔2012〕16号批复第二段，超收或未终结均不推算。"
+    "根据《中华人民共和国个人独资企业法》第三十一条的规定，人民法院参照适用破产清算程序裁定终结个人独资企业的清算程序后，个人独资企业的债权人仍然可以就其未获清偿的部分向投资人主张权利。").literalModel
+    "人民法院参照适用破产清算程序裁定终结后，债权人仍可就未获清偿部分向投资人主张权利。"
+    "限法释〔2012〕16号批复第二段，超收或法院裁定终结未经确认均不推算。"
     afterClosure
+    (supporting := [
+      .related (LawSource.SourceText.inEdition ⟨"cn_03_014", "1999-08-30"⟩ 31 "1" "个人独资企业财产不足以清偿债务的，投资人应当以其个人的其他财产予以清偿。")
+        "批复第二段明示援引个人独资企业法第三十一条。"
+    ])
 
 /-- 第27条第1款：投资人自行清算与债权人申请法院指定清算人。 -/
 @[legal_model] def art27p1SelfScope : LegalModel (List Route) :=
