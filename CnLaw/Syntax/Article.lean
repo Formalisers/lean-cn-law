@@ -1645,6 +1645,25 @@ def RetainedSource.atPrintedAddress [DecidableEq Edition] {Value : Type} {Compon
       return { base.reading with source := source },
    fun _ _ => some base.expected⟩
 
+/-- AI: The selected edition tree supplies exact wording; the independent
+archive supplies its printed address. No reuse by normalized text, ambiguous
+locations, or a guessed previous paragraph. Evaluation still uses the checked
+tree, not a model copied from the source index. -/
+def RetainedSource.fromPrintedTree {Edition Value : Type} {Component : Type u} [DecidableEq Edition]
+    (family : CnLaw.Edition.Family Edition) (archive : CnLaw.LawSource.PrintedSentenceIndex)
+    (article : CnLaw.ArticleId) (syntaxAt : RetainedNode Edition Component)
+    (conclusion scopeNote : String) (evaluate : Edition → ClauseTree Component → Option Value) :
+    RetainedSource Edition Component Value :=
+  ⟨fun edition =>
+    match (syntaxAt edition).join with
+    | none => none
+    | some tree => do
+      let reference ← family.reference? edition
+      let quotation := String.join ((ClauseTree.components tree).map SourceComponent.text)
+      let source ← archive.find? reference article quotation
+      return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote },
+   evaluate⟩
+
 /-- AI: Bind explicit terms in a versioned tree to a shared right endpoint.
 Only absent left slots can be omitted; every relation word and reference must
 be present, and the references must point to the same typed endpoint. -/

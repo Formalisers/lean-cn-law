@@ -154,19 +154,11 @@ formalized_article article6
   -- AI 层级原文：句子｜社会主义公有制消灭人剥削人的制度，实行各尽所能，按劳分配的原则。
   | S publicOwnershipPrinciples source
       (open publicOwnershipPrinciples in
-        ⟨fun edition => do
-            let ref ← editionFamily.reference? edition
-            let newer := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1999).contains edition
-            let source ← if newer then
-              CnLaw.Generated.Constitution.RetainedParagraphs.fullStopSentenceAt? ref 6 1 1
-            else CnLaw.Generated.Constitution.RetainedParagraphs.fullStopSentenceAt? ref 6 2 0
-            return {
-              source := source
-              methods := [.literal]
-              conclusion := "同一公有制说明消灭人剥削人的制度，并实行各尽所能、按劳分配的原则。"
-              scopeNote := "不把制度层面的表述作为个案事实；本句没有具体分配率。"
-            },
-         fun _ tree => do
+        RetainedSource.fromPrintedTree editionFamily
+          CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex (.ordinary 6) retainedSyntax
+          "同一公有制说明消灭人剥削人的制度，并实行各尽所能、按劳分配的原则。"
+          "不把制度层面的表述作为个案事实；本句没有具体分配率。"
+          (fun _ tree => do
             let owner ← (ownerAtNode tree).join
             let ideology ← (retainedIdeologyAtNode tree).join
             let labour ← (distributionLabourAtNode tree).join
@@ -178,7 +170,7 @@ formalized_article article6
             let subject ← (exploiterKindAtNode tree).join
             let object ← (exploitedKindAtNode tree).join
             return (owner, (abolish, exploitation, (subject, object, exploitationAct)),
-              (implement, principle, [contribution, distribution]))⟩)
+              (implement, principle, [contribution, distribution]))))
     -- AI 层级原文：名词短语｜社会主义公有制
     | NOUN
       | NOUN "社会主义" =>

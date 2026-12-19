@@ -25,6 +25,19 @@ private def rows := article6.reviewProjection.sentences
 #guard (publicOwnershipPrinciples.modelAt .amended1999).any fun model =>
   model.reading.source.provision.paragraph == "1" &&
   (model.reading.source.quotation.splitOn "各尽所能、").length == 2
+#guard editions.all (fun edition => (publicOwnershipPrinciples.modelAt edition).any fun m =>
+  let old := edition == .enacted1982 || edition == .amended1988 || edition == .amended1993
+  m.reading.source.provision.paragraph == (if old then "2" else "1") &&
+    (m.reading.source.quotation.splitOn (if old then "各尽所能，" else "各尽所能、")).length == 2)
+
+private def archiveSupport (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
+  RetainedSource.fromPrintedTree editionFamily archive (.ordinary 6)
+    publicOwnershipPrinciples.retainedSyntax "核验同句移位" "" (fun _ _ => some ())
+#guard ((archiveSupport sentenceIndex).readingAt .amended1999).isSome
+#guard ((archiveSupport { sentenceIndex with rows := [] }).readingAt .amended1999).isNone
+#guard ((archiveSupport { sentenceIndex with rows := sentenceIndex.rows ++ sentenceIndex.rows }
+  ).readingAt .amended1999).isNone
+
 #guard (publicOwnershipPrinciples.modelAt .enacted1982).map (·.expected) ==
   (publicOwnershipPrinciples.modelAt .amended2018).map (·.expected)
 
