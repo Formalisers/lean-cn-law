@@ -16,7 +16,11 @@ private partial def containsArticle (cmd : Syntax) : Bool :=
 
 def inspect (path src : String) : CoreM Unit := do
   let commands := (← Parser.testParseModule (← getEnv) path src)[1].getArgs
-  unless commands.any containsArticle do return
+  -- These two migrated chapters also own their otherwise unmarked siblings.
+  -- Inspect them before an auxiliary can be split into a sidecar module.
+  let chapter := "/" ++ path.replace "\\" "/"
+  unless commands.any containsArticle || chapter.contains "/CnLaw/Semantics/Constitution/1-GeneralPrinciples/" ||
+      chapter.contains "/CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/" do return
   let map := src.toFileMap
   for cmd in commands do
     if article cmd || [`Lean.Parser.Command.namespace, `Lean.Parser.Command.open,

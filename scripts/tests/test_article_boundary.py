@@ -2,11 +2,12 @@
 import sys
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verification.article_boundary import ROOT, fingerprint, violations
+from verification.article_boundary import ROOT, fingerprint, violations, outside_commands, CHAPTERS
 
 
 class ArticleBoundary(unittest.TestCase):
@@ -34,3 +35,18 @@ class ArticleBoundary(unittest.TestCase):
                                 stdout=subprocess.PIPE, encoding="utf-8", check=True)
         self.assertEqual([json.loads(line)["path"] for line in result.stdout.splitlines()],
                          ["model", "annotation", "wrapper"])
+
+    def test_adjacent_query_cannot_hide_in_an_unmarked_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = []
+            for directory in (*CHAPTERS, "CnLaw/Semantics/Shared/"):
+                for name, body in [("002-Query", "def querySocial := publicManagement.managementInputsFor"),
+                                   ("Imports", "-- no commands")]:
+                    path = directory + name + ".lean"
+                    paths.append(path)
+                    (root / path).parent.mkdir(exist_ok=True, parents=True)
+                    (root / path).write_text("import Init\nnamespace Fixture\n" + body + "\nend Fixture\n")
+            rows = outside_commands(paths, root)
+            self.assertEqual([(r["path"], r["line"]) for r in rows],
+                             [(directory + "002-Query.lean", 3) for directory in CHAPTERS])

@@ -60,7 +60,7 @@ class AuthorPreflightChecks(unittest.TestCase):
                     self.assertEqual(preflight.main([alias]), 1)
             run.assert_not_called()
             embedded.assert_not_called()
-            article.write_text("def exampleValue := 1", encoding="utf-8")
+            article.write_text("-- No additional commands", encoding="utf-8")
             with patch.object(preflight, "test_imports", return_value=[]), patch.object(
                     preflight, "read_embedded_article_tests", return_value="import Init"):
                 self.assertEqual(preflight.main(aliases), 0)
