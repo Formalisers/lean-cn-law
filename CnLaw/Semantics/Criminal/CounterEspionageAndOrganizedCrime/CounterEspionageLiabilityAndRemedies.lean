@@ -140,6 +140,22 @@ theorem art54_threshold_fivefold_ceiling_cliff :
     unitFineRangeFen.expected 50_000_000 = (50_000_000, 250_000_000) := by
   decide
 
+/-- 第54条个人与单位罚款区间全称公式定理：对任意自然数违法所得精确锁定低档封顶与高档 1 倍至 5 倍公式及双罚基数分派。 -/
+theorem art54_fine_ranges_eq (g u p : Nat) :
+    (g < 5_000_000 → individualFineRangeFen.expected g = (0, 5_000_000)) ∧
+    (5_000_000 ≤ g → individualFineRangeFen.expected g = (g, 5 * g)) ∧
+    (g < 50_000_000 → unitFineRangeFen.expected g = (0, 50_000_000)) ∧
+    (50_000_000 ≤ g → unitFineRangeFen.expected g = (g, 5 * g)) ∧
+    responsiblePersonFineRangeFen.expected .personalGainOnly u p = individualFineRangeFen.expected p ∧
+    responsiblePersonFineRangeFen.expected .unitGainAttributed u p = individualFineRangeFen.expected u := by
+  refine ⟨?_, ?_, ?_, ?_, rfl, rfl⟩
+  · intro h; simp [individualFineRangeFen, h]
+  · intro h; have h' : ¬ (g < 5_000_000) := by omega
+    simp [individualFineRangeFen, h']
+  · intro h; simp [unitFineRangeFen, h]
+  · intro h; have h' : ¬ (g < 50_000_000) := by omega
+    simp [unitFineRangeFen, h']
+
 /-- 第54条第3款单位双罚制基数分歧定理：
 当单位违法所得达 60 万元（60,000,000 分）且直接责任人员个人违法所得为 0 分时，
 “个人基数读法”给出上限 5 万元 [0, 5,000,000]，而“归责单位基数读法”给出 [60,000,000, 300,000,000]，
@@ -202,6 +218,14 @@ theorem art55_leniency_and_exemption_iff (f : LeniencyAndExemptionFact) :
   · simp only [espionageLeniencyAndExemption, inScope]
     cases f.committedEspionage <;> simp [either]
   · simp [espionageLeniencyAndExemption, FactStatus.all, FactStatus.and_eq_established_iff, either]
+
+/-- 第55条三分量全称等式：独立锁定自首/立功从宽、重大立功奖励及境外受胁迫诱骗不予追究全部三项输出。 -/
+theorem art55_leniency_and_exemption_eq (f : LeniencyAndExemptionFact) :
+    espionageLeniencyAndExemption.expected f =
+      (inScope f.committedEspionage (f.voluntarySurrender.or f.meritoriousService),
+       inScope f.committedEspionage f.majorMerit,
+       FactStatus.all [f.coercedOrDeceivedAbroad,
+         f.disclosedTimelyToEmbassy.or f.disclosedTimelyAfterEntryToMss, f.showsRepentance]) := rfl
 
 /-- 第56至59条：安全防范义务违约、安全控制区域违建、第41条协助违约与拒不配合数据调取。 -/
 @[legal_model] structure ComplianceBreachEscalationFact where
@@ -280,6 +304,21 @@ theorem art58_support_breach_iff (f : ComplianceBreachEscalationFact) :
 
 theorem art59_data_retrieval_refusal_iff (f : ComplianceBreachEscalationFact) :
     art59DataRetrievalRefusal.expected f = f.refusedDataRetrieval := rfl
+
+/-- 第56至58条全分量全称等式：独立锁定第56条四级递进追责及第57、58条基础档与升级档全部输出。 -/
+theorem art56_to_art58_full_components_eq (f : ComplianceBreachEscalationFact) :
+    preventionDutyEscalation.expected f =
+      (f.breachedPreventionDuty,
+       f.breachedPreventionDuty.and f.failedToCorrect,
+       f.breachedPreventionDuty.and f.harmOrAdverseImpact,
+       f.breachedPreventionDuty.and f.seriousCircumstances) ∧
+    art57ConstructionBreach.expected f =
+      (f.violatedArt21Construction,
+       f.violatedArt21Construction.and (f.failedToCorrect.or f.seriousCircumstances)) ∧
+    art58SupportBreach.expected f =
+      (f.violatedArt41Support,
+       f.violatedArt41Support.and (f.failedToCorrect.or f.seriousCircumstances)) :=
+  ⟨rfl, rfl, rfl⟩
 
 /-! ## 三、第60、61条：六项妨害行为、涉密与专用间谍器材处罚及三项跨条不对称定理 -/
 
@@ -572,6 +611,12 @@ theorem art66_ten_year_ban_exact_calendar :
     (foreignDeportationAndExpulsion.expected .established .established .established .established
       ⟨2025, 2, 29⟩).2 = .unknown .invalidDate := by
   decide
+
+/-- 第66条双分量全称等式：同时锁定第1款逾期遣送出境条件与第2款十年自然年禁入届满日计算。 -/
+theorem art66_deportation_expulsion_eq (v c o d : FactStatus) (expulsionDate : Ymd) :
+    foreignDeportationAndExpulsion.expected v c o d expulsionDate =
+      (FactStatus.all [v, c, o, d],
+       computePeriodEnd expulsionDate (.years 10) .excludeStartDay .noRollover (fun _ => .workday)) := rfl
 
 /-- 第67条：作出行政处罚决定前的告知与陈述申辩听证权利保障。 -/
 @[legal_model] def prePenaltyNoticeAndHearing :

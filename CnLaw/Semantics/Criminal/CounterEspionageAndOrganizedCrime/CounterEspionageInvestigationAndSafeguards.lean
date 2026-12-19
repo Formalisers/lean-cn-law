@@ -75,6 +75,12 @@ theorem art24_unverified_assignment_undetermined (cred idUnk susp : FactStatus) 
     fieldVerification.expected ⟨.undetermined, cred, idUnk, susp⟩ =
       (.undetermined, .undetermined) := rfl
 
+/-- 第24条非本条任务场景保持未决定理：对任意证件与对象三态事实，只要依法执行反间谍任务状态为 `.negated`，
+查验身份问询与查看随带物品两项输出均由 `inScope` 精确返回 `.undetermined`（不将本条域外情形折合为否定，也不判断其他法律依据能否授权）。 -/
+theorem art24_out_of_scope_assignment_undetermined (cred idUnk susp : FactStatus) :
+    fieldVerification.expected ⟨.negated, cred, idUnk, susp⟩ =
+      (.undetermined, .undetermined) := rfl
+
 /-- 第24条已核任务下的两项否定充要定理：在依法执行反间谍任务已核实（`.established`）前提下，
 查验身份问询权限为 `.negated` 当且仅当未依规出示工作证件；查看随带物品权限为 `.negated` 当且仅当
 未出示工作证件、对象身份已明或无间谍行为嫌疑三者至少有一项为否定（不将未定折否）。 -/
@@ -86,8 +92,8 @@ theorem art24_verified_assignment_negated_iff (cred idUnk susp : FactStatus) :
   cases cred <;> cases idUnk <;> cases susp <;> decide
 
 /-- 第24条查验问询与查看随带物品综合边界定理：
-同时全称锁定两项权限成立充要条件、任务未核时两项恒为 `.undetermined`、已核任务下两项的 `.negated` 充要条件，
-以及“任务与证件已核、身份已明但有嫌疑”时查验问询成立而查看随带物品否定的区分场景。 -/
+同时全称锁定两项权限成立充要条件、任务未核（`.undetermined`）及非本条任务（`.negated`）时对任意其余三态均恒为 `.undetermined`、
+已核任务下两项的 `.negated` 充要条件，以及“(0,1,1,1) 输出未定/未定”与“任务与证件已核、身份已明但有嫌疑输出成立/否定”的对照场景。 -/
 theorem art24_baggage_check_conjunctive (f : FieldVerificationFact) :
     ((fieldVerification.expected f).1 = .established ↔
       f.lawfulAssignment = .established ∧ f.credentialsShown = .established) ∧
@@ -97,15 +103,20 @@ theorem art24_baggage_check_conjunctive (f : FieldVerificationFact) :
     (fieldVerification.expected
       ⟨.undetermined, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩ =
       (.undetermined, .undetermined)) ∧
+    (fieldVerification.expected
+      ⟨.negated, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩ =
+      (.undetermined, .undetermined)) ∧
     ((fieldVerification.expected
       ⟨.established, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩).1 = .negated ↔
       f.credentialsShown = .negated) ∧
     ((fieldVerification.expected
       ⟨.established, f.credentialsShown, f.identityUnknown, f.espionageSuspected⟩).2 = .negated ↔
       f.credentialsShown = .negated ∨ f.identityUnknown = .negated ∨ f.espionageSuspected = .negated) ∧
+    (fieldVerification.expected ⟨.negated, .established, .established, .established⟩ =
+      (.undetermined, .undetermined)) ∧
     (fieldVerification.expected ⟨.established, .established, .negated, .established⟩ =
       (.established, .negated)) := by
-  refine ⟨?_, ?_, rfl, ?_, ?_, by decide⟩
+  refine ⟨?_, ?_, rfl, rfl, ?_, ?_, by decide, by decide⟩
   · simp only [fieldVerification, inScope]; cases f.lawfulAssignment <;> simp
   · simp only [fieldVerification, inScope]
     cases f.lawfulAssignment <;> simp [FactStatus.all, FactStatus.and_eq_established_iff]

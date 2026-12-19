@@ -608,6 +608,22 @@ theorem art70_five_year_calendar_and_refusal_bounds :
       .negated := by
   decide
 
+/-- 第70条三分量全称等式：对任意刑满日期、违规日期、报告与拒改状态、拘留日数及罚款额精确锁定五年自然年届满日、第一阶段警告责改与第二阶段拘留罚款合法性。 -/
+theorem art70_reporting_violation_penalty_eq (completionDate breachDate : Ymd)
+    (failedTruthfulReport refusedCorrection : FactStatus) (detentionDays fineFen : Nat) :
+    let maxEnd := computePeriodEnd completionDate (.years 5) .excludeStartDay .noRollover (fun _ => .workday)
+    let withinFiveYears := match maxEnd with
+      | .unknown _ => .undetermined
+      | .determined endDay =>
+        if !breachDate.valid then .undetermined
+        else .ofBool (Ymd.le completionDate breachDate && Ymd.le breachDate endDay)
+    art70ReportingViolationPenalty.expected completionDate breachDate
+        failedTruthfulReport refusedCorrection detentionDays fineFen =
+      (maxEnd,
+       inScope withinFiveYears failedTruthfulReport,
+       inScope (FactStatus.all [withinFiveYears, failedTruthfulReport, refusedCorrection])
+         (.ofBool (decide (5 ≤ detentionDays ∧ detentionDays ≤ 10 ∧ fineFen ≤ 3_000_000)))) := rfl
+
 /-- 第72至75条：电信互联网违约转致、国家机关失职滥权、保密违约与国家工作人员第50/52条追责。 -/
 @[legal_model] structure InstitutionalLiabilityFact where
   ispBreachedTechSupportOrDisposal : FactStatus

@@ -764,6 +764,21 @@ theorem art47_exact_calendar_year_and_evil_force_asymmetry :
       .negated := by
   decide
 
+/-- 第47条双分量全称等式：对任意组织类型、逃匿与死亡状态、通缉与审查日期及刑法追缴要件，锁定恶势力组织恒否定、黑社会性质组织精确特别没收条件及一年自然年届满日。 -/
+theorem art47_fugitive_confiscation_eq (org : Art47OrganizationScope)
+    (escaped : FactStatus) (wantedDate checkDate : Ymd) (deceased shouldRecoverUnderCl : FactStatus) :
+    let oneYearDate := computePeriodEnd wantedDate (.years 1) .excludeStartDay .noRollover (fun _ => .workday)
+    let fugitiveMet := match oneYearDate with
+      | .unknown _ => .undetermined
+      | .determined due =>
+        if !checkDate.valid then .undetermined
+        else escaped.and (.ofBool (due.lt checkDate))
+    art47FugitiveConfiscation.expected org escaped wantedDate checkDate deceased shouldRecoverUnderCl =
+      ((match org with
+        | .evilForceOrganization => .negated
+        | .mafiaTypeOrganization => shouldRecoverUnderCl.and (deceased.or fugitiveMet)),
+       oneYearDate) := rfl
+
 theorem art39_probative_seizure_iff (f : AssetInvestigationAndTrialFact) :
     art39ProbativeSeizureAndFreeze.expected f = .established ↔
       f.probativeItemFound = .established ∧ f.sealedOrSeizedLawfully = .established ∧
