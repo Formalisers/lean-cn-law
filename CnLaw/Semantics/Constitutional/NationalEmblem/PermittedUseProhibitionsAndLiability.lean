@@ -187,6 +187,7 @@ theorem art9_permitted_iff (f : Art9UseFacts) :
   isCredentialItem1 : FactStatus
   isLicenseItem2 : FactStatus
   isIdOrPassportItem3 : FactStatus
+  /-- 第10条第2款：是否将国徽图案作为国家机关或武装力量徽章的「核心图案」（不含仅作边饰等非核心用途）。 -/
   isAgencyOrArmedForcesInsignia : FactStatus
   isCitizen : FactStatus
   isSolemnOccasion : FactStatus
@@ -203,7 +204,7 @@ theorem art9_permitted_iff (f : Art9UseFacts) :
           (f.isIdOrPassportItem3.or
             (f.isAgencyOrArmedForcesInsignia.or citizenBadgeOk))))
     (conclusion := "三类证件证照、国家机关或武装力量徽章核心图案各自触发许可；公民佩戴国徽徽章须同时满足公民身份、庄重场合与佩戴国徽徽章三要件。")
-    (scopeNote := "仅判断第10条许可；仍须另核第13条禁止用途边界。")
+    (scopeNote := "仅判断第10条许可；`isAgencyOrArmedForcesInsignia` 以国徽图案「作为核心图案」为核验前提，不涵盖仅作非核心边饰的用途；仍须另核第13条禁止用途边界。")
 
 theorem art10_permitted_iff (f : Art10UseFacts) :
     (art10PermittedUseModel.expected f = .established ↔
@@ -595,7 +596,7 @@ theorem art17_supervision_division_iff (sup : EmblemSupervisorKind)
     (fun c minor =>
       let base := art18CommonConditionModel.expected c
       (base.and minor.not, base.and minor))
-    (conclusion := "共同构成要件成立时，非情节较轻进入刑责轨道，情节较轻进入公安机关十五日以下拘留轨道；共同要件已否定时两轨均否定，未核定时保持未定。")
+    (conclusion := "共同构成要件成立时，非情节较轻进入刑责轨道，情节较轻进入公安机关十五日以下拘留轨道；共同要件已否定时两轨均否定；共同要件未核实时，已被情节判断排除的分支为否定，其余分支未定。")
     (scopeNote := "不替代刑法第299条定罪量刑或治安管理处罚具体裁量；注意本条未如国歌法第15条另设“警告”选项。")
 
 /-- 第18条共同构成要件与分流轨道全称三态刻画（显式展开 `art18CommonConditionModel` 全部要件：

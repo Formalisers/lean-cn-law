@@ -191,10 +191,15 @@ def StandardFlagSize.dimsCm : StandardFlagSize → Nat × Nat
   | .sizeDing => (144, 96)
   | .sizeWu   => (96, 64)
 
-/-- 精确验证五种法定通用尺度无一例外满足 `2 * 长 = 3 * 高`（严格 3:2 比例）。 -/
+/-- 精确验证五种法定通用尺度各自精确等于《国旗制法说明》（三）列明的公分数值并满足 `2 * 长 = 3 * 高`（严格 3:2 比例）。 -/
 theorem art24_all_standard_sizes_exact_three_to_two (s : StandardFlagSize) :
     s ∈ standardFlagSizes.expected ∧
-    2 * s.dimsCm.1 = 3 * s.dimsCm.2 ∧ 0 < s.dimsCm.2 := by
+    2 * s.dimsCm.1 = 3 * s.dimsCm.2 ∧ 0 < s.dimsCm.2 ∧
+    StandardFlagSize.sizeJia.dimsCm = (288, 192) ∧
+    StandardFlagSize.sizeYi.dimsCm = (240, 160) ∧
+    StandardFlagSize.sizeBing.dimsCm = (192, 128) ∧
+    StandardFlagSize.sizeDing.dimsCm = (144, 96) ∧
+    StandardFlagSize.sizeWu.dimsCm = (96, 64) := by
   cases s <;> decide
 
 /-- 判定给定标称尺寸（公分正整数 `(length, height)`）是否命中五种标准公分尺度；缺失或零边返回未定。 -/
@@ -268,20 +273,84 @@ theorem art3_flag_size_and_ratio_boundaries :
     (flagSizeAndProportionModel.expected (base (some (0, 64)) .established)).1 = .undetermined := by
   decide
 
-/-- 第3条全称三态双输出刻画：同时刻画第1款（五种通用尺度或特殊情况严格 3:2 适当缩放）与
-第2款（旗杆比例及三项环境适应性）的成立与否定条件，完整锁定未定状态不被塌缩。 -/
+/-- 第3条及《国旗制法说明》（三）原始读数全称定理：
+对任意可选自然数公分对 `dims : Option (Nat × Nat)`，从原始数值直接证明：
+1. 缺失或任一边为零时，通用尺度判定与 3:2 等比判定均恒返回 `.undetermined`；
+2. 两边均为正整数 `(l, h)` 时：
+   - 通用尺度判定为 `.established` 当且仅当 `(l, h)` 精确属于法定五对 `(288,192)、(240,160)、(192,128)、(144,96)、(96,64)` 之一，否则精确为 `.negated`（绝不返回 `.undetermined`）；
+   - 等比判定为 `.established` 当且仅当 `2 * l = 3 * h`，否则精确为 `.negated`（绝不返回 `.undetermined`）。 -/
+theorem art3_raw_dimensions_spec (dims : Option (Nat × Nat)) :
+    (dims = none → isStandardSizeCm dims = .undetermined ∧ isExactThreeToTwo dims = .undetermined) ∧
+    (∀ l h : Nat, dims = some (l, h) → (l = 0 ∨ h = 0) →
+      isStandardSizeCm dims = .undetermined ∧ isExactThreeToTwo dims = .undetermined) ∧
+    (∀ l h : Nat, dims = some (l, h) → 0 < l → 0 < h →
+      (isStandardSizeCm dims = .established ↔
+        (l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+        (l, h) = (144, 96) ∨ (l, h) = (96, 64)) ∧
+      (isStandardSizeCm dims = .negated ↔
+        ¬ ((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+           (l, h) = (144, 96) ∨ (l, h) = (96, 64))) ∧
+      (isExactThreeToTwo dims = .established ↔ 2 * l = 3 * h) ∧
+      (isExactThreeToTwo dims = .negated ↔ 2 * l ≠ 3 * h)) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro h; subst h; exact ⟨rfl, rfl⟩
+  · intro l h hd hzero; subst hd
+    simp [isStandardSizeCm, isExactThreeToTwo, hzero]
+  · intro l h hd hl hh; subst hd
+    have hnz : ¬ (l = 0 ∨ h = 0) := by omega
+    have hmem :
+        ((standardFlagSizes.expected.map StandardFlagSize.dimsCm).contains (l, h) = true) ↔
+        ((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+         (l, h) = (144, 96) ∨ (l, h) = (96, 64)) := by
+      simp only [standardFlagSizes, LegalModel.literal, LawSource.SourceText.literalModel,
+        StandardFlagSize.dimsCm, List.map, List.contains_eq_mem, List.mem_cons, List.not_mem_nil,
+        or_false, decide_eq_true_eq]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · simp only [isStandardSizeCm, hnz, ↓reduceIte]
+      cases hb : (standardFlagSizes.expected.map StandardFlagSize.dimsCm).contains (l, h)
+      · have hnot : ¬ ((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+            (l, h) = (144, 96) ∨ (l, h) = (96, 64)) := fun h => by
+          have := hmem.mpr h; rw [hb] at this; cases this
+        exact ⟨fun hc => by contradiction, fun hy => absurd hy hnot⟩
+      · exact ⟨fun _ => hmem.mp hb, fun _ => rfl⟩
+    · simp only [isStandardSizeCm, hnz, ↓reduceIte]
+      cases hb : (standardFlagSizes.expected.map StandardFlagSize.dimsCm).contains (l, h)
+      · have hnot : ¬ ((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+            (l, h) = (144, 96) ∨ (l, h) = (96, 64)) := fun h => by
+          have := hmem.mpr h; rw [hb] at this; cases this
+        exact ⟨fun _ => hnot, fun _ => rfl⟩
+      · exact ⟨fun hc => by contradiction, fun hnot => absurd (hmem.mp hb) hnot⟩
+    · by_cases heq : 2 * l = 3 * h
+      · simp [isExactThreeToTwo, hnz, heq, FactStatus.ofBool]
+      · simp [isExactThreeToTwo, hnz, heq, FactStatus.ofBool]
+    · by_cases heq : 2 * l = 3 * h
+      · simp [isExactThreeToTwo, hnz, heq, FactStatus.ofBool]
+      · simp [isExactThreeToTwo, hnz, heq, FactStatus.ofBool]
+
+/-- 第3条全称三态双输出刻画（直接基于原始可选公分对 `f.dimsCm`）：
+1. 直接从原始公分数值证明第1款成立当且仅当为法定五对通用尺度之一，或为非通用正整数尺度且同时满足特殊情况、`2 * l = 3 * h` 与缩放适当；
+2. 证明第1款否定当且仅当为非通用正整数尺度且特殊情况否定、比例 `2 * l ≠ 3 * h` 或缩放适当否定；
+3. 缺失或任一边为零时第1款严格保持 `.undetermined`；
+4. 独立刻画第2款（旗杆比例及三项环境适应性）的成立与否定充要条件，保留第二项对国旗尺度的完全独立性。 -/
 theorem art3_flag_size_and_proportion_iff (f : Art3FlagSizeFacts) :
     ((flagSizeAndProportionModel.expected f).1 = .established ↔
-      isStandardSizeCm f.dimsCm = .established ∨
-      (isStandardSizeCm f.dimsCm = .negated ∧
-       f.specialSituation = .established ∧
-       isExactThreeToTwo f.dimsCm = .established ∧
-       f.scalingAppropriate = .established)) ∧
+      ∃ l h : Nat, f.dimsCm = some (l, h) ∧ 0 < l ∧ 0 < h ∧
+        (((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+          (l, h) = (144, 96) ∨ (l, h) = (96, 64)) ∨
+         (¬ ((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+             (l, h) = (144, 96) ∨ (l, h) = (96, 64)) ∧
+          f.specialSituation = .established ∧
+          2 * l = 3 * h ∧
+          f.scalingAppropriate = .established))) ∧
     ((flagSizeAndProportionModel.expected f).1 = .negated ↔
-      isStandardSizeCm f.dimsCm = .negated ∧
-      (f.specialSituation = .negated ∨
-       isExactThreeToTwo f.dimsCm = .negated ∨
-       f.scalingAppropriate = .negated)) ∧
+      ∃ l h : Nat, f.dimsCm = some (l, h) ∧ 0 < l ∧ 0 < h ∧
+        ¬ ((l, h) = (288, 192) ∨ (l, h) = (240, 160) ∨ (l, h) = (192, 128) ∨
+           (l, h) = (144, 96) ∨ (l, h) = (96, 64)) ∧
+        (f.specialSituation = .negated ∨
+         2 * l ≠ 3 * h ∨
+         f.scalingAppropriate = .negated)) ∧
+    ((f.dimsCm = none ∨ (∃ l h : Nat, f.dimsCm = some (l, h) ∧ (l = 0 ∨ h = 0))) →
+      (flagSizeAndProportionModel.expected f).1 = .undetermined) ∧
     ((flagSizeAndProportionModel.expected f).2 = .established ↔
       f.flagAndPoleProportionAppropriate = .established ∧
       f.fitsPurpose = .established ∧
@@ -292,12 +361,86 @@ theorem art3_flag_size_and_proportion_iff (f : Art3FlagSizeFacts) :
       f.fitsPurpose = .negated ∨
       f.fitsSurroundingBuildings = .negated ∨
       f.fitsSurroundingEnvironment = .negated) := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · simp [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
-      or_established_iff, FactStatus.all_eq_established_iff, not_established_iff]
-  · simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
-      FactStatus.or_eq_negated_iff, all_cons_negated, all_nil_negated, or_false, not_negated_iff]
-    cases isStandardSizeCm f.dimsCm <;> simp
+  rcases f with ⟨dims, sp, sc, fp, p, b, e⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · cases dims with
+    | none =>
+      have hnone := (art3_raw_dimensions_spec none).1 rfl
+      simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+        hnone.1, hnone.2, FactStatus.or, FactStatus.all, FactStatus.and, FactStatus.not]
+      cases sp <;> cases sc <;> simp
+    | some pair =>
+      rcases pair with ⟨l, h⟩
+      by_cases hzero : l = 0 ∨ h = 0
+      · have hz := (art3_raw_dimensions_spec (some (l, h))).2.1 l h rfl hzero
+        simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+          hz.1, hz.2, FactStatus.or, FactStatus.all, FactStatus.and, FactStatus.not]
+        constructor
+        · intro hc; cases sp <;> cases sc <;> simp at hc
+        · rintro ⟨l', h', hEq, hl', hh', _⟩
+          cases hEq; omega
+      · have hl : 0 < l := by omega
+        have hh : 0 < h := by omega
+        have hp := (art3_raw_dimensions_spec (some (l, h))).2.2 l h rfl hl hh
+        simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+          or_established_iff, FactStatus.all_eq_established_iff, List.mem_cons, List.not_mem_nil,
+          or_false, forall_eq_or_imp, forall_eq, not_established_iff]
+        rw [hp.1, hp.2.1, hp.2.2.1]
+        constructor
+        · intro hcond
+          exact ⟨l, h, rfl, hl, hh, hcond⟩
+        · rintro ⟨l', h', hEq, _, _, hcond⟩
+          cases hEq; exact hcond
+  · cases dims with
+    | none =>
+      have hnone := (art3_raw_dimensions_spec none).1 rfl
+      simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+        hnone.1, hnone.2, FactStatus.or, FactStatus.all, FactStatus.and, FactStatus.not]
+      cases sp <;> cases sc <;> simp
+    | some pair =>
+      rcases pair with ⟨l, h⟩
+      by_cases hzero : l = 0 ∨ h = 0
+      · have hz := (art3_raw_dimensions_spec (some (l, h))).2.1 l h rfl hzero
+        simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+          hz.1, hz.2, FactStatus.or, FactStatus.all, FactStatus.and, FactStatus.not]
+        constructor
+        · intro hc; cases sp <;> cases sc <;> simp at hc
+        · rintro ⟨l', h', hEq, hl', hh', _⟩
+          cases hEq; omega
+      · have hl : 0 < l := by omega
+        have hh : 0 < h := by omega
+        have hp := (art3_raw_dimensions_spec (some (l, h))).2.2 l h rfl hl hh
+        simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+          FactStatus.or_eq_negated_iff, all_cons_negated, all_nil_negated, or_false, not_negated_iff]
+        have hstep :
+            (isStandardSizeCm (some (l, h)) = .negated ∧
+              (isStandardSizeCm (some (l, h)) = .established ∨
+               sp = .negated ∨
+               isExactThreeToTwo (some (l, h)) = .negated ∨
+               sc = .negated)) ↔
+            (isStandardSizeCm (some (l, h)) = .negated ∧
+              (sp = .negated ∨
+               isExactThreeToTwo (some (l, h)) = .negated ∨
+               sc = .negated)) := by
+          cases isStandardSizeCm (some (l, h)) <;> simp
+        rw [hstep, hp.2.1, hp.2.2.2]
+        constructor
+        · intro hcond
+          exact ⟨l, h, rfl, hl, hh, hcond⟩
+        · rintro ⟨l', h', hEq, _, _, hcond⟩
+          cases hEq; exact hcond
+  · intro hmiss
+    rcases hmiss with hnone | ⟨l, h, hd, hzero⟩
+    · subst hnone
+      have h1 := (art3_raw_dimensions_spec none).1 rfl
+      simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+        h1.1, h1.2, FactStatus.or, FactStatus.all, FactStatus.and, FactStatus.not]
+      cases sp <;> cases sc <;> rfl
+    · subst hd
+      have h1 := (art3_raw_dimensions_spec (some (l, h))).2.1 l h rfl hzero
+      simp only [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
+        h1.1, h1.2, FactStatus.or, FactStatus.all, FactStatus.and, FactStatus.not]
+      cases sp <;> cases sc <;> rfl
   · simp [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
       FactStatus.all_eq_established_iff]
   · simp [flagSizeAndProportionModel, LawSource.SourceText.literalModel, LegalModel.literal,
@@ -686,7 +829,7 @@ theorem art21_education_media_iff (f : Art21EducationMediaFacts) :
   (LawSource.SourceText.inEdition ⟨"cn_02_018", "2021-01-01"⟩ (.ordinary 22) "1"
     "国务院办公厅统筹协调全国范围内国旗管理有关工作。地方各级人民政府统筹协调本行政区域内国旗管理有关工作。").literalModel
     "第22条四款构建全国统筹、地方统筹、制作销售监管、本行政区域升挂使用收回监管及外交/交通/军委特别管辖范围升挂使用收回监管五项监管职责。"
-    "注：`china-law-mirror@8cfb75cf` 第22条第2款存在 PDF 识别印误“制附：作”，本模型采用官方正本措辞“制作”。"
+    "注：固定镜像 `lexifina/china-law@8cfb75cfc5`（`法律/国旗法/第022条.md`）第22条第2款文本作“制附：作”，与政府公开文本“制作”存在文本差异；本模型按政府公开文本采用“制作”，不对镜像文本差异的具体成因作额外推定。"
     [.nationalCoordination, .localAdminRegionCoordination,
      .productionAndSaleSupervision, .localDisplayUseRecoverySupervision,
      .specialJurisdictionDisplayUseRecovery]

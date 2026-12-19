@@ -503,55 +503,165 @@ theorem art16_unambiguous_dates (r : PosthumousDateReading) :
     posthumousConferralModel.expected r ⟨.established, .established, some ⟨2016, 2, 30⟩⟩ = .undetermined := by
   cases r <;> decide
 
-/-- 第16条全称三态刻画：追授资格成立当且仅当三要件均成立，否定当且仅当任一要件否定，
-生前要件成立而去世日期缺失或非法时严格保持 `.undetermined`。 -/
+/-- 第16条去世日期原始公历全称判定定理：
+对任意边界读法 `r` 与任意可选日期 `deathDate : Option Ymd`，从原始公历日期直接证明：
+1. 缺失或非法公历日期恒返回 `.undetermined`；
+2. 合法公历日期 `d` 在 `inclusiveOfEffectiveDay` 下当且仅当不早于 `2016-01-01`（`Ymd.le ⟨2016, 1, 1⟩ d = true`）判 `.established`、否则 `.negated`；
+3. 合法公历日期 `d` 在 `strictlyAfterEffectiveDay` 下当且仅当晚于 `2016-01-01`（`Ymd.lt ⟨2016, 1, 1⟩ d = true`）判 `.established`、否则 `.negated`。 -/
+theorem art16_posthumous_date_raw_iff (r : PosthumousDateReading) (deathDate : Option Ymd) :
+    (posthumousConferralModel.expected r ⟨.established, .established, deathDate⟩ =
+      posthumousDateQualifies r deathDate) ∧
+    (deathDate = none → posthumousDateQualifies r deathDate = .undetermined) ∧
+    (∀ d : Ymd, deathDate = some d → d.valid = false →
+      posthumousDateQualifies r deathDate = .undetermined) ∧
+    (∀ d : Ymd, deathDate = some d → d.valid = true →
+      match r with
+      | .inclusiveOfEffectiveDay =>
+        (posthumousDateQualifies r deathDate = .established ↔
+          (⟨2016, 1, 1⟩ : Ymd).le d = true) ∧
+        (posthumousDateQualifies r deathDate = .negated ↔
+          (⟨2016, 1, 1⟩ : Ymd).le d = false)
+      | .strictlyAfterEffectiveDay =>
+        (posthumousDateQualifies r deathDate = .established ↔
+          (⟨2016, 1, 1⟩ : Ymd).lt d = true) ∧
+        (posthumousDateQualifies r deathDate = .negated ↔
+          (⟨2016, 1, 1⟩ : Ymd).lt d = false)) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · cases hq : posthumousDateQualifies r deathDate <;>
+      simp [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
+        hq, FactStatus.all, FactStatus.and]
+  · intro h; subst h; rfl
+  · intro d hd hinv; subst hd
+    simp [posthumousDateQualifies, hinv]
+  · intro d hd hv; subst hd
+    cases r
+    · simp only [posthumousDateQualifies, hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+        commencementDate]
+      cases (⟨2016, 1, 1⟩ : Ymd).le d <;> simp [FactStatus.ofBool]
+    · simp only [posthumousDateQualifies, hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+        commencementDate]
+      cases (⟨2016, 1, 1⟩ : Ymd).lt d <;> simp [FactStatus.ofBool]
+
+/-- 第16条全称三态刻画（直接基于原始去世公历日期 `f.deathDate`）：
+1. 追授资格成立当且仅当生前两要件均成立且去世日期合法并按所选读法满足不早于（或严格晚于）`2016-01-01`；
+2. 追授资格否定当且仅当任一生前要件否定，或去世日期合法且按所选读法不满足对应日期条件；
+3. 生前两要件均成立而去世日期缺失或非法时，严格保持 `.undetermined`。 -/
 theorem art16_posthumous_iff (r : PosthumousDateReading) (f : PosthumousConferralFacts) :
     (posthumousConferralModel.expected r f = .established ↔
       f.outstandingContributionInLifetime = .established ∧
       f.meetsSubstantiveAwardCriteria = .established ∧
-      posthumousDateQualifies r f.deathDate = .established) ∧
+      ∃ d : Ymd, f.deathDate = some d ∧ d.valid = true ∧
+        match r with
+        | .inclusiveOfEffectiveDay => (⟨2016, 1, 1⟩ : Ymd).le d = true
+        | .strictlyAfterEffectiveDay => (⟨2016, 1, 1⟩ : Ymd).lt d = true) ∧
     (posthumousConferralModel.expected r f = .negated ↔
       f.outstandingContributionInLifetime = .negated ∨
       f.meetsSubstantiveAwardCriteria = .negated ∨
-      posthumousDateQualifies r f.deathDate = .negated) ∧
+      ∃ d : Ymd, f.deathDate = some d ∧ d.valid = true ∧
+        match r with
+        | .inclusiveOfEffectiveDay => (⟨2016, 1, 1⟩ : Ymd).le d = false
+        | .strictlyAfterEffectiveDay => (⟨2016, 1, 1⟩ : Ymd).lt d = false) ∧
     (f.outstandingContributionInLifetime = .established →
       f.meetsSubstantiveAwardCriteria = .established →
-      posthumousDateQualifies r f.deathDate = .undetermined →
+      (f.deathDate = none ∨ ∃ d : Ymd, f.deathDate = some d ∧ d.valid = false) →
       posthumousConferralModel.expected r f = .undetermined) := by
+  rcases f with ⟨c, m, dd⟩
   refine ⟨?_, ?_, ?_⟩
   · simp only [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
       FactStatus.all_eq_established_iff, List.mem_cons, List.not_mem_nil, or_false,
       forall_eq_or_imp, forall_eq]
+    cases dd with
+    | none =>
+      have h0 := (art16_posthumous_date_raw_iff r none).2.1 rfl
+      simp [h0]
+    | some d =>
+      cases hv : d.valid
+      · have h0 := (art16_posthumous_date_raw_iff r (some d)).2.2.1 d rfl hv
+        simp [h0, hv]
+      · have h0 := (art16_posthumous_date_raw_iff r (some d)).2.2.2 d rfl hv
+        cases r <;> simp [hv, h0.1]
   · simp only [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
       all_cons_negated, all_nil_negated, or_false]
-  · intro h1 h2 h3
+    cases dd with
+    | none =>
+      have h0 := (art16_posthumous_date_raw_iff r none).2.1 rfl
+      simp [h0]
+    | some d =>
+      cases hv : d.valid
+      · have h0 := (art16_posthumous_date_raw_iff r (some d)).2.2.1 d rfl hv
+        simp [h0, hv]
+      · have h0 := (art16_posthumous_date_raw_iff r (some d)).2.2.2 d rfl hv
+        cases r <;> simp [hv, h0.2]
+  · intro h1 h2 hmiss
+    dsimp only at h1 h2 hmiss
+    have hq : posthumousDateQualifies r dd = .undetermined := by
+      rcases hmiss with hnone | ⟨d, hd, hinv⟩
+      · exact (art16_posthumous_date_raw_iff r dd).2.1 hnone
+      · exact (art16_posthumous_date_raw_iff r dd).2.2.1 d hd hinv
     simp [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
-      h1, h2, h3, FactStatus.all, FactStatus.and]
+      h1, h2, hq, FactStatus.all, FactStatus.and]
 
-/-- 第16条精确分歧域全称刻画：对任意追授案件 `f`，两种待复核候选读法产生分歧，
-当且仅当生前两项实体要件均成立且去世日期恰为本法施行日 `2016-01-01`。 -/
+/-- 第16条成立集合（`holds`）精确分歧域全称刻画：对任意追授案件 `f`，两种待复核候选读法在
+“是否成立（`.established`）”上产生分歧，当且仅当生前两项实体要件均成立且去世日期恰为本法施行日 `2016-01-01`。
+注：若比较完整三值输出（含 `.undetermined` 与 `.negated` 之差），见 `art16_full_tristate_disagree_domain_iff`。 -/
 theorem art16_disagree_domain_iff (f : PosthumousConferralFacts) :
     ((art16DateCandidate .inclusiveOfEffectiveDay).holds f ↔
       (art16DateCandidate .strictlyAfterEffectiveDay).holds f) ↔
     ¬ (f.outstandingContributionInLifetime = .established ∧
        f.meetsSubstantiveAwardCriteria = .established ∧
        f.deathDate = some commencementDate) := by
+  rcases f with ⟨c, m, dd⟩
   dsimp [art16DateCandidate]
-  rw [(art16_posthumous_iff .inclusiveOfEffectiveDay f).1,
-      (art16_posthumous_iff .strictlyAfterEffectiveDay f).1]
-  cases hd : f.deathDate with
-  | none => simp [posthumousDateQualifies]
+  rw [(art16_posthumous_iff .inclusiveOfEffectiveDay ⟨c, m, dd⟩).1,
+      (art16_posthumous_iff .strictlyAfterEffectiveDay ⟨c, m, dd⟩).1]
+  cases dd with
+  | none => simp
   | some d =>
     by_cases hv : d.valid = true
     · by_cases heq : d = commencementDate
       · subst heq
-        have h1 : posthumousDateQualifies .inclusiveOfEffectiveDay (some commencementDate) = .established := by
-          decide
-        have h2 : posthumousDateQualifies .strictlyAfterEffectiveDay (some commencementDate) = .negated := by
-          decide
-        simp only [h1, h2]
-        cases f.outstandingContributionInLifetime <;> cases f.meetsSubstantiveAwardCriteria <;>
-          decide
+        cases c <;> cases m <;> decide
+      · have hsame : (⟨2016, 1, 1⟩ : Ymd).le d = (⟨2016, 1, 1⟩ : Ymd).lt d := by
+          unfold Ymd.le
+          have hne : ((⟨2016, 1, 1⟩ : Ymd) == d) = false := by
+            cases hbeq : ((⟨2016, 1, 1⟩ : Ymd) == d)
+            · rfl
+            · exact absurd (eq_of_beq hbeq).symm heq
+          simp [hne]
+        simp [hv, hsame, heq]
+    · simp [hv, show d ≠ commencementDate by intro h; subst h; exact hv rfl]
+
+/-- 第16条完整三值输出精确分歧域全称刻画：
+对任意追授案件 `f`，两种待复核读法的完整 `FactStatus` 输出不同，当且仅当去世日期恰为 `2016-01-01` 且
+生前两项实体要件均未被否定（覆盖生前均成立时的 `.established` vs `.negated`，以及生前至少一项待核时的
+`.undetermined` vs `.negated`）。 -/
+theorem art16_full_tristate_disagree_domain_iff (f : PosthumousConferralFacts) :
+    (posthumousConferralModel.expected .inclusiveOfEffectiveDay f ≠
+      posthumousConferralModel.expected .strictlyAfterEffectiveDay f ↔
+      f.outstandingContributionInLifetime ≠ .negated ∧
+      f.meetsSubstantiveAwardCriteria ≠ .negated ∧
+      f.deathDate = some commencementDate) ∧
+    (posthumousConferralModel.expected .inclusiveOfEffectiveDay
+        ⟨.undetermined, .established, some ⟨2016, 1, 1⟩⟩ = .undetermined ∧
+     posthumousConferralModel.expected .strictlyAfterEffectiveDay
+        ⟨.undetermined, .established, some ⟨2016, 1, 1⟩⟩ = .negated) := by
+  refine ⟨?_, by decide⟩
+  rcases f with ⟨c, m, dd⟩
+  cases dd with
+  | none =>
+    simp [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
+      posthumousDateQualifies]
+  | some d =>
+    by_cases hv : d.valid = true
+    · by_cases heq : d = commencementDate
+      · subst heq
+        have hv' : commencementDate.valid = true := by decide
+        have hle : commencementDate.le commencementDate = true := by decide
+        have hlt : commencementDate.lt commencementDate = false := by decide
+        simp only [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
+          posthumousDateQualifies, hv', Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+          hle, hlt, FactStatus.ofBool, FactStatus.all]
+        cases c <;> cases m <;> decide
       · have hsame : commencementDate.le d = commencementDate.lt d := by
           unfold Ymd.le
           have hne : (commencementDate == d) = false := by
@@ -559,9 +669,10 @@ theorem art16_disagree_domain_iff (f : PosthumousConferralFacts) :
             · rfl
             · exact absurd (eq_of_beq hbeq).symm heq
           simp [hne]
-        simp [posthumousDateQualifies, hv, hsame, heq]
-    · simp [posthumousDateQualifies, hv, show d ≠ commencementDate by
-        intro h; subst h; exact hv rfl]
+        simp [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
+          posthumousDateQualifies, hv, hsame, heq]
+    · simp [posthumousConferralModel, LawSource.SourceText.literalModel, LegalModel.literal,
+        posthumousDateQualifies, hv, show d ≠ commencementDate by intro h; subst h; exact hv rfl]
 
 /-- 精确分歧见证：对于生前符合全部实体条件且于 2016 年 1 月 1 日施行当日去世的人士，
 两种待核候选解释正式产生 `Interpretation.DisagreeOn` 分歧。 -/

@@ -488,12 +488,12 @@ theorem art6_seal_duty_iff (f : Art6SealFacts) :
   usesOfficialStandardVersion : FactStatus
   deriving DecidableEq
 
-/-- 第7条：直接转致第6条机构范围，依次输出（是否负有网站首页使用义务，网站使用是否合规）。 -/
+/-- 第7条：直接转致第6条机构范围，依次输出（第1款网站首页使用义务触发，结合第2款官方标准版本之体系合规评价）。 -/
 @[legal_model] def art7WebsiteDisplayModel :
     LegalModel (Art7WebsiteFacts → FactStatus × FactStatus) :=
   (LawSource.SourceText.inEdition ⟨"cn_02_021", "2021-01-01"⟩ (.ordinary 7) "1" "本法第六条规定的机构应当在其网站首页显著位置使用国徽图案。").literalModel
-    "第6条规定的全部机构均负有在其网站首页显著位置使用标准版本国徽图案的义务。"
-    "严格转致第6条机构范围；未落入第6条的机构（如乡级人民政府）不触发本条强制义务。"
+    "第1款明示第6条规定的全部机构应当在其网站首页显著位置使用国徽图案（首项输出）；次项输出按第1款与第2款官方标准版本发布渠道之体系解释，一并核验显著位置展示与采用中国人大网/中国政府网发布的标准版本。"
+    "严格转致第6条全部四项机构范围（未落入第6条的机构如乡级人民政府不触发本条强制义务）。区分法条明示要求与体系解释：第1款原文仅明示「显著位置使用国徽图案」，第2款规定标准版本发布渠道；本模型次项按体系实施标准将采用官方发布标准版本纳入合规核验（显著使用符合图案规范的自行制作版本而未采发布版，与未显著展示在次项均返回否定），但本模型不据此直接断定自行制作版本在法律上必然合法或违法。"
     (fun f =>
       let duty := art6SealDutyModel.expected f.organSealProfile
       let compliant := FactStatus.all [duty, f.prominentHomepagePosition, f.usesOfficialStandardVersion]
