@@ -473,12 +473,24 @@ formalized_article article3
     ("审判机关",[peopleCourtType]),("检察机关",[peopleProcuratorateType])] }
 
 @[legal_model] def democraticCentralismPrinciple : LegalModel (List StatePrinciple) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "1" "中华人民共和国的国家机构实行民主集中制的原则。"
-     methods := [.literal],conclusion := "国家机构实行民主集中制原则。"
-     scopeNote := "原则本身不推出具体表决或机构授权程序。" },[.democraticCentralism]⟩
+  let selected := democraticCentralismHistory.ruleAt ⟨.amended2018, by decide⟩
+  let link := democraticCentralism.principleRelation
+  let fields := selected.expected
+  let principles :=
+    if democraticCentralism.normEffect.kind == .purpose &&
+        link.participants true == .inl fields.organs &&
+        link.participants false == .inr fields.principle &&
+        link.property == fields.implementation &&
+        fields.principle.key == "cn.constitution.democraticCentralism" then
+      [StatePrinciple.democraticCentralism]
+    else []
+  ⟨{ selected.reading with methods := [.literal], conclusion := "国家机构实行民主集中制原则。"
+                           scopeNote := "原则本身不推出具体表决或机构授权程序。" }, principles⟩
 
 @[legal_model] def democraticCentralismMapping : EnumerationMapping democraticCentralismPrinciple :=
-  { entries := [("中华人民共和国的国家机构实行民主集中制的原则",[.democraticCentralism])] }
+  { entries := [(String.join (democraticCentralism.components.dropLast.map (·.text)),
+      [.democraticCentralism])]
+    termsPresent := by simp; decide }
 
 @[norm_projection] def democraticCentralismProjection : EnumerationProjection democraticCentralismPrinciple :=
   { relation := .purpose,actor := "中华人民共和国的国家机构",prerequisites := []
@@ -544,15 +556,36 @@ set_option maxRecDepth 2048 in
 /-- 统一领导和地方的主动性、积极性同时构成职权划分原则，
 本款没有给出某个机关的具体权限清单。 -/
 @[legal_model] def centralLocalDivisionPrinciples : LegalModel (List StatePrinciple) :=
-  ⟨{ source := constitutionFamily.source .amended2018 3 "4" "中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。"
-     methods := [.literal],conclusion := "在中央统一领导下发挥地方主动性、积极性。"
-     scopeNote := "划分原则不自动推出特定机关的权限；各项权限另依法源。" },
-    [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm]⟩
+  let selected := centralLocalDivisionHistory.ruleAt ⟨.amended2018, by decide⟩
+  let fields := selected.expected
+  let rule := centralLocalDivision.allocationRule
+  let leadership := centralLocalDivision.leadership
+  let localPair := centralLocalDivision.localQualities
+  let scope := centralLocalDivision.leadershipScope
+  let principles :=
+    if centralLocalDivision.normEffect.kind == .purpose &&
+        rule.participants true == .inl fields.division &&
+        rule.participants false == .inr fields.divisionPrinciple &&
+        rule.property == centralLocalDivision.compliance &&
+        leadership.subject == centralLocalDivision.centralTier &&
+        leadership.property == fields.centralLeadership &&
+        scope.subject == fields.localExercise && scope.property == leadership.property &&
+        localPair.subject == centralLocalDivision.localTier &&
+        localPair.previous == fields.localInitiative && localPair.next == fields.localEnthusiasm then
+      [leadership.property, localPair.previous, localPair.next].filterMap fun property =>
+        match property.key with
+        | "cn.constitution.art3.centralUnifiedLeadership" => some StatePrinciple.centralUnifiedLeadership
+        | "cn.constitution.art3.localInitiative" => some .localInitiative
+        | "cn.constitution.art3.localEnthusiasm" => some .localEnthusiasm
+        | _ => none
+    else []
+  ⟨{ selected.reading with methods := [.literal], conclusion := "在中央统一领导下发挥地方主动性、积极性。"
+                           scopeNote := "划分原则不自动推出特定机关的权限；各项权限另依法源。" }, principles⟩
 
 @[legal_model] def centralLocalDivisionPrinciplesMapping : EnumerationMapping centralLocalDivisionPrinciples :=
-  { entries := [("中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则",
-    [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm])]
-    termsPresent := by simp }
+  { entries := [(String.join (centralLocalDivision.components.dropLast.map (·.text)),
+      [.centralUnifiedLeadership,.localInitiative,.localEnthusiasm])]
+    termsPresent := by simp; decide }
 
 @[norm_projection] def centralLocalDivisionPrinciplesProjection : EnumerationProjection centralLocalDivisionPrinciples :=
   { relation := .purpose,actor := "中央和地方的国家机构",prerequisites := []
@@ -874,6 +907,23 @@ private def articleThree := (discover snapshot discovered).filter
 #guard articleThree.map (fun row => match row.2 with
   | .aligned [r] => some r.kind
   | _ => none) == [some .purpose, some .procedure, some .procedure, some .purpose]
+
+-- The generated enumeration driver still calls both deprecated projections.
+-- Check its field split and ordered values against the same 2018 records.
+open CnLaw.Semantics.Constitution.StateInstitutions in
+set_option linter.deprecated false in
+#guard
+  let compatible := fun (model : LegalModel (List StatePrinciple))
+      (projection : LegalModel.EnumerationProjection model) (values : List StatePrinciple) =>
+    match articleThree.filter (fun row => row.1 == model.reading.source) with
+    | [(_, .aligned [record])] =>
+      record.kind == .purpose && record.who == projection.actor &&
+      projection.decode record.what == some values && model.expected == values &&
+      (projection.decode (record.what ++ "。")).isNone
+    | _ => false
+  compatible democraticCentralismPrinciple democraticCentralismProjection [.democraticCentralism] &&
+  compatible centralLocalDivisionPrinciples centralLocalDivisionPrinciplesProjection
+    [.centralUnifiedLeadership, .localInitiative, .localEnthusiasm]
 
 private def wrongQuotes : Snapshot :=
   { snapshot with items := snapshot.items.map fun item =>
