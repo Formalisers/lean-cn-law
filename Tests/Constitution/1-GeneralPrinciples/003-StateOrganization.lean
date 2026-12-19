@@ -65,6 +65,16 @@ private def secondRows := rows.filter (·.source.quotation == secondQuotation)
   siblings row "对人民负责" "受人民监督" &&
   !siblings row "对人民负责" "产生"
 
+private def markerCount (row : SentenceProjection) (group marker : String) (count : Nat) : Bool :=
+  (spansOf row group).any fun whole =>
+    whole.phrase && ((spansOf row marker).filter (fun leaf =>
+      !leaf.phrase && leaf.parent == some whole.id)).length == count
+
+#guard secondRows.all fun row =>
+  markerCount row "都由民主选举产生，对人民负责，受人民监督" "，" 2
+#guard (rows.filter (·.source.provision.paragraph == "3")).all fun row =>
+  markerCount row "都由人民代表大会产生，对它负责，受它监督" "，" 2
+
 private def fourthRows := rows.filter (·.source.quotation == fourthQuotation)
 
 -- The leadership phrase attaches to the exercise, not directly to the
@@ -72,6 +82,9 @@ private def fourthRows := rows.filter (·.source.quotation == fourthQuotation)
 -- only as a syntax candidate and supplies no separate authority.
 #guard fourthRows.length == 6
 #guard fourthRows.all fun row =>
+  markerCount row "在中央的统一领导下" "在" 1 &&
+  markerCount row "在中央的统一领导下" "下" 1 &&
+  markerCount row "主动性、积极性" "、" 1 &&
   siblings row "在中央的统一领导下" "充分发挥地方的主动性、积极性" &&
   !siblings row "在中央的统一领导下" "原则" &&
   siblings row "在中央的统一领导下，充分发挥地方的主动性、积极性的" "原则" &&
@@ -123,7 +136,17 @@ private def firstRows := rows.filter (·.source.quotation == firstQuotation)
 
 #guard representativeOrigin.supervisingPeople == representativeOrigin.people
 
-private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier) :=
+private abbrev ThirdRoleReader :=
+  ClauseTree CnLaw.LegalModel.ReviewTypeBinding →
+    Option (Option (CnLaw.Objects.ObjectId → CnLaw.Objects.ObjectId →
+      CnLaw.Objects.PropertyAttribution CnLaw.Objects.ObjectId CnLaw.Objects.ObjectId))
+
+private def article3RoleReaders : List ThirdRoleReader :=
+  [stateOrganAccountability.formationByAtNode, stateOrganAccountability.responsibilityTowardsAtNode,
+    stateOrganAccountability.oversightThroughAtNode]
+
+private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier)
+    (roles : List ThirdRoleReader := article3RoleReaders) :=
   match (stateOrganAccountability.retainedSyntax .amended2018).join with
   | none => none
   | some tree =>
@@ -137,12 +160,17 @@ private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier) :=
       [stateOrganAccountability.formationAtNode, stateOrganAccountability.accountabilityAtNode,
         stateOrganAccountability.supervisionAtNode]
       [stateOrganAccountability.pronounResponsibleAtNode, stateOrganAccountability.pronounSupervisedAtNode]
-      (some (fun _ => some q))
+      (some (fun _ => some q)) roles
     source.evaluate .amended2018 tree
 
 #guard (withThirdQuantifier (some .universal)).any (·.length == 12)
 #guard (withThirdQuantifier (some .existential)).isNone
 #guard (withThirdQuantifier none).isNone
+#guard (withThirdQuantifier (some .universal) [stateOrganAccountability.formationByAtNode]).isNone
+#guard (withThirdQuantifier (some .universal)
+  [stateOrganAccountability.formationByAtNode, (fun _ => some none),
+    stateOrganAccountability.oversightThroughAtNode]).isNone
+
 
 -- The optional typed word is bound once, and is not available in earlier
 -- editions merely because its stable declaration exists.

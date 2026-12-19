@@ -153,8 +153,10 @@ formalized_article article3
               scopeFacets := [⟨"量化范围", "覆盖本款列出的两类机关，不把某一类的属性误读为另一类的属性。"⟩] }
       -- AI 层级原文：动词短语｜由民主选举产生
       | VERB
-        | ADP "由"
-          , { explanation := "引出人大产生的方式，范围限于这一谓语。", value := .fromSyntax }
+        | ADP "由" =>
+            model_word formationBy : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk =>
+              { explanation := "民主选举是产生的方式，不是负责或监督的对象。", value := .term formationBy }
         | NOUN "民主选举" export_term democraticElectionTerm =>
             model_word root_field election : ObjectId :=
               ⟨"cn.constitution.art3.democraticElection"⟩ =>
@@ -164,11 +166,13 @@ formalized_article article3
         | VERB "产生" =>
             model_word elected : ObjectId := ⟨"cn.constitution.art3.formedByDemocraticElection"⟩ =>
               { explanation := "把人大作为产生的机关、民主选举作为产生方式。", value := .term elected }
-      | PUNCT "，"
+      | PUNCT "，" []
       -- AI 层级原文：动词短语｜对人民负责
-      | VERB
-        | ADP "对"
-          , { explanation := "引出负责的对象，不引出产生的方式。", value := .fromSyntax }
+      | VERB .conj
+        | ADP "对" =>
+            model_word accountableTowards : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk =>
+              { explanation := "人民是负责所指向的对象。", value := .term accountableTowards }
         | NOUN "人民" =>
             use_term popularSovereignty.peopleTerm =>
               model_word root_field people : ObjectId := popularSovereignty.holder =>
@@ -181,11 +185,13 @@ formalized_article article3
                 { explanation := "「负责」表示人民代表大会对人民的宪法责任关系，不是具体追责程序。"
                   value := .term accountability
                   scopeFacets := [⟨"关系范围", "责任关系的具体实现方式、法律后果和救济程序另核。"⟩] }
-      | PUNCT "，"
+      | PUNCT "，" []
       -- AI 层级原文：动词短语｜受人民监督
-      | VERB
-        | AUX "受"
-          , { explanation := "标示人大是受监督方；人民是实施监督的一方。", value := .fromSyntax }
+      | VERB .conj
+        | AUX "受" =>
+            model_word supervisedThrough : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk =>
+              { explanation := "人民是监督方，人大这一侧是受监督方。", value := .term supervisedThrough }
         | NOUN "人民" =>
             use_term popularSovereignty.peopleTerm =>
               model_word supervisingPeople : ObjectId := representativeOrigin.people =>
@@ -203,11 +209,11 @@ formalized_article article3
               (List (CnLaw.Objects.ObjectRelation Bool (OrgRef ⊕ ObjectId) ObjectId)) :=
               (if representativeOrigin.quantifier == .universal then
                 representativeOrigin.representativeOrgans.flatMap fun organ =>
-                  [(representativeOrigin.elected, representativeOrigin.election),
-                   (representativeOrigin.accountability, representativeOrigin.people),
-                   (representativeOrigin.supervision, representativeOrigin.supervisingPeople)].map
-                    fun (mode, endpoint) =>
-                      ⟨fun isOrgan => if isOrgan then .inl organ else .inr endpoint, mode⟩
+                  [representativeOrigin.formationBy representativeOrigin.election representativeOrigin.elected,
+                   representativeOrigin.accountableTowards representativeOrigin.people representativeOrigin.accountability,
+                   representativeOrigin.supervisedThrough representativeOrigin.supervisingPeople representativeOrigin.supervision].map
+                    fun link =>
+                      ⟨fun isOrgan => if isOrgan then .inl organ else .inr link.subject, link.property⟩
                else []) => node }
     | PUNCT "。"
 
@@ -223,7 +229,7 @@ formalized_article article3
           [administrationAtNode, supervisionCommissionAtNode, courtAtNode, procuratorateAtNode]
           congressCategoryAtNode [formationAtNode, accountabilityAtNode, supervisionAtNode]
           [pronounResponsibleAtNode, pronounSupervisedAtNode]
-          (some allOrgansAtNode))
+          (some allOrgansAtNode) [formationByAtNode, responsibilityTowardsAtNode, oversightThroughAtNode])
     | NOUN
       | NOUN "国家行政机关" =>
           model_word administration : OrgType := stateAdministrativeType
@@ -255,9 +261,10 @@ formalized_article article3
               { explanation := "「都」使三项关系分别适用于这一版列出的每类机关。"
                 value := .term allOrgans }
       | VERB
-        | ADP "由"
-          , { explanation := "本款引出产生这些机关的主体，不限定其为本级人大。"
-              value := .fromSyntax }
+        | ADP "由" =>
+            model_word formationBy : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk at_slot ⟨`formationBy, .predicate⟩ =>
+                { explanation := "由人民代表大会产生，不把原文增读为本级人大。", value := .term formationBy }
         | NOUN "人民代表大会" =>
             model_word congressCategory : ObjectId := ⟨"cn.constitution.art3.peopleCongress"⟩
               at_slot ⟨`congressCategory, .predicate⟩ =>
@@ -266,10 +273,12 @@ formalized_article article3
             model_word formation : ObjectId := ⟨"cn.constitution.art3.formedByCongress"⟩
               at_slot ⟨`formation, .predicate⟩ =>
               { explanation := "表示列名机关由人民代表大会产生，不等同具体任免程序。", value := .term formation }
-      | PUNCT "，"
+      | PUNCT "，" []
       | VERB .conj
-        | ADP "对"
-          , { explanation := "引出负责关系的对象。", value := .fromSyntax }
+        | ADP "对" =>
+            model_word responsibilityTowards : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk at_slot ⟨`responsibilityTowards, .predicate⟩ =>
+                { explanation := "所负责的对象是同句回指的人大。", value := .term responsibilityTowards }
         | PRON "它" =>
             model_word pronounResponsible : ObjectId := stateOrganAccountability.congressCategory
               at_slot ⟨`pronounResponsible, .predicate⟩ =>
@@ -278,11 +287,12 @@ formalized_article article3
             model_word accountability : ObjectId := ⟨"cn.constitution.art3.accountableToCongress"⟩
               at_slot ⟨`accountability, .predicate⟩ =>
               { explanation := "表示列名机关对人民代表大会负责，具体追责程序不由本款单独决定。", value := .term accountability }
-      | PUNCT "，"
+      | PUNCT "，" []
       | VERB .conj
-        | AUX "受"
-          , { explanation := "标示列名机关为受监督方，「它」所回指的人大为监督方。"
-              value := .fromSyntax }
+        | AUX "受" =>
+            model_word oversightThrough : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
+              PropertyAttribution.mk at_slot ⟨`oversightThrough, .predicate⟩ =>
+                { explanation := "所列机关受监督，人大是监督方。", value := .term oversightThrough }
         | PRON "它" =>
             model_word pronounSupervised : ObjectId := stateOrganAccountability.congressCategory
               at_slot ⟨`pronounSupervised, .predicate⟩ =>
@@ -355,9 +365,8 @@ formalized_article article3
           | VERB
             -- AI 层级原文：介词短语·修饰｜在中央的统一领导下
             | ADP .adjunction
-              | ADP "在"
-                , { explanation := "与「下」成对，引出后面行为所处的领导背景。"
-                    value := .fromSyntax }
+              | ADP "在" []
+                , { explanation := "与「下」成对，引出后面行为所处的领导背景。" }
               -- AI 层级原文：名词短语｜中央的统一领导
               | NOUN
                 -- AI 层级原文：名词短语·修饰｜中央的
@@ -373,9 +382,8 @@ formalized_article article3
                         { explanation := "领导关系由同层的「中央的」限定；不等于对具体行为授权。"
                           value := .term centralLeadership }
                 , { description := "「中央的统一领导」是「在……下」所引出的领导体制限定。" }
-              | ADP "下"
-                , { explanation := "与「在」成对，闭合统摄「充分发挥」的领导背景。"
-                    value := .fromSyntax }
+              | ADP "下" []
+                , { explanation := "与「在」成对，闭合统摄「充分发挥」的领导背景。" }
               , { description := "默认直接限定「充分发挥」；不是独立的授权依据。"
                   syntaxCandidates := [{
                     key := some `divisionBackground
@@ -410,8 +418,8 @@ formalized_article article3
                           { explanation := "「主动性」是要求在中央统一领导下充分发挥的地方面向。"
                             value := .term localInitiative
                             scopeFacets := [⟨"关系范围", "主动性不是脱离中央统一领导或法律的自主权。"⟩] }
-                  | PUNCT "、"
-                  | NOUN "积极性" =>
+                  | PUNCT "、" []
+                  | NOUN "积极性" .conj =>
                       model_word root_field localEnthusiasm : ObjectId :=
                         ⟨"cn.constitution.art3.localEnthusiasm"⟩ =>
                           { explanation := "「积极性」与「主动性」并列，是同一原则下并列要求充分发挥的另一个面向。"

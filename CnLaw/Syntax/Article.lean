@@ -1701,7 +1701,9 @@ def RetainedSource.fromPrintedTree {Edition Value : Type} {Component : Type u} [
 
 /-- AI: Bind explicit terms in a versioned tree to a shared right endpoint.
 Only absent left slots can be omitted; every relation word and reference must
-be present, and the references must point to the same typed endpoint. -/
+be present, and the references must point to the same typed endpoint.
+When supplied, each relation must also bind its own source-level role; the
+ordered role projections are applied only after resolving the edition tree. -/
 def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [DecidableEq Right]
     (sourceAt : Edition → Option CnLaw.LawSource.SourceText)
     (conclusion scopeNote : String)
@@ -1709,7 +1711,9 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [Decidab
     (right : ClauseTree ReviewTypeBinding → Option (Option Right))
     (verbs : List (ClauseTree ReviewTypeBinding → Option (Option Relation)))
     (references : List (ClauseTree ReviewTypeBinding → Option (Option Right)))
-    (universal : Option (ClauseTree ReviewTypeBinding → Option (Option ScopeQuantifier)) := none) :
+    (universal : Option (ClauseTree ReviewTypeBinding → Option (Option ScopeQuantifier)) := none)
+    (roles : List (ClauseTree ReviewTypeBinding →
+      Option (Option (Right → Relation → CnLaw.Objects.PropertyAttribution Right Relation))) := []) :
     RetainedSource Edition ReviewTypeBinding
       (List (CnLaw.Objects.ObjectRelation Bool (Left ⊕ Right) Relation)) :=
   ⟨fun edition => (sourceAt edition).map fun source =>
@@ -1724,8 +1728,16 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type} [Decidab
       let refers ← references.mapM (fun member => (member tree).join)
       let selected := selected.filterMap id
       guard (!selected.isEmpty && !modes.isEmpty && refers.all (· == endpoint))
-      return selected.flatMap fun subject => modes.map fun relation =>
-        ⟨fun isLeft => if isLeft then .inl subject else .inr endpoint, relation⟩⟩
+      let pairs ← if roles.isEmpty then
+        some (modes.map fun mode => (endpoint, mode))
+      else do
+        guard (roles.length == modes.length)
+        let functions ← roles.mapM (fun bind => (bind tree).join)
+        pure ((functions.zip modes).map fun (role, mode) =>
+          let linked := role endpoint mode
+          (linked.subject, linked.property))
+      return selected.flatMap fun subject => pairs.map fun (right, relation) =>
+        ⟨fun isLeft => if isLeft then .inl subject else .inr right, relation⟩⟩
 
 /-- Check that every claimed retained edition supplies an exact tree and its
 typed model. The checked sub-tree, not a source span count, is the witness. -/
