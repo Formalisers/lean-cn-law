@@ -199,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
             args.term_index_commit or (base if args.base_index else None),
             fix=args.fix_term_imports,
         )
+        from verification.article_boundary import check_article_boundary
+        check_article_boundary(paths, ROOT)
         embedded_articles = selected_embedded_articles(paths)
         for path in embedded_articles:
             modules.extend(EMBEDDED_TEST_DEPENDENCIES.get(path.removeprefix(ARTICLE_ROOT), ()))

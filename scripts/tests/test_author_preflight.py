@@ -109,12 +109,13 @@ class AuthorPreflightChecks(unittest.TestCase):
         national = "CnLawNational/N/Constitution/S001/Part001.lean"
         deps = [article, test_only, national, national, ".lake/packages/External/Helper.lean"]
         with patch.object(preflight, "baseline_sha", return_value="base"), \
-                patch.object(preflight, "check_term_dependencies"), \
+                patch.object(preflight, "check_term_dependencies"), patch("verification.article_boundary.check_article_boundary") as boundary, \
                 patch.object(preflight.subprocess, "check_output",
                              return_value="\n".join(str(root / dep) for dep in deps)) as read, \
                 patch.object(preflight, "run") as build, \
                 patch.object(preflight, "run_selected_embedded_article") as embedded:
             self.assertEqual(preflight.main([article]), 0)
+            boundary.assert_called_once_with({article}, root)
             build.assert_called_once_with("lake", "build",
                 "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»",
                 "CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers",

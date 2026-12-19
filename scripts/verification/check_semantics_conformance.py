@@ -473,6 +473,8 @@ def main(argv: list[str] | None = None):
         return 0
     if any(not valid_module_name(m) for m in modules):
         raise ValueError("Unsupported module name in Semantics change")
+    from verification.article_boundary import check_article_boundary
+    check_article_boundary(source_path_for_module(m) for m in modules)
     # Central owners must be visible even if a parallel definition does not
     # import the pre-existing owner. The checked set remains the diff only.
     structural_imports, structures, complete_sources = structural_snapshot_inputs()
