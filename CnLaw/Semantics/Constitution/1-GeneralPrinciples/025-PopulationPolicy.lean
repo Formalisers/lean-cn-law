@@ -1,5 +1,6 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：人口政策及其发展目标
@@ -10,6 +11,7 @@ namespace CnLaw.Semantics.Constitution.PopulationPolicy
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article25
   retained_from .enacted1982
@@ -29,7 +31,9 @@ formalized_article article25
                 value := .term promote }
         -- AI 层级原文：名词短语｜计划生育
         | NOUN export_term familyPlanningTerm
-          | NOUN "计划"
+          | NOUN "计划" =>
+              model_word birthPlanning : ObjectId := ⟨"cn.constitution.art25.plannedBirthPolicyCharacter"⟩ =>
+                { explanation := "限定生育政策，不是经济社会发展计划。", value := .term birthPlanning }
           | VERB "生育" =>
               model_word policy : ObjectId := ⟨"cn.constitution.art25.familyPlanning"⟩ =>
                 { explanation := "本句推行的政策；不从中推断某一时期的具体生育数量规定。",
@@ -37,14 +41,18 @@ formalized_article article25
       | PUNCT "，"
       -- AI 层级原文：动词短语｜使人口的增长同经济和社会发展计划相适应
       | VERB .conj
-        | VERB "使"
+        | VERB "使" =>
+            model_word goal : ObjectId := ⟨"cn.constitution.art25.populationAlignmentGoal"⟩ =>
+              { explanation := "引出实施政策的目的，不证明目的达成。", value := .term goal }
         -- AI 层级原文：从句｜人口的增长同经济和社会发展计划相适应
         | S
           -- AI 层级原文：名词短语｜人口的增长
           | NOUN
             -- AI 层级原文：名词短语·修饰｜人口的
             | NOUN .adjunction
-              | NOUN "人口"
+              | NOUN "人口" =>
+                  model_word population : ObjectId := ⟨"cn.constitution.art25.population"⟩ =>
+                    { explanation := "增长所指为人口，不是某个个人或户。", value := .term population }
               | PART "的"
             | NOUN "增长" =>
                 model_word populationGrowth : ObjectId := ⟨"cn.constitution.art25.populationGrowth"⟩ =>
@@ -59,10 +67,16 @@ formalized_article article25
               | NOUN export_term developmentPlanTerm
                 -- AI 层级原文：名词短语·修饰｜经济和社会
                 | NOUN .adjunction
-                  | NOUN "经济"
+                  | NOUN "经济" =>
+                      model_word economicScope : ObjectId := publicOwnershipFoundation.economicDomain =>
+                        { explanation := "发展计划的经济维度之一。", value := .term economicScope }
                   | CCONJ "和"
-                  | NOUN "社会" .conj
-                | NOUN "发展"
+                  | NOUN "社会" .conj =>
+                      model_word socialScope : ObjectId := ⟨"cn.constitution.art25.socialDevelopmentDomain"⟩ =>
+                        { explanation := "发展计划的社会维度，不能由经济维度代替。", value := .term socialScope }
+                | NOUN "发展" =>
+                    model_word development : ObjectId := ⟨"cn.constitution.art25.developmentInPlan"⟩ =>
+                      { explanation := "同一个发展计划含经济与社会两方面。", value := .term development }
                 | NOUN "计划" =>
                     model_word developmentPlan : ObjectId :=
                       ⟨"cn.constitution.art25.economicAndSocialDevelopmentPlan"⟩ =>
@@ -81,6 +95,10 @@ formalized_article article25
       , { description := "「使」引出推行政策所要达到的目的，不陈述已经达到的事实。"
           formalization := fun node =>
             model_phrase root_field modality : NKind := .purpose =>
+            model_phrase purposeScope :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId × ObjectId)) :=
+              ⟨populationPolicy.goal, (populationPolicy.policy,
+                populationPolicy.populationGrowth, populationPolicy.developmentPlan)⟩ =>
               node.withClauseLink .purpose (some 2) (some 0) }
     | PUNCT "。"
 
@@ -102,5 +120,23 @@ def assessPopulationPolicy (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding
     scope.and (populationPolicy.model.expected.alignment
       (present populationPolicy.populationGrowth, present populationPolicy.developmentPlan,
        relation populationPolicy.compatibility populationPolicy.populationGrowth populationPolicy.developmentPlan)))
+
+/-- Read one development plan and its relation to this population observation.
+The development requirements do not flow back to prove policy implementation. -/
+def assessAlignmentWithEvidence (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) (actor : OrgId)
+    (observes : ObjectId → ObjectId → FactStatus)
+    (planIncludes : ObjectId → ObjectId → ObjectId → FactStatus)
+    (implements : ObjectId → ObjectId → ObjectId → FactStatus)
+    (comparable : ObjectId → ObjectId → ObjectId → FactStatus) :
+    Option (FactStatus × FactStatus) :=
+  assessPopulationPolicy tree actor
+    (fun target => if target == populationPolicy.populationGrowth then
+      observes populationPolicy.population target
+      else if target == populationPolicy.developmentPlan then
+        (planIncludes target populationPolicy.development populationPolicy.economicScope).and
+          (planIncludes target populationPolicy.development populationPolicy.socialScope)
+      else .negated)
+    (fun act policy => implements act policy populationPolicy.birthPlanning)
+    comparable
 
 end CnLaw.Semantics.Constitution.PopulationPolicy

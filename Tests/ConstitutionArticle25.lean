@@ -53,3 +53,21 @@ private def reversePurpose (tree : ClauseTree ReviewTypeBinding) : ClauseTree Re
      (fun _ _ => .established) (fun _ _ _ => .established)).isNone
 #guard ["计划生育", "经济和社会发展计划"].all fun text =>
   populationPolicy.termEntries.any (fun occ => occ.declaresTerm && occ.spelling == text)
+
+private def typedAlignment (social : FactStatus) :=
+  assessAlignmentWithEvidence populationPolicy.syntax populationPolicy.state
+    (fun subject target => if subject == populationPolicy.population &&
+      target == populationPolicy.populationGrowth then .established else .negated)
+    (fun plan development dim =>
+      if plan == populationPolicy.developmentPlan && development == populationPolicy.development then
+        if dim == populationPolicy.economicScope then .established
+        else if dim == populationPolicy.socialScope then social else .negated
+      else .negated)
+    (fun act policy kind => if act == populationPolicy.promote && policy == populationPolicy.policy &&
+      kind == populationPolicy.birthPlanning then .established else .negated)
+    (fun rel growth plan => if rel == populationPolicy.compatibility &&
+      growth == populationPolicy.populationGrowth && plan == populationPolicy.developmentPlan
+      then .established else .negated)
+#guard typedAlignment .established == some (.established, .established)
+#guard typedAlignment .undetermined == some (.established, .undetermined)
+#guard typedAlignment .negated == some (.established, .negated)
