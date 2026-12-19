@@ -354,3 +354,30 @@ example (neighbor : Nat) : Nat :=
 
 -- A postfix edition bound must not reserve the identifier used by Article 15.
 example (through : Nat) : Nat := through
+
+namespace IndexShadow
+
+-- Neither author namespace owns the archive of the registered edition family.
+private def articleSentenceIndex : CnLaw.LawSource.PrintedSentenceIndex := ⟨"cn_01_001", []⟩
+private def varied.articleSentenceIndex : CnLaw.LawSource.PrintedSentenceIndex := ⟨"cn_01_001", []⟩
+
+formalized_article archived retained_from .amended2004 where
+  | S anchorClause source .amended2004 4 "1"
+    | NOUN "中华人民共和国各民族一律平等" =>
+        model_word root_field marker : String := "anchor" =>
+          { explanation := "只核对地址。", value := .term marker }
+    | PUNCT "。"
+  | S varied source ({ conclusion := "档案定位", scopeNote := "测试", value := some () })
+    | NOUN "国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等"
+    | PUNCT "、" through .amended2004
+    | NOUN "团结"
+    | PUNCT "、" through .amended2004
+    | NOUN "互助"
+    | ADJ "和谐" retained_from .amended2018
+    | NOUN "关系"
+    | PUNCT "。"
+
+#guard [Edition.amended2004, .amended2018].all fun edition =>
+  (varied.readingAt edition).any (·.source.provision.paragraph == "1")
+
+end IndexShadow

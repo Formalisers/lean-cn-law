@@ -3496,7 +3496,14 @@ macro_rules
           let history ← match history with
             | `(({ conclusion := $conclusion:str, scopeNote := $scope:str, value := $model:term })) => do
               let article ← sourceArticle items mapping
-              let archive := mkIdentFrom mapping (Name.mkSimple "articleSentenceIndex")
+              -- Anchor the archive in the resolved family namespace. Never let
+              -- the sentence or its enclosing namespace shadow the index.
+              let registry := if retainedFamily == some family && explicitFamily.isNone then
+                  Name.mkSimple "articleEditionDefaults"
+                else family.getId
+              let [(owner, [])] ← Macro.resolveGlobalName registry |
+                Macro.throwErrorAt mapping "cannot resolve a unique edition registry"
+              let archive := mkCIdentFrom mapping (owner.getPrefix.str "articleSentenceIndex")
               let evaluate ← selectedEvaluator retainedSyntax words selected model
               `(RetainedSource.fromPrintedTree $family $archive (.ordinary $article)
                 $retainedSyntax $conclusion $scope $evaluate)
