@@ -33,29 +33,36 @@ formalized_article article22
         | NOUN
           -- AI 层级原文：动词短语·修饰｜为人民服务、为社会主义服务的
           | VERB .adjunction
-            -- AI 层级原文：动词短语｜为人民服务
-            | VERB
-              -- AI 层级原文：介词短语·修饰｜为人民
-              | ADP .adjunction
-                | ADP "为"
-                | NOUN "人民" =>
-                    use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
-              | VERB "服务" =>
-                  model_word peopleService : ObjectId := ⟨"cn.constitution.art22.peopleService"⟩ =>
-                    { explanation := "面向人民的服务目标。", value := .term peopleService }
-            | PUNCT "、"
-            -- AI 层级原文：动词短语｜为社会主义服务
-            | VERB .conj
-              -- AI 层级原文：介词短语·修饰｜为社会主义
-              | ADP .adjunction
-                | ADP "为"
-                | NOUN "社会主义" =>
-                    model_word socialistGoal : ObjectId := stateNature.ideology =>
-                      { explanation := "此节点是第二项服务的对象，不能与国家或人民混用。", value := .term socialistGoal }
-              | VERB "服务" =>
-                  model_word socialismService : ObjectId := ⟨"cn.constitution.art22.socialismService"⟩ =>
-                    { explanation := "面向社会主义的另一服务目标。", value := .term socialismService }
-            | PART "的"
+            -- AI 层级原文：动词短语｜为人民服务、为社会主义服务
+            | VERB collect_selected goals
+              -- AI 层级原文：动词短语｜为人民服务
+              | VERB
+                -- AI 层级原文：介词短语·修饰｜为人民
+                | ADP .adjunction
+                  | ADP "为",
+                      { explanation := "引出第一项服务的对象。", value := .term developCulture.people }
+                  | NOUN "人民" =>
+                      use_term popularSovereignty.peopleTerm =>
+                        model_word people : ObjectId := popularSovereignty.holder =>
+                          { explanation := "服务面向人民，人民不代替发展事业的国家。", value := .term people }
+                | VERB "服务" =>
+                    model_word peopleService : ObjectId := ⟨"cn.constitution.art22.peopleService"⟩ =>
+                      { explanation := "面向人民的服务目标。", value := .term peopleService }
+              | PUNCT "、"
+              -- AI 层级原文：动词短语｜为社会主义服务
+              | VERB .conj
+                -- AI 层级原文：介词短语·修饰｜为社会主义
+                | ADP .adjunction
+                  | ADP "为",
+                      { explanation := "引出第二项服务的对象。", value := .term developCulture.socialistGoal }
+                  | NOUN "社会主义" =>
+                      model_word socialistGoal : ObjectId := stateNature.ideology =>
+                        { explanation := "此节点是第二项服务的对象，不能与国家或人民混用。", value := .term socialistGoal }
+                | VERB "服务" =>
+                    model_word socialismService : ObjectId := ⟨"cn.constitution.art22.socialismService"⟩ =>
+                      { explanation := "面向社会主义的另一服务目标。", value := .term socialismService }
+            | PART "的",
+                { explanation := "两项目标共同限定选定读法中的事业范围。", value := .term developCulture.goals }
             , { description := "本读法取两项目标共同限定后列文化事业；不以此直接推出经营许可条件。",
                 syntaxCandidates := [{
                   key := some `onlyLiterature
@@ -67,11 +74,11 @@ formalized_article article22
             -- AI 层级原文：名词短语｜文学艺术事业
             | NOUN
               -- AI 层级原文：名词短语·修饰｜文学艺术
-              | NOUN .adjunction
+              | NOUN .adjunction collect_selected literaryFields
                 | NOUN "文学" =>
                     model_word literature : ObjectId := ⟨"cn.constitution.art22.literature"⟩ =>
                       { explanation := "文学是文学艺术事业的一个方面，共享事业中心词。", value := .term literature }
-                | NOUN "艺术" =>
+                | NOUN "艺术" .conj =>
                     model_word art : ObjectId := ⟨"cn.constitution.art22.art"⟩ =>
                       { explanation := "艺术是并列的另一个方面。", value := .term art }
               | NOUN "事业" =>
@@ -82,14 +89,14 @@ formalized_article article22
             -- AI 层级原文：名词短语｜新闻广播电视事业
             | NOUN .conj
               -- AI 层级原文：名词短语·修饰｜新闻广播电视
-              | NOUN .adjunction
+              | NOUN .adjunction collect_selected media
                 | NOUN "新闻" =>
                     model_word news : ObjectId := ⟨"cn.constitution.art22.news"⟩ =>
                       { explanation := "新闻、广播、电视共同限定事业。", value := .term news }
-                | NOUN "广播" =>
+                | NOUN "广播" .conj =>
                     model_word radio : ObjectId := ⟨"cn.constitution.art22.radio"⟩ =>
                       { explanation := "广播不由新闻的证据替代。", value := .term radio }
-                | NOUN "电视" =>
+                | NOUN "电视" .conj =>
                     model_word television : ObjectId := ⟨"cn.constitution.art22.television"⟩ =>
                       { explanation := "电视不和广播等同为同一种活动。", value := .term television }
               | NOUN "事业" =>
@@ -99,11 +106,11 @@ formalized_article article22
             -- AI 层级原文：名词短语｜出版发行事业
             | NOUN .conj
               -- AI 层级原文：名词短语·修饰｜出版发行
-              | NOUN .adjunction
+              | NOUN .adjunction collect_selected publicationSteps
                 | VERB "出版" =>
                     model_word publish : ObjectId := ⟨"cn.constitution.art22.publishingAction"⟩ =>
                       { explanation := "与发行共同限定事业类别。", value := .term publish }
-                | VERB "发行" =>
+                | VERB "发行" .conj =>
                     model_word distribute : ObjectId := ⟨"cn.constitution.art22.distributionAction"⟩ =>
                       { explanation := "发行和出版的事实可以分别查。", value := .term distribute }
               | NOUN "事业" =>
@@ -111,7 +118,7 @@ formalized_article article22
                     { explanation := "出版发行事业亦属列明发展对象。", value := .term publishing }
             | PUNCT "、"
             -- AI 层级原文：名词短语｜图书馆博物馆文化馆
-            | NOUN .conj
+            | NOUN .conj collect_selected venues
               | NOUN "图书馆" export_term libraryTerm =>
                   model_word library : ObjectId := ⟨"cn.constitution.art22.library"⟩ =>
                     { explanation := "图书馆与博物馆、文化馆为并列机构种类。", value := .term library }
@@ -121,7 +128,8 @@ formalized_article article22
               | NOUN "文化馆" .conj export_term culturalCenterTerm =>
                   model_word culturalCenter : ObjectId := ⟨"cn.constitution.art22.culturalCenter"⟩ =>
                     { explanation := "并列第三区分项，不要求与前两类同时成立。", value := .term culturalCenter }
-            | CCONJ "和"
+            | CCONJ "和",
+                { explanation := "连接文化事业列举的末项，不及后文群众性文化活动。", value := .term developCulture.services }
             -- AI 层级原文：名词短语｜其他文化事业
             | NOUN .conj
               | ADJ "其他" =>
@@ -148,7 +156,8 @@ formalized_article article22
             | ADJ "群众性" =>
                 model_word massScope : ObjectId := ⟨"cn.constitution.art22.massCultureScope"⟩ =>
                   { explanation := "只修饰文化活动，不移到前项文化机构。", value := .term massScope }
-            | PART "的"
+            | PART "的",
+                { explanation := "群众性只修饰文化活动。", value := .term developCulture.massScope }
           | NOUN "文化" =>
               model_word activityCultureDomain : ObjectId := developCulture.culturalDomain =>
                 { explanation := "款内活动的文化领域，和事业是不同种类。", value := .term activityCultureDomain }
@@ -161,16 +170,19 @@ formalized_article article22
             model_phrase root_field serviceGoals : (FactStatus → FactStatus → FactStatus) :=
               FactStatus.and =>
             model_phrase root_field services : (List ObjectId) :=
-              [developCulture.literatureArts, developCulture.newsAndBroadcast, developCulture.publishing,
-               developCulture.library, developCulture.museum, developCulture.culturalCenter,
-               developCulture.otherCulture] =>
-            model_phrase root_field assessGoals :
-              (Bool → (ObjectId → ObjectId → FactStatus) → List (ObjectId × Option FactStatus)) :=
+              ([developCulture.literatureArts, developCulture.newsAndBroadcast, developCulture.publishing] ++
+               developCulture.venues ++ [developCulture.otherCulture]) =>
+            model_phrase root_field goalsOn :
+              (Bool → (ObjectId → ObjectId → ObjectId → FactStatus) → List (ObjectId × Option FactStatus)) :=
               (fun coversAll evidence =>
                 developCulture.services.map fun target =>
-                   (target, if coversAll || target == developCulture.literatureArts then
-                     some (developCulture.serviceGoals (evidence target developCulture.peopleService)
-                        (evidence target developCulture.socialismService)) else none)) =>
+                  (target, if coversAll || target == developCulture.literatureArts then
+                    some (developCulture.goals.foldl (fun status (recipient, service) =>
+                      developCulture.serviceGoals status (evidence target service recipient)) FactStatus.established)
+                    else none)) =>
+            model_phrase root_field assessGoals :
+              (Bool → (ObjectId → ObjectId → FactStatus) → List (ObjectId × Option FactStatus)) :=
+              (fun coversAll evidence => developCulture.goalsOn coversAll (fun obj goal _ => evidence obj goal)) =>
             model_phrase root_field narrowerGoals :
               (SyntaxModelAlternative true
                 (fun (all : Bool) (_ : Unit) =>
@@ -178,21 +190,39 @@ formalized_article article22
               { key := `onlyLiterature, model := false, evidence := .different () (by decide) } =>
             model_phrase root_field duties : (OrgId → List (NKind × ObjectId × ObjectId)) :=
               (fun actor => if actor == developCulture.state then
-                (developCulture.services.map fun target => (.duty, developCulture.developServices, target)) ++
-                  [(.duty, developCulture.conductCulture, developCulture.publicCulture)]
+                (developCulture.services.map fun target => (developCulture.modality, developCulture.developServices, target)) ++
+                  [(developCulture.modality, developCulture.conductCulture, developCulture.publicCulture)]
                 else []) =>
             model_phrase dutyCoverage :
               (OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) → List (NKind × ObjectId × ObjectId × FactStatus)) :=
               (fun who evidence => (duties who).map fun (kind, action, object) =>
-                let facets := if object == developCulture.literatureArts then [developCulture.literature, developCulture.art]
+                let facets := if object == developCulture.literatureArts then developCulture.literaryFields
                   else if object == developCulture.newsAndBroadcast then
-                    [developCulture.news, developCulture.radio, developCulture.television]
-                  else if object == developCulture.publishing then [developCulture.publish, developCulture.distribute]
+                    developCulture.media
+                  else if object == developCulture.publishing then developCulture.publicationSteps
                   else if object == developCulture.otherCulture then [developCulture.openCultural, developCulture.culturalDomain]
                   else if object == developCulture.publicCulture then [developCulture.massScope, developCulture.activityCultureDomain]
-                  else []
+                  else [object]
                 (kind, action, object, facets.foldl
-                  (fun status feature => status.and (evidence action object feature)) .established)) => node }
+                  (fun status feature => status.and (evidence action object feature)) .established)) =>
+            model_phrase selectCulturalScope :
+              (ClauseTree CnLaw.LegalModel.ReviewTypeBinding → Option Lean.Name → Except SyntaxSelectionError Bool) :=
+              (fun tree choice => do
+                let alternative := developCulture.narrowerGoals
+                if choice == some alternative.key &&
+                    !tree.matchesSyntaxAttachment alternative.key []
+                      ["文学艺术事业、新闻广播电视事业、出版发行事业、图书馆博物馆文化馆和其他文化事业"]
+                      "文学艺术事业" then
+                  throw .invalidCandidateTree
+                tree.selectSyntaxModel choice true [alternative]) =>
+            model_phrase culturalGoalsFor :
+              (ClauseTree CnLaw.LegalModel.ReviewTypeBinding → Option Lean.Name → OrgId →
+                (ObjectId → ObjectId → ObjectId → FactStatus) →
+                Except SyntaxSelectionError (List (ObjectId × Option FactStatus))) :=
+              (fun tree choice actor evidence => do
+                let reading ← selectCulturalScope tree choice
+                if actor != developCulture.state then return []
+                return developCulture.goalsOn reading evidence) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保护名胜古迹、珍贵文物和其他重要历史文化遗产。
@@ -224,7 +254,8 @@ formalized_article article22
           | NOUN "文物" =>
               model_word relic : ObjectId := ⟨"cn.constitution.art22.relic"⟩ =>
                 { explanation := "作为珍贵文物类别的核心对象。", value := .term relic }
-        | CCONJ "和"
+        | CCONJ "和",
+            { explanation := "逐项判断保护类别，一项符合即落入保护范围。", value := .term FactStatus.or }
         -- AI 层级原文：名词短语｜其他重要历史文化遗产
         | NOUN .conj
           | ADJ "其他" =>
@@ -276,21 +307,6 @@ formalized_article article22
                      [protectHeritage.historicalCharacter, protectHeritage.culturalCharacter, protectHeritage.important])) =>
               node }
     | PUNCT "。"
-
-def selectCulturalScope (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding)
-    (choice : Option Lean.Name := none) : Except SyntaxSelectionError Bool := do
-  let alternative := developCulture.narrowerGoals
-  if choice == some alternative.key &&
-      !tree.matchesSyntaxAttachment alternative.key []
-        ["文学艺术事业、新闻广播电视事业、出版发行事业、图书馆博物馆文化馆和其他文化事业"]
-        "文学艺术事业" then
-    throw .invalidCandidateTree
-  tree.selectSyntaxModel choice true [alternative]
-
-def culturalGoalsFor (choice : Option Lean.Name) (evidence : ObjectId → ObjectId → FactStatus) :
-    Except SyntaxSelectionError (List (ObjectId × Option FactStatus)) := do
-  let reading ← selectCulturalScope developCulture.syntax choice
-  return developCulture.assessGoals reading evidence
 
 end CnLaw.Semantics.Constitution.CultureAndHeritage
 
@@ -344,7 +360,7 @@ private def spansOf (row : SentenceProjection) (text : String) :=
         !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
 
 private def goalsFor (choice : Option Lean.Name) (which : ObjectId) : Option (Option FactStatus) :=
-  (culturalGoalsFor choice (fun _ goal =>
+  (developCulture.culturalGoalsFor developCulture.syntax choice developCulture.state (fun _ goal _ =>
     if goal == developCulture.peopleService then .established else .undetermined)).toOption.bind
     (fun rows => (rows.find? (·.1 == which)).map Prod.snd)
 
@@ -384,7 +400,7 @@ private def misattach (tree : ClauseTree ReviewTypeBinding) : ClauseTree ReviewT
   let wrong := misattach original
   (original.components.map (·.text)) == (wrong.components.map (·.text)) &&
   wrong.syntaxReferenceProblems.isEmpty &&
-  match selectCulturalScope wrong (some `onlyLiterature) with
+  match developCulture.selectCulturalScope wrong (some `onlyLiterature) with
   | .error .invalidCandidateTree => true
   | _ => false
 
@@ -411,4 +427,49 @@ private def relicDuty (matching : Bool) (value : FactStatus) :=
 #guard relicDuty true .established == .established
 #guard relicDuty true .undetermined == .undetermined
 #guard relicDuty false .established == .negated
+
+#guard sentences.all fun row => String.join (Tree.tokens row.tree) == row.source.quotation
+open developCulture in
+#guard services == [literatureArts, newsAndBroadcast, publishing, library, museum, culturalCenter, otherCulture] &&
+  goals == [(StateInstitutions.popularSovereignty.holder, peopleService),
+    (StateInstitutions.stateNature.ideology, socialismService)]
+open developCulture in
+#guard services.all fun missing =>
+  goals.all fun (recipient, service) =>
+    let evidence := fun target act who =>
+      if target == missing && act == service && who == recipient then FactStatus.undetermined
+      else if goals.contains (who, act) then .established else .negated
+    match culturalGoalsFor developCulture.syntax none state evidence with
+    | .ok rows => rows.map (·.1) == services &&
+        rows.filter (·.2 != some .established) == [(missing, some .undetermined)]
+    | _ => false
+open developCulture in
+#guard (culturalGoalsFor developCulture.syntax none ⟨"other"⟩
+  (fun _ _ _ => .established)).toOption == some []
+open developCulture in
+#guard (duties ⟨"other"⟩).isEmpty && venues.all fun missing =>
+  (dutyCoverage state (fun action obj key =>
+    if action == developServices && obj == missing && key == missing then .undetermined
+    else .established)).filter (·.2.2.2 != .established) ==
+      [(.duty, developServices, missing, .undetermined)]
+open developCulture in
+#guard [(literatureArts, [literature, art]), (newsAndBroadcast, [news, radio, television]),
+    (publishing, [publish, distribute]), (otherCulture, [openCultural, culturalDomain])].all fun (obj, parts) =>
+  parts.all fun missing =>
+    (dutyCoverage state (fun _ target key => if target == obj && key == missing then .negated else .established)).filter
+      (·.2.2.2 != .established) == [(.duty, developServices, obj, .negated)]
+
+open protectHeritage in
+private def protectionOn (who : OrgId) (target missing : ObjectId) :=
+  dutyForObject .established who testedRelic
+    (fun obj kind => if obj == testedRelic && kind == target then .established else .negated)
+    (fun obj kind key => if obj != testedRelic || kind != target then .negated
+                          else if key == missing then .undetermined else .established)
+open protectHeritage in
+#guard protectionOn state historicSites precious == .established &&
+  protectionOn state relic important == .established &&
+  protectionOn state protectHeritage.heritage precious == .established &&
+  protectionOn ⟨"other"⟩ historicSites precious == .negated &&
+  [important, historicalCharacter, culturalCharacter].all fun key =>
+    protectionOn state protectHeritage.heritage key == .undetermined
 CNLAW-END-TESTS -/

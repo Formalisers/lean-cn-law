@@ -256,9 +256,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",21,0,"2","国家发展体育事业，开展群众性的体育活动，增强人民体质。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»"],"spans":[[0,8],[9,19],[20,26]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",22,0,"1","国家发展为人民服务、为社会主义服务的文学艺术事业、新闻广播电视事业、出版发行事业、图书馆博物馆文化馆和其他文化事业，开展群众性的文化活动。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»"],"spans":[[0,4],[7,9],[11,17],[18,24],[25,33],[34,40],[41,50],[51,57],[58,63],[64,68]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",22,0,"1","国家发展为人民服务、为社会主义服务的文学艺术事业、新闻广播电视事业、出版发行事业、图书馆博物馆文化馆和其他文化事业，开展群众性的文化活动。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»"],"spans":[[0,9],[10,24],[25,33],[34,40],[41,57],[58,68]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",22,0,"2","国家保护名胜古迹、珍贵文物和其他重要历史文化遗产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»"],"spans":[[0,8],[9,13],[14,24]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",22,0,"2","国家保护名胜古迹、珍贵文物和其他重要历史文化遗产。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»"],"spans":[[0,8],[9,24]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",23,0,"1","国家培养为社会主义服务的各种专业人才，扩大知识分子的队伍，创造条件，充分发挥他们在社会主义现代化建设中的作用。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«023-ProfessionalTalent»"],"spans":[[0,4],[5,11],[14,18],[19,25],[26,28],[29,33],[36,40],[41,50],[52,54]],"unmappedClauses":[]}
 
