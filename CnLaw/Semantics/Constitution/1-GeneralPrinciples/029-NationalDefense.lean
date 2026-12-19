@@ -28,7 +28,8 @@ formalized_article article29
             use_term stateNature.prcTerm =>
               model_word root_field state : OrgId := stateNature.subject.id =>
                 { explanation := "复用第一条的国家组织身份。", value := .term state }
-        | PART "的"
+        | PART "的",
+          { explanation := "限定武装力量的国家归属。", value := .term armedForcesBelong.state }
       -- AI 层级原文：名词短语｜武装力量
       | NOUN
         | ADJ "武装" =>
@@ -69,11 +70,13 @@ formalized_article article29
             model_word root_field forces : ObjectId := armedForcesBelong.forces =>
               { explanation := "直接回指同款上一句的武装力量，不回指人民或国家机关。",
                 value := .term forces }
-        | PART "的"
+        | PART "的",
+          { explanation := "任务归于前句武装力量。", value := .term constitutionalMissions.forces }
       | NOUN "任务" =>
           model_word mandate : ObjectId := ⟨"cn.constitution.art29.institutionalMission"⟩ =>
             { explanation := "列举任务，不是某一机构命令的授权书。", value := .term mandate }
-    | AUX "是"
+    | AUX "是",
+      { explanation := "引出六项并列任务。", value := .term constitutionalMissions.mandate }
     -- AI 层级原文：动词短语｜巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务
     | VERB
       -- AI 层级原文：动词短语｜巩固国防
@@ -114,8 +117,11 @@ formalized_article article29
           -- AI 层级原文：名词短语·修饰｜人民的
           | NOUN .adjunction
             | NOUN "人民" =>
-                use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
-            | PART "的"
+              use_term popularSovereignty.peopleTerm =>
+                model_word workers : ObjectId := popularSovereignty.holder =>
+                  { explanation := "和平劳动的主体。", value := .term workers }
+            | PART "的",
+              { explanation := "人民限定和平劳动。", value := .term constitutionalMissions.workers }
           | ADJ "和平" =>
               model_word peacefulCharacter : ObjectId := ⟨"cn.constitution.art29.peacefulCharacter"⟩ =>
                 { explanation := "限定人民劳动对象的性质，不关连其他任务。", value := .term peacefulCharacter }
@@ -149,21 +155,19 @@ formalized_article article29
               { explanation := "只支配为人民服务，不修饰全部任务。", value := .term effort }
         -- AI 层级原文：介词短语·修饰｜为人民
         | ADP .adjunction
-          | ADP "为"
+          | ADP "为",
+            { explanation := "引出服务对象。", value := .term constitutionalMissions.beneficiaries }
           | NOUN "人民" =>
-              use_term popularSovereignty.peopleTerm => ClauseTree.writtenToken .NOUN spelling
+              use_term popularSovereignty.peopleTerm =>
+                model_word beneficiaries : ObjectId := popularSovereignty.holder =>
+                  { explanation := "服务对象，区别于承担任务的武装力量。", value := .term beneficiaries }
         | VERB "服务" =>
             model_word publicService : ObjectId := ⟨"cn.constitution.art29.publicService"⟩ =>
               { explanation := "另列为人民服务；「努力」只限定这一项。",
                 value := .term publicService }
       , { formalization := fun node =>
             model_phrase root_field modality : NKind := .purpose =>
-            model_phrase root_field missionsFor : (ObjectId → List (NKind × ObjectId)) :=
-              (fun candidate => if candidate == constitutionalMissions.forces then
-                [constitutionalMissions.consolidate, constitutionalMissions.resist, constitutionalMissions.homeland,
-                 constitutionalMissions.peacefulLabor, constitutionalMissions.nationBuilding,
-                 constitutionalMissions.publicService].map (fun duty => (.purpose, duty)) else []) =>
-            model_phrase scopeFor :
+            model_phrase root_field scopeFor :
               (ObjectId → List (NKind × ObjectId × ObjectId × Option ObjectId)) :=
               (fun candidate => if candidate == constitutionalMissions.forces then
                 [(NKind.purpose, constitutionalMissions.consolidation, constitutionalMissions.consolidate, none),
@@ -173,8 +177,25 @@ formalized_article article29
                    some constitutionalMissions.peacefulCharacter),
                  (NKind.purpose, constitutionalMissions.participation, constitutionalMissions.nationBuilding,
                    some constitutionalMissions.buildingAction),
-                 (NKind.purpose, constitutionalMissions.publicService, constitutionalMissions.publicService,
-                   some constitutionalMissions.effort)] else []) => node }
+                 (NKind.purpose, constitutionalMissions.publicService, constitutionalMissions.beneficiaries,
+                   some constitutionalMissions.effort)] else []) =>
+            model_phrase root_field missionsFor : (ObjectId → List (NKind × ObjectId)) :=
+              (fun candidate => (constitutionalMissions.scopeFor candidate).map fun (kind, act, target, _) =>
+                (kind, if act == constitutionalMissions.publicService then act else target)) =>
+            model_phrase missionEvidence :
+              (ObjectId → (ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → OrgId → FactStatus) →
+                List (ObjectId × ObjectId × FactStatus)) :=
+              (fun actor performs qualifies national =>
+                (constitutionalMissions.scopeFor actor).map fun (_, act, target, facet) =>
+                  let extra := if act == constitutionalMissions.protectWork then
+                      qualifies actor act target constitutionalMissions.workers
+                    else if act == constitutionalMissions.participation then
+                      national actor act target constitutionalMissions.nationalState
+                    else .established
+                  (act, target, (performs actor act target).and
+                    (extra.and (facet.elim .established (qualifies actor act target))))) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。
@@ -205,9 +226,10 @@ formalized_article article29
                       { explanation := "复用第一款的对象；此处职责主体仍是国家。",
                         value := .term forces }
                 , { formalization := fun node => use_term complianceDuty.armedForcesTerm => node }
-              | PART "的"
+              | PART "的",
+                { explanation := "三个方向均为武装力量建设方向。", value := .term buildDefenseInstitutions.forces }
             -- AI 层级原文：名词短语｜革命化、现代化、正规化
-            | NOUN
+            | NOUN collect_selected directions
               | NOUN "革命化" =>
                   model_word revolutionary : ObjectId := ⟨"cn.constitution.art29.revolutionary"⟩ =>
                     { explanation := "建设方向之一。", value := .term revolutionary }
@@ -219,7 +241,8 @@ formalized_article article29
               | NOUN "正规化" .conj =>
                   model_word regularized : ObjectId := ⟨"cn.constitution.art29.regularized"⟩ =>
                     { explanation := "独立列举的正规化方向。", value := .term regularized }
-            | PART "的"
+            | PART "的",
+              { explanation := "三个方向共享建设。", value := .term buildDefenseInstitutions.directions }
           | NOUN "建设" =>
               model_word building : ObjectId := ⟨"cn.constitution.art29.institutionalBuilding"⟩ =>
                 { explanation := "三个方向共同限定建设，不承诺具体执行手段。", value := .term building }
@@ -242,17 +265,15 @@ formalized_article article29
             model_phrase root_field modality : NKind := .duty =>
             model_phrase root_field buildFor : (OrgId → List (ObjectId × ObjectId) × Option ObjectId) :=
               (fun actor => if actor == buildDefenseInstitutions.state then
-                ([(armedForcesBelong.forces, buildDefenseInstitutions.revolutionary),
-                  (armedForcesBelong.forces, buildDefenseInstitutions.modernized),
-                  (armedForcesBelong.forces, buildDefenseInstitutions.regularized)],
+                  (buildDefenseInstitutions.directions.map (fun aspect => (buildDefenseInstitutions.forces, aspect)),
                   some buildDefenseInstitutions.defenseCapacity) else ([], none)) =>
             model_phrase dutiesWithContext :
               (OrgId → List (ObjectId × ObjectId × Option ObjectId)) :=
               (fun actor => if actor == buildDefenseInstitutions.state then
-                [(buildDefenseInstitutions.strengthen, buildDefenseInstitutions.building, some buildDefenseInstitutions.revolutionary),
-                 (buildDefenseInstitutions.strengthen, buildDefenseInstitutions.building, some buildDefenseInstitutions.modernized),
-                 (buildDefenseInstitutions.strengthen, buildDefenseInstitutions.building, some buildDefenseInstitutions.regularized),
-                 (buildDefenseInstitutions.augment, buildDefenseInstitutions.defenseCapacity, some buildDefenseInstitutions.defenseDomain)]
+                  buildDefenseInstitutions.directions.map (fun aspect =>
+                    (buildDefenseInstitutions.strengthen, buildDefenseInstitutions.building, some aspect)) ++
+                  [(buildDefenseInstitutions.augment, buildDefenseInstitutions.defenseCapacity,
+                    some buildDefenseInstitutions.defenseDomain)]
                 else []) => node }
     | PUNCT "。"
 
@@ -308,10 +329,43 @@ private def missions := constitutionalMissions.model.expected
 #guard armedForcesBelong.owningPrinciple.property.2.1 == armedForcesBelong.holder
 #guard (constitutionalMissions.scopeFor constitutionalMissions.forces).filter
   (fun row => row.2.2.2 == some constitutionalMissions.effort) ==
-  [(.purpose, constitutionalMissions.publicService, constitutionalMissions.publicService,
+  [(.purpose, constitutionalMissions.publicService, popularSovereignty.holder,
     some constitutionalMissions.effort)]
 #guard (buildDefenseInstitutions.dutiesWithContext buildDefenseInstitutions.state).filter
   (fun row => row.1 == buildDefenseInstitutions.augment) ==
   [(buildDefenseInstitutions.augment, buildDefenseInstitutions.defenseCapacity,
     some buildDefenseInstitutions.defenseDomain)]
+
+#guard sentences.all fun row =>
+  let groups := row.tree.subtrees.map fun node => node.children.map (String.join ∘ Tree.tokens)
+  if row.source.provision.paragraph == "2" then
+    groups.contains ["武装力量的", "革命化、现代化、正规化", "的"] &&
+      groups.contains ["增强", "国防力量"]
+  else if row.source.quotation.startsWith "它" then
+    groups.contains ["它的任务", "是", "巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务", "。"] &&
+      groups.contains ["保卫", "祖国"] && groups.contains ["保卫", "人民的和平劳动"] &&
+      groups.contains ["努力", "为人民", "服务"]
+  else groups.contains ["中华人民共和国的武装力量", "属于人民", "。"]
+
+open constitutionalMissions in
+#guard
+  let subject := complianceDuty.armedForces
+  let people := popularSovereignty.holder
+  let tasks := [(consolidation, consolidate), (resistance, resist), (protectCountry, homeland),
+    (protectWork, peacefulLabor), (participation, nationBuilding), (publicService, people)]
+  let run := fun who missing => missionEvidence who
+    (fun actor act target =>
+      if actor == subject && tasks.contains (act, target) then .established else .negated)
+    (fun actor act target key =>
+      if actor != subject || ![(protectWork, peacefulLabor, people), (protectWork, peacefulLabor, peacefulCharacter),
+          (participation, nationBuilding, buildingAction), (publicService, people, effort)].contains (act, target, key)
+      then .negated else if key == missing then .undetermined else .established)
+    (fun actor act target state =>
+      if actor == subject && act == participation && target == nationBuilding && state == armedForcesBelong.state
+      then .established else .negated)
+  (run people effort).isEmpty &&
+    run subject mandate == tasks.map (fun (act, target) => (act, target, .established)) &&
+    [people, peacefulCharacter].all (fun key =>
+      (run subject key).filter (·.2.2 != .established) == [(protectWork, peacefulLabor, .undetermined)]) &&
+    (run subject effort).filter (·.2.2 != .established) == [(publicService, people, .undetermined)]
 CNLAW-END-TESTS -/
