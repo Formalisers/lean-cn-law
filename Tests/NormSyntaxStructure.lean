@@ -29,7 +29,7 @@ private def narrow := Tree.phrase .sentence
   (Tree.phrase .predicate condition [Tree.word "审核"]) [Tree.word "、", Tree.word "登记", Tree.word "。"]
 
 private def derived (tree : Tree) : ArticleProjection :=
-  ⟨[⟨`fixture, sentence, tree, [], `oldFixture⟩]⟩
+  ⟨[⟨`fixture, sentence, tree, [], `oldFixture, false, []⟩]⟩
 
 private def sharedScope : ReviewedAttachment := ⟨.condition, "依法", "审核、登记"⟩
 
@@ -47,7 +47,7 @@ private def repeatedAudit : Snapshot :=
   { audit with items := [⟨⟨sec, "1", some 0⟩, [{ norm with quote := repeatedSentence.quotation }], true⟩] }
 private def repeatedProjection : ArticleProjection :=
   ⟨[⟨`fixture, repeatedSentence, Tree.phrase .sentence (Tree.word "法")
-    [Tree.word "应", condition, Tree.word "。"], [], `oldFixture⟩]⟩
+    [Tree.word "应", condition, Tree.word "。"], [], `oldFixture, false, []⟩]⟩
 #guard compareReviewedParts repeatedAudit repeatedSentence repeatedProjection "依法" ["依", "法"] == .agrees
 
 #guard compareAttachment audit sentence (derived exact) sharedScope == .agrees

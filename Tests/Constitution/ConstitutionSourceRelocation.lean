@@ -398,3 +398,61 @@ private def revisedTarget : LineageSide := { laterSide with projections := [revi
 #guard { changeNumber with
     next := revisedTarget
     changes := [.revised (oldNode []) (newNode [])] }.complete
+
+-- Two old articles contribute to the new predicate. The second branch of
+-- the first sentence also splits across two new articles. Synthetic only.
+namespace MixedInTree
+formalized_article leftA retained_from .amended1993 through .amended1993 where
+  | S firstPart source 7 "1" lineage
+      [(.amended1993, .amended1999, [⟨`combine, .merged, [0]⟩, ⟨`divide, .split, [1]⟩,
+        ⟨`stopA, .retained, [2]⟩])]
+    | NOUN "甲" =>
+        model_word root_field label : String := "甲" =>
+          { explanation := "第一项。", value := .term label }
+    | NOUN "乙"
+    | PUNCT "。"
+
+formalized_article leftB retained_from .amended1993 through .amended1993 where
+  | S secondPart source 8 "1" lineage
+      [(.amended1993, .amended1999, [⟨`combine, .merged, [0]⟩, ⟨`stopB, .retained, [1]⟩])]
+    | NOUN "丙" =>
+        model_word root_field label : String := "丙" =>
+          { explanation := "另一个来源。", value := .term label }
+    | PUNCT "。"
+
+formalized_article rightA retained_from .amended1999 through .amended1999 where
+  | S firstResult source 9 "1" lineage
+      [(.amended1999, .amended1993, [⟨`combine, .merged, [0]⟩, ⟨`divide, .split, [1]⟩,
+        ⟨`stopA, .retained, [2]⟩])]
+    | NOUN "甲丙" =>
+        model_word root_field label : String := "甲丙" =>
+          { explanation := "合并结果。", value := .term label }
+    | NOUN "乙"
+    | PUNCT "。"
+
+formalized_article rightB retained_from .amended1999 through .amended1999 where
+  | S secondResult source 10 "1" lineage
+      [(.amended1999, .amended1993, [⟨`divide, .split, [0]⟩, ⟨`stopB, .retained, [1]⟩])]
+    | NOUN "乙" =>
+        model_word root_field label : String := "乙" =>
+          { explanation := "拆分结果。", value := .term label }
+    | PUNCT "。"
+
+private def beforeSide : LineageSide :=
+  ⟨⟨"cn_01_001", "1993-03-29"⟩, some [editionFamily.source .amended1993 7 "1" "甲乙。",
+    editionFamily.source .amended1993 8 "1" "丙。"], [leftA.reviewProjection, leftB.reviewProjection]⟩
+private def afterSide : LineageSide :=
+  ⟨⟨"cn_01_001", "1999-03-15"⟩, some [editionFamily.source .amended1999 9 "1" "甲丙乙。",
+    editionFamily.source .amended1999 10 "1" "乙。"], [rightA.reviewProjection, rightB.reviewProjection]⟩
+#guard (LineagePlan.fromTrees? beforeSide afterSide).any fun plan => plan.changes.length == 4
+private def mutate (f : List (CnLaw.Edition.Reference × BranchMark) →
+    List (CnLaw.Edition.Reference × BranchMark)) : LineageSide :=
+  { afterSide with projections := [rightA.reviewProjection,
+      ⟨rightB.reviewProjection.sentences.map fun row => { row with branches := f row.branches }⟩] }
+#guard (LineagePlan.fromTrees? beforeSide (mutate (·.drop 1))).isNone
+#guard (LineagePlan.fromTrees? beforeSide (mutate fun ms => ms ++ ms)).isNone
+#guard (LineagePlan.fromTrees? beforeSide (mutate fun ms =>
+  ms.map fun (ref, mark) => (ref, { mark with change := .merged }))).isNone
+#guard (LineagePlan.fromTrees? beforeSide (mutate fun ms =>
+  ms.map fun (_, mark) => (⟨"cn_01_001", "1988-04-12"⟩, mark))).isNone
+end MixedInTree

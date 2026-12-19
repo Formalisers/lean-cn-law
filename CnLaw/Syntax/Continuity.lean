@@ -243,6 +243,12 @@ def ClauseLineage.complete (projections : List ArticleProjection)
   let old := atEdition prior
   let new := atEdition next
   if old.isEmpty || new.isEmpty then return false
+  -- A whole-clause check must not silently ignore a subtree transition.
+  if old.any (fun row => row.branches.any (·.1 == next)) ||
+      new.any (fun row => row.branches.any (·.1 == prior)) then return false
+  let added := (new.filter (·.inserted)).map clauseAddress
+  if added.any fun address => old.any fun row => clauseAddress row == address then return false
+  let events := events ++ added.map Lineage.inserted
   let left := events.flatMap (·.ends.1)
   let right := events.flatMap (·.ends.2)
   let oldKeys := old.map clauseAddress
@@ -324,7 +330,40 @@ def LineagePlan.complete (plan : LineagePlan) : Bool := Id.run do
       if x.fragment.shape != y.fragment.shape then return false
   return true
 
-/-- Author one event group across the selected trees. A missing endpoint or
+/-- Match local endpoints only within the requested pair of editions.
+No clause imports or names its counterpart. The two archive lists are
+independent inputs to the test, not authored lists of links. -/
+def LineagePlan.fromTrees? (prior next : LineageSide) : Option LineagePlan := do
+  let collect := fun (side : LineageSide) (peer : CnLaw.Edition.Reference) =>
+    side.rows.flatMap fun row => row.branches.filterMap fun (other, mark) =>
+      if other != peer then none else
+      some (mark.group, mark.change,
+        (⟨row.source.provision.article, row.legacyDeclarationKey, mark.path⟩ : LineageNode))
+  let left := collect prior next.edition
+  let right := collect next prior.edition
+  let mut changes : List (Lineage LineageNode) := (next.rows.filter (·.inserted)).map fun row =>
+    .inserted ⟨row.source.provision.article, row.legacyDeclarationKey, []⟩
+  for group in ((left ++ right).map Prod.fst).eraseDups do
+    guard (!group.isAnonymous)
+    let endpoints := fun (rows : List (Lean.Name × BranchChange × LineageNode)) =>
+      rows.filterMap fun (g, k, n) => if g == group then some (k,n) else none
+    let a := endpoints left
+    let b := endpoints right
+    let [kind] := ((a ++ b).map Prod.fst).eraseDups | none
+    let event : Lineage LineageNode ← match kind, a.map Prod.snd, b.map Prod.snd with
+      | .retained, [x], [y] => pure (.retained x y)
+      | .revised, [x], [y] => pure (.revised x y)
+      | .inserted, [], [y] => pure (.inserted y)
+      | .removed, [x], [] => pure (.removed x)
+      | .split, [x], y :: z :: rest => pure (.split x y z rest)
+      | .merged, x :: y :: rest, [z] => pure (.merged x y z rest)
+      | _, _, _ => none
+    changes := event :: changes
+  let plan : LineagePlan := ⟨prior, next, changes.reverse⟩
+  guard plan.complete
+  return plan
+
+/-- Compatibility fixture for previously explicit event groups. A missing endpoint or
 overlapping parent and child prevents elaboration, including in CI fixtures. -/
 macro "article_lineage " name:ident " from " prior:term:max " to " next:term:max
     " where " events:term : command => `(

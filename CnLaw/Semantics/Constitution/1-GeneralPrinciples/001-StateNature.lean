@@ -448,7 +448,7 @@ formalized_article article1
     | PUNCT "。"
 
   -- AI 层级原文：句子｜中国共产党领导是中国特色社会主义最本质的特征。
-  | S partyLeadership source 1 "2" retained_from .amended2018
+  | S partyLeadership source 1 "2" inserted_from .amended2018
     -- AI 层级原文：名词短语｜中国共产党领导
     | NOUN
       | PROPN "中国共产党" export_term cpcTerm =>
@@ -668,11 +668,6 @@ formalized_article article1
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }
     | PUNCT "。"
 
-/-- 第二款的禁令继续保留，2018 年在它之前新增一句。 -/
-@[legal_auxiliary "AI: explicit clause insertion checked against both edition trees"]
-def article1.amendment2018 : List CnLaw.Syntax.ClauseLineage :=
-  [.inserted (1, `partyLeadership)]
-
 attribute [legal_ordered_coverage] stateNature fundamentalSystem partyLeadership prohibitUndermine
 
 end CnLaw.Semantics.Constitution.StateInstitutions
@@ -701,8 +696,11 @@ private def succession (a b : String) (changes : List ClauseLineage) :=
 #guard [("1982-12-04", "1988-04-12"), ("1988-04-12", "1993-03-29"),
     ("1993-03-29", "1999-03-15"), ("1999-03-15", "2004-03-14")].all
   fun (a, b) => succession a b []
-#guard succession "2004-03-14" "2018-03-11" article1.amendment2018
-#guard !succession "2004-03-14" "2018-03-11" []
+#guard succession "2004-03-14" "2018-03-11" []
+#guard (rows.filter (·.inserted)).map (·.source.quotation) == [feature]
+#guard !succession "2004-03-14" "2018-03-11" [.inserted (1, `partyLeadership)]
+#guard !ClauseLineage.complete [⟨rows.map fun row => { row with inserted := false }⟩]
+  ⟨"cn_01_001", "2004-03-14"⟩ ⟨"cn_01_001", "2018-03-11"⟩ []
 
 #guard ["1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15", "2004-03-14",
     "2018-03-11"].all fun edition =>

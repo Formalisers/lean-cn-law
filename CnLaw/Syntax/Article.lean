@@ -1462,6 +1462,17 @@ def ArticleSentence.interpretiveSourceSpan (sentence : ArticleSentence) (excerpt
 
 abbrev Article (Edition : Type) := Edition → List ArticleSentence
 
+/-- Local endpoints share an event name, never a Lean import of the peer article. -/
+inductive BranchChange where
+  | retained | revised | split | merged | inserted | removed
+  deriving DecidableEq
+
+structure BranchMark where
+  group : Lean.Name
+  change : BranchChange
+  path : List Nat
+  deriving DecidableEq
+
 /-- AI: Public provenance for a typed reference; the semantic value remains in its model. -/
 structure FieldUseSource where
   citing : CnLaw.LawSource.SourceText
@@ -1481,6 +1492,9 @@ structure SentenceProjection where
   tree : Tree
   fieldUses : List FieldUseSource
   legacyDeclarationKey : Lean.Name
+  /-- Only the first printed edition explicitly marked inserted_from. -/
+  inserted : Bool := false
+  branches : List (CnLaw.Edition.Reference × BranchMark) := []
 
 /-- AI: Compiled syntax rows for a review export; no separate authored source. -/
 structure ArticleProjection where
@@ -1496,12 +1510,19 @@ private def sourceSentenceKeys (sentences : List ArticleSentence) :
     let key := Lean.Name.num (.str `source p.referenceKey) ordinal
     ((p, ordinal) :: seen, (key, sentence) :: result)) ([], [])).2.reverse
 
-def Article.projectForReview (article : Article Edition) (family : CnLaw.Edition.Family Edition) :
+def Article.projectForReview (article : Article Edition) (family : CnLaw.Edition.Family Edition)
+    (insertions : List (Lean.Name × Option CnLaw.Edition.Reference) := [])
+    (branches : List (Lean.Name × List (Edition × Edition × List BranchMark)) := []) [DecidableEq Edition] :
     ArticleProjection :=
-  ⟨family.registered.flatMap fun (edition, _) => (sourceSentenceKeys (article edition)).map fun (key, sentence) =>
+  ⟨family.registered.flatMap fun (edition, registered) => (sourceSentenceKeys (article edition)).map fun (key, sentence) =>
     ⟨key, sentence.tree.reading.source, sentence.tree.tree, sentence.fieldUses.map (fun use =>
       ⟨use.reference.citing, use.reference.target, use.reference.field, use.reference.policy,
-       sentence.tree.tree.uniqueSlotSpan? use.slot, use.readingId, use.readingLabel⟩), sentence.key⟩⟩
+       sentence.tree.tree.uniqueSlotSpan? use.slot, use.readingId, use.readingLabel⟩), sentence.key,
+       insertions.contains (sentence.key, some registered.reference),
+       (branches.flatMap fun (name, marks) => if name == sentence.key then
+         marks.flatMap (fun (e, peer, ms) => if e == edition then
+           (family.reference? peer).toList.flatMap fun ref => ms.map (ref, ·)
+         else []) else [])⟩⟩
 
 /-- AI: A reverse edge starts from the exact typed reference. A matching
 term, spelling, or candidate proposal alone does not produce an edge. -/
@@ -2663,6 +2684,7 @@ private partial def bindModelPhrases (mapping : Name) (inputs : Array NamedModel
   | other => return (other, #[])
 
 declare_syntax_cat articleEditionScope
+syntax " inserted_from " term:max (&" through " term:max)? : articleEditionScope
 syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 declare_syntax_cat articleIndentedLine
@@ -3007,15 +3029,15 @@ private partial def containsVersionedTerminal (stx : Syntax) : Bool :=
   stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedTerminal
 
 syntax (name := articleSourceAddressAtRoot) withPosition(
-  "|" &"S" ident &" source " term:max num str (articleEditionScope)?
+  "|" &"S" ident &" source " term:max num str (articleEditionScope)? (&"lineage" term:max)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 syntax (name := articleSourceAddressInForce) withPosition(
-  "|" &"S" ident &" source " num str (articleEditionScope)?
+  "|" &"S" ident &" source " num str (articleEditionScope)? (&"lineage" term:max)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 syntax (name := articleSourceAtRoot) withPosition(
-  "|" &"S" ident &" source " term:max (articleEditionScope)?
+  "|" &"S" ident &" source " term:max (articleEditionScope)? (&"lineage" term:max)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 /-- AI: An alternative starts at the same retained_from boundary as a sentence;
@@ -3191,13 +3213,35 @@ macro_rules
     let mut reviewFamily : Option (TSyntax `ident) := none
     let mut views : Array (TSyntax `term) := #[]
     let mut inheritedChecks : Array (TSyntax `term) := #[]
+    let mut insertions : Array (TSyntax `term) := #[]
+    let mut branches : Array (TSyntax `term) := #[]
     for authoredItem in items do
+      -- All sentence forms put the optional edition scope before the children.
+      -- Keep the event on its own edition while reusing the retained window.
+      let mut normalized := authoredItem
+      do
+        let raw := authoredItem.raw
+        let idx := raw.getNumArgs - 3
+        if let some marks := raw[idx+1].getArgs[1]? then
+          let node : TSyntax `term := ⟨marks⟩
+          branches := branches.push (← `( ($(quote raw[2].getId), $node) ))
+          normalized := ⟨raw.setArg (idx+1) (mkNullNode #[])⟩
+        if let some scope := raw[idx].getArgs[0]? then
+          if let `(articleEditionScope| inserted_from $start:term $[through $stop:term]?) :=
+              (⟨scope⟩ : TSyntax `articleEditionScope) then
+            let some (family, _) := articleWindows |
+              Macro.throwErrorAt scope "inserted_from requires a registered article edition family"
+            let key := quote raw[2].getId
+            insertions := insertions.push (← `( ($key, CnLaw.Edition.Family.reference? $family $start) ))
+            let retained ← `(articleEditionScope| retained_from $start:term $[through $stop:term]?)
+            normalized := (⟨normalized.raw.setArg idx (raw[idx].setArg 0 retained.raw)⟩ : TSyntax `articleSentenceSpec)
+      let authoredItem := normalized
       -- AI: Use the retained start as the candidate witness, not as proof
       -- of text identity. Explicit edition locators remain available.
       let authoredItem ←
         if authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then do
           let args := authoredItem.raw.getArgs
-          unless args.size == 8 do
+          unless args.size == 9 do
             Macro.throwErrorAt authoredItem "unexpected source locator structure"
           let scope := args[6]!
           let version ← if scope.getArgs.isEmpty then
@@ -3209,7 +3253,7 @@ macro_rules
           else
             Macro.throwErrorAt authoredItem "a noncontiguous retained selection needs an explicit source edition"
           pure (⟨Syntax.node authoredItem.raw.getHeadInfo `CnLaw.Syntax.articleSourceAddressAtRoot
-            ((args.extract 0 4).push version ++ args.extract 4 8)⟩ : TSyntax `articleSentenceSpec)
+            ((args.extract 0 4).push version ++ args.extract 4 9)⟩ : TSyntax `articleSentenceSpec)
         else pure authoredItem
       -- A versioned source term already carries independent per-edition
       -- quotations and values. Only the changed tree route uses it; the ordinary
@@ -3501,7 +3545,7 @@ macro_rules
     if let some family := reviewFamily then
       let published := mkIdentFrom name (name.getId.str "reviewProjection")
       let entry ← `(@[article_review_projection] def $published : ArticleProjection :=
-        Article.projectForReview $name $family)
+        Article.projectForReview $name $family [$insertions,*] [$branches,*])
       let readings := mkIdentFrom name (name.getId.str "readingProjection")
       let typedEntry ← `(@[legal_auxiliary "AI: per-edition typed candidates with their word coordinates"]
         def $readings : List SentenceReadingProjection := Article.projectReadings $name $family)
