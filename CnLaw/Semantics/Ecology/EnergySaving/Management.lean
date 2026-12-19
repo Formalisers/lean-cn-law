@@ -317,29 +317,45 @@ example :
 @[legal_model] def art15p1LeadMapping : LegalModel.EnumerationMapping art15p1LeadScope :=
   art15p1LeadScope.mapSingle "国家实行固定资产投资项目节能评估和审查制度。"
 
-/-- 第15条第1款第1抽取记录：不达标项目不得开工建设或投入生产使用。 -/
+/-- 第15条第1款第1抽取记录：不达标项目不得开工建设（上游抽取省略同句后段「已经建成的，不得投入生产、使用。」及首句制度声明，两处缺口均作无投影字符映射，第15条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art15p1aClause where
-  | banStartOrOperateNonCompliant
+  | banStartNonCompliant
   deriving DecidableEq, Repr
 
 @[legal_model] def art15p1aScope : LegalModel (List Art15p1aClause) :=
   (LawSource.SourceText.inEdition ⟨"cn_07_011", "2018-10-26"⟩ (.ordinary 15) "1"
     "不符合强制性节能标准的项目，建设单位不得开工建设；已经建成的，不得投入生产、使用。").literalModel
-    "不符合强制性节能标准的项目，建设单位不得开工建设；已经建成的，不得投入生产、使用。"
-    "对应第15条第1款第1抽取记录。"
-    [.banStartOrOperateNonCompliant]
+    "不符合强制性节能标准的项目建设单位不得开工建设（不含上游抽取省略的建成后禁投用分句）。"
+    "仅核对第15条第1款第1抽取记录已提取的不得开工建设部分；「已经建成的，不得投入生产、使用。」单独映射且不附投影。"
+    [.banStartNonCompliant]
 
 @[legal_model] def art15p1aMapping : LegalModel.EnumerationMapping art15p1aScope :=
   art15p1aScope.mapSingle
-    "不符合强制性节能标准的项目，建设单位不得开工建设；已经建成的，不得投入生产、使用。"
+    "不符合强制性节能标准的项目，建设单位不得开工建设；"
 
 @[norm_projection] def art15p1aProjection :
     LegalModel.EnumerationProjection art15p1aScope :=
   art15p1aMapping.statement .prohibition "建设单位"
     (decode := art15p1aMapping.decodeExact
       "不得开工建设不符合强制性节能标准的项目"
-      "不符合强制性节能标准的项目，建设单位不得开工建设；已经建成的，不得投入生产、使用。")
+      "不符合强制性节能标准的项目，建设单位不得开工建设；")
     (prerequisites := ["项目不符合强制性节能标准"])
+
+/-- 第15条第1款建成后禁投用分句字符映射（上游第1抽取记录省略，不附投影以显性标示该缺口）。 -/
+@[legal_model, legal_non_action] inductive Art15p1aBuiltGapClause where
+  | banOperateCompletedNonCompliant
+  deriving DecidableEq, Repr
+
+@[legal_model] def art15p1aBuiltGapScope : LegalModel (List Art15p1aBuiltGapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_07_011", "2018-10-26"⟩ (.ordinary 15) "1"
+    "已经建成的，不得投入生产、使用。").literalModel
+    "不符合强制性节能标准的项目已经建成的，不得投入生产、使用。"
+    "仅补齐第15条第1款第1抽取记录省略的建成后禁投用分句原文字符映射，待复核且不计完整核验。"
+    [.banOperateCompletedNonCompliant]
+
+@[legal_model] def art15p1aBuiltGapMapping :
+    LegalModel.EnumerationMapping art15p1aBuiltGapScope :=
+  art15p1aBuiltGapScope.mapSingle "已经建成的，不得投入生产、使用。"
 
 /-- 第15条第1款第2抽取记录：政府投资项目不达标不得批准建设。 -/
 @[legal_model, legal_non_action] inductive Art15p1bClause where

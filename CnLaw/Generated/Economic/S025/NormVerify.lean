@@ -19,9 +19,11 @@ def NormSemanticsPilot.snapshot_cn_05_025 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_05_025","2018-12-29",25,0,"2","供电营业区的划分，应当考虑电网的结构和供电合理性等因素。"],"owners":["CnLaw.Semantics.Economic.ElectricPower.Supply"],"spans":[[0,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_05_025","2018-12-29",25,0,"3","供电营业区的设立、变更，由供电企业提出申请，电力管理部门依据职责和管理权限，会同同级有关部门审查批准后，发给《电力业务许可证》。"],"owners":["CnLaw.Semantics.Economic.ElectricPower.Supply"],"spans":[[0,64]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_05_025","2018-12-29",25,0,"3","供电营业区的设立、变更，由供电企业提出申请，电力管理部门依据职责和管理权限，会同同级有关部门审查批准后，发给《电力业务许可证》。"],"owners":["CnLaw.Semantics.Economic.ElectricPower.Supply"],"spans":[[0,37],[38,64]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_05_025","2018-12-29",25,0,"3","供电营业区设立、变更的具体办法，由国务院电力管理部门制定。"],"owners":["CnLaw.Semantics.Economic.ElectricPower.Supply"],"spans":[[0,29]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_05_025","2018-12-29",25,0,"3","依据职责和管理权限"],"owners":["CnLaw.Semantics.Economic.ElectricPower.Supply"],"spans":[[0,9]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_05_025","2018-12-29",26,0,"1","不得违反国家规定对其营业区内申请用电的单位和个人拒绝供电。"],"owners":["CnLaw.Semantics.Economic.ElectricPower.Supply"],"spans":[[0,29]],"unmappedClauses":[]}
 

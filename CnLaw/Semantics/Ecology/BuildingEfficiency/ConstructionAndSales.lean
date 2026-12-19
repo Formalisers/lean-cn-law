@@ -399,7 +399,7 @@ example :
       "不符合建筑节能标准的建筑工程，建设主管部门不得批准开工建设；")
     (prerequisites := ["建筑工程不符合建筑节能标准"])
 
-/-- 第35条第2款中段：已经开工建设的责令停止施工、限期改正。 -/
+/-- 第35条第2款中段：已经开工建设的责令停止施工、限期改正（上游抽取记录仅列「已经开工建设的」，未带入前段「不符合建筑节能标准的建筑工程」总前提，故仅保留原文字符映射而不附 `@[norm_projection]`，使第35条诚实保留为部分覆盖待复核）。 -/
 @[legal_model, legal_non_action] inductive Art35p2bClause where
   | orderStopAndRectify
   deriving DecidableEq, Repr
@@ -407,20 +407,12 @@ example :
 @[legal_model] def art35p2bScope : LegalModel (List Art35p2bClause) :=
   (LawSource.SourceText.inEdition ⟨"cn_07_011", "2018-10-26"⟩ (.ordinary 35) "2"
     "已经开工建设的，应当责令停止施工、限期改正；").literalModel
-    "已经开工建设的，应当责令停止施工、限期改正。"
-    "对应第35条第2款第2分句。"
+    "不符合建筑节能标准的建筑工程已经开工建设的，应当责令停止施工、限期改正。"
+    "仅补齐第35条第2款第2分句原文字符映射；因上游抽取记录未带入前段不达标总前提，不附投影以避免支撑整条完整结论。"
     [.orderStopAndRectify]
 
 @[legal_model] def art35p2bMapping : LegalModel.EnumerationMapping art35p2bScope :=
   art35p2bScope.mapSingle "已经开工建设的，应当责令停止施工、限期改正；"
-
-@[norm_projection] def art35p2bProjection :
-    LegalModel.EnumerationProjection art35p2bScope :=
-  art35p2bMapping.statement .duty "建设主管部门"
-    (decode := art35p2bMapping.decodeExact
-      "责令停止施工、限期改正"
-      "已经开工建设的，应当责令停止施工、限期改正；")
-    (prerequisites := ["已经开工建设的"])
 
 /-- 第35条第2款后段：已经建成的不得销售或者使用。 -/
 @[legal_model, legal_non_action] inductive Art35p2cClause where

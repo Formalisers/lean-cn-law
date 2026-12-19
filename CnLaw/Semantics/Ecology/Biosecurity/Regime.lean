@@ -838,27 +838,48 @@ example :
       "设立病原微生物实验室或者从事病原微生物实验活动"
       "个人不得设立病原微生物实验室或者从事病原微生物实验活动。")
 
-/-- 第45条第1款：国家对病原微生物实验室实行分等级管理。 -/
+/-- 第45条第1款：国家对病原微生物实验室实行分等级管理（上游抽取省略分级依据「根据对病原微生物的生物安全防护水平」，该依据另作无投影字符映射，第45条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art45p1Clause where
+  | stateSubject
   | tieredLabManagement
   deriving DecidableEq, Repr
 
 @[legal_model] def art45p1Scope : LegalModel (List Art45p1Clause) :=
   (LawSource.SourceText.inEdition ⟨"cn_07_018", "2024-04-26"⟩ (.ordinary 45) "1"
     "国家根据对病原微生物的生物安全防护水平，对病原微生物实验室实行分等级管理。").literalModel
-    "国家根据生物安全防护水平对病原微生物实验室实行分等级管理。"
-    "对应第45条第1款。"
-    [.tieredLabManagement]
+    "国家对病原微生物实验室实行分等级管理（不含上游抽取省略的生物安全防护水平分级依据）。"
+    "仅核对第45条第1款上游抽取已提取的分等级管理主干；「根据对病原微生物的生物安全防护水平」单独映射且不附投影。"
+    [.stateSubject, .tieredLabManagement]
 
 @[legal_model] def art45p1Mapping : LegalModel.EnumerationMapping art45p1Scope :=
-  art45p1Scope.mapSingle "国家根据对病原微生物的生物安全防护水平，对病原微生物实验室实行分等级管理。"
+  art45p1Scope.mapAtoms
+    [("国家", .stateSubject),
+     ("对病原微生物实验室实行分等级管理。", .tieredLabManagement)]
 
 @[norm_projection] def art45p1Projection :
     LegalModel.EnumerationProjection art45p1Scope :=
   art45p1Mapping.statement .other "国家"
-    (decode := art45p1Mapping.decodeExact
-      "对病原微生物实验室实行分等级管理"
-      "国家根据对病原微生物的生物安全防护水平，对病原微生物实验室实行分等级管理。")
+    (decode := fun text => do
+      guard (text == "对病原微生物实验室实行分等级管理")
+      let a ← art45p1Mapping.decode "国家"
+      let b ← art45p1Mapping.decode "对病原微生物实验室实行分等级管理。"
+      return a ++ b)
+
+/-- 第45条第1款分级依据字符映射（上游抽取省略「根据对病原微生物的生物安全防护水平」，不附投影以防止支撑整条完整结论）。 -/
+@[legal_model, legal_non_action] inductive Art45p1BasisGapClause where
+  | biosafetyProtectionLevelBasis
+  deriving DecidableEq, Repr
+
+@[legal_model] def art45p1BasisGapScope : LegalModel (List Art45p1BasisGapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_07_018", "2024-04-26"⟩ (.ordinary 45) "1"
+    "根据对病原微生物的生物安全防护水平").literalModel
+    "病原微生物实验室分等级管理以对病原微生物的生物安全防护水平为依据。"
+    "仅补齐第45条第1款上游抽取省略的分级依据原文字符映射，待复核且不计完整核验。"
+    [.biosafetyProtectionLevelBasis]
+
+@[legal_model] def art45p1BasisGapMapping :
+    LegalModel.EnumerationMapping art45p1BasisGapScope :=
+  art45p1BasisGapScope.mapSingle "根据对病原微生物的生物安全防护水平"
 
 /-- 第45条第2款前段：从事病原微生物实验活动应当在相应等级实验室进行。 -/
 @[legal_model, legal_non_action] inductive Art45p2aClause where
@@ -952,7 +973,7 @@ example :
       "未经批准从事对我国尚未发现或者已经宣布消灭的病原微生物的相关实验活动"
       "对我国尚未发现或者已经宣布消灭的病原微生物，未经批准不得从事相关实验活动。")
 
-/-- 第56条第1款：从事四项人类遗传资源活动须经国务院卫生健康主管部门批准（上游抽取记录省略四项列举项原文，诚实保留为部分覆盖）。 -/
+/-- 第56条第1款：从事列明人类遗传资源活动须经国务院卫生健康主管部门批准（上游抽取不仅省略四项列举子目正文，其条件概括亦遗漏第（一）项「采集国务院卫生健康主管部门规定的种类、数量的人类遗传资源」路径；`approval_iff` 实体定理不可用于补齐抽取，第56条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art56p1Clause where
   | requireNationalHealthApproval
   deriving DecidableEq, Repr
@@ -960,8 +981,8 @@ example :
 @[legal_model] def art56p1Scope : LegalModel (List Art56p1Clause) :=
   (LawSource.SourceText.inEdition ⟨"cn_07_018", "2024-04-26"⟩ (.ordinary 56) "1"
     "从事下列活动，应当经国务院卫生健康主管部门批准：").literalModel
-    "从事四项人类遗传资源活动应当经国务院卫生健康主管部门批准。"
-    "对应第56条第1款统领句抽取记录。"
+    "从事第56条第1款统领句所指人类遗传资源活动应当经国务院卫生健康主管部门批准。"
+    "仅核对第56条第1款统领句抽取记录；四项子目原文及第（一）项中「规定种类、数量」路径均未进上游抽取，诚实保留为部分覆盖。"
     [.requireNationalHealthApproval]
 
 @[legal_model] def art56p1Mapping : LegalModel.EnumerationMapping art56p1Scope :=

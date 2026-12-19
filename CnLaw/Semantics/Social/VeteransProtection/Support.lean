@@ -577,27 +577,48 @@ example :
       "安置地人民政府退役军人工作主管部门在接收退役军人时，向退役军人发放退役军人优待证。")
     (prerequisites := ["接收退役军人时"])
 
-/-- 第15条第2款：退役军人优待证统一制发编号与管理使用办法制定。 -/
+/-- 第15条第2款：退役军人优待证管理使用办法制定（上游抽取省略「全国统一制发、统一编号」，该规范要件另作无投影字符映射，第15条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art15p2Clause where
+  | preferentialCardSubject
   | formulateCardRules
   deriving DecidableEq, Repr
 
 @[legal_model] def art15p2Scope : LegalModel (List Art15p2Clause) :=
   (LawSource.SourceText.inEdition ⟨"cn_06_026", "2020-11-11"⟩ (.ordinary 15) "2"
     "退役军人优待证全国统一制发、统一编号，管理使用办法由国务院退役军人工作主管部门会同有关部门制定。").literalModel
-    "退役军人优待证全国统一制发编号，管理使用办法由国务院退役军人工作主管部门会同有关部门制定。"
-    "对应第15条第2款。"
-    [.formulateCardRules]
+    "退役军人优待证管理使用办法由国务院退役军人工作主管部门会同有关部门制定（不含上游抽取省略的全国统一制发与统一编号要件）。"
+    "仅核对第15条第2款上游抽取已提取的办法制定部分；「全国统一制发、统一编号」单独映射且不附投影。"
+    [.preferentialCardSubject, .formulateCardRules]
 
 @[legal_model] def art15p2Mapping : LegalModel.EnumerationMapping art15p2Scope :=
-  art15p2Scope.mapSingle "退役军人优待证全国统一制发、统一编号，管理使用办法由国务院退役军人工作主管部门会同有关部门制定。"
+  art15p2Scope.mapAtoms
+    [("退役军人优待证", .preferentialCardSubject),
+     ("管理使用办法由国务院退役军人工作主管部门会同有关部门制定。", .formulateCardRules)]
 
 @[norm_projection] def art15p2Projection :
     LegalModel.EnumerationProjection art15p2Scope :=
   art15p2Mapping.statement .other "国务院退役军人工作主管部门会同有关部门"
-    (decode := art15p2Mapping.decodeExact
-      "制定退役军人优待证管理使用办法"
-      "退役军人优待证全国统一制发、统一编号，管理使用办法由国务院退役军人工作主管部门会同有关部门制定。")
+    (decode := fun text => do
+      guard (text == "制定退役军人优待证管理使用办法")
+      let a ← art15p2Mapping.decode "退役军人优待证"
+      let b ← art15p2Mapping.decode "管理使用办法由国务院退役军人工作主管部门会同有关部门制定。"
+      return a ++ b)
+
+/-- 第15条第2款全国统一制发编号字符映射（上游抽取省略，不附投影以防止支撑整条完整结论）。 -/
+@[legal_model, legal_non_action] inductive Art15p2UnifiedGapClause where
+  | nationwideUnifiedIssuanceAndNumbering
+  deriving DecidableEq, Repr
+
+@[legal_model] def art15p2UnifiedGapScope : LegalModel (List Art15p2UnifiedGapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_06_026", "2020-11-11"⟩ (.ordinary 15) "2"
+    "全国统一制发、统一编号").literalModel
+    "退役军人优待证实行全国统一制发、统一编号。"
+    "仅补齐第15条第2款上游抽取省略的全国统一制发编号原文字符映射，待复核且不计完整核验。"
+    [.nationwideUnifiedIssuanceAndNumbering]
+
+@[legal_model] def art15p2UnifiedGapMapping :
+    LegalModel.EnumerationMapping art15p2UnifiedGapScope :=
+  art15p2UnifiedGapScope.mapSingle "全国统一制发、统一编号"
 
 /-- 第16条第1款：军人所在部队在军人退役时及时移交人事档案。 -/
 @[legal_model, legal_non_action] inductive Art16p1Clause where
@@ -623,28 +644,48 @@ example :
     (prerequisites := ["军人退役时"])
     (proceduralTiming := some "及时")
 
-/-- 第16条第2款：安置地主管部门接收、保管并向有关单位移交人事档案。 -/
+/-- 第16条第2款：安置地主管部门接收、保管并向有关单位移交人事档案（上游抽取省略「按照国家人事档案管理有关规定」，该依规限定另作无投影字符映射，第16条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art16p2Clause where
+  | settlementDeptDutySubject
   | receiveKeepForwardPersonnelFile
   deriving DecidableEq, Repr
 
 @[legal_model] def art16p2Scope : LegalModel (List Art16p2Clause) :=
   (LawSource.SourceText.inEdition ⟨"cn_06_026", "2020-11-11"⟩ (.ordinary 16) "2"
     "安置地人民政府退役军人工作主管部门应当按照国家人事档案管理有关规定，接收、保管并向有关单位移交退役军人人事档案。").literalModel
-    "安置地主管部门按照规定接收、保管并向有关单位移交退役军人人事档案。"
-    "对应第16条第2款。"
-    [.receiveKeepForwardPersonnelFile]
+    "安置地主管部门接收、保管并向有关单位移交退役军人人事档案（不含上游抽取省略的国家人事档案管理有关规定限定）。"
+    "仅核对第16条第2款上游抽取已提取的接收、保管与移交动作；「按照国家人事档案管理有关规定」单独映射且不附投影。"
+    [.settlementDeptDutySubject, .receiveKeepForwardPersonnelFile]
 
 @[legal_model] def art16p2Mapping : LegalModel.EnumerationMapping art16p2Scope :=
-  art16p2Scope.mapSingle
-    "安置地人民政府退役军人工作主管部门应当按照国家人事档案管理有关规定，接收、保管并向有关单位移交退役军人人事档案。"
+  art16p2Scope.mapAtoms
+    [("安置地人民政府退役军人工作主管部门应当", .settlementDeptDutySubject),
+     ("接收、保管并向有关单位移交退役军人人事档案。", .receiveKeepForwardPersonnelFile)]
 
 @[norm_projection] def art16p2Projection :
     LegalModel.EnumerationProjection art16p2Scope :=
   art16p2Mapping.statement .duty "安置地人民政府退役军人工作主管部门"
-    (decode := art16p2Mapping.decodeExact
-      "接收、保管并向有关单位移交退役军人人事档案"
-      "安置地人民政府退役军人工作主管部门应当按照国家人事档案管理有关规定，接收、保管并向有关单位移交退役军人人事档案。")
+    (decode := fun text => do
+      guard (text == "接收、保管并向有关单位移交退役军人人事档案")
+      let a ← art16p2Mapping.decode "安置地人民政府退役军人工作主管部门应当"
+      let b ← art16p2Mapping.decode "接收、保管并向有关单位移交退役军人人事档案。"
+      return a ++ b)
+
+/-- 第16条第2款依规限定字符映射（上游抽取省略「按照国家人事档案管理有关规定」，不附投影以防止支撑整条完整结论）。 -/
+@[legal_model, legal_non_action] inductive Art16p2RulesGapClause where
+  | followNationalPersonnelFileRules
+  deriving DecidableEq, Repr
+
+@[legal_model] def art16p2RulesGapScope : LegalModel (List Art16p2RulesGapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_06_026", "2020-11-11"⟩ (.ordinary 16) "2"
+    "按照国家人事档案管理有关规定").literalModel
+    "安置地主管部门处理退役军人人事档案须按照国家人事档案管理有关规定。"
+    "仅补齐第16条第2款上游抽取省略的依规限定原文字符映射，待复核且不计完整核验。"
+    [.followNationalPersonnelFileRules]
+
+@[legal_model] def art16p2RulesGapMapping :
+    LegalModel.EnumerationMapping art16p2RulesGapScope :=
+  art16p2RulesGapScope.mapSingle "按照国家人事档案管理有关规定"
 
 /-- 第26条第1款：机关、群团组织、事业单位接收安置给予编制保障。 -/
 @[legal_model, legal_non_action] inductive Art26p1Clause where

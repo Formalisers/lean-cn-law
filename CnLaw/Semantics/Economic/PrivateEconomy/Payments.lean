@@ -425,28 +425,91 @@ example :
       "人民法院对拖欠中小民营经济组织账款案件依法及时立案、审理、执行，可以根据自愿和合法的原则进行调解，保障中小民营经济组织合法权益。")
     (prerequisites := ["拖欠中小民营经济组织账款案件"])
 
-/-- 第73条第1款：公主体拒付拖延账款及地方政府违约的纠正、赔偿与处分责任。 -/
+/-- 第73条第1款：公主体拒付拖延账款部分的纠正、赔偿与处分（上游抽取省略地方政府不履行政策承诺与合同分支、有权机关主体以及损失/不良后果触发条件，缺失部分另作无投影字符映射，第73条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art73p1Clause where
-  | rectifyCompensateAndDisciplineArrears
+  | publicArrearsTrigger
+  | rectifyArrears
+  | compensateArrears
+  | disciplineArrears
   deriving DecidableEq, Repr
 
 @[legal_model] def art73p1Scope : LegalModel (List Art73p1Clause) :=
   art73p1.literalModel
-    "国家机关、事业单位、国有企业拒付拖延账款及地方政府不履行承诺合同的纠正、赔偿与处分。"
-    "对应第73条第1款。"
-    [.rectifyCompensateAndDisciplineArrears]
+    "国家机关、事业单位、国有企业违法违约拒付或拖延支付民营经济组织账款的纠正、赔偿与处分（不含上游抽取省略的地方政府承诺违约分支与分条件触发前提）。"
+    "仅核对第73条第1款上游抽取已提取的账款拒付拖延与三类责任项；省略的政策承诺/合同分支、有权机关及损失/不良后果条件单独映射且不附投影。"
+    [.publicArrearsTrigger, .rectifyArrears, .compensateArrears, .disciplineArrears]
 
 @[legal_model] def art73p1Mapping : LegalModel.EnumerationMapping art73p1Scope :=
-  art73p1Scope.mapSingle
-    "国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款，地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的，由有权机关予以纠正，造成损失的，依法予以赔偿；造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分。"
+  art73p1Scope.mapAtoms
+    [("国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款", .publicArrearsTrigger),
+     ("予以纠正", .rectifyArrears),
+     ("依法予以赔偿", .compensateArrears),
+     ("依法给予处分。", .disciplineArrears)]
 
 @[norm_projection] def art73p1Projection :
     LegalModel.EnumerationProjection art73p1Scope :=
   art73p1Mapping.statement .duty "国家机关、事业单位、国有企业"
-    (decode := art73p1Mapping.decodeExact
-      "纠正拒绝或拖延支付民营经济组织账款的行为，赔偿损失，处分责任人员"
-      "国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款，地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的，由有权机关予以纠正，造成损失的，依法予以赔偿；造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分。")
+    (decode := fun text => do
+      guard (text == "纠正拒绝或拖延支付民营经济组织账款的行为，赔偿损失，处分责任人员")
+      let a ← art73p1Mapping.decode "国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款"
+      let b ← art73p1Mapping.decode "予以纠正"
+      let c ← art73p1Mapping.decode "依法予以赔偿"
+      let d ← art73p1Mapping.decode "依法给予处分。"
+      return a ++ b ++ c ++ d)
     (prerequisites := ["违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款"])
+
+/-- 第73条第1款上游抽取省略要素字符映射（地方政府不履行政策承诺与合同分支、有权机关主体、致损条件、不良后果及处分对象，均不附投影以防止支撑整条完整结论）。 -/
+@[legal_model, legal_non_action] inductive Art73p1GapClause where
+  | localGovCommitmentBreach
+  | competentAuthoritySubject
+  | lossConditionForCompensation
+  | adverseEffectAndResponsiblePersons
+  deriving DecidableEq, Repr
+
+@[legal_model] def art73p1CommitmentGapScope : LegalModel (List Art73p1GapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_068", "2025-04-30"⟩ (.ordinary 73) "1"
+    "地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的").literalModel
+    "地方各级人民政府及其有关部门不履行依法作出的政策承诺或依法订立的合同亦适用本款责任。"
+    "仅补齐第73条第1款上游抽取省略的非付款政策承诺与合同违约分支原文字符映射，待复核且不计完整核验。"
+    [.localGovCommitmentBreach]
+
+@[legal_model] def art73p1CommitmentGapMapping :
+    LegalModel.EnumerationMapping art73p1CommitmentGapScope :=
+  art73p1CommitmentGapScope.mapSingle
+    "地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的"
+
+@[legal_model] def art73p1AuthorityGapScope : LegalModel (List Art73p1GapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_068", "2025-04-30"⟩ (.ordinary 73) "1"
+    "由有权机关").literalModel
+    "本款纠正措施由有权机关实施。"
+    "仅补齐第73条第1款上游抽取省略的纠正主体原文字符映射，待复核且不计完整核验。"
+    [.competentAuthoritySubject]
+
+@[legal_model] def art73p1AuthorityGapMapping :
+    LegalModel.EnumerationMapping art73p1AuthorityGapScope :=
+  art73p1AuthorityGapScope.mapSingle "由有权机关"
+
+@[legal_model] def art73p1LossGapScope : LegalModel (List Art73p1GapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_068", "2025-04-30"⟩ (.ordinary 73) "1"
+    "造成损失的").literalModel
+    "依法予以赔偿以造成损失为前提。"
+    "仅补齐第73条第1款上游抽取省略的赔偿触发条件原文字符映射，待复核且不计完整核验。"
+    [.lossConditionForCompensation]
+
+@[legal_model] def art73p1LossGapMapping :
+    LegalModel.EnumerationMapping art73p1LossGapScope :=
+  art73p1LossGapScope.mapSingle "造成损失的"
+
+@[legal_model] def art73p1AdverseGapScope : LegalModel (List Art73p1GapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_068", "2025-04-30"⟩ (.ordinary 73) "1"
+    "造成不良后果或者影响的，对负有责任的领导人员和直接责任人员").literalModel
+    "依法给予处分以造成不良后果或者影响为前提，对象为负有责任的领导人员和直接责任人员。"
+    "仅补齐第73条第1款上游抽取省略的处分触发条件与精确处分对象原文字符映射，待复核且不计完整核验。"
+    [.adverseEffectAndResponsiblePersons]
+
+@[legal_model] def art73p1AdverseGapMapping :
+    LegalModel.EnumerationMapping art73p1AdverseGapScope :=
+  art73p1AdverseGapScope.mapSingle "造成不良后果或者影响的，对负有责任的领导人员和直接责任人员"
 
 /-- 第73条第2款：大型企业违法违约拒付或拖延支付中小民营经济组织账款的法律责任。 -/
 @[legal_model, legal_non_action] inductive Art73p2Clause where

@@ -21,6 +21,8 @@ def NormSemanticsPilot.snapshot_cn_07_011 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_07_011","2018-10-26",15,0,"1","国家实行固定资产投资项目节能评估和审查制度。"],"owners":["CnLaw.Semantics.Ecology.EnergySaving.Management"],"spans":[[0,22]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_07_011","2018-10-26",15,0,"1","已经建成的，不得投入生产、使用。"],"owners":["CnLaw.Semantics.Ecology.EnergySaving.Management"],"spans":[[0,16]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_07_011","2018-10-26",15,0,"1","政府投资项目不符合强制性节能标准的，依法负责项目审批的机关不得批准建设。"],"owners":["CnLaw.Semantics.Ecology.EnergySaving.Management"],"spans":[[0,36]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_07_011","2018-10-26",27,0,"1","用能单位应当加强能源计量管理，按照规定配备和使用经依法检定合格的能源计量器具。"],"owners":["CnLaw.Semantics.Ecology.EnergySaving.Management"],"spans":[[0,39]],"unmappedClauses":[]}
@@ -93,14 +95,6 @@ def NormSemanticsPilot.snapshot_cn_07_011 : CnLawNormVerify.Snapshot :=
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.BuildingEfficiency.art79p1Scope
     CnLaw.Semantics.BuildingEfficiency.art79p1Projection
-    NormSemanticsPilot.snapshot_cn_07_011)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Ecology.BuildingEfficiency.ConstructionAndSales","key":["cn_07_011","2018-10-26",35,0,"2","已经开工建设的，应当责令停止施工、限期改正；","List CnLaw.Semantics.BuildingEfficiency.Art35p2bClause","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.BuildingEfficiency.art35p2bScope
-    CnLaw.Semantics.BuildingEfficiency.art35p2bProjection
     NormSemanticsPilot.snapshot_cn_07_011)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Ecology.BuildingEfficiency.ConstructionAndSales","key":["cn_07_011","2018-10-26",35,0,"1","建筑工程的建设、设计、施工和监理单位应当遵守建筑节能标准。","List CnLaw.Semantics.BuildingEfficiency.Art35p1Clause","enumeration"]}

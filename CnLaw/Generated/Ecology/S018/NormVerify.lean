@@ -47,7 +47,9 @@ def NormSemanticsPilot.snapshot_cn_07_018 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_07_018","2024-04-26",44,0,"2","个人不得设立病原微生物实验室或者从事病原微生物实验活动。"],"owners":["CnLaw.Semantics.Ecology.Biosecurity.Regime"],"spans":[[0,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_07_018","2024-04-26",45,0,"1","国家根据对病原微生物的生物安全防护水平，对病原微生物实验室实行分等级管理。"],"owners":["CnLaw.Semantics.Ecology.Biosecurity.Regime"],"spans":[[0,37]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_07_018","2024-04-26",45,0,"1","国家根据对病原微生物的生物安全防护水平，对病原微生物实验室实行分等级管理。"],"owners":["CnLaw.Semantics.Ecology.Biosecurity.Regime"],"spans":[[0,19],[20,37]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_07_018","2024-04-26",45,0,"1","根据对病原微生物的生物安全防护水平"],"owners":["CnLaw.Semantics.Ecology.Biosecurity.Regime"],"spans":[[0,17]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_07_018","2024-04-26",45,0,"2","从事病原微生物实验活动应当在相应等级的实验室进行。"],"owners":["CnLaw.Semantics.Ecology.Biosecurity.Regime"],"spans":[[0,25]],"unmappedClauses":[]}
 

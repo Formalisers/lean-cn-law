@@ -69,7 +69,15 @@ def NormSemanticsPilot.snapshot_cn_05_068 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",71,0,"1","违反本法规定，有下列情形之一的，由有权机关责令改正，造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分：\n（一）未经公平竞争审查或者未通过公平竞争审查出台政策措施；\n（二）在招标投标、政府采购等公共资源交易中限制或者排斥民营经济组织。"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.MarketSafeguards"],"spans":[[0,127]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"1","国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款，地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的，由有权机关予以纠正，造成损失的，依法予以赔偿；造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分。"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,151]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"1","国家机关、事业单位、国有企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付民营经济组织账款，地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的，由有权机关予以纠正，造成损失的，依法予以赔偿；造成不良后果或者影响的，对负有责任的领导人员和直接责任人员依法给予处分。"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,48],[49,91],[92,101],[102,107],[108,114],[115,151]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"1","地方各级人民政府及其有关部门不履行向民营经济组织依法作出的政策承诺、依法订立的合同的"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,42]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"1","由有权机关"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,5]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"1","造成不良后果或者影响的，对负有责任的领导人员和直接责任人员"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,29]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"1","造成损失的"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,5]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_05_068","2025-04-30",73,0,"2","大型企业违反法律、行政法规规定或者合同约定，拒绝或者拖延支付中小民营经济组织账款的，依法承担法律责任。"],"owners":["CnLaw.Semantics.Economic.PrivateEconomy.Payments"],"spans":[[0,51]],"unmappedClauses":[]}
 

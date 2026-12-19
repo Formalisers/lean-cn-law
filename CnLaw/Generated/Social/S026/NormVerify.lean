@@ -17,11 +17,15 @@ def NormSemanticsPilot.snapshot_cn_06_026 : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",15,0,"1","安置地人民政府退役军人工作主管部门在接收退役军人时，向退役军人发放退役军人优待证。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,41]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",15,0,"2","退役军人优待证全国统一制发、统一编号，管理使用办法由国务院退役军人工作主管部门会同有关部门制定。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,48]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",15,0,"2","全国统一制发、统一编号"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,11]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",15,0,"2","退役军人优待证全国统一制发、统一编号，管理使用办法由国务院退役军人工作主管部门会同有关部门制定。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,18],[19,48]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",16,0,"1","军人所在部队在军人退役时，应当及时将其人事档案移交安置地人民政府退役军人工作主管部门。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,43]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",16,0,"2","安置地人民政府退役军人工作主管部门应当按照国家人事档案管理有关规定，接收、保管并向有关单位移交退役军人人事档案。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,56]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",16,0,"2","安置地人民政府退役军人工作主管部门应当按照国家人事档案管理有关规定，接收、保管并向有关单位移交退役军人人事档案。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,33],[34,56]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",16,0,"2","按照国家人事档案管理有关规定"],"owners":["CnLaw.Semantics.Social.VeteransProtection.Support"],"spans":[[0,14]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_06_026","2020-11-11",21,0,"1","对退役的军官，国家采取退休、转业、逐月领取退役金、复员等方式妥善安置。"],"owners":["CnLaw.Semantics.Social.VeteransProtection.RetirementPay"],"spans":[[0,35]],"unmappedClauses":[]}
 

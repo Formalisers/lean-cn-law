@@ -480,29 +480,49 @@ example :
       "一个供电营业区内只设立一个供电营业机构"
       "一个供电营业区内只设立一个供电营业机构。")
 
-/-- 第25条第3款前句：供电营业区设立变更申请审查批准与核发《电力业务许可证》。 -/
+/-- 第25条第3款前句：供电营业区设立变更申请、联审批准与发证（上游抽取省略「依据职责和管理权限」，该限定另作无投影字符映射，第25条诚实保留为部分覆盖）。 -/
 @[legal_model, legal_non_action] inductive Art25p3aClause where
-  | approveAndLicenseSupplyArea
+  | applyForSupplyArea
+  | jointReviewAndLicense
   deriving DecidableEq, Repr
 
 @[legal_model] def art25p3aScope : LegalModel (List Art25p3aClause) :=
   (LawSource.SourceText.inEdition ⟨"cn_05_025", "2018-12-29"⟩ (.ordinary 25) "3"
     "供电营业区的设立、变更，由供电企业提出申请，电力管理部门依据职责和管理权限，会同同级有关部门审查批准后，发给《电力业务许可证》。").literalModel
-    "供电营业区设立变更由供电企业申请，经电力管理部门会同同级有关部门审查批准后发证。"
-    "对应第25条第3款前句。"
-    [.approveAndLicenseSupplyArea]
+    "供电营业区设立变更由供电企业申请，经电力管理部门会同同级有关部门审查批准后发证（不含上游抽取省略的权限限定）。"
+    "仅核对第25条第3款前句上游抽取已提取的申请、联审批准与发证部分；「依据职责和管理权限」单独映射且不附投影。"
+    [.applyForSupplyArea, .jointReviewAndLicense]
 
 @[legal_model] def art25p3aMapping : LegalModel.EnumerationMapping art25p3aScope :=
-  art25p3aScope.mapSingle
-    "供电营业区的设立、变更，由供电企业提出申请，电力管理部门依据职责和管理权限，会同同级有关部门审查批准后，发给《电力业务许可证》。"
+  art25p3aScope.mapAtoms
+    [("供电营业区的设立、变更，由供电企业提出申请，电力管理部门", .applyForSupplyArea),
+     ("会同同级有关部门审查批准后，发给《电力业务许可证》。", .jointReviewAndLicense)]
 
 @[norm_projection] def art25p3aProjection :
     LegalModel.EnumerationProjection art25p3aScope :=
   art25p3aMapping.statement .procedure "供电企业"
-    (decode := art25p3aMapping.decodeExact
-      "提出申请，电力管理部门会同同级有关部门审查批准后发给《电力业务许可证》"
-      "供电营业区的设立、变更，由供电企业提出申请，电力管理部门依据职责和管理权限，会同同级有关部门审查批准后，发给《电力业务许可证》。")
+    (decode := fun text => do
+      guard (text == "提出申请，电力管理部门会同同级有关部门审查批准后发给《电力业务许可证》")
+      let a ← art25p3aMapping.decode "供电营业区的设立、变更，由供电企业提出申请，电力管理部门"
+      let b ← art25p3aMapping.decode "会同同级有关部门审查批准后，发给《电力业务许可证》。"
+      return a ++ b)
     (prerequisites := ["供电营业区的设立、变更"])
+
+/-- 第25条第3款前句权限限定字符映射（上游抽取省略「依据职责和管理权限」，不附投影以防止支撑整条完整结论）。 -/
+@[legal_model, legal_non_action] inductive Art25p3aCompetenceGapClause where
+  | departmentCompetenceQualification
+  deriving DecidableEq, Repr
+
+@[legal_model] def art25p3aCompetenceGapScope : LegalModel (List Art25p3aCompetenceGapClause) :=
+  (LawSource.SourceText.inEdition ⟨"cn_05_025", "2018-12-29"⟩ (.ordinary 25) "3"
+    "依据职责和管理权限").literalModel
+    "电力管理部门审查批准供电营业区设立变更须依据职责和管理权限。"
+    "仅补齐第25条第3款前句上游抽取省略的权限限定原文字符映射，待复核且不计完整核验。"
+    [.departmentCompetenceQualification]
+
+@[legal_model] def art25p3aCompetenceGapMapping :
+    LegalModel.EnumerationMapping art25p3aCompetenceGapScope :=
+  art25p3aCompetenceGapScope.mapSingle "依据职责和管理权限"
 
 /-- 第25条第3款后句：国务院电力管理部门制定供电营业区设立变更具体办法。 -/
 @[legal_model, legal_non_action] inductive Art25p3bClause where
