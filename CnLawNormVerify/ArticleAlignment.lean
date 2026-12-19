@@ -80,6 +80,7 @@ structure CompiledPayload (α : Type) where
   sentence : Lean.Name
   effect : α
 
+abbrev CompiledModality := CompiledPayload CnLaw.NKind
 abbrev CompiledEffect := CompiledPayload CnLaw.LegalModel.SimpleNormEffect
 abbrev CompiledRelation := CompiledPayload CnLaw.LegalModel.RelationalNormEffect
 
@@ -105,6 +106,10 @@ private def discoverEffects (payload row : Name) : TermElabM Expr := do
     let owner := quote n.getPrefix
     `((⟨$owner, $ref⟩ : $(mkIdent row)))
   elabTerm (← `([$rows,*])) (some (mkApp (mkConst ``List [.zero]) (mkConst row)))
+
+/-- A bare modality needs a separate role projection before comparison. -/
+elab "normverify_modalities" : term =>
+  discoverEffects ``CnLaw.NKind ``CompiledModality
 
 elab "normverify_simple_effects" : term =>
   discoverEffects ``CnLaw.LegalModel.SimpleNormEffect ``CompiledEffect

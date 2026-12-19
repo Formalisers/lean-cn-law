@@ -50,8 +50,9 @@ formalized_article article1
             scopeFacets := [⟨"主体", "只标识所指国家，不认定成立日期、组织类别或权限。"⟩] }
     -- AI 层级原文：动词短语｜是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家
     | VERB
-      | AUX "是"
-        , { explanation := "把中华人民共和国归为国家；后续短语限定这里的「社会主义」。"
+      | AUX "是" =>
+        model_word modality : CnLaw.NKind := .definition =>
+          { explanation := "把中华人民共和国归为国家；后续短语限定这里的「社会主义」。"
             value := .classification (·.subject) (·.category)
             scopeFacets := [⟨"述谓", "这是国家归类，不是对象等同，也不授予职权。"⟩] }
       -- AI 层级原文：名词短语｜工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家
@@ -376,8 +377,9 @@ formalized_article article1
             node.inheritInterpretations [stateNature.socialismTerm] }
     -- AI 层级原文：动词短语｜是中华人民共和国的根本制度
     | VERB
-      | AUX "是"
-        , { explanation := "针对同一个制度对象和同一个时点，核对所选解释的判断与根本地位记录是否一致。"
+      | AUX "是" =>
+        model_word modality : CnLaw.NKind := .definition =>
+          { explanation := "针对同一个制度对象和同一个时点，核对所选解释的判断与根本地位记录是否一致。"
             value :=
               (.termWithExamples (fun (query : ObjectClassificationQuery Day ObjectId
                 ObjectId OrgId ObjectId (ContextualClassification ObjectId)) =>
@@ -464,8 +466,9 @@ formalized_article article1
               scopeFacets := [⟨"动作范围", "只指本句所述的党的领导，不推定具体职权。"⟩] }
     -- AI 层级原文：动词短语｜是中国特色社会主义最本质的特征
     | VERB
-      | AUX "是"
-        , { explanation := "把中国共产党领导连接到中国特色社会主义，具体限定由特征节点给出。"
+      | AUX "是" =>
+        model_word modality : CnLaw.NKind := .definition =>
+          { explanation := "把中国共产党领导连接到中国特色社会主义，具体限定由特征节点给出。"
             value := (.term (fun (feature : Option (OrgId × ObjectId)) (leader : OrgId) (act : ObjectId) =>
                 feature = some (leader, act)))
             scopeFacets := [⟨"述谓", "把党的领导关系作为该主义的特征，不把主体等同于特征。"⟩] }
@@ -547,6 +550,8 @@ formalized_article article1
           -- AI 层级原文：名词短语｜组织或者个人
           | NOUN
             | NOUN "组织" export_term organizationTerm =>
+                  model_phrase organizationBranch : ((OrgId ⊕ PersonId) → Bool) :=
+                    (fun actor => actor.isLeft) =>
                   model_phrase organizationInterpretations :
                     (CnLaw.Syntax.NodeCompetition.Alternatives
                       (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
@@ -577,15 +582,17 @@ formalized_article article1
                                 exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
                                   rfl, rfl, by intro h; cases h⟩)⟩] } =>
                   prohibitUndermine.actorWord spelling "一种主体类别，不是某个具名组织。"
-                    (fun actor => actor.isLeft = true) organizationInterpretations
+                    (fun actor => organizationBranch actor = true) organizationInterpretations
                     [⟨"主体类别", "指禁令中的组织主体；是否要求中国登记由所选候选解释决定。"⟩]
             | CCONJ "或者"
               , { explanation := "连接「组织」与「个人」两个主体分支。"
                   value :=
-                    (.term ((fun actor : OrgId ⊕ PersonId => actor.isLeft = true),
-                      (fun actor : OrgId ⊕ PersonId => actor.isRight = true)))
+                    (.term ((fun actor => prohibitUndermine.organizationBranch actor = true),
+                      (fun actor => prohibitUndermine.personBranch actor = true)))
                   scopeFacets := [⟨"并列范围", "满足所选解释下的任一分支即可，不要求同时具备两类身份。"⟩] }
             | NOUN "个人" .conj export_term personTerm =>
+                  model_phrase personBranch : ((OrgId ⊕ PersonId) → Bool) :=
+                    (fun actor => actor.isRight) =>
                   model_phrase personInterpretations :
                     (CnLaw.Syntax.NodeCompetition.Alternatives
                       (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
@@ -614,7 +621,7 @@ formalized_article article1
                                 exact ⟨⟨witness, history⟩, true, true, false, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩,
                                   rfl, rfl, by intro h; cases h⟩)⟩] } =>
                   prohibitUndermine.actorWord spelling "与组织并列的主体类别。"
-                    (fun actor => actor.isRight = true) personInterpretations
+                    (fun actor => personBranch actor = true) personInterpretations
                     [⟨"主体类别", "指禁令中的个人主体；是否要求中国国籍由所选候选解释决定。"⟩]
             , { description := "「组织或者个人」是「破坏」的主体范围。"
                 formalization := fun node =>
@@ -673,6 +680,8 @@ attribute [legal_ordered_coverage] stateNature fundamentalSystem partyLeadership
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLawNormVerify.ConstitutionStateNature
+import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 namespace CnLaw.ConstitutionArticle1Checks
@@ -781,6 +790,35 @@ private def identityAnswer (organization restricted : Bool) (recorded : Option B
         identityAnswer organization true recorded accepted current ==
           (if accepted && current then recorded.map (fun value => if organization then value else !value)
            else none)
+
+
+-- Independent 2018 snapshot. Source alignment alone cannot satisfy these checks.
+open CnLawNormVerify CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionStateNature
+private def snapshot : Snapshot :=
+  ⟨"cn_01_001", "2018-03-11", CnLawNational.N.Constitution.S001.items, []⟩
+private def compiled : List CompiledArticle := normverify_compiled_articles
+private def modalities : List CompiledModality := normverify_modalities
+private def results (base : Snapshot) (values : List CompiledModality) :=
+  (compareArticle base compiled values).map Prod.snd
+
+#guard results snapshot modalities == List.replicate 4 .agrees
+#guard results snapshot [] == List.replicate 4 .unavailable
+#guard results snapshot (modalities ++ modalities) == List.replicate 4 .unavailable
+#guard results { snapshot with edition := "2004-03-14" } modalities == List.replicate 3 .unavailable
+#guard results snapshot (modalities.map fun m =>
+  if m.sentence == (``stateNature.modality).getPrefix then { m with effect := .power } else m) ==
+  [.differs, .agrees, .agrees, .agrees]
+private def wrongActor : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 1 then
+        { item with rules := item.rules.map fun rule => { rule with who := rule.what } }
+      else item }
+#guard results wrongActor modalities == List.replicate 4 .differs
+private def doubled : Snapshot :=
+  { snapshot with items := snapshot.items.map fun item =>
+      if item.loc.sec.articleId == .ordinary 1 then { item with rules := item.rules ++ item.rules }
+      else item }
+#guard results doubled modalities == List.replicate 4 .unavailable
 
 end CnLaw.ConstitutionArticle1Checks
 CNLAW-END-TESTS -/

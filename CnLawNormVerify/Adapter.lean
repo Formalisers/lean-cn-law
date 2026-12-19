@@ -394,7 +394,7 @@ def ProjectionDiagnosis.reviewTarget? (diagnosis : ProjectionDiagnosis) (source 
 -/
 
 inductive RecordAspect where
-  | quotation | subject | enumeration
+  | quotation | subject | enumeration | typedSentence
   deriving DecidableEq, Repr
 
 structure RecordEvidence where
@@ -435,7 +435,7 @@ def quotationEvidence (source : SourceText) (snapshot : Snapshot) : List RecordE
   checked.toList
 
 inductive RecordCoverage where
-  | unread | emptyExtraction | noDiscoveredEvidence | quotationOnly | subjectOnly | enumerationProjection
+  | unread | emptyExtraction | noDiscoveredEvidence | quotationOnly | subjectOnly | enumerationProjection | typedSentence
   deriving DecidableEq, Repr
 
 structure RecordCoverageRow where
@@ -466,7 +466,8 @@ def articleRecordCoverage (snapshot : Snapshot) (article : ArticleId)
       else if item.rules.isEmpty then [⟨item.loc.path,"",.emptyExtraction⟩]
       else item.rules.map fun record =>
         let aspects := (evidence.filter (evidenceAt item record snapshot)).map (·.aspect)
-        let status := if aspects.contains .enumeration then .enumerationProjection
+        let status := if aspects.contains .typedSentence then .typedSentence
+          else if aspects.contains .enumeration then .enumerationProjection
           else if aspects.contains .subject then .subjectOnly
           else if aspects.contains .quotation then .quotationOnly
           else .noDiscoveredEvidence
@@ -494,7 +495,7 @@ def RecordCoverageRow.reviewTarget? (row : RecordCoverageRow) (snapshot : Snapsh
     | .noDiscoveredEvidence => some "no-discovered-evidence"
     | .quotationOnly => some "quotation-only"
     | .subjectOnly => some "subject-only"
-    | .enumerationProjection => none
+    | .enumerationProjection | .typedSentence => none
   return CnLaw.Interpretation.ReviewTarget.ofFinding
     ⟨.registered snapshot.law,snapshot.edition,article,row.path⟩
     ("norm-coverage:" ++ label ++ ":" ++ row.quote) revision
@@ -502,7 +503,7 @@ def RecordCoverageRow.reviewTarget? (row : RecordCoverageRow) (snapshot : Snapsh
 /-- 统计范围明确为实际抽取记录，不给整条原文打完整覆盖率。 -/
 def recordCoverageSummary (rows : List RecordCoverageRow) : String :=
   let count (status : RecordCoverage) := (rows.filter (fun r => r.coverage == status)).length
-  s!"rows={rows.length}; enumeration={count .enumerationProjection}; subject-only={count .subjectOnly}; quotation-only={count .quotationOnly}; no-evidence={count .noDiscoveredEvidence}; unread={count .unread}; empty={count .emptyExtraction}"
+  s!"rows={rows.length}; typed-sentence={count .typedSentence}; enumeration={count .enumerationProjection}; subject-only={count .subjectOnly}; quotation-only={count .quotationOnly}; no-evidence={count .noDiscoveredEvidence}; unread={count .unread}; empty={count .emptyExtraction}"
 
 -- 合成位置：主体投影只覆盖第一条记录；同号错版和同款其他记录不能继承状态。
 private def coverageFixture : Sec :=

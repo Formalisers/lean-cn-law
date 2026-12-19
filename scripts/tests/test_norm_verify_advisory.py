@@ -714,6 +714,16 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertNotIn("Fixture.other.reading.source", driver)
         self.assertNotIn("99", driver)
         self.assertIn("CnLaw.Semantics.Shared.Other", modules)
+        from generation.build_norm_verify import SENTENCE_COMPARATORS
+        with patch.dict(SENTENCE_COMPARATORS, {a["module"]:"Fixture.Comparator"}):
+            mapped = dict(a, mappedText=[{"kind":"ordered"}])
+            sibling = dict(a, declaration="Fixture.sibling")
+            driver, modules, _ = render_article_coverage(
+                [mapped,sibling,other], {}, {"Fixture.snapshot":source}, {a["module"]})
+            self.assertIn("Fixture.Comparator", modules)
+            self.assertIn("Fixture.Comparator.evidence Fixture.rule.reading.source Fixture.snapshot", driver)
+            self.assertNotIn("Fixture.Comparator.evidence Fixture.sibling", driver)
+            self.assertNotIn("Fixture.Comparator.evidence Fixture.other", driver)
 
     def test_numbered_projection_owner_matches_the_compiled_import(self):
         from generation import build_norm_verify as verifier

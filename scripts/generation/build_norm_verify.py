@@ -1192,12 +1192,21 @@ private def printArticleCoverage (snapshot : CnLawNormVerify.Snapshot) (article 
       ("cond",Lean.toJson r.cond),("exc",Lean.toJson r.exc),("when",Lean.toJson r.when),
       ("amt",Lean.toJson r.amt),("scope",Lean.toJson r.scope),("refs",Lean.toJson (r.refs.map reprStr))]
     Lean.Json.mkObj [("path",Lean.toJson row.path),("quote",Lean.toJson row.quote),
-      ("verified",Lean.toJson (row.coverage == CnLawNormVerify.RecordCoverage.enumerationProjection)),("structured",fields)]
+      ("verified",Lean.toJson (row.coverage == CnLawNormVerify.RecordCoverage.enumerationProjection ||
+        row.coverage == CnLawNormVerify.RecordCoverage.typedSentence)),("structured",fields)]
   IO.println ("ARTICLE RECORD RESULT " ++ (Lean.Json.mkObj [
     ("key",Lean.Json.parse key |>.toOption.getD Lean.Json.null),
     ("records",Lean.toJson records),("verifiedModels",Lean.toJson verifiedModels),
     ("verifiedIntroductions",Lean.toJson verifiedIntroductions)]).compress)
 """
+
+
+# A registration selects a compiled comparison. Only its per-source evidence
+# can verify a record. Missing mappings never receive a sibling's credit.
+SENTENCE_COMPARATORS = {
+    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»":
+        "CnLawNormVerify.ConstitutionStateNature",
+}
 
 
 def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dict]],
@@ -1241,6 +1250,12 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
             model = lean_name(b["declaration"])
             imports.append(module_import(b["module"]))
             claims.append(f"(CnLawNormVerify.quotationEvidence ({model}.reading.source) {name})")
+            comparator = SENTENCE_COMPARATORS.get(b["module"])
+            if comparator and any(m.get("kind") == "ordered" for m in b.get("mappedText", [])):
+                imports.append(comparator)
+                claim = f"({comparator}.evidence {model}.reading.source {name})"
+                claims.append(claim)
+                verified_bindings.append(f'({json.dumps(model)}, !{claim}.isEmpty)')
             for check in projections.get(model, []):
                 if check["arguments"][-1]["declaration"] != name:
                     continue
