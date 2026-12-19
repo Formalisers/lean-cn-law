@@ -2,6 +2,7 @@ import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：教育事业、教育范围与普通话
@@ -14,6 +15,7 @@ namespace CnLaw.Semantics.Constitution.Education
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
 open CnLaw.Semantics.Constitution.CollectiveEnterprise
+open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article19
   retained_from .enacted1982
@@ -359,34 +361,60 @@ formalized_article article19
 
   -- AI 层级原文：句子｜国家鼓励集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业。
   | S encourageSocialEducation source 19 "4"
-    | NOUN "国家"
+    | NOUN "国家" =>
+        model_word state : OrgId := stateNature.subject.id =>
+          { explanation := "本条的鼓励主体，不指定准入机关。", value := .term state }
     -- AI 层级原文：动词短语｜鼓励集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业
     | VERB
-      | VERB "鼓励"
+      | VERB "鼓励" =>
+          model_word encourage : ObjectId := ⟨"cn.constitution.art19.encourageLegalEducation"⟩ =>
+            { explanation := "鼓励是政策规范效果，不能当作准入许可。", value := .term encourage }
       -- AI 层级原文：从句｜集体经济组织、国家企业事业组织和其他社会力量依照法律规定举办各种教育事业
       | S
         -- AI 层级原文：名词短语｜集体经济组织、国家企业事业组织和其他社会力量
         | NOUN
           -- AI 层级原文：名词短语｜集体经济组织
           | NOUN
-            | ADJ "集体"
-            | NOUN "经济"
-            | NOUN "组织"
+            | ADJ "集体" =>
+                model_word collectiveCharacter : ObjectId := economicAutonomy.collectiveCharacter =>
+                  { explanation := "与第十七条同一集体性质。", value := .term collectiveCharacter }
+            | NOUN "经济" =>
+                model_word economicDomain : ObjectId := publicOwnershipFoundation.economicDomain =>
+                  { explanation := "限定该组织属于经济领域。", value := .term economicDomain }
+            | NOUN "组织" =>
+                model_word collectiveOrganization : ObjectId := economicAutonomy.organization =>
+                  { explanation := "复用前条集体经济组织概念。", value := .term collectiveOrganization }
             , { formalization := fun node => use_term economicAutonomy.collectiveOrganizationTerm => node }
           | PUNCT "、"
           -- AI 层级原文：名词短语｜国家企业事业组织
           | NOUN .conj export_term stateEnterpriseInstitutionTerm
-            | NOUN "国家"
-            | NOUN "企业"
-            | NOUN "事业"
-            | NOUN "组织" =>
-                model_word stateInstitution : ObjectId := ⟨"cn.constitution.art19.stateInstitution"⟩ =>
-                  { explanation := "国家企业事业组织是第二类办学主体。", value := .term stateInstitution }
+            -- AI 层级原文：名词短语·修饰｜国家
+            | NOUN .adjunction
+              | NOUN "国家" =>
+                  model_word institutionalState : OrgId := stateNature.subject.id =>
+                    { explanation := "限定企业事业组织的国家关系，不等同于国家机关。", value := .term institutionalState }
+            -- AI 层级原文：名词短语｜企业事业组织
+            | NOUN
+              -- AI 层级原文：名词短语·修饰｜企业事业
+              | NOUN .adjunction
+                | NOUN "企业" =>
+                    model_word enterpriseBranch : ObjectId := ⟨"cn.constitution.art19.educationEnterpriseOrganizer"⟩ =>
+                      { explanation := "国家企业和国家事业组织的一个方面，与下项分开。", value := .term enterpriseBranch }
+                | NOUN "事业" .conj =>
+                    model_word institutionBranch : ObjectId := ⟨"cn.constitution.art19.educationInstitutionOrganizer"⟩ =>
+                      { explanation := "另一类国家事业组织。", value := .term institutionBranch }
+              | NOUN "组织" =>
+                  model_word stateInstitution : ObjectId := ⟨"cn.constitution.art19.stateInstitution"⟩ =>
+                    { explanation := "国家企业事业组织是第二类办学主体。", value := .term stateInstitution }
           | CCONJ "和"
           -- AI 层级原文：名词短语｜其他社会力量
           | NOUN .conj
-            | ADJ "其他"
-            | NOUN "社会"
+            | ADJ "其他" =>
+                model_word otherCategory : ObjectId := ⟨"cn.constitution.art19.otherSocialEducationProviders"⟩ =>
+                  { explanation := "前列之外仍可在有法律依据时被鼓励。", value := .term otherCategory }
+            | NOUN "社会" =>
+                model_word socialScope : ObjectId := ⟨"cn.constitution.art19.socialScopeOfProviders"⟩ =>
+                  { explanation := "限定其他办学力量的社会性。", value := .term socialScope }
             | NOUN "力量" =>
                 model_word otherSocial : ObjectId := ⟨"cn.constitution.art19.otherSocial"⟩ =>
                   { explanation := "其他社会力量是开放类别，不凭本句认定办学资格。", value := .term otherSocial }
@@ -397,16 +425,24 @@ formalized_article article19
             | ADP "依照"
             -- AI 层级原文：名词短语｜法律规定
             | NOUN
-              | NOUN "法律"
+              | NOUN "法律" =>
+                  model_word statute : ObjectId := ⟨"cn.constitution.art19.educationProviderStatute"⟩ =>
+                    { explanation := "鼓励指依法举办教育，不替代其他法律对准入的规定。", value := .term statute }
               | NOUN "规定" =>
                   model_word schoolLegalBasis : ObjectId := ⟨"cn.constitution.art19.schoolLegalBasis"⟩ =>
                     { explanation := "法定依据限定被鼓励的办学活动。", value := .term schoolLegalBasis }
-          | VERB "举办"
+          | VERB "举办" =>
+              model_word operate : ObjectId := ⟨"cn.constitution.art19.operateEducationEnterprise"⟩ =>
+                { explanation := "国家鼓励的是举办教育事业这一行为。", value := .term operate }
           -- AI 层级原文：名词短语｜各种教育事业
           | NOUN
             | DET "各种"
-            | NOUN "教育"
-            | NOUN "事业"
+            | NOUN "教育" =>
+                model_word educationDomain : ObjectId := ⟨"cn.constitution.art19.educationDomain"⟩ =>
+                  { explanation := "举办事项是教育，不限于学校。", value := .term educationDomain }
+            | NOUN "事业" =>
+                model_word educationalEnterprise : ObjectId := ⟨"cn.constitution.art19.institutionalEducation"⟩ =>
+                  { explanation := "教育事业作为行为客体，不与创办其他事业混同。", value := .term educationalEnterprise }
       , { description := "国家鼓励三类主体依法办教育；这不是某一学校已经依法取得准入的证明。",
           formalization := fun node =>
             model_phrase root_field support :
@@ -420,9 +456,27 @@ formalized_article article19
               (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) → FactStatus) :=
               (fun scope classify legal =>
                 encourageSocialEducation.support.activeStatus
-                  (scope, classify economicAutonomy.organization,
+                  (scope, classify encourageSocialEducation.collectiveOrganization,
                    classify encourageSocialEducation.stateInstitution, classify encourageSocialEducation.otherSocial,
-                   legal encourageSocialEducation.schoolLegalBasis)) => node }
+                   legal encourageSocialEducation.schoolLegalBasis)) =>
+            model_phrase encouragementFor :
+              (FactStatus → OrgId → ObjectId → (ObjectId → ObjectId → FactStatus) →
+                (ObjectId → ObjectId → OrgId → FactStatus) →
+                (ObjectId → ObjectId → ObjectId → ObjectId → ObjectId → FactStatus) →
+                FactStatus × NKind × ObjectId) :=
+              (fun scope who organizer classify stateLink legal =>
+                let inScope := if who == encourageSocialEducation.state then scope else .negated
+                let collective := classify organizer encourageSocialEducation.collectiveOrganization
+                let stateBodies :=
+                  (stateLink organizer encourageSocialEducation.enterpriseBranch encourageSocialEducation.institutionalState).or
+                  (stateLink organizer encourageSocialEducation.institutionBranch encourageSocialEducation.institutionalState)
+                let other := (classify organizer encourageSocialEducation.otherSocial).and
+                  ((classify organizer encourageSocialEducation.otherCategory).and
+                    (classify organizer encourageSocialEducation.socialScope))
+                let valid := legal organizer encourageSocialEducation.operate encourageSocialEducation.educationalEnterprise
+                  encourageSocialEducation.statute encourageSocialEducation.schoolLegalBasis
+                (encourageSocialEducation.support.activeStatus (inScope, collective, stateBodies, other, valid),
+                  encourageSocialEducation.support.effect, encourageSocialEducation.encourage)) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家推广全国通用的普通话。
@@ -439,8 +493,12 @@ formalized_article article19
       | NOUN
         -- AI 层级原文：动词短语·修饰｜全国通用的
         | VERB .adjunction
-          | NOUN "全国"
-          | VERB "通用"
+          | NOUN "全国" =>
+              model_word countrywide : ObjectId := ⟨"cn.constitution.art19.countrywide"⟩ =>
+                { explanation := "限定通用范围为全国，不推出只允许一种语言。", value := .term countrywide }
+          | VERB "通用" =>
+              model_word commonUsage : ObjectId := ⟨"cn.constitution.art19.commonUsage"⟩ =>
+                { explanation := "修饰要推广的普通话，不是对其他语言的禁令。", value := .term commonUsage }
           | PART "的"
         | NOUN "普通话" export_term putonghuaTerm =>
             model_word putonghua : ObjectId := ⟨"cn.constitution.art19.putonghua"⟩ =>
@@ -452,7 +510,14 @@ formalized_article article19
               (OrgId → Option (NKind × ObjectId × ObjectId)) :=
               (fun who => if who == promotePutonghua.state then
                 some (promotePutonghua.promotion, promotePutonghua.promote, promotePutonghua.putonghua)
-                else none) => node }
+                else none) =>
+            model_phrase linguisticScope :
+              (PropertyAttribution ObjectId (ObjectId × ObjectId)) :=
+              ⟨promotePutonghua.putonghua, (promotePutonghua.commonUsage, promotePutonghua.countrywide)⟩ =>
+            model_phrase evidenceForPromotion :
+              (OrgId → (ObjectId → ObjectId → ObjectId → FactStatus) → Option (NKind × FactStatus)) :=
+              (fun who evidence => (policy who).map fun (kind, _, id) =>
+                (kind, evidence id promotePutonghua.commonUsage promotePutonghua.countrywide)) => node }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.Education

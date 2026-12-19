@@ -81,3 +81,38 @@ private def educationFor (eligible : ObjectId) (status : FactStatus) :=
     (fun _ _ _ => .established)).1.all (·.2 == .established)
 #guard (widerEducation.scopeByObject .established widerEducation.state (fun _ => .negated)
     (fun _ _ _ => .established)).2.all (·.2 == .negated)
+
+private def schoolOrganizer : ObjectId := ⟨"facts.education-organizer"⟩
+
+private def systemEncouragement (stateBody : ObjectId) (authorization : FactStatus) :=
+  encourageSocialEducation.encouragementFor .established encourageSocialEducation.state schoolOrganizer
+    (fun _ _ => .negated)
+    (fun who body country =>
+      if who == schoolOrganizer && body == stateBody && country == encourageSocialEducation.institutionalState
+        then .established else .negated)
+    (fun who act subject statute provision =>
+      if who == schoolOrganizer && act == encourageSocialEducation.operate &&
+        subject == encourageSocialEducation.educationalEnterprise && statute == encourageSocialEducation.statute &&
+        provision == encourageSocialEducation.schoolLegalBasis then authorization else .negated)
+
+#guard systemEncouragement encourageSocialEducation.institutionBranch .established
+  == (.established, .purpose, encourageSocialEducation.encourage)
+#guard systemEncouragement encourageSocialEducation.enterpriseBranch .undetermined
+  == (.undetermined, .purpose, encourageSocialEducation.encourage)
+#guard systemEncouragement encourageSocialEducation.otherSocial .established
+  == (.negated, .purpose, encourageSocialEducation.encourage)
+
+#guard promotePutonghua.evidenceForPromotion promotePutonghua.state
+  (fun obj verb region => if obj == promotePutonghua.putonghua &&
+      verb == promotePutonghua.commonUsage && region == promotePutonghua.countrywide
+    then .established else .negated) == some (.duty, .established)
+
+private def childrenFor (tree : Tree) (text : String) (expected : List String) : Bool :=
+  tree.subtrees.any (fun phrase =>
+    String.join (Tree.tokens phrase) == text &&
+    phrase.children.map (fun child => String.join (Tree.tokens child)) == expected)
+
+#guard (sentences.filter (·.legacyDeclarationKey == `encourageSocialEducation)).all (fun row =>
+  childrenFor row.tree "国家企业事业组织" ["国家", "企业事业组织"] &&
+  childrenFor row.tree "企业事业组织" ["企业事业", "组织"] &&
+  childrenFor row.tree "企业事业" ["企业", "事业"])
