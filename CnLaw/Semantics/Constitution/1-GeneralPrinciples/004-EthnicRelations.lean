@@ -924,6 +924,13 @@ private def relationQualities (e : Edition) :=
   actions == [protectionAndRelations.maintain, protectionAndRelations.develop] &&
   communities == ethnicEquality.community && relations == protectionAndRelations.relation
 
+-- The reader must resolve even when this edition has no harmony slot.
+#guard retained.all fun edition =>
+  match (protectionAndRelations.retainedSyntax edition).join.bind protectionAndRelations.harmonyAtNode with
+  | some (some quality) => edition == .amended2018 && quality == protectionAndRelations.harmony
+  | some none => edition != .amended2018
+  | none => false
+
 -- A versioned collection may omit a word only in its own edition.
 #guard [(.amended2004, .amended2018), (.amended2018, .amended2004)].all
   fun (requested, supplied) =>
