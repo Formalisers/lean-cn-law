@@ -46,6 +46,8 @@ private def urbanValid : Bool :=
     query (fun area => if area == m.urban then .established else .negated)
       (fun aspect target => if target == form && aspects.contains aspect then .established else .negated)
       == (.established, some category) &&
+    [Organization.FactStatus.negated, .undetermined].all (fun status =>
+      query (fun _ => status) (fun _ _ => .established) == (status, none)) &&
     aspects.all fun missing =>
       query (fun _ => .established) (fun a _ => if a == missing then .undetermined else .established)
         == (.undetermined, none)
@@ -71,7 +73,10 @@ private def rightsValid : Bool :=
     [m.operate, m.land, m.hill, m.sideline, m.raise, m.livestock] ==
       ["householdOperation", "retainedPlot", "retainedHill", "householdSideline",
        "raiseRetainedLivestock", "retainedLivestock"].map key &&
-    check participant statute (fun _ _ _ => .established) m.operate m.livestock == .negated &&
+    [m.operate, m.raise].all (fun act =>
+      [m.land, m.hill, m.sideline, m.livestock].all fun target =>
+        check participant statute (fun _ _ _ => .established) act target ==
+          (if pairs.contains (act, target) then .established else .negated)) &&
     pairs.all fun (act, target) =>
       let withinScope := fun (s a b : ObjectId) =>
         if (s,a,b) == (basis.subject, act, target) then Organization.FactStatus.established else .undetermined
@@ -90,6 +95,9 @@ private def protectionValid : Bool :=
        publicOwnershipFoundation.economicDomain) &&
     m.lawful == key "lawfulRightsAndInterests" && m.rights == key "protectedRights" &&
     m.interests == key "protectedInterests" &&
+    [Organization.FactStatus.negated, .undetermined].all (fun status =>
+      outputs (fun _ => status) (fun _ _ => .established) ==
+        [m.rights, m.interests].map (fun item => (m.protect, item, status))) &&
     [m.rights, m.interests].all (fun confirmed =>
       outputs (fun h => if h == m.organizations then .established else .negated)
         (fun scope item => if scope == m.lawful && item == confirmed then .established else .undetermined) ==

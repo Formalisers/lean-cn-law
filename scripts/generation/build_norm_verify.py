@@ -1386,9 +1386,9 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
-        "CnLawNormVerify/ConstitutionRuleOfLaw.lean", "CnLawNormVerify/ConstitutionEconomy.lean",
-        "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ConstitutionEthnicRelations.lean",
-        "CnLawNormVerify/ConstitutionStateNature.lean", "CnLawNormVerify/ArticleAlignment.lean",
+        *(source_path_for_module(name.rsplit(".", 1)[0]).as_posix()
+          for table in SENTENCE_CHECKS.values() for name in table.values()),
+        "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
         "CnLawNormVerify/MeaningReferences.lean", "CnLawNormVerify/ConstitutionSovereignty.lean",
         "CnLawNormVerify/CheckedAspect.lean", "CnLawNormVerify/ConstitutionOrganization.lean",

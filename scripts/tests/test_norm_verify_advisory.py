@@ -40,6 +40,31 @@ def article_mappings(units, terms):
 
 
 class NormVerifyAdvisoryTest(unittest.TestCase):
+    def test_registered_sentence_checker_alone_triggers_required_discovery(self):
+        from generation import build_norm_verify as v
+
+        class DiscoveryReached(Exception):
+            pass
+
+        def discover(*args, **kwargs):
+            raise DiscoveryReached
+
+        with patch("verification.check_semantics_conformance.changed_modules", return_value=[]), \
+                patch.object(v.subprocess, "check_output") as diff, \
+                patch.object(v, "baseline_projection_inventory", return_value=[]), \
+                patch.object(v, "with_validity_snapshots", return_value={}), \
+                patch.object(v, "registered_sources", return_value={}), \
+                patch.dict(v.SENTENCE_CHECKS, {"fixture": {"reader": "CnLawNormVerify.Future.check"}}):
+            modules = {name.rsplit(".", 1)[0] for table in v.SENTENCE_CHECKS.values() for name in table.values()}
+            for module in sorted(modules):
+                with self.subTest(module=module), self.assertRaises(DiscoveryReached):
+                    diff.return_value = (module.replace(".", "/") + ".lean\0").encode()
+                    v.verify_required_projections({}, "base", discover=discover)
+            diff.return_value = b"README.md\0"
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                v.verify_required_projections({}, "base", discover=discover)
+            self.assertIn("skipped", output.getvalue())
+
     def test_combined_gates_share_only_exact_imports_and_only_within_one_run(self):
         from generation import build_norm_verify as verifier
 
