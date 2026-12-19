@@ -1071,7 +1071,7 @@ private def changeFields (edit : Norm → Norm) : Snapshot :=
 -- Earlier editions have a model, but no independent historical snapshot here.
 -- Never treat the current edition's records as proof for a previous version.
 private def organizationRows := Semantics.Constitution.StateInstitutions.article3.reviewProjection.sentences
-#guard organizationRows.all fun row =>
+private def checksRow (row : SentenceProjection) : Bool :=
   if row.source.provision.paragraph == "1" then true else
     let name := `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey
     match relations.filter (·.sentence == name) with
@@ -1081,6 +1081,13 @@ private def organizationRows := Semantics.Constitution.StateInstitutions.article
       (row.source.provision.edition == snapshot.edition ||
         align snapshot discovered row.source == .positionUnavailable .unavailableEdition)
     | _ => false
+
+private def rejectedRows := (organizationRows.filter fun row => !(checksRow row)).map fun row =>
+  (row.source.provision.edition, row.source.provision.paragraph)
+
+#eval show IO Unit from do
+  unless rejectedRows.isEmpty do
+    throw (IO.userError s!"Article 3 projection failed (edition, paragraph) {repr rejectedRows}")
 
 end CnLaw.ConstitutionArticle3NormChecks
 CNLAW-END-TESTS -/
