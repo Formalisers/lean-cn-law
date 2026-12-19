@@ -70,13 +70,15 @@ private def subordinateQuotes (edition : CnLaw.Semantics.Constitution.Edition) :
 #guard regulateEconomy.model.expected.duties .established regulateEconomy.state
   == [(.duty, regulateEconomy.legislation, .established), (.duty, regulateEconomy.coordination, .established)]
 
-private def queriedDisorder (e : Edition) (s : FactStatus) (action : ObjectId) :=
+private def queriedDisorder (e : Edition) (s : FactStatus) (action : ObjectId)
+    (target : ObjectId := if action == prohibitDisorder.planHarm then prohibitDisorder.nationalPlan
+      else prohibitDisorder.socialOrder) :=
   (prohibitDisorder.modelAt e).map fun m =>
     m.expected.2 .established
       (fun who basis => if who == prohibitDisorder.prohibitingState && basis == prohibitDisorder.legalBasis
         then s else .negated)
       (fun who => if who == prohibitDisorder.person then .established else .negated)
-      (fun fact => if fact == action then .established else .negated)
+      (fun fact object => if fact == action && object == target then .established else .negated)
 
 #guard queriedDisorder .amended1988 .negated prohibitDisorder.planHarm == some .established
 #guard queriedDisorder .amended1993 .established prohibitDisorder.planHarm == some .negated
@@ -103,6 +105,8 @@ private def rejectsMissingBinding (edition : Edition) (slot : Lean.Name) : Bool 
 #guard rejectsMissingBinding .amended1993 `prohibitingState
 #guard rejectsMissingBinding .amended1993 `legalBasis
 #guard rejectsMissingBinding .amended1988 `planHarm
+#guard rejectsMissingBinding .amended1988 `nationalPlan
+#guard rejectsMissingBinding .amended1993 `socialOrder
 
 #guard ((establishSystem.retainedSyntax .enacted1982).join).any fun tree =>
   let damaged := deleteBinding `basis tree
@@ -138,3 +142,8 @@ run_cmd do
     else if action == regulateEconomy.improve && object == regulateEconomy.coordination &&
       aspect == regulateEconomy.macroScope then .undetermined else .negated)
   == [(.duty, regulateEconomy.legislation, .established), (.duty, regulateEconomy.coordination, .undetermined)]
+
+#guard queriedDisorder .amended1988 .established prohibitDisorder.planHarm prohibitDisorder.socialOrder
+  == some .negated
+#guard queriedDisorder .amended2018 .established prohibitDisorder.disruption prohibitDisorder.nationalPlan
+  == some .negated

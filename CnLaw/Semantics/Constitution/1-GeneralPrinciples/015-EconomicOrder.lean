@@ -288,19 +288,27 @@ formalized_article article15
             let state ← tree.boundWordValueAt ⟨`prohibitingState, .sentence⟩ "国家" prohibitingState
             let plan ← tree.boundWordValueAt ⟨`planHarm, .predicate⟩ "破坏" planHarm
             let disruption ← (tree.boundWordValueAt ⟨`disruption, .predicate⟩ "扰乱" disruption).join
+            let economyOrder ← (socialOrderAtNode tree).join
+            let sourcePlan ← nationalPlanAtNode tree
+            let orderScope ← (orderSocialScopeAtNode tree).join
+            let orderField ← (orderEconomicDomainAtNode tree).join
+            let plansOf ← planningStateAtNode tree
+            let planField ← planEconomicDomainAtNode tree
             let organization ← (tree.boundWordValueAt ⟨`organization, .coordination⟩ "组织" organization).join
             let person ← (tree.boundWordValueAt ⟨`person, .coordination⟩ "个人" person).join
             let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
-            guard (legal.isSome == modern && state.isSome == modern && plan.isSome != modern)
+            guard (legal.isSome == modern && state.isSome == modern && plan.isSome != modern &&
+              sourcePlan.isSome == plan.isSome && plansOf.isSome == plan.isSome &&
+              planField.isSome == plan.isSome && orderScope == orderSocialScope && orderField == orderEconomicDomain)
             let effective := rule modern plan.isSome
             return (effective, fun (inScope : FactStatus) (authority : OrgId → ObjectId → FactStatus)
-                (actor actions : ObjectId → FactStatus) =>
+                (actor : ObjectId → FactStatus) (actions : ObjectId → ObjectId → FactStatus) =>
               let legalStatus := match state, legal with
                 | some issuer, some basis => authority issuer basis
                 | _, _ => .established
               effective.activeStatus
-                (inScope, legalStatus, actor organization, actor person, actions disruption,
-                  plan.elim .negated actions))⟩)
+                (inScope, legalStatus, actor organization, actor person, actions disruption economyOrder,
+                  match plan, sourcePlan with | some verb, some target => actions verb target | _, _ => .negated))⟩)
     | ([node_version retained_from .enacted1982 through .amended1988 absent,
         node_version retained_from .amended1993 =>
           (ClauseTree.writtenTokenUsing .NOUN "国家" fun spelling =>
@@ -362,9 +370,19 @@ formalized_article article15
                   { explanation := "各版保留的扰乱社会经济秩序行为。", value := .term disruption }
           -- AI 层级原文：名词短语｜社会经济秩序
           | NOUN
-            | NOUN "社会"
-            | NOUN "经济"
-            | NOUN "秩序"
+            | NOUN "社会" =>
+                model_word orderSocialScope : ObjectId := ⟨"cn.constitution.art15.orderSocialScope"⟩
+                  at_slot ⟨`orderSocialScope, .nominal⟩ =>
+                  { explanation := "对象为社会范围的经济秩序，非任意会场秩序。", value := .term orderSocialScope }
+            | NOUN "经济" =>
+                model_word orderEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain
+                  at_slot ⟨`orderEconomicDomain, .nominal⟩ =>
+                  { explanation := "限制秩序的具体领域。", value := .term orderEconomicDomain }
+            | NOUN "秩序" =>
+                model_word socialOrder : ObjectId := ⟨"cn.constitution.art15.socialEconomicOrder"⟩
+                  at_slot ⟨`socialOrder, .nominal⟩ =>
+                    { explanation := "扰乱的客体是该经济秩序，不用经济计划代替。", value := .term socialOrder }
+
         | ([node_version retained_from .enacted1982 through .amended1988 =>
               -- AI 层级原文：动词短语｜，破坏国家经济计划
               (| VERB .conj
@@ -376,9 +394,20 @@ formalized_article article15
                         value := .term planHarm }
                 -- AI 层级原文：名词短语｜国家经济计划
                 | NOUN
-                  | NOUN "国家"
-                  | NOUN "经济"
-                  | NOUN "计划"),
+                  | NOUN "国家" =>
+                      model_word planningState : OrgId := stateNature.subject.id
+                        at_slot ⟨`planningState, .nominal⟩ =>
+                        { explanation := "此处修饰计划，是计划所属主体，不是破坏行为的行为人。",
+                          value := .term planningState }
+                  | NOUN "经济" =>
+                      model_word planEconomicDomain : ObjectId := publicOwnershipFoundation.economicDomain
+                        at_slot ⟨`planEconomicDomain, .nominal⟩ =>
+                        { explanation := "旧版另列的对象是经济领域的计划。", value := .term planEconomicDomain }
+                  | NOUN "计划" =>
+                      model_word nationalPlan : ObjectId := ⟨"cn.constitution.art15.nationalEconomicPlan"⟩
+                        at_slot ⟨`nationalPlan, .nominal⟩ =>
+                          { explanation := "旧版的独立禁止对象；不把经济秩序和经济计划混同。",
+                            value := .term nationalPlan }),
             node_version retained_from .amended1993 absent])
     | PUNCT "。"
 
