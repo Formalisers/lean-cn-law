@@ -138,7 +138,7 @@ formalized_article article1
                   | VERB .adjunction .conj
                       (foundationRef := NodeProjection.field stateNature.subjectBinding
                         `foundation .modifier (fun shape => Prod.mk shape.regime.id shape.alliance))
-                    | ADP "以" [] at_slot foundationIntro
+                    | ADP "以" []
                         , { explanation := "引出「以……为基础」的关系，后接作为基础的对象。"
                             scopeFacets := [⟨"关系起点", "仅在「以……为基础」结构中引出作为基础的工农联盟。"⟩] }
                     -- AI 层级原文：名词短语｜工农联盟
@@ -173,7 +173,7 @@ formalized_article article1
                                 (fun _ => ⟨stateNature.allianceComposition.subject,
                                   stateNature.reading.retained⟩) =>
                                 node }
-                    | VERB "为" [] at_slot foundationLink
+                    | VERB "为" []
                         , { explanation := "与「以」配对，连接工农联盟和基础限定。"
                             scopeFacets := [⟨"关系连接", "把工农联盟接到基础限定，不是独立的等同判断。"⟩] }
                     | NOUN "基础" =>
@@ -364,7 +364,6 @@ formalized_article article1
       | NOUN "制度" =>
           model_word root_field classification : (ObjectId × ObjectId) :=
                 ⟨⟨"cn.constitution.socialistSystem"⟩, stateNature.ideology⟩
-              at_slot (⟨`fundamentalClass, .nominal⟩ : CnLaw.Syntax.Anchor)
               exposes fundamentalSystem.model.Shape.classification =>
               { explanation := "具体制度是否符合条件，由「社会主义制度」短语的解释按时点核查。"
                 value := (.term classification)

@@ -1804,7 +1804,7 @@ When supplied, each relation must also bind its own source-level role; the
 ordered role projections witness the selected endpoint and predicate. A
 reader that substitutes either field invalidates the entire binding. -/
 def RetainedSource.binaryRelations {Edition Left Right Relation : Type}
-    [DecidableEq Right] [DecidableEq Relation]
+    [DecidableEq Left] [DecidableEq Right] [DecidableEq Relation]
     (sourceAt : Edition → Option CnLaw.LawSource.SourceText)
     (conclusion scopeNote : String)
     (lefts : List (ClauseTree ReviewTypeBinding → Option (Option Left)))
@@ -1818,21 +1818,40 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type}
       (List (CnLaw.Objects.ObjectRelation Bool (Left ⊕ Right) Relation)) :=
   ⟨fun edition => (sourceAt edition).map fun source =>
         { source, methods := [.literal, .systematic], conclusion, scopeNote },
-   fun _ tree => do
+   fun edition tree => do
+      let source ← sourceAt edition
+      guard (String.join (tree.components.map (·.text)) == source.quotation)
+      let [subject, predicate, _] := tree.children | none
+      guard (subject.value.cat.linguistic == some (.lex .NOUN) &&
+        predicate.value.cat.linguistic == some (.lex .VERB))
+      let members := subject.children.filter fun node => node.value.cat.linguistic != some (.lex .PUNCT)
+      guard (members.all fun node => node.children.isEmpty && node.value.cat.linguistic == some (.lex .NOUN))
+      let clauses := predicate.children.filter fun node => node.value.cat.linguistic == some (.lex .VERB)
+      let first :: rest := clauses | none
+      guard (first.value.cat.dependency != some .conj &&
+        rest.all fun clause => clause.value.cat.dependency == some .conj)
+      guard (clauses.length == verbs.length && rest.length == references.length)
       if let some marker := universal then
-        let quantifier ← (marker tree).join
+        let head :: _ := predicate.children | none
+        guard (head.value.cat.linguistic == some (.lex .ADV))
+        let quantifier ← (marker head).join
         guard (quantifier == .universal)
-      let selected ← lefts.mapM (· tree)
-      let endpoint ← (right tree).join
-      let modes ← verbs.mapM (fun member => (member tree).join)
-      let refers ← references.mapM (fun member => (member tree).join)
-      let selected := selected.filterMap id
-      guard (!selected.isEmpty && !modes.isEmpty && refers.all (· == endpoint))
+      -- A subject reader appearing in any predicate is a misplaced or
+      -- duplicate member, even if that reader is optional in this edition.
+      guard ((← lefts.mapM (· predicate)).all Option.isNone)
+      let selected ← members.mapM fun member => do
+        let [value] := (← lefts.mapM (· member)).filterMap id | none
+        return value
+      guard (!selected.isEmpty && selected.eraseDups.length == selected.length)
+      let endpoint ← (right first).join
+      let modes ← (verbs.zip clauses).mapM fun (reader, clause) => (reader clause).join
+      let refers ← (references.zip rest).mapM fun (reader, clause) => (reader clause).join
+      guard (!modes.isEmpty && refers.all (· == endpoint))
       let pairs ← if roles.isEmpty then
         some (modes.map fun mode => (endpoint, mode))
       else do
         guard (roles.length == modes.length)
-        let functions ← roles.mapM (fun bind => (bind tree).join)
+        let functions ← (roles.zip clauses).mapM fun (bind, clause) => (bind clause).join
         (functions.zip modes).mapM fun (role, mode) => do
           let linked := role endpoint mode
           guard (linked.subject == endpoint && linked.property == mode)
@@ -2437,7 +2456,7 @@ declare_syntax_cat articleNodeRole
 syntax "root_field" : articleNodeRole
 syntax "root_time_field" : articleNodeRole
 syntax (name := articleModelWord) "model_word " (articleNodeRole)? ident " : " term " := " term:max
-  (" at_slot " term:max (" exposes " ident)?)? (" as_value " ident)? " => " term : term
+  (" at_slot " term:max)? (" exposes " ident)? (" as_value " ident)? " => " term : term
 
 syntax (name := articleModelPhrase) "model_phrase " (articleNodeRole)? ident (" : " term)?
   " := " term:max ("," term:max)? " => " term : term
@@ -2504,7 +2523,7 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
       (words.push ⟨name, bound, ty, value, some role, none, none, none⟩)
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     let `(model_word $[$role:articleNodeRole]? $name:ident : $ty:term := $value:term
-          $[at_slot $anchor:term $[exposes $field:ident]?]?
+          $[at_slot $anchor:term]? $[exposes $field:ident]?
           $[as_value $arg:ident]? => $render:term) := (⟨tree⟩ : TSyntax `term) |
       Macro.throwErrorAt tree "invalid named model word"
     let bound := mkIdentFrom name (mapping ++ name.getId)
@@ -2517,7 +2536,12 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
         `(({ text := $spelling, category := "", $fields,* } :
           CnLaw.LegalModel.SourceComponent CnLaw.LegalModel.ReviewTypeBinding))
       | _ => pure render
-    let lowered ← match anchor, field.join with
+    let anchor ← match anchor, field with
+      | none, some _ => do
+        let key := quote name.getId
+        pure (some (← `((⟨$key, .nominal⟩ : Anchor))))
+      | _, _ => pure anchor
+    let lowered ← match anchor, field with
       | some loc, some field => `(ClauseTree.named $loc (let $arg := $bound; $render) [``$field])
       | some loc, none => `(ClauseTree.named $loc (let $arg := $bound; $render))
       | none, _ => `(ClauseTree.word (let $arg := $bound; $render))
@@ -2540,7 +2564,7 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
           ← `(CnLaw.Organization.TemporalOrganization.mk $(org.id)))
       | none => pure (← `(index_shared_organization% $bound in (ClauseTree.indexLexical $lowered $bound)),
           value)
-    return (lowered.raw, words.push ⟨name, bound, ty, value, role, anchor, field.join, organization⟩)
+    return (lowered.raw, words.push ⟨name, bound, ty, value, role, anchor, field, organization⟩)
   match tree with
   | .node info kind args =>
     let mut children := #[]
@@ -2864,7 +2888,7 @@ private partial def writtenQuotation (stx : Syntax) : String :=
   else String.join (stx.getArgs.toList.map writtenQuotation)
 
 private inductive IndentedParentRelation where
-  | projected (name : TSyntax `ident)
+  | projected (name : TSyntax `ident) (pairedMarkers : Bool)
   | pair (first second slot : TSyntax `ident)
   | grammatical (quotation : String)
 
@@ -2897,7 +2921,12 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
   match line with
   | `(articleIndentedLine| | $tag:ident $text:str [] $[at_slot $slot:ident]? $[, $note:term]?) =>
     match parent with
-    | some (.projected name) =>
+    | some (.projected name pairedMarkers) =>
+      let slot := if pairedMarkers && slot.isNone && [`ADP, `VERB].contains tag.getId then
+          let suffix := if tag.getId == `ADP then "Intro" else "Link"
+          let stem := (name.getId.getString!.dropSuffix "Ref").toString
+          some (mkIdentFrom tag (Name.mkSimple (stem ++ suffix)))
+        else slot
       let review ← match note with
         | some review => pure review
         | none => `({ explanation := "" })
@@ -3001,7 +3030,11 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine) :
     let parent ← match name, pair with
       | some _, some anchor =>
         Macro.throwErrorAt anchor "a parent must select exactly one relation for its inherited markers"
-      | some name, none => pure (some (.projected name) : Option IndentedParentRelation)
+      | some name, none =>
+        let markers := children.filterMap fun child => match child with
+          | `(articleIndentedLine| | $tag:ident $_text:str [] $[, $_note:term]?) => some tag.getId
+          | _ => none
+        pure (some (.projected name ((markers.filter (· != `PART)) == #[`ADP, `VERB])) : Option IndentedParentRelation)
       | none, some anchor =>
         let members := children.filter fun child =>
           (directPhraseRelation child).isSome || directConjunct child
@@ -3126,9 +3159,22 @@ private structure SelectedPhrase where
   value : Option (TSyntax `term)
   members : Array Name
 
+-- A distributed binary relation requires coordinated subjects and a
+-- distributive marker. Endpoint, predicate and role readers belong to each
+-- individual predicate, independently of where a malformed input puts them.
+private partial def relationAnchors (subjects : Array Name) (s : Syntax) : MacroM Syntax := do
+  if let `(model_word $id:ident : $ty:term := $v:term => $body:term) := (⟨s⟩ : TSyntax `term) then
+    let expected ← if subjects.contains id.getId || ty.raw.isIdent && ty.raw.getId.getString! == "RelationalNormEffect" then
+        `(PhraseKind.coordination) else `(PhraseKind.predicate)
+    let key := quote id.getId
+    return (← `(model_word $id:ident : $ty:term := $v:term at_slot (⟨$key, $expected⟩ : Anchor) => $body)).raw
+  match s with
+  | .node info k args => return .node info k (← args.mapM (relationAnchors subjects))
+  | _ => return s
+
 private partial def selectedWords (s : Syntax) : Array Name :=
   if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
-      $[at_slot $_:term $[exposes $_:ident]?]? $[as_value $_:ident]? => $_:term) :=
+      $[at_slot $_:term]? $[exposes $_:ident]? $[as_value $_:ident]? => $_:term) :=
       (⟨s⟩ : TSyntax `term) then #[id.getId]
   else s.getArgs.flatMap selectedWords
 
@@ -3483,12 +3529,23 @@ macro_rules
           let defaults ← `(({ family := $family, windows := $windows } : CnLaw.Edition.ArticleDefaults _))
           let mut selected := #[]
           let mut prepared := children
-          if let `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) := history then
+          let inlineModel := match history with
+            | `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) => true
+            | _ => false
+          let mut subjectGroup : Option SelectedPhrase := none
+          if inlineModel then
             prepared := #[]
             for child in children do
               let (child, bindings) ← selectedPhrases child selected
               selected := bindings
               prepared := prepared.push child
+          else if let some first := children[0]? then
+            let (subject, groups) ← selectedPhrases first #[]
+            if let #[group] := groups then
+              if group.value.isSome || group.members.isEmpty then Macro.throwErrorAt first "expected coordinated subjects"
+              subjectGroup := some group
+              prepared ← (children.set! 0 subject).mapM fun child => do
+                pure ⟨← relationAnchors group.members child.raw⟩
           let rows ← prepared.mapM (lowerRetainedLine defaults editions)
           let assembled ← `(RetainedNode.assemble [$rows,*] (PhraseStructure.Tree.node ClauseCategory.S))
           let (assembled, words) ← lowerNamedModelWords mapping.getId
@@ -3513,6 +3570,13 @@ macro_rules
                 @[legal_auxiliary "AI: edition-local access to this typed retained node"]
                 def $atNode (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) :=
                   ClauseTree.boundValueAt tree $anchor $bound))
+          if let some group := subjectGroup then
+            let collection := mkIdentFrom group.name (mapping.getId ++ group.name.getId)
+            let readers := group.members.map fun key =>
+              mkIdentFrom group.name ((mapping.getId ++ key).appendAfter "AtNode")
+            clauseCommands := clauseCommands.push (← `(
+              @[legal_auxiliary "AI: subject readers collected from the direct nominal phrase"]
+              def $collection := [$readers,*]))
           -- Keep the same phrase-level declarations on fixed and varying trees.
           -- A phrase can share one effect across edition-local coordinated children.
           let (assembled, reports) ← collectAuthoredCompetitions mapping.getId assembled

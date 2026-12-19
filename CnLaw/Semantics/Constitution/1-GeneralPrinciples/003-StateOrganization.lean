@@ -229,78 +229,67 @@ formalized_article article3
             CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? ref 3 3)
           "列名机关均与人民代表大会具有本款的三项关系。"
           "不由这三项关系推断同级机关或个案任免、报告及监督程序。"
-          [administrationAtNode, supervisionCommissionAtNode, courtAtNode, procuratorateAtNode]
+          listedOrgans
           congressCategoryAtNode [formationAtNode, accountabilityAtNode, supervisionAtNode]
           [pronounResponsibleAtNode, pronounSupervisedAtNode]
           (some fun tree => (allOrgansAtNode tree).map (·.bind (·.distribution)))
           [formationByAtNode, responsibilityTowardsAtNode, oversightThroughAtNode])
-    | NOUN
+    | NOUN collect_selected listedOrgans
       | NOUN "国家行政机关" =>
-          model_word administration : OrgType := stateAdministrativeType
-            at_slot ⟨`administration, .coordination⟩ =>
+          model_word administration : OrgType := stateAdministrativeType =>
             { explanation := "国家行政机关属于本款列明的机关类别；不在此认定个案中的行政权限。", value := .term administration }
       | PUNCT "、"
       | NOUN "监察机关" .conj retained_from .amended2018 =>
-          model_word supervisionCommission : OrgType := supervisionType
-            at_slot ⟨`supervisionCommission, .coordination⟩ =>
+          model_word supervisionCommission : OrgType := supervisionType =>
             { explanation := spelling ++ "自 2018 年在本款的并列主语中出现；不把这一关系倒推到旧版。", value := .term supervisionCommission }
       | PUNCT "、" retained_from .amended2018
       | NOUN "审判机关" .conj =>
-          model_word court : OrgType := peopleCourtType
-            at_slot ⟨`court, .coordination⟩ =>
+          model_word court : OrgType := peopleCourtType =>
             { explanation := "审判机关是本款列名的机关类别，不等于某一个具名人民法院。", value := .term court }
       | PUNCT "、"
       | NOUN "检察机关" .conj =>
-          model_word procuratorate : OrgType := peopleProcuratorateType
-            at_slot ⟨`procuratorate, .coordination⟩ =>
+          model_word procuratorate : OrgType := peopleProcuratorateType =>
             { explanation := "检察机关是本款列名的机关类别，不表示具体案件的管辖权。", value := .term procuratorate }
     -- AI 层级原文：动词短语｜都由人民代表大会产生，对它负责，受它监督
     | VERB
       | ADV "都" =>
-          model_word allOrgans : RelationalNormEffect := ⟨.procedure, some .universal⟩
-            at_slot ⟨`allOrgans, .coordination⟩ =>
+          model_word allOrgans : RelationalNormEffect := ⟨.procedure, some .universal⟩ =>
               { explanation := "「都」使三项关系分别适用于这一版列出的每类机关。"
                 value := .term allOrgans }
       | VERB
         | ADP "由" =>
             model_word formationBy : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
-              PropertyAttribution.mk at_slot ⟨`formationBy, .predicate⟩ =>
+              PropertyAttribution.mk =>
                 { explanation := "由人民代表大会产生，不把原文增读为本级人大。", value := .term formationBy }
         | NOUN "人民代表大会" =>
-            model_word congressCategory : ObjectId := ⟨"cn.constitution.art3.peopleCongress"⟩
-              at_slot ⟨`congressCategory, .predicate⟩ =>
+            model_word congressCategory : ObjectId := ⟨"cn.constitution.art3.peopleCongress"⟩ =>
               { explanation := "三项关系共同指向人民代表大会；本款文字未加「本级」。", value := .term congressCategory }
         | VERB "产生" =>
-            model_word formation : ObjectId := ⟨"cn.constitution.art3.formedByCongress"⟩
-              at_slot ⟨`formation, .predicate⟩ =>
+            model_word formation : ObjectId := ⟨"cn.constitution.art3.formedByCongress"⟩ =>
               { explanation := "表示列名机关由人民代表大会产生，不等同具体任免程序。", value := .term formation }
       | PUNCT "，" []
       | VERB .conj
         | ADP "对" =>
             model_word responsibilityTowards : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
-              PropertyAttribution.mk at_slot ⟨`responsibilityTowards, .predicate⟩ =>
+              PropertyAttribution.mk =>
                 { explanation := "所负责的对象是同句回指的人大。", value := .term responsibilityTowards }
         | PRON "它" =>
-            model_word pronounResponsible : ObjectId := stateOrganAccountability.congressCategory
-              at_slot ⟨`pronounResponsible, .predicate⟩ =>
+            model_word pronounResponsible : ObjectId := stateOrganAccountability.congressCategory =>
               { explanation := "这个「它」回指前面同句的人民代表大会，是负责的对象。", value := .term pronounResponsible }
         | VERB "负责" =>
-            model_word accountability : ObjectId := ⟨"cn.constitution.art3.accountableToCongress"⟩
-              at_slot ⟨`accountability, .predicate⟩ =>
+            model_word accountability : ObjectId := ⟨"cn.constitution.art3.accountableToCongress"⟩ =>
               { explanation := "表示列名机关对人民代表大会负责，具体追责程序不由本款单独决定。", value := .term accountability }
       | PUNCT "，" []
       | VERB .conj
         | AUX "受" =>
             model_word oversightThrough : (ObjectId → ObjectId → PropertyAttribution ObjectId ObjectId) :=
-              PropertyAttribution.mk at_slot ⟨`oversightThrough, .predicate⟩ =>
+              PropertyAttribution.mk =>
                 { explanation := "所列机关受监督，人大是监督方。", value := .term oversightThrough }
         | PRON "它" =>
-            model_word pronounSupervised : ObjectId := stateOrganAccountability.congressCategory
-              at_slot ⟨`pronounSupervised, .predicate⟩ =>
+            model_word pronounSupervised : ObjectId := stateOrganAccountability.congressCategory =>
               { explanation := "这个「它」仍回指同一个人民代表大会，是监督的主体。", value := .term pronounSupervised }
         | VERB "监督" =>
-            model_word supervision : ObjectId := ⟨"cn.constitution.art3.supervisedByCongress"⟩
-              at_slot ⟨`supervision, .predicate⟩ =>
+            model_word supervision : ObjectId := ⟨"cn.constitution.art3.supervisedByCongress"⟩ =>
               { explanation := "表示列名机关受人民代表大会监督，不据此认定监督的具体方式。", value := .term supervision }
     | PUNCT "。"
 
@@ -628,6 +617,48 @@ private def firstRows := rows.filter (·.source.quotation == firstQuotation)
   (⟨"cn.constitution.art3.supervisedByPeople"⟩ : CnLaw.Objects.ObjectId)
 
 #guard representativeOrigin.supervisingPeople == representativeOrigin.people
+
+-- Reuse only the requested printing and the actual subject of 都.
+private def organScopeAccepts (change : ClauseTree CnLaw.LegalModel.ReviewTypeBinding →
+    ClauseTree CnLaw.LegalModel.ReviewTypeBinding) (requested supplied : CnLaw.Semantics.Constitution.Edition) :=
+  ((stateOrganAccountability.retainedSyntax supplied).join.bind fun tree =>
+    stateOrganAccountability.retainedSource.evaluate requested (change tree)).isSome
+
+#guard organScopeAccepts id .enacted1982 .amended2004
+#guard !organScopeAccepts id .amended2004 .amended2018
+#guard !organScopeAccepts id .amended2018 .amended2004
+
+-- Keep the printing intact while moving the commission binding under Congress
+-- or copying it onto the court. Neither is an alternate source quotation.
+private def wrongOrganScope (duplicate : Bool)
+    (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding) : ClauseTree CnLaw.LegalModel.ReviewTypeBinding := Id.run do
+  let [subject, predicate, stop] := tree.children | return tree
+  let a :: sep :: commission :: punct :: court :: tail := subject.children | return tree
+  let marker :: formation :: more := predicate.children | return tree
+  let byWord :: congress :: rest := formation.children | return tree
+  let .terminal category commissionWord := commission.value | return tree
+  let .terminal _ word := court.value | return tree
+  if duplicate then
+    let repeated : ClauseTree CnLaw.LegalModel.ReviewTypeBinding := RoseTree.node (.terminal category word) court.children
+    return RoseTree.node tree.value [RoseTree.node subject.value (a :: sep :: commission :: punct :: repeated :: tail),
+      predicate, stop]
+  else
+    let unbound := ClauseTree.writtenToken .NOUN commissionWord.text
+    let misplaced : ClauseTree CnLaw.LegalModel.ReviewTypeBinding :=
+      RoseTree.node (.terminal category { commissionWord with text := "" }) []
+    let moved : ClauseTree CnLaw.LegalModel.ReviewTypeBinding :=
+      RoseTree.node (.phrase { linguistic := some (.lex .NOUN) } .projection) [congress, misplaced]
+    let shifted := RoseTree.node formation.value (byWord :: moved :: rest)
+    return RoseTree.node tree.value [
+      RoseTree.node subject.value (a :: sep :: unbound :: punct :: court :: tail),
+      RoseTree.node predicate.value (marker :: shifted :: more), stop]
+
+#guard (stateOrganAccountability.retainedSyntax .amended2018).join.any fun tree =>
+  [false, true].all fun duplicate =>
+    String.join ((wrongOrganScope duplicate tree).components.map (·.text)) ==
+      String.join (tree.components.map (·.text))
+#guard !organScopeAccepts (wrongOrganScope false) .amended2018 .amended2018
+#guard !organScopeAccepts (wrongOrganScope true) .amended2018 .amended2018
 
 private abbrev ThirdRoleReader :=
   ClauseTree CnLaw.LegalModel.ReviewTypeBinding →

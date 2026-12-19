@@ -56,6 +56,9 @@ open CnLaw.Semantics.Constitution.StateInstitutions
 
 private def foundationResolves (edition : CnLaw.Semantics.Constitution.Edition) : Bool :=
   (article1 edition).head?.any fun row =>
+    (resolvedProjection row Unit `foundationIntro "以").isSome &&
+    (resolvedProjection row Unit `foundationIntro "为").isNone &&
+    (resolvedProjection row Unit `foundationLink "以").isNone &&
     (resolvedProjection row Unit `foundationLink "为").isSome &&
     (resolvedProjection row Unit `foundationLink "的").isNone &&
     (resolvedProjection row Unit `missing "为").isNone
