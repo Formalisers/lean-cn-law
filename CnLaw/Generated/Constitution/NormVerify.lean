@@ -442,6 +442,10 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",54,0,"1","中华人民共和国公民有维护祖国的安全、荣誉和利益的义务，不得有危害祖国的安全、荣誉和利益的行为。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«054-Motherland»"],"spans":[[0,17],[18,26],[27,37],[38,46]],"unmappedClauses":[]}
 
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",55,0,"1","保卫祖国、抵抗侵略是中华人民共和国每一个公民的神圣职责。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«055-DefenseAndService»"],"spans":[[0,4],[5,27]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",55,0,"2","依照法律服兵役和参加民兵组织是中华人民共和国公民的光荣义务。"],"owners":["CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«055-DefenseAndService»"],"spans":[[0,29]],"unmappedClauses":[]}
+
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",57,0,"1","中华人民共和国全国人民代表大会是最高国家权力机关。它的常设机关是全国人民代表大会常务委员会。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],"spans":[[0,24],[25,45]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",58,0,"1","全国人民代表大会和全国人民代表大会常务委员会行使国家立法权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers"],"spans":[[0,29]],"unmappedClauses":[]}

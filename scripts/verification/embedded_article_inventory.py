@@ -20,6 +20,7 @@ EARLY_ARTICLE_TESTS = (
     "2-FundamentalRightsAndDuties/052-UnityDuties.lean",
     "2-FundamentalRightsAndDuties/053-CivicDuties.lean",
     "2-FundamentalRightsAndDuties/054-Motherland.lean",
+    "2-FundamentalRightsAndDuties/055-DefenseAndService.lean",
 )
 
 RETAINED_ARTICLE_TESTS = (
