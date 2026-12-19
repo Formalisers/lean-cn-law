@@ -420,9 +420,8 @@ def require_full_snapshot(index: dict, expected_commit: str) -> None:
     if (not isinstance(index, dict) or index.get("commit") != expected_commit
             or index.get("dirty") is not False or index.get("modules") != ["CnLaw"]):
         raise ValueError("expected a clean full terminology index for the exact requested commit")
-    for key in ("entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs"):
-        if not isinstance(index.get(key), list):
-            raise ValueError(f"invalid full terminology index: missing or invalid {key}")
+    from term_binding_index import require_collections
+    require_collections({key for key, value in index.items() if isinstance(value, list)})
 
 
 

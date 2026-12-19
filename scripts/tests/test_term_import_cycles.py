@@ -66,14 +66,28 @@ class TermImportCycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "qualify"):
             proposed_imports("use_term origin => result", owners)
 
+    def test_parentheses_and_root_qualification_do_not_hide_references(self):
+        owners = {"CnLaw.First.origin": "CnLaw.First"}
+        for ref in ("(First.origin)", "(( First.origin ))", "_root_.CnLaw.First.origin",
+                    "( _root_.CnLaw.First.origin )"):
+            with self.subTest(ref=ref):
+                self.assertEqual(proposed_imports(f"use_term {ref} => result", owners),
+                                 {"CnLaw.First"})
+
+        with self.assertRaisesRegex(ValueError, "no reusable"):
+            proposed_imports("use_term _root_.First.origin => result", owners)
+
     def test_rejects_wrong_revision_dirty_and_partial_indexes(self):
         sha = "a" * 40
-        sample = {"commit": sha, "dirty": False, "modules": ["CnLaw"], "entries": [
+        sample = {"commit": sha, "dirty": False, "modules": ["CnLaw"],
+                  "lexicalDefinitions": [], "fieldReferences": [], "nodeCompetitionProofs": [], "entries": [
             {"id": "CnLaw.First.origin", "reuse": {"import": "import CnLaw.«1-Chapter».«001-First»"}},
             {"id": "CnLaw.ExplanationOnly"},
         ]}
         self.assertEqual(pinned_owners(sample, sha),
                          {"CnLaw.First.origin": "CnLaw.«1-Chapter».«001-First»"})
+        with self.assertRaisesRegex(ValueError, "lexicalDefinitions"):
+            pinned_owners({**sample, "lexicalDefinitions": None}, sha)
         for changes in ({"commit": "b" * 40}, {"dirty": True}, {"modules": ["CnLaw.First"]}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 pinned_owners({**sample, **changes}, sha)

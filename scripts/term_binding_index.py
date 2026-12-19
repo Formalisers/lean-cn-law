@@ -18,7 +18,13 @@ from terminology_json_stream import CatalogueStream
 _SHA = re.compile(r"[0-9a-f]{40}")
 _SCHEMA_VERSION = "4"
 _MAX_RECORD_BYTES = 64 * 1024 * 1024
+CATALOGUE_COLLECTIONS = ("entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs")
 
+
+def require_collections(arrays: set[str]) -> None:
+    for name in CATALOGUE_COLLECTIONS:
+        if name not in arrays:
+            raise ValueError(f"invalid full terminology index: missing or invalid {name}")
 
 
 def pack_record(value: object) -> bytes:
@@ -67,6 +73,7 @@ def owner_entry(entry: dict) -> tuple[str, str | None]:
 
 def pinned_owners(index: dict, revision: str) -> dict[str, str]:
     validate_catalogue_header(index, revision)
+    require_collections({key for key, value in index.items() if isinstance(value, list)})
     out: dict[str, str] = {}
     for entry in index["entries"]:
         name, owner = owner_entry(entry)
@@ -86,7 +93,13 @@ class BindingReader:
                 "schema": _SCHEMA_VERSION, "commit": revision, "scope": "clean-full-CnLaw"}):
             raise ValueError("Use a clean full term-binding index locked to the expected SHA.")
 
+        # Earlier writers accepted partial snapshots with the same schema version.
+        require_collections({row[0] for row in connection.execute(
+            "SELECT name FROM catalogue_section WHERE kind = 'array'")})
+
     def resolve(self, key: str) -> str:
+        rooted = key.startswith("_root_.")
+        key = key.removeprefix("_root_.")
         exact = self.connection.execute(
             "SELECT owner FROM binding WHERE name = ?", (key,)).fetchmany(2)
         if len(exact) > 1:
@@ -94,7 +107,7 @@ class BindingReader:
         if exact:
             owner = exact[0][0]
         else:
-            candidates = self.connection.execute(
+            candidates = [] if rooted else self.connection.execute(
                 """SELECT binding.name, binding.owner FROM suffix JOIN binding USING (name)
                    WHERE suffix.key = ? ORDER BY binding.name LIMIT 6""", (key,),
             ).fetchall()
@@ -247,13 +260,13 @@ def build(index: Path, output: Path, revision: str) -> None:
                 ("schema", _SCHEMA_VERSION), ("commit", revision), ("scope", "clean-full-CnLaw"),
             ))
             header = {}
-            entries_seen = False
+            arrays = set()
             with index.open(encoding="utf-8") as source:
                 for event in CatalogueStream(source):
                     value, key = event.value, event.key
                     if event.is_array_header:
                         db.execute("INSERT INTO catalogue_section VALUES (?, 'array', NULL)", (key,))
-                        entries_seen |= key == "entries"
+                        arrays.add(key)
                     elif event.ordinal is None:
                         if key in ("commit", "dirty", "modules"):
                             header[key] = value
@@ -286,8 +299,7 @@ def build(index: Path, output: Path, revision: str) -> None:
                             (mode, term, key, event.ordinal) for mode, term in lookup_keys(key, value)
                         ))
             validate_catalogue_header(header, revision)
-            if not entries_seen:
-                raise ValueError("The full catalogue lacks an entries collection")
+            require_collections(arrays)
         candidate.replace(output)
 
 

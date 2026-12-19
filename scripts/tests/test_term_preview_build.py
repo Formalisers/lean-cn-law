@@ -48,6 +48,7 @@ class PreviewBuildTests(unittest.TestCase):
             revision = run("git", "rev-parse", "HEAD").stdout.strip()
             index = root / "fixture-index.json"
             index.write_text(json.dumps({"commit": revision, "dirty": False, "modules": ["CnLaw"],
+                  "lexicalDefinitions": [], "fieldReferences": [], "nodeCompetitionProofs": [],
                 "entries": [{"id": "Fixture.number", "reuse": {
                     "import": "import CnLaw.«1-Chapter».«001-Provider»",
                 }}]}), encoding="utf-8")

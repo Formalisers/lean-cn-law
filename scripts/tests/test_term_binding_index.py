@@ -27,8 +27,26 @@ class TermBindingIndexTests(unittest.TestCase):
                                   ("Cn.Third.current", "CnLaw.Third"),
                                   ("current", "CnLaw.Exact"))
         ]}
+        self.payload.update(lexicalDefinitions=[], fieldReferences=[], nodeCompetitionProofs=[])
         self.payload["entries"].append({"id": "discoveryOnly", "interpretations": [1, 2]})
         self.source.write_text(json.dumps(self.payload))
+
+    def test_partial_snapshot_cannot_replace_catalogue_or_serve_a_full_query(self):
+        from query_terminology import lookup_database
+        build(self.source, self.index, self.revision)
+        old = self.index.read_bytes()
+        for key in ("entries", "lexicalDefinitions", "fieldReferences", "nodeCompetitionProofs"):
+            for partial in ({k: v for k, v in self.payload.items() if k != key},
+                            {**self.payload, key: None}):
+                with self.subTest(key=key, present=key in partial):
+                    self.source.write_text(json.dumps(partial))
+                    with self.assertRaisesRegex(ValueError, key):
+                        build(self.source, self.index, self.revision)
+                    self.assertEqual(self.index.read_bytes(), old)
+        with closing(sqlite3.connect(self.index)) as db, db:
+            db.execute("DELETE FROM catalogue_section WHERE name='lexicalDefinitions'")
+        with self.assertRaisesRegex(ValueError, "lexicalDefinitions"):
+            lookup_database(self.index, self.revision, "公民")
 
     def test_sqlite_matches_full_catalogue_without_needing_the_json_after_projection(self):
         build(self.source, self.index, self.revision)
@@ -37,6 +55,9 @@ class TermBindingIndexTests(unittest.TestCase):
             self.assertEqual(proposed_imports("use_term First.current => dummy", reader),
                              {"CnLaw.«1-Title».«001-First»"})
             self.assertEqual(reader.resolve("current"), "CnLaw.Exact")
+            self.assertEqual(reader.resolve("_root_.Cn.Second.other"), "CnLaw.Second")
+            with self.assertRaisesRegex(ValueError, "no reusable"):
+                reader.resolve("_root_.other")
             self.assertEqual(reader.resolve("other"), "CnLaw.Second")
             with self.assertRaisesRegex(ValueError, "no reusable indexed declaration"):
                 reader.resolve("discoveryOnly")

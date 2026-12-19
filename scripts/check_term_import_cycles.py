@@ -16,7 +16,7 @@ from lean_module_path import module_name_for_path, source_path_for_module, valid
 from semantic_mutation_check import mask_lean_source
 from term_binding_index import BindingReader, binding_reader, pinned_owners
 
-_TERM_REF = re.compile(r"(?<![\w.])use_term[ \t\r\n]+([\w'.]+)")
+_TERM_REF = re.compile(r"(?<![\w.])use_term\s+(?:\(\s*)*([\w'.]+)")
 
 
 def term_references(source: str) -> set[str]:
@@ -29,10 +29,12 @@ def proposed_imports(source: str, owners: dict[str, str] | BindingReader) -> set
         if isinstance(owners, BindingReader):
             result.add(owners.resolve(key))
             continue
+        rooted = key.startswith("_root_.")
+        key = key.removeprefix("_root_.")
         if key in owners:
             result.add(owners[key])
             continue
-        candidates = sorted(name for name in owners if name.endswith("." + key))
+        candidates = [] if rooted else sorted(name for name in owners if name.endswith("." + key))
         if len(candidates) != 1:
             listed = ", ".join(candidates) or "no reusable indexed declaration"
             raise ValueError(f"use_term {key}: {listed}; qualify the reference or refresh the index")
