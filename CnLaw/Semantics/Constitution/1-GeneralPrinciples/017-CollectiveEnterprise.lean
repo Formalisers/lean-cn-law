@@ -1,5 +1,6 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
 # 宪法总纲：集体经济组织的自主与民主管理
@@ -12,6 +13,8 @@ namespace CnLaw.Semantics.Constitution.CollectiveEnterprise
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.StateEnterprise
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article17
   retained_from .enacted1982
@@ -34,15 +37,31 @@ formalized_article article17
             let kind ← (tree.boundWordValueAt ⟨`right, .nominal⟩ "自主权" autonomyModality).join
             let obey ← (tree.boundWordValueAt ⟨`compatibleLaw, .predicate⟩ "遵守" compatibleLaw).join
             let old ← tree.boundWordValueAt ⟨`planDirection, .predicate⟩ "接受" planDirection
+            let plan ← guidancePlanAtNode tree
+            let issuer ← guidanceIssuerAtNode tree
+            let guidance ← guidanceAtNode tree
+            let requiredLaw ← (lawAtNode tree).join
+            let lawfulScope ← (relevanceAtNode tree).join
+            let [_, _, _] := [conductAtNode tree, activityDomainAtNode tree, activityAtNode tree].filterMap (·.join) | none
             let legacy := !(editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains e
-            guard (old.isSome == legacy)
+            guard (old.isSome == legacy && plan.isSome == legacy && issuer.isSome == legacy &&
+              guidance.isSome == legacy)
             let effective := { (rule legacy) with effect := kind }
-            return (group, effective, fun (scope : FactStatus) (identity evidence : ObjectId → FactStatus) =>
-              effective.activeStatus (scope, identity group, evidence obey, old.elim .established evidence))⟩)
+            return (group, effective, fun (scope : FactStatus) (identity : ObjectId → FactStatus)
+                (lawEvidence : ObjectId → ObjectId → ObjectId → FactStatus)
+                (planEvidence : ObjectId → ObjectId → ObjectId → OrgId → FactStatus) =>
+              let planned := match old, guidance, plan, issuer with
+                | some this, some target, some exactPlan, some source => planEvidence this target exactPlan source
+                | _, _, _, _ => .established
+              effective.activeStatus (scope, identity group, lawEvidence obey requiredLaw lawfulScope, planned))⟩)
     -- AI 层级原文：名词短语｜集体经济组织
     | NOUN export_term collectiveOrganizationTerm
-      | ADJ "集体"
-      | NOUN "经济"
+      | ADJ "集体" =>
+          model_word collectiveCharacter : ObjectId := ⟨"cn.constitution.art17.collectiveCharacter"⟩ at_slot ⟨`collectiveCharacter, .nominal⟩ =>
+            { explanation := "限定组织的集体性质，不要求是第八条的农村组织。", value := .term collectiveCharacter }
+      | NOUN "经济" =>
+          model_word domain : ObjectId := publicOwnershipFoundation.economicDomain at_slot ⟨`domain, .nominal⟩ =>
+            { explanation := "限定组织所在的经济领域。", value := .term domain }
       | NOUN "组织" =>
           model_word organization : ObjectId := ⟨"cn.constitution.art17.collectiveEconomicOrganization"⟩
             at_slot ⟨`organization, .nominal⟩ =>
@@ -65,9 +84,15 @@ formalized_article article17
                           value := .term planDirection }
                   -- AI 层级原文：名词短语｜国家计划指导
                   | NOUN
-                    | NOUN "国家"
-                    | NOUN "计划"
-                    | NOUN "指导"),
+                    | NOUN "国家" =>
+                        model_word guidanceIssuer : OrgId := stateNature.subject.id at_slot ⟨`guidanceIssuer, .nominal⟩ =>
+                          { explanation := "国家为旧版计划指导所属主体。", value := .term guidanceIssuer }
+                    | NOUN "计划" =>
+                        model_word guidancePlan : ObjectId := ⟨"cn.constitution.art17.guidancePlan"⟩ at_slot ⟨`guidancePlan, .nominal⟩ =>
+                          { explanation := "旧版的计划对象，不延续到 1993 年后的本款条件。", value := .term guidancePlan }
+                    | NOUN "指导" =>
+                        model_word guidance : ObjectId := ⟨"cn.constitution.art17.nationalPlanGuidance"⟩ at_slot ⟨`guidance, .nominal⟩ =>
+                          { explanation := "接受的客体是计划指导，不是全面完成计划。", value := .term guidance }),
               node_version retained_from .amended1993 absent])
           | ([node_version retained_from .enacted1982 through .amended1988 =>
                 ClauseTree.writtenToken .CCONJ "和",
@@ -80,10 +105,16 @@ formalized_article article17
                     { explanation := "各版均要求遵守有关法律。", value := .term compatibleLaw }
             -- AI 层级原文：名词短语｜有关法律
             | NOUN
-              | ADJ "有关"
-              | NOUN "法律"
+              | ADJ "有关" =>
+                  model_word relevance : ObjectId := ⟨"cn.constitution.art17.legalRelevance"⟩ at_slot ⟨`relevance, .nominal⟩ =>
+                    { explanation := "只要求遵守有关法律，不把不相干的法律当证据。", value := .term relevance }
+              | NOUN "法律" =>
+                  model_word law : ObjectId := ⟨"cn.constitution.art17.relevantStatute"⟩ at_slot ⟨`law, .nominal⟩ =>
+                    { explanation := "与该经济活动有关的法律。", value := .term law }
           | PART "的"
-        | NOUN "前提"
+        | NOUN "前提" =>
+            model_word precondition : ObjectId := ⟨"cn.constitution.art17.autonomyPrecondition"⟩ at_slot ⟨`precondition, .nominal⟩ =>
+              { explanation := "新旧版列明的前提不同，不能自动沿用已删条件。", value := .term precondition }
       | ADP "下"
     | PUNCT "，"
     -- AI 层级原文：动词短语｜有独立进行经济活动的自主权
@@ -106,11 +137,17 @@ formalized_article article17
         -- AI 层级原文：动词短语·修饰｜独立进行经济活动的
         | VERB .adjunction
           | ADV "独立"
-          | VERB "进行"
+          | VERB "进行" =>
+              model_word conduct : ObjectId := ⟨"cn.constitution.art17.conductActivity"⟩ at_slot ⟨`conduct, .modifier⟩ =>
+                { explanation := "自主权指行为的独立进行，不另设给付。", value := .term conduct }
           -- AI 层级原文：名词短语｜经济活动
           | NOUN
-            | NOUN "经济"
-            | NOUN "活动"
+            | NOUN "经济" =>
+                model_word activityDomain : ObjectId := publicOwnershipFoundation.economicDomain at_slot ⟨`activityDomain, .nominal⟩ =>
+                  { explanation := "所进行的是经济活动。", value := .term activityDomain }
+            | NOUN "活动" =>
+                model_word activity : ObjectId := ⟨"cn.constitution.art17.economicActivity"⟩ at_slot ⟨`activity, .nominal⟩ =>
+                  { explanation := "是权利指向的活动，不等同于企业身份。", value := .term activity }
           | PART "的"
         | NOUN "自主权" =>
             model_word autonomyModality : NKind := .right at_slot ⟨`right, .nominal⟩ =>
@@ -137,27 +174,42 @@ formalized_article article17
             let before ← tree.boundWordValueAt ⟨`oldLaw, .nominal⟩ "规定" oldLaw
             let actor ← tree.boundWordValueAt ⟨`workers, .nominal⟩ "劳动者" workers
             let after ← tree.boundWordValueAt ⟨`newLaw, .nominal⟩ "规定" newLaw
+            let oldStatute ← oldStatuteAtNode tree
+            let newStatute ← newStatuteAtNode tree
+            let personnel ← (personnelAtNode tree).join
+            let role ← (personnelRoleAtNode tree).join
+            let major ← (majorAtNode tree).join
             let election ← (tree.boundWordValueAt ⟨`elect, .coordination⟩ "选举" elect).join
             let removal ← (tree.boundWordValueAt ⟨`remove, .coordination⟩ "罢免" remove).join
             let selection ← (tree.boundWordValueAt ⟨`majorQuestion, .nominal⟩ "问题" majorQuestion).join
             let modern := (editionFamily.recordedFrom articleEditionDefaults.windows .amended1993).contains edition
-            guard (after.isSome == modern && before.isSome != modern && actor.isSome != modern)
+            guard (after.isSome == modern && before.isSome != modern && actor.isSome != modern &&
+              oldStatute.isSome != modern && newStatute.isSome == modern)
             return (group, duty before.isSome, operation actor.isSome after.isSome,
               fun (majorRequiresBasis : Bool) (scope : FactStatus)
-                  (identity legal conduct : ObjectId → FactStatus) =>
+                  (identity : ObjectId → FactStatus) (legal : ObjectId → ObjectId → FactStatus)
+                  (conduct : ObjectId → ObjectId → ObjectId → FactStatus) =>
                 let typedDuty := duty before.isSome
                 let category := identity group
-                let facts := (scope, category, actor.elim .established identity, after.elim .established legal,
-                    conduct election, conduct removal, conduct selection)
+                let legalFor := fun written statute =>
+                  match written, statute with
+                  | some cited, some source => legal source cited
+                  | _, _ => .established
+                let facts := (scope, category, actor.elim .established identity, legalFor after newStatute,
+                    conduct election personnel role, conduct removal personnel role, conduct selection selection major)
                 let defaultResult := operation actor.isSome after.isSome facts
                 let major := if majorRequiresBasis then defaultResult.2.2
                   else (operation actor.isSome false facts).2.2
-                (typedDuty.activeStatus (scope, category, before.elim .established legal),
+                (typedDuty.activeStatus (scope, category, legalFor before oldStatute),
                   (defaultResult.1, defaultResult.2.1, major)))⟩)
     -- AI 层级原文：名词短语｜集体经济组织
     | NOUN
-      | ADJ "集体"
-      | NOUN "经济"
+      | ADJ "集体" =>
+          model_word collectiveCharacter : ObjectId := economicAutonomy.collectiveCharacter at_slot ⟨`collectiveCharacter, .nominal⟩ =>
+            { explanation := "复用首款的集体性质。", value := .term collectiveCharacter }
+      | NOUN "经济" =>
+          model_word domain : ObjectId := publicOwnershipFoundation.economicDomain at_slot ⟨`domain, .nominal⟩ =>
+            { explanation := "与首款是同一组织所属领域。", value := .term domain }
       | NOUN "组织" =>
           model_word organization : ObjectId := economicAutonomy.organization
             at_slot ⟨`organization, .nominal⟩ =>
@@ -171,7 +223,9 @@ formalized_article article17
               | ADP "依照"
               -- AI 层级原文：名词短语｜法律规定
               | NOUN
-                | NOUN "法律"
+                | NOUN "法律" =>
+                    model_word oldStatute : ObjectId := ⟨"cn.constitution.art17.managementStatute"⟩ at_slot ⟨`oldStatute, .nominal⟩ =>
+                      { explanation := "旧版法律限定实行民主管理这一支。", value := .term oldStatute }
                 | NOUN "规定" =>
                     model_word oldLaw : ObjectId := ⟨"cn.constitution.art17.managementLegalBasis"⟩
                       at_slot ⟨`oldLaw, .nominal⟩ =>
@@ -191,8 +245,12 @@ formalized_article article17
                 value := .term democracy }
       -- AI 层级原文：名词短语｜民主管理
       | NOUN
-        | ADJ "民主"
-        | NOUN "管理"
+        | ADJ "民主" =>
+            model_word democraticCharacter : ObjectId := ⟨"cn.constitution.art17.democraticCharacter"⟩ at_slot ⟨`democraticCharacter, .nominal⟩ =>
+              { explanation := "限定实行的是民主管理。", value := .term democraticCharacter }
+        | NOUN "管理" =>
+            model_word management : ObjectId := ⟨"cn.constitution.art17.democraticManagement"⟩ at_slot ⟨`management, .nominal⟩ =>
+              { explanation := "制度性管理不代替具体人事和经营管理决定。", value := .term management }
         , { formalization := fun node => use_term democraticManagement.democraticManagementTerm => node }
     | PUNCT "，"
     -- AI 层级原文：动词短语｜由它的全体劳动者选举和罢免管理人员，决定经营管理的重大问题
@@ -217,7 +275,9 @@ formalized_article article17
               | ADP "依照"
               -- AI 层级原文：名词短语｜法律规定
               | NOUN
-                | NOUN "法律"
+                | NOUN "法律" =>
+                    model_word newStatute : ObjectId := ⟨"cn.constitution.art17.decisionStatute"⟩ at_slot ⟨`newStatute, .nominal⟩ =>
+                      { explanation := "新版法律依据关联后续人事与决定。", value := .term newStatute }
                 | NOUN "规定" =>
                     model_word newLaw : ObjectId := ⟨"cn.constitution.art17.decisionLegalBasis"⟩
                       at_slot ⟨`newLaw, .nominal⟩ =>
@@ -246,8 +306,12 @@ formalized_article article17
                     { explanation := "罢免管理人员；与选举分开。", value := .term remove }
           -- AI 层级原文：名词短语｜管理人员
           | NOUN
-            | NOUN "管理"
-            | NOUN "人员"
+            | NOUN "管理" =>
+                model_word personnelRole : ObjectId := ⟨"cn.constitution.art17.managingPersonnelRole"⟩ at_slot ⟨`personnelRole, .nominal⟩ =>
+                  { explanation := "选任和罢免限于具有管理角色的人员。", value := .term personnelRole }
+            | NOUN "人员" =>
+                model_word personnel : ObjectId := ⟨"cn.constitution.art17.managingPersonnel"⟩ at_slot ⟨`personnel, .nominal⟩ =>
+                  { explanation := "两项人事行为共享这个客体。", value := .term personnel }
           , { description := "选举、罢免共用管理人员这一对象。"
               syntaxRef := some `personnelOperations }
         | PUNCT "，"
@@ -275,10 +339,16 @@ formalized_article article17
             | NOUN .adjunction
               -- AI 层级原文：名词短语｜经营管理
               | NOUN
-                | NOUN "经营"
-                | NOUN "管理"
+                | NOUN "经营" =>
+                    model_word operations : ObjectId := ⟨"cn.constitution.art17.businessOperations"⟩ at_slot ⟨`operations, .nominal⟩ =>
+                      { explanation := "限定重大问题涉及经营管理。", value := .term operations }
+                | NOUN "管理" =>
+                    model_word administration : ObjectId := ⟨"cn.constitution.art17.businessAdministration"⟩ at_slot ⟨`administration, .nominal⟩ =>
+                      { explanation := "与经营共同限定重大问题。", value := .term administration }
               | PART "的"
-            | ADJ "重大"
+            | ADJ "重大" =>
+                model_word major : ObjectId := ⟨"cn.constitution.art17.majorCharacter"⟩ at_slot ⟨`major, .nominal⟩ =>
+                  { explanation := "不是任意日常经营管理问题。", value := .term major }
             | NOUN "问题" =>
                 model_word majorQuestion : ObjectId := ⟨"cn.constitution.art17.majorQuestion"⟩
                   at_slot ⟨`majorQuestion, .nominal⟩ =>
@@ -303,7 +373,8 @@ def governanceForSyntaxTree (tree : ClauseTree ReviewTypeBinding) (choice : Opti
 
 def governanceForSyntax (edition : Edition) (choice : Option Lean.Name := none) :
     Except SyntaxSelectionError
-      (FactStatus → (ObjectId → FactStatus) → (ObjectId → FactStatus) → (ObjectId → FactStatus) →
+      (FactStatus → (ObjectId → FactStatus) → (ObjectId → ObjectId → FactStatus) →
+        (ObjectId → ObjectId → ObjectId → FactStatus) →
         FactStatus × FactStatus × FactStatus × FactStatus) := do
   let some tree := (democraticGovernance.retainedSyntax edition).join | throw .invalidCandidateTree
   let some model := democraticGovernance.modelAt edition | throw .invalidCandidateTree

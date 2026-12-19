@@ -40,8 +40,12 @@ private def sentences := article17.reviewProjection.sentences
 private def economicActivity (e : Edition) (law plan : FactStatus) :=
   (economicAutonomy.modelAt e).map fun m =>
     m.expected.2.2 .established (fun id => if id == economicAutonomy.organization then .established else .negated)
-      (fun condition => if condition == economicAutonomy.compatibleLaw then law
-        else if condition == economicAutonomy.planDirection then plan else .negated)
+      (fun condition statute scope =>
+        if condition == economicAutonomy.compatibleLaw && statute == economicAutonomy.law &&
+          scope == economicAutonomy.relevance then law else .negated)
+      (fun condition guidance planId issuer =>
+        if condition == economicAutonomy.planDirection && guidance == economicAutonomy.guidance &&
+          planId == economicAutonomy.guidancePlan && issuer == economicAutonomy.guidanceIssuer then plan else .negated)
 
 #guard economicActivity .enacted1982 .established .undetermined == some .undetermined
 #guard economicActivity .amended1993 .established .undetermined == some .established
@@ -55,10 +59,13 @@ private def governance (edition : Edition) (which : Option Lean.Name) (basis wor
   (governanceForSyntax edition which).toOption.map fun run =>
     run .established (fun id => if id == economicAutonomy.organization then .established
       else if id == democraticGovernance.workers then workers else .negated)
-      (fun law => if law == democraticGovernance.oldLaw || law == democraticGovernance.newLaw
+      (fun statute law => if (law == democraticGovernance.oldLaw && statute == democraticGovernance.oldStatute) ||
+          (law == democraticGovernance.newLaw && statute == democraticGovernance.newStatute)
         then basis else .negated)
-      (fun act => if [democraticGovernance.elect, democraticGovernance.remove,
-                      democraticGovernance.majorQuestion].contains act then .established else .negated)
+      (fun act obj role => if obj == democraticGovernance.personnel && role == democraticGovernance.personnelRole &&
+          [democraticGovernance.elect, democraticGovernance.remove].contains act then .established
+        else if act == democraticGovernance.majorQuestion && obj == democraticGovernance.majorQuestion &&
+          role == democraticGovernance.major then .established else .negated)
 
 #guard governance .enacted1982 none .negated .established ==
   some (.negated, .established, .established, .established)
@@ -105,3 +112,17 @@ private def redirectPersonnelTarget (tree : ClauseTree ReviewTypeBinding) :
   match governanceForSyntaxTree redirected (some `personnelOnly) with
   | .error .invalidCandidateTree => true
   | _ => false
+
+#guard (governanceForSyntax .amended2018 none).toOption.any (fun query =>
+  query .established
+    (fun id => if id == economicAutonomy.organization then .established else .negated)
+    (fun _ _ => .established)
+    (fun act target kind =>
+      if act == democraticGovernance.elect && target == democraticGovernance.majorQuestion then .established
+      else if act == democraticGovernance.remove && target == democraticGovernance.personnel &&
+          kind == democraticGovernance.personnelRole then .undetermined else .negated)
+    == (.established, .negated, .undetermined, .negated))
+#guard ((economicAutonomy.retainedSyntax .enacted1982).join).any fun original =>
+  let damaged := removeSlot `guidance original
+  (original.components.map (·.text)) == (damaged.components.map (·.text)) &&
+  (economicAutonomy.retainedSource.evaluate .enacted1982 damaged).isNone
