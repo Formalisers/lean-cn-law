@@ -121,6 +121,18 @@ private def printedSources {α β : Type} (reader : α → Option (LegalModel β
     (editions : List α) : List (Option SourceText) :=
   editions.map fun e => (reader e).map (·.reading.source)
 
+private unsafe def checkedOptionalSources (owner reader editions : Name)
+    (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List (Option SourceText)) := do
+  let sources ← Meta.evalExpr (List (Option SourceText))
+    (mkApp (mkConst ``List [0]) (mkApp (mkConst ``Option [0]) (mkConst ``SourceText)))
+    (← Meta.mkAppM ``printedSources #[mkConst reader, mkConst editions])
+  let present := sources.reduceOption
+  unless present.length == sentences.length && present.all (fun src =>
+      (present.filter (·.provision.edition == src.provision.edition)).length == 1 &&
+      (sentences.filter (·.source == src)).length == 1) do
+    throwError "Missing or ambiguous edition selection for {owner}"
+  return sources
+
 /-- Read the compiled optional model at every edition of the enclosing
 article, retaining holes before insertion. A position alone is insufficient. -/
 private unsafe def printedSelections (owner editions : Name) (i : ModuleIdx)
@@ -143,15 +155,24 @@ private unsafe def printedSelections (owner editions : Name) (i : ModuleIdx)
       read[read.size - 2]!.isAppOf ``CnLaw.Syntax.RetainedSentenceBinding.model &&
       read.back! == mkApp (mkConst binding) (mkBVar 0) do
     throwError "Unexpected printed model reader for {owner}"
-  let sources ← Meta.evalExpr (List (Option SourceText))
-    (mkApp (mkConst ``List [0]) (mkApp (mkConst ``Option [0]) (mkConst ``SourceText)))
-    (← Meta.mkAppM ``printedSources #[mkConst name, mkConst editions])
-  let present := sources.reduceOption
-  unless present.length == sentences.length && present.all (fun src =>
-      (present.filter (·.provision.edition == src.provision.edition)).length == 1 &&
-      (sentences.filter (·.source == src)).length == 1) do
-    throwError "Missing or ambiguous printed selection for {owner}"
-  return sources
+  checkedOptionalSources owner name editions sentences
+
+/-- An explicitly addressed retained sentence reads directly from its selected tree.
+The article edition window can contain editions in which this sentence is absent. -/
+private unsafe def declaredSelections (owner editions : Name) (i : ModuleIdx)
+    (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List (Option SourceText)) := do
+  let env ← getEnv
+  let reader := owner.str "modelAt"
+  let source := owner.str "retainedSource"
+  let treeName := owner.str "retainedSyntax"
+  let some value := (env.find? reader).bind (·.value?)
+    | throwError "Missing declared edition reader for {owner}"
+  let args := value.getAppArgs
+  unless [reader, source, treeName, editions].all (fun name => env.getModuleIdxFor? name == some i) &&
+      value.isAppOf ``CnLaw.Syntax.RetainedSource.declaredModelAt? && args.size >= 2 &&
+      args[args.size - 2]!.isConstOf source && args.back!.isConstOf treeName do
+    throwError "Unexpected declared edition reader for {owner}"
+  checkedOptionalSources owner reader editions sentences
 
 private unsafe def retainedSelections (owner : Name) (i : ModuleIdx)
     (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List SourceText) := do
@@ -215,18 +236,35 @@ private unsafe def realizedMappings (i : ModuleIdx)
             let components ← Meta.mkAppM ``CnLaw.Syntax.ClauseTree.components #[mkConst authored]
             pure (← reviewPieces authored components)
           else
-            let sources ← match selections.find? owner with
-              | some cached => pure cached
-              | none => retainedSelections owner i (article.sentences.filter
-                  (·.legacyDeclarationKey == sentence.legacyDeclarationKey))
-            selections := selections.insert owner sources
-            let some index := sources.findIdx? (· == src)
-              | throwError "Missing retained model at {owner}"
-            extra := [("retainedReader", toJson (owner.str "modelInEdition").toString),
-              ("selectionIndex", toJson index),
-              ("selectionEditions", toJson (sources.map (·.provision.edition)))]
+            let matching := article.sentences.filter
+              (·.legacyDeclarationKey == sentence.legacyDeclarationKey)
+            let optionalReader := owner.str "modelAt"
+            let declared := ((env.find? optionalReader).bind (·.value?)).any
+              (·.isAppOf ``CnLaw.Syntax.RetainedSource.declaredModelAt?)
+            let reader := if declared then optionalReader else owner.str "modelInEdition"
+            if declared then
+              let editions := decl.getPrefix.str "retainedEditions"
+              let sources ← match printed.find? owner with
+                | some cached => pure cached
+                | none => declaredSelections owner editions i matching
+              printed := printed.insert owner sources
+              let some index := sources.findIdx? (· == some src)
+                | throwError "Missing declared model at {owner}"
+              extra := [("retainedReader", toJson reader.toString),
+                ("selectionWindow", toJson editions.toString), ("selectionIndex", toJson index),
+                ("selectionEditions", toJson (sources.map fun s => s.map (·.provision.edition)))]
+            else
+              let sources ← match selections.find? owner with
+                | some cached => pure cached
+                | none => retainedSelections owner i matching
+              selections := selections.insert owner sources
+              let some index := sources.findIdx? (· == src)
+                | throwError "Missing retained model at {owner}"
+              extra := [("retainedReader", toJson reader.toString),
+                ("selectionIndex", toJson index),
+                ("selectionEditions", toJson (sources.map (·.provision.edition)))]
             let readers ← retainedAnchors owner i tree
-            recordRetained env.header.moduleNames[i]!.toString (owner.str "modelInEdition") src
+            recordRetained env.header.moduleNames[i]!.toString reader src
             let anchors := tree.anchors
             let cells := (PhraseStructure.Tree.terminals tree).map fun (cat, text) =>
               let bound := cat.slot.any fun slot =>
