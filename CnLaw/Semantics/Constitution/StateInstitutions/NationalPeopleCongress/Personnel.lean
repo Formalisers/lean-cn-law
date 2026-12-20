@@ -20,7 +20,7 @@ namespace CnLaw.Semantics.Constitution.CongressRemoval
 open CnLaw.Semantics.Constitution
 
 @[legal_model]
-def current := removals.modelInEdition ⟨.amended2018, by decide⟩
+def current := (removals.modelAt .amended2018).get (by rfl)
 
 end CnLaw.Semantics.Constitution.CongressRemoval
 

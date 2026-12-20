@@ -59,10 +59,7 @@ set_option maxRecDepth 8192 in
 set_option maxHeartbeats 900000 in
 @[legal_auxiliary "以一次内核核验确认独立选举与提名记录完整等于条文树"]
 private theorem selectionEntriesMatch :
-    selectionEntries.flatMap Prod.snd = selectionRoutes := by
-  calc
     selectionEntries.flatMap Prod.snd = selectionItemIndependentRows.flatten := by decide
-    _ = selectionRoutes := congrArg List.flatten selectionItemRowsMatch
 
 /-- 保留完整职务、动作与提名人的逐项记录。 -/
 @[legal_model] def selectionPowers : CnLaw.LegalModel (List Power) :=
@@ -73,8 +70,8 @@ private theorem selectionEntriesMatch :
     selectionRoutes
 
 @[legal_model] def selectionPowerMapping : CnLaw.LegalModel.EnumerationMapping selectionPowers :=
-  { entries := selectionEntries
-    complete := List.Perm.of_eq selectionEntriesMatch }
+  EnumerationMapping.ofProjectedEquality selectionPowers.reading selectionItemRoutes List.flatten
+    selectionEntries selectionItemRowsMatch selectionEntriesMatch
 
 /-- 只识别本条三种明列提名主体；不同提名者形成不同类型值，
 未知词项或改写保留待定，不以同机关代替特定职务。 -/
@@ -242,7 +239,7 @@ private def independentlyReviewedRemovals : List (List Power) :=
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 900000 in
 private theorem removalRowsMatch : independentlyReviewedRemovals = removalItemRoutes := by
-  decide +kernel
+  rfl
 
 /-- 第63条总句的罢免行为与各项对象共同作为解释依据，不把提名路线移入罢免。 -/
 @[legal_model] def removalPowers : CnLaw.LegalModel (List Power) :=
@@ -386,7 +383,7 @@ private def removalReading6 : CnLaw.Interpretation.Reading CnLaw.LawSource.Sourc
 
 @[legal_model] def removalIntroductionMapping : EnumerationMapping removalIntroduction :=
   { entries := [("全国人民代表大会有权罢免下列人员",[.remove])]
-    complete := List.Perm.of_eq (by decide +kernel) }
+    complete := List.Perm.of_eq (by rfl) }
 
 @[norm_projection] def removalIntroductionProjection : EnumerationProjection removalIntroduction :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],
