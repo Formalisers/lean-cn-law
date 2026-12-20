@@ -2628,7 +2628,7 @@ declare_syntax_cat articleFieldExposure
 syntax " exposes " (ident)? : articleFieldExposure
 
 syntax (name := articleModelWord) "model_word " (articleNodeRole)? ident " : " term " := " term:max
-  (" at_slot " term:max)? (articleFieldExposure)? (" as_value " ident)? " => " term : term
+  (" at_slot " term:max)? (articleFieldExposure)? " => " term : term
 
 syntax (name := articleModelPhrase) "model_phrase " (articleNodeRole)? ident (" : " term)?
   " := " term:max ("," term:max)? " => " term : term
@@ -2695,11 +2695,9 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
       (words.push ⟨name, bound, ty, value, some role, none, none, none⟩)
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     let `(model_word $[$role:articleNodeRole]? $name:ident : $ty:term := $value:term
-          $[at_slot $anchor:term]? $[$exposure:articleFieldExposure]?
-          $[as_value $arg:ident]? => $render:term) := (⟨tree⟩ : TSyntax `term) |
+          $[at_slot $anchor:term]? $[$exposure:articleFieldExposure]? => $render:term) := (⟨tree⟩ : TSyntax `term) |
       Macro.throwErrorAt tree "invalid named model word"
     let bound := mkIdentFrom name (mapping ++ name.getId)
-    let arg := arg.getD name
     let field ← exposure.mapM fun spec => do
       let `(articleFieldExposure| exposes $[$field:ident]?) := spec |
         Macro.throwErrorAt spec "expected a field exposure"
@@ -2721,9 +2719,9 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
         pure (some (← `((⟨$key, .nominal⟩ : Anchor))))
       | _, _ => pure anchor
     let lowered ← match anchor, field with
-      | some loc, some field => `(ClauseTree.named $loc (let $arg := $bound; $render) [``$field])
-      | some loc, none => `(ClauseTree.named $loc (let $arg := $bound; $render))
-      | none, _ => `(ClauseTree.word (let $arg := $bound; $render))
+      | some loc, some field => `(ClauseTree.named $loc (let $name := $bound; $render) [``$field])
+      | some loc, none => `(ClauseTree.named $loc (let $name := $bound; $render))
+      | none, _ => `(ClauseTree.word (let $name := $bound; $render))
     let organization : Option OwnedOrganizationWord := do
       let spelling ← ownedSpelling
       guard ty.raw.isIdent
@@ -2930,7 +2928,7 @@ syntax (name := articleWindowedLeaf) "|" ident str ("." ident)?
   articleNodeWindow (" => " term)? : articleIndentedLine
 syntax (name := articleWrittenLeaf) "|" ident str ("." ident)? : articleIndentedLine
 syntax (name := articleWrittenReviewedLeaf) "|" ident str ("." ident)?
-  (&" export_term " ident)? (&" condition_input " ident)? " => " term : articleIndentedLine
+  (&" export_term " ident)? (&" condition_input")? " => " term : articleIndentedLine
 -- A lexical node may point to one local relation (or the two members it separates).
 -- Only distinct, reused source anchors need an explicit slot.
 syntax (name := articleWrittenLinkedLeaf) "|" ident str "[" ident (", " ident)? "]"
@@ -3140,7 +3138,7 @@ private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? , $_note:term) =>
     dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $[export_term $_id:ident]?
-      $[condition_input $_input:ident]? => $_val:term) =>
+      $[condition_input%$_input]? => $_val:term) =>
     dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $[$_window:articleNodeWindow]? $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
     marks.any (·.getId == `conj)
@@ -3200,10 +3198,20 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
     | none => Macro.throwErrorAt line "an inherited relation requires one relation on the direct parent"
   | _ => pure line
 
+private def modelWordName? (s : TSyntax `term) : Option (TSyntax `ident) :=
+  match s with
+  | `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
+      $[at_slot $_:term]? $[$_:articleFieldExposure]? => $_:term) => some id
+  | _ => none
+
+private partial def conditionWordName? (s : TSyntax `term) : Option (TSyntax `ident) :=
+  match s with
+  | `(use_term $_:term => $body:term) => conditionWordName? body
+  | `(($body:term)) => conditionWordName? body
+  | _ => modelWordName? s
+
 private partial def selectedWordIds (s : Syntax) : Array (TSyntax `ident) :=
-  if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
-      $[at_slot $_:term]? $[$_:articleFieldExposure]? $[as_value $_:ident]? => $_:term) :=
-      (⟨s⟩ : TSyntax `term) then #[id]
+  if let some id := modelWordName? ⟨s⟩ then #[id]
   else s.getArgs.flatMap selectedWordIds
 
 private def selectedWords (s : Syntax) : Array Name :=
@@ -3282,10 +3290,14 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
     let tree ← lowerDependency tree relation
     `(labelledTree| ($tree))
   | `(articleIndentedLine| | $tag:ident $text:str $[. $relation:ident]?
-        $[export_term $exported:ident]? $[condition_input $input:ident]? => $render:term) =>
+        $[export_term $exported:ident]? $[condition_input%$input]? => $render:term) =>
     let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
     -- The node header supplies the quotation and, when present, the export.
     -- Lower it to the same stable term ID and interpretation collector.
+    let condition ← input.mapM fun marker =>
+      match conditionWordName? render with
+      | some name => pure name
+      | none => Macro.throwErrorAt marker "condition_input requires a model_word on this token"
     let render : TSyntax `term := ⟨← supplyWordReviewText text render.raw⟩
     let render ← match exported with
       | some id =>
@@ -3297,7 +3309,7 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
     let spelling := mkIdentFrom text `spelling
     let tree ← lowerDependency
       (← `(ClauseTree.writtenTokenUsing $pos $text (fun $spelling => $render))) relation
-    let tree ← match input with
+    let tree ← match condition with
       | some key => `(ClauseTree.withConditionInput $tree $(quote key.getId))
       | none => pure tree
     `(labelledTree| ($tree))

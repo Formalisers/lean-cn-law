@@ -190,7 +190,7 @@ formalized_article article4
                 model_word root_field targetScope : CnLaw.LegalModel.ScopeQuantifier := .universal =>
                   { explanation := "不预先排除任何民族；具体个案受对象仍须查证。"
                     value := .term targetScope }
-            | NOUN "民族" condition_input protectedCommunity =>
+            | NOUN "民族" condition_input =>
                 use_term ethnicEquality.communityTerm =>
                   model_word root_field protectedCommunity : ObjectId := ethnicEquality.community =>
                     { explanation := "适用对象不因少数民族身份而限缩；具体受对象是否落入范围仍须查证。"
@@ -201,14 +201,14 @@ formalized_article article4
                 { explanation := "两个行为都以同一范围的民族为对象。", value := .term targets }
         -- AI 层级原文：名词短语｜歧视和压迫
         | NOUN
-          | NOUN "歧视" condition_input discrimination =>
+          | NOUN "歧视" condition_input =>
               model_word root_field discrimination : ObjectId := ⟨"cn.constitution.art4.discrimination"⟩ =>
                 { explanation := "歧视是本句单列的一种行为，不用另一个行为的发生补证。",
                   value := .term discrimination }
           | CCONJ "和" =>
               model_word eitherConduct : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
                 { explanation := "两类行为分别禁止，核对一项时无需另项也已发生。", value := .term eitherConduct }
-          | NOUN "压迫" .conj condition_input oppression =>
+          | NOUN "压迫" .conj condition_input =>
               model_word root_field oppression : ObjectId := ⟨"cn.constitution.art4.oppression"⟩ =>
                 { explanation := "压迫与歧视并列；该词不自行认定具体事实构成压迫。",
                   value := .term oppression }
@@ -247,7 +247,7 @@ formalized_article article4
           | VERB
             -- AI 层级原文：动词短语｜破坏民族团结
             | VERB
-              | VERB "破坏" condition_input undermining =>
+              | VERB "破坏" condition_input =>
                   model_word root_field undermining : ObjectId := ⟨"cn.constitution.art4.undermineEthnicUnity"⟩ =>
                     { explanation := "破坏的宾语在此是民族团结，不因同字复用第一条的行为解释。",
                       value := .term undermining }
@@ -268,7 +268,7 @@ formalized_article article4
                   { explanation := "两个动宾短语并列，任一分支可单独满足行为要件。", value := .term eitherHarm }
             -- AI 层级原文：动词短语｜制造民族分裂
             | VERB .conj
-              | VERB "制造" condition_input causing =>
+              | VERB "制造" condition_input =>
                   model_word root_field causing : ObjectId := ⟨"cn.constitution.art4.causeEthnicDivision"⟩ =>
                     { explanation := "另一分支的动作，不要求先发生前一分支。",
                       value := .term causing }

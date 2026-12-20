@@ -462,7 +462,7 @@ formalized_article article1
         -- AI 层级原文：名词短语｜根本制度
         | NOUN export_term fundamentalSystemTerm
           | ADJ "根本" =>
-              model_word root_field role : ObjectId := ⟨"cn.constitution.fundamental"⟩ as_value _systemRole =>
+              model_word root_field role : ObjectId := ⟨"cn.constitution.fundamental"⟩ =>
                   { explanation := "「根本」限定制度相对于中华人民共和国的地位，按查询时点核对。"
                     value := (.term (⟨.fundamental, (Versioned.EditionCase.fromModel (family := editionFamily)
                       article1.retainedEditions

@@ -190,7 +190,7 @@ formalized_article article2
           | NOUN "法律" =>
               model_word statute : ObjectId := ⟨"cn.constitution.art2.statute"⟩ =>
                 { explanation := "法律限定具体规定的来源，不把任意文件作为法律。", value := .term statute }
-          | NOUN "规定" condition_input legalBasis =>
+          | NOUN "规定" condition_input =>
               model_word root_field legalBasis : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.art2.legalBasis"⟩ =>
                   { explanation := "「法律规定」是管理活动的法定依据要求；具体依据与程序须另查实际适用法律。"
@@ -214,7 +214,7 @@ formalized_article article2
               model_word channel : ObjectId := ⟨"cn.constitution.art2.channel"⟩ =>
                 { explanation := "表示人民参与管理的途径，不替代法律依据。", value := .term channel }
           | CCONJ "和" []
-          | NOUN "形式" .conj condition_input channels =>
+          | NOUN "形式" .conj condition_input =>
               model_word root_field channels : CnLaw.Objects.ObjectId :=
                 ⟨"cn.constitution.channelsAndForms"⟩ =>
                   { explanation := "「各种途径和形式」是开放的方式限定，不是一份穷尽清单，也不豁免「依照法律规定」。"

@@ -26,6 +26,45 @@ private def model := prohibitDetentionAndSearch.model.expected
 #guard !hasUniqueInputLeaf (ClauseTree.writtenToken .VERB "拘禁")
   `detentionAction
 
+/-- error: condition_input requires a model_word on this token -/
+#guard_msgs in
+#check
+  (| VERB
+    | VERB "决定" condition_input => ClauseTree.writtenToken .VERB "决定")
+
+-- Both decisions have the same spelling, but each evidence key belongs to its own path.
+private def decisionInputs (tree : ClauseTree LegalModel.ReviewTypeBinding) : Bool :=
+  match tree.subtrees.filter (fun node =>
+      node.value.terminal?.any (·.2.text == "决定")) with
+  | [procuratorate, court] =>
+    procuratorate.value.cat.note.bind (·.conditionInput) == some `procuratorateDecision &&
+      court.value.cat.note.bind (·.conditionInput) == some `courtDecision
+  | _ => false
+
+#guard decisionInputs arrestProtection.syntax
+
+private def swapDecisionInputs (tree : ClauseTree LegalModel.ReviewTypeBinding) :
+    ClauseTree LegalModel.ReviewTypeBinding :=
+  tree.fold fun label children =>
+    let changed := match label with
+      | .terminal category word =>
+        let input := category.note.bind (·.conditionInput)
+        let replacement :=
+          if input == some `courtDecision then some `procuratorateDecision
+          else if input == some `procuratorateDecision then some `courtDecision
+          else input
+        .terminal { category with note := (category.note.map fun note =>
+          { note with conditionInput := replacement }) } word
+      | _ => label
+    RoseTree.node changed children
+
+#guard
+  let changed := swapDecisionInputs arrestProtection.syntax
+  changed.components.map (·.text) == arrestProtection.syntax.components.map (·.text) &&
+    hasUniqueInputLeaf changed `procuratorateDecision &&
+    hasUniqueInputLeaf changed `courtDecision &&
+    !decisionInputs changed
+
 private def conductOutput (evidence : ObjectId → FactStatus) :
     Option (FactStatus × FactStatus) :=
   let context := [prohibitDetentionAndSearch.otherMeans, prohibitDetentionAndSearch.unlawfulDetention,
