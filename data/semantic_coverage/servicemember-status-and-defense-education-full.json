@@ -303,6 +303,12 @@
     "law_id": "cn_04_075",
     "article": "55",
     "module": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability",
+    "theorem": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability.art55p6_unqualified_or_undetermined_private_school_counterexample"
+  },
+  {
+    "law_id": "cn_04_075",
+    "article": "55",
+    "module": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability",
     "theorem": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability.art55_child_tier_and_illness_differentiation"
   },
   {
@@ -322,6 +328,12 @@
     "article": "59",
     "module": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability",
     "theorem": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability.art59_assistance_iff"
+  },
+  {
+    "law_id": "cn_04_075",
+    "article": "59",
+    "module": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability",
+    "theorem": "CnLaw.Semantics.Administrative.ServicememberStatusFull.PreferentialCareAndLiability.art59_hardship_boundary_counterexamples"
   },
   {
     "law_id": "cn_04_075",
@@ -532,6 +544,12 @@
     "article": "33",
     "module": "CnLaw.Semantics.Administrative.NationalDefenseEducationFull.SocialGuaranteesAndLiability",
     "theorem": "CnLaw.Semantics.Administrative.NationalDefenseEducationFull.SocialGuaranteesAndLiability.art33_syllabus_and_textbook_iff"
+  },
+  {
+    "law_id": "cn_04_038",
+    "article": "33",
+    "module": "CnLaw.Semantics.Administrative.NationalDefenseEducationFull.SocialGuaranteesAndLiability",
+    "theorem": "CnLaw.Semantics.Administrative.NationalDefenseEducationFull.SocialGuaranteesAndLiability.art33p2_missing_local_characteristics_counterexample"
   },
   {
     "law_id": "cn_04_038",

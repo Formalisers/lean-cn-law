@@ -22,7 +22,7 @@ import CnLaw.Kernel.TimePeriod
 2. **国防教育保障、公职人员渎职与施行日期（第 28–30、32–35、40、42 条）**：四轨经费规划预算与列支渠道（县级以上政府预算、机关事业群团本单位预算、
    企业职工教育经费、学校军训按国家规定）、社会捐赠资助财产依法管理及提供使用实物妥善保管与及时归还（区别于捐赠所有权转移）、
    经费与资助财产专款专用及侵占/挪用/克扣禁止、各级人民政府国防教育文物调查登记保护、
-   中央全民国防教育主管部门制定统一大纲与依大纲编写审核教材、教员选拔三要件及同等条件优先招录招聘退役军人、
+   中央全民国防教育主管部门制定统一大纲与依大纲结合特点编写审核教材、教员选拔三要件及同等条件优先招录招聘退役军人、
    解放军和武警部队为有组织活动提供便利及军营向社会开放须经批准、负责国防教育的公职人员渎职处分以及 2024-09-21 三态施行边界（当日恰为 2024 年全民国防教育日）。
 
 ## 共用计算口径与边界
@@ -776,36 +776,47 @@ attribute [legal_auxiliary "用于验证第 33 条统一大纲与教材编写审
   textbookCompileAndReviewValid : FactStatus
   deriving DecidableEq, Repr
 
-/-- 依第 33 条两款判定统一国防教育大纲制定权与教材编写审核合法性（教材必须依据统一大纲）。 -/
+/-- 依第 33 条两款判定统一国防教育大纲制定权与教材编写审核合法性（教材必须同时依据统一大纲并结合本部门、本地区的特点）。 -/
 @[legal_model] def art33EvaluateSyllabusAndTextbook
     (auth : Art33AuthorityKind)
-    (basedOnUnifiedNationalSyllabus : FactStatus) : Art33SyllabusAndTextbookResult :=
+    (basedOnUnifiedNationalSyllabus
+     tailoredToDeptOrLocalCharacteristics : FactStatus) : Art33SyllabusAndTextbookResult :=
+  let textbookOk :=
+    FactStatus.and basedOnUnifiedNationalSyllabus tailoredToDeptOrLocalCharacteristics
   match auth with
   | .centralDefenseEduDept =>
-    ⟨.established, basedOnUnifiedNationalSyllabus⟩
+    ⟨.established, textbookOk⟩
   | .relevantDeptOrLocalAuthority =>
-    ⟨.negated, basedOnUnifiedNationalSyllabus⟩
+    ⟨.negated, textbookOk⟩
   | .unauthorizedEntity =>
     ⟨.negated, .negated⟩
 
 /-- 第 33 条模型绑定。 -/
 @[legal_model] def art33SyllabusAndTextbookModel :
-    LegalModel (Art33AuthorityKind → FactStatus → Art33SyllabusAndTextbookResult) :=
+    LegalModel (Art33AuthorityKind → FactStatus → FactStatus → Art33SyllabusAndTextbookResult) :=
   art33AuthoritiesScope.withExpected art33EvaluateSyllabusAndTextbook
-    "仅中央全民国防教育主管部门有权组织制定统一国防教育大纲；教材编写审核须由有关部门或地方依据统一大纲进行，背离大纲或越权主体编写不合法。"
-    "具体审核程序及教材选用目录由主管部门另行规定。"
+    "仅中央全民国防教育主管部门有权组织制定统一国防教育大纲；教材编写审核须由有关部门或地方同时依据统一大纲并结合本部门、本地区的特点进行，背离大纲、未结合本部门本地区特点或越权主体编写均不合法。"
+    "教材是否结合本部门、本地区特点保留为三值外部输入，缺证保持 `.undetermined`；具体审核程序及教材选用目录由主管部门另行规定。"
 
-/-- 第 33 条全称双输出三态刻画。 -/
-theorem art33_syllabus_and_textbook_iff (a : Art33AuthorityKind) (b : FactStatus) :
-    ((art33EvaluateSyllabusAndTextbook a b).nationalSyllabusFormulationAuthorized = .established ↔
+/-- 第 33 条全称双输出三态刻画：锁定大纲制定专属权以及教材编审须同时具备有权主体、依据统一大纲与结合本部门本地区特点三要件。 -/
+theorem art33_syllabus_and_textbook_iff (a : Art33AuthorityKind) (b t : FactStatus) :
+    ((art33EvaluateSyllabusAndTextbook a b t).nationalSyllabusFormulationAuthorized = .established ↔
       a = .centralDefenseEduDept) ∧
-    ((art33EvaluateSyllabusAndTextbook a b).nationalSyllabusFormulationAuthorized = .negated ↔
+    ((art33EvaluateSyllabusAndTextbook a b t).nationalSyllabusFormulationAuthorized = .negated ↔
       a ≠ .centralDefenseEduDept) ∧
-    ((art33EvaluateSyllabusAndTextbook a b).textbookCompileAndReviewValid = .established ↔
-      a ≠ .unauthorizedEntity ∧ b = .established) ∧
-    ((art33EvaluateSyllabusAndTextbook a b).textbookCompileAndReviewValid = .negated ↔
-      a = .unauthorizedEntity ∨ b = .negated) := by
-  cases a <;> simp [art33EvaluateSyllabusAndTextbook]
+    ((art33EvaluateSyllabusAndTextbook a b t).textbookCompileAndReviewValid = .established ↔
+      a ≠ .unauthorizedEntity ∧ b = .established ∧ t = .established) ∧
+    ((art33EvaluateSyllabusAndTextbook a b t).textbookCompileAndReviewValid = .negated ↔
+      a = .unauthorizedEntity ∨ b = .negated ∨ t = .negated) := by
+  cases a <;> simp [art33EvaluateSyllabusAndTextbook, fs_and_est, fs_and_neg]
+
+/-- 第 33 条第 2 款反例：地方或有关部门编审适用本地区或本部门的教材，虽已依据统一国防教育大纲，
+但明确未结合本部门、本地区特点或该项事实仍待核时，`textbookCompileAndReviewValid` 分别输出 `.negated` 与 `.undetermined`，
+不得据此判定教材编审整体合法。 -/
+theorem art33p2_missing_local_characteristics_counterexample :
+    (art33EvaluateSyllabusAndTextbook .relevantDeptOrLocalAuthority .established .negated).textbookCompileAndReviewValid = .negated ∧
+    (art33EvaluateSyllabusAndTextbook .relevantDeptOrLocalAuthority .established .undetermined).textbookCompileAndReviewValid = .undetermined := by
+  simp [art33EvaluateSyllabusAndTextbook, FactStatus.and]
 
 /-! ## 第 34 条：教员队伍建设、选拔三要件与退役军人同等条件优先 -/
 

@@ -512,21 +512,24 @@ attribute [legal_auxiliary "用于显性检验第 55 条第 3–6 款未明列�
   collegeBonusScorePreference : FactStatus
   /-- 第 5 款：奖学金、助学金及费用免除等学生资助政策。 -/
   studentFinancialAid : FactStatus
-  /-- 第 6 款：民办学校教育优待鼓励扶持（非强制）。 -/
+  /-- 第 6 款：具备条件的民办学校教育优待鼓励扶持（非强制）。 -/
   privateSchoolEncouraged : FactStatus
   deriving DecidableEq, Repr
 
-/-- 依第 55 条六款忠实计算各子女类别在不同教育阶段的法定优待状态。 -/
+/-- 依第 55 条六款忠实计算各子女类别在不同教育阶段的法定优待状态。
+第 6 款民办学校鼓励扶持须同时具备法定子女资格与“具备条件的民办学校”要件。 -/
 @[legal_model] def art55EvaluateEducation
     (child : Art55ChildCategory)
     (location : Art55EnrollmentLocation)
     (equalConditionsMet
-     identityVerified : FactStatus) : Art55EducationResult :=
+     identityVerified
+     privateSchoolMeetsConditions : FactStatus) : Art55EducationResult :=
   let locOk : FactStatus :=
     match location with
     | .childHukouPlace | .parentHukouPlace | .paternalGrandparentHukouPlace
     | .maternalGrandparentHukouPlace | .otherLegalGuardianHukouPlace
     | .parentResidencePlace | .militaryUnitStationPlace => .established
+  let privateSchoolOk := FactStatus.and identityVerified privateSchoolMeetsConditions
   match child with
   | .martyrChild =>
     { compulsoryAndPreschoolAccess := FactStatus.and identityVerified locOk
@@ -535,7 +538,7 @@ attribute [legal_auxiliary "用于显性检验第 55 条第 3–6 款未明列�
       collegePriorityAdmission := .negated
       collegeBonusScorePreference := identityVerified
       studentFinancialAid := identityVerified
-      privateSchoolEncouraged := identityVerified }
+      privateSchoolEncouraged := privateSchoolOk }
   | .diedOnDutyChild =>
     { compulsoryAndPreschoolAccess := FactStatus.and identityVerified locOk
       highSchoolEqualPriority := FactStatus.and identityVerified equalConditionsMet
@@ -543,7 +546,7 @@ attribute [legal_auxiliary "用于显性检验第 55 条第 3–6 款未明列�
       collegePriorityAdmission := identityVerified
       collegeBonusScorePreference := .negated
       studentFinancialAid := .negated
-      privateSchoolEncouraged := identityVerified }
+      privateSchoolEncouraged := privateSchoolOk }
   | .qualifyingServicememberChild =>
     { compulsoryAndPreschoolAccess := FactStatus.and identityVerified locOk
       highSchoolEqualPriority := FactStatus.and identityVerified equalConditionsMet
@@ -551,7 +554,7 @@ attribute [legal_auxiliary "用于显性检验第 55 条第 3–6 款未明列�
       collegePriorityAdmission := identityVerified
       collegeBonusScorePreference := .negated
       studentFinancialAid := identityVerified
-      privateSchoolEncouraged := identityVerified }
+      privateSchoolEncouraged := privateSchoolOk }
   | .generalServicememberChild =>
     { compulsoryAndPreschoolAccess := FactStatus.and identityVerified locOk
       highSchoolEqualPriority := FactStatus.and identityVerified equalConditionsMet
@@ -559,7 +562,7 @@ attribute [legal_auxiliary "用于显性检验第 55 条第 3–6 款未明列�
       collegePriorityAdmission := .negated
       collegeBonusScorePreference := .negated
       studentFinancialAid := .negated
-      privateSchoolEncouraged := identityVerified }
+      privateSchoolEncouraged := privateSchoolOk }
   | .diedOfIllnessChild =>
     { compulsoryAndPreschoolAccess := .negated
       highSchoolEqualPriority := .negated
@@ -571,51 +574,60 @@ attribute [legal_auxiliary "用于显性检验第 55 条第 3–6 款未明列�
 
 /-- 第 55 条六款模型绑定。 -/
 @[legal_model] def art55EducationModel :
-    LegalModel (Art55ChildCategory → Art55EnrollmentLocation → FactStatus → FactStatus → Art55EducationResult) :=
+    LegalModel (Art55ChildCategory → Art55EnrollmentLocation → FactStatus → FactStatus → FactStatus → Art55EducationResult) :=
   art55ChildCategoriesScope.withExpected art55EvaluateEducation
-    "按第 55 条第 2–6 款原文忠实区分五类子女在义务教育、高中/中职、高校录取/加分、学生资助与民办学校鼓励中的法定档次与明文缺口。"
-    "病故军人子女及因公牺牲军人子女在部分款项未明文列入，是否由《军人抚恤优待条例》或地方政策补足留待法学复核。"
+    "按第 55 条第 2–6 款原文忠实区分五类子女在义务教育、高中/中职、高校录取/加分、学生资助与具备条件的民办学校鼓励中的法定档次与明文缺口。"
+    "病故军人子女及因公牺牲军人子女在部分款项未明文列入，是否由《军人抚恤优待条例》或地方政策补足留待法学复核；第 6 款民办学校是否“具备条件”保留为三值外部输入。"
 
-/-- 第 55 条全称七输出三态刻画：锁定各学段优待的充要边界与烈士加分专属边界。 -/
+/-- 第 55 条全称七输出三态刻画：锁定各学段优待的充要边界、烈士加分专属边界与第 6 款民办学校具备条件要件。 -/
 theorem art55_education_iff
-    (c : Art55ChildCategory) (loc : Art55EnrollmentLocation) (eqCond v : FactStatus) :
-    ((art55EvaluateEducation c loc eqCond v).compulsoryAndPreschoolAccess = .established ↔
+    (c : Art55ChildCategory) (loc : Art55EnrollmentLocation)
+    (eqCond v privSchoolQual : FactStatus) :
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).compulsoryAndPreschoolAccess = .established ↔
       c ≠ .diedOfIllnessChild ∧ v = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).compulsoryAndPreschoolAccess = .negated ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).compulsoryAndPreschoolAccess = .negated ↔
       c = .diedOfIllnessChild ∨ v = .negated) ∧
-    ((art55EvaluateEducation c loc eqCond v).highSchoolEqualPriority = .established ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).highSchoolEqualPriority = .established ↔
       c ≠ .diedOfIllnessChild ∧ v = .established ∧ eqCond = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).highSchoolEqualPriority = .negated ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).highSchoolEqualPriority = .negated ↔
       c = .diedOfIllnessChild ∨ v = .negated ∨ eqCond = .negated) ∧
-    ((art55EvaluateEducation c loc eqCond v).highSchoolPolicyPreference = .established ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).highSchoolPolicyPreference = .established ↔
       (c = .martyrChild ∨ c = .diedOnDutyChild ∨ c = .qualifyingServicememberChild) ∧ v = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).highSchoolPolicyPreference = .negated ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).highSchoolPolicyPreference = .negated ↔
       (c = .generalServicememberChild ∨ c = .diedOfIllnessChild) ∨ v = .negated) ∧
-    ((art55EvaluateEducation c loc eqCond v).collegePriorityAdmission = .established ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).collegePriorityAdmission = .established ↔
       (c = .diedOnDutyChild ∨ c = .qualifyingServicememberChild) ∧ v = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).collegePriorityAdmission = .negated ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).collegePriorityAdmission = .negated ↔
       (c ≠ .diedOnDutyChild ∧ c ≠ .qualifyingServicememberChild) ∨ v = .negated) ∧
-    ((art55EvaluateEducation c loc eqCond v).collegeBonusScorePreference = .established ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).collegeBonusScorePreference = .established ↔
       c = .martyrChild ∧ v = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).collegeBonusScorePreference = .negated ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).collegeBonusScorePreference = .negated ↔
       c ≠ .martyrChild ∨ v = .negated) ∧
-    ((art55EvaluateEducation c loc eqCond v).studentFinancialAid = .established ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).studentFinancialAid = .established ↔
       (c = .martyrChild ∨ c = .qualifyingServicememberChild) ∧ v = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).studentFinancialAid = .negated ↔
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).studentFinancialAid = .negated ↔
       (c ≠ .martyrChild ∧ c ≠ .qualifyingServicememberChild) ∨ v = .negated) ∧
-    ((art55EvaluateEducation c loc eqCond v).privateSchoolEncouraged = .established ↔
-      c ≠ .diedOfIllnessChild ∧ v = .established) ∧
-    ((art55EvaluateEducation c loc eqCond v).privateSchoolEncouraged = .negated ↔
-      c = .diedOfIllnessChild ∨ v = .negated) := by
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).privateSchoolEncouraged = .established ↔
+      c ≠ .diedOfIllnessChild ∧ v = .established ∧ privSchoolQual = .established) ∧
+    ((art55EvaluateEducation c loc eqCond v privSchoolQual).privateSchoolEncouraged = .negated ↔
+      c = .diedOfIllnessChild ∨ v = .negated ∨ privSchoolQual = .negated) := by
   cases c <;> cases loc <;> simp [art55EvaluateEducation, fs_and_est, fs_and_neg]
+
+/-- 第 55 条第 6 款反例：一般军人子女身份已核，但民办学校明确不具备条件或是否具备条件仍待核时，
+`privateSchoolEncouraged` 分别输出 `.negated` 与 `.undetermined`，不得仅凭子女身份即直接判为成立。 -/
+theorem art55p6_unqualified_or_undetermined_private_school_counterexample
+    (loc : Art55EnrollmentLocation) (eqCond : FactStatus) :
+    (art55EvaluateEducation .generalServicememberChild loc eqCond .established .negated).privateSchoolEncouraged = .negated ∧
+    (art55EvaluateEducation .generalServicememberChild loc eqCond .established .undetermined).privateSchoolEncouraged = .undetermined := by
+  cases loc <;> simp [art55EvaluateEducation, FactStatus.and]
 
 /-- 第 55 条跨类分化定理：显性证出烈士子女（高校加分+资助）、因公牺牲军人子女（高校优先录取但第 5 款未单列资助）、
 一般军人子女（无高中政策优待与高校优待）与病故军人子女（第 55 条各款未明文列入）四重法定分化。 -/
 theorem art55_child_tier_and_illness_differentiation (loc : Art55EnrollmentLocation) :
-    let m := art55EvaluateEducation .martyrChild loc .established .established
-    let d := art55EvaluateEducation .diedOnDutyChild loc .established .established
-    let g := art55EvaluateEducation .generalServicememberChild loc .established .established
-    let i := art55EvaluateEducation .diedOfIllnessChild loc .established .established
+    let m := art55EvaluateEducation .martyrChild loc .established .established .established
+    let d := art55EvaluateEducation .diedOnDutyChild loc .established .established .established
+    let g := art55EvaluateEducation .generalServicememberChild loc .established .established .established
+    let i := art55EvaluateEducation .diedOfIllnessChild loc .established .established .established
     m.collegeBonusScorePreference = .established ∧
     m.studentFinancialAid = .established ∧
     d.collegePriorityAdmission = .established ∧
@@ -753,43 +765,60 @@ theorem art58_relief_duty_iff (f : FactStatus) (c : Art58HardshipCause) (o s : F
   societyActorMandatoryDuty : FactStatus
   deriving DecidableEq, Repr
 
-/-- 依第 59 条两款区分地方政府/军队单位的强制帮扶义务与社会力量的非强制援助鼓励。 -/
+/-- 依第 59 条两款区分地方政府/军队单位的强制帮扶义务与社会力量的非强制援助鼓励。
+第 1 款分别接收明列的未成年子女入学入托困难、老年人养老困难及“等方面”其他困难的外部认定；
+第 2 款独立接收“困难军人家庭”的外部困难认定，避免将明列两项均否直接等同于一切困难均否。 -/
 @[legal_model] def art59EvaluateAssistance
     (isMilitaryFamily
      facesChildSchoolingOrNurseryDifficulty
      facesElderlyCareDifficulty
+     facesOtherPara1Difficulty
+     isPara2HardshipFamily
      societyActorOffersAidService : FactStatus) : Art59AssistanceResult :=
-  let hasDifficulty :=
-    FactStatus.or facesChildSchoolingOrNurseryDifficulty facesElderlyCareDifficulty
-  { govAndMilitaryAssistanceDuty := FactStatus.and isMilitaryFamily hasDifficulty
-    societyAidEncouraged := FactStatus.and isMilitaryFamily societyActorOffersAidService
+  let para1HasDifficulty :=
+    FactStatus.or facesChildSchoolingOrNurseryDifficulty
+      (FactStatus.or facesElderlyCareDifficulty facesOtherPara1Difficulty)
+  { govAndMilitaryAssistanceDuty := FactStatus.and isMilitaryFamily para1HasDifficulty
+    societyAidEncouraged :=
+      FactStatus.and isMilitaryFamily
+        (FactStatus.and isPara2HardshipFamily societyActorOffersAidService)
     societyActorMandatoryDuty := .negated }
 
 /-- 第 59 条双款模型绑定。 -/
 @[legal_model] def art59AssistanceModel :
-    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → Art59AssistanceResult) :=
+    LegalModel (FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → FactStatus → Art59AssistanceResult) :=
   LegalModel.literal
     ⟨⟨.registered "cn_04_075", "2021-08-01", .ordinary 59, "1"⟩, "地方人民政府和军队单位对在未成年子女入学入托、老年人养老等方面遇到困难的军人家庭，应当给予必要的帮扶。"⟩
-    "地方人民政府和军队单位对遇到未成年子女入学入托或老年人养老困难的军人家庭负强制帮扶义务；企业事业单位、社会组织及个人提供援助服务属国家鼓励支持而非强制义务。"
-    "“等方面”的其他生活困难类型须由外部事实核定。"
+    "地方人民政府和军队单位对在未成年子女入学入托、老年人养老或“等方面”其他领域遇到困难的军人家庭负强制帮扶义务；企业事业单位、社会组织及个人为困难军人家庭提供援助服务属国家鼓励支持而非强制义务。"
+    "第 1 款“等方面”的其他生活困难类型与第 2 款“困难军人家庭”的困难认定均独立保留为三值外部输入，缺证保持 `.undetermined`，不将明列两项均否直接等同于一切困难均否。"
     (methods := [.literal, .systematic])
     (supporting := [
       .related ⟨⟨.registered "cn_04_075", "2021-08-01", .ordinary 59, "2"⟩, "国家鼓励和支持企业事业单位、社会组织和其他组织以及个人为困难军人家庭提供援助服务。"⟩
-        "第 59 条第 2 款确立社会力量提供援助服务的国家鼓励与支持定位。"])
+        "第 59 条第 2 款确立社会力量为困难军人家庭提供援助服务的国家鼓励与支持定位。"])
     art59EvaluateAssistance
 
-/-- 第 59 条全称三输出三态刻画。 -/
-theorem art59_assistance_iff (f ch el soc : FactStatus) :
-    ((art59EvaluateAssistance f ch el soc).govAndMilitaryAssistanceDuty = .established ↔
-      f = .established ∧ (ch = .established ∨ el = .established)) ∧
-    ((art59EvaluateAssistance f ch el soc).govAndMilitaryAssistanceDuty = .negated ↔
-      f = .negated ∨ (ch = .negated ∧ el = .negated)) ∧
-    ((art59EvaluateAssistance f ch el soc).societyAidEncouraged = .established ↔
-      f = .established ∧ soc = .established) ∧
-    ((art59EvaluateAssistance f ch el soc).societyAidEncouraged = .negated ↔
-      f = .negated ∨ soc = .negated) ∧
-    ((art59EvaluateAssistance f ch el soc).societyActorMandatoryDuty = .negated) := by
+/-- 第 59 条全称三输出三态刻画：分别锁定第 1 款“等方面”其他困难入口与第 2 款“困难军人家庭”要件。 -/
+theorem art59_assistance_iff (f ch el oth1 h2 soc : FactStatus) :
+    ((art59EvaluateAssistance f ch el oth1 h2 soc).govAndMilitaryAssistanceDuty = .established ↔
+      f = .established ∧ (ch = .established ∨ el = .established ∨ oth1 = .established)) ∧
+    ((art59EvaluateAssistance f ch el oth1 h2 soc).govAndMilitaryAssistanceDuty = .negated ↔
+      f = .negated ∨ (ch = .negated ∧ el = .negated ∧ oth1 = .negated)) ∧
+    ((art59EvaluateAssistance f ch el oth1 h2 soc).societyAidEncouraged = .established ↔
+      f = .established ∧ h2 = .established ∧ soc = .established) ∧
+    ((art59EvaluateAssistance f ch el oth1 h2 soc).societyAidEncouraged = .negated ↔
+      f = .negated ∨ h2 = .negated ∨ soc = .negated) ∧
+    ((art59EvaluateAssistance f ch el oth1 h2 soc).societyActorMandatoryDuty = .negated) := by
   simp [art59EvaluateAssistance, fs_and_est, fs_and_neg, fs_or_est, fs_or_neg]
+
+/-- 第 59 条反例与分款困难边界定理：
+1. 无任何困难的军人家庭获社会力量提供服务时，第 2 款“为困难军人家庭提供援助服务”的鼓励要件为 `.negated`（困难状态待核时为 `.undetermined`），不因军人家庭身份即直接成立；
+2. 第 1 款明列两项困难均否，但“等方面”其他困难已核定成立或仍待核时，帮扶义务分别输出 `.established` 与 `.undetermined`，不将明列两项均否直接等同于一切困难均否。 -/
+theorem art59_hardship_boundary_counterexamples :
+    (art59EvaluateAssistance .established .negated .negated .negated .negated .established).societyAidEncouraged = .negated ∧
+    (art59EvaluateAssistance .established .negated .negated .negated .undetermined .established).societyAidEncouraged = .undetermined ∧
+    (art59EvaluateAssistance .established .negated .negated .established .negated .negated).govAndMilitaryAssistanceDuty = .established ∧
+    (art59EvaluateAssistance .established .negated .negated .undetermined .negated .negated).govAndMilitaryAssistanceDuty = .undetermined := by
+  simp [art59EvaluateAssistance, FactStatus.and, FactStatus.or]
 
 /-! ## 第 63 条：国家机关与军队单位公职人员违纪渎职法律责任 -/
 
