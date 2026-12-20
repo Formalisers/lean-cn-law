@@ -251,6 +251,53 @@ theorem bothYears_missing_agree (c : MaternityCase)
   simp [hPrior, hCurrent]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
+补位基数全称刻画：对任意本年工资 `w`，上年度无数据（`none`）时，本年度补位读法恰以 `some w`
+为月计发基数（非固定样例，`w` 任意；`some 0` 仅在 `w = 0` 时成立）。 -/
+theorem fallbackBase_of_priorYear_missing (c : MaternityCase) (w : Nat)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none) :
+    (maternityAllowance true { c with currentYearAverageMonthlyWageFen := some w }).monthlyBaseFen =
+      some w := by
+  unfold maternityAllowance
+  cases c
+  simp_all
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+严格读法全称刻画：对任意本年工资 `w`，上年度无数据时严格按第56条第2款口径仍为 `none`，
+不因本年度有数据而补位。 -/
+theorem strictBase_of_priorYear_missing (c : MaternityCase) (w : Nat)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none) :
+    (maternityAllowance false { c with currentYearAverageMonthlyWageFen := some w }).monthlyBaseFen =
+      none := by
+  unfold maternityAllowance
+  cases c
+  simp_all
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+复验“改零不能过”的反模型回归：上年度无数据、本年工资为非零 `w ≠ 0` 时，
+补位基数等于 `some w`，而不等于 `some 0`；`some 0` 只在 `w = 0` 时成立。
+该命题对任意 `w : Nat` 量化，因而把补位输出改成 `some 0` 会使证明失败。 -/
+theorem fallbackBase_some_zero_rejected (c : MaternityCase) (w : Nat)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none) :
+    (maternityAllowance true { c with currentYearAverageMonthlyWageFen := some w }).monthlyBaseFen =
+        some w ∧
+      (w ≠ 0 →
+        (maternityAllowance true { c with currentYearAverageMonthlyWageFen := some w }).monthlyBaseFen ≠
+          some 0) := by
+  have hbase := fallbackBase_of_priorYear_missing c w hPrior
+  refine ⟨hbase, ?_⟩
+  intro hw hzero
+  rw [hbase] at hzero
+  exact hw (Option.some.inj hzero)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+补位基数既有零工资见证：本年工资恰为 `some 0` 时补位基数等于 `some 0`，与“缺数据即缺省”相区分。 -/
+theorem fallbackBase_zero_witness (c : MaternityCase)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none) :
+    (maternityAllowance true { c with currentYearAverageMonthlyWageFen := some 0 }).monthlyBaseFen =
+      some 0 :=
+  fallbackBase_of_priorYear_missing c 0 hPrior
+
+/-- 防误报；不作为缺陷入库；待法学复核。
 上年度数据存在时，两读法均采上年度月平均工资作为基数。 -/
 theorem priorYear_preserved (c : MaternityCase) (w : Nat)
     (hPrior : c.priorYearAverageMonthlyWageFen = some w) :
@@ -406,6 +453,39 @@ theorem registrationExamples :
     registrationBreach { c with registrationApplied := .undetermined } = .undetermined := by
   decide
 
+/-- 防误报；不作为缺陷入库；待法学复核。
+登记期限三态完备刻画（日期未核）：已申请但申请日缺失、或未申请但成立后日数缺失时，
+既不逾期（`established`）也不不逾期（`negated`），而恰为待定（`undetermined`）；
+一旦日期补齐（`some d`），即按第三十日本数边界给出逾期/不逾期，待定分支随之消失。 -/
+theorem registrationBreach_three_state (c : MaternityCase) :
+    (registrationBreach c = .undetermined ↔
+        (c.registrationApplied = .established ∧ c.registrationApplicationDay = none) ∨
+        (c.registrationApplied = .negated ∧ c.establishmentElapsedDays = none) ∨
+        c.registrationApplied = .undetermined) ∧
+      (registrationBreach c ≠ .established ↔
+        ¬ (c.registrationApplied = .established ∧ ∃ d, c.registrationApplicationDay = some d ∧ 30 < d) ∧
+        ¬ (c.registrationApplied = .negated ∧ ∃ d, c.establishmentElapsedDays = some d ∧ 30 < d)) := by
+  unfold registrationBreach
+  cases hA : c.registrationApplied <;> cases hP : c.registrationApplicationDay <;>
+    cases hE : c.establishmentElapsedDays <;>
+      simp_all <;>
+        (repeat (first | (split <;> simp_all) | (constructor <;> intro h <;> simp_all) | omega))
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+经办审核期限三态完备刻画（日期未核）：已收件但审核日数缺失时既不逾期也不不逾期而为待定；
+未收件不触发审核期限（不逾期）；收件状态本身待定时结论待定。 -/
+theorem art57_reviewBreach_three_state (c : Art57ReviewCase) :
+    (art57ReviewBreach c = .undetermined ↔
+        (c.applicationReceived = .established ∧ c.reviewElapsedDays = none) ∨
+        c.applicationReceived = .undetermined) ∧
+      (art57ReviewBreach c = .negated ↔
+        c.applicationReceived = .negated ∨
+        (c.applicationReceived = .established ∧ ∃ d, c.reviewElapsedDays = some d ∧ d ≤ 15)) := by
+  unfold art57ReviewBreach
+  cases hR : c.applicationReceived <;> cases hD : c.reviewElapsedDays <;>
+    simp_all <;>
+      (repeat (first | (split <;> simp_all) | (constructor <;> intro h <;> simp_all) | omega))
+
 /-! ## 候选解释登记：全部 unverified，不进入现行规则集 -/
 
 @[legal_model] def literalPriorYearCandidate : Interpretation.Candidate MaternityCase :=
@@ -523,5 +603,44 @@ theorem art56_employeeIdentityExamples :
     currentYearFallbackCandidate.applies d := by
   simp only [literalPriorYearCandidate, currentYearFallbackCandidate]
   decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+身份（职工身份）三态完备刻画：上年度无数据、单位已缴且情形符合时，
+职工身份成立则基数缺口成立；职工身份否定则缺口否定；职工身份待定则津贴资格与缺口均待定。
+对任意本年工资 `w` 成立，故补位基数不得因身份待定而被改成固定值。 -/
+theorem employeeIdentity_three_state (c : MaternityCase) (w : Nat)
+    (hPrior : c.priorYearAverageMonthlyWageFen = none)
+    (hPaid : c.employerPaidMaternityInsurance = .established)
+    (hElig : eligibleCircumstance c = .established) :
+    ((maternityAllowance false { c with employee := .established }).baseGap = .established) ∧
+      ((maternityAllowance false { c with employee := .negated }).baseGap = .negated) ∧
+      ((maternityAllowance false { c with employee := .undetermined }).entitlement = .undetermined) ∧
+      ((maternityAllowance false { c with employee := .undetermined }).baseGap = .undetermined) ∧
+      ((maternityAllowance true
+          { c with employee := .undetermined, currentYearAverageMonthlyWageFen := some w }).monthlyBaseFen =
+        some w) := by
+  have hEligE : eligibleCircumstance c = .established := hElig
+  have hEligS : c.maternityLeave.or (c.familyPlanningSurgeryLeave.or c.otherStatutoryCircumstance) =
+      .established := by
+    simpa only [eligibleCircumstance] using hElig
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · rw [maternityAllowance_gap_iff]
+    exact ⟨rfl, hPaid, hEligE, hPrior⟩
+  · unfold maternityAllowance
+    simp only [hPrior]
+    rfl
+  · unfold maternityAllowance
+    simp only [hPrior]
+    unfold eligibleCircumstance
+    rw [hEligS]
+    simp [FactStatus.all, FactStatus.and, hPaid]
+  · unfold maternityAllowance
+    simp only [hPrior]
+    unfold eligibleCircumstance
+    rw [hEligS]
+    simp [FactStatus.all, FactStatus.and, hPaid]
+  · unfold maternityAllowance
+    simp only [hPrior]
+    rfl
 
 end CnLaw.Semantics.SocialInsurance.MaternityBase
