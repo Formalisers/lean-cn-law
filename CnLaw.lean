@@ -835,6 +835,7 @@ import CnLaw.Semantics.CivilCommercial.Trust.CoTrustees
 import CnLaw.Semantics.CivilCommercial.Trust.DispositionRemedies
 import CnLaw.Semantics.CivilCommercial.Trust.Termination
 import CnLaw.Semantics.CivilCommercial.Trust.TrustEnforcement
+import CnLaw.Semantics.Constitution.EditionRegistry
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans

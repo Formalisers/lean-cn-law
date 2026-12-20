@@ -1,3 +1,4 @@
+import CnLaw.Semantics.Constitution.EditionRegistry
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
@@ -6,7 +7,6 @@ import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
-import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.Qualifiers
@@ -14,7 +14,7 @@ import CnLaw.Semantics.Shared.ReviewVocabulary
 
 
 namespace CnLaw.Semantics.Constitution.StateInstitutions
-open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
+open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
@@ -571,7 +571,7 @@ formalized_article article1
                         competition := by
                             exact node_competition% organizationInterpretations using
                               #[⟨⟨0, by decide⟩, ⟨1, by decide⟩, by decide, (by
-                                let identity := npcOrgId
+                                let identity : OrgId := ⟨"test-organization"⟩
                                 let witness := (Sum.inl identity : OrgId ⊕ PersonId)
                                 let history : IdentityHistory Bool CnLaw.LawSource.SourceText :=
                                   ⟨[], [⟨identity, (), stateNature.subject.id, ⟨id⟩,
