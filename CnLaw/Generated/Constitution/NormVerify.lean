@@ -89,8 +89,6 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"1","中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,38]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"1","机关标识。"],"owners":["CnLaw.Semantics.Constitution.Tests.RetainedTree"],"spans":[[0,4]],"unmappedClauses":[]}
-
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","中国共产党领导是中国特色社会主义最本质的特征。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,22]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",1,0,"2","社会主义制度是中华人民共和国的根本制度。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"],"spans":[[0,19]],"unmappedClauses":[]}
@@ -109,15 +107,15 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"2","全国人民代表大会和地方各级人民代表大会都由民主选举产生，对人民负责，受人民监督。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"],"spans":[[0,39]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。"],"owners":["CnLaw.Semantics.Constitution.Tests.RetainedTree","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"],"spans":[[0,6],[7,11],[12,16],[17,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"],"spans":[[0,6],[7,11],[12,16],[17,41]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",3,0,"4","中央和地方的国家机构职权的划分，遵循在中央的统一领导下，充分发挥地方的主动性、积极性的原则。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"],"spans":[[0,45]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。"],"owners":["CnLaw.Semantics.Constitution.Tests.RetainedTree","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.Tests.RetainedTree","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14],[15,33],[34,53],[54,67],[68,86]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,14],[15,33],[34,53],[54,67],[68,86]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。"],"owners":["CnLaw.Semantics.Constitution.Tests.RetainedTree","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,18],[19,38]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,18],[19,38]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",4,0,"1","禁止对任何民族的歧视和压迫，禁止破坏民族团结和制造民族分裂的行为。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"],"spans":[[0,13],[14,32]],"unmappedClauses":[]}
 
@@ -133,7 +131,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",5,0,"1","中华人民共和国实行依法治国，建设社会主义法治国家。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"],"spans":[[0,13],[14,24]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",5,0,"2","国家维护社会主义法制的统一和尊严。"],"owners":["CnLaw.Semantics.Constitution.Tests.ConstitutionSourceRelocation","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"],"spans":[[0,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",5,0,"2","国家维护社会主义法制的统一和尊严。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"],"spans":[[0,16]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",5,0,"3","一切法律、行政法规和地方性法规都不得同宪法相抵触。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"],"spans":[[0,4],[5,24]],"unmappedClauses":[]}
 

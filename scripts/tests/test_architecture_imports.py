@@ -6,7 +6,9 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from verification.check_architecture_imports import check_imports, module_roles, require_frozen_semantics_test_paths
+from verification.check_architecture_imports import (
+    check_imports, module_roles, require_frozen_semantics_test_paths, require_generic_imports,
+)
 
 
 class ArchitectureImports(unittest.TestCase):
@@ -40,6 +42,16 @@ class ArchitectureImports(unittest.TestCase):
             git("mv", "Standalone.lean", "tests/semantics/Moved.lean")
             with self.assertRaisesRegex(ValueError, "tests/semantics/Moved.lean"):
                 require_frozen_semantics_test_paths(base, root)
+
+    def test_generic_lean_tools_and_tests_cannot_import_any_law_module(self):
+        fixtures = "tests.semantics.ExactText"
+        syntax = "CnLaw.Syntax.Article"
+        law = "CnLaw.Semantics.FutureLaw.Article"
+        graph = {fixtures: {syntax}, syntax: set()}
+        require_generic_imports(graph, {fixtures})
+        graph[syntax].add(law)
+        with self.assertRaisesRegex(ValueError, f"{fixtures}.*{syntax}.*{law}"):
+            require_generic_imports(graph, {fixtures})
 
     def test_legacy_import_cannot_be_hidden_in_a_shared_module(self):
         graph = {"Article": {"Shared", "Types"}, "Shared": {"Older"}, "Types": set(), "Older": set()}

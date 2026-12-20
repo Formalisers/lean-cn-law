@@ -172,7 +172,7 @@ python scripts/semantic_mutation_check.py --file <path/to/Module.lean> --check-d
 
 ## 作者预检参数
 
-在预检命令中加 `--structure` 可运行 CI 的导入边界检查，并打印所选条文中尚未验证的词节点、所属短语和版次范围。遇到待核实词绑定时，自检会失败。虚词的诊断仍需核对实际支配关系和短语模型，应当使用保留原文的错挂反例。这个定向入口不会替代完整核验。 CI 会拒绝往 `tests/semantics/` 新增文件，包括改名迁入。单条回归留在条文内，跨条回归放到该法律的测试目录。 要单独核对宪法正文出处，先构建条文，再运行 `python scripts/verification/check_constitution_sentence_sources.py --article 65`，把 65 换为所核条号。CI 默认核对全部已登记条文。
+在预检命令中加 `--structure` 可运行 CI 的导入边界检查，并打印所选条文中尚未验证的词节点、所属短语和版次范围。遇到待核实词绑定时，自检会失败。虚词的诊断仍需核对实际支配关系和短语模型，应当使用保留原文的错挂反例。这个定向入口不会替代完整核验。 CI 会拒绝往 `tests/semantics/` 新增文件，包括改名迁入。单条回归留在条文内，跨条回归放到该法律的测试目录。 要单独核对宪法正文出处，先构建条文，再运行 `python CnLaw/Semantics/Constitution/Tests/Sources/check_sentence_sources.py --article 65`，把 65 换为所核条号。CI 默认核对全部已登记条文。
 
 从仓库根目录运行 `python scripts/author_preflight.py` 检查改动的 Lean 模块及测试。对已登记的逐条回归，预检先构建生产模块，再提取并执行原文件末尾的测试块；普通查询和构建不会执行它。可在命令末尾指定某个仓库相对路径，只检查该文件。独立快照没有目标分支时可用 `--base HEAD <路径>` 做定向检查；不是提交前的真实目标基线。新导出术语、既有术语改名或新增竞争解释时加 `--terminology --base <目标提交>`。如基线已有术语，用 `--base-index <terminology-index.json>` 提供该精确提交的干净全量索引；草稿基线没有可用产物时，记为未运行，不用主分支的其他提交或空索引替代。完整本地核验可选 `--full`；若该草稿明确使用远端 CI，先做定向预检，等同一提交的远端结果，不把未运行计为通过。脚本会打印未运行的检查；本地通过不等于远端 CI 通过。
 

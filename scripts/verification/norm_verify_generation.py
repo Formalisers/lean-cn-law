@@ -139,6 +139,7 @@ def reviewed_sections() -> dict[str, str]:
         if not witness.is_relative_to(ROOT) or witness.suffix != ".lean":
             raise ValueError(f"Standalone witness must be a Lean file in the repository: {reference}")
         test = witness.read_text(encoding="utf-8")
+        test = re.sub(r"\A-- @audit-tag [a-z0-9-]+\n", "", test, count=1)
         # Standalone aliases must use the registered source projections.
         for owner, bindings in group.get("witness_source_projections", {}).items():
             if owner in sections:

@@ -145,7 +145,7 @@
     ],
     "source-concordance": [
       {
-        "script": "scripts/verification/check_constitution_sentence_sources.py"
+        "script": "CnLaw/Semantics/Constitution/Tests/Sources/check_sentence_sources.py"
       }
     ],
     "warm-core": [

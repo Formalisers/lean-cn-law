@@ -8,12 +8,12 @@ open CnLaw.Syntax CnLaw.LawSource CnLaw.LegalModel
 private def leaf (s : String) : ClauseTree ReviewTypeBinding :=
   ClauseTree.word ⟨s, "", "", .fromSyntax, [], []⟩
 
-private def article2Tokens : List String :=
-  ["人民", "依照", "法律", "规定", "，", "通过", "各种", "途径", "和", "形式", "，",
-   "管理", "国家", "事务", "，", "管理", "经济", "和", "文化", "事业", "，", "管理", "社会", "事务", "。"]
+private def sourceTokens : List String :=
+  ["审核组", "按照", "暂行", "清单", "，", "借助", "两类", "仪器", "和", "表格", "，",
+   "检查", "北座", "设备", "，", "检查", "东座", "和", "南座", "线路", "，", "检查", "西座", "设施", "。"]
 
-private def article2Text : String :=
-  "人民依照法律规定，通过各种途径和形式，管理国家事务，管理经济和文化事业，管理社会事务。"
+private def sourceText : String :=
+  "审核组按照暂行清单，借助两类仪器和表格，检查北座设备，检查东座和南座线路，检查西座设施。"
 
 private def model (text : String) : LegalModel Unit :=
   ⟨{ source := ⟨⟨.registered "fixture-law", "v1", .ordinary 2, "3"⟩, text⟩
@@ -22,8 +22,8 @@ private def model (text : String) : LegalModel Unit :=
 private def tree (tokens : List String) : ClauseTree ReviewTypeBinding :=
   ClauseTree.phrase .nominal "" (tokens.map leaf)
 
-private def article2Review : OrderedSourceMapping (model article2Text) ReviewTypeBinding :=
-  (tree article2Tokens).review (fun binding _ => binding) (model article2Text)
+private def sourceReview : OrderedSourceMapping (model sourceText) ReviewTypeBinding :=
+  (tree sourceTokens).review (fun binding _ => binding) (model sourceText)
 
 -- Artificial text: one tree, a supporting condition, a comma and a focal clause.
 private def compound : ClauseTree ReviewTypeBinding :=
@@ -52,19 +52,19 @@ private def compoundReview : OrderedSourceMapping compoundModel ReviewTypeBindin
   | _ => false
 
 private def longReview :
-    OrderedSourceMapping (model (article2Text ++ article2Text)) ReviewTypeBinding :=
-  (tree (article2Tokens ++ article2Tokens)).review
-    (fun binding _ => binding) (model (article2Text ++ article2Text))
+    OrderedSourceMapping (model (sourceText ++ sourceText)) ReviewTypeBinding :=
+  (tree (sourceTokens ++ sourceTokens)).review
+    (fun binding _ => binding) (model (sourceText ++ sourceText))
 
-#guard article2Review.components.length == 25
+#guard sourceReview.components.length == 25
 #guard longReview.components.length == 50
-#guard (article2Review.components.map (·.text)) == article2Tokens
+#guard (sourceReview.components.map (·.text)) == sourceTokens
 
 example : True := by
   fail_if_success
-    have := (tree (article2Tokens.take 24)).review (fun binding _ => binding) (model article2Text)
+    have := (tree (sourceTokens.take 24)).review (fun binding _ => binding) (model sourceText)
   fail_if_success
-    have := (tree article2Tokens.reverse).review (fun binding _ => binding) (model article2Text)
+    have := (tree sourceTokens.reverse).review (fun binding _ => binding) (model sourceText)
   trivial
 
 end CnLaw.ExactTextChecks

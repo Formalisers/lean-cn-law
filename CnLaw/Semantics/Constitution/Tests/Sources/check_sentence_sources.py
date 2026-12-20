@@ -10,7 +10,8 @@ import shutil
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+LAW_ROOT = Path(__file__).resolve().parents[2]
+ROOT = LAW_ROOT.parents[2]
 HISTORY = ROOT / "corpus/constitution-history"
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(HISTORY))
@@ -21,7 +22,7 @@ from verification.embedded_article_inventory import ARTICLE_TESTS
 from verification.verify import lean_cmd
 
 
-SEMANTICS = Path("CnLaw/Semantics/Constitution")
+SEMANTICS = LAW_ROOT.relative_to(ROOT)
 FORMALIZED = re.compile(r"(?m)^formalized_article\s+([^\s]+)")
 NAMESPACE = re.compile(r"(?m)^namespace\s+(CnLaw[^\s]+)")
 

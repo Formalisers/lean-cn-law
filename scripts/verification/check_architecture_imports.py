@@ -21,6 +21,7 @@ from semantic_mutation_check import mask_lean_source
 from sync_registry import is_semantics_test
 
 FROZEN = "scripts/verification/architecture_import_legacy.json"
+GENERIC_LEAN_ROOTS = ("tests/semantics", "scripts/verification")
 ARTICLE = re.compile(r"(?m)^[ \t]*formalized_article(?=\s)")
 LEGACY = re.compile(r"(?m)^[ \t]*(?:@\[[^\]]*\]\s*)?"
                     r"(?:(?:private|protected|noncomputable|unsafe|partial)\s+)*"
@@ -53,7 +54,7 @@ def paths_to_legacy(graph: dict[str, set[str]], modern: set[str], legacy: set[st
             for dependency in sorted(graph.get(module, ())):
                 if dependency in legacy:
                     direct.add((module, dependency))
-                if dependency in graph and dependency not in previous:
+                if (dependency in graph or dependency in legacy) and dependency not in previous:
                     previous[dependency] = module
                     pending.append(dependency)
     return reachable, direct
@@ -119,6 +120,15 @@ def revision_graph(ref: str, registered_legacy: set[str]):
         return read_graph(tree, files, registered_legacy)
 
 
+def require_generic_imports(graph: dict[str, set[str]], generic: set[str]) -> None:
+    semantics = {dependency for imports in graph.values() for dependency in imports
+                 if dependency == "CnLaw.Semantics" or dependency.startswith("CnLaw.Semantics.")}
+    reachable, _ = paths_to_legacy(graph, generic, semantics)
+    if reachable:
+        details = "\n".join(" → ".join(path) for _, path in sorted(reachable.items()))
+        raise ValueError("Shared test or tool imports legal semantics:\n" + details)
+
+
 def require_frozen_semantics_test_paths(base: str, root: Path = ROOT) -> None:
     """Allow the old shared test directory to shrink without adding or renaming files into it."""
     prefix = "tests/semantics/"
@@ -131,7 +141,7 @@ def require_frozen_semantics_test_paths(base: str, root: Path = ROOT) -> None:
         cwd=root, text=True, encoding="utf-8",
     )
     added = sorted(path for path in set(current.split("\0")) - set(previous.split("\0"))
-                   if path and (root / path).is_file())
+                   if path and ((root / path).exists() or (root / path).is_symlink()))
     if added:
         raise ValueError("New paths are forbidden in tests/semantics/:\n" + "\n".join(added))
 
@@ -156,7 +166,8 @@ def main() -> None:
         return
 
     tracked = subprocess.check_output(
-        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean"],
+        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean",
+         *GENERIC_LEAN_ROOTS],
         cwd=ROOT, text=True, encoding="utf-8",
     )
     files = [Path(path) for path in set(tracked.split("\0"))
@@ -173,7 +184,11 @@ def main() -> None:
                     raise ValueError("Architecture migrations may remove legacy exceptions only")
             if any(set(old[field]) - set(frozen[field]) for field in ("artifacts", "modern")):
                 raise ValueError("Keep the recorded classifications of legacy artifacts and formalized modules")
-    count, remaining = check_imports(*read_graph(ROOT, files, set(frozen["artifacts"])), frozen)
+    graph, modern, legacy = read_graph(ROOT, files, set(frozen["artifacts"]))
+    generic = {module_name_for_path(path) for path in files
+               if any(path.is_relative_to(folder) for folder in map(Path, GENERIC_LEAN_ROOTS))}
+    require_generic_imports(graph, generic)
+    count, remaining = check_imports(graph, modern, legacy, frozen)
     print(f"Checked architecture imports for {count} formalized modules; {remaining} frozen paths remain.")
 
 

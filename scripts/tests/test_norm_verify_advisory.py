@@ -1123,7 +1123,17 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
             def scan(modules):
                 imports.extend(modules)
                 return ""
-            verifier.discover_bindings({"groups": []}, scan=scan)
+            local = verifier.ROOT / "CnLaw/Semantics/Fixture/Tests"
+            fixture = local / "Syntax/FakeArticle.lean"
+            reviewer = local / "Norm/Reviewer.lean"
+            for candidate in (fixture, reviewer):
+                candidate.parent.mkdir(parents=True)
+                candidate.write_text("formalized_article test_only", encoding="utf-8")
+            reviewer_module = "CnLaw.Semantics.Fixture.Tests.Norm.Reviewer"
+            verifier.discover_bindings({"groups": [{"imports": [reviewer_module],
+                                                     "discover_reviewers": [reviewer_module]}]}, scan=scan)
+        self.assertNotIn("CnLaw.Semantics.Fixture.Tests.Syntax.FakeArticle", imports)
+        self.assertIn(reviewer_module, imports)
         self.assertIn(owner.replace("003-Article", "004-Tree"), imports)
         self.assertIn(owner, imports)
         self.assertNotIn(owner.replace("«", "").replace("»", ""), imports)
