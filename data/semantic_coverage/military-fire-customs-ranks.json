@@ -295,6 +295,12 @@
   },
   {
     "law_id": "cn_04_068",
+    "article": "15",
+    "module": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.FireRescueLifecycle",
+    "theorem": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.FireRescueLifecycle.art15_retired_soldier_post_discharge_gap_invariant"
+  },
+  {
+    "law_id": "cn_04_068",
     "article": "16",
     "module": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.FireRescueLifecycle",
     "theorem": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.FireRescueLifecycle.art16_initial_no_detachment_and_forest_split"
@@ -424,6 +430,12 @@
     "article": "13",
     "module": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.CustomsRankLifecycle",
     "theorem": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.CustomsRankLifecycle.art13_appraisal_and_early_promotion_cases"
+  },
+  {
+    "law_id": "cn_04_041",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.CustomsRankLifecycle",
+    "theorem": "CnLaw.Semantics.Administrative.MilitaryFireCustomsRanks.CustomsRankLifecycle.art13_interval_undetermined_stays_undetermined_regression"
   },
   {
     "law_id": "cn_04_041",

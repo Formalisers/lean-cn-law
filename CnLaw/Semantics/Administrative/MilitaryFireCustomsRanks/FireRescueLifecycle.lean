@@ -177,40 +177,74 @@ theorem art14_doctorate_skips_erji_zhihuiyuan :
      ("退役士兵", .retiredSoldier),
      ("其他救援队伍或者具备专业技能的社会人员", .otherRescueOrSkilledSocial)]
 
-/-- 第 15 条初任消防员授衔输入（退役士兵给出服役起算日与招录基准日以复用第 12 条精确公历周年计算）。 -/
+/-- 第 15 条第（二）项退役士兵经核准计入工作时间的日期输入：
+显式区分“仅计实际服役期间（显式扣除退役日至招录基准日之间的空档）”与“经组织核准合并计入的单一连续工作时间区间”，
+避免将退役后无其他可计工作的空档误并入服役年限而抬高第 12 条初授档位。 -/
+@[legal_auxiliary "第15条第（二）项退役士兵服役年限与已核准计入工作时间区间的精确输入"]
+inductive Art15RetiredSoldierCreditedTime where
+  /-- 仅以实际服役期间计入工作时间（退役后至招录前无其他可计工作，显式扣除 `dischargeDate` 至 `recruitmentDate` 间空档）；
+  核验三日期合法且 `enlistmentDate ≤ dischargeDate ≤ recruitmentDate`，仅对 `[enlistmentDate, dischargeDate]` 适用第 12 条精确公历周年分档。 -/
+  | militaryServiceOnly (enlistmentDate dischargeDate recruitmentDate : Ymd)
+  /-- 服役年限与其他经核准可计工作时间合并核定后的单一有效计入区间（已排除非计入空档）；
+  核验三日期合法且 `creditedStart ≤ creditedEnd ≤ recruitmentDate`。 -/
+  | approvedConsolidatedPeriod (creditedStart creditedEnd recruitmentDate : Ymd)
+  deriving DecidableEq, Repr
+
+/-- 将第 15 条退役士兵输入规范化为第 12 条的已核准计入工作时间区间；任一日期非法或时序倒置
+（如退役早于入伍、招录基准日早于退役或计入截止日）均失败关闭返回 `none`。 -/
+@[legal_auxiliary "将退役士兵服役/已核准计入时间规范化为第12条公历区间并校验时序与空档排除"]
+def Art15RetiredSoldierCreditedTime.toArt12Input? :
+    Art15RetiredSoldierCreditedTime → Option Art12ServiceDateInput
+  | .militaryServiceOnly enlistmentDate dischargeDate recruitmentDate =>
+    if enlistmentDate.valid && dischargeDate.valid && recruitmentDate.valid &&
+        enlistmentDate.le dischargeDate && dischargeDate.le recruitmentDate then
+      some ⟨enlistmentDate, dischargeDate⟩
+    else
+      none
+  | .approvedConsolidatedPeriod creditedStart creditedEnd recruitmentDate =>
+    if creditedStart.valid && creditedEnd.valid && recruitmentDate.valid &&
+        creditedStart.le creditedEnd && creditedEnd.le recruitmentDate then
+      some ⟨creditedStart, creditedEnd⟩
+    else
+      none
+
+/-- 第 15 条初任消防员授衔输入：退役士兵须传入实际服役起止与招录日（显式扣除退役后空档）或已核准计入的工作时间区间，
+不得将含非计入空档的“入伍日至招录日”整段计入服役年限。 -/
 @[legal_model] structure Art15FirefighterInitialInput where
   channel : FirefighterEntryChannel
-  /-- 仅退役士兵渠道用于按第 12 条计算服役年限（`none` 表示服役日期未核定）。 -/
-  creditedServicePeriod : Option Art12ServiceDateInput
+  /-- 仅退役士兵渠道使用：实际服役期间或经核准合并计入的工作时间区间（`none` 表示尚未核定，失败关闭返回 `none`）。 -/
+  creditedServiceTime : Option Art15RetiredSoldierCreditedTime
   /-- 仅第（三）项渠道：是否已比照同等条件人员核定对应消防员衔。 -/
   comparablePeerRank : Option FirefighterRank
   deriving DecidableEq, Repr
 
-/-- 第 15 条：按来源渠道判定初任消防员应授衔级（采用第 12 条体系互斥读法作为基准，无有效日期或未比照时失败关闭返回 `none`）。 -/
+/-- 第 15 条：按来源渠道判定初任消防员应授衔级（采用第 12 条体系互斥读法作为基准；
+退役士兵仅计实际服役期间或已核准计入区间、显式排除退役后空档；日期非法、时序倒置、未核定或未比照时失败关闭返回 `none`）。 -/
 @[legal_model] def art15FirefighterInitialModel :
     LegalModel (Art15FirefighterInitialInput → Option FirefighterRank) :=
   art15EntryChannelsModel.withExpected
     (fun i => match i.channel with
       | .studentOrGraduate => some .yubeiXiaofangshi
       | .retiredSoldier =>
-        match i.creditedServicePeriod with
+        match i.creditedServiceTime >>= Art15RetiredSoldierCreditedTime.toArt12Input? with
         | none => none
         | some period =>
           match (art12ExclusiveBelowTwoModel.expected period).matchedRanks with
           | some [r] => some r
           | _ => none
       | .otherRescueOrSkilledSocial => i.comparablePeerRank)
-    "高中及普通高校在校生或毕业生一律初授预备消防士；退役士兵服役年限计入工作时间按第 12 条对应授衔；其他救援队伍或技能社会人员按比照结果授衔。"
-    "退役士兵在恰好满 2 周年当日同样承继第 12 条的边界双读提示。"
+    "高中及普通高校在校生或毕业生一律初授预备消防士；退役士兵仅将实际服役年限（显式扣除退役后无其他可计工作的空档）或经核准合并计入的工作时间区间按第 12 条对应授衔；其他救援队伍或技能社会人员按比照结果授衔。"
+    "退役士兵在恰好满 2 周年当日同样承继第 12 条的边界双读提示；若退役早于入伍或招录日早于退役/计入截止日则失败关闭返回 none。"
 
-/-- 第 15 条全称三渠道刻画与边界定理：全称刻画学生/毕业生、退役士兵及社会技能三类渠道的全部输出，
-并验证服役满 5 年退役士兵初授三级消防士。 -/
+/-- 第 15 条全称三渠道刻画与退役后空档回归定理：全称刻画学生/毕业生、退役士兵及社会技能三类渠道的全部输出；
+验证 2015-09-01 入伍、2018-09-01 退役、2020-09-01 招录（其间无其他可计工作）仅计 3 年服役年限而初授四级消防士
+（对照若误将 2015-09-01 至 2020-09-01 计为 5 年会变为三级消防士），同时验证连续服役满 5 年、已核准合并 5 年区间及倒置时序失败关闭。 -/
 theorem art15_channels_boundary (i : Art15FirefighterInitialInput) :
     (art15FirefighterInitialModel.expected i =
       match i.channel with
       | .studentOrGraduate => some .yubeiXiaofangshi
       | .retiredSoldier =>
-        match i.creditedServicePeriod with
+        match i.creditedServiceTime >>= Art15RetiredSoldierCreditedTime.toArt12Input? with
         | none => none
         | some period =>
           match (art12ExclusiveBelowTwoModel.expected period).matchedRanks with
@@ -218,8 +252,35 @@ theorem art15_channels_boundary (i : Art15FirefighterInitialInput) :
           | _ => none
       | .otherRescueOrSkilledSocial => i.comparablePeerRank) ∧
     art15FirefighterInitialModel.expected
-      ⟨.retiredSoldier, some ⟨⟨2015, 9, 1⟩, ⟨2020, 9, 1⟩⟩, none⟩ = some .sanjiXiaofangshi := by
-  exact ⟨rfl, rfl⟩
+      ⟨.retiredSoldier, some (.militaryServiceOnly ⟨2015, 9, 1⟩ ⟨2018, 9, 1⟩ ⟨2020, 9, 1⟩), none⟩ =
+      some .sijiXiaofangshi ∧
+    (art12ExclusiveBelowTwoModel.expected ⟨⟨2015, 9, 1⟩, ⟨2020, 9, 1⟩⟩).matchedRanks =
+      some [.sanjiXiaofangshi] ∧
+    art15FirefighterInitialModel.expected
+      ⟨.retiredSoldier, some (.militaryServiceOnly ⟨2015, 9, 1⟩ ⟨2020, 9, 1⟩ ⟨2020, 9, 1⟩), none⟩ =
+      some .sanjiXiaofangshi ∧
+    art15FirefighterInitialModel.expected
+      ⟨.retiredSoldier, some (.approvedConsolidatedPeriod ⟨2015, 9, 1⟩ ⟨2020, 9, 1⟩ ⟨2020, 9, 1⟩), none⟩ =
+      some .sanjiXiaofangshi ∧
+    art15FirefighterInitialModel.expected
+      ⟨.retiredSoldier, some (.militaryServiceOnly ⟨2015, 9, 1⟩ ⟨2020, 9, 1⟩ ⟨2019, 9, 1⟩), none⟩ =
+      none := by
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 第 15 条全称退役后空档不变性回归定理：对任意合法且满足 `enlistment ≤ discharge ≤ r1, r2` 的日期，
+退役后至招录前无其他可计工作时，空档长短变化绝不改变初授消防救援衔。 -/
+theorem art15_retired_soldier_post_discharge_gap_invariant
+    (enlistment discharge r1 r2 : Ymd)
+    (he : enlistment.valid = true) (hd : discharge.valid = true)
+    (hr1 : r1.valid = true) (hr2 : r2.valid = true)
+    (hed : enlistment.le discharge = true)
+    (hdr1 : discharge.le r1 = true) (hdr2 : discharge.le r2 = true) :
+    art15FirefighterInitialModel.expected
+      ⟨.retiredSoldier, some (.militaryServiceOnly enlistment discharge r1), none⟩ =
+    art15FirefighterInitialModel.expected
+      ⟨.retiredSoldier, some (.militaryServiceOnly enlistment discharge r2), none⟩ := by
+  simp [art15FirefighterInitialModel, LegalModel.withExpected,
+    Art15RetiredSoldierCreditedTime.toArt12Input?, he, hd, hr1, hr2, hed, hdr1, hdr2]
 
 /-- 第 16 条与第 20 条明列的管理指挥/专业技术人员批准权限主体类别（含森林消防特别分流与省级应急部门前置同意）。 -/
 @[legal_model, legal_non_action] inductive CommanderApprovalAuthority where

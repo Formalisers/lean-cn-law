@@ -728,15 +728,12 @@ inductive Art13PromotionDecision where
           | .established => .eligibleEarlyPromotion
           | .negated => .notYetDue
           | .undetermined => .undetermined
-        | .undetermined =>
-          match i.outstandingWorkAchievement.and i.approvedForEarlyPromotion with
-          | .established => .eligibleEarlyPromotion
-          | _ => .undetermined
+        | .undetermined => .undetermined
       | .selectionBased | .topRank => .notInFixedTermScope)
     (externalFacts := ["晋级期限届满、考核结论、突出功绩认定及提前晋升批准。"])
 
 /-- 第 13 条全称六分支精确刻画定理：完整区分期满合格逐级晋升、期满不合格延期晋升、未期满无提前条件（`.notYetDue`）、
-提前晋升、非定限范围及未决保真。 -/
+明确未期满且具突出功绩并经批准的提前晋升（`.eligibleEarlyPromotion`）、非定限范围及未决保真（含期满状态未定保持未决）。 -/
 theorem art13_appraisal_and_early_promotion_cases (i : Art13AppraisalInput) :
     (art13AppraisalPromotionModel.expected i = .promoteStepByStep ↔
       customsGradeLevel i.currentGrade ≤ 7 ∧
@@ -750,13 +747,34 @@ theorem art13_appraisal_and_early_promotion_cases (i : Art13AppraisalInput) :
       (i.outstandingWorkAchievement = .negated ∨ i.approvedForEarlyPromotion = .negated)) ∧
     (art13AppraisalPromotionModel.expected i = .eligibleEarlyPromotion ↔
       customsGradeLevel i.currentGrade ≤ 7 ∧
-      i.intervalExpired ≠ .established ∧
+      i.intervalExpired = .negated ∧
       i.outstandingWorkAchievement = .established ∧ i.approvedForEarlyPromotion = .established) ∧
     (art13AppraisalPromotionModel.expected i = .notInFixedTermScope ↔
-      8 ≤ customsGradeLevel i.currentGrade) := by
+      8 ≤ customsGradeLevel i.currentGrade) ∧
+    (art13AppraisalPromotionModel.expected i = .undetermined ↔
+      customsGradeLevel i.currentGrade ≤ 7 ∧
+      (i.intervalExpired = .undetermined ∨
+        (i.intervalExpired = .established ∧ i.qualifiedOnAppraisal = .undetermined) ∨
+        (i.intervalExpired = .negated ∧
+          i.outstandingWorkAchievement.and i.approvedForEarlyPromotion = .undetermined))) := by
   cases i with
   | mk g exp q ach app =>
     cases g <;> cases exp <;> cases q <;> cases ach <;> cases app <;> decide
+
+/-- 第 13 条回归定理：定限晋升关衔在期满状态未核定（`.undetermined`）时，即使考核合格、有突出功绩且已获提前晋升批准，
+仍必须保持 `.undetermined`；补全为已期满输出逐级晋升（`.promoteStepByStep`），补全为未期满才输出提前晋升（`.eligibleEarlyPromotion`）。 -/
+theorem art13_interval_undetermined_stays_undetermined_regression
+    (g : CustomsGrade) (hg : customsGradeLevel g ≤ 7) :
+    (∀ q ach app : FactStatus,
+      art13AppraisalPromotionModel.expected ⟨g, .undetermined, q, ach, app⟩ = .undetermined) ∧
+    art13AppraisalPromotionModel.expected
+      ⟨g, .undetermined, .established, .established, .established⟩ = .undetermined ∧
+    art13AppraisalPromotionModel.expected
+      ⟨g, .established, .established, .established, .established⟩ = .promoteStepByStep ∧
+    art13AppraisalPromotionModel.expected
+      ⟨g, .negated, .established, .established, .established⟩ = .eligibleEarlyPromotion := by
+  cases g <;> simp [customsGradeLevel] at hg <;>
+    exact ⟨fun q ach app => by cases q <;> cases ach <;> cases app <;> decide, rfl, rfl, rfl⟩
 
 /-- 第 14 条：一级关务督察以上在职务等级编制关衔幅度内，根据德才表现和工作实绩实行选升。 -/
 @[legal_model] structure Art14SelectionInput where
