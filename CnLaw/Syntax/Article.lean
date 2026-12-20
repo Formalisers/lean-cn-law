@@ -1184,24 +1184,35 @@ def ClauseTree.selectConjuncts (tree : ClauseTree Component) : ClauseTree Compon
         | _, _ => child
       | _ => child)
 
-/-- Read only a direct lexical child of its actual parent. A missing
-versioned word is absent, but a duplicated or misattached occurrence is invalid. -/
-def ClauseTree.localValueAt (tree : ClauseTree Component) (anchor : Anchor) (value : Value) :
-    Option (Option Value) := do
-  let hits := tree.subtrees.flatMap fun parent =>
+/-- Actual lexical occurrences indexed once for a retained sentence evaluation.
+Keep every duplicate and the independently computed direct-parent roles. -/
+def ClauseTree.localAnchorIndex (tree : ClauseTree Component) :
+    List (Anchor × Option PhraseKind × Option PhraseKind × Bool) :=
+  tree.subtrees.flatMap fun parent =>
+    let coordinated := parent.children.any (·.value.cat.dependency == some .conj)
+    let role := ClauseTree.reviewPhraseKind parent.value coordinated
+    let base := ClauseTree.reviewPhraseKind parent.value false
     parent.children.filterMap fun child =>
-      if child.value.cat.anchor.any (·.slot == anchor.slot) then
-        let coordinated := parent.children.any (·.value.cat.dependency == some .conj)
-        some (child.value.cat.anchor, ClauseTree.reviewPhraseKind parent.value coordinated,
-          ClauseTree.reviewPhraseKind parent.value false, anchor.inSelection coordinated)
-      else none
-  match hits with
+      child.value.cat.anchor.map fun actual => (actual, role, base, coordinated)
+
+/-- Match the authored role against the indexed selected occurrence. Missing,
+ambiguous and misattached slots retain their different outcomes. -/
+def ClauseTree.localIndexedValueAt
+    (index : List (Anchor × Option PhraseKind × Option PhraseKind × Bool))
+    (anchor : Anchor) (value : Value) : Option (Option Value) := do
+  match index.filter (fun hit => hit.1.slot == anchor.slot) with
   | [] => return none
-  | [(some actual, some role, base, selected)] =>
+  | [(actual, some role, base, coordinated)] =>
+    let selected := anchor.inSelection coordinated
     guard (actual == selected && role == selected.role)
     guard (anchor.role == .coordination || base == some anchor.role)
     return some value
   | _ => none
+
+/-- Read only a direct lexical child of its actual parent. -/
+def ClauseTree.localValueAt (tree : ClauseTree Component) (anchor : Anchor) (value : Value) :
+    Option (Option Value) :=
+  ClauseTree.localIndexedValueAt tree.localAnchorIndex anchor value
 
 def ClauseTree.components (node : ClauseTree Component) : List (SourceComponent Component) :=
   PhraseStructure.Tree.yield node
@@ -1834,6 +1845,23 @@ def RetainedSource.fromPrintedTree {Edition Value : Type} {Component : Type u} [
       let reference ← family.reference? edition
       let quotation := String.join ((ClauseTree.components tree).map SourceComponent.text)
       let source ← archive.find? reference article quotation
+      return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote },
+   evaluate⟩
+
+private def printedLocationOrder (lhs rhs : String × String × String) : Bool :=
+  lhs.1 < rhs.1
+
+/-- Read the exact archive location selected at elaboration for each active version.
+The kernel still binds the archived quotation to the selected authored tree. -/
+private def RetainedSource.fromResolvedPrints {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (family : CnLaw.Edition.Family Edition) (article : CnLaw.ArticleId)
+    (locations : Array (String × String × String)) (conclusion scopeNote : String)
+    (evaluate : Edition → ClauseTree Component → Option Value) :
+    RetainedSource Edition Component Value :=
+  ⟨fun edition => do
+      let reference ← family.reference? edition
+      let (_, paragraph, quotation) ← locations.binSearch (reference.key, "", "") printedLocationOrder
+      let source := CnLaw.LawSource.SourceText.inEdition reference article paragraph quotation
       return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote },
    evaluate⟩
 
@@ -3378,6 +3406,11 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
     (result : TSyntax `term) : MacroM (TSyntax `term) := do
   let tree ← MonadQuotation.addMacroScope `selectedTree
   let tree := mkIdent tree
+  let index := mkIdent (← MonadQuotation.addMacroScope `selectedAnchors)
+  let readLocal (word : NamedModelWord) : MacroM (TSyntax `term) := do
+    let some anchor := word.anchor | Macro.throwErrorAt word.name "selected words require a typed slot"
+    let bound := word.bound
+    `(ClauseTree.localIndexedValueAt $index $anchor $bound)
   let edition := mkIdent (← MonadQuotation.addMacroScope `selectedEdition)
   let mut body := result
   let mut names := NameSet.empty
@@ -3414,11 +3447,11 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
             Macro.throwErrorAt word.name "a selected member needs one unique anchored role"
           grouped := grouped.insert key
           let localName := word.name
-          let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
+          let reader ← readLocal word
           present ← `(do
-            let $localName ← ($reader $tree).join
+            let $localName ← ($reader).join
             ($present:term))
-          absent ← `($absent && ($reader $tree).any (·.isNone))
+          absent ← `($absent && ($reader).any (·.isNone))
         body ← `(do
           let $id ← (if $active then Option.map some $present
             else if $absent then some none else none)
@@ -3432,8 +3465,8 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
         if word.anchor.isNone || grouped.contains key then
           Macro.throwErrorAt word.name "a selected member needs one unique anchored role"
         grouped := grouped.insert key
-        let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
-        readers := readers.push (← `($reader $tree))
+        let reader ← readLocal word
+        readers := readers.push reader
       body ← `(do
         let $id ← ([$readers,*].mapM id).map List.reduceOption
         guard ((!List.isEmpty $id) == $active)
@@ -3441,15 +3474,16 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
   for word in words.reverse do
     if grouped.contains word.name.getId then continue
     if word.anchor.isNone then Macro.throwErrorAt word.name "selected words require a typed slot"
-    let reader := mkIdentFrom word.name (word.bound.getId.appendAfter "AtNode")
+    let reader ← readLocal word
     let id := word.name
     body ← `(do
-      let $id ← ($reader $tree).join
+      let $id ← ($reader).join
       ($body:term))
   `(fun $edition $tree => do
       guard ((($syntaxAt $edition).join).any fun expected =>
         expected.layout.requiredAnchors == ($tree).layout.requiredAnchors &&
         ClauseTree.grammar expected == ClauseTree.grammar $tree)
+      let $index := ($tree).localAnchorIndex
       ($body:term))
 
 -- Lower only the changed native spine. Unaffected children still
@@ -3517,6 +3551,45 @@ syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
   (" history_suffixes " term:max)? (" locate_sources " term:max)?
   " where " articleSentenceSpec+ : command
+
+/-- Emit the address selected by exact archive lookup as a small literal.
+The lookup must succeed and agree across sentences; typed retained coverage still
+checks the selected tree and archive source at every claimed edition. -/
+private def emitInferredArticleId (decl : Lean.Name) (found expected : Option CnLaw.ArticleId) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let some article := found | throwError "missing or ambiguous printed article source"
+  if expected.any (· != article) then
+    throwError "inconsistent printed article source"
+  let value ← match article.extension with
+    | .plain => `(CnLaw.ArticleId.ordinary $(quote article.base))
+    | .inserted suffix _ => `(CnLaw.ArticleId.inserted $(quote article.base) $(quote suffix))
+    | .dotted digits _ => `(CnLaw.ArticleId.dotted $(quote article.base) $(quote digits))
+  let id := mkIdent decl
+  Lean.Elab.Command.elabCommand (← `(private def $id:ident : CnLaw.ArticleId := $value))
+
+/-- Use the existing exact and ambiguity-rejecting archive reader before emitting
+a small indexed table. Every row retains its own edition and printed location. -/
+private def emitPrintedLocations (decl : Lean.Name)
+    (locations : Option (List (String × String × String))) : Lean.Elab.Command.CommandElabM Unit := do
+  let some locations := locations
+    | throwError "missing or ambiguous printed sentence source"
+  unless (locations.map Prod.fst).eraseDups.length == locations.length do
+    throwError "duplicate printed sentence edition"
+  let rows ← (locations.mergeSort (fun a b => !printedLocationOrder b a)).toArray.mapM
+    fun (edition, paragraph, quotation) =>
+      `(($(quote edition), $(quote paragraph), $(quote quotation)))
+  let id := mkIdent decl
+  Lean.Elab.Command.elabCommand (← `(private def $id:ident : Array (String × String × String) := #[$rows,*]))
+
+private def printedLocations {Edition : Type} [DecidableEq Edition]
+    (family : CnLaw.Edition.Family Edition) (archive : CnLaw.LawSource.PrintedSentenceIndex)
+    (article : CnLaw.ArticleId) (syntaxAt : RetainedNode Edition ReviewTypeBinding)
+    (editions : List Edition) : Option (List (String × String × String)) :=
+  let locator := RetainedSource.fromPrintedTree (Value := Unit) family archive article syntaxAt "" ""
+    (fun _ _ => none)
+  editions.mapM fun edition => do
+    let reading ← locator.readingAt edition
+    return (reading.source.provision.edition, reading.source.provision.paragraph, reading.source.quotation)
 
 private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
     (last : Option (TSyntax `term)) : MacroM (TSyntax `term) :=
@@ -3795,9 +3868,8 @@ macro_rules
                 Macro.throwErrorAt mapping "cannot resolve a unique edition registry"
               let archive := mkCIdentFrom mapping (owner.getPrefix.str "articleSentenceIndex")
               let evaluate ← selectedEvaluator editions retainedSyntax words selected model
-              if let some n := article then
-                `(RetainedSource.fromPrintedTree $family $archive (.ordinary $n)
-                  $retainedSyntax $conclusion $scope $evaluate)
+              let resolved ← if let some n := article then
+                `(CnLaw.ArticleId.ordinary $n)
               else
                 -- Opaque legacy alternatives still require an explicit source.
                 for child in children do
@@ -3806,14 +3878,18 @@ macro_rules
                 let found := mkIdentFrom mapping (mapping.getId.str "printedArticle")
                 clauseCommands := clauseCommands.push (← `(
                   private def $found := RetainedNode.printedArticle? $family $archive $editions $retainedSyntax))
-                let anchor := inferredArticle.getD found
-                inferredArticle := some anchor
+                let resolved := mkIdentFrom mapping (mapping.getId.str "resolvedPrintedArticle")
+                let expected ← match inferredArticle with
+                  | some previous => `(some $previous)
+                  | none => `(none)
+                inferredArticle := some resolved
                 clauseCommands := clauseCommands.push (← `(
-                  run_cmd do
-                    unless ($found).isSome && $found == $anchor do
-                      throwError "missing, ambiguous or inconsistent printed article source"))
-                `(RetainedSource.fromPrintedTree $family $archive (($found).get (by decide +kernel))
-                  $retainedSyntax $conclusion $scope $evaluate)
+                  run_cmd emitInferredArticleId $(quote resolved.getId) $found $expected))
+                `($resolved)
+              let locations := mkIdentFrom mapping (mapping.getId.str "printedLocations")
+              clauseCommands := clauseCommands.push (← `(
+                run_cmd emitPrintedLocations $(quote locations.getId) (printedLocations $family $archive $resolved $retainedSyntax $editions)))
+              `(RetainedSource.fromResolvedPrints $family $resolved $locations $conclusion $scope $evaluate)
             | _ =>
               if subjectGroup.isSome then
                 `(RetainedSource.forGrammar $retainedSyntax $history)

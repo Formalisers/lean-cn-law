@@ -451,3 +451,22 @@ formalized_article reordered retained_from .amended2004 where
 #guard (qualities.termOccurrencesAt .amended2018).all (!·.declaresTerm)
 
 end ReorderedModifiers
+
+namespace ResolvedPrintedLocations
+
+abbrev family := editionFamily
+def articleSentenceIndex : LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001",
+    [(4, [("档案文字。", [(["2004-03-14"], "1"), (["2018-03-11"], "2")])])]⟩
+
+-- 同文异款仍按对应版次保留各自的档案位置。
+formalized_article differentPositions retained_from .amended2004 in family with_windows articleEditionDefaults.windows where
+  | S sameText source ({ conclusion := "同文异款。", scopeNote := "档案定位回归。", value := some () })
+    | NOUN "档案文字"
+    | PUNCT "。"
+
+#guard (sameText.readingAt .amended2004).any fun r => r.source.provision.paragraph == "1"
+#guard (sameText.readingAt .amended2018).any fun r => r.source.provision.paragraph == "2"
+#guard (sameText.readingAt .amended1999).isNone
+
+end ResolvedPrintedLocations
