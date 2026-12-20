@@ -35,38 +35,45 @@ open CnLaw.TemporalValidity (Day ProvisionWindow)
 /-! ## 第29条：国家的武装力量类别 -/
 
 /-- 不把武装力量这一宪法概念等同于某一个具名组织或具体行动指令。 -/
-@[legal_model] def armedForcesType : OrgType := ⟨"prc.armed_forces"⟩
+@[legal_model,
+  deprecated "Use the organization term and reading at NationalDefense.armedForcesBelong." (since := "2026-12-20")] def armedForcesType : OrgType := ⟨"prc.armed_forces"⟩
 
-@[legal_model] def armedForcesIdentity : LegalModel OrgType :=
+@[legal_model,
+  deprecated "Use the organization term and reading at NationalDefense.armedForcesBelong." (since := "2026-12-20")] def armedForcesIdentity : LegalModel OrgType :=
   ⟨{ source := constitutionFamily.source .amended2018 29 "1" "中华人民共和国的武装力量属于人民。它的任务是巩固国防，抵抗侵略，保卫祖国，保卫人民的和平劳动，参加国家建设事业，努力为人民服务。"
      methods := [.literal]
      conclusion := "武装力量属于人民，是本条概括的组织类别。"
      scopeNote := "不从此条推出某具体单位、具体行动或个人权限。" }, armedForcesType⟩
 
-@[legal_model, legal_organization] def armedForcesNames : IdentityNames armedForcesIdentity :=
+@[legal_model, legal_organization,
+  deprecated "Use the organization term and reading at NationalDefense.armedForcesBelong." (since := "2026-12-20")] def armedForcesNames : IdentityNames armedForcesIdentity :=
   ⟨["中华人民共和国的武装力量","武装力量"], by decide, by decide, by decide, false, []⟩
 
 /-! ## 第29条：武装力量归属、宪法任务与国家建设职责
 下列只表示宪法的抽象组织性质和任务类别，不推断任何现实行动、
 部署、命令、执法权或具体机关的合法授权。 -/
-@[legal_model, legal_non_action] inductive ArmedForcesPurpose where
+@[legal_model, legal_non_action,
+  deprecated "Use NationalDefense.armedForcesBelong and NationalDefense.constitutionalMissions." (since := "2026-12-20")] inductive ArmedForcesPurpose where
   | belongsToPeople | consolidateDefense | resistAggression | protectCountry
   | protectPeacefulLabor | nationalConstruction | servePeople
   deriving DecidableEq
 
-@[legal_model] def armedForcesPurposes : LegalModel (List ArmedForcesPurpose) :=
+@[legal_model,
+  deprecated "Use NationalDefense.armedForcesBelong and NationalDefense.constitutionalMissions." (since := "2026-12-20")] def armedForcesPurposes : LegalModel (List ArmedForcesPurpose) :=
   ⟨{ source := armedForcesIdentity.reading.source
      methods := [.literal],conclusion := "武装力量归属人民并承担六项明示宪法任务。"
      scopeNote := "只表示条文明示任务类别，不把任务当作现实军事行动或具体权限。" },
     [.belongsToPeople,.consolidateDefense,.resistAggression,.protectCountry,.protectPeacefulLabor,.nationalConstruction,.servePeople]⟩
 
-@[legal_model] def armedForcesPurposesMapping : EnumerationMapping armedForcesPurposes :=
+@[legal_model,
+  deprecated "Use NationalDefense.armedForcesBelong and NationalDefense.constitutionalMissions." (since := "2026-12-20")] def armedForcesPurposesMapping : EnumerationMapping armedForcesPurposes :=
   { entries := [("中华人民共和国的武装力量属于人民",[.belongsToPeople]),
       ("它的任务是巩固国防",[.consolidateDefense]),("抵抗侵略",[.resistAggression]),
       ("保卫祖国",[.protectCountry]),("保卫人民的和平劳动",[.protectPeacefulLabor]),
       ("参加国家建设事业",[.nationalConstruction]),("努力为人民服务",[.servePeople])] }
 
-@[norm_projection] def armedForcesPurposesProjection : EnumerationProjection armedForcesPurposes :=
+@[norm_projection,
+  deprecated "Use NationalDefense.armedForcesBelong and NationalDefense.constitutionalMissions." (since := "2026-12-20")] def armedForcesPurposesProjection : EnumerationProjection armedForcesPurposes :=
   { relation := .purpose,actor := "中华人民共和国的武装力量",prerequisites := [],auditModelOmissions := true
     decode := fun text => do
       let [ownership,tasks] := text.splitOn "。" | none
@@ -74,22 +81,41 @@ open CnLaw.TemporalValidity (Day ProvisionWindow)
       let list ← decodeCoveredClauses "，" armedForcesPurposesMapping.decode tasks
       return owner ++ list }
 
-@[legal_model, legal_non_action] inductive DefenseConstructionGoal where
+@[legal_model, legal_non_action,
+  deprecated "Use the construction targets at NationalDefense.buildDefenseInstitutions." (since := "2026-12-20")] inductive DefenseConstructionGoal where
   | revolutionary | modern | regular | strengthenedDefense
   deriving DecidableEq
 
-@[legal_model] def defenseConstructionGoals : LegalModel (List DefenseConstructionGoal) :=
+@[legal_model,
+  deprecated "Use the construction targets at NationalDefense.buildDefenseInstitutions." (since := "2026-12-20")] def defenseConstructionGoals : LegalModel (List DefenseConstructionGoal) :=
   ⟨{ source := constitutionFamily.source .amended2018 29 "2" "国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量。"
      methods := [.literal],conclusion := "国家加强武装力量三方面建设，增强国防力量。"
      scopeNote := "宪法建设职责的抽象范围，不预设具体手段或现实现状。" },
     [.revolutionary,.modern,.regular,.strengthenedDefense]⟩
 
-@[legal_model] def defenseConstructionGoalsMapping : EnumerationMapping defenseConstructionGoals :=
+@[legal_model,
+  deprecated "Use the construction targets at NationalDefense.buildDefenseInstitutions." (since := "2026-12-20")] def defenseConstructionGoalsMapping : EnumerationMapping defenseConstructionGoals :=
   { entries := [("国家加强武装力量的革命化、现代化、正规化的建设，增强国防力量",
     [.revolutionary,.modern,.regular,.strengthenedDefense])] }
 
-@[norm_projection] def defenseConstructionGoalsProjection : EnumerationProjection defenseConstructionGoals :=
+@[norm_projection,
+  deprecated "Use the construction targets at NationalDefense.buildDefenseInstitutions." (since := "2026-12-20")] def defenseConstructionGoalsProjection : EnumerationProjection defenseConstructionGoals :=
   { relation := .duty,actor := "国家",prerequisites := [],auditModelOmissions := true
     decode := fun text => defenseConstructionGoalsMapping.decode ("国家" ++ text) }
+
+attribute [deprecated "Use NationalDefense.armedForcesBelong and NationalDefense.constitutionalMissions." (since := "2026-12-20")]
+  ArmedForcesPurpose.belongsToPeople
+  ArmedForcesPurpose.consolidateDefense
+  ArmedForcesPurpose.resistAggression
+  ArmedForcesPurpose.protectCountry
+  ArmedForcesPurpose.protectPeacefulLabor
+  ArmedForcesPurpose.nationalConstruction
+  ArmedForcesPurpose.servePeople
+
+attribute [deprecated "Use the construction targets at NationalDefense.buildDefenseInstitutions." (since := "2026-12-20")]
+  DefenseConstructionGoal.revolutionary
+  DefenseConstructionGoal.modern
+  DefenseConstructionGoal.regular
+  DefenseConstructionGoal.strengthenedDefense
 
 end CnLaw.Semantics.Constitution.StateInstitutions
