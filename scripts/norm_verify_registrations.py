@@ -1026,29 +1026,99 @@ _NON_LITERAL_REGISTERED_PATTERNS = (
     re.compile(r'LawIdentity\.registered\b(?!\s*")'),
     re.compile(r'(?:\blaw\s*:=|\bLawIdentity\s*:=|Provision\.mk|⟨)\s*(?:\(\s*)*\.registered\b(?!\s*")'),
     re.compile(r'(?<![\w.])\.registered\b(?!\s*")[^,⟩:=]*:\s*(?:\w+\.)*LawIdentity\b'),
-    re.compile(r'(?:CnLaw\.Edition\.|Edition\.)?Reference\.mk\b(?!\s*")'),
-    re.compile(r':\s*(?:CnLaw\.)?Edition\.Reference\b[^;\n]*:=\s*(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*⟨\s*(?!")'),
+    re.compile(r'(?:CnLaw\.Edition\.|Edition\.)?(?:Reference|Version|Family)\.mk\b(?!\s*")'),
+    re.compile(
+        r':\s*(?:CnLaw\.)?Edition\.(?:Reference|Version|Family)\b(?:\s+[A-Za-z0-9_.\(\)]+)*\s*:=\s*'
+        r'(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*(?:⟨\s*(?!(?:"(?:\\.|[^"\\\r\n])*"\s*,))|\.mk\b(?!\s*"))'
+    ),
+    re.compile(
+        r':\s*(?:CnLaw\.)?Edition\.(?:Reference|Version|Family)\b(?:\s+[A-Za-z0-9_.\(\)]+)*\s*:=\s*by\b'
+        r'(?!\s+(?:exact|refine)\s+(?:\(\s*)*(?:⟨\s*"(?:\\.|[^"\\\r\n])*"\s*,|\{[^}]*\binstrument\s*:=\s*"(?:\\.|[^"\\\r\n])*"\s*[,;}\n]|\.?mk\s+"))'
+    ),
 )
 _DOT_REGISTERED_NON_LITERAL_RE = re.compile(r'(?<![\w.])\.registered\b(?!\s*")')
 _LOCAL_REGISTERED_CTOR_RE = re.compile(r"(?:^\s*|\binductive\b[^\n]*)\|\s*registered\b", re.MULTILINE)
 _LAW_SOURCE_CONTEXT_RE = re.compile(
     r"\b(?:LawIdentity|LawSource|Provision|SourceText|LegalModel|legal_model)\b"
 )
-_INSTRUMENT_ASSIGN_RE = re.compile(r"\binstrument\s*:=\s*([^\s,}\n]+)")
+_OPEN_LAW_IDENTITY_RE = re.compile(r"\b(?:open|export|namespace)\b[^\n;]*\bLawIdentity\b")
+_OPEN_LAW_IDENTITY_RENAMING_RE = re.compile(r"\b(?:open|export)\b[^\n;]*\bLawIdentity\b[^\n;]*\brenaming\b")
+_OPEN_EDITION_RE = re.compile(r"\b(?:open|export|namespace)\b[^\n;]*\bEdition\b")
+_OPEN_EDITION_REF_RE = re.compile(r"\b(?:open|export|namespace)\b[^\n;]*\bEdition\.(?:Reference|Version|Family)\b")
+_OPEN_BARE_REF_RE = re.compile(r"\b(?:open|export|namespace)\b[^\n;]*\b(?:Reference|Version|Family)\b")
+_OPEN_REF_RENAMING_RE = re.compile(
+    r"\b(?:open|export)\b[^\n;]*\b(?:Edition\.)?(?:Reference|Version|Family)\b[^\n;]*\brenaming\b"
+)
+_OPEN_CLAUSE_RE = re.compile(
+    r"\b(?:open|export|namespace)\b[^\n;]*?(?:\([^)]*\))?[^\n;]*?(?:\bin\b|;|$)",
+    re.MULTILINE,
+)
+_BARE_REGISTERED_NON_LITERAL_RE = re.compile(r'(?<![\w.])registered\b(?!\s*")')
+_BARE_MK_NON_LITERAL_RE = re.compile(r'(?<![\w.])mk\b(?!\s*")')
+_BARE_REF_ANON_NON_LITERAL_RE = re.compile(
+    r':\s*(?:Reference|Version|Family)\b(?:\s+[A-Za-z0-9_.\(\)]+)*\s*:=\s*'
+    r'(?:(?:(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*(?:⟨\s*(?!(?:"(?:\\.|[^"\\\r\n])*"\s*,))|\.mk\b(?!\s*")))'
+    r'|(?:by\b(?!\s+(?:exact|refine)\s+(?:\(\s*)*(?:⟨\s*"(?:\\.|[^"\\\r\n])*"\s*,|\{[^}]*\binstrument\s*:=\s*"(?:\\.|[^"\\\r\n])*"\s*[,;}\n]|\.?mk\s+"))))'
+)
+_EDITION_INSTRUMENT_CONTEXT_RE = re.compile(
+    r"\b(?:Edition|Reference|Version|Family|legal_edition_family)\b"
+)
+_INSTRUMENT_ASSIGN_RE = re.compile(r"\binstrument\s*:=\s*([^,;}\n]+)")
+_EXACT_STRING_LITERAL_RE = re.compile(r'"(?:\\.|[^"\\\r\n])*"')
 
 
-def has_non_literal_registration(code: str) -> bool:
-    """Use the same conservative constructor checks on base and HEAD Lean code.
+def has_non_literal_registration(
+    code: str,
+    known_generated_syms: set[str] | None = None,
+) -> bool:
+    """Shared fail-closed dynamic law-source detector for base text scans and HEAD closures.
 
-    Any `.registered` not immediately followed by a string literal falls back conservatively
-    (`True`) unless the module declares its own local `| registered` domain constructor AND
-    contains no law-source types (`LawIdentity`, `LawSource`, `Provision`, `SourceText`,
-    `LegalModel`, `legal_model`).
+    Returns ``True`` (forcing full registered-source / full-leaf fallback) whenever Lean code
+    constructs ``LawIdentity.registered`` or ``Edition.{Reference,Version,Family}`` from a
+    non-literal expression:
+    - Qualified, anonymous, tactic, or dot-notation ``.registered`` without an immediate string
+      literal (unless the module declares its own local ``| registered`` domain constructor AND
+      contains no law-source types).
+    - Opened/exported/namespaced ``LawIdentity`` constructors (e.g. ``open
+      CnLaw.LawSource.LawIdentity (registered)`` followed by non-literal ``registered s`` or
+      ``renaming``).
+    - Explicit ``Edition.{Reference,Version,Family}`` record/``where``/update literals
+      (``{ instrument := s, key := k }``) or anonymous/opened constructors with non-literal
+      ``instrument`` (allowing only standalone string literals or
+      ``<known_generated_sym>.instrument``).
     """
     if any(pattern.search(code) for pattern in _NON_LITERAL_REGISTERED_PATTERNS):
         return True
     if _DOT_REGISTERED_NON_LITERAL_RE.search(code):
         if not _LOCAL_REGISTERED_CTOR_RE.search(code) or _LAW_SOURCE_CONTEXT_RE.search(code):
+            return True
+    stripped_opens: str | None = None
+    if _OPEN_LAW_IDENTITY_RE.search(code):
+        if _OPEN_LAW_IDENTITY_RENAMING_RE.search(code):
+            return True
+        stripped_opens = _OPEN_CLAUSE_RE.sub(" ", code)
+        if _BARE_REGISTERED_NON_LITERAL_RE.search(stripped_opens):
+            return True
+    has_open_edition = bool(_OPEN_EDITION_RE.search(code))
+    if has_open_edition:
+        if _BARE_REF_ANON_NON_LITERAL_RE.search(code):
+            return True
+    if _OPEN_EDITION_REF_RE.search(code) or (has_open_edition and _OPEN_BARE_REF_RE.search(code)):
+        if _OPEN_REF_RENAMING_RE.search(code):
+            return True
+        if stripped_opens is None:
+            stripped_opens = _OPEN_CLAUSE_RE.sub(" ", code)
+        if _BARE_MK_NON_LITERAL_RE.search(stripped_opens):
+            return True
+    if _EDITION_INSTRUMENT_CONTEXT_RE.search(code):
+        for match in _INSTRUMENT_ASSIGN_RE.finditer(code):
+            rhs = match.group(1).strip()
+            if _EXACT_STRING_LITERAL_RE.fullmatch(rhs):
+                continue
+            if known_generated_syms is not None and rhs.endswith(".instrument"):
+                base = rhs[:-len(".instrument")].rsplit(".", 1)[-1]
+                if base in known_generated_syms:
+                    continue
             return True
     return False
 
@@ -1058,19 +1128,7 @@ def _has_unresolved_dynamic_law_identity(
     known_generated_syms: set[str],
 ) -> bool:
     """Detect non-literal `LawIdentity.registered` / `Edition.Reference` / `Family.instrument`."""
-    if has_non_literal_registration(code):
-        return True
-    if "Family" in code or "legal_edition_family" in code:
-        for match in _INSTRUMENT_ASSIGN_RE.finditer(code):
-            rhs = match.group(1).strip()
-            if rhs.startswith('"') or rhs.startswith("."):
-                continue
-            if rhs.endswith(".instrument"):
-                base = rhs[:-len(".instrument")].rsplit(".", 1)[-1]
-                if base in known_generated_syms:
-                    continue
-            return True
-    return False
+    return has_non_literal_registration(code, known_generated_syms)
 
 
 def referenced_laws_in_closure(

@@ -539,6 +539,112 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
                 )
             )
 
+            # Opened LawIdentity constructor & explicit Edition.Reference record literal in standalone
+            # modules MUST return None on BOTH base text scan and closure, keeping all registered
+            # sources in structural conformance while preserving literal scoping & local enum contrasts.
+            single_source = [s for s in sources if s["law"] == "cn_04_026"][:1]
+            self.assertEqual(len(single_source), 1)
+            open_ctor_code = (
+                "import CnLaw.Kernel.LawSource\n"
+                "open CnLaw.LawSource\n"
+                "open CnLaw.LawSource.LawIdentity (registered)\n"
+                "def makeId (s : String) : LawIdentity := registered s\n"
+            )
+            ref_record_code = (
+                "import CnLaw.Kernel.Edition\n"
+                "def mkRef (s k : String) : CnLaw.Edition.Reference :=\n"
+                "  { instrument := s, key := k }\n"
+            )
+            ref_where_code = (
+                "import CnLaw.Kernel.Edition\n"
+                "def mkRef (s k : String) : CnLaw.Edition.Reference where\n"
+                "  instrument := s\n"
+                "  key := k\n"
+            )
+            ref_concat_code = (
+                "import CnLaw.Kernel.Edition\n"
+                'def mkRef (k : String) : CnLaw.Edition.Reference :=\n'
+                '  { instrument := "cn_04_" ++ "026", key := k }\n'
+            )
+            open_edition_anon_code = (
+                "import CnLaw.Kernel.Edition\n"
+                "open CnLaw.Edition\n"
+                "def mkRef (s k : String) : Reference :=\n"
+                "  ⟨s, k⟩\n"
+            )
+            for mod_tail, snippet in (
+                ("OpenCtorDyn", open_ctor_code),
+                ("RefRecordDyn", ref_record_code),
+                ("RefWhereDyn", ref_where_code),
+                ("RefConcatDyn", ref_concat_code),
+                ("OpenEditionAnonDyn", open_edition_anon_code),
+            ):
+                with self.subTest(dynamic_form=mod_tail):
+                    (tmp_root / f"CnLaw/Semantics/Topic/{mod_tail}.lean").write_text(
+                        snippet, encoding="utf-8"
+                    )
+                    self.assertIsNone(nv._scan_text_for_laws(snippet, {}, check_dynamic=True))
+                    closure_res = nvr.referenced_laws_in_closure(
+                        [f"CnLaw.Semantics.Topic.{mod_tail}"],
+                        single_source,
+                        root=tmp_root,
+                    )
+                    self.assertIsNone(closure_res)
+                    all_imports, all_values, _ = csc.structural_snapshot_inputs(
+                        relevant_laws=closure_res,
+                        registrations=regs,
+                    )
+                    self.assertIn("CnLawNational.S.Administrative.S026", all_imports)
+                    self.assertIn("CnLawNational.S.Economic.S002", all_imports)
+                    self.assertIn("cn_04_026", all_values)
+                    self.assertIn("cn_05_002", all_values)
+
+            # Positive contrasts: literal opened constructor & literal Edition.Reference record
+            # still scope strictly to {"cn_04_026"} and filter structural_snapshot_inputs.
+            open_ctor_lit = (
+                "import CnLaw.Kernel.LawSource\n"
+                "open CnLaw.LawSource\n"
+                "open CnLaw.LawSource.LawIdentity (registered)\n"
+                'def okId : LawIdentity := registered "cn_04_026"\n'
+            )
+            ref_record_lit = (
+                "import CnLaw.Kernel.Edition\n"
+                "def okRef : CnLaw.Edition.Reference :=\n"
+                '  { instrument := "cn_04_026", key := "2021-07-15" }\n'
+            )
+            commented_dyn = (
+                "-- open CnLaw.LawSource.LawIdentity (registered)\n"
+                "-- def bad (s : String) : LawIdentity := registered s\n"
+                "-- { instrument := s, key := k }\n"
+                'def okLaw := "cn_04_026"\n'
+            )
+            for mod_tail, snippet in (
+                ("OpenCtorLit", open_ctor_lit),
+                ("RefRecordLit", ref_record_lit),
+                ("CommentedDyn", commented_dyn),
+            ):
+                with self.subTest(literal_form=mod_tail):
+                    (tmp_root / f"CnLaw/Semantics/Topic/{mod_tail}.lean").write_text(
+                        snippet, encoding="utf-8"
+                    )
+                    self.assertEqual(
+                        nv._scan_text_for_laws(snippet, {}, check_dynamic=True),
+                        {"cn_04_026"},
+                    )
+                    scoped_res = nvr.referenced_laws_in_closure(
+                        [f"CnLaw.Semantics.Topic.{mod_tail}"],
+                        single_source,
+                        root=tmp_root,
+                    )
+                    self.assertEqual(scoped_res, {"cn_04_026"})
+                    scoped_imports, scoped_values, _ = csc.structural_snapshot_inputs(
+                        relevant_laws=scoped_res,
+                        registrations=regs,
+                    )
+                    self.assertEqual(scoped_imports, ["CnLawNational.S.Administrative.S026"])
+                    self.assertIn("cn_04_026", scoped_values)
+                    self.assertNotIn("cn_05_002", scoped_values)
+
     def test_parenthesized_law_identity_and_topic_part_are_not_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

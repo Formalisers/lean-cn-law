@@ -1175,6 +1175,127 @@ class NormVerifyShardingTest(unittest.TestCase):
                 {"cn_04_026"},
             )
 
+    def test_open_ctor_and_edition_ref_record_fallback_selects_all_leaves(self) -> None:
+        """Opened LawIdentity constructor and explicit Edition.Reference record literal must return
+        None in both base scanning and closure resolution, causing incremental leaf selection to
+        include all generated leaves while literal `"cn_04_026"` stays scoped to its single leaf."""
+        open_ctor_dyn = (
+            "import CnLaw.Kernel.LawSource\n"
+            "open CnLaw.LawSource\n"
+            "open CnLaw.LawSource.LawIdentity (registered)\n"
+            "def makeId (s : String) : LawIdentity := registered s\n"
+        )
+        ref_record_dyn = (
+            "import CnLaw.Kernel.Edition\n"
+            "def mkRef (s k : String) : CnLaw.Edition.Reference :=\n"
+            "  { instrument := s, key := k }\n"
+        )
+        open_ctor_lit = (
+            "import CnLaw.Kernel.LawSource\n"
+            "open CnLaw.LawSource\n"
+            "open CnLaw.LawSource.LawIdentity (registered)\n"
+            'def okId : LawIdentity := registered "cn_04_026"\n'
+        )
+        ref_record_lit = (
+            "import CnLaw.Kernel.Edition\n"
+            "def okRef : CnLaw.Edition.Reference :=\n"
+            '  { instrument := "cn_04_026", key := "2021-07-15" }\n'
+        )
+        local_instrument_enum = (
+            "inductive InstKind | provincialLocalRegulation\n"
+            "structure LocalDoc where instrument : InstKind\n"
+            "def d : LocalDoc := { instrument := .provincialLocalRegulation }\n"
+        )
+
+        self.assertIsNone(nv._scan_text_for_laws(open_ctor_dyn, {}, check_dynamic=True))
+        self.assertIsNone(nv._scan_text_for_laws(ref_record_dyn, {}, check_dynamic=True))
+        self.assertEqual(nv._scan_text_for_laws(open_ctor_lit, {}, check_dynamic=True), {"cn_04_026"})
+        self.assertEqual(nv._scan_text_for_laws(ref_record_lit, {}, check_dynamic=True), {"cn_04_026"})
+        self.assertEqual(nv._scan_text_for_laws(local_instrument_enum, {}, check_dynamic=True), set())
+
+        regs = {
+            "sources": [
+                {
+                    "declaration": "NormSemanticsPilot.snapshot_cn_04_026",
+                    "owner": "CnLaw.Generated.Administrative.S026.NormVerify",
+                    "law": "cn_04_026",
+                    "edition": "2021-01-22",
+                    "effective": "2021-07-15",
+                    "items": "CnLawNational.N.Administrative.S026.items",
+                    "statute": "CnLawNational.S.Administrative.S026.statute",
+                    "fingerprint": "CnLawNational.S.Administrative.S026.sha256",
+                    "sha256": "a" * 64,
+                },
+                {
+                    "declaration": "NormSemanticsPilot.snapshot_cn_05_002",
+                    "owner": "CnLaw.Generated.Economic.S002.NormVerify",
+                    "law": "cn_05_002",
+                    "edition": "2018-08-31",
+                    "effective": "2019-01-01",
+                    "items": "CnLawNational.N.Economic.S002.items",
+                    "statute": "CnLawNational.S.Economic.S002.statute",
+                    "fingerprint": "CnLawNational.S.Economic.S002.sha256",
+                    "sha256": "b" * 64,
+                },
+            ],
+            "groups": [
+                {
+                    "module": "CnLaw.Generated.Administrative.S026.NormVerify",
+                    "imports": [],
+                    "checks": [],
+                    "witnesses": [],
+                    "sources": ["NormSemanticsPilot.snapshot_cn_04_026"],
+                },
+                {
+                    "module": "CnLaw.Generated.Economic.S002.NormVerify",
+                    "imports": [],
+                    "checks": [],
+                    "witnesses": [],
+                    "sources": ["NormSemanticsPilot.snapshot_cn_05_002"],
+                },
+            ],
+        }
+        all_leaves = [
+            "CnLaw.Generated.Administrative.S026.NormVerify",
+            "CnLaw.Generated.Economic.S002.NormVerify",
+        ]
+
+        for label, snippet, expected_leaves in (
+            ("open_ctor_dyn", open_ctor_dyn, all_leaves),
+            ("ref_record_dyn", ref_record_dyn, all_leaves),
+            ("open_ctor_lit", open_ctor_lit, ["CnLaw.Generated.Administrative.S026.NormVerify"]),
+            ("ref_record_lit", ref_record_lit, ["CnLaw.Generated.Administrative.S026.NormVerify"]),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                tmp_root = Path(tmp)
+                (tmp_root / "CnLaw/Generated/Administrative/S026").mkdir(parents=True)
+                (tmp_root / "CnLaw/Generated/Economic/S002").mkdir(parents=True)
+                (tmp_root / "CnLaw/Semantics/Topic").mkdir(parents=True)
+                for leaf_rel in (
+                    "CnLaw/Generated/Administrative/S026/NormVerify.lean",
+                    "CnLaw/Generated/Economic/S002/NormVerify.lean",
+                ):
+                    (tmp_root / leaf_rel).write_text("\n".join(nv.HEADER) + "\n", encoding="utf-8", newline="\n")
+                (tmp_root / "CnLaw/Semantics/Topic/Seed.lean").write_text("-- seed\n", encoding="utf-8", newline="\n")
+
+                def git(*args: str) -> str:
+                    return subprocess.check_output(["git", *args], cwd=tmp_root, text=True, encoding="utf-8").strip()
+
+                git("init", "-q")
+                git("config", "user.name", "Test")
+                git("config", "user.email", "test@example.com")
+                git("add", "--", "CnLaw")
+                git("commit", "-qm", "base")
+                base_sha = git("rev-parse", "HEAD")
+
+                mod_path = tmp_root / "CnLaw/Semantics/Topic/NewModule.lean"
+                mod_path.write_text(snippet, encoding="utf-8", newline="\n")
+                git("add", "--", "CnLaw/Semantics/Topic/NewModule.lean")
+                git("commit", "-qm", label)
+
+                selected = nv.affected_generated_modules(regs, base_sha, root=tmp_root)
+                self.assertEqual(selected, expected_leaves)
+
 
 if __name__ == "__main__":
     unittest.main()
