@@ -9,7 +9,8 @@ import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from check_term_import_cycles import HeaderCache, PreviewBuffer, preview_buffers
 from lean_term_preview_protocol import (
@@ -65,7 +66,7 @@ class PreviewServer:
         parts = urlsplit(uri)
         if parts.scheme != "file" or parts.netloc:
             return None
-        path = Path(unquote(parts.path)).resolve()
+        path = Path(url2pathname(parts.path)).resolve()
         if path.suffix != ".lean" or not path.is_relative_to(self.root / "CnLaw"):
             return None
         return path.relative_to(self.root).as_posix()
