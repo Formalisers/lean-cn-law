@@ -75,13 +75,13 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 | `formalized_article`、`S`、缩进树、词性、依存及修饰标记 | 条文结构、节点身份及挂接由作者写在树上。内核用 Linglib 的词性、依存和树表示。审查可由结构唯一推导的标记时，用原文相同、挂接不同的正反例。 |
 | `retained_from`、`through` | 对词和短语采用相同的闭区间选择。句和条还确定下一级可用的已登记版别。已有词值和短语模型继续随所属节点选版。 |
 | `source` | 声明条、句、项或更深层的法源位置。改号或调位时可为同一节点登记多个版次地址。地址重复、缺失和窗口冲突须分别核验。 |
-| `model_word`、`model_phrase`、`root_field`、`root_time_field`、`exposes`、`as_value` | 作者在归属节点提供实际类型、值、句级角色或确需发布的字段。逐组核对哪些类型或投影已能由 Lean 推导。时点依赖、故意更名和对外复用的声明仍须有各自依据。 |
+| `model_word`、`model_phrase`、`root_field`、`root_time_field`、`exposes`、`as_value` | 作者在归属节点提供实际类型、值、句级角色或确需发布的字段。值已给出完整类型时，直接写 `model_phrase organs := exercise.channels`，无需再写 `List OrgRef`。依靠期望类型解析的匿名构造器或 `.purpose` 保留类型注解。时点依赖、故意更名和对外复用的声明各有依据。 |
 | `[]`、具名关系引用、短语关系及绑定注记 | 关系归于实际层级。父层关系唯一时从直接父节点取得。多关系、并列连接和跨句引用各有归属，保留同文错挂的反例。 |
 | `collect_selected`、`bind_selected` | 前者给出该版实际成员及树序，编号集合还保留项的位置。后者对所属短语内的有类型输入求值，拒绝借用旁支。同一类型能从用法唯一推出时，再核对能否省略类型声明。 |
 | `condition_input`、句头解释与局部复核注记、`node_competition%` | 作者提供事实来源、法律解释和必要的区分证书。句法及类型可提供字段归属和投影，证据是否可用与解释是否成立须分别核验。 |
 | `export_term`、`use_term`、分段词形、`models` | 术语定义与复用分别发生在归属节点。分段保留共享中心词及各自原文位置，模型关联和同版出处可由树导出的部分只生成一次。 |
 | `edition_family`、`edition_keys` | 法源登记提供版别身份、日期及有依据的历史别名。仅在登记层维护。 |
-| `inserted_from`、`at .retained`、`history_suffixes`、`with_windows`、`node_version`、`at_slot`、括号树、`register_term_models`、`reviewed_clause` | 分别检查在用条文、隔离夹具和旧入口。句级 `inserted_from` 目前仍有实际调用，须核首次出现的语义后再考虑迁移。旧调用被现有门禁冻结的，按已有迁移边界核对。 |
+| `inserted_from`、`at .retained`、`history_suffixes`、`with_windows`、`node_version`、`at_slot`、括号树、`register_term_models`、`reviewed_clause` | 分别检查在用条文、隔离夹具和旧入口。第一条用句级 `inserted_from` 登记首次新增。已有句子开始覆盖更晚版次时用 `retained_from`；沿用同一句而位置发生变化时登记 `source` 地址窗口。旧调用被现有门禁冻结的，按已有迁移边界核对。 |
 | 生成与审计入口 | `term_declaration_id%`、`formalized_node_id%`、`owned_organization_word%`、`index_shared_organization%`、`selected_scope%` 由生成路径或技术夹具使用。词典、复核投影和覆盖清单由导出命令生成；作者从正式树及已有查询取值。内核的法模型属性、`clause_field` 及机关名称登记另属兼容、证据或查询接口。 |
 
 每组迁移先写明作者少写了什么，再用同一输入比较各版原文、树、法源地址、术语、实际查询及导出。只合并解析或选版实现时，作者继续使用原有写法。

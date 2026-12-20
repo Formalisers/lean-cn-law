@@ -145,10 +145,9 @@ formalized_article article2
                   { explanation := "层级是范围的一部分；不凭该词枚举具体辖级。", value := .term level }
           , { description := "以地方为范围，覆盖被修饰的机关实际具有的各个层级；不固定为人大的层级清单。"
               formalization := fun node =>
-                model_phrase localLevels :
-                  (CnLaw.Objects.ObjectId × CnLaw.LegalModel.ScopeQuantifier) :=
+                model_phrase localLevels :=
                   (powerOrgans.localLevel, powerOrgans.levelQuantifier) =>
-                model_phrase localLevelAxes : (ObjectId × ObjectId × ScopeQuantifier) :=
+                model_phrase localLevelAxes :=
                   (powerOrgans.localLevel, powerOrgans.level, powerOrgans.levelQuantifier) => node }
         | NOUN "人民代表大会" =>
             model_word localCongressHead : OrgType := ⟨"prc.local_people_congress"⟩ =>
@@ -163,11 +162,10 @@ formalized_article article2
             model_phrase root_field exercise : (MediatedAction OrgRef) :=
               ⟨powerOrgans.actor, powerOrgans.action, powerOrgans.statePower,
                 [powerOrgans.npc, powerOrgans.localCongress]⟩ =>
-            model_phrase organs : (List OrgRef) := exercise.channels =>
-            model_phrase identificationOf :
-              (NKind × OrgId × ObjectId × List OrgRef) :=
+            model_phrase organs := exercise.channels =>
+            model_phrase identificationOf :=
               (powerOrgans.identification, powerOrgans.powerState.id, exercise.target, organs) =>
-            model_phrase exerciseThrough : (ObjectId → ObjectId → ObjectId → OrgRef → Bool) :=
+            model_phrase exerciseThrough :=
               exercise.matchesRoles => node }
     | PUNCT "。"
 
@@ -310,7 +308,7 @@ formalized_article article2
                      (publicManagement.manageSociety, publicManagement.socialAffairs)].contains (action, matter)
                 then some (managementContext (fun _ => evidence matter) (fun _ => evidence matter))
                 else none) =>
-            model_phrase affairsDomains : (List (ObjectId × List ObjectId)) :=
+            model_phrase affairsDomains :=
               [(publicManagement.economyCulture, [publicManagement.economyFacet, publicManagement.cultureFacet]),
                (publicManagement.socialAffairs, [publicManagement.socialFacet])] => node }
     | PUNCT "。"
