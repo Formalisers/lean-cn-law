@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from verification.check_architecture_imports import (
     check_imports, module_roles, require_frozen_semantics_test_paths, require_generic_imports,
-    require_production_test_boundary,
+    require_lean_semantics_sources, require_production_test_boundary,
 )
 
 
@@ -20,6 +20,20 @@ class ArchitectureImports(unittest.TestCase):
         self.assertEqual(module_roles(law, "formalized_article example where"), (True, False))
         self.assertEqual(module_roles(law, 'structure Evidence where\n  key : Nat'),
                          (False, False))
+
+    def test_semantics_rejects_python_verifiers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            moved = root / "CnLaw/Semantics/Example/Tests/Sources/check.py"
+            moved.parent.mkdir(parents=True)
+            moved.write_text("print('test')", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"Example/Tests/Sources/check\.py"):
+                require_lean_semantics_sources(root)
+            shared = root / "scripts/verification/check.py"
+            shared.parent.mkdir(parents=True)
+            moved.rename(shared)
+            require_lean_semantics_sources(root)
 
     def test_semantics_test_directory_rejects_additions_and_renames_into_it(self):
         with tempfile.TemporaryDirectory() as temp:

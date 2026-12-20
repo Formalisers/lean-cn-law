@@ -76,3 +76,17 @@ def addressable_editions(article):
                 "the paragraph-only renderer cannot derive item addresses"
             )
     return rows
+
+
+def sentence_source_evidence(article):
+    """Expose independently addressed sentences to the shared source checker."""
+    for row in addressable_editions(int(article)):
+        groups = []
+        if items := row.get("printed_items"):
+            groups.append({"paragraph": "1", "sentence": 1, "items": items})
+        yield {
+            "edition": row["edition"],
+            "paragraphs": [{"address": str(number), "sentences": plain_sentences(text)}
+                           for number, text in enumerate(row["paragraphs"], 1)],
+            "numbered_groups": groups,
+        }

@@ -159,6 +159,17 @@ def require_frozen_semantics_test_paths(base: str, root: Path = ROOT) -> None:
         raise ValueError("New paths are forbidden in tests/semantics/:\n" + "\n".join(added))
 
 
+def require_lean_semantics_sources(root: Path = ROOT) -> None:
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw/Semantics"],
+        cwd=root, text=True, encoding="utf-8",
+    )
+    python_sources = sorted({path for path in files.split("\0")
+                             if path.endswith(".py") and (root / path).is_file()})
+    if python_sources:
+        raise ValueError("Python verifiers belong outside CnLaw/Semantics:\n" + "\n".join(python_sources))
+
+
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--base", help="prevent adding exceptions to an existing baseline")
@@ -178,6 +189,7 @@ def main() -> None:
                           **groups}, ensure_ascii=False))
         return
 
+    require_lean_semantics_sources()
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean",
          *GENERIC_LEAN_ROOTS, *OTHER_LIBRARIES],
