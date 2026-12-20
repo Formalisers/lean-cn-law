@@ -95,7 +95,7 @@ def main():
         manifest = Path(directory) / "files.txt"
         manifest.write_text("\n".join(candidates), encoding="utf-8")
         data = subprocess.check_output(
-            ["lake", "env", "lean", str(ROOT / "tests/semantics/PrintArticleLayers.lean")],
+            ["lake", "env", "lean", str(ROOT / "scripts/verification/PrintArticleLayers.lean")],
             cwd=ROOT, text=True, encoding="utf-8", env={**os.environ, "CNLAW_ARTICLE_LAYER_INPUT": str(manifest)})
     if args.coverage_inventory:
         report_coverage_inventory(json.loads(data), strict=args.require_coverage)

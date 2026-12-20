@@ -118,7 +118,7 @@ class FakeTreeMixin:
 class ScopeClassificationTests(unittest.TestCase, FakeTreeMixin):
     def test_enumerated_advisories_do_not_exempt_unknown_tool_sources(self) -> None:
         self.assertEqual("advisory-programs", scope._classify_one(
-            "tests/semantics/PrintArticleLayers.lean", False))
+            "scripts/verification/PrintArticleLayers.lean", False))
         self.assertEqual("lean-tests", scope._classify_one("tests/semantics/DerivedTerminology.lean", False))
         self.assertIsNone(scope._classify_one("scripts/verification/NewUnreviewed.lean", False))
         self.assertIsNone(scope._classify_one("tests/NotInSuite.lean", False))

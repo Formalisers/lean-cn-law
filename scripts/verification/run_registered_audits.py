@@ -42,10 +42,17 @@ def registered_embedded_audits(*, root: Path = ROOT) -> list[Audit]:
 
 def registered_audits(tag: str | None = None, *, root: Path = ROOT) -> list[Audit]:
     audits = []
-    for path in sorted((root / "CnLaw" / "Semantics").glob("**/Tests/*.lean")):
-        first_line = path.read_text(encoding="utf-8").partition("\n")[0]
-        category = first_line.removeprefix("-- @audit-tag ") if first_line.startswith("-- @audit-tag ") else None
-        audits.append(Audit(path, category))
+    for path in sorted((root / "CnLaw" / "Semantics").rglob("*.lean")):
+        if not is_semantics_test(path, root):
+            continue
+        with path.open(encoding="utf-8") as source:
+            header = source.readline().strip()
+        if header == "-- @audit-support":
+            continue
+        prefix = "-- @audit-tag "
+        if not header.startswith(prefix) or not header.removeprefix(prefix).strip():
+            raise ValueError(f"Missing audit registration: {path.relative_to(root)}")
+        audits.append(Audit(path, header.removeprefix(prefix).strip()))
 
     if tag is not None:
         audits.extend(registered_embedded_audits(root=root))

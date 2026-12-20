@@ -1,3 +1,4 @@
+-- @audit-tag norm-projections
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy

@@ -29,7 +29,7 @@ AUDIT_FILE_NAME = "AxiomAudit.lean"
 NORM_VERIFY_SCOPE = "norm-verify"
 # Test and advisory executables, not sources of certified legal declarations.
 # Match known files only so an unrelated Lean object still fails the inventory.
-ADVISORY_PROGRAMS = {"tests/semantics/PrintArticleLayers.lean"}
+ADVISORY_PROGRAMS = {"scripts/verification/PrintArticleLayers.lean"}
 
 
 
@@ -184,9 +184,9 @@ SCOPES: dict[str, Scope] = {
                 "scripts/verification/verify.py checks and replays the draft-labor and "
                 "draft-schedule fixtures. "
                 "scripts/tests/test_creditor_revocation_deadline.py builds the imported bridge "
-                "and compiles tests/semantics/CreditorRevocationDeadline.lean; "
+                "and runs the registered creditor-revocation test; "
                 "scripts/tests/test_review_outputs.py builds the dependencies and checks "
-                "tests/semantics/ReviewOutputs.lean in the CI "
+                "the law-owned review-output fixtures in the CI "
                 "regression suite; scripts/tests/test_review_proof_bindings.py copies "
                 "tests/fixtures/review-proof/CnLaw/Fixture.lean into a scratch repository. "
                 "The verification runner executes tests/semantics/DerivedTerminology.lean; "

@@ -338,8 +338,12 @@ def discover_bindings(registrations: dict, all_models: bool = False,
                              for p in (ROOT / "CnLaw/Semantics").rglob("*.lean")
                              if "norm_projection" in (text := p.read_text(encoding="utf-8"))
                              or "formalized_article" in text}
-    model_modules = sorted(set(model_modules) | edition_owner_candidates(ROOT) | organization_owner_candidates(ROOT)
-                           | projection_candidates | review_modules | set(extra_modules or []))
+    from sync_registry import is_semantics_test
+    inferred = (set(model_modules) | edition_owner_candidates(ROOT) | organization_owner_candidates(ROOT)
+                | projection_candidates | set(extra_modules or []))
+    model_modules = sorted({module for module in inferred
+                            if not is_semantics_test(ROOT / source_path_for_module(module), ROOT)}
+                           | review_modules)
     # Parse a fresh copy for each caller, even if both gates read the same imports.
     records = [json.loads(line) for line in io.StringIO(scan(tuple(model_modules)))]
     for record in records:

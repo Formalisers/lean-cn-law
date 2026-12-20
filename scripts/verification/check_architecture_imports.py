@@ -119,6 +119,23 @@ def revision_graph(ref: str, registered_legacy: set[str]):
         return read_graph(tree, files, registered_legacy)
 
 
+def require_frozen_semantics_test_paths(base: str, root: Path = ROOT) -> None:
+    """Allow the old shared test directory to shrink without adding or renaming files into it."""
+    prefix = "tests/semantics/"
+    previous = subprocess.check_output(
+        ["git", "ls-tree", "-r", "-z", "--name-only", base, "--", prefix],
+        cwd=root, text=True, encoding="utf-8",
+    )
+    current = subprocess.check_output(
+        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", prefix],
+        cwd=root, text=True, encoding="utf-8",
+    )
+    added = sorted(path for path in set(current.split("\0")) - set(previous.split("\0"))
+                   if path and (root / path).is_file())
+    if added:
+        raise ValueError("New paths are forbidden in tests/semantics/:\n" + "\n".join(added))
+
+
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--base", help="prevent adding exceptions to an existing baseline")
@@ -146,6 +163,7 @@ def main() -> None:
              if path.endswith(".lean") and (ROOT / path).is_file()]
     frozen = json.loads((ROOT / FROZEN).read_text(encoding="utf-8"))
     if args.base:
+        require_frozen_semantics_test_paths(args.base)
         existing = subprocess.run(["git", "show", f"{args.base}:{FROZEN}"], cwd=ROOT,
                                   capture_output=True, text=True, encoding="utf-8")
         if existing.returncode == 0:

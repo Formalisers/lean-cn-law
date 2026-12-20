@@ -1,3 +1,4 @@
+-- @audit-tag retained-tree
 import CnLaw.Syntax.Article
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Editions

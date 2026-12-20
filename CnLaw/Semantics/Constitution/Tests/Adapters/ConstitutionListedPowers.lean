@@ -1,3 +1,4 @@
+-- @audit-support
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers
 import CnLaw.Kernel.LegalModel.EnumerationProjection
 import CnLaw.Semantics.Shared.ActionVocabulary

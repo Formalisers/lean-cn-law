@@ -1,3 +1,4 @@
+-- @audit-tag norm-syntax
 import CnLawNormVerify.SyntaxStructure
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 

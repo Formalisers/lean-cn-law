@@ -1,3 +1,4 @@
+-- @audit-tag authorization
 import CnLaw.Kernel.Organization.ArchiveAt
 import CnLaw.Semantics.Constitutional.Legislation.Promulgation
 

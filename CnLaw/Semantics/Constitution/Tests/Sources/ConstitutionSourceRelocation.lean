@@ -1,3 +1,4 @@
+-- @audit-tag source-lineage
 import CnLaw.Syntax.SentenceSource
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Syntax.Continuity

@@ -104,7 +104,7 @@ class ArticleBoundary(unittest.TestCase):
                         "CnLaw.Generated.Constitution.RetainedParagraphs",
                         "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],
                        cwd=ROOT, check=True)
-        source = (ROOT / "CnLaw/Semantics/Constitution/Tests/RetainedTree.lean").read_text(encoding="utf-8")
+        source = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text(encoding="utf-8")
         header = source.split("private def fixed", 1)[0]
         fixture = source.split("namespace IndexShadow\n", 1)[1].split("end IndexShadow", 1)[0]
         reverse = fixture.split('    | NOUN "团结"', 1)[0] + r'''    | NOUN collect_selected qualities
@@ -148,7 +148,7 @@ class ArticleBoundary(unittest.TestCase):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
                         "CnLaw.Generated.Constitution.RetainedParagraphs",
                         "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"], cwd=ROOT, check=True)
-        src = (ROOT / "CnLaw/Semantics/Constitution/Tests/RetainedTree.lean").read_text()
+        src = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text()
         body = src.split("namespace ReorderedModifiers\n", 1)[1].split("end ReorderedModifiers", 1)[0]
         declaration = body.split("#guard", 1)[0]
         header = src.split("private def fixed", 1)[0]

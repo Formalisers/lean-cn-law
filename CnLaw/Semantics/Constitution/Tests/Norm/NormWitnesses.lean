@@ -1,3 +1,4 @@
+-- @audit-tag norm-witnesses
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm
 import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions
@@ -18,9 +19,9 @@ import CnLawNational.N.Constitution.S001
 private abbrev provincialLegislationScopeSource := (CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.provincialLegislationScope.reading.source)
 private abbrev cityLegislationScopeSource := (CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.cityLegislationScope.reading.source)
 private abbrev legislationCityCompetence := (CnLaw.LegalModel.supportingSource CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.ordinaryLocalLawBridgeModelBinding ⟨.registered "cn_02_035", "2023-03-13", ⟨81,0⟩, "1"⟩)
-private abbrev historicalPersonnelText := (include_str "../../../../corpus/constitution-history/edition-2004.txt")
-private abbrev currentPersonnelText := (include_str "../../../../corpus/constitution-history/edition-2018.txt")
-private abbrev congressVotingArchiveText := (include_str "../../../../corpus/constitution-history/edition-2018.txt")
+private abbrev historicalPersonnelText := (include_str "../../../../../corpus/constitution-history/edition-2004.txt")
+private abbrev currentPersonnelText := (include_str "../../../../../corpus/constitution-history/edition-2018.txt")
+private abbrev congressVotingArchiveText := (include_str "../../../../../corpus/constitution-history/edition-2018.txt")
 
 section
 namespace CnLaw.Semantics.Constitution.LocalOrgans.DeputiesAndPowers

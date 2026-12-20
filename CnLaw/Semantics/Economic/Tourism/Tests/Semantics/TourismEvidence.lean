@@ -1,3 +1,4 @@
+-- @audit-tag tourism-evidence
 import CnLaw.Semantics.Economic.Tourism.ContractPerformance
 
 open CnLaw.Organization CnLaw.Semantics.Tourism.ContractPerformance

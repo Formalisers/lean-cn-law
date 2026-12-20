@@ -1,3 +1,4 @@
+-- @audit-tag residents-evidence
 import CnLaw.Semantics.Constitutional.ResidentsCommittee.Governance
 
 open CnLaw.Organization CnLaw.Semantics.ResidentsCommittee.Governance

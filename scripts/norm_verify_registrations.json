@@ -503,7 +503,7 @@
         "CnLaw.Semantics.Constitution.CommitteeDecisions",
         "CnLaw.Semantics.Constitution.CommitteeDistinctions"
       ],
-      "standalone_witness_file": "CnLaw/Semantics/Constitution/Tests/NormWitnesses.lean",
+      "standalone_witness_file": "CnLaw/Semantics/Constitution/Tests/Norm/NormWitnesses.lean",
       "witness_source_projections": {
         "NormSemanticsPilot.LegislativeFixtures": {
           "congressVotingArchiveText": {"text": "corpus/constitution-history/edition-2018.txt"}

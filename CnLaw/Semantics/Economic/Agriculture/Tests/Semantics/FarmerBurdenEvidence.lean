@@ -1,3 +1,4 @@
+-- @audit-tag farmer-burden
 import CnLaw.Semantics.Economic.Agriculture.FarmerBurdens
 
 open CnLaw.Organization CnLaw.Semantics.Economic.Agriculture.FarmerBurdens
