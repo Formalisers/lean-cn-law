@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 /-!
@@ -167,7 +166,10 @@ formalized_article article6
     | PUNCT "。"
 
   -- AI 层级原文：句子｜社会主义公有制消灭人剥削人的制度，实行各尽所能，按劳分配的原则。
-  | S publicOwnershipPrinciples source
+  | S publicOwnershipPrinciples source 6
+      (fun edition => match edition with
+        | .enacted1982 | .amended1988 | .amended1993 => "2"
+        | _ => "1")
       ({ conclusion := "同一公有制说明消灭人剥削人的制度，并实行各尽所能、按劳分配的原则。",
          scopeNote := "不把制度层面的表述作为个案事实；本句没有具体分配率。",
          value := if systemModifier == UD.DepRel.acl && principleModifier == UD.DepRel.acl &&
@@ -481,6 +483,7 @@ formalized_article article6
 end CnLaw.Semantics.Constitution.EconomicSystem
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 import CnLaw.Syntax.SharedAdjunct
 

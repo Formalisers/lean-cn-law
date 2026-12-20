@@ -46,24 +46,14 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 新增整句在句首写 `| S partyLeadership source 1 "2" inserted_from .amended2018`。它沿用 `retained_from` 的版次选择规则，但只在首版标记新增。仅从某版开始建模不表示该版新增。例中改回 `retained_from` 后原文仍可拼合，第一条的 `ClauseLineage.complete` 应拒绝漏标。作者不用在宏外再写句名或条号。
 
-先独立核两版档案，再取两端的完整 `reviewProjection`。明确沿用同一条文时，条号变化不另造对象。原文未变时，`locate_sources` 可用 `RetainedArchive` 明写原条号、目标版键和目标条号，逐版查唯一原文。仅有同文、同号或同一法律的版次范围都不能证明延续。改义另附来源和适用范围，用相应版次的读法验证。合并、拆分本身不传递解释或证明。
+先独立核两端档案，再取完整的 `reviewProjection`。明确沿用同一条文时，保留节点身份。原文不变、款位顺移时，在句的 `source` 中给各版的款号。第六条的公有制原则在 1982、1988、1993 版属第 2 款，1999 年起属第 1 款。句树与模型只写一次，原文核对脚本检查每版地址。仅有同文或同号不足以证明延续。改义另附来源与适用范围，拆分或合并也要分别核对两端的读法。
 
-跨条回归放在 [ConstitutionSourceRelocation.lean](../../../CnLaw/Semantics/Constitution/Tests/Sources/ConstitutionSourceRelocation.lean) 这类已登记的测试中。两端各给 `LineageSide`，包括版次、独立核对的原文列表和投影。按投影顺序给原文，不能拿被测树填预期。仅当核实该版无此条时用 `some []`，缺档用 `none`，检查应失败。条号和句键由各自的树提供。在 `S` 的版次范围之后写 `lineage`。每项依次给本端版次、对端版次、本句的标记。同组各端使用同一事件名和同一关系，各写自己的路径。路径从零起算，空路径选整句。无需导入对端条文。
+跨条回归放在 [ConstitutionSourceRelocation.lean](../../../CnLaw/Semantics/Constitution/Tests/Sources/ConstitutionSourceRelocation.lean) 这样的已登记测试中。测试用的 `LineageSide` 含版次、独立原文与实际树的投影。核实该版无此条才填 `some []`，缺档用 `none`，核验应失败。测试在投影上直接调用内部校验器。正式句树无需填事件名或路径表。
 
-以下取自测试 `MixedInTree`。旧第七条的「甲」参与合并，「乙」拆到新两条，句号沿用。
-
-```lean
-  | S firstPart source 7 "1" lineage
-      [(.amended1993, .amended1999, [⟨`combine, .merged, [0]⟩, ⟨`divide, .split, [1]⟩,
-        ⟨`stopA, .retained, [2]⟩])]
-```
-
-- 改号且同文同树用 `.retained`，实质修改用 `.revised`，均为一对一。合并用 `.merged`，旧端至少两个，新端一个。拆分用 `.split`，旧端一个，新端至少两个。局部新增在新端用 `.inserted`，删除在旧端用 `.removed`。
-- 用 `LineagePlan.fromTrees? beforeSide afterSide` 对照两版档案。每句都要覆盖，包括未改动的部分。不能同时标父子节点。整个句子新增时别再给 `inserted_from` 重复配一个事件。旧 `article_lineage` 只保留兼容测试，新条文不在宏外写关系表。
-- 构建所导入模块后运行 `lake env lean CnLaw/Semantics/Constitution/Tests/Sources/ConstitutionSourceRelocation.lean`。删掉新第十条的拆分端点后，应组不成一对多。另测对端版次错误、重复路径、类型冲突和缺档。仍需用独立清单核查是否漏交整组测试。门禁只检查已接入的回归，不判断法律解释。
+混合回归用旧第七条的「甲」参与合并、「乙」拆到两条、句号沿用。校验一对一沿用和修订、多对一合并、一对多拆分、新增及删除。漏掉拆分端点、重复路径、父子覆盖重叠、对端版次或类型错误、缺档都应失败。可用 `scripts/verification/run_registered_audits.py --tag source-lineage` 执行。是否漏交整组跨条回归仍需独立核查。
 
 ## 查术语的各版出处
 
 用 `python3 scripts/query_terminology.py --index .lake/terminology-catalogue.sqlite --require-full-at <索引提交> 法律` 查看每个声明的 `definitionHistory`。同名分列，引用另见 `occurrences`。需要指定底本时加 `--edition 2018-03-11`，按案件日期查则加 `--at 1999-03-15`，两者只选一个。日期只在生效窗口唯一且没有未知窗口时自动选版。例中 1999 年 3 月 14 日对应第五条第二款，次日对应第三款。
 
-先核 `selectionStatus`，再读 `selectedDefinition`。版次唯一也可能只有沿用窗口，`locationStatus` 为 `unrecorded` 时回查该版档案，不把首版条号当作本版出处。声明沿用不证明解释当然适用。跨声明的拆分、合并须另查树上的沿革标记，不能按同名归并。
+先核 `selectionStatus`，再读 `selectedDefinition`。版次唯一也可能只有沿用窗口，`locationStatus` 为 `unrecorded` 时回查该版档案，不把首版条号当作本版出处。声明沿用不证明解释当然适用。跨声明的拆分、合并须另查两版正式树和独立回归，不能按同名归并。

@@ -3343,19 +3343,23 @@ private partial def containsVersionedNode (stx : Syntax) : Bool :=
     stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedNode
 
 syntax (name := articleSourceAddressAtRoot) withPosition(
-  "|" &"S" ident &" source " term:max num str (articleEditionScope)? (&"lineage" term:max)?
+  "|" &"S" ident &" source " term:max num str (articleEditionScope)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 syntax (name := articleSourceAddressInForce) withPosition(
-  "|" &"S" ident &" source " num str (articleEditionScope)? (&"lineage" term:max)?
+  "|" &"S" ident &" source " num str (articleEditionScope)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
+declare_syntax_cat articleSourceParagraph
+syntax str : articleSourceParagraph
+syntax "(" term ")" : articleSourceParagraph
+
 syntax (name := articleDeclaredSourceModel) withPosition(
-  "|" &"S" ident &" source " num str term:max (articleEditionScope)? (&"lineage" term:max)?
+  "|" &"S" ident &" source " num articleSourceParagraph term:max (articleEditionScope)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 syntax (name := articleSourceAtRoot) withPosition(
-  "|" &"S" ident &" source " term:max (articleEditionScope)? (&"lineage" term:max)?
+  "|" &"S" ident &" source " term:max (articleEditionScope)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 /-- AI: An alternative starts at the same retained_from boundary as a sentence;
@@ -3860,7 +3864,6 @@ macro_rules
     let mut views : Array (TSyntax `term) := #[]
     let mut inheritedChecks : Array (TSyntax `term) := #[]
     let mut insertions : Array (TSyntax `term) := #[]
-    let mut branches : Array (TSyntax `term) := #[]
     let mut inferredArticle : Option (TSyntax `ident) := none
     for authoredItem in items do
       -- All sentence forms put the optional edition scope before the children.
@@ -3868,11 +3871,7 @@ macro_rules
       let mut normalized := authoredItem
       do
         let raw := authoredItem.raw
-        let idx := raw.getNumArgs - 3
-        if let some marks := raw[idx+1].getArgs[1]? then
-          let node : TSyntax `term := ⟨marks⟩
-          branches := branches.push (← `( ($(quote raw[2].getId), $node) ))
-          normalized := ⟨raw.setArg (idx+1) (mkNullNode #[])⟩
+        let idx := raw.getNumArgs - 2
         if let some scope := raw[idx].getArgs[0]? then
           if let `(articleEditionScope| inserted_from $start:term $[through $stop:term]?) :=
               (⟨scope⟩ : TSyntax `articleEditionScope) then
@@ -3883,21 +3882,25 @@ macro_rules
             let retained ← `(articleEditionScope| retained_from $start:term $[through $stop:term]?)
             normalized := (⟨normalized.raw.setArg idx (raw[idx].setArg 0 retained.raw)⟩ : TSyntax `articleSentenceSpec)
       let (authoredItem, sourceAddress) :
-          TSyntax `articleSentenceSpec × Option (TSyntax `num × TSyntax `str) ←
+          TSyntax `articleSentenceSpec × Option (TSyntax `num × TSyntax `term) ←
         if normalized.raw.isOfKind `CnLaw.Syntax.articleDeclaredSourceModel then do
           let args := normalized.raw.getArgs
-          unless args.size == 10 do
+          unless args.size == 9 do
             Macro.throwErrorAt normalized "unexpected declared source structure"
           let sentence := Syntax.node normalized.raw.getHeadInfo `CnLaw.Syntax.articleSourceAtRoot
-            (args.extract 0 4 ++ args.extract 6 10)
-          pure (⟨sentence⟩, some (⟨args[4]!⟩, ⟨args[5]!⟩))
+            (args.extract 0 4 ++ args.extract 6 9)
+          let paragraphAt ← match (⟨args[5]!⟩ : TSyntax `articleSourceParagraph) with
+            | `(articleSourceParagraph| $path:str) => `(fun _ => $path)
+            | `(articleSourceParagraph| ($select:term)) => pure select
+            | _ => Macro.throwErrorAt authoredItem "expected a paragraph or an edition-to-paragraph function"
+          pure (⟨sentence⟩, some (⟨args[4]!⟩, paragraphAt))
         else pure (normalized, none)
       -- AI: Use the retained start as the candidate witness, not as proof
       -- of text identity. Explicit edition locators remain available.
       let authoredItem ←
         if authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then do
           let args := authoredItem.raw.getArgs
-          unless args.size == 9 do
+          unless args.size == 8 do
             Macro.throwErrorAt authoredItem "unexpected source locator structure"
           let scope := args[6]!
           let version ← if scope.getArgs.isEmpty then
@@ -3909,7 +3912,7 @@ macro_rules
           else
             Macro.throwErrorAt authoredItem "a noncontiguous retained selection needs an explicit source edition"
           pure (⟨Syntax.node authoredItem.raw.getHeadInfo `CnLaw.Syntax.articleSourceAddressAtRoot
-            ((args.extract 0 4).push version ++ args.extract 4 9)⟩ : TSyntax `articleSentenceSpec)
+            ((args.extract 0 4).push version ++ args.extract 4 8)⟩ : TSyntax `articleSentenceSpec)
         else pure authoredItem
       -- A versioned source term already carries independent per-edition
       -- quotations and values. Only the changed tree route uses it; the ordinary
@@ -3998,9 +4001,9 @@ macro_rules
           let history ← match history with
             | `(({ conclusion := $conclusion:str, scopeNote := $scope:str, value := $model:term })) => do
               let evaluate ← selectedEvaluator editions retainedSyntax words selected model
-              if let some (number, path) := sourceAddress then
+              if let some (number, paragraphAt) := sourceAddress then
                 `(RetainedSource.fromDeclaredTree $family
-                  (fun _ => some (CnLaw.ArticleId.ordinary $number, $path))
+                  (fun edition => some (CnLaw.ArticleId.ordinary $number, $paragraphAt edition))
                   $retainedSyntax $conclusion $scope $evaluate)
               else
                 let article ← sourceArticle items mapping
@@ -4308,7 +4311,7 @@ macro_rules
     if let some family := reviewFamily then
       let published := mkIdentFrom name (name.getId.str "reviewProjection")
       let entry ← `(@[article_review_projection] def $published : ArticleProjection :=
-        Article.projectForReview $name $family [$insertions,*] [$branches,*])
+        Article.projectForReview $name $family [$insertions,*])
       let readings := mkIdentFrom name (name.getId.str "readingProjection")
       let typedEntry ← `(@[legal_auxiliary "AI: per-edition typed candidates with their word coordinates"]
         def $readings : List SentenceReadingProjection := Article.projectReadings $name $family)

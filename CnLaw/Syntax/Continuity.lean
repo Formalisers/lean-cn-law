@@ -364,11 +364,4 @@ def LineagePlan.fromTrees? (prior next : LineageSide) : Option LineagePlan := do
   guard plan.complete
   return plan
 
-/-- Compatibility fixture for previously explicit event groups. A missing endpoint or
-overlapping parent and child prevents elaboration, including in CI fixtures. -/
-macro "article_lineage " name:ident " from " prior:term:max " to " next:term:max
-    " where " events:term : command => `(
-  def $name : LineagePlan := ⟨$prior, $next, $events⟩
-  #guard LineagePlan.complete $name)
-
 end CnLaw.Syntax
