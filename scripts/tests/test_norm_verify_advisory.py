@@ -504,6 +504,10 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertEqual(set(rows), {"1.1"})
         self.assertEqual(rows["1.1"]["key"][-1], first)
         self.assertEqual(rows["1.1"]["spans"], [[3, 5]])
+        inventory = text_mapping_inventory([binding], paragraphs={anchor: pinned}, numbered_items=items)
+        parent = next(row for row in inventory if row["key"][-1] == pinned)
+        start = pinned.index("选举")
+        self.assertEqual(parent["directCoverage"]["spans"], [[start, start + 2]])
         self.assertEqual(item_rows(dict(binding, edition="v2")), {})
         self.assertEqual(item_rows(binding, pinned.replace("罢免", "征召")), {})
         duplicate = quote + first

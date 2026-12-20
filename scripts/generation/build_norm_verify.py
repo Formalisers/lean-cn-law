@@ -723,8 +723,21 @@ def project_numbered_items(groups, paragraphs, numbered_items, include_terms):
         if not group["positions"] or anchor not in numbered_items or anchor not in paragraphs:
             continue
         pinned = paragraphs[anchor]
-        if source not in (pinned, pinned.replace("\n", "")):
-            continue
+        if source != pinned:
+            if source != pinned.replace("\n", ""):
+                continue
+            # The archived print uses line breaks between items. The tree uses
+            # the exact article text with those line breaks omitted.
+            offsets = [i for i, char in enumerate(pinned) if char != "\n"]
+            parent = groups.setdefault((*anchor,pinned), mapping_group())
+            parent["owners"].update(group["owners"])
+            parent["models"].extend(group["models"])
+            parent["positions"].update(offsets[i] for i in group["positions"])
+            if include_terms:
+                for i, text in group["boundPieces"]:
+                    offset = offsets[i]
+                    if pinned.startswith(text, offset):
+                        parent["boundPieces"].add((offset,text))
         for path, quotation in numbered_items[anchor].items():
             offset = source.find(quotation)
             if offset < 0 or source.find(quotation, offset+1) >= 0:

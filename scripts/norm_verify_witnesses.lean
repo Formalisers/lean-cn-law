@@ -1037,7 +1037,8 @@ private def wrongEdition := lookup ⟨.registered constitution.law, "2004-03-14"
 example : wrongEdition = .unavailableEdition := rfl
 example : wrongEdition.agreesWith (project "（五）" .premier) (selection .premier) = none := rfl
 
-example : (selection .premier).nominationEvidence (fun _ => .undetermined) = .undetermined := rfl
+example : (selection .premier).nominationEvidence (fun _ => .undetermined) = .undetermined := by
+  decide +kernel
 
 #guard (source 62).decode (fun rs => powers "（五）"
     (withDecisionText "根据中华人民共和国主席的提名，决定国务院总理的人选；未解析的另一项职权" rs)) = none
