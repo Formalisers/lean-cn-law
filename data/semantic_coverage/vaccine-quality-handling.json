@@ -262,5 +262,41 @@
     "article": "78",
     "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
     "theorem": "CnLaw.Semantics.VaccineQualityHandling.art78_regression_reporters"
+  },
+  {
+    "law_id": "cn_04_069",
+    "article": "73",
+    "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
+    "theorem": "CnLaw.Semantics.VaccineQualityHandling.art73_stop_neg_iff"
+  },
+  {
+    "law_id": "cn_04_069",
+    "article": "73",
+    "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
+    "theorem": "CnLaw.Semantics.VaccineQualityHandling.art73_stop_undetermined_iff"
+  },
+  {
+    "law_id": "cn_04_069",
+    "article": "73",
+    "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
+    "theorem": "CnLaw.Semantics.VaccineQualityHandling.art73_stop_three_state"
+  },
+  {
+    "law_id": "cn_04_069",
+    "article": "73",
+    "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
+    "theorem": "CnLaw.Semantics.VaccineQualityHandling.art73_stopUse_report_branch_independent"
+  },
+  {
+    "law_id": "cn_04_069",
+    "article": "73",
+    "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
+    "theorem": "CnLaw.Semantics.VaccineQualityHandling.art73_stopUse_report_not_production_bound"
+  },
+  {
+    "law_id": "cn_04_069",
+    "article": "73",
+    "module": "CnLaw.Semantics.Administrative.VaccineAdministration.QualityHandling",
+    "theorem": "CnLaw.Semantics.VaccineQualityHandling.art73_stop_table_example"
   }
 ]

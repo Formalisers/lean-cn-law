@@ -478,7 +478,10 @@ theorem art72_credit_iff (covered dishonest : FactStatus) :
      externalFacts := ["主体身份类别、疫苗存在或疑似存在质量问题、必要时停产条件。"] },
    art73StopReport⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
+/-- 第73条第一款第一句五个独立输出分量各自的成立条件：
+停售、停配、停用与报告同以「明列主体且质量或疑似问题成立」为充要，必要时停产另加必要性。
+每个分量单独给出，任一接线漂移都会使对应等价式失败。
+防误报；不作为缺陷入库；待法学复核。 -/
 theorem art73_stop_iff (role : Role) (issue necessary : FactStatus) :
     let d := art73StopReportModel.expected role issue necessary
     (d.stopSale = .established ↔
@@ -487,12 +490,148 @@ theorem art73_stop_iff (role : Role) (issue necessary : FactStatus) :
     (d.stopDistribution = .established ↔
       (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
         issue = .established) ∧
+    (d.stopUse = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) ∧
     (d.stopProductionIfNecessary = .established ↔
       (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
-        issue = .established ∧ necessary = .established) := by
+        issue = .established ∧ necessary = .established) ∧
+    (d.report = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) := by
   cases role <;> cases issue <;> cases necessary <;>
     simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
       FactStatus.and, FactStatus.ofBool]
+
+/-- 第73条第一款第一句五个独立输出分量各自的否定条件：
+未列入第一句的主体（含独立配送单位）任一情况下五项均为否；
+明列主体在质量问题为否（或停产必要性为否）时相应分量为否。
+与成立侧逐分量配对，防止某分量漂移到错误条件而定理仍通过。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_stop_neg_iff (role : Role) (issue necessary : FactStatus) :
+    let d := art73StopReportModel.expected role issue necessary
+    (d.stopSale = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated) ∧
+    (d.stopDistribution = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated) ∧
+    (d.stopUse = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated) ∧
+    (d.stopProductionIfNecessary = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated ∨ necessary = .negated) ∧
+    (d.report = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated) := by
+  cases role <;> cases issue <;> cases necessary <;>
+    simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
+      FactStatus.and, FactStatus.ofBool]
+
+/-- 第73条第一款第一句五个独立输出分量各自的待定条件：
+明列主体且质量问题待定（停产另含必要性待定）时相应分量为待定。
+补齐三态，使每个分量的取值都被正面事实完全刻画。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_stop_undetermined_iff (role : Role) (issue necessary : FactStatus) :
+    let d := art73StopReportModel.expected role issue necessary
+    (d.stopSale = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .undetermined) ∧
+    (d.stopDistribution = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .undetermined) ∧
+    (d.stopUse = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .undetermined) ∧
+    (d.stopProductionIfNecessary = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        (issue = .undetermined ∧ necessary ≠ .negated ∨
+          necessary = .undetermined ∧ issue ≠ .negated)) ∧
+    (d.report = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .undetermined) := by
+  cases role <;> cases issue <;> cases necessary <;>
+    simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
+      FactStatus.and, FactStatus.ofBool]
+
+/-- 第73条第一款第一句：五个独立输出分量逐项三态刻画之合并门禁。
+每个分量在同一格上恰好落位成立/否定/待定之一，全部由明列主体、质量问题与必要性正面事实决定。
+任一分量接线改变都会使对应分项失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_stop_three_state (role : Role) (issue necessary : FactStatus) :
+    let d := art73StopReportModel.expected role issue necessary
+    (d.stopSale = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) ∧
+    (d.stopDistribution = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) ∧
+    (d.stopUse = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) ∧
+    (d.stopProductionIfNecessary = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established ∧ necessary = .established) ∧
+    (d.report = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) ∧
+    (d.stopUse = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated) ∧
+    (d.report = .negated ↔
+      ¬(role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∨
+        issue = .negated) ∧
+    (d.stopUse = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .undetermined) ∧
+    (d.report = .undetermined ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .undetermined) := by
+  cases role <;> cases issue <;> cases necessary <;>
+    simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
+      FactStatus.and, FactStatus.ofBool]
+
+/-- 第73条第一款第一句：停用与报告义务不依赖停产必要性。
+对任一明列主体的质量问题成立时，无论停产必要性取何值，停用与报告均为成立；
+隔离停产分支，防止「停用/报告漏接而全称证明仍成立」。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_stopUse_report_branch_independent
+    (role : Role) (necessary : FactStatus)
+    (hrole : role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) :
+    let d := art73StopReportModel.expected role .established necessary
+    d.stopUse = .established ∧ d.report = .established := by
+  rcases hrole with rfl | rfl | rfl <;> cases necessary <;>
+    simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
+      FactStatus.and, FactStatus.ofBool]
+
+/-- 第73条第一款第一句：停用与报告不接到「必要停产」条件的非通过门禁。
+若 stopUse/report 被错接到 `obligated.and necessary`，本等价式在 necessary 为否的格上不成立；
+故任何错误接线都会使本定理证伪。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_stopUse_report_not_production_bound
+    (role : Role) (issue : FactStatus) :
+    let d := art73StopReportModel.expected role issue .negated
+    (d.stopUse = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) ∧
+    (d.report = .established ↔
+      (role = .holder ∨ role = .diseaseControl ∨ role = .vaccinationUnit) ∧
+        issue = .established) := by
+  cases role <;> cases issue <;>
+    simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
+      FactStatus.and, FactStatus.ofBool]
+
+/-- 第73条第一款第一句审查表内对照：接种单位在质量问题成立、不需停产时，
+停售、停配、停用、报告依次为是、是、是、是，停产为否，与审查表一致。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem art73_stop_table_example :
+    let d := art73StopReportModel.expected .vaccinationUnit .established .negated
+    d.stopSale = .established ∧ d.stopDistribution = .established ∧
+    d.stopUse = .established ∧ d.stopProductionIfNecessary = .negated ∧
+    d.report = .established := by
+  simp [art73StopReportModel, art73StopReport, listedIn, art73StopSubjects,
+    FactStatus.and, FactStatus.ofBool]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art73_distributor_excluded (issue necessary : FactStatus) :

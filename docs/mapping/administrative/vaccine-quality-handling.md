@@ -14,7 +14,7 @@
 | 第72条第1款 | 存在质量安全隐患、属于持有人等主体且未及时消除时，药监可以责任约谈、限期整改；“可以”保留裁量。 | `art72_measure_iff` |
 | 第72条第2款 | 严重违反质量管理规范应责令暂停疫苗生产、销售、配送并立即整改；须整改完成且经检查符合要求方可恢复。 | `art72_suspension_iff`、`art72_no_resume_without_inspection`、`art72_regression_resume` |
 | 第72条第3款 | 对持有人及其相关人员建立信用记录、纳入全国信用信息共享平台；严重失信信息公示与联合惩戒另以严重失信事实为条件。 | `art72_credit_iff` |
-| 第73条第1款第一句 | 质量问题或疑似质量问题触发立即停止销售、配送、使用，必要时停产并向县级以上药监、卫健报告；义务主体仅列持有人、疾控机构、接种单位三类。 | `art73_stop_iff`、`art73_distributor_excluded` |
+| 第73条第1款第一句 | 质量问题或疑似质量问题触发立即停止销售、配送、使用，必要时停产并向县级以上药监、卫健报告；义务主体仅列持有人、疾控机构、接种单位三类。 | `art73_stop_iff`、`art73_stop_neg_iff`、`art73_stop_undetermined_iff`、`art73_stop_three_state`、`art73_stopUse_report_branch_independent`、`art73_distributor_excluded` |
 | 第73条第1款后段 | 疫苗存在或疑似存在质量问题且已销售的，持有人应通知疾控机构、疫苗配送单位、接种单位，按规定召回并如实记录；三列名主体在相同前提下负配合义务。 | `art73_holder_recall_iff`、`art73_recall_cooperation_iff` |
 | 第73条第1款不对称 | 独立疫苗配送单位不在第一句停配/报告主体内，但属于召回通知对象与配合义务主体；第3款禁止瞒报主体也未列配送单位。 | `art73_distributor_asymmetry`、`art73_regression_distributor_vs_holder` |
 | 第73条竞争解释候选 | 文义排除、委托配送纳入、第72条暂停配送涵盖、其他法规另行设定义务四种候选并列；同案对独立配送单位第一句义务判断发生分歧，全部标为 `unverified`。 | `distributor_candidates_unverified`、`distributor_readings_disagree` |
