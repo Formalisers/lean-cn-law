@@ -356,6 +356,54 @@ theorem refusalDuty_iff (c : SupplementCase) :
   unfold refusalDuty
   exact not_est_iff _
 
+/-! ### 组合记录 `outcomeOf` 五个字段的全称三值对应
+
+审查指出：各分支定理只证明单个函数在特定读取下的条件，未验证 `outcomeOf` 交给调用方的
+组合记录。下面按 `accept`、`deemedAccept`、`refuse`、`gap`、`noticeTimely` 五个字段逐个
+给出`成立 / 否定 / 未定`三态充要刻画，并显式对照 `outcomeOf` 实际写入的字段。任一字段被
+错接（如 `accept` 与 `deemedAccept` 互换）都会使对应字段的某态对应式失败，故另设交换反验。 -/
+
+/-- `accept` 字段的三态对应：分别与受理义务自身成立、否定、未定三态一一核对；
+`outcomeOf` 的 `accept` 恰写入 `acceptDuty`。 -/
+theorem outcome_accept_spec (c : SupplementCase) :
+    ((outcomeOf c).accept = .established ↔ acceptDuty c = .established) ∧
+    ((outcomeOf c).accept = .negated ↔ acceptDuty c = .negated) ∧
+    ((outcomeOf c).accept = .undetermined ↔ acceptDuty c = .undetermined) := by
+  unfold outcomeOf
+  simp
+
+/-- `deemedAccept` 字段的三态对应：`outcomeOf` 的 `deemedAccept` 恰写入 `deemedAcceptance`。 -/
+theorem outcome_deemedAccept_spec (c : SupplementCase) :
+    ((outcomeOf c).deemedAccept = .established ↔ deemedAcceptance c = .established) ∧
+    ((outcomeOf c).deemedAccept = .negated ↔ deemedAcceptance c = .negated) ∧
+    ((outcomeOf c).deemedAccept = .undetermined ↔ deemedAcceptance c = .undetermined) := by
+  unfold outcomeOf
+  simp
+
+/-- `refuse` 字段的三态对应：`outcomeOf` 的 `refuse` 恰写入 `refusalDuty`。 -/
+theorem outcome_refuse_spec (c : SupplementCase) :
+    ((outcomeOf c).refuse = .established ↔ refusalDuty c = .established) ∧
+    ((outcomeOf c).refuse = .negated ↔ refusalDuty c = .negated) ∧
+    ((outcomeOf c).refuse = .undetermined ↔ refusalDuty c = .undetermined) := by
+  unfold outcomeOf
+  simp
+
+/-- `gap` 字段的三态对应：`outcomeOf` 的 `gap` 恰写入 `gapPosition`。 -/
+theorem outcome_gap_spec (c : SupplementCase) :
+    ((outcomeOf c).gap = .established ↔ gapPosition c = .established) ∧
+    ((outcomeOf c).gap = .negated ↔ gapPosition c = .negated) ∧
+    ((outcomeOf c).gap = .undetermined ↔ gapPosition c = .undetermined) := by
+  unfold outcomeOf
+  simp
+
+/-- `noticeTimely` 字段的三态对应：`outcomeOf` 的 `noticeTimely` 恰写入 `noticeTimely`。 -/
+theorem outcome_noticeTimely_spec (c : SupplementCase) :
+    ((outcomeOf c).noticeTimely = .established ↔ noticeTimely c = .established) ∧
+    ((outcomeOf c).noticeTimely = .negated ↔ noticeTimely c = .negated) ∧
+    ((outcomeOf c).noticeTimely = .undetermined ↔ noticeTimely c = .undetermined) := by
+  unfold outcomeOf
+  simp
+
 /-- 补正期限届满后仍不齐或逾期未补正时，受理、拟制受理与不予受理三种明文出口均不成立。
 防误报；不作为缺陷入库；待法学复核。 -/
 theorem gap_no_statutory_outcome (c : SupplementCase)
@@ -411,6 +459,152 @@ theorem silence_deemed_acceptance :
   simp [deemedAcceptance, noticeMissed, FactStatus.all, FactStatus.and,
     FactStatus.not, FactStatus.ofBool]
 
+/-! ### 交换反验：错接 `accept` 与 `deemedAccept` 必使字段对应式失败
+
+在职权内、初交材料齐备且按期告知的场景，正确模型应给出「受理成立、拟制受理否定」。
+若把 `outcomeOf` 的 `accept` 与 `deemedAccept` 两个字段交换，同一场景下两字段将恰为反向，
+下列定理据此证明正版成立、错版不成立。 -/
+
+/-- 职权内、初交齐备且按期告知的场景；此时受理成立、拟制受理否定。 -/
+private def swapWitness : SupplementCase :=
+  { withinAuthority := .established, completeOnFiling := .established,
+    noticeGiven := .established, receivedDay := some 10,
+    observedDay := some 12, noticeDay := some 11,
+    supplementWindowClosed := .negated, supplementComplete := .negated }
+
+/-- 错版组合函数：把 `outcomeOf` 的 `accept` 与 `deemedAccept` 两个字段交换，其余字段照旧。 -/
+private def swappedOutcomeOf (c : SupplementCase) : SupplementOutcome :=
+  { accept := (outcomeOf c).deemedAccept
+    deemedAccept := (outcomeOf c).accept
+    refuse := (outcomeOf c).refuse
+    gap := (outcomeOf c).gap
+    noticeTimely := (outcomeOf c).noticeTimely }
+
+/-- 正版：职权内初交齐备未超期时受理成立、拟制受理否定。防误报；不作为缺陷入库；待法学复核。 -/
+theorem swap_correct_witness :
+    (outcomeOf swapWitness).accept = .established ∧
+      (outcomeOf swapWitness).deemedAccept = .negated := by
+  have hacc : acceptDuty swapWitness = .established := by
+    unfold acceptDuty
+    simp [swapWitness, FactStatus.and, FactStatus.or]
+  have hdeem : deemedAcceptance swapWitness = .negated := by
+    unfold deemedAcceptance
+    simp [swapWitness, noticeMissed, FactStatus.all, FactStatus.and,
+      FactStatus.not, FactStatus.ofBool]
+  rw [outcomeOf, hacc, hdeem]
+  exact ⟨rfl, rfl⟩
+
+/-- 交换反验（记录层面）：对 `outcomeOf` 交换 `accept` 与 `deemedAccept` 后，错版记录在该
+场景下的 `accept` 字段状态与正版相反，故 `accept` 字段三态对应式对错版不再成立。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem swap_breaks_accept_spec :
+    ¬ (swappedOutcomeOf swapWitness).accept = (outcomeOf swapWitness).accept := by
+  have hcorrect := swap_correct_witness
+  have hswap : (swappedOutcomeOf swapWitness).accept = (outcomeOf swapWitness).deemedAccept := rfl
+  intro h
+  rw [hswap, hcorrect.1, hcorrect.2] at h
+  exact absurd h (by decide)
+
+/-- 交换反验（结论层面）：交换后错版 `accept` 字段不再满足「受理成立」这一正版结论。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem swap_countercheck :
+    (swappedOutcomeOf swapWitness).accept = .established ↔ False := by
+  have hcorrect := swap_correct_witness
+  have hswap : (swappedOutcomeOf swapWitness).accept = (outcomeOf swapWitness).deemedAccept := rfl
+  rw [hswap, hcorrect.2]
+  decide
+
+/-! ### 迟告、沉默、缺日期三态锁定
+
+第（四）项的「逾期不告知」以收到日为界：迟告（已告知但逾五工作日）、沉默（未告知而逾五
+工作日）、缺日期（告知或收日日期缺失，期限是否届满无法判定）三者须分别判定，不得合并。 -/
+
+/-- 迟告场景：已告知但告知日第 16 日逾收件日第 10 日起五工作日。 -/
+private def lateWitness : SupplementCase :=
+  { withinAuthority := .established, completeOnFiling := .negated,
+    noticeGiven := .established, receivedDay := some 10,
+    observedDay := some 20, noticeDay := some 16,
+    supplementWindowClosed := .negated, supplementComplete := .negated }
+
+/-- 沉默场景：始终未告知且观察日第 20 日逾收件日第 10 日起五工作日。 -/
+private def silenceWitness : SupplementCase :=
+  { withinAuthority := .established, completeOnFiling := .negated,
+    noticeGiven := .negated, receivedDay := some 10,
+    observedDay := some 20, noticeDay := none,
+    supplementWindowClosed := .negated, supplementComplete := .negated }
+
+/-- 缺日期场景：已告知但缺收件日期。 -/
+private def missingDateWitness : SupplementCase :=
+  { withinAuthority := .established, completeOnFiling := .negated,
+    noticeGiven := .established, receivedDay := none,
+    observedDay := some 20, noticeDay := some 12,
+    supplementWindowClosed := .negated, supplementComplete := .negated }
+
+/-- 迟告：已告知但告知日逾五工作日，`noticeTimely` 否定，且迟告另触发 `noticeMissed`。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem notice_late_distinct :
+    noticeTimely lateWitness = .negated ∧ noticeMissed lateWitness = .established := by
+  simp [noticeTimely, noticeMissed, withinWorkingDays, lateWitness, FactStatus.ofBool]
+
+/-- 沉默：始终未告知且观察日逾收件日后第五工作日，`noticeTimely` 否定、`noticeMissed` 成立；
+与迟告(`notice_late_distinct`)的区别在于 `noticeGiven` 为否定而非成立。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem notice_silence_distinct :
+    noticeTimely silenceWitness = .negated ∧ noticeMissed silenceWitness = .established := by
+  simp [noticeTimely, noticeMissed, silenceWitness, FactStatus.ofBool]
+
+/-- 缺日期：已告知但缺收件日期，`noticeTimely` 与 `noticeMissed` 均保留未定，
+既不并入迟告的否定判定，也不并入沉默的否定/成立判定。防误报；不作为缺陷入库；待法学复核。 -/
+theorem notice_missing_date_undetermined :
+    noticeTimely missingDateWitness = .undetermined ∧
+      noticeMissed missingDateWitness = .undetermined := by
+  simp [noticeTimely, noticeMissed, withinWorkingDays, missingDateWitness]
+
+/-- 三态区分总览：迟告、沉默在 `noticeTimely` 上都否定但 `noticeGiven` 相反；缺日期则
+前述两判断皆未定，据此三项互不合并。防误报；不作为缺陷入库；待法学复核。 -/
+theorem notice_three_states_distinct :
+    (lateWitness.noticeGiven = .established ∧
+        noticeTimely lateWitness = .negated ∧ noticeMissed lateWitness = .established) ∧
+    (silenceWitness.noticeGiven = .negated ∧
+        noticeTimely silenceWitness = .negated ∧ noticeMissed silenceWitness = .established) ∧
+    (noticeTimely missingDateWitness = .undetermined ∧
+        noticeMissed missingDateWitness = .undetermined) := by
+  refine ⟨⟨rfl, ?_⟩, ⟨rfl, ?_⟩, ?_⟩
+  · exact notice_late_distinct
+  · exact notice_silence_distinct
+  · exact notice_missing_date_undetermined
+
+/-! ### 两例对照：齐备受理与拟制受理的组合记录
+
+记录层面两例：初交齐备且按期告知者受理成立、拟制受理否定；未告知且逾五工作日者拟制受理成立、
+受理义务否定。二者在 `outcomeOf` 组合记录上逐字段相反而非互换。 -/
+
+/-- 例一：职权内、初交齐备、按期告知且未超期，组合记录为受理成立、拟制受理否定、
+拒不成立、补正失败位不成立、按期告知成立。防误报；不作为缺陷入库；待法学复核。 -/
+theorem contrast_complete_accepted :
+    (outcomeOf swapWitness).accept = .established ∧
+      (outcomeOf swapWitness).deemedAccept = .negated ∧
+      (outcomeOf swapWitness).refuse = .negated ∧
+      (outcomeOf swapWitness).gap = .negated ∧
+      (outcomeOf swapWitness).noticeTimely = .established := by
+  simp only [outcomeOf, acceptDuty, deemedAcceptance, refusalDuty, gapPosition,
+    noticeTimely, swapWitness, noticeMissed, withinWorkingDays,
+    FactStatus.all, FactStatus.and, FactStatus.or, FactStatus.not, FactStatus.ofBool]
+  decide
+
+/-- 例二（与例一同一未告知逾五日的沉默场景）：组合记录为拟制受理成立、受理义务否定、
+拒不成立、补正失败位不成立、按期告知否定。与例一逐字段相反。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem contrast_silence_deemed :
+    (outcomeOf silenceWitness).accept = .negated ∧
+      (outcomeOf silenceWitness).deemedAccept = .established ∧
+      (outcomeOf silenceWitness).refuse = .negated ∧
+      (outcomeOf silenceWitness).gap = .negated ∧
+      (outcomeOf silenceWitness).noticeTimely = .negated := by
+  simp only [outcomeOf, acceptDuty, deemedAcceptance, refusalDuty, gapPosition,
+    noticeTimely, silenceWitness, noticeMissed,
+    FactStatus.all, FactStatus.and, FactStatus.or, FactStatus.not, FactStatus.ofBool]
+  decide
 /-! 并列候选解释：均标记为 `unverified`，仅作线索复核对照。 -/
 
 /-- 字面处理出口读法：是否存在法定处理出口以第 32 条明文列举的受理、拟制

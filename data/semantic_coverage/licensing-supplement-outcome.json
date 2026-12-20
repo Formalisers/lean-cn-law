@@ -94,5 +94,89 @@
     "article": "32",
     "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
     "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.readingCandidates_pending"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.outcome_accept_spec"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.outcome_deemedAccept_spec"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.outcome_refuse_spec"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.outcome_gap_spec"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.outcome_noticeTimely_spec"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.swap_correct_witness"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.swap_breaks_accept_spec"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.swap_countercheck"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.notice_late_distinct"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.notice_silence_distinct"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.notice_missing_date_undetermined"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.notice_three_states_distinct"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.contrast_complete_accepted"
+  },
+  {
+    "law_id": "cn_04_043",
+    "article": "32",
+    "module": "CnLaw.Semantics.Administrative.Licensing.SupplementOutcome",
+    "theorem": "CnLaw.Semantics.Licensing.SupplementOutcome.contrast_silence_deemed"
   }
 ]
