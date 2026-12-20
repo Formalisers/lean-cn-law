@@ -873,6 +873,12 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         check = v.sentence_projection(row, "Fixture.snapshot")
         self.assertEqual(check["arguments"][1]["declaration"], v.RULE_CHECK + ".governance")
         self.assertIn("article5.retainedEditions 5)", v.coverage_model(row))
+        retained_row = dict(row, retainedReader=ns+"ruleOfLawState.modelInEdition",
+                            selectionIndex=2, selectionEditions=row["selectionEditions"][3:])
+        del retained_row["selectionWindow"]
+        retained_check = v.sentence_projection(retained_row, "Fixture.snapshot")
+        self.assertEqual(retained_check["projectionKey"], check["projectionKey"])
+        self.assertIn("ruleOfLawState.modelInEdition 2)", v.coverage_model(retained_row))
         source = dict(declaration="Fixture.snapshot", law=row["law"], edition=row["edition"],
                       effective="2018-03-11", sha256="1"*64, items="Fixture.N.items",
                       statute="Fixture.S.statute", fingerprint="Fixture.S.sha256")

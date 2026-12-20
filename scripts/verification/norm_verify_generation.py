@@ -937,7 +937,8 @@ SENTENCE_REPLACEMENTS = {
 
 
 # New comparisons do not acquire permission to replace an old projection.
-# Match a reviewed model history in exactly one module and printed edition.
+# Match a reviewed model history or sentence in exactly one module and printed edition.
+# Reader selection is independent of how the sentence declares its edition sources.
 ETHNIC_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"
 ETHNIC_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations"
 RULE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"
@@ -961,18 +962,18 @@ SENTENCE_CHECKS = {
     },
     (COLLECTIVE_OWNER, "cn_01_001", "2018-03-11", 8, 0): {
         f"CnLaw.Semantics.Constitution.CollectiveEconomy.{reader}": f"{COLLECTIVE_CHECK}.{review}"
-        for reader, review in (("ruralCooperatives.modelInEdition", "rural"),
+        for reader, review in (("ruralCooperatives", "rural"),
                                ("boundedRuralRightsHistory", "rights"),
                                ("urbanCooperativesHistory", "urban"),
                                ("protectAndSupportHistory", "protection"))
     },
     (ECONOMY_OWNER, "cn_01_001", "2018-03-11", 7, 0): {
-        "CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelInEdition":
+        "CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy":
             ECONOMY_CHECK + ".guarantee",
     },
     # The pursuit duty is reported as a difference, never as verified coverage.
     (RULE_OWNER, "cn_01_001", "2018-03-11", 5, 0): {
-        f"CnLaw.Semantics.Constitution.RuleOfLaw.{sentence}.modelAt": f"{RULE_CHECK}.{review}"
+        f"CnLaw.Semantics.Constitution.RuleOfLaw.{sentence}": f"{RULE_CHECK}.{review}"
         for sentence, review in (("ruleOfLawState", "governance"), ("legalUnity", "unity"),
                                  ("constitutionalSupremacy", "supremacy"), ("complianceDuty", "compliance"),
                                  ("noPrivilege", "privilege"))
@@ -981,7 +982,7 @@ SENTENCE_CHECKS = {
         {history: reviewed for history, (reviewed, _) in SENTENCE_REPLACEMENTS.items()},
     (ETHNIC_OWNER, "cn_01_001", "2018-03-11", 4, 0): {
         "CnLaw.Semantics.Constitution.EthnicRelations.ethnicEqualityHistory": ETHNIC_CHECK + ".equality",
-        "CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelInEdition": ETHNIC_CHECK + ".protection",
+        "CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations": ETHNIC_CHECK + ".protection",
         "CnLaw.Semantics.Constitution.EthnicRelations.minorityDevelopmentHistory": ETHNIC_CHECK + ".assistance",
         "CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory": ETHNIC_CHECK + ".areas",
         "CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory": ETHNIC_CHECK + ".freedoms",
@@ -995,7 +996,10 @@ def reviewed_sentence(binding: dict) -> str | None:
         return None
     address = tuple(binding.get(k) for k in ("module", "law", "edition", "article", "suffix"))
     if binding.get("kind") == "realized_positions" and binding.get("retainedReader"):
-        history = binding["retainedReader"]
+        history = binding["sentence"]
+        suffix = ".modelAt" if "selectionWindow" in binding else ".modelInEdition"
+        if binding["retainedReader"] != history + suffix:
+            return None
     elif binding.get("directModel") and len(binding.get("models", [])) == 1:
         history = binding["models"][0]
         if history.endswith((".modelInEdition", ".modelAt")):
