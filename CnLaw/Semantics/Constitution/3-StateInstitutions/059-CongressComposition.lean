@@ -314,6 +314,19 @@ private def sample59 : QuantitySample :=
       body == .organization npcOrgId && role == composition.deputy && target == presiding.election
     then .established else .undetermined
   result == (if actor == npcscOrgId then .established else .undetermined)
+-- 两场选举仅事件标识不同，证据独立取值。
+#guard [FactStatus.established, .negated, .undetermined].all fun first =>
+  [FactStatus.established, .negated, .undetermined].all fun second =>
+    let another : ObjectId := ⟨"another-election"⟩
+    let query (key : ObjectId) := presiding.chairedAt key fun supplied who act body role target =>
+      if who == .organization npcscOrgId && act == .presideDeputyElection &&
+          body == .organization npcOrgId && role == composition.deputy &&
+          target == presiding.election then
+        if supplied == event59 then first
+        else if supplied == another then second else .undetermined
+      else .undetermined
+    query event59 == first && query another == second
+
 #guard reservation.matters == Congress.reservedElectionMatters.expected
 #guard reservation.matters.all fun item =>
   reservation.regulatedBy event59 (fun ref body law act matter =>
