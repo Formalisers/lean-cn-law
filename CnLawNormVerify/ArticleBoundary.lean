@@ -38,15 +38,12 @@ private partial def opaqueNodes (stx : Syntax) : Array Syntax :=
     #[stx]
   else stx.getArgs.flatMap opaqueNodes
 
-def inspect (path src : String) : CoreM Unit := do
+def inspect (path src : String) (migratedChapter : Bool := false) : CoreM Unit := do
   -- Keep source slices in the same newline convention as the parser positions.
   let src := src.replace "\r\n" "\n"
   let commands := (← Parser.testParseModule (← getEnv) path src)[1].getArgs
-  -- These two migrated chapters also own their otherwise unmarked siblings.
-  -- Inspect them before an auxiliary can be split into a sidecar module.
-  let chapter := "/" ++ path.replace "\\" "/"
-  unless commands.any containsArticle || chapter.contains "/CnLaw/Semantics/Constitution/1-GeneralPrinciples/" ||
-      chapter.contains "/CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/" do return
+  -- A migrated chapter also owns its otherwise unmarked siblings.
+  unless migratedChapter || commands.any containsArticle do return
   let map := src.toFileMap
   let inputs := commands.flatMap fun cmd =>
     match articleBody? cmd with

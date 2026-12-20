@@ -171,7 +171,7 @@ SCOPES: dict[str, Scope] = {
         Scope(
             name="lean-tests",
             coverage=(
-                "tests/**/*.lean, tests/fixtures/**/*.lean, tests/semantics/**/*.lean "
+                "tests/{fixtures,semantics,judgments}/**/*.lean "
                 "(historical uppercase Tests/** stays classified as lean-tests)"
             ),
             manifest=None,
@@ -438,7 +438,7 @@ def _classify_one(rel: str, advisory: bool) -> str | None:
         return "judgment-replay"
     if rel.startswith("results/") or rel.startswith("docs/research/interpretation-impact/"):
         return "research-artifact"
-    if rel.startswith(("Tests/", "tests/")):
+    if rel.startswith(("Tests/", "tests/fixtures/", "tests/semantics/", "tests/judgments/")):
         return "lean-tests"
     if rel in ADVISORY_PROGRAMS:
         return "advisory-programs"

@@ -22,10 +22,15 @@ def outside_commands(paths, root=ROOT):
     if not candidates:
         return []
     subprocess.run(["lake", "build", "CnLawNormVerify.ArticleBoundary"], cwd=ROOT, check=True)
+    inspected = ", ".join(
+        f"({json.dumps(path, ensure_ascii=False)}, {str(path.startswith(CHAPTERS)).lower()})"
+        for path in candidates
+    )
     driver = f"""import CnLawNormVerify.ArticleBoundary
 #eval show Lean.CoreM Unit from do
-  for path in {json.dumps(candidates, ensure_ascii=False)} do
-    CnLawNormVerify.ArticleBoundary.inspect path (← IO.FS.readFile (System.FilePath.mk {json.dumps(root.as_posix(), ensure_ascii=False)} / path))
+  for (path, migratedChapter) in [{inspected}] do
+    let source ← IO.FS.readFile (System.FilePath.mk {json.dumps(root.as_posix(), ensure_ascii=False)} / path)
+    CnLawNormVerify.ArticleBoundary.inspect path source migratedChapter
 """
     result = subprocess.run(["lake", "env", "lean", "--stdin"], cwd=ROOT, check=True,
                             input=driver, stdout=subprocess.PIPE, encoding="utf-8")
