@@ -387,6 +387,28 @@ theorem art43BoundaryExamples :
     art43FineEligible .negated .established 30000000 = .negated := by
   decide
 
+/-- 防误报；不作为缺陷入库；待法学复核。
+第43条罚款区间的三态完整刻画：情节未定分支对任意金额保留未定（不得把未核裁量当作不符合）；
+违法被否定时一律否定。本条锁定“已违法且情节未定”的输出，任何把该格错判为否定的改动都会证伪。 -/
+theorem art43Fine_undetermined_violation_iff (n : Nat) :
+    art43FineEligible .established .undetermined n = .undetermined ∧
+    art43FineEligible .negated .established n = .negated ∧
+    art43FineEligible .negated .undetermined n = .negated := by
+  unfold art43FineEligible
+  exact ⟨rfl, rfl, rfl⟩
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+已知档越界的否定侧：轻档金额不在 [5万,50万] 分内、或重档金额不在 [50万,500万] 分内时，
+即使违法成立亦为否定；反例用于正向充要式的边界复核。 -/
+theorem art43Fine_known_tier_out_of_range_iff (n : Nat) :
+    (¬ (5000000 ≤ n ∧ n ≤ 50000000) → art43FineEligible .established .negated n = .negated) ∧
+    (¬ (50000000 ≤ n ∧ n ≤ 500000000) → art43FineEligible .established .established n = .negated) := by
+  refine ⟨?_, ?_⟩
+  · intro h; unfold art43FineEligible
+    simp only [FactStatus.all, FactStatus.and, FactStatus.ofBool]; simp [h]
+  · intro h; unfold art43FineEligible
+    simp only [FactStatus.all, FactStatus.and, FactStatus.ofBool]; simp [h]
+
 /-! ## 候选解释：支付结算业务监测义务主体是否可扩张 -/
 
 /-- 严格文义：第25条第2款义务主体仅列电信业务经营者、互联网服务提供者两类主体。 -/
