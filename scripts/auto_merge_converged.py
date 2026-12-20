@@ -419,31 +419,21 @@ def extract_lean_imports_and_law_ids(source: str) -> tuple[set[str], set[str]]:
 
 
 def extract_coverage_refs(source: str) -> tuple[set[str], set[str]]:
-    """Extract `cn_XX_YYY` statute IDs and referenced Lean modules from coverage JSON."""
-    law_ids = set(_LAW_ID_RE.findall(source))
-    modules: set[str] = set()
-    try:
-        payload = json.loads(source)
-    except json.JSONDecodeError:
-        payload = None
-    if isinstance(payload, dict):
-        for key in ("lean_module", "module"):
-            val = payload.get(key)
-            if isinstance(val, str) and val.strip():
-                modules.add(val.strip())
-        for key in ("lean_file", "file", "semantics_file"):
-            val = payload.get(key)
-            if isinstance(val, str):
-                mod = lean_path_to_module(val)
-                if mod:
-                    modules.add(mod)
-        files_val = payload.get("lean_files") or payload.get("files")
-        if isinstance(files_val, list):
-            for item in files_val:
-                if isinstance(item, str):
-                    mod = lean_path_to_module(item)
-                    if mod:
-                        modules.add(mod)
+    """Use the non-empty shard arrays read by semantic_coverage.py."""
+    rows = json.loads(source)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("expected a non-empty semantic coverage array")
+    modules, law_ids = set(), set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("invalid semantic coverage row")
+        module, law = row.get("module"), row.get("law_id")
+        if not (isinstance(module, str) and module.startswith(("CnLaw.Semantics.", "CnLaw.Findings."))
+                and _LEAN_MODULE_NAME.fullmatch(module)
+                and isinstance(law, str) and _LAW_ID_RE.fullmatch(law)):
+            raise ValueError("invalid semantic coverage module or law_id")
+        modules.add(module)
+        law_ids.add(law)
     return modules, law_ids
 
 
@@ -488,6 +478,8 @@ def _dependency_scope(
             mods, lids = extract_coverage_refs(text)
             modules.update(mods)
             law_ids.update(lids)
+            # Coverage rows select Lean roots. Resolve their imports on the same side.
+            todo.extend(module_to_lean_path(mod) for mod in mods)
         elif path.endswith(".lean"):
             if path in paths and (module := lean_path_to_module(path)):
                 modules.add(module)
@@ -1080,6 +1072,10 @@ def _evaluate_main_drift(
         if not cand_lids or not drift_lids:
             return False, "cannot verify statute-ID isolation (missing law_id in candidate or main drift files)"
 
+        shared_roots = sorted(cand_mods & drift_mods)
+        if shared_roots:
+            return False, f"candidate and main drift reference the same Lean module ({shared_roots[0]})"
+
         cand_uses_drift = sorted(cand_imps & drift_mods)
         if cand_uses_drift:
             return False, f"candidate imports main-modified Lean module ({cand_uses_drift[0]})"
@@ -1415,9 +1411,9 @@ def evaluate_pr(
     if mergeable == "UNKNOWN" or merge_state == "UNKNOWN":
         reasons.append(f"mergeability pending recalculation ({mergeable}/{merge_state})")
         return decide(
-            eligible=True,
+            eligible=False,
             high_impact=high_impact,
-            action="MERGE",
+            action="HOLD_MERGEABILITY",
             converged_by=all_positive,
             needs_refresh=True,
             ci_created_at=ci_created_at,
@@ -1447,9 +1443,9 @@ def evaluate_pr(
     )
 
 
-def rank_candidates(decisions: Sequence[MergeDecision]) -> list[MergeDecision]:
+def rank_candidates(decisions: Sequence[MergeDecision], *, include_pending: bool = False) -> list[MergeDecision]:
     """Fast-track High-Impact converged PRs first, then oldest-updated FIFO."""
-    eligible = [d for d in decisions if d.eligible]
+    eligible = [d for d in decisions if d.eligible or (include_pending and d.needs_mergeability_refresh)]
     return sorted(eligible, key=lambda d: (0 if d.high_impact else 1, d.updated_at, d.number))
 
 
@@ -2004,7 +2000,7 @@ def _refresh_fresh_decision(
             drift_cache=None,
             run_meta_cache=None,
         )
-        if not (decision.eligible and decision.needs_mergeability_refresh):
+        if not decision.needs_mergeability_refresh:
             return decision
         if attempt + 1 < attempts:
             sleeper(1.5 + attempt)
@@ -2046,9 +2042,11 @@ def render_markdown_summary(
     decisions: Sequence[MergeDecision],
     merged: Sequence[tuple[int, str]],
     failed: Sequence[tuple[int, str]],
+    summary_limit: int = 25,
 ) -> str:
     ranked = rank_candidates(decisions)
     held_ci = [d for d in decisions if d.action == "HOLD_CI"]
+    pending = [d for d in decisions if d.needs_mergeability_refresh]
     held_manual = [d for d in decisions if d.action == "HOLD_MANUAL_REVIEW"]
     held_drift = [d for d in decisions if d.action == "HOLD_MAIN_DRIFT"]
     held_files = [d for d in decisions if d.action == "HOLD_FILES_INCOMPLETE"]
@@ -2066,7 +2064,7 @@ def render_markdown_summary(
         f"- Eligible converged PRs (fast-track first): **{len(ranked)}**",
         f"- Merged this run: **{len(merged)}** (failed/skipped on live re-check: {len(failed)})",
         (
-            f"- Held — CI: {len(held_ci)} | manual review warning: {len(held_manual)} | "
+            f"- Held — CI: {len(held_ci)} | mergeability: {len(pending)} | manual review warning: {len(held_manual)} | "
             f"main drift: {len(held_drift)} | files incomplete: {len(held_files)} | "
             f"needs parsed audit: {len(held_audit)} | participant identity: {len(held_part)} | "
             f"historical CR: {len(held_cross)} | high-impact: {len(held_hi)} | stacked: {len(held_stack)}"
@@ -2083,15 +2081,16 @@ def render_markdown_summary(
         for num, err in failed:
             lines.append(f"- #{num}: {err[:220]}")
         lines.append("")
-    if ranked and dry_run:
-        lines.append("### Eligible Queue (Top 25)")
-        for d in ranked[:25]:
+    if ranked and dry_run and summary_limit > 0:
+        lines.append(f"### Eligible Queue (Top {summary_limit})")
+        for d in ranked[:summary_limit]:
             tag = "[FAST-TRACK HIGH-IMPACT]" if d.high_impact else "[STANDARD]"
             lines.append(
                 f"- {tag} #{d.number} (`{d.head_sha[:8]}`) by `@{d.author}`, converged by {', '.join(d.converged_by)} — {d.title}"
             )
         lines.append("")
     for heading, bucket in (
+        ("Held for Mergeability Recalculation", pending),
         ("Held for High-Impact Maintainer Merge", held_hi),
         ("Held for Norm-Semantics Independent Review Warning", held_manual),
         ("Held for Main-Branch Drift / Dependency Re-Verification", held_drift),
@@ -2123,6 +2122,7 @@ def _flush_outputs(
     github_output: Path | None,
     json_out: Path | None,
     print_stdout: bool = True,
+    summary_limit: int = 25,
 ) -> None:
     md = render_markdown_summary(
         repo=repo,
@@ -2131,6 +2131,7 @@ def _flush_outputs(
         decisions=decisions,
         merged=merged,
         failed=failed,
+        summary_limit=summary_limit,
     )
     if print_stdout:
         print(md)
@@ -2161,12 +2162,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"Target owner/repo (default: {DEFAULT_REPO})")
     parser.add_argument("--pr", type=int, default=None, help="Inspect or merge one specific PR number")
     parser.add_argument("--apply", action="store_true", help="Actually execute squash merges (default is read-only)")
-    parser.add_argument("--max-merges", type=int, default=10, help="Maximum PRs to merge per run (default: 10)")
+    parser.add_argument("--max-merges", type=int,
+                        help="Maximum PRs to merge (default: 10) or highlight in a read-only summary (default: 25)")
     parser.add_argument("--no-high-impact", action="store_true", help="Hold High-Impact PRs instead of auto-merging them")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional JSON report path")
     parser.add_argument("--summary-md", type=Path, default=None, help="Optional Markdown summary path")
     parser.add_argument("--github-output", type=Path, default=None, help="Optional GITHUB_OUTPUT path to emit merged_count")
     args = parser.parse_args(argv)
+    if args.max_merges is None:
+        args.max_merges = 10 if args.apply else 25
 
     repo_owner = args.repo.split("/", 1)[0]
     all_open = fetch_open_prs(args.repo)
@@ -2197,14 +2201,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
 
-    ranked = rank_candidates(decisions)
+    latest = {d.number: d for d in decisions}
     merged: list[tuple[int, str]] = []
     failed: list[tuple[int, str]] = []
     write_failures = 0
 
     try:
         if args.apply:
-            for cand in ranked:
+            # Only the live recheck may promote a pending candidate.
+            for cand in rank_candidates(decisions, include_pending=True):
                 if len(merged) >= args.max_merges:
                     break
                 fresh_dec = _refresh_fresh_decision(
@@ -2214,6 +2219,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     repo_owner=repo_owner,
                     allow_high_impact=not args.no_high_impact,
                 )
+                latest[cand.number] = fresh_dec
                 if not fresh_dec.eligible or fresh_dec.needs_mergeability_refresh:
                     failed.append(
                         (cand.number, f"skipped on live re-check ({fresh_dec.action}): {', '.join(fresh_dec.reasons)}")
@@ -2229,6 +2235,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         repo_owner=repo_owner,
                         allow_high_impact=not args.no_high_impact,
                     )
+                    latest[cand.number] = fresh_dec
                     if fresh_dec.eligible and not fresh_dec.needs_mergeability_refresh:
                         ok, msg = execute_squash_merge(args.repo, fresh_dec.number, fresh_dec.head_sha)
                     else:
@@ -2241,19 +2248,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                     write_failures += 1
     finally:
         # Always flush merged_count and reports even if a later candidate raises mid-batch.
+        decisions = list(latest.values())
         _flush_outputs(
             repo=args.repo,
             dry_run=not args.apply,
             scanned_count=scanned_count,
             candidate_count=len(candidate_nums),
             decisions=decisions,
-            ranked=ranked,
+            ranked=rank_candidates(decisions),
             merged=merged,
             failed=failed,
             summary_md=args.summary_md,
             github_output=args.github_output,
             json_out=args.json_out,
             print_stdout=True,
+            summary_limit=args.max_merges,
         )
     return 1 if write_failures else 0
 

@@ -630,6 +630,77 @@ class AutoMergeGateTests(unittest.TestCase):
             "HOLD_MAIN_DRIFT",
         )
 
+    def test_coverage_dependencies_use_real_snapshot_roots(self) -> None:
+        coverage = "data/semantic_coverage/civil-servant-discipline.json"
+        sanction = "CnLaw/Semantics/Constitutional/PublicOffice/SanctionChoices.lean"
+        for candidate, drift in ((coverage, sanction), (sanction, coverage)):
+            with self.subTest(candidate=candidate, drift=drift):
+                proof = amc.build_dependency_proof(
+                    candidate_paths=[candidate], drift_files=[drift], repo_root=ROOT,
+                )
+                self.assertTrue(proof["verified"], proof)
+                self.assertTrue(set(proof["candidate_imports"]) & set(proof["drift_modules"])
+                                or set(proof["drift_imports"]) & set(proof["candidate_modules"]))
+                change = {"complete": True, "commits": [{}], "files": [drift], "dependency_proof": proof}
+                self.assertEqual(_eval(_make_pr(files=[candidate]), main_drift=change).action, "HOLD_MAIN_DRIFT")
+
+    def test_coverage_follows_every_row_and_holds_missing_or_ambiguous_sources(self) -> None:
+        shard = "data/semantic_coverage/sample.json"
+        changed = "CnLaw/Semantics/Other/Rule.lean"
+        rows = [{"law_id": "cn_04_045", "module": "CnLaw.Semantics.First"},
+                {"law_id": "cn_04_045", "module": "CnLaw.Findings.Second"}]
+        files = {shard: json.dumps(rows), "CnLaw/Semantics/First.lean": "-- cn_04_045",
+                 "CnLaw/Findings/Second.lean": "import CnLaw.Shared.Bridge"}
+        change = {"complete": True, "commits": [{}], "files": [changed]}
+
+        def evaluate():
+            proof = amc.build_dependency_proof(
+                candidate_paths=[shard], drift_files=[changed], candidate_texts=files,
+                drift_texts={changed: "-- cn_02_046"},
+            )
+            return _eval(_make_pr(files=[shard]), main_drift={**change, "dependency_proof": proof}).action
+
+        self.assertEqual(evaluate(), "HOLD_MAIN_DRIFT")  # missing intermediate
+        files["CnLaw/Shared/Bridge.lean"] = "-- independent"
+        self.assertEqual(evaluate(), "MERGE")
+        files[changed] = "-- cn_02_046"
+        files["CnLaw/Shared/Bridge.lean"] = "import CnLaw.Semantics.Other.Rule"
+        self.assertEqual(evaluate(), "HOLD_MAIN_DRIFT")
+        files["CnLaw/Shared/Bridge.lean"] = "-- independent"
+        files[changed] = "-- cn_04_045"
+        files[shard] = json.dumps([dict(rows[0], module="CnLaw.Semantics.Other.Rule")])
+        self.assertEqual(evaluate(), "HOLD_MAIN_DRIFT")  # same root, different law IDs
+        for invalid in ("[", "[]", "{}", json.dumps(rows + [{}]),
+                        json.dumps([dict(rows[0], module="CnLaw.Semantics.../bad")])):
+            with self.subTest(invalid=invalid):
+                files[shard] = invalid
+                self.assertEqual(evaluate(), "HOLD_MAIN_DRIFT")
+
+    def test_read_only_summary_limits_candidates_and_separates_unknown(self) -> None:
+        prs = [_make_pr(number=n) for n in (301, 302)]
+        prs.append(_make_pr(number=303, mergeable="UNKNOWN", merge_state="BLOCKED"))
+        prs.append(_make_pr(number=304, mergeable="UNKNOWN", merge_state="UNKNOWN"))
+        with tempfile.TemporaryDirectory() as tmp:
+            md, report = Path(tmp) / "summary.md", Path(tmp) / "report.json"
+            with (
+                patch.object(amc, "fetch_open_prs", return_value=prs),
+                patch.object(amc, "fetch_single_pr", side_effect=prs),
+                patch.object(amc, "_hydrate_and_evaluate", side_effect=lambda repo, pr, **kw: _eval(pr)),
+                patch.object(amc, "execute_squash_merge") as merge,
+            ):
+                self.assertEqual(amc.main(["--max-merges", "1", "--summary-md", str(md),
+                                           "--json-out", str(report)]), 0)
+                merge.assert_not_called()
+            payload = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual([d["number"] for d in payload["eligible"]], [301, 302])
+            self.assertEqual([d["number"] for d in payload["held"]], [303, 304])
+            self.assertTrue(all(not d["eligible"] and d["needs_mergeability_refresh"] for d in payload["held"]))
+            summary = md.read_text(encoding="utf-8")
+            self.assertEqual(summary.count("[STANDARD]"), 1)
+            self.assertIn("#301", summary)
+            self.assertIn("#303", summary)
+            self.assertIn("#304", summary)
+
     def test_exact_source_rejects_wrong_path_and_truncated_body(self) -> None:
         path = "CnLaw/Semantics/A/File.lean"
         payload = {"path": path, "encoding": "base64", "size": 3, "content": "YWJj\n"}
@@ -1410,9 +1481,15 @@ class AutoMergeGateTests(unittest.TestCase):
                 patch.object(amc, "execute_squash_merge", side_effect=flake_once),
                 patch.object(amc.time, "sleep", return_value=None),
             ):
-                rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5", "--github-output", str(gh_out)])
+                md, report = Path(tmp) / "summary.md", Path(tmp) / "report.json"
+                rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5", "--github-output", str(gh_out),
+                               "--summary-md", str(md), "--json-out", str(report)])
             self.assertEqual(rc, 0)
             self.assertEqual(attempts, [303, 303])
+            payload = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual([d["number"] for d in payload["merged"]], [303])
+            self.assertEqual(payload["held"], [])
+            self.assertNotIn("Held for Mergeability Recalculation", md.read_text(encoding="utf-8"))
             self.assertEqual(gh_out.read_text(encoding="utf-8").splitlines(), ["merged_count=1"])
 
         # Item 6: Actual --apply write failure returning (False, "merge failed") MUST exit non-zero
