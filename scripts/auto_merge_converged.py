@@ -451,6 +451,15 @@ SourceReader = Callable[[str], str | None]
 SourceCache = dict[tuple[str, str, str], str]
 
 
+def _dependency_root(path: str) -> bool:
+    # Auto-sync describes ownership, not whether a file can affect compilation.
+    return path.endswith(".lean") or path.startswith(DEPENDENCY_SENSITIVE_PREFIXES)
+
+
+def _needs_dependency_proof(candidate: Sequence[str], drift: Sequence[str]) -> bool:
+    return any(map(_dependency_root, candidate)) and any(map(_dependency_root, drift))
+
+
 def _dependency_scope(
     paths: Sequence[str],
     read: SourceReader,
@@ -460,7 +469,12 @@ def _dependency_scope(
     modules: set[str] = set()
     imports: set[str] = set()
     law_ids: set[str] = set()
-    todo = [p for p in paths if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
+    todo = [p for p in paths if _dependency_root(p)]
+    # Only CnLaw.* imports are traversed below. A root outside that graph
+    # (including the aggregate CnLaw.lean) cannot be certified as isolated.
+    for path in todo:
+        if path.endswith(".lean") and not path.startswith("CnLaw/"):
+            raise ValueError(f"unsupported {side} Lean dependency root ({path})")
     visited: set[str] = set()
     while todo:
         path = todo.pop()
@@ -1043,9 +1057,7 @@ def _evaluate_main_drift(
 
     # Cross-directory Lean imports and shared-statute (`cn_XX_YYY`) dependency isolation check.
     # Directory disjointness alone NEVER proves isolation; fail closed unless verified.
-    cand_has_sensitive = any(p.startswith(DEPENDENCY_SENSITIVE_PREFIXES) for p in candidate_paths)
-    drift_has_sensitive = any(p.startswith(DEPENDENCY_SENSITIVE_PREFIXES) for p in drift_files)
-    if cand_has_sensitive and drift_has_sensitive:
+    if _needs_dependency_proof(candidate_paths, drift_files):
         dep = main_drift.get("dependency_proof")
         if not isinstance(dep, dict) or dep.get("verified") is not True:
             reason = str((dep or {}).get("reason") if isinstance(dep, dict) else "") or (
@@ -1059,6 +1071,11 @@ def _evaluate_main_drift(
         drift_mods = set(dep.get("drift_modules") or ())
         drift_imps = set(dep.get("drift_imports") or ())
         drift_lids = set(dep.get("drift_law_ids") or ())
+
+        for paths, modules in ((candidate_paths, cand_mods), (drift_files, drift_mods)):
+            for path in paths:
+                if path.endswith(".lean") and lean_path_to_module(path) not in modules:
+                    return False, f"dependency proof missing changed Lean module ({path})"
 
         if not cand_lids or not drift_lids:
             return False, "cannot verify statute-ID isolation (missing law_id in candidate or main drift files)"
@@ -1768,12 +1785,14 @@ def fetch_main_drift(
 
     file_set: set[str] = set()
     for item in files_list:
-        if not isinstance(item, dict):
-            continue
-        if item.get("filename"):
-            file_set.add(str(item["filename"]))
-        if item.get("previous_filename"):
-            file_set.add(str(item["previous_filename"]))
+        if not isinstance(item, dict) or not item.get("filename"):
+            return {"complete": False, "reason": "missing main drift filename", "commits": [], "files": []}
+        previous = item.get("previous_filename")
+        if str(item.get("status")).upper() in {"RENAMED", "COPIED"} and not previous:
+            return {"complete": False, "reason": "missing main drift previous_filename", "commits": [], "files": []}
+        file_set.add(str(item["filename"]))
+        if previous:
+            file_set.add(str(previous))
 
     cmp_commits = [
         {
@@ -1786,9 +1805,7 @@ def fetch_main_drift(
     sorted_files = sorted(file_set)
 
     dep_proof: dict[str, Any] | None = None
-    cand_sensitive = [p for p in candidate_paths if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
-    drift_sensitive = [p for p in sorted_files if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
-    if cand_sensitive and drift_sensitive:
+    if _needs_dependency_proof(candidate_paths, sorted_files):
         # Re-read main on every evaluation. Only immutable source blobs are
         # reusable across PRs. Neither checkout contents nor a previous proof
         # are evidence for a new (head, main) pair.

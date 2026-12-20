@@ -695,6 +695,79 @@ class AutoMergeGateTests(unittest.TestCase):
                     self.assertIn(helper, str(dec.reasons))
                     self.assertIn("dependency analysis", str(dec.reasons))
 
+    def test_auto_sync_lean_drift_requires_complete_two_way_dependency_evidence(self) -> None:
+        rule = "CnLaw/Semantics/Economic/Demo/Rule.lean"
+        bridge = "CnLaw/Semantics/Shared/Bridge.lean"
+        generated = "CnLaw/Generated/Administrative/Synthetic.lean"
+        page = "site/docs/example.html"
+        main = "d" * 40
+        candidate = 'def a := "cn_05_099"\n'
+        separate = 'def b := "cn_04_017"\n'
+        history = {"data": {"repository": {"defaultBranchRef": {
+            "target": {"oid": main, "history": {"nodes": [{"oid": main}]}},
+        }}}}
+
+        def evaluate(files, sources):
+            compare = {"status": "ahead", "ahead_by": 1, "files": files}
+            with (
+                patch.object(amc, "_gh_graphql", return_value=history),
+                patch.object(amc.subprocess, "check_output", return_value=json.dumps(compare)),
+                patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta()),
+                patch.object(amc, "fetch_file_text_at_ref", side_effect=lambda repo, p, ref: sources.get((ref, p))),
+            ):
+                return amc._hydrate_and_evaluate(
+                    amc.DEFAULT_REPO, _make_pr(files=[rule]),
+                    open_non_main_bases=set(), repo_owner="lean-cn-law", allow_high_impact=False,
+                    repo_root=None, drift_cache={},
+                )
+
+        def imports(path):
+            return "import " + path[:-5].replace("/", ".") + "\n"
+
+        files = [{"filename": generated}]
+        clean = {(HEAD_SHA, rule): candidate, (main, generated): separate}
+        self.assertEqual(evaluate(files, clean).action, "MERGE")
+        self.assertEqual(evaluate([{"filename": page}], {}).action, "MERGE")
+        for path in (generated, "CnLaw/Generated/CorpusDigests.lean", "CnLaw/AxiomAudit.lean"):
+            for origin, target, ref, reason in (
+                (rule, path, HEAD_SHA, "candidate imports"),
+                (path, rule, main, "imports candidate"),
+            ):
+                for indirect in (False, True):
+                    with self.subTest(path=path, origin=origin, indirect=indirect):
+                        blobs = {(HEAD_SHA, rule): candidate, (main, path): separate}
+                        blobs[ref, origin] = imports(bridge if indirect else target) + blobs[ref, origin]
+                        blobs[ref, target] = "def previous := 1\n"
+                        if indirect:
+                            blobs[ref, bridge] = imports(target)
+                        dec = evaluate([{"filename": path}], blobs)
+                        self.assertEqual(dec.action, "HOLD_MAIN_DRIFT", dec)
+                        self.assertIn(reason, str(dec.reasons))
+
+        for missing in clean:
+            dec = evaluate(files, {k: v for k, v in clean.items() if k != missing})
+            self.assertEqual(dec.action, "HOLD_MAIN_DRIFT", dec)
+            self.assertIn(missing[1], str(dec.reasons))
+        self.assertEqual(evaluate(files, {**clean, (main, generated): "def b := 1"}).action, "HOLD_MAIN_DRIFT")
+        for changed in (
+            {"filename": "CnLaw.lean"}, {"filename": "reports/Generated.lean"},
+            {"filename": page, "status": "renamed", "previous_filename": generated},
+            {"filename": page, "status": "renamed"},
+            {"filename": generated, "status": "renamed", "previous_filename": page},
+        ):
+            with self.subTest(change=changed):
+                self.assertEqual(evaluate([changed], {}).action, "HOLD_MAIN_DRIFT")
+
+        # A partial proof for another drift root must not cover an added generated file.
+        partial = amc.build_dependency_proof(
+            candidate_paths=[rule], drift_files=[bridge],
+            candidate_texts={rule: candidate}, drift_texts={bridge: separate},
+        )
+        drift = {"complete": True, "commits": [{"oid": main}], "files": [bridge, generated]}
+        for proof in (None, partial):
+            dec = _eval(_make_pr(files=[rule]), main_drift={**drift, "dependency_proof": proof})
+            self.assertEqual(dec.action, "HOLD_MAIN_DRIFT", dec)
+
     def test_exact_source_required_for_each_side_and_transitive_imports(self) -> None:
         rule = "CnLaw/Semantics/Economic/Demo/Rule.lean"
         response = "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"
