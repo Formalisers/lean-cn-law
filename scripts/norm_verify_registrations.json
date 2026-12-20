@@ -496,6 +496,10 @@
         "CnLaw.Semantics.Constitution.CommitteeDistinctions"
       ],
       "witness_source_projections": {
+        "NormSemanticsPilot.PersonnelFixtures": {
+          "historicalPersonnelText": {"text": "corpus/constitution-history/edition-2004.txt"},
+          "currentPersonnelText": {"text": "corpus/constitution-history/edition-2018.txt"}
+        },
         "CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation": {
           "provincialLegislationScopeSource": {
             "model_source": "CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.provincialLegislationScope"

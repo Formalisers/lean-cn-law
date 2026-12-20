@@ -1181,12 +1181,25 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertIn(sections[key], text)
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "witness.lean"
+            original_archive = {"text": "corpus/constitution-history/edition-2004.txt"}
+            revised_archive = {"text": "corpus/constitution-history/edition-2018.txt"}
+            rendered = build.render_witness_sources(
+                "def archived := historicalPersonnelText",
+                {"historicalPersonnelText": original_archive}, build.OUTPUT)
+            self.assertIn(build.render_argument(original_archive, build.OUTPUT), rendered)
+            original_at_fixture = build.render_argument(original_archive, path)
+            revised_at_fixture = build.render_argument(revised_archive, path)
+            fixture = text.replace(build.render_argument(original_archive, build.CONSTITUTION_TEST),
+                                   original_at_fixture)
+            fixture = fixture.replace(build.render_argument(revised_archive, build.CONSTITUTION_TEST),
+                                      revised_at_fixture)
             with patch.object(build, "CONSTITUTION_TEST", path):
                 for bad, diagnostic in [
-                    (text.replace("cityLegislationScope.reading.source",
-                                  "provincialLegislationScope.reading.source", 1), "standalone witness"),
-                    (text + sections[key] + "\n", "Duplicate witness"),
-                    (text + "def extra := true\n", "Unregistered witness"),
+                    (fixture.replace("cityLegislationScope.reading.source",
+                                     "provincialLegislationScope.reading.source", 1), "standalone witness"),
+                    (fixture.replace(original_at_fixture, revised_at_fixture), "historicalPersonnelText"),
+                    (fixture + sections[key] + "\n", "Duplicate witness"),
+                    (fixture + "def extra := true\n", "Unregistered witness"),
                 ]:
                     path.write_text(bad, encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, diagnostic):

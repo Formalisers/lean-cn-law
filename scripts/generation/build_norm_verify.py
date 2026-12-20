@@ -140,7 +140,7 @@ def reviewed_sections() -> dict[str, str]:
             if owner in sections:
                 continue
             for name, argument in bindings.items():
-                line = f"private abbrev {name} := {render_argument(argument, OUTPUT)}\n"
+                line = f"private abbrev {name} := {render_argument(argument, CONSTITUTION_TEST)}\n"
                 if test.count(line) != 1 or line not in test.partition("section\n")[0]:
                     raise ValueError(f"Missing or changed standalone witness projection: {name}")
                 test = test.replace(line, "", 1)
@@ -168,14 +168,14 @@ def render_review_scope(body: str, parent_evidence: bool) -> str:
 
 
 def render_witness_sources(body: str, aliases: dict, output: Path) -> str:
-    """Read existing reviewer references from bound models, not raw source declarations."""
+    """Resolve registered witness citations to bound models or archived texts."""
     if not aliases:
         return body
     from semantic_mutation_check import mask_lean_source
     masked = mask_lean_source(body)
     replacements = []
     for name, argument in aliases.items():
-        if not name.isidentifier() or set(argument) not in ({"model_source"}, {"supporting_model_source"}):
+        if not name.isidentifier() or set(argument) not in ({"model_source"}, {"supporting_model_source"}, {"text"}):
             raise ValueError(f"Invalid bound source projection: {name}")
         matches = list(re.finditer(r"(?<![\w.])" + re.escape(name) + r"(?![\w])", masked))
         if not matches:
@@ -184,7 +184,10 @@ def render_witness_sources(body: str, aliases: dict, output: Path) -> str:
         replacements.extend((m.start(),m.end(),term) for m in matches)
     for start,end,term in sorted(replacements, reverse=True):
         body = body[:start] + term + body[end:]
-    return "-- Reviewed witness citations are projected from bound models.\n" + body
+    annotation = ("-- Reviewed witness citations use registered archives or bound models.\n"
+                  if any("text" in argument for argument in aliases.values())
+                  else "-- Reviewed witness citations are projected from bound models.\n")
+    return annotation + body
 
 
 def regression_key(check: dict) -> tuple[str, tuple[str, ...]]:
