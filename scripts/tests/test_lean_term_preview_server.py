@@ -1,6 +1,7 @@
 import io
 from pathlib import Path
 import subprocess
+import tempfile
 import sys
 import unittest
 
@@ -35,6 +36,24 @@ class EmbeddedPreviewTests(unittest.TestCase):
             diag = {"range": {"start": pos, "end": pos}, "message": "broken helper"}
             restored = CheckedVersion(1, 1, live).editor_diagnostics([diag], None)[0]
             self.assertEqual(restored["range"]["start"]["line"], original.index(START))
+
+    def test_transitive_helpers_use_the_live_article(self):
+        from embedded_test_preview import _test_imports
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "CnLaw").mkdir()
+            helpers = {
+                "Bridge": "import CnLaw.Live\nimport CnLaw.Unrelated\ndef bridge := 1\n",
+                "First": "import CnLaw.Bridge\ndef first := bridge\n",
+                "Second": "import CnLaw.Bridge\ndef second := bridge",
+            }
+            for name, source in helpers.items():
+                (root / "CnLaw" / (name + ".lean")).write_text(source, encoding="utf-8")
+            imports, extra = _test_imports(root, "CnLaw.Live", ["CnLaw.First", "CnLaw.Second"])
+            self.assertEqual(imports, ["CnLaw.Unrelated"])
+            self.assertEqual([line for line in "".join(extra).splitlines() if line.strip()],
+                             ["def bridge := 1", "def first := bridge", "def second := bridge"])
 
     def test_only_registered_and_well_formed_blocks(self):
         from embedded_test_preview import with_tests, START, END, REGISTERED

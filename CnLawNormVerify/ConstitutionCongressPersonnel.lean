@@ -42,7 +42,7 @@ private theorem selectionItemRowsMatch : selectionItemIndependentRows = selectio
   decide +kernel
 
 @[legal_auxiliary "查询第六十二条 2018 年版的选择路线"]
-private def selectionRoutes : List Power := selectionItemRoutes.flatten
+private def projectedSelectionRoutes : List Power := selectionItemRoutes.flatten
 
 @[legal_auxiliary "保留独立 Norm 解码所用的原文与职位记录"]
 private def selectionEntries : List (String × List Power) :=
@@ -67,7 +67,7 @@ private theorem selectionEntriesMatch :
     { selectionRouteModelBinding.reading with
       source := editionFamily.source .amended2018 62 "1" "全国人民代表大会行使下列职权："
       supporting := ⟨selectionRouteModelBinding.reading.source,.relatedProvision,"首项选举职务。"⟩ :: selectionRouteModelBinding.reading.supporting }
-    selectionRoutes
+    projectedSelectionRoutes
 
 @[legal_model] def selectionPowerMapping : CnLaw.LegalModel.EnumerationMapping selectionPowers :=
   EnumerationMapping.ofProjectedEquality selectionPowers.reading selectionItemRoutes List.flatten
