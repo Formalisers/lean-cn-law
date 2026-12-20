@@ -1215,14 +1215,12 @@ def classify_backlog_triage(
         ):
             stale_conflicting_prs.append(num)
 
-        # Only changes requested bound to the current HEAD qualify for relay timing;
-        # stale-SHA-only objections belong to the original reviewer for re-review.
+        # Only changes requested explicitly confirmed as unanswered on the current HEAD
+        # qualify for relay timing; never fall back to cross-version `latest_cr_dt`
+        # (mixed stale/current CRs, missing commit OIDs, or incomplete review/comment
+        # pagination stay for manual inspection).
         stale_cr_flag = pr.get("stale_changes_requested_only") is True
-        relay_cr_dt = (
-            earliest_unanswered_cr_dt
-            if earliest_unanswered_cr_dt is not None
-            else (latest_cr_dt if pr.get("stale_changes_requested_only") is False else None)
-        )
+        relay_cr_dt = earliest_unanswered_cr_dt
         author_recently_active = (
             latest_author_comment_dt is not None
             and (ref_now - latest_author_comment_dt) < timedelta(hours=STALE_RELAY_HOURS)
@@ -2944,7 +2942,11 @@ def _review_metadata(
     ]
     earliest_unanswered_cr_at = (
         min(unanswered_cr_times).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        if opinions_complete and current_head_cr_times_complete and unanswered_cr_times
+        if opinions_complete
+        and comments_complete
+        and commit_matches_head
+        and current_head_cr_times_complete
+        and unanswered_cr_times
         else None
     )
 

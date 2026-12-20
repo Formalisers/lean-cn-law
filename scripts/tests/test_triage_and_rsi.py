@@ -1438,12 +1438,14 @@ class RSIBacklogTriageTests(unittest.TestCase):
                 {
                     "number": 401, "draft": False, "author": "newcomer1", "mergeable": "MERGEABLE",
                     "checks": "SUCCESS", "changes_requested": True, "stale_changes_requested_only": False,
+                    "earliest_unanswered_cr_at": "2026-12-19T06:00:00Z",
                     "latest_changes_requested_at": "2026-12-19T06:00:00Z", "labels": [],
                 },
                 # 402: Ready current-HEAD CR 5h59m59s (< 6h) -> boundary negative
                 {
                     "number": 402, "draft": False, "author": "newcomer2", "mergeable": "MERGEABLE",
                     "checks": "SUCCESS", "changes_requested": True, "stale_changes_requested_only": False,
+                    "earliest_unanswered_cr_at": "2026-12-19T06:00:01Z",
                     "latest_changes_requested_at": "2026-12-19T06:00:01Z", "labels": [],
                 },
                 # 403: Ready confirmed required-CI FAILURE settled >= 6h ago even after approval -> positive
@@ -1457,6 +1459,7 @@ class RSIBacklogTriageTests(unittest.TestCase):
                 {
                     "number": 404, "draft": False, "author": "newcomer4", "mergeable": "MERGEABLE",
                     "checks": "SUCCESS", "changes_requested": True, "stale_changes_requested_only": False,
+                    "earliest_unanswered_cr_at": "2026-12-18T12:00:00Z",
                     "latest_changes_requested_at": "2026-12-18T12:00:00Z", "labels": ["needs-legal-review"],
                 },
                 # 405: Unreserved Draft idle exactly 6h00m00s (>= 6h) with complete empty comments -> positive
@@ -1544,8 +1547,16 @@ class RSIBacklogTriageTests(unittest.TestCase):
                     "number": 419, "draft": False, "author": "newcomer13", "mergeable": "MERGEABLE",
                     "checks": "SUCCESS", "changes_requested": True, "stale_changes_requested_only": False,
                     "head_revised_at": "2026-12-18T22:00:00Z",
+                    "earliest_unanswered_cr_at": "2026-12-19T00:00:00Z",
                     "latest_changes_requested_at": "2026-12-19T00:00:00Z",
                     "latest_author_comment_at": "2026-12-19T04:00:00Z", "labels": [],
+                },
+                # 4191: Ready CR with only cross-version latest_changes_requested_at (no earliest_unanswered_cr_at) -> negative!
+                {
+                    "number": 4191, "draft": False, "author": "newcomer13b", "mergeable": "MERGEABLE",
+                    "checks": "SUCCESS", "changes_requested": True, "stale_changes_requested_only": False,
+                    "head_revised_at": "2026-12-18T22:00:00Z",
+                    "latest_changes_requested_at": "2026-12-19T05:00:00Z", "labels": [],
                 },
                 # 420: Ready conflicting with first-observed >=6h but author replied 2h ago -> negative!
                 {
@@ -1920,6 +1931,111 @@ class RSIBacklogTriageTests(unittest.TestCase):
             now=now,
         )
         self.assertEqual(mixed_metrics.backlog_triage["stale_blocked_ready_for_relay"], [])
+
+        # Mixed answered current-HEAD CR (01:00, answered by author at 03:00) + newer stale-SHA CR (05:00):
+        # MUST NOT fall back to cross-version `latest_changes_requested_at` via fetch_live_snapshot -> classify!
+        def _live_node_from(num: int, gql_node: dict) -> dict:
+            rest_pr = {
+                "number": num,
+                "title": f"feat: pr {num}",
+                "draft": False,
+                "body": "",
+                "created_at": "2026-12-18T00:00:00Z",
+                "updated_at": "2026-12-19T05:00:00Z",
+                "user": {"login": "alice"},
+                "html_url": f"https://github.com/other/repo/pull/{num}",
+                "labels": [],
+                "head": {"sha": new_sha, "repo": {"full_name": "other/repo"}},
+            }
+            with (
+                patch.object(rsi, "_gh_paginate", side_effect=[[rest_pr], [], []]),
+                patch.object(rsi, "_fetch_open_pr_nodes", return_value={num: gql_node}),
+                patch.object(rsi, "fetch_pr_files", return_value=[]),
+            ):
+                snap = rsi.fetch_live_snapshot("other/repo", "")
+            snap["generated_at"] = "2026-12-19T12:00:00Z"
+            return snap
+
+        # 507: baseline — Commit B at 00:00, Reviewer 1 CR on B at 01:00, Author reply at 03:00 -> NOT in relay
+        answered_cur_node = json.loads(json.dumps(current_cr_node))
+        answered_cur_node["number"] = 507
+        answered_cur_node["latestOpinionatedReviews"]["nodes"] = [
+            {
+                "state": "CHANGES_REQUESTED",
+                "submittedAt": "2026-12-19T01:00:00Z",
+                "author": {"login": "rev1", "__typename": "User"},
+                "commit": {"oid": new_sha},
+            }
+        ]
+        answered_cur_node["reviews"]["nodes"] = [
+            {
+                "state": "CHANGES_REQUESTED",
+                "body": "current head CR",
+                "submittedAt": "2026-12-19T01:00:00Z",
+                "author": {"login": "rev1", "__typename": "User"},
+                "commit": {"oid": new_sha},
+            }
+        ]
+        answered_cur_node["comments"]["nodes"] = [
+            {
+                "body": "已回复并说明处理方案",
+                "createdAt": "2026-12-19T03:00:00Z",
+                "author": {"login": "alice", "__typename": "User"},
+            }
+        ]
+        snap_507 = _live_node_from(507, answered_cur_node)
+        self.assertNotIn("earliest_unanswered_cr_at", snap_507["open_prs"][0])
+        self.assertEqual(rsi.compute_rsi_metrics(snap_507, now=now).backlog_triage["stale_blocked_ready_for_relay"], [])
+
+        # 508: add Reviewer 2 CR on old Commit A at 05:00 -> STILL NOT in relay (must not fall back to 05:00!)
+        mixed_answered_node = json.loads(json.dumps(answered_cur_node))
+        mixed_answered_node["number"] = 508
+        mixed_answered_node["latestOpinionatedReviews"]["nodes"].append(
+            {
+                "state": "CHANGES_REQUESTED",
+                "submittedAt": "2026-12-19T05:00:00Z",
+                "author": {"login": "rev2", "__typename": "User"},
+                "commit": {"oid": old_sha},
+            }
+        )
+        mixed_answered_node["reviews"]["nodes"].append(
+            {
+                "state": "CHANGES_REQUESTED",
+                "body": "late review on old commit A",
+                "submittedAt": "2026-12-19T05:00:00Z",
+                "author": {"login": "rev2", "__typename": "User"},
+                "commit": {"oid": old_sha},
+            }
+        )
+        snap_508 = _live_node_from(508, mixed_answered_node)
+        self.assertFalse(snap_508["open_prs"][0].get("stale_changes_requested_only", False))
+        self.assertNotIn("earliest_unanswered_cr_at", snap_508["open_prs"][0])
+        self.assertEqual(rsi.compute_rsi_metrics(snap_508, now=now).backlog_triage["stale_blocked_ready_for_relay"], [])
+
+        # 509: CR missing commit OID -> cannot confirm current HEAD attribution -> NOT in relay
+        missing_oid_node = json.loads(json.dumps(current_cr_node))
+        missing_oid_node["number"] = 509
+        missing_oid_node["latestOpinionatedReviews"]["nodes"][0]["commit"] = None
+        missing_oid_node["reviews"]["nodes"][0]["commit"] = None
+        snap_509 = _live_node_from(509, missing_oid_node)
+        self.assertNotIn("earliest_unanswered_cr_at", snap_509["open_prs"][0])
+        self.assertEqual(rsi.compute_rsi_metrics(snap_509, now=now).backlog_triage["stale_blocked_ready_for_relay"], [])
+
+        # 510: only stale-SHA CR visible AND reviews pagination incomplete -> NOT in relay
+        trunc_reviews_node = json.loads(json.dumps(stale_cr_node))
+        trunc_reviews_node["number"] = 510
+        trunc_reviews_node["latestOpinionatedReviews"]["pageInfo"]["hasNextPage"] = True
+        snap_510 = _live_node_from(510, trunc_reviews_node)
+        self.assertNotIn("earliest_unanswered_cr_at", snap_510["open_prs"][0])
+        self.assertEqual(rsi.compute_rsi_metrics(snap_510, now=now).backlog_triage["stale_blocked_ready_for_relay"], [])
+
+        # 511: current-HEAD CR >= 6h but comments page truncated -> author reply may be hidden -> NOT in relay
+        trunc_comments_node = json.loads(json.dumps(current_cr_node))
+        trunc_comments_node["number"] = 511
+        trunc_comments_node["comments"]["pageInfo"]["hasPreviousPage"] = True
+        snap_511 = _live_node_from(511, trunc_comments_node)
+        self.assertNotIn("earliest_unanswered_cr_at", snap_511["open_prs"][0])
+        self.assertEqual(rsi.compute_rsi_metrics(snap_511, now=now).backlog_triage["stale_blocked_ready_for_relay"], [])
 
         # REST fallback (no GraphQL node / missing token) MUST emit comments_complete=False
         # and keep unverified Drafts out of stale_unreserved_draft_for_relay.
