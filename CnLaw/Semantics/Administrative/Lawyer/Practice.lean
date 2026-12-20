@@ -146,9 +146,7 @@ theorem forwarding_iff (u : Constitution.LocalOrgans.Unit) (c o m : FactStatus) 
       (u = .province ∨ u = .autonomousRegion ∨ u = .municipality) ∧
       c = .established ∧ o = .established ∧ m = .established := by
   simp only [forwarding, FactStatus.and_eq_established_iff]
-  have levels : Constitution.LocalOrgans.firstLevelUnits =
-      [.province, .autonomousRegion, .municipality] := rfl
-  cases u <;> simp [receivingLevels, levels, FactStatus.ofBool]
+  cases u <;> simp [receivingLevels, Constitution.LocalOrgans.firstLevelUnits, FactStatus.ofBool]
 
 @[legal_model] def refusal : LegalModel (FactStatus → List FactStatus → FactStatus → FactStatus → FactStatus → FactStatus) :=
   ⟨{ source := .inEdition ⟨"cn_04_027", "2026-09-01"⟩ 10 "1"
