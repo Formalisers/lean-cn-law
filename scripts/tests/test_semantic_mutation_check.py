@@ -517,7 +517,7 @@ class DownstreamDiscoveryTests(unittest.TestCase):
         )
         kernel_importers = smc.discover_direct_importers("CnLaw/Kernel/Organization.lean")
         for owner, module in consumers:
-            consumer = f"CnLaw/Semantics/{owner}/Tests/Semantics/ReviewOutputs.lean"
+            consumer = "CnLaw/Semantics/Tests/ReviewOutputs.lean"
             self.assertIn(consumer, smc.discover_direct_importers(f"CnLaw/Semantics/{owner}/{module}.lean"))
             self.assertNotIn(consumer, kernel_importers)
 

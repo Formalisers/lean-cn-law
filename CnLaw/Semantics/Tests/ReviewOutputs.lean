@@ -1,21 +1,30 @@
 -- @audit-tag review-outputs
-import CnLaw.Semantics.CivilCommercial.Contracts.LeaseImprovement
-import CnLaw.Semantics.CivilCommercial.Contracts.WorkRetention
-import CnLaw.Semantics.CivilCommercial.Contracts.WarehouseDamageNotice
-import CnLaw.Semantics.CivilCommercial.Contracts.PriorityAssignee
-import CnLaw.Semantics.CivilCommercial.Contracts.FreightDisclosure
+import CnLaw.Semantics.Administrative.Highway.HighwayFine
+import CnLaw.Semantics.CivilCommercial.Company.ReductionRepurchase
+import CnLaw.Semantics.CivilCommercial.Contracts.ConstructionAuditAppraisal
 import CnLaw.Semantics.CivilCommercial.Contracts.FinanceLeaseRefusal
+import CnLaw.Semantics.CivilCommercial.Contracts.FixedPriceAdjustment
+import CnLaw.Semantics.CivilCommercial.Contracts.FreightDisclosure
+import CnLaw.Semantics.CivilCommercial.Contracts.FreightEvidence
+import CnLaw.Semantics.CivilCommercial.Contracts.FreightPacking
 import CnLaw.Semantics.CivilCommercial.Contracts.GiftDefect
+import CnLaw.Semantics.CivilCommercial.Contracts.LeaseImprovement
 import CnLaw.Semantics.CivilCommercial.Contracts.MandateAdvance
-import CnLaw.Semantics.CivilCommercial.Contracts.WarehousePickup
 import CnLaw.Semantics.CivilCommercial.Contracts.MandateDirectBinding
 import CnLaw.Semantics.CivilCommercial.Contracts.MultimodalFreight
-import CnLaw.Semantics.CivilCommercial.Contracts.FreightPacking
-import CnLaw.Semantics.CivilCommercial.Contracts.FreightEvidence
 import CnLaw.Semantics.CivilCommercial.Contracts.PassengerDisruption
+import CnLaw.Semantics.CivilCommercial.Contracts.PriorityAssignee
 import CnLaw.Semantics.CivilCommercial.Contracts.SaleFruits
-import CnLaw.Semantics.CivilCommercial.Contracts.FixedPriceAdjustment
-import CnLaw.Semantics.CivilCommercial.Contracts.ConstructionAuditAppraisal
+import CnLaw.Semantics.CivilCommercial.Contracts.WarehouseDamageNotice
+import CnLaw.Semantics.CivilCommercial.Contracts.WarehousePickup
+import CnLaw.Semantics.CivilCommercial.Contracts.WorkRetention
+import CnLaw.Semantics.CivilCommercial.NegotiableInstruments.BillRecourse
+import CnLaw.Semantics.CivilCommercial.Succession.Transmission
+import CnLaw.Semantics.Economic.MarketRegulation.AuctionCommission
+import CnLaw.Semantics.Economic.MarketRegulation.TenderAmounts
+import CnLaw.Semantics.Economic.SmePayments.SmeInterest
+import CnLaw.Semantics.Procedural.CivilProcedure.CourtFees
+import CnLaw.Semantics.Procedural.Extradition.ExtraditionReview
 
 /-! #3020 公开结果的全称约束与错接反例。检验既定模型，不扩展法条适用范围。 -/
 
@@ -89,6 +98,59 @@ example :
   decide
 
 end CnLaw.Semantics.PriorityAssignee
+
+namespace CnLaw.Semantics.CompanyLaw.ReductionRepurchase
+
+open CreditorNotice
+
+example (x : Evidence) :
+    timesBinding.expected x = (x.notice.bind (individualNotice .reduction),
+      x.publicationEvent.map (publication .reduction)) := rfl
+
+example (x : Evidence) :
+    timesBinding.expected { x with notice := none, publicationEvent := none } = (none, none) ∧
+    timesBinding.expected { x with
+      notice := none
+      publicationEvent := some ⟨31, some 0, some false⟩ } = (none, some .late) ∧
+    timesBinding.expected { x with
+      notice := some ⟨11, some 0, some false⟩
+      publicationEvent := none } = (some .late, none) := by
+  exact ⟨rfl, rfl, rfl⟩
+
+end CnLaw.Semantics.CompanyLaw.ReductionRepurchase
+
+namespace CnLaw.Semantics.SuccessionTransmission
+
+example (o : OpeningDeath) (d : DivisionEvidence) (w : WaiverEvidence) (a : Arrangement) :
+    heirTransmission o d w a =
+      match both (window o d) (waiverGate w), a with
+      | .notMet, _ => .notTriggered
+      | .missing, _ => .needsEvidence
+      | .orderUnclear, _ => .orderUnclear
+      | .met, .noneApplicable => .estateToHeirs
+      | .met, .otherArrangement => .testamentaryException
+      | .met, .missing => .needsEvidence := by
+  unfold heirTransmission
+  cases both (window o d) (waiverGate w) <;> cases a <;> rfl
+
+example :
+    heirTransmission (.comparison .undetermined) .undividedAtDeath .notWaived
+      .otherArrangement = .orderUnclear ∧
+    heirTransmission (.comparison .before) (.recorded .before) .notWaived
+      .otherArrangement = .testamentaryException := by decide
+
+end CnLaw.Semantics.SuccessionTransmission
+
+namespace CnLaw.Semantics.HighwayFine
+
+example : ceilingFen 0 = 2_000_000 := rfl
+
+example (g : Nat) (h : 0 < g) : ceilingFen g = 3 * g := by
+  simp [ceilingFen, Nat.ne_of_gt h]
+
+example : ceilingFen 666_668 = 2_000_004 := by decide
+
+end CnLaw.Semantics.HighwayFine
 
 namespace CnLaw.Semantics.FreightDisclosure
 
@@ -267,6 +329,54 @@ example : assess (some true) (some 10)
 
 end CnLaw.Semantics.SaleFruits
 
+namespace CnLaw.Semantics.AuctionCommission
+
+example (k : Category) (p : Nat) (s b : Account) :
+    sold k p s b =
+      (checkSide p (basis k s.terms b.terms).seller s,
+       checkSide p (basis k s.terms b.terms).buyer b) := rfl
+
+example : (sold .ordinary 100 ⟨.absent, some 4, none⟩ ⟨.agreed, some 9, some 7⟩).2 =
+    .determined 7 2 := by decide
+
+end CnLaw.Semantics.AuctionCommission
+
+namespace CnLaw.Semantics.BillRecourse
+
+example (r : Option Bool) (t : Trigger) (c : Calendar) (n : NoticeEvidence)
+    (face : Nat) (loss : Option Nat) :
+    assess (some true) r t c n face loss =
+      ⟨assessTiming t c n, r, compensation face (assessTiming t c n) loss⟩ := rfl
+
+example : assess (some true) none (.holder .immediatePredecessor (some 10)) .unextended
+    (.written 14 none (.posted .agreed) (some true) (some true)) 100 (some 120) =
+      ⟨.late, none, .amount 100⟩ := by decide
+
+end CnLaw.Semantics.BillRecourse
+
+namespace CnLaw.SmeInterest
+
+example (b : Branch) (p d : Option Nat) (a : Agreement) (day : Option Nat)
+    (f : Nat → Option Rate) :
+    assessWithFixings b p d a day f = assess b p d a (day.bind f) := rfl
+
+example :
+    let check := assessWithFixings .ordinary (some 1) (some 1) (.stipulated (bp 300)) (some 1)
+    check (fun _ => some (bp 300)) = .meetsFloor ∧ check (fun _ => none) = .pending := by
+  decide
+
+end CnLaw.SmeInterest
+
+namespace CnLaw.Semantics.CourtFees
+
+example (c : Option Nat) (x : Nat) :
+    securityFee c (.known x) = .exact (yuan (min (preservationRaw x) 500_000_000)) := by
+  simp only [securityFee, preservation]
+
+example : securityFee none (.known 90_000_000) = .exact 5000 := by decide +kernel
+
+end CnLaw.Semantics.CourtFees
+
 namespace CnLaw.Semantics.FixedPriceAdjustment
 
 example (f : CaseFacts) :
@@ -316,3 +426,46 @@ example :
     (assessWithinScope f).lateness = some (.determined true) := by decide
 
 end CnLaw.Semantics.ConstructionAuditAppraisal
+
+namespace CnLaw.Semantics.CompanyLaw.ReductionRepurchase
+
+example (x : Evidence) :
+    votesBinding.expected x =
+      x.requiredClasses.bind (fun ids => capitalReductionVotes x.general ids x.ballot) ∧
+    documentedBinding.expected x = documented x := by
+  exact ⟨rfl, rfl⟩
+
+example :
+    let x : Evidence :=
+      ⟨some true, some true, some true, some true, some true, some true,
+       some ⟨120, 90, 60⟩, some [7, 8], fun i => some ⟨3, 3, if i = 7 then 2 else 1⟩,
+       some ⟨10, some 0, some false⟩, some ⟨30, some 0, some false⟩⟩
+    votesBinding.expected x = some false ∧ documentedBinding.expected x = false ∧
+    votesBinding.expected { x with requiredClasses := some [8, 7] } = some false ∧
+    votesBinding.expected { x with ballot := fun i => if i = 7 then some ⟨3, 3, 2⟩ else none } = none ∧
+    votesBinding.expected { x with ballot := fun _ => some ⟨3, 3, 2⟩ } = some true := by
+  decide
+
+end CnLaw.Semantics.CompanyLaw.ReductionRepurchase
+
+namespace CnLaw.Semantics.TenderAmounts
+
+example (r : SecurityRequirement) (b : Option Nat) :
+    checkBidSecurity r b = checkSecurity .bid r b ∧
+    checkPerformanceSecurity r b = checkSecurity .performance r b := by
+  exact ⟨rfl, rfl⟩
+
+example : checkPerformanceSecurity (.required 1) none = .baseUnverified := rfl
+
+end CnLaw.Semantics.TenderAmounts
+
+namespace CnLaw.Semantics.ExtraditionReview
+
+example (d : Nat) :
+    reportEnd d true = d + 6 ∧ reportEnd d false = d + 7 ∧
+    opinionEnd d true = d + 9 ∧ opinionEnd d false = d + 10 := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+example : opinionEnd 0 false = 10 := rfl
+
+end CnLaw.Semantics.ExtraditionReview
