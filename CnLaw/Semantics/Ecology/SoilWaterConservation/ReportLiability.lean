@@ -47,6 +47,20 @@ private theorem and_eq_negated_iff (a b : FactStatus) :
     FactStatus.and a b = .negated ↔ a = .negated ∨ b = .negated := by
   cases a <;> cases b <;> decide
 
+/-- 防误报；不作为缺陷入库；待法学复核。证明辅助：三值合取为待定当且仅当无否定项且非双双成立。 -/
+@[legal_auxiliary "三值 FactStatus 的通用逻辑恒等式，不承载具体法律判断"]
+private theorem and_eq_undetermined_iff (a b : FactStatus) :
+    FactStatus.and a b = .undetermined ↔
+      a ≠ .negated ∧ b ≠ .negated ∧ ¬(a = .established ∧ b = .established) := by
+  cases a <;> cases b <;> decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。证明辅助：三值析取为待定当且仅当无成立项且非双双否定。 -/
+@[legal_auxiliary "三值 FactStatus 的通用逻辑恒等式，不承载具体法律判断"]
+private theorem or_eq_undetermined_iff (a b : FactStatus) :
+    FactStatus.or a b = .undetermined ↔
+      a ≠ .established ∧ b ≠ .established ∧ ¬(a = .negated ∧ b = .negated) := by
+  cases a <;> cases b <;> decide
+
 @[legal_source] def art41p1 : LawSource.SourceText where
   provision := ⟨.registered "cn_07_009", "2011-03-01", 41, "1"⟩
   quotation := "对可能造成严重水土流失的大中型生产建设项目，生产建设单位应当自行或者委托具备水土保持监测资质的机构，对生产建设活动造成的水土流失进行监测，并将监测情况定期上报当地水行政主管部门。"
@@ -101,6 +115,8 @@ private theorem and_eq_negated_iff (a b : FactStatus) :
   publicSecurityViolation : FactStatus
   crimeCommitted : FactStatus
   companionPenaltyExists : FactStatus
+  departmentFailureUnlawful : FactStatus
+  staffBearsDirectResponsibility : FactStatus
 
 /-! ## 第41条第1款：监测与定期上报义务 -/
 
@@ -141,7 +157,29 @@ theorem art41Breach_iff (c : MonitoringCase) :
     not_eq_established_iff, or_eq_established_iff, and_assoc]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-监测与上报义务仅在对象条件成立时触发；任一合法监测路径满足即无监测违反。 -/
+报告违反三分量充要刻画：对任意输入，报告违反等于“义务成立条件合取未定期上报”，并给出否定与待定状态边界。
+义务成立条件为“大中型生产建设 项目 且 可能造成严重水土流失”。 -/
+theorem art41_reportBreach_three_state (c : MonitoringCase) :
+    ((art41Monitoring c).reportBreach = .established ↔
+      c.largeMediumProject = .established ∧ c.likelySeriousErosion = .established ∧
+        c.periodicReport = .negated) ∧
+    ((art41Monitoring c).reportBreach = .negated ↔
+      FactStatus.and c.largeMediumProject c.likelySeriousErosion = .negated ∨
+        c.periodicReport = .established) ∧
+    ((art41Monitoring c).reportBreach = .undetermined ↔
+      FactStatus.and c.largeMediumProject c.likelySeriousErosion ≠ .negated ∧
+        c.periodicReport ≠ .established ∧
+        ¬(FactStatus.and c.largeMediumProject c.likelySeriousErosion = .established ∧
+          c.periodicReport = .negated)) := by
+  have h : (art41Monitoring c).reportBreach =
+      FactStatus.and (FactStatus.and c.largeMediumProject c.likelySeriousErosion)
+        (FactStatus.not c.periodicReport) := rfl
+  rw [h]
+  refine ⟨?_, ?_, ?_⟩ <;>
+    (try rw [FactStatus.and_eq_established_iff, FactStatus.and_eq_established_iff,
+      not_eq_established_iff]) <;>
+    (cases h1 : c.largeMediumProject <;> cases h2 : c.likelySeriousErosion <;>
+      cases h3 : c.periodicReport <;> simp [FactStatus.and, FactStatus.not, *])
 theorem art41_duty_boundaries (c : MonitoringCase) :
     ((art41Monitoring c).dutyActive = .established ↔
       c.largeMediumProject = .established ∧ c.likelySeriousErosion = .established) ∧
@@ -231,22 +269,42 @@ theorem inspectionCooperation_iff (c : MonitoringCase) :
 
 /-! ## 第47条：主管部门工作人员未履职的处分 -/
 
+/-- 第47条处分对象的复合要件：机关工作人员本人、法定主管部门(机关)存在失职、
+该失职系违法(非依法履职)、且本人对本次部门违法负直接责任。 -/
 @[legal_model] def staffDisciplineDue (c : MonitoringCase) : FactStatus :=
-  FactStatus.and c.agencyStaff c.agencyStaffFailsDuty
+  FactStatus.and c.agencyStaff
+    (FactStatus.and c.agencyStaffFailsDuty
+      (FactStatus.and c.departmentFailureUnlawful c.staffBearsDirectResponsibility))
 
 @[legal_model] def staffDisciplineBinding : LegalModel (MonitoringCase → FactStatus) :=
   ⟨{ source := art47, methods := [.literal]
      conclusion := "水行政主管部门或其他行使监督管理权部门未依法履职的，对直接负责的主管人员和其他直接责任人员依法给予处分。"
-     scopeNote := "处分对象限于机关责任人员，不及于生产建设单位或普通被检查人。"
-     externalFacts := ["主体是否为法定主管部门工作人员、是否存在未依法履职行为。"] },
+     scopeNote := "处分对象限于机关工作人员，且须本人对本次部门违法失职负直接责任；不及于生产建设单位、普通被检查人或仅负间接管理疏漏责任人员。"
+     externalFacts := ["主体是否为法定主管部门工作人员、法定主管部门是否存在违法失职、该失职是否违法(非依法履职)、本人是否对本次部门违法负直接责任。"] },
    staffDisciplineDue⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
+/-- 防误报；不作为缺陷入库；待法学复核。
+第47条处分三分量充要刻画：处分对象须机关工作人员、部门违法失职、且本人负直接责任。 -/
 theorem staffDiscipline_iff (c : MonitoringCase) :
-    staffDisciplineDue c = .established ↔
-      c.agencyStaff = .established ∧ c.agencyStaffFailsDuty = .established := by
+    (staffDisciplineDue c = .established ↔
+      c.agencyStaff = .established ∧ c.agencyStaffFailsDuty = .established ∧
+        c.departmentFailureUnlawful = .established ∧
+          c.staffBearsDirectResponsibility = .established) ∧
+    (staffDisciplineDue c = .negated ↔
+      c.agencyStaff = .negated ∨ c.agencyStaffFailsDuty = .negated ∨
+        c.departmentFailureUnlawful = .negated ∨
+          c.staffBearsDirectResponsibility = .negated) ∧
+    (staffDisciplineDue c = .undetermined ↔
+      c.agencyStaff ≠ .negated ∧ c.agencyStaffFailsDuty ≠ .negated ∧
+        c.departmentFailureUnlawful ≠ .negated ∧ c.staffBearsDirectResponsibility ≠ .negated ∧
+        ¬(c.agencyStaff = .established ∧ c.agencyStaffFailsDuty = .established ∧
+          c.departmentFailureUnlawful = .established ∧
+            c.staffBearsDirectResponsibility = .established)) := by
   unfold staffDisciplineDue
-  exact FactStatus.and_eq_established_iff c.agencyStaff c.agencyStaffFailsDuty
+  refine ⟨?_, ?_, ?_⟩ <;>
+    (cases h1 : c.agencyStaff <;> cases h2 : c.agencyStaffFailsDuty <;>
+      cases h3 : c.departmentFailureUnlawful <;> cases h4 : c.staffBearsDirectResponsibility <;>
+      simp [FactStatus.and, *])
 
 /-! ## 第56条：造成水土流失不治理的责令与代为治理 -/
 
@@ -290,6 +348,48 @@ theorem art56_substitute_iff (c : MonitoringCase) :
             c.treatmentDeadlineExpired = .established := by
   unfold art56Remedy
   simp [FactStatus.and_eq_established_iff, not_eq_established_iff, and_assoc]
+
+/-- 第56条费用归属六要件对应的三值合取：违反本法、生产建设活动、造成水土流失、未治理、
+已责令限期、限期届满。仅用于费用归属三分量刻画的陈述便利。 -/
+private def art56CostSix (c : MonitoringCase) : FactStatus :=
+  FactStatus.and c.violatesLaw
+    (FactStatus.and c.productionConstructionActivity
+      (FactStatus.and c.erosionCaused
+        (FactStatus.and (FactStatus.not c.treatedErosion)
+          (FactStatus.and c.remediationOrderIssued c.treatmentDeadlineExpired))))
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+费用归属三分量充要刻画：费用归属等于表8六要件的三值合取，逐一给出成立、否定与待定边界。 -/
+theorem art56_cost_three_state (c : MonitoringCase) :
+    ((art56Remedy c).violatorBearsCost = .established ↔
+      c.violatesLaw = .established ∧ c.productionConstructionActivity = .established ∧
+        c.erosionCaused = .established ∧ c.treatedErosion = .negated ∧
+          c.remediationOrderIssued = .established ∧
+            c.treatmentDeadlineExpired = .established) ∧
+    ((art56Remedy c).violatorBearsCost = .negated ↔
+      c.violatesLaw = .negated ∨ c.productionConstructionActivity = .negated ∨
+        c.erosionCaused = .negated ∨ c.treatedErosion = .established ∨
+          c.remediationOrderIssued = .negated ∨ c.treatmentDeadlineExpired = .negated) ∧
+    ((art56Remedy c).violatorBearsCost = .undetermined ↔ art56CostSix c = .undetermined) := by
+  have hsix : (art56Remedy c).violatorBearsCost = art56CostSix c := by
+    unfold art56Remedy art56CostSix
+    dsimp only
+    cases c.violatesLaw <;> cases c.productionConstructionActivity <;>
+      cases c.erosionCaused <;> cases c.treatedErosion <;>
+      cases c.remediationOrderIssued <;> cases c.treatmentDeadlineExpired <;> rfl
+  rw [hsix]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [art56CostSix, FactStatus.and_eq_established_iff, not_eq_established_iff]
+  · unfold art56CostSix
+    cases c.violatesLaw <;> cases c.productionConstructionActivity <;>
+      cases c.erosionCaused <;> cases c.treatedErosion <;>
+      cases c.remediationOrderIssued <;> cases c.treatmentDeadlineExpired <;>
+      simp [FactStatus.and, FactStatus.not]
+  · unfold art56CostSix
+    cases c.violatesLaw <;> cases c.productionConstructionActivity <;>
+      cases c.erosionCaused <;> cases c.treatedErosion <;>
+      cases c.remediationOrderIssued <;> cases c.treatmentDeadlineExpired <;>
+      simp [FactStatus.and, FactStatus.not]
 
 /-! ## 第58条：危害后果的民事、治安与刑事责任 -/
 
@@ -335,7 +435,8 @@ theorem art58_criminal_iff (c : MonitoringCase) :
 /-! ## 第41条监测上报违反与已建模责任条款的衔接 -/
 
 /-- 衔接标记：第41条监测或上报义务违反成立，但第47条机关人员处分与第56条责令治理
-均未触发。该标记不是缺陷定性，仅表示在本模块已建模责任条款内无直接行政后果。 -/
+均未触发。该标记不是缺陷定性，仅表示在本模块已建模责任条款内无直接行政后果。
+该标记只筛第47、56条；不含第58条判定，不以本标记推定第58条三类责任均不成立。 -/
 @[legal_model] def art41AdministrativeGap (c : MonitoringCase) : FactStatus :=
   FactStatus.and (art41Monitoring c).art41Breach
     (FactStatus.and (FactStatus.not (staffDisciplineDue c))
@@ -380,7 +481,7 @@ theorem art41_gap_without_harm (c : MonitoringCase)
     unfold art56Remedy
     dsimp
     rw [hNoErosion]
-    rfl
+    cases c.violatesLaw <;> cases c.productionConstructionActivity <;> rfl
   have hCivil : (art58Liability c).civilLiabilityDue = .negated := by
     unfold art58Liability
     rw [hNoHarm]
@@ -401,20 +502,59 @@ theorem erosion_triggers_art56 (c : MonitoringCase)
   (art56_order_iff c).mpr ⟨hViolates, hActivity, hErosion, hNotTreated⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-合成回归：改变项目条件、监测路径、上报、危害与机关人员身份，核对义务与各责任触发。 -/
+错接对照（报告分量）：适格且监测路径齐备而漏报时，报告违反应成立而监测违反为否定；
+若把报告分量错接为监测违反或“监测与上报未取或”，本断言即失败，用以锁定报告分量独立接通。 -/
+theorem art41_reportBreach_not_monitoringBreach :
+    let c : MonitoringCase :=
+      ⟨.established, .established, .established, .negated, .negated, .established, .established,
+        .established, .established, .established, .established, .negated, .negated, .negated,
+        .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated,
+        .negated, .negated⟩
+    (art41Monitoring c).reportBreach = .established ∧
+    (art41Monitoring c).monitoringBreach = .negated ∧
+    (art41Monitoring c).art41Breach = .established := by
+  decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+错接对照（费用归属）：已责令而期限未届满时，代为治否与费用归属均为否定而责令为成立；
+若把费用归属错接为责令本身，则“费用归属=否定且责令=成立”不可能同时成立，本断言即失败。 -/
+theorem art56_cost_not_order :
+    let c : MonitoringCase :=
+      ⟨.negated, .negated, .negated, .negated, .negated, .negated, .negated,
+        .negated, .negated, .negated, .negated, .negated, .negated, .established,
+        .established, .established, .negated, .negated, .negated, .established, .negated, .negated, .negated,
+        .negated, .negated⟩
+    (art56Remedy c).orderRemediationDue = .established ∧
+    (art56Remedy c).substitutePerformanceDue = .negated ∧
+    (art56Remedy c).violatorBearsCost = .negated := by
+  decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+合成回归（对应表13）：以基例固定项目条件、监测路径缺口、机关人员缺位、无流失与无危害，
+逐项改变监测路径、上报、技术达标、检查配合、机关人员身份/失职/失职违法性/直接责任，核对义务与各责任触发。
+机关人员一组给出成对断言：四要件齐备处分成立，撤销直接责任或撤销失职违法性处分转为否定，直接责任待定则处分待定。 -/
 theorem monitoringExamples :
     let base : MonitoringCase :=
       ⟨.established, .established, .negated, .negated, .negated, .established, .negated,
         .established, .negated, .negated, .negated, .negated, .negated, .negated,
-        .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated⟩
+        .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated,
+        .negated, .negated⟩
+    -- 第41条：基例违反映射；两条监测路径补齐并定期上报即无违反；只补上报仍违反；改小型即无违反
     (art41Monitoring base).art41Breach = .established ∧
     (art41Monitoring { base with selfMonitored := .established, periodicReport := .established }).art41Breach = .negated ∧
     (art41Monitoring { base with entrustedQualified := .established, periodicReport := .established }).art41Breach = .negated ∧
     (art41Monitoring { base with periodicReport := .established }).art41Breach = .established ∧
     (art41Monitoring { base with likelySeriousErosion := .negated }).art41Breach = .negated ∧
+    -- 第41条第2款、第45条：基例技术不达标与检查不配合成立
     (art41Quality base).qualityBreach = .established ∧
     inspectionCooperationBreach base = .established ∧
+    -- 第47条：基例非机关人员即无处分；四要件齐备成立；撤销直接责任否定；撤销失职违法性否定；直接责任待定则待定
     staffDisciplineDue base = .negated ∧
+    staffDisciplineDue { base with agencyStaff := .established, agencyStaffFailsDuty := .established, departmentFailureUnlawful := .established, staffBearsDirectResponsibility := .established } = .established ∧
+    staffDisciplineDue { base with agencyStaff := .established, agencyStaffFailsDuty := .established, departmentFailureUnlawful := .established, staffBearsDirectResponsibility := .negated } = .negated ∧
+    staffDisciplineDue { base with agencyStaff := .established, agencyStaffFailsDuty := .established, departmentFailureUnlawful := .negated, staffBearsDirectResponsibility := .established } = .negated ∧
+    staffDisciplineDue { base with agencyStaff := .established, agencyStaffFailsDuty := .established, departmentFailureUnlawful := .established, staffBearsDirectResponsibility := .undetermined } = .undetermined ∧
+    -- 第56条：基例无违法无流失即无责令；衔接标记成立
     (art56Remedy base).orderRemediationDue = .negated ∧
     art41AdministrativeGap base = .established := by
   decide
@@ -486,7 +626,8 @@ theorem soilWaterCandidates_disagree :
       literalNoSanctionCandidate.holds companionPenaltySoilCandidate.holds := by
   refine ⟨⟨.established, .established, .negated, .negated, .negated, .established, .negated,
       .established, .negated, .negated, .negated, .negated, .negated, .negated,
-      .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated, .established⟩, ?_, ?_⟩
+      .negated, .negated, .negated, .negated, .negated, .negated, .negated, .negated, .established,
+      .negated, .negated⟩, ?_, ?_⟩
   · decide
   · left
     constructor

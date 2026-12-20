@@ -94,5 +94,29 @@
     "article": "58",
     "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
     "theorem": "CnLaw.Semantics.SoilWaterConservation.art58_criminal_iff"
+  },
+  {
+    "law_id": "cn_07_009",
+    "article": "41",
+    "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.art41_reportBreach_three_state"
+  },
+  {
+    "law_id": "cn_07_009",
+    "article": "41",
+    "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.art41_reportBreach_not_monitoringBreach"
+  },
+  {
+    "law_id": "cn_07_009",
+    "article": "56",
+    "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.art56_cost_three_state"
+  },
+  {
+    "law_id": "cn_07_009",
+    "article": "56",
+    "module": "CnLaw.Semantics.Ecology.SoilWaterConservation.ReportLiability",
+    "theorem": "CnLaw.Semantics.SoilWaterConservation.art56_cost_not_order"
   }
 ]
