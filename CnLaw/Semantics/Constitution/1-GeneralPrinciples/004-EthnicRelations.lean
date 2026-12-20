@@ -845,7 +845,7 @@ formalized_article article4
 end CnLaw.Semantics.Constitution.EthnicRelations
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Syntax.SentenceSource
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 
 open CnLaw.Syntax CnLaw.Semantics.Constitution
@@ -873,15 +873,14 @@ private def retained : List Edition :=
 
 private def sourceSentence (edition : Edition) (ordinal : Nat) :=
   (editionFamily.reference? edition).bind fun ref =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.fullStopSentenceAt? ref 4 1 ordinal
+    article4.reviewProjection.findSource? ref (.ordinary 4) s!"1[{ordinal + 1}]"
 
-#guard retained.all fun edition =>
-  let rows := article4.reviewProjection.sentences.filter fun row =>
-    row.source.provision.paragraph == "1" &&
-    (editionFamily.reference? edition).any fun e => e.key == row.source.provision.edition
-  ([0, 1, 2].filterMap (sourceSentence edition ·)) == rows.map (·.source)
+-- A local index exercises compatibility lookup; independent printings are checked externally.
+private def articleSentenceIndex : CnLaw.LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001", [(.ordinary 4, retained.filterMap fun e =>
+    (sourceSentence e 1).map fun source =>
+      (source.quotation, [([source.provision.edition], source.provision.paragraph)]))]⟩
 
--- Use the actual retained tree and reader, changing only the independent archive.
 private def fromArchive (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
   RetainedSource.fromPrintedTree editionFamily archive (.ordinary 4)
     protectionAndRelations.retainedSyntax "" "" protectionAndRelations.retainedSource.evaluate

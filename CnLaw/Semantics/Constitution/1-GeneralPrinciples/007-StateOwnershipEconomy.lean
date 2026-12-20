@@ -195,10 +195,8 @@ formalized_article article7
 end CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
@@ -352,6 +350,12 @@ private def beforeChange (e : Edition) := e == .enacted1982 || e == .amended1988
 
 -- No fixed sentence anchors this article. Both sentences must independently
 -- identify one printed article, including the earlier wording.
+private def sentenceIndex : CnLaw.LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001", [(.ordinary 7, rows.filterMap fun row =>
+    if row.legacyDeclarationKey == `economicRole then
+      some (row.source.quotation, [([row.source.provision.edition], row.source.provision.paragraph)])
+    else none)]⟩
+
 private def located (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
   RetainedNode.printedArticle? editionFamily archive editions economicRole.retainedSyntax
 

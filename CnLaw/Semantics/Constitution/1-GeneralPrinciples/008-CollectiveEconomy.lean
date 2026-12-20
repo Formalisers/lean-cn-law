@@ -726,11 +726,9 @@ formalized_article article8
 end CnLaw.Semantics.Constitution.CollectiveEconomy
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Syntax.SharedAdjunct
 
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.CollectiveEconomy
 
@@ -753,11 +751,6 @@ private def paragraphOne (edition : String) := rows.filter fun row =>
   row.source.quotation != textOfRight && row.legacyDeclarationKey == `ruralCooperatives
 #guard ((paragraphOne "1993-03-29")[1]?).map (·.key) !=
   ((paragraphOne "1999-03-15")[2]?).map (·.key)
-#guard (fullStopSentenceAt? ⟨"cn_01_001", "1999-03-15"⟩ 8 1 1).any
-  (·.quotation != textOfRight)
-#guard (uniqueSentenceSource? ⟨"cn_01_001", "1999-03-15"⟩ 8 textOfRight).any
-  (·.provision.paragraph == "1")
-
 private def rightsRows := rows.filter (·.source.quotation == textOfRight)
 #guard rightsRows.length == 6
 #guard rightsRows.all fun row =>

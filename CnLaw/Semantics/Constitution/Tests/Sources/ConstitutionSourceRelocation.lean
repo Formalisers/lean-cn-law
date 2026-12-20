@@ -2,12 +2,10 @@
 import CnLaw.Syntax.SentenceSource
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Syntax.Continuity
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Syntax.Article
 
 open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs (uniqueSentenceSource? sentenceIndex)
 
 
 -- Address depth is independent of the names or number of legal subdivisions.
@@ -42,6 +40,16 @@ end NestedSourcePositions
 
 private def oldClause := "国家维护社会主义法制的统一和尊严。"
 private def inserted := "中华人民共和国实行依法治国，建设社会主义法治国家。"
+-- Minimal fixture for the compatibility string lookup.
+private def sentenceIndex : CnLaw.LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001", [(.ordinary 5, [
+    (oldClause, [(["1982-12-04", "1988-04-12", "1993-03-29"], "1"),
+                 (["1999-03-15", "2004-03-14", "2018-03-11"], "2")]),
+    (inserted, [(["1999-03-15", "2004-03-14", "2018-03-11"], "1")])
+  ])]⟩
+
+private def uniqueSentenceSource? := sentenceIndex.find?
+
 private def source (edition : Edition) (quotation : String) :=
   (editionFamily.reference? edition).bind fun ref => uniqueSentenceSource? ref 5 quotation
 

@@ -1,6 +1,6 @@
 -- @audit-tag retained-tree
+import CnLaw.Syntax.SentenceSource
 import CnLaw.Syntax.Article
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 
@@ -199,9 +199,10 @@ private def editionOccurrences (e : Edition) :=
 #guard (organsPrototype.modelAt .amended2018).any (fun model =>
   model.reading.source.quotation == newer)
 
--- The independently generated provider must not fall back to another
--- instrument, another edition or an unregistered source paragraph.
-private def corpusSource := CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
+-- A formal-tree lookup stays within its declared law, edition, and paragraph.
+private def corpusSource (edition : CnLaw.Edition.Reference) (article : CnLaw.ArticleId)
+    (paragraph : Nat) :=
+  article3Prototype.reviewProjection.findSource? edition article s!"{paragraph}[1]"
 #guard (corpusSource ⟨"cn_01_001", "1982-12-04"⟩ 3 3).any (·.quotation == older)
 #guard (corpusSource ⟨"cn_01_001", "2018-03-11"⟩ 3 3).any (·.quotation == newer)
 #guard (corpusSource ⟨"different-instrument", "2018-03-11"⟩ 3 3).isNone

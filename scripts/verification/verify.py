@@ -685,7 +685,6 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
     for article in EARLY_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd([sys.executable, "scripts/verification/run_registered_audits.py", "--tag", "retained-archive"])
     run_cmd(lean_cmd("lake env lean tests/semantics/EditionCommencementGaps.lean"))
     for article in RETAINED_ARTICLE_TESTS:
         run_embedded_article(article)

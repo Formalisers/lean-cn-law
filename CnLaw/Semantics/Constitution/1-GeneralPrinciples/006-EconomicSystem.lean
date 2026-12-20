@@ -481,11 +481,9 @@ formalized_article article6
 end CnLaw.Semantics.Constitution.EconomicSystem
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 import CnLaw.Syntax.SharedAdjunct
 
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.EconomicSystem
 
@@ -530,6 +528,12 @@ private def rows := article6.reviewProjection.sentences
     let before := fun e => [Edition.enacted1982, .amended1988, .amended1993].contains e
     (publicOwnershipPrinciples.retainedSource.evaluate requested tree).isSome ==
       (before requested == before supplied)
+
+private def sentenceIndex : CnLaw.LawSource.PrintedSentenceIndex :=
+  ⟨"cn_01_001", [(.ordinary 6, rows.filterMap fun row =>
+    if row.legacyDeclarationKey == `publicOwnershipPrinciples then
+      some (row.source.quotation, [([row.source.provision.edition], row.source.provision.paragraph)])
+    else none)]⟩
 
 private def archiveSupport (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
   RetainedSource.fromPrintedTree editionFamily archive (.ordinary 6)

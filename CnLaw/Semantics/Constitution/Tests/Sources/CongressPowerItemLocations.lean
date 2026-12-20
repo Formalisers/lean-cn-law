@@ -1,7 +1,7 @@
 -- @audit-tag item-addresses
 import CnLawNational.S.Constitution.S001
 import CnLawNormVerify.RetainedConstructorEvidence
-import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Syntax.SentenceSource
 import CnLaw.Kernel.LawSource.PrintedItem
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel
@@ -10,7 +10,7 @@ import CnLawNational.N.Constitution.S001.Part002
 
 open CnLaw CnLaw.LawSource CnLaw.Organization
 open CnLaw.Semantics.Constitution CnLaw.Semantics.OrganizationAuthority
-open CnLaw.Generated.Constitution.RetainedParagraphs
+open CnLaw.Syntax
 
 private def powers62 : List SourceText :=
   [LegislativePowers.legislativeFunctions.reading.source,
@@ -33,10 +33,20 @@ private def powers62 : List SourceText :=
 private def editions62 : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
 
+-- Exercise the compatibility lookup against the selected formal item coordinates.
+-- The external corpus audit checks those coordinates against independent printings.
+private def itemRows (article : ArticleProjection) :=
+  (article.locatedSources?.getD []).filterMap fun row => do
+    let .sentence paragraph _ [item] := row.position | none
+    return (row.source.quotation, [([row.source.provision.edition], s!"{paragraph}.{item}")])
+
+private def sentenceIndex : PrintedSentenceIndex :=
+  ⟨"cn_01_001", [(.ordinary 62, itemRows CongressPowers.article62.reviewProjection),
+               (.ordinary 63, itemRows CongressRemoval.article63.reviewProjection)]⟩
+
 private def items62 (edition : CnLaw.Edition.Reference) : List SourceText :=
-  ((sentenceIndex.rows.find? (·.1 == (.ordinary 62 : ArticleId))).map Prod.snd).getD [] |>.filterMap
-    fun (quotation, _) => (sentenceIndex.find? edition (.ordinary 62) quotation).filter
-      fun item => item.provision.paragraph.startsWith "1."
+  (List.range 16).filterMap fun position =>
+    sentenceIndex.findItem? edition (.ordinary 62) 1 (position + 1)
 
 -- 直接查本版项号，并与归档引文反查及正式子树往返核对。
 private def itemRoundTrip (article : Nat) (oldCount newCount : Nat) :=
@@ -130,7 +140,8 @@ private def locations62 (n : Nat) := (List.range n).map (fun i => s!"1.{i+1}")
     items.map (·.provision.paragraph) == locations62 expected.length &&
       (items.map (fun item => itemContent item.quotation)) ==
         (expected.map (fun item => itemContent item.quotation)) &&
-      (sourceAt? ref 62 1).any (·.quotation == intro ++ String.join (items.map (·.quotation))) &&
+      (CongressPowers.article62.reviewProjection.findSource? ref (.ordinary 62) "1[1]").any
+        (·.quotation == intro ++ String.join (items.map (·.quotation))) &&
       (items.zipIdx.all fun (item, i) =>
         (item.quotation.splitOn "；").length == (if i == 4 || i == 5 then 3 else
           if i + 1 == items.length then 1 else 2))
@@ -202,8 +213,9 @@ private def independentListedPairs :=
   let digest := CnLawNational.S.Constitution.S001.sha256
   let some reference := CnLaw.Semantics.Constitution.editionFamily.reference? .amended2018
     | throwError "Article 62 needs the reviewed 2018 edition"
-  let some paragraph := CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? reference 62 1
-    | throwError "Article 62 paragraph archive missing"
+  let introduction := LegislativePowers.congressPowerIntroduction.reading.source.quotation
+  let paragraph := SourceText.inEdition reference (.ordinary 62) "1"
+    (introduction ++ String.join (extracted62.map (·.quote)))
   let [articleOutline] := law.sections.filter (·.articleId == (.ordinary 62 : CnLaw.ArticleId))
     | throwError "Article 62 outline missing"
   let outline : NormSemanticsPilot.SourceStructure := ⟨reference, law, law.effectiveDate, digest, digest⟩

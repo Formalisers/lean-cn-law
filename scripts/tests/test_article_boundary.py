@@ -98,10 +98,10 @@ class ArticleBoundary(unittest.TestCase):
             self.assertIn("extend kernel inference", errors[2])
 
     def test_first_conjunct_enters_and_leaves_the_export(self):
-        # Use the real archive and real compiled payload reader. A word still
+        # Use the formal-tree address and the compiled payload reader. A word still
         # printed outside a closed window must not inherit its expired binding.
         subprocess.run(["lake", "build", "CnLawNormVerify.Discovery",
-                        "CnLaw.Generated.Constitution.RetainedParagraphs",
+                        "CnLaw.Syntax.SentenceSource",
                         "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],
                        cwd=ROOT, check=True)
         source = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text(encoding="utf-8")
@@ -146,7 +146,7 @@ class ArticleBoundary(unittest.TestCase):
 
     def test_phrase_windows_against_independent_printings(self):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
-                        "CnLaw.Generated.Constitution.RetainedParagraphs",
+                        "CnLaw.Syntax.SentenceSource",
                         "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"], cwd=ROOT, check=True)
         src = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text()
         body = src.split("namespace ReorderedModifiers\n", 1)[1].split("end ReorderedModifiers", 1)[0]

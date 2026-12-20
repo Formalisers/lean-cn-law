@@ -46,25 +46,26 @@ class HistoricalTexts(unittest.TestCase):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, "unexpected heading"):
                 numbered_articles(text)
 
-    def test_paragraph_renderer_does_not_treat_printed_items_as_paragraphs(self):
-        from render_retained_paragraphs import render
+    def test_archive_addresses_do_not_treat_printed_items_as_paragraphs(self):
+        from archive_addresses import addressable_editions
 
         with self.assertRaisesRegex(ValueError, "article 67 has printed items"):
-            render([(67, 5)])
-        division = render([], [30])
-        self.assertIn("中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；"
-                      "（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。",
-                      division)
-        self.assertNotIn("| 30, 4 =>", division)
-        self.assertIn("国家在必要时得设立特别行政区。", render([(31, 1)]))
+            addressable_editions(67)
+        for row in addressable_editions(30):
+            self.assertEqual(len(row["paragraphs"]), 3)
+            self.assertEqual(row["paragraphs"][0],
+                             "中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；"
+                             "（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。")
+        for row in addressable_editions(31):
+            self.assertTrue(row["paragraphs"][0].startswith("国家在必要时得设立特别行政区。"))
 
     def test_congress_powers_are_addressed_as_printed_items(self):
-        from render_retained_paragraphs import _numbered_congress_segments, render
+        from archive_addresses import _numbered_congress_segments, sentence_source_evidence
 
-        rendered = render([], [62])
-        self.assertIn("| 62, 1 =>", rendered)
-        self.assertNotIn("| 62, 2 =>", rendered)
-        self.assertIn('("（七）选举国家监察委员会主任；", [(["2018-03-11"], "1.7")])', rendered)
+        editions = {row["edition"]: row for row in sentence_source_evidence(62)}
+        current = editions["2018-03-11"]
+        self.assertEqual([p["address"] for p in current["paragraphs"]], ["1"])
+        self.assertEqual(current["numbered_groups"][0]["items"][6], "（七）选举国家监察委员会主任；")
         for row in article_evidence(62)["editions"]:
             key, lines = row["edition"], row["paragraphs"]
             with self.subTest(edition=key):
@@ -83,18 +84,15 @@ class HistoricalTexts(unittest.TestCase):
                     _numbered_congress_segments(combined, key, 62)
 
     def test_committee_composition_printing_maps_to_four_legal_paragraphs(self):
-        from render_retained_paragraphs import _addressable_editions, render
+        from archive_addresses import addressable_editions
 
         original = {row["edition"]: row["paragraphs"] for row in article_evidence(65)["editions"]}
-        for row in _addressable_editions(65):
+        for row in addressable_editions(65):
             lines = original[row["edition"]]
             with self.subTest(edition=row["edition"]):
                 self.assertEqual(len(lines), 8)
                 self.assertEqual(row["paragraphs"], ["".join(lines[:5]), *lines[5:]])
                 self.assertNotIn("printed_items", row)
-        rendered = render([], [65])
-        self.assertIn("| 65, 4 =>", rendered)
-        self.assertNotIn("| 65, 5 =>", rendered)
 
     def test_every_current_numbered_article_ends_before_the_next_heading(self):
         text = source("edition", 2018)

@@ -3101,7 +3101,6 @@
     "corpus/constitution-history/COVERAGE.md",
     "corpus/constitution-history/archive_addresses.py",
     "corpus/constitution-history/reconstruct.py",
-    "corpus/constitution-history/render_retained_paragraphs.py",
     "corpus/constitution-history/test_reconstruct.py",
     "corpus/edition_events.json"
   ],
