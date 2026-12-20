@@ -659,7 +659,7 @@ theorem art17_usage_full_outcome_spec (c : Art17UsageCase) :
     (art1ProtectedParties.reading.source.atPosition (.ordinary 17) "4"
       "对于不易储存、运输和超过实际需要的受赠财产，受赠人可以变卖，所取得的全部收入，应当用于捐赠目的。")
     "无论采析取或字面合取条件，变卖所得全部收入均须 100% 用于捐赠目的（`proceedsUsedForDonationPurposeFen = saleProceedsFen` 且未超支）。原文“不易储存、运输和超过实际需要”的“和”字存在析取与严格合取两种文本读法，本模型并列呈现。"
-    "变卖收入为 0 分时视为尚未取得可核对收入，返回未决；待法学复核对“和”字定性为立法用语习惯或解释空白。"
+    "变卖收入为 0 分时视为尚未取得可核对收入，仅将收入去向核对子条件 `proceedsOk` 置为未决（在否定优先合取下，若前置变卖条件已否定，两读法最终输出仍为否定）；待法学复核对“和”字定性为立法用语习惯或解释空白。"
     (fun c =>
       let proceedsOk :=
         if c.saleProceedsFen == 0 then .undetermined
@@ -668,7 +668,7 @@ theorem art17_usage_full_outcome_spec (c : Art17UsageCase) :
       let conj := FactStatus.all [c.hardToStore, c.hardToTransport, c.exceedsActualNeed]
       ⟨disj.and proceedsOk, conj.and proceedsOk⟩)
     (methods := [.literal, .purposive])
-    (assumptions := ["全部收入以精确整数分值校验 `proceedsUsedForDonationPurposeFen = saleProceedsFen`，`saleProceedsFen = 0` 失败关闭为未决。"])
+    (assumptions := ["全部收入以精确整数分值校验 `proceedsUsedForDonationPurposeFen = saleProceedsFen`，`saleProceedsFen = 0` 仅使收入核对子条件 `proceedsOk` 失败关闭为未决。"])
     (externalFacts := ["财产是否不易储存、不易运输或超过实际需要，以及变卖实得收入与实际用于捐赠目的金额。"])
 
 @[legal_auxiliary "第17条第4款双读法对照的共同适用域：存在正额变卖收入且全额用于捐赠目的"]
@@ -724,7 +724,13 @@ theorem art17_sale_partial_proceeds_fails :
       ⟨.negated, .negated⟩ := by
   decide
 
-/-- 第17条第4款双读法全称刻画与精确分歧域定理：全称锁定任意变卖收入（含收入为 0 失败关闭为未决）及两读法输出，并在共同域内精确刻画分歧条件。 -/
+/-- 变卖收入与用于捐赠目的金额均为 0 分时仅 `proceedsOk` 未决；若三项前置变卖条件均为否，在否定优先合取下两读法最终输出均为否定。 -/
+theorem art17_sale_zero_proceeds_negated_grounds :
+    art17SaleOfDonatedProperty.expected ⟨.negated, .negated, .negated, 0, 0⟩ =
+      ⟨.negated, .negated⟩ := by
+  decide
+
+/-- 第17条第4款双读法全称刻画与精确分歧域定理：全称锁定任意变卖收入（含收入为 0 时仅收入核对子条件 `proceedsOk` 未决，前置条件全否时仍输出否定）及两读法输出，并在共同域内精确刻画分歧条件。 -/
 theorem art17_sale_exact_disagreement_domain (c : Art17SaleCase) :
     let proceedsOk :=
       if c.saleProceedsFen == 0 then .undetermined
@@ -735,12 +741,17 @@ theorem art17_sale_exact_disagreement_domain (c : Art17SaleCase) :
     (c.saleProceedsFen = 0 →
       c.hardToStore = .established → c.hardToTransport = .established → c.exceedsActualNeed = .established →
       art17SaleOfDonatedProperty.expected c = ⟨.undetermined, .undetermined⟩) ∧
+    (c.saleProceedsFen = 0 →
+      c.hardToStore = .negated → c.hardToTransport = .negated → c.exceedsActualNeed = .negated →
+      art17SaleOfDonatedProperty.expected c = ⟨.negated, .negated⟩) ∧
     (art17SaleCommonDomain c →
       (art17SaleDisjunctiveCandidate.holds c ↔
         c.hardToStore = .established ∨ c.hardToTransport = .established ∨ c.exceedsActualNeed = .established) ∧
       (art17SaleConjunctiveCandidate.holds c ↔
         c.hardToStore = .established ∧ c.hardToTransport = .established ∧ c.exceedsActualNeed = .established)) := by
-  refine ⟨rfl, ?_, ?_⟩
+  refine ⟨rfl, ?_, ?_, ?_⟩
+  · intro h0 h1 h2 h3
+    simp [art17SaleOfDonatedProperty, LegalModel.literal, h0, h1, h2, h3, FactStatus.all, FactStatus.and, FactStatus.or]
   · intro h0 h1 h2 h3
     simp [art17SaleOfDonatedProperty, LegalModel.literal, h0, h1, h2, h3, FactStatus.all, FactStatus.and, FactStatus.or]
   · intro hc
@@ -839,7 +850,7 @@ theorem art18_full_scope_spec (c : Art18AgreementUseCase) :
     (art1ProtectedParties.reading.source.atPosition (.ordinary 23) "1"
       "公益性社会团体应当厉行节约，降低管理成本，工作人员的工资和办公费用从利息等收入中按照国家规定的标准开支。")
     "本条适用于公益性社会团体，要求同时满足：厉行节约、工资与办公费出自利息等收入、且两者之和不超过国家规定标准上限 `(staffWagesFen + officeExpensesFen) * maxRatioDen ≤ capBaseFen * maxRatioNum`。"
-    "公益性非营利事业单位不直接落入本条字面主体（返回未决）；比例分母为 0 时失败关闭返回未决。"
+    "公益性非营利事业单位不直接落入本条字面主体（返回未决）；比例分母为 0 时仅将比例核对子条件 `withinCap` 失败关闭为未决（在否定优先合取下，若厉行节约或利息等收入来源要件已否定，整体输出仍为否定）。"
     (fun c =>
       match c.doneeKind with
       | some .publicGroup =>
@@ -851,7 +862,7 @@ theorem art18_full_scope_spec (c : Art18AgreementUseCase) :
           FactStatus.all [c.practicedEconomy, c.drawnFromInterestOrOtherIncome, withinCap]
       | some .nonprofitInstitution => .undetermined
       | none => .undetermined)
-    (assumptions := ["国家规定标准上限以精确整数分子 `maxRatioNum`、分母 `maxRatioDen` 与基数分值 `capBaseFen` 表达，杜绝浮点误差。"])
+    (assumptions := ["国家规定标准上限以精确整数分子 `maxRatioNum`、分母 `maxRatioDen` 与基数分值 `capBaseFen` 表达，杜绝浮点误差；`maxRatioDen = 0` 仅令比例核对子条件 `withinCap` 失败关闭为未决。"])
     (externalFacts := ["受赠人是否属公益性社会团体、是否厉行节约、是否出自利息等收入以及工资、办公费与标准上限分值。"])
 
 theorem art23_admin_cost_exact_cap_and_source :
@@ -860,10 +871,12 @@ theorem art23_admin_cost_exact_cap_and_source :
     art23AdminCostControl.expected base = .established ∧
     art23AdminCostControl.expected { base with officeExpensesFen := 4001 } = .negated ∧
     art23AdminCostControl.expected { base with drawnFromInterestOrOtherIncome := .negated } = .negated ∧
-    art23AdminCostControl.expected { base with maxRatioDen := 0 } = .undetermined := by
+    art23AdminCostControl.expected { base with maxRatioDen := 0 } = .undetermined ∧
+    art23AdminCostControl.expected
+      { base with drawnFromInterestOrOtherIncome := .negated, maxRatioDen := 0 } = .negated := by
   decide
 
-/-- 第23条全称刻画：全称锁定公益性社会团体任意分值与上限比例（含分母为 0 失败关闭为未决）及非社会团体返回未决。 -/
+/-- 第23条全称刻画：全称锁定公益性社会团体任意分值与上限比例（含分母为 0 时仅比例核对子条件 `withinCap` 失败关闭为未决、其余要件否定时整体仍返回否定）及非社会团体返回未决。 -/
 theorem art23_full_scope_spec (c : Art23AdminCostCase) :
     art23AdminCostControl.expected c =
       (match c.doneeKind with
@@ -884,8 +897,11 @@ theorem art23_full_scope_spec (c : Art23AdminCostCase) :
     (c.doneeKind = some .publicGroup → c.maxRatioDen = 0 →
       c.practicedEconomy = .established → c.drawnFromInterestOrOtherIncome = .established →
       art23AdminCostControl.expected c = .undetermined) ∧
+    (c.doneeKind = some .publicGroup → c.maxRatioDen = 0 →
+      (c.practicedEconomy = .negated ∨ c.drawnFromInterestOrOtherIncome = .negated) →
+      art23AdminCostControl.expected c = .negated) ∧
     (c.doneeKind ≠ some .publicGroup → art23AdminCostControl.expected c = .undetermined) := by
-  refine ⟨rfl, ?_, ?_, ?_⟩
+  refine ⟨rfl, ?_, ?_, ?_, ?_⟩
   · intro hdk hden
     have hne : (c.maxRatioDen == 0) = false := by simp [Nat.ne_of_gt hden]
     simp only [art23AdminCostControl, LegalModel.literal, hdk, hne, Bool.false_eq_true, ↓reduceIte,
@@ -895,6 +911,11 @@ theorem art23_full_scope_spec (c : Art23AdminCostCase) :
       simp [h, FactStatus.ofBool]
   · intro hdk hden hp hd
     simp [art23AdminCostControl, LegalModel.literal, hdk, hden, hp, hd, FactStatus.all, FactStatus.and]
+  · intro hdk hden hneg
+    rcases hneg with hp | hd
+    · simp [art23AdminCostControl, LegalModel.literal, hdk, hden, hp, FactStatus.all, FactStatus.and]
+    · cases hp : c.practicedEconomy <;>
+        simp [art23AdminCostControl, LegalModel.literal, hdk, hden, hp, hd, FactStatus.all, FactStatus.and]
   · intro hne
     cases hdk : c.doneeKind with
     | none => simp [art23AdminCostControl, LegalModel.literal, hdk]

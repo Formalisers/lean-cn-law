@@ -49,9 +49,9 @@
 | 7 | 公益性社会团体受赠财产及其增值均受“社会公共财产”保护；公益性非营利事业单位未列于本条字面主体（另受第 17 条第 3 款与第 29 条保护）。 | `art7_appreciation_protected_and_institution_literal_boundary`、`art7_full_outcome_spec` |
 | 8.1–3 | 突出贡献由人民政府或有关部门表彰；公开表彰须事先征求捐赠人意见，非公开表彰不附该前置程序。 | `art8_public_commendation_requires_prior_consultation`、`art8_full_outcome_spec` |
 | 9 | 捐赠人自由择定合格受赠人，捐赠财产须同时具备有权处分与合法财产两项要件。 | `art9_property_requires_disposal_and_legality`、`art9_full_outcome_spec` |
-| 17.1–4 | 基金会年度资助比例以精确整数交叉相乘校验（分母为 0 返回未决）；变卖所得须 100% 用于捐赠目的；针对第 4 款“不易储存、运输和超过实际需要”的“和”字并列析取与字面合取双候选读法并证出分歧。 | `art17_foundation_ratio_exact_boundary`、`art17_usage_full_outcome_spec`、`art17_sale_disjunctive_vs_conjunctive_disagree`、`art17_sale_partial_proceeds_fails`、`art17_sale_exact_disagreement_domain` |
+| 17.1–4 | 基金会年度资助比例以精确整数交叉相乘校验（分母为 0 返回未决）；变卖所得须 100% 用于捐赠目的（变卖收入为 0 分时仅收入核对子条件未决，前置变卖条件全否时仍输出否定）；针对第 4 款“不易储存、运输和超过实际需要”的“和”字并列析取与字面合取双候选读法并证出分歧。 | `art17_foundation_ratio_exact_boundary`、`art17_usage_full_outcome_spec`、`art17_sale_disjunctive_vs_conjunctive_disagree`、`art17_sale_partial_proceeds_fails`、`art17_sale_zero_proceeds_negated_grounds`、`art17_sale_exact_disagreement_domain` |
 | 18 | 订立捐赠协议后变更用途须同时满足“确需改变”与“征得捐赠人同意”，无协议时本条返回未决（仍受第 5 条约束）。 | `art18_change_requires_both_necessity_and_consent`、`art18_full_scope_spec` |
-| 23 | 公益性社会团体工作人员工资与办公费用须出自利息等收入且不超过精确整数比例标准上限。 | `art23_admin_cost_exact_cap_and_source`、`art23_full_scope_spec` |
+| 23 | 公益性社会团体工作人员工资与办公费用须出自利息等收入且不超过精确整数比例标准上限（分母为 0 时仅比例核对子条件未决，其余要件否定时仍输出否定）。 | `art23_admin_cost_exact_cap_and_source`、`art23_full_scope_spec` |
 | 24、25 | 企业所得税优惠（公司和其他企业）与个人所得税优惠（自然人和个体工商户）互斥；第 2 条涵盖的非企业法人及非企业其他组织不落入两条字面主体清单。 | `art24_enterprise_tax_relief_iff`、`art25_individual_tax_relief_iff`、`art24_art25_disjoint_and_non_enterprise_boundary`、`art24_art25_undetermined_preserved` |
 | 26 | 境外公益捐赠物资进口关税与进口环节增值税减免须满足物资与合格受赠组织要件；第 11 条下境外向县级以上政府部门直接捐赠不落入第 26 条字面受赠主体。 | `art26_goods_and_art11_gov_boundary`、`art26_import_tax_full_spec` |
 | 27 | 当地人民政府支持和优惠义务限定于捐赠工程项目。 | `art27_project_support_iff`、`art27_full_scope_spec` |

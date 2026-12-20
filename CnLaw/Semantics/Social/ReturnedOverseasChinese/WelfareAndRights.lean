@@ -184,7 +184,7 @@ theorem art3_full_outcome_spec (c : Art3EqualityCareCase) :
     [(.centralGov, .aboveCounty), (.localGov, .county), (.localGov, .aboveCounty),
      (.overseasAffairsOffice, .county), (.overseasAffairsOffice, .aboveCounty)]
     "县级以上包含县级；人民政府及其负责侨务工作的机构均负有组织协调有关部门的法定职责。"
-    "乡级人民政府及层级不明机关不落入本条法定组织协调主体范围。"
+    "已确认低于县级（如乡级）的人民政府及其侨务机构不属本条法定组织协调主体（返回否定）；行政层级不明时在 `art4CoordinationDuty` 中保持未决（`.undetermined`），不与已知乡级一并排除。"
 
 @[legal_model] def art4CoordinatorTerms : EnumerationMapping art4Coordinators :=
   art4Coordinators.mapEntries
