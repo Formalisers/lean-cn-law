@@ -1,0 +1,374 @@
+[
+  {
+    "law_id": "cn_03_016",
+    "article": "59",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.chapterApplies_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "59",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.chapterApplies_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "59",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.chapterApplies_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "59",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.otherLawReferral_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "59",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.otherLawReferral_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "59",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.otherLawReferral_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "60",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.publicTrustPurpose_established_if_either"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "60",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.publicTrustPurpose_negated_only_both"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "60",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.publicTrustPurpose_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "61",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.stateEncouragement_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "61",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.stateEncouragement_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "61",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.stateEncouragement_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.setupApprovalDuty_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.setupApprovalDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.setupApprovalDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.nameUseBarred_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.nameUseBarred_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.nameUseBarred_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.authoritySupportDuty_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.authoritySupportDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "62",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.authoritySupportDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "63",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.nonPublicUseBarred_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "63",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.nonPublicUseBarred_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "63",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.nonPublicUseBarred_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorRequirement_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorRequirement_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorRequirement_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorDesignation_byInstrument_established"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorDesignation_fallback_to_authority"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorDesignation_undetermined_no_skip"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "64",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorDesignation_both_negated"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "65",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorLegalAction_established_all"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "65",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorLegalAction_negated_if_not_for_beneficiary"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "65",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorLegalAction_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "65",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.supervisorLegalAction_negated_if_no_action"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "66",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.resignationBarred_established_both"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "66",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.resignationBarred_negated_if_either"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "66",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.resignationBarred_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "67",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.authorityInspectionDuty_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "67",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.authorityInspectionDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "67",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.authorityInspectionDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "67",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.annualReportDuty_established_all"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "67",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.annualReportDuty_negated_if_any"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "67",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.annualReportDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "68",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.trusteeChangePower_established_if_either"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "68",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.trusteeChangePower_negated_only_both"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "68",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.trusteeChangePower_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "69",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.termsChangePermission_established_both"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "69",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.termsChangePermission_negated_if_unforeseen_absent"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "69",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.termsChangePermission_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "70",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.terminationReportDuty_established_iff"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "70",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.terminationReportDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "70",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.terminationReportDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "71",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.liquidationReportDuty_established_all"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "71",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.liquidationReportDuty_negated_if_any"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "71",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.liquidationReportDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "72",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.residualPropertyPrereq_established_all"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "72",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.residualPropertyPrereq_negated_if_approval_absent"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "72",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.residualPropertyPrereq_undetermined_stays"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "72",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.residualPropertyDisposition_established_if_either"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "72",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.residualPropertyDisposition_negated_only_both"
+  },
+  {
+    "law_id": "cn_03_016",
+    "article": "72",
+    "module": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Trust.PublicTrust.residualPropertyDisposition_undetermined_stays"
+  }
+]
