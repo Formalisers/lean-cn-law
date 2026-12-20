@@ -27,7 +27,7 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from repo_rsi_digest import DRAFT_DEPENDENCY_RE
+from repo_rsi_digest import DRAFT_DEPENDENCY_RE, _iter_pr_comments, declares_draft_reservation
 
 DEFAULT_REPO = "lean-cn-law/lean-cn-law"
 API_BASE = "https://api.github.com"
@@ -105,6 +105,10 @@ query($owner: String!, $name: String!, $cursor: String) {
             }
           }
         }
+        reviews(last: 50) {
+          pageInfo { hasPreviousPage }
+          nodes { state body author { login __typename } }
+        }
         comments(last: 100) {
           pageInfo { hasPreviousPage }
           nodes {
@@ -165,17 +169,6 @@ def _extract_labels(pr: dict[str, Any]) -> list[str]:
     return labels
 
 
-def _extract_comments(pr: dict[str, Any]) -> list[dict[str, Any]]:
-    raw = pr.get("comments")
-    if isinstance(raw, dict):
-        nodes = raw.get("nodes") or []
-    elif isinstance(raw, list):
-        nodes = raw
-    else:
-        nodes = []
-    return [c for c in nodes if isinstance(c, dict)]
-
-
 def _is_bot_author(author: Any) -> bool:
     if not isinstance(author, dict):
         return False
@@ -207,17 +200,14 @@ def detect_opt_out(
         if pattern.search(visible_body):
             return f"body:{rule_name}"
     for comment in comments or ():
-        if not isinstance(comment, dict):
+        if not isinstance(comment, dict) or not declares_draft_reservation(comment):
             continue
-        if _is_bot_author(comment.get("author")):
-            continue
-        raw_comment = comment.get("body")
-        if not isinstance(raw_comment, str) or MARKER_PREFIX in raw_comment:
-            continue
-        visible_comment = HTML_COMMENT_RE.sub(" ", raw_comment)
+        # Preserve the existing diagnostic names without using them as the gate.
+        visible_comment = HTML_COMMENT_RE.sub(" ", comment["body"])
         for rule_name, pattern in OPT_OUT_PATTERNS:
             if pattern.search(visible_comment):
                 return f"comment:{rule_name}"
+        return "comment:reserved"
     return None
 
 
@@ -421,8 +411,12 @@ def evaluate_draft_pr(
     title = str(pr.get("title") or "")
     body = str(pr.get("body") or "")
     labels = _extract_labels(pr)
-    comments = _extract_comments(pr)
+    comments, comments_complete = _iter_pr_comments(pr.get("comments"))
+    reviews, reviews_complete = _iter_pr_comments(pr.get("reviews"))
     opt_out = detect_opt_out(title, body, labels, comments=comments)
+    # Reviews can reserve a Draft, but are never reminder receipts.
+    if opt_out is None and any(declares_draft_reservation(r) for r in reviews):
+        opt_out = "review:reserved"
     if opt_out is not None:
         return DraftNudgeDecision(
             number=number,
@@ -432,6 +426,14 @@ def evaluate_draft_pr(
             action="skip",
             reason="opt_out",
             detail=f"Matched opt-out guard ({opt_out})",
+            mergeable=mergeable,
+        )
+
+    if comments_complete is not True or reviews_complete is not True:
+        return DraftNudgeDecision(
+            number=number, url=url, author=author, head_sha8="", action="skip",
+            reason="incomplete_history",
+            detail="Cannot rule out a reservation in missing comments or reviews",
             mergeable=mergeable,
         )
 

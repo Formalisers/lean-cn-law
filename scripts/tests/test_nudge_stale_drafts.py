@@ -73,6 +73,7 @@ def _make_pr(
                 }
             ]
         },
+        "reviews": {"pageInfo": {"hasPreviousPage": False}, "nodes": []},
         "comments": {
             "pageInfo": {"hasPreviousPage": comments_has_prev},
             "nodes": list(comments or []),
@@ -205,6 +206,42 @@ class OptOutGuardTests(unittest.TestCase):
                 decision = nudge.evaluate_draft_pr(pr, now=NOW)
                 self.assertEqual(decision.action, "nudge")
                 self.assertEqual(decision.reason, "ci_green_forgotten")
+
+    def test_draft_review_reservations_match_rsi_without_borrowing_author_activity(self) -> None:
+        author = {"login": "contributor1", "__typename": "User"}
+        reviewer = {"login": "peer", "__typename": "User"}
+        for actor, state, body, held in (
+            (author, "COMMENTED", "请勿接管", True),
+            (reviewer, "COMMENTED", "保留草稿", True),
+            (reviewer, "CHANGES_REQUESTED", "keep-draft", True),
+            (reviewer, "PENDING", "请勿接管", False),
+            (reviewer, "COMMENTED", "<!-- WIP -->", False),
+            (reviewer, "COMMENTED", "明晚我来改", False),
+            ({"login": "app", "__typename": "Bot"}, "COMMENTED", "负控", False),
+            ({"login": "copilot-pull-request-reviewer"}, "COMMENTED", "WIP", False),
+            (reviewer, "COMMENTED", "<!-- lean-cn-law-draft-nudge:v1 sha=a1b2c3d4 --> WIP", False),
+        ):
+            with self.subTest(actor=actor, state=state, body=body):
+                pr = _make_pr(hours_ago=10)
+                review = {"author": actor, "state": state, "body": body, "submittedAt": _iso(NOW)}
+                pr["reviews"] = {"pageInfo": {"hasPreviousPage": False}, "nodes": [review]}
+                decision = nudge.evaluate_draft_pr(pr, now=NOW)
+                self.assertEqual(decision.reason, "opt_out" if held else "ci_green_forgotten")
+                reserved, reply, scheduled = rsi._extract_comment_signals([], author["login"], reviews=[review])
+                self.assertEqual(reserved, held)
+                if actor != author:
+                    self.assertIsNone(reply)
+                    self.assertFalse(scheduled)
+
+    def test_incomplete_review_or_comment_history_cannot_trigger_a_reminder(self) -> None:
+        for field in ("comments", "reviews"):
+            for history in (None, {"nodes": []}, {"pageInfo": {"hasPreviousPage": True}, "nodes": []},
+                            {"pageInfo": {"hasPreviousPage": False}, "nodes": [None]}):
+                with self.subTest(field=field, history=history):
+                    pr = _make_pr(hours_ago=10)
+                    pr[field] = history
+                    decision = nudge.evaluate_draft_pr(pr, now=NOW)
+                    self.assertEqual((decision.action, decision.reason), ("skip", "incomplete_history"))
 
     def test_word_boundaries_and_html_comments_do_not_false_opt_out(self) -> None:
         # Words containing 'wip' as substring and HTML template comments must not opt out.
@@ -480,6 +517,28 @@ class ApiPaginationAndApplyTests(unittest.TestCase):
         by_num = {d.number: d for d in decisions}
         self.assertEqual(by_num[2].reason, "already_nudged_same_sha")
         self.assertEqual(by_num[3].action, "nudge")
+
+    def test_apply_skips_reserved_or_unknown_review_history_across_pr_pages(self) -> None:
+        held, partial, missing, eligible = [_make_pr(n, hours_ago=10) for n in range(1, 5)]
+        held["reviews"] = {"pageInfo": {"hasPreviousPage": False}, "nodes": [
+            {"author": {"login": "peer", "__typename": "User"}, "state": "COMMENTED", "body": "请勿接管"},
+        ]}
+        partial["reviews"] = {"pageInfo": {"hasPreviousPage": True}, "nodes": []}
+        del missing["reviews"]
+        pages = [self._gql_page([partial, eligible], "next"), self._gql_page([held, missing])]
+        with (
+            patch.object(nudge, "_gh_graphql", side_effect=pages) as fetch,
+            patch.object(nudge, "confirm_still_matching_draft", return_value=True),
+            patch.object(nudge, "post_pr_comment", return_value="mock") as post,
+        ):
+            summary, rc = nudge.execute_nudge_run(repo=nudge.DEFAULT_REPO, token="tok", apply=True, now=NOW)
+        query = " ".join(fetch.call_args.args[0].split())
+        self.assertRegex(query, r"reviews\(last: \d+\) \{ pageInfo \{ hasPreviousPage \} "
+                                r"nodes \{ state body author \{ login __typename \}")
+        self.assertEqual(rc, 0)
+        self.assertEqual(summary["skip_reasons"], {"opt_out": 1, "incomplete_history": 2})
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[1], 4)
 
     def test_fetch_fails_closed_on_repeated_cursor(self) -> None:
         loop_page = self._gql_page([], "same-cursor")

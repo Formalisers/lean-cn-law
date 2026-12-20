@@ -972,9 +972,9 @@ def _visible_pr_body(pr: dict[str, Any]) -> str:
     return _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
 
 
-def _comment_triggers_draft_reservation(comment: dict[str, Any]) -> bool:
-    """Return True when a non-bot human comment (excluding nudge bot markers) declares a Draft hold."""
-    if _is_bot_comment_actor(comment.get("author")):
+def declares_draft_reservation(comment: dict[str, Any]) -> bool:
+    """A visible human comment or submitted review can reserve a Draft in both queues."""
+    if comment.get("state") == "PENDING" or _is_bot_comment_actor(comment.get("author")):
         return False
     raw_body = comment.get("body")
     if not isinstance(raw_body, str) or _NUDGE_MARKER_PREFIX in raw_body:
@@ -997,7 +997,7 @@ def _extract_comment_signals(
     author_key = author_login.strip().casefold() if isinstance(author_login, str) and author_login.strip() else ""
 
     for comment in comments:
-        if _comment_triggers_draft_reservation(comment):
+        if declares_draft_reservation(comment):
             draft_reserved = True
         actor = comment.get("author")
         if _is_bot_comment_actor(actor):
@@ -1022,7 +1022,7 @@ def _extract_comment_signals(
             continue
         # Any human can mark a Draft as reserved. Only the PR author can
         # reset the reply clock or declare their own schedule.
-        if _comment_triggers_draft_reservation(review):
+        if declares_draft_reservation(review):
             draft_reserved = True
         actor = review.get("author")
         if _is_bot_comment_actor(actor):
@@ -1058,7 +1058,7 @@ def _is_reserved_draft(pr: dict[str, Any], excluded_negative_controls: set[int])
     if _DRAFT_RESERVED_RE.search(text):
         return True
     comments, _ = _iter_pr_comments(pr.get("comments"))
-    return any(_comment_triggers_draft_reservation(c) for c in comments)
+    return any(declares_draft_reservation(c) for c in comments)
 
 
 def classify_backlog_triage(
