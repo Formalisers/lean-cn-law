@@ -106,5 +106,83 @@
     "article": "13",
     "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
     "theorem": "CnLaw.Semantics.HouseholdRegistration.invalid_original_certificate_no_route"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "10",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.moveOutChain_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "11",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.militaryMoveOut_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.migrationWindow_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.originalCertificateValid_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.listedDocumentBasis_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.currentMigrationCertificate_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteLiteral_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteViaReissue_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.documentRouteWithSubstitute_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.surrenderChain_three_iff"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.surrenderChain_held_undetermined"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.surrenderChain_held_unsurrendered"
+  },
+  {
+    "law_id": "cn_04_001",
+    "article": "13",
+    "module": "CnLaw.Semantics.Administrative.HouseholdRegistration.MigrationCertificate",
+    "theorem": "CnLaw.Semantics.HouseholdRegistration.valid_held_surrender_unknown"
   }
 ]

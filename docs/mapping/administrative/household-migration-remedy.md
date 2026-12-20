@@ -8,10 +8,10 @@
 
 | 条款 | 核验场景与结论 | 公开定理 |
 | --- | --- | --- |
-| 第 10 条 | 迁出前申报迁出登记、领取迁移证件并注销户口；农村迁往城市须持录用、录取或准予迁入证明之一；迁往边防地区须经常住地县、市、市辖区公安机关批准。 | `moveOutChain_iff`、`ruralToUrbanRequirement_iff`、`borderRequirement_iff` |
-| 第 11 条 | 被征集服现役的公民持入伍通知书申报迁出登记并注销户口，本条不发迁移证件。 | `militaryMoveOut_iff` |
-| 第 13 条第 1 款 | 到达迁入地后城市三日内、农村十日内申报迁入；当前持有效迁移证件者（由原证曾获发且未遗失、毁损或过期，或已取得补发、换发有效迁移证件导出）应缴销证件；缺少日期保留未定。 | `migrationWindow_iff`、`migrationWindow_boundary`、`migrationWindow_unknown`、`currentMigrationCertificate_iff`、`surrenderChain_iff` |
-| 第 13 条第 2 款 | 无迁移证件者仅列举复员转业退伍军人、回国华侨留学生、被释放人员三类凭证基础。模型区分原证是否曾获发、遗失、毁损或过期、申请补领、已获有效迁移证与仅持其他替代材料，并从状态导出当前持证：补领取得有效迁移证件后，当前持证与补领路径成立，而条例文义路径不成立，两条路径不再混同，未缴销时缴销义务触发；从未获发迁移证件或原证毁损、过期且无列举证件时，当前持证与条例文义路径均为否定，不产生缴销要求；原证遗失且未取得有效证件、仅持其他替代材料时，严格文义下无本条例内申报凭证基础，无证替代申报读法与之并列且均为未核验候选。补领与无证替代申报不同，毁损情形另核。 | `documentRouteLiteral_iff`、`documentRouteViaReissue_iff`、`documentRouteWithSubstitute_iff`、`missingDocument_blocks_literal`、`literal_text_no_route`、`reissue_obtained_consistent`、`invalid_original_certificate_no_route`、`substitute_readings_disagree`、`readingCandidates_pending` |
+| 第 10 条 | 迁出前申报迁出登记、领取迁移证件并注销户口；农村迁往城市须持录用、录取或准予迁入证明之一；迁往边防地区须经常住地县、市、市辖区公安机关批准。 | `moveOutChain_iff`、`moveOutChain_three_iff`、`ruralToUrbanRequirement_iff`、`borderRequirement_iff` |
+| 第 11 条 | 被征集服现役的公民持入伍通知书申报迁出登记并注销户口，本条不发迁移证件。 | `militaryMoveOut_iff`、`militaryMoveOut_three_iff` |
+| 第 13 条第 1 款 | 到达迁入地后城市三日内、农村十日内申报迁入；当前持有效迁移证件者（由原证曾获发且未遗失、毁损或过期，或已取得补发、换发有效迁移证件导出）应缴销证件：有效持证而缴销待核时合规链为未定、有效持证而未缴销时否定、已无可缴销证件或已缴销时成立；缺少日期保留未定。 | `migrationWindow_iff`、`migrationWindow_three_iff`、`migrationWindow_boundary`、`migrationWindow_unknown`、`currentMigrationCertificate_iff`、`currentMigrationCertificate_three_iff`、`originalCertificateValid_three_iff`、`surrenderChain_iff`、`surrenderChain_three_iff`、`surrenderChain_held_undetermined`、`surrenderChain_held_unsurrendered`、`valid_held_surrender_unknown` |
+| 第 13 条第 2 款 | 无迁移证件者仅列举复员转业退伍军人、回国华侨留学生、被释放人员三类凭证基础。模型区分原证是否曾获发、遗失、毁损或过期、申请补领、已获有效迁移证与仅持其他替代材料，并从状态导出当前持证：补领取得有效迁移证件后，当前持证与补领路径成立，而条例文义路径不成立，两条路径不再混同，未缴销时缴销义务触发；从未获发迁移证件或原证毁损、过期且无列举证件时，当前持证与条例文义路径均为否定，不产生缴销要求；原证遗失且未取得有效证件、仅持其他替代材料时，严格文义下无本条例内申报凭证基础，无证替代申报读法与之并列且均为未核验候选。各路径均给出成立、否定、未定三态刻画，实现漂移即失配。补领与无证替代申报不同，毁损情形另核。 | `documentRouteLiteral_iff`、`documentRouteLiteral_three_iff`、`documentRouteViaReissue_iff`、`documentRouteViaReissue_three_iff`、`documentRouteWithSubstitute_iff`、`documentRouteWithSubstitute_three_iff`、`listedDocumentBasis_three_iff`、`missingDocument_blocks_literal`、`literal_text_no_route`、`reissue_obtained_consistent`、`invalid_original_certificate_no_route`、`substitute_readings_disagree`、`readingCandidates_pending` |
 
 合成回归：到达日第 50 日时，城市第 53 日仍在三日内、第 54 日逾期；农村第 60 日仍在十日内、第 61 日逾期；到达日缺失或申报日为任意自然日缺失时均保留未定。从未获发迁移证件或原证毁损、过期且无列举证件的合成样本中，当前持证与条例文义路径均为否定，亦不产生缴销要求。遗失原证且未获有效迁移证、仅持其他替代材料的合成样本中，当前持证、严格文义路径与补领路径均为否定，无证替代申报读法得出可申报，二者在一致输入上结论相反；补领取得有效迁移证件样本中，当前持证与补领路径成立而条例文义路径否定，未缴销时缴销合规链为否定（应履行缴销）。
 

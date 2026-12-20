@@ -54,6 +54,95 @@ private theorem not_est_iff (a : FactStatus) :
     a.not = .established ↔ a = .negated := by
   cases a <;> decide
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem and_neg_iff (a b : FactStatus) :
+    a.and b = .negated ↔ a = .negated ∨ b = .negated := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem and_undet_iff (a b : FactStatus) :
+    a.and b = .undetermined ↔
+      (a = .undetermined ∧ b = .established) ∨
+      (a = .established ∧ b = .undetermined) ∨
+      (a = .undetermined ∧ b = .undetermined) := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem or_undet_iff (a b : FactStatus) :
+    a.or b = .undetermined ↔
+      (a = .undetermined ∧ b = .negated) ∨
+      (a = .negated ∧ b = .undetermined) ∨
+      (a = .undetermined ∧ b = .undetermined) := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem not_three_iff (a : FactStatus) :
+    (a.not = .established ↔ a = .negated) ∧
+    (a.not = .negated ↔ a = .established) ∧
+    (a.not = .undetermined ↔ a = .undetermined) := by
+  cases a <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem not_or_three_iff (X S : FactStatus) :
+    (X.not.or S = .established ↔ X = .negated ∨ S = .established) ∧
+    (X.not.or S = .negated ↔ X = .established ∧ S = .negated) ∧
+    (X.not.or S = .undetermined ↔
+      (X = .undetermined ∧ S = .negated) ∨
+      (X = .undetermined ∧ S = .undetermined) ∨
+      (X = .established ∧ S = .undetermined)) := by
+  cases X <;> cases S <;> simp [FactStatus.not, FactStatus.or]
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem undet_of_ne (X : FactStatus) :
+    X = .undetermined ↔ X ≠ .established ∧ X ≠ .negated := by
+  cases X <;> simp
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem and_three_iff (a b : FactStatus) :
+    (a.and b = .established ↔ a = .established ∧ b = .established) ∧
+    (a.and b = .negated ↔ a = .negated ∨ b = .negated) ∧
+    (a.and b = .undetermined ↔
+      (a = .undetermined ∧ b = .established) ∨
+      (a = .established ∧ b = .undetermined) ∨
+      (a = .undetermined ∧ b = .undetermined)) := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem or_three_iff (a b : FactStatus) :
+    (a.or b = .established ↔ a = .established ∨ b = .established) ∧
+    (a.or b = .negated ↔ a = .negated ∧ b = .negated) ∧
+    (a.or b = .undetermined ↔
+      (a = .undetermined ∧ b = .negated) ∨
+      (a = .negated ∧ b = .undetermined) ∨
+      (a = .undetermined ∧ b = .undetermined)) := by
+  cases a <;> cases b <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem all5_three_iff (a b c d e : FactStatus) :
+    (FactStatus.all [a, b, c, d, e] = .established ↔
+      a = .established ∧ b = .established ∧ c = .established ∧ d = .established ∧
+        e = .established) ∧
+    (FactStatus.all [a, b, c, d, e] = .negated ↔
+      a = .negated ∨ b = .negated ∨ c = .negated ∨ d = .negated ∨ e = .negated) ∧
+    (FactStatus.all [a, b, c, d, e] = .undetermined ↔
+      a ≠ .negated ∧ b ≠ .negated ∧ c ≠ .negated ∧ d ≠ .negated ∧ e ≠ .negated ∧
+      (a = .undetermined ∨ b = .undetermined ∨ c = .undetermined ∨ d = .undetermined ∨
+        e = .undetermined)) := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;>
+    simp [FactStatus.all, FactStatus.and]
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem or4_three_iff (a b c d : FactStatus) :
+    (((a.or b).or (c.or d)) = .established ↔
+      a = .established ∨ b = .established ∨ c = .established ∨ d = .established) ∧
+    (((a.or b).or (c.or d)) = .negated ↔
+      a = .negated ∧ b = .negated ∧ c = .negated ∧ d = .negated) ∧
+    (((a.or b).or (c.or d)) = .undetermined ↔
+      a ≠ .established ∧ b ≠ .established ∧ c ≠ .established ∧ d ≠ .established ∧
+      (a = .undetermined ∨ b = .undetermined ∨ c = .undetermined ∨ d = .undetermined)) := by
+  cases a <;> cases b <;> cases c <;> cases d <;>
+    simp [FactStatus.or]
+
 /-! ## 第 10 条：迁出登记、证明与边防批准 -/
 
 @[legal_source] def art10p1 : LawSource.SourceText where
@@ -119,6 +208,29 @@ theorem moveOutChain_iff (f : MoveOutFacts) :
   unfold moveOutChain
   simp [FactStatus.all_eq_established_iff]
 
+/-- 第 10 条迁出链的完整三态刻画：申报迁出、领取迁移证件、注销户口及农村迁城、
+迁往边防两项附加要求全部成立才成立；任一项否定即否定；各项均未否定且至少一项
+待核才是未定。防误报；不作为缺陷入库；待法学复核。 -/
+theorem moveOutChain_three_iff (f : MoveOutFacts) :
+    (moveOutChain f = .established ↔
+      f.declaredMoveOut = .established ∧ f.obtainedCertificate = .established ∧
+      f.cancelledHousehold = .established ∧
+      ruralToUrbanRequirement f = .established ∧
+      borderRequirement f = .established) ∧
+    (moveOutChain f = .negated ↔
+      f.declaredMoveOut = .negated ∨ f.obtainedCertificate = .negated ∨
+      f.cancelledHousehold = .negated ∨
+      ruralToUrbanRequirement f = .negated ∨ borderRequirement f = .negated) ∧
+    (moveOutChain f = .undetermined ↔
+      f.declaredMoveOut ≠ .negated ∧ f.obtainedCertificate ≠ .negated ∧
+      f.cancelledHousehold ≠ .negated ∧
+      ruralToUrbanRequirement f ≠ .negated ∧ borderRequirement f ≠ .negated ∧
+      (f.declaredMoveOut = .undetermined ∨ f.obtainedCertificate = .undetermined ∨
+        f.cancelledHousehold = .undetermined ∨
+        ruralToUrbanRequirement f = .undetermined ∨ borderRequirement f = .undetermined)) := by
+  unfold moveOutChain
+  exact all5_three_iff _ _ _ _ _
+
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem ruralToUrbanRequirement_iff (f : MoveOutFacts) :
     ruralToUrbanRequirement f = .established ↔
@@ -158,6 +270,20 @@ theorem militaryMoveOut_iff (c n d k : FactStatus) :
       c = .established ∧ n = .established ∧ d = .established ∧ k = .established := by
   unfold militaryMoveOut
   simp [FactStatus.all_eq_established_iff]
+
+/-- 第 11 条应征入伍迁出链的完整三态刻画：被征集、持通知书、申报迁出、注销户口
+四项全部成立才成立；任一项否定即否定；各项均未否定且至少一项待核才是未定。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem militaryMoveOut_three_iff (c n d k : FactStatus) :
+    (militaryMoveOut c n d k = .established ↔
+      c = .established ∧ n = .established ∧ d = .established ∧ k = .established) ∧
+    (militaryMoveOut c n d k = .negated ↔
+      c = .negated ∨ n = .negated ∨ d = .negated ∨ k = .negated) ∧
+    (militaryMoveOut c n d k = .undetermined ↔
+      c ≠ .negated ∧ n ≠ .negated ∧ d ≠ .negated ∧ k ≠ .negated ∧
+      (c = .undetermined ∨ n = .undetermined ∨ d = .undetermined ∨ k = .undetermined)) := by
+  cases c <;> cases n <;> cases d <;> cases k <;>
+    simp [militaryMoveOut, FactStatus.all, FactStatus.and]
 
 /-! ## 第 13 条第 1 款：迁入时限、证件与缴销 -/
 
@@ -207,6 +333,36 @@ theorem migrationWindow_unknown (rural : Bool) (a : Option Nat) (d : Nat) :
     migrationWindow rural a none = .undetermined ∧
     migrationWindow rural none (some d) = .undetermined := by
   cases a <;> simp [migrationWindow]
+
+/-- 第 13 条第 1 款申报期限的完整三态刻画：到达日与申报日均存在且在时限内才成立；
+均存在但超出时限则否定；任一日期缺失即未定。防误报；不作为缺陷入库；待法学复核。 -/
+theorem migrationWindow_three_iff (rural : Bool) (arrival declare : Option Nat) :
+    (migrationWindow rural arrival declare = .established ↔
+      ∃ a d, arrival = some a ∧ declare = some d ∧ a ≤ d ∧
+        d ≤ a + (if rural then 10 else 3)) ∧
+    (migrationWindow rural arrival declare = .negated ↔
+      ∃ a d, arrival = some a ∧ declare = some d ∧
+        ¬ (a ≤ d ∧ d ≤ a + (if rural then 10 else 3))) ∧
+    (migrationWindow rural arrival declare = .undetermined ↔
+      arrival = none ∨ declare = none) := by
+  rcases arrival with _ | a <;> rcases declare with _ | d
+  · simp [migrationWindow]
+  · simp [migrationWindow]
+  · simp [migrationWindow]
+  · simp only [migrationWindow]
+    have hofBoolNeg (b : Bool) : FactStatus.ofBool b = .negated ↔ b = false := by
+      cases b <;> simp [FactStatus.ofBool]
+    refine ⟨?_, ?_, ?_⟩
+    · rw [ofBool_est]; constructor
+      · intro h; exact ⟨a, d, rfl, rfl, of_decide_eq_true h⟩
+      · rintro ⟨a', d', ha, hd, hp⟩; simp only [Option.some.injEq] at ha hd
+        subst ha; subst hd; exact decide_true_of _ hp
+    · rw [hofBoolNeg]; constructor
+      · intro h; exact ⟨a, d, rfl, rfl, of_decide_eq_false h⟩
+      · rintro ⟨a', d', ha, hd, hp⟩; simp only [Option.some.injEq] at ha hd
+        subst ha; subst hd; exact decide_false_of _ hp
+    · cases hdec : decide (a ≤ d ∧ d ≤ a + (if rural then 10 else 3)) <;>
+        simp [FactStatus.ofBool] at *
 
 /-! ## 第 13 条第 2 款：无迁移证件的三类凭证与遗失路径 -/
 
@@ -374,12 +530,199 @@ theorem documentRouteWithSubstitute_iff (f : MoveInFacts) :
   unfold documentRouteWithSubstitute
   simp only [or_est_iff, FactStatus.and_eq_established_iff]
 
+/-- 由状态导出的原迁移证件当前有效性的完整三态刻画：原证曾获发、未遗失、未毁损
+或过期才成立；曾获发三要件中任一被否定者否定；证据不足者未定。防误报；不作为
+缺陷入库；待法学复核。 -/
+theorem originalCertificateValid_three_iff (f : MoveInFacts) :
+    (originalCertificateValid f = .established ↔
+      f.originalCertificateIssued = .established ∧
+      f.originalCertificateLost = .negated ∧
+      f.originalCertificateDamagedOrExpired = .negated) ∧
+    (originalCertificateValid f = .negated ↔
+      f.originalCertificateIssued = .negated ∨
+      f.originalCertificateLost = .established ∨
+      f.originalCertificateDamagedOrExpired = .established) ∧
+    (originalCertificateValid f = .undetermined ↔
+      (f.originalCertificateIssued = .undetermined ∧
+        f.originalCertificateLost = .negated ∧
+        f.originalCertificateDamagedOrExpired = .negated) ∨
+      (f.originalCertificateIssued = .established ∧
+        f.originalCertificateLost = .undetermined ∧
+        f.originalCertificateDamagedOrExpired = .negated) ∨
+      (f.originalCertificateIssued = .established ∧
+        f.originalCertificateLost = .negated ∧
+        f.originalCertificateDamagedOrExpired = .undetermined) ∨
+      (f.originalCertificateIssued = .established ∧
+        f.originalCertificateLost = .undetermined ∧
+        f.originalCertificateDamagedOrExpired = .undetermined) ∨
+      (f.originalCertificateIssued = .undetermined ∧
+        f.originalCertificateLost = .undetermined ∧
+        f.originalCertificateDamagedOrExpired = .negated) ∨
+      (f.originalCertificateIssued = .undetermined ∧
+        f.originalCertificateLost = .negated ∧
+        f.originalCertificateDamagedOrExpired = .undetermined) ∨
+      (f.originalCertificateIssued = .undetermined ∧
+        f.originalCertificateLost = .undetermined ∧
+        f.originalCertificateDamagedOrExpired = .undetermined)) := by
+  unfold originalCertificateValid
+  cases f.originalCertificateIssued <;> cases f.originalCertificateLost <;>
+    cases f.originalCertificateDamagedOrExpired <;>
+    simp [FactStatus.and, FactStatus.not]
+
+/-- 当前持有效迁移证件的完整三态刻画：原证直接有效或已取得补发、换发有效迁移
+证件则成立；二者均无才否定；至少一途待核且均未否定时未定。防误报；不作为缺陷
+入库；待法学复核。 -/
+theorem currentMigrationCertificate_three_iff (f : MoveInFacts) :
+    (currentMigrationCertificate f = .established ↔
+      originalCertificateValid f = .established ∨
+      f.reissuedCertificateObtained = .established) ∧
+    (currentMigrationCertificate f = .negated ↔
+      originalCertificateValid f = .negated ∧
+      f.reissuedCertificateObtained = .negated) ∧
+    (currentMigrationCertificate f = .undetermined ↔
+      (originalCertificateValid f = .undetermined ∧
+        f.reissuedCertificateObtained = .negated) ∨
+      (originalCertificateValid f = .negated ∧
+        f.reissuedCertificateObtained = .undetermined) ∨
+      (originalCertificateValid f = .undetermined ∧
+        f.reissuedCertificateObtained = .undetermined)) := by
+  unfold currentMigrationCertificate
+  exact or_three_iff _ _
+
+/-- 第 13 条第 2 款列举三类凭证基础的完整三态刻画：任一类身份与对应证件均成立
+则成立；三类对应证件基础均被否定才否定；其余为未定。防误报；不作为缺陷入库；
+待法学复核。 -/
+theorem listedDocumentBasis_three_iff (f : MoveInFacts) :
+    (listedDocumentBasis f = .established ↔
+      (f.demobilizedOrRetired = .established ∧ f.militaryCertificate = .established) ∨
+      (f.returningOverseasOrStudent = .established ∧ f.entryDocument = .established) ∨
+      (f.releasedByAuthority = .established ∧ f.releaseDocument = .established)) ∧
+    (listedDocumentBasis f = .negated ↔
+      (f.demobilizedOrRetired = .negated ∨ f.militaryCertificate = .negated) ∧
+      (f.returningOverseasOrStudent = .negated ∨ f.entryDocument = .negated) ∧
+      (f.releasedByAuthority = .negated ∨ f.releaseDocument = .negated)) ∧
+    (listedDocumentBasis f = .undetermined ↔
+      ¬ ((f.demobilizedOrRetired = .established ∧ f.militaryCertificate = .established) ∨
+        (f.returningOverseasOrStudent = .established ∧ f.entryDocument = .established) ∨
+        (f.releasedByAuthority = .established ∧ f.releaseDocument = .established)) ∧
+      ¬ ((f.demobilizedOrRetired = .negated ∨ f.militaryCertificate = .negated) ∧
+        (f.returningOverseasOrStudent = .negated ∨ f.entryDocument = .negated) ∧
+        (f.releasedByAuthority = .negated ∨ f.releaseDocument = .negated))) := by
+  have hE : (listedDocumentBasis f = .established ↔
+      (f.demobilizedOrRetired = .established ∧ f.militaryCertificate = .established) ∨
+      (f.returningOverseasOrStudent = .established ∧ f.entryDocument = .established) ∨
+      (f.releasedByAuthority = .established ∧ f.releaseDocument = .established)) := by
+    unfold listedDocumentBasis
+    simp only [or_three_iff, and_three_iff]
+  have hN : (listedDocumentBasis f = .negated ↔
+      (f.demobilizedOrRetired = .negated ∨ f.militaryCertificate = .negated) ∧
+      (f.returningOverseasOrStudent = .negated ∨ f.entryDocument = .negated) ∧
+      (f.releasedByAuthority = .negated ∨ f.releaseDocument = .negated)) := by
+    unfold listedDocumentBasis
+    simp only [or_three_iff, and_three_iff]
+  refine ⟨hE, hN, ?_⟩
+  rw [undet_of_ne]
+  simp only [hE, hN, Ne]
+
+/-- 条例文义申报路径的完整三态刻画：直接持有有效原迁移证件或持列举三类对应证件
+则成立；原证无效且三类凭证均无才否定；其余为未定。防误报；不作为缺陷入库；
+待法学复核。 -/
+theorem documentRouteLiteral_three_iff (f : MoveInFacts) :
+    (documentRouteLiteral f = .established ↔
+      originalCertificateValid f = .established ∨ listedDocumentBasis f = .established) ∧
+    (documentRouteLiteral f = .negated ↔
+      originalCertificateValid f = .negated ∧ listedDocumentBasis f = .negated) ∧
+    (documentRouteLiteral f = .undetermined ↔
+      (originalCertificateValid f = .undetermined ∧ listedDocumentBasis f = .negated) ∨
+      (originalCertificateValid f = .negated ∧ listedDocumentBasis f = .undetermined) ∨
+      (originalCertificateValid f = .undetermined ∧ listedDocumentBasis f = .undetermined)) := by
+  unfold documentRouteLiteral
+  exact or_three_iff _ _
+
+/-- 补领、换领路径的完整三态刻画：含条例文义路径，或存在外部规则且已申请并取得
+有效迁移证件则成立；两条基础均无才否定；其余为未定。防误报；不作为缺陷入库；
+待法学复核。 -/
+theorem documentRouteViaReissue_three_iff (f : MoveInFacts) :
+    (documentRouteViaReissue f = .established ↔
+      documentRouteLiteral f = .established ∨
+      (f.reissueRuleApplicable.and (f.reissueApplied.and f.reissuedCertificateObtained)
+        = .established)) ∧
+    (documentRouteViaReissue f = .negated ↔
+      documentRouteLiteral f = .negated ∧
+      (f.reissueRuleApplicable.and (f.reissueApplied.and f.reissuedCertificateObtained)
+        = .negated)) ∧
+    (documentRouteViaReissue f = .undetermined ↔
+      (documentRouteLiteral f = .undetermined ∧
+        (f.reissueRuleApplicable.and (f.reissueApplied.and f.reissuedCertificateObtained)
+          = .negated)) ∨
+      (documentRouteLiteral f = .negated ∧
+        (f.reissueRuleApplicable.and (f.reissueApplied.and f.reissuedCertificateObtained)
+          = .undetermined)) ∨
+      (documentRouteLiteral f = .undetermined ∧
+        (f.reissueRuleApplicable.and (f.reissueApplied.and f.reissuedCertificateObtained)
+          = .undetermined))) := by
+  unfold documentRouteViaReissue
+  exact or_three_iff _ _
+
+/-- 无证替代申报候选读法的完整三态刻画：含条例文义路径，或原证遗失且仅持替代
+材料则成立；两条基础均无才否定；其余为未定。防误报；不作为缺陷入库；待法学复核。 -/
+theorem documentRouteWithSubstitute_three_iff (f : MoveInFacts) :
+    (documentRouteWithSubstitute f = .established ↔
+      documentRouteLiteral f = .established ∨
+      (f.originalCertificateLost.and f.substituteMaterialsOnly) = .established) ∧
+    (documentRouteWithSubstitute f = .negated ↔
+      documentRouteLiteral f = .negated ∧
+      (f.originalCertificateLost.and f.substituteMaterialsOnly) = .negated) ∧
+    (documentRouteWithSubstitute f = .undetermined ↔
+      (documentRouteLiteral f = .undetermined ∧
+        (f.originalCertificateLost.and f.substituteMaterialsOnly) = .negated) ∨
+      (documentRouteLiteral f = .negated ∧
+        (f.originalCertificateLost.and f.substituteMaterialsOnly) = .undetermined) ∨
+      (documentRouteLiteral f = .undetermined ∧
+        (f.originalCertificateLost.and f.substituteMaterialsOnly) = .undetermined)) := by
+  unfold documentRouteWithSubstitute
+  exact or_three_iff _ _
+
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem surrenderChain_iff (f : MoveInFacts) :
     surrenderChain f = .established ↔
       currentMigrationCertificate f = .negated ∨ f.surrenderedCertificate = .established := by
   unfold surrenderChain
   rw [or_est_iff, not_est_iff]
+
+/-- 第 13 条第 1 款缴销链的完整三态刻画：只有当前不持有效迁移证件（已无可缴销
+证件），或已缴销，合规链方成立；有效持证而未缴销时合规链否定；有效持证且缴销
+事实待核时合规链保留未定，不把证据不足当成违反。以此避免把「有效持证且缴销
+未知」退化为否定或成立任一侧而漏检实现漂移。防误报；不作为缺陷入库；待法学复核。 -/
+theorem surrenderChain_three_iff (f : MoveInFacts) :
+    (surrenderChain f = .established ↔
+      currentMigrationCertificate f = .negated ∨ f.surrenderedCertificate = .established) ∧
+    (surrenderChain f = .negated ↔
+      currentMigrationCertificate f = .established ∧ f.surrenderedCertificate = .negated) ∧
+    (surrenderChain f = .undetermined ↔
+      (currentMigrationCertificate f = .undetermined ∧ f.surrenderedCertificate = .negated) ∨
+      (currentMigrationCertificate f = .undetermined ∧ f.surrenderedCertificate = .undetermined) ∨
+      (currentMigrationCertificate f = .established ∧ f.surrenderedCertificate = .undetermined)) := by
+  unfold surrenderChain
+  exact not_or_three_iff _ _
+
+/-- 有效持证且缴销事实待核，缴销合规链必为未定（不得判为否定或成立）。
+对全部输入成立的全称定理。防误报；不作为缺陷入库；待法学复核。 -/
+theorem surrenderChain_held_undetermined (f : MoveInFacts)
+    (hcert : currentMigrationCertificate f = .established)
+    (hsurr : f.surrenderedCertificate = .undetermined) :
+    surrenderChain f = .undetermined := by
+  have h := (surrenderChain_three_iff f).2.2
+  exact h.mpr (Or.inr (Or.inr ⟨hcert, hsurr⟩))
+
+/-- 有效持证而未缴销，缴销合规链必为否定（应履行缴销）。对全部输入成立的全称定理。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem surrenderChain_held_unsurrendered (f : MoveInFacts)
+    (hcert : currentMigrationCertificate f = .established)
+    (hsurr : f.surrenderedCertificate = .negated) :
+    surrenderChain f = .negated := by
+  have h := (surrenderChain_three_iff f).2.1
+  exact h.mpr ⟨hcert, hsurr⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem missingDocument_blocks_literal (f : MoveInFacts)
@@ -474,6 +817,31 @@ theorem invalid_original_certificate_no_route :
     currentMigrationCertificate damagedOrExpiredWitness = .negated ∧
     documentRouteLiteral damagedOrExpiredWitness = .negated ∧
     surrenderChain damagedOrExpiredWitness = .established := by
+  decide
+
+/-- 原证已发、未遗失、未毁损或过期、未补发（即当前持有效迁移证件），但缴销
+事实待核。此即审查意见所列关键反例：合规链应为未定，不得判为否定（违反）或
+成立（已缴销）。防误报；不作为缺陷入库；待法学复核。 -/
+@[legal_auxiliary "合成对照样本，不是独立法律规则"]
+def validHeldSurrenderUnknownWitness : MoveInFacts :=
+  { originalCertificateIssued := .established, originalCertificateLost := .negated,
+    originalCertificateDamagedOrExpired := .negated,
+    reissueApplied := .negated, reissuedCertificateObtained := .negated,
+    substituteMaterialsOnly := .negated, surrenderedCertificate := .undetermined,
+    demobilizedOrRetired := .negated, militaryCertificate := .negated,
+    returningOverseasOrStudent := .negated, entryDocument := .negated,
+    releasedByAuthority := .negated, releaseDocument := .negated,
+    reissueRuleApplicable := .negated }
+
+/-- 有效持证且缴销待核时，缴销合规链为未定，既非否定也非成立；并核当前持证与
+条例文义路径均成立，证件与候选路径不因缴销状态改变。防误报；不作为缺陷入库；
+待法学复核。 -/
+theorem valid_held_surrender_unknown :
+    surrenderChain validHeldSurrenderUnknownWitness = .undetermined ∧
+    surrenderChain validHeldSurrenderUnknownWitness ≠ .negated ∧
+    surrenderChain validHeldSurrenderUnknownWitness ≠ .established ∧
+    currentMigrationCertificate validHeldSurrenderUnknownWitness = .established ∧
+    documentRouteLiteral validHeldSurrenderUnknownWitness = .established := by
   decide
 
 /-- 严格条文读法与无证替代申报读法在一致输入（原证遗失、未取得补发证件、
