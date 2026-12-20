@@ -10,7 +10,7 @@ import CnLaw.Semantics.Procedural.CriminalProcedurePart1.Common
 ## 阅读导航与核心特性
 - 第 92–100 条：不批捕复议复核且必须立即释放、出示逮捕证与 24 小时通知家属（仅“无法通知”唯一例外，无有碍侦查例外）、逮捕后 24 小时讯问、羁押必要性审查与 10 日反馈、强制措施不当撤销及通知原批捕检察院、3 日内决定变更申请及不同意说明理由、超期羁押释放或变更、期限届满解除与要求解除权、批捕审查监督纠正违法。
 - 第 101–104 条：被害人/法定代理人/近亲属及检察院提起附带民事诉讼、财产保全、调解与裁判、一并审判原则与防止过分迟延的同一审判组织后审例外。
-- 第 105–107 条：直接复用 `CnLaw.Kernel.TimePeriod` 精确公历运算建模期间起算排除、交邮不过期、节假日顺延与在押期间禁止顺延但书，并以 `CnLaw.Interpretation.Candidate`（状态 `.unverified`）并列呈现“节假日”仅指法定节假日与含周末双休日两项非重言候选读法及其精确分歧域；障碍消除后 5 日内申请恢复期间与法院裁定；直接送达、代收与留置送达四要件。
+- 第 105–107 条：直接复用 `CnLaw.Kernel.TimePeriod` 精确公历运算建模按日、按月的期满日计算（不含按时计算，按时部分另列未覆盖）、起算日排除、交邮不过期、节假日顺延与在押期间禁止顺延但书，并以 `CnLaw.Interpretation.Candidate`（状态 `.unverified`）并列呈现“节假日”仅指法定节假日与含公休日/普通周末两项非重言待核候选读法及其精确分歧域；障碍消除后 5 日内申请恢复期间与法院裁定；直接送达、代收与留置送达四要件。
 - 第 108 条：刑诉法专属法定用语（侦查、当事人、法定代理人、诉讼参与人、诉讼代理人、近亲属）明列与作用域限定（遵循法律术语相对性，不与民法典近亲属外延混同）。
 -/
 
@@ -397,24 +397,25 @@ theorem art104_joint_or_deferred_trial_iff (joint delay samePanel : FactStatus) 
 
 /-! ## 第一百零五条至第一百零七条：精确公历期间计算、候选解释分歧、恢复期间与送达 -/
 
-/-- 第一百零五条第一、二、四款：复用内核 `TimePeriod.computePeriodEnd` 的精确公历期满日计算。
-第二款固定排除起算当日（`StartRule.excludeStartDay`）；第四款区分在押期间（`.noRollover`）与非在押期间（`.rolloverToNextWorkday`）。 -/
+/-- 第一百零五条第一、二、四款：复用内核 `TimePeriod.computePeriodEnd` 的按日、按月精确公历期满日计算（不含按时计算，按时部分另列未覆盖）。
+第二款对按日、按月期间固定排除起算当日（`StartRule.excludeStartDay`）；第四款区分在押期间（`.noRollover`）与非在押期间（`.rolloverToNextWorkday`）。 -/
 @[legal_model] def art105PeriodEndModel :
     LegalModel (Ymd → PeriodSpec → Bool → DaySchedule → TimeOutcome Ymd) :=
   LegalModel.literal
     (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "1" "期间以时、日、月计算。")
-    "期间以时、日、月精确公历计算，起算当日不计入期间以内；非在押期间最后一日为节假日的顺延至节假日后第一日，在押期间至期满之日为止且不得因节假日延长。"
-    "调用内核 `TimePeriod.computePeriodEnd` 精确处理闰年、大小月与节假日顺延，杜绝 30/365 天近似。"
+    "本次仅覆盖按日、按月的精确公历期满日计算，起算当日不计入期间以内；非在押期间最后一日为节假日的顺延至节假日后第一日，在押期间至期满之日为止且不得因节假日延长。法条中的按时计算及起算时排除因本模型仅使用 `PeriodSpec` 与 `Ymd` 日级接口而另列未覆盖。"
+    "调用内核 `TimePeriod.computePeriodEnd` 精确处理按日、按月期间的闰年、大小月与节假日顺延，杜绝 30/365 天近似；本专题未另设按时入口，按时部分显性留作未覆盖。"
     (fun start spec isCustodyPeriod sched =>
       let policy := if isCustodyPeriod then HolidayPolicy.noRollover else HolidayPolicy.rolloverToNextWorkday
       computePeriodEnd start spec .excludeStartDay policy sched)
     (supporting :=
       [.related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "2" "期间开始的时和日不算在期间以内。")
-        "第一百零五条第二款：起算时和日不算在期间以内。",
+        "第一百零五条第二款：起算时和日不算在期间以内（本次仅覆盖起算日排除，起算时排除随按时计算另列未覆盖）。",
        .related (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "4"
           "期间的最后一日为节假日的，以节假日后的第一日为期满日期，但犯罪嫌疑人、被告人或者罪犯在押期间，应当至期满之日为止，不得因节假日而延长。")
         "第一百零五条第四款：节假日顺延原则与在押期间禁止顺延但书。"])
-    (externalFacts := ["起算公历日期、法定时/日/月规格、是否属在押期间、适用节假日日历表。"])
+    (assumptions := ["本模型仅覆盖第 105 条按日、按月的期满日计算（`PeriodSpec` 与 `Ymd` 不含小时维度）；按时计算与起算时排除另列未覆盖，本专题无另设按时入口。"])
+    (externalFacts := ["起算公历日期（Ymd，不含小时）、按日/按月期间规格（PeriodSpec，不含按时）、是否属在押期间、适用节假日日历表。"])
 
 /-- 第一百零五条第三款：法定期间不计路途时间，且期满前交邮不算过期。 -/
 @[legal_model] def art105PostalTimelinessModel :
@@ -436,7 +437,7 @@ theorem art105_postal_timeliness_iff (arr post : FactStatus) :
       arr = .negated ∧ post = .negated) := by
   simp [art105PostalTimelinessModel, LegalModel.literal, or_est_iff, or_neg_iff]
 
-/-- 第一百零五条第一、二、四款：在押期间禁止顺延与非在押期间允许顺延的全称精确刻画。 -/
+/-- 第一百零五条第一、二、四款（按日、按月期满日部分）：在押期间禁止顺延与非在押期间允许顺延的全称精确刻画（不含按时计算）。 -/
 theorem art105_period_end_spec (start : Ymd) (spec : PeriodSpec) (sched : DaySchedule) :
     art105PeriodEndModel.expected start spec true sched =
       computePeriodEnd start spec .excludeStartDay .noRollover sched ∧
@@ -451,28 +452,28 @@ theorem art105_period_end_spec (start : Ymd) (spec : PeriodSpec) (sched : DaySch
   lastDayIsOrdinaryWeekend : Bool
   deriving DecidableEq, Repr
 
-/-- 第一百零五条第四款双候选判定：广义读法（含普通周末双休日，对应司法实践通说）vs 狭义文义读法（仅法定节假日，不含普通周末）。 -/
+/-- 第一百零五条第四款双候选判定：广义读法（含公休日/普通周末）vs 狭义文义读法（仅国家法定节假日，不含普通周末）；两项均为待核候选，哪一项获得外部规范支持需单独核对。 -/
 @[legal_model] def art105HolidayRolloverDualModel :
     LegalModel (Art105HolidayScopeCase → Bool × Bool) :=
   LegalModel.literal
     (SourceText.inEdition ⟨"cn_09_001", "2018-10-26"⟩ (.ordinary 105) "4"
       "期间的最后一日为节假日的，以节假日后的第一日为期满日期，但犯罪嫌疑人、被告人或者罪犯在押期间，应当至期满之日为止，不得因节假日而延长。")
-    "本款条文单就字面仅写“节假日”而未区分国家法定节假日与周末休息日：广义读法将普通周末一并顺延，狭义字面读法仅对法定节假日顺延；但二者对在押期间均严格禁止顺延。"
-    "两项布尔输出分别为（广义读法是否顺延，狭义读法是否顺延），分歧域留交法学复核。"
+    "本款条文单就字面仅写“节假日”而未区分国家法定节假日与公休日/普通周末：广义读法将普通周末一并顺延，狭义字面读法仅对法定节假日顺延；但二者对在押期间均严格禁止顺延。"
+    "两项布尔输出分别为（广义读法是否顺延，狭义读法是否顺延），仅刻画分歧条件，哪一项获外部配套规范支持留交法学复核。"
     (fun c =>
       (!c.isCustodyPeriod && (c.lastDayIsStatutoryPublicHoliday || c.lastDayIsOrdinaryWeekend),
        !c.isCustodyPeriod && c.lastDayIsStatutoryPublicHoliday))
-    (assumptions := ["输入区分法定节假日与普通周末休息日，不自行将司法解释规定冒充法典明文。"])
+    (assumptions := ["输入区分国家法定节假日与公休日/普通周末；模型仅刻画两项未核验候选读法及其精确分歧条件，不对外部配套规范归因作确定性断言。"])
 
-/-- 第一百零五条第四款候选解释甲（未核验）：广义“节假日”包含周末双休日。 -/
-@[legal_auxiliary "第一百零五条第四款节假日范围的未核验候选解释（广义含双休日）"]
+/-- 第一百零五条第四款候选解释甲（未核验）：广义“节假日”包含公休日/普通周末。 -/
+@[legal_auxiliary "第一百零五条第四款节假日范围的未核验候选解释（广义含公休日/普通周末）"]
 def art105HolidayBroadCandidate : Candidate Art105HolidayScopeCase where
   id := "cpl_art105_p4_holiday_includes_weekend"
   provisionId := "cn_09_001#105.4"
   methods := [.purposive, .systematic]
   basis := {
     kind := .statutoryText
-    sourceTitle := "《中华人民共和国刑事诉讼法》（2018-10-26）第一百零五条第四款（广义包含双休日读法，待对照最高法刑诉法解释核验）"
+    sourceTitle := "《中华人民共和国刑事诉讼法》（2018-10-26）第一百零五条第四款（广义含公休日/普通周末待核读法，外部规范支持待法学核对）"
     effectiveDate := some 20181026
     scopeNote := "适用于非在押法定期间期满日顺延判断。"
   }
@@ -488,7 +489,7 @@ def art105HolidayNarrowCandidate : Candidate Art105HolidayScopeCase where
   methods := [.literal]
   basis := {
     kind := .statutoryText
-    sourceTitle := "《中华人民共和国刑事诉讼法》（2018-10-26）第一百零五条第四款（狭义仅法定节假日读法）"
+    sourceTitle := "《中华人民共和国刑事诉讼法》（2018-10-26）第一百零五条第四款（狭义仅法定节假日待核读法，外部规范支持待法学核对）"
     effectiveDate := some 20181026
     scopeNote := "适用于非在押法定期间期满日顺延判断。"
   }
@@ -509,7 +510,7 @@ theorem art105_holiday_candidates_disagreement_iff (c : Art105HolidayScopeCase) 
       simp [art105HolidayBroadCandidate, art105HolidayNarrowCandidate,
         art105HolidayRolloverDualModel, LegalModel.literal]
 
-/-- 第一百零五条第四款：双候选均为 `.unverified` 且在普通周末非在押场景构成实质 `DisagreeOn`（并在在押与闰年日历上验证边界）。 -/
+/-- 第一百零五条第四款：双候选均为 `.unverified` 且在普通周末非在押场景构成实质 `DisagreeOn`。 -/
 theorem art105_holiday_candidates_unverified_and_disagree :
     art105HolidayBroadCandidate.status = .unverified ∧
     art105HolidayNarrowCandidate.status = .unverified ∧
