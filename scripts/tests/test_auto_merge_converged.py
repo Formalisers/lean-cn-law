@@ -566,8 +566,10 @@ class AutoMergeGateTests(unittest.TestCase):
         same_law_proof = amc.build_dependency_proof(
             candidate_paths=["CnLaw/Semantics/Administrative/DirA/Part1.lean"],
             drift_files=["CnLaw/Semantics/Administrative/DirB/Part2.lean"],
-            candidate_texts={"CnLaw/Semantics/Administrative/DirA/Part1.lean": 'import CnLaw.Kernel.Basic\ndef id1 := "cn_04_054"\n'},
-            drift_texts={"CnLaw/Semantics/Administrative/DirB/Part2.lean": 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_054"\n'},
+            candidate_texts={"CnLaw/Kernel/Basic.lean": "",
+                             "CnLaw/Semantics/Administrative/DirA/Part1.lean": 'import CnLaw.Kernel.Basic\ndef id1 := "cn_04_054"\n'},
+            drift_texts={"CnLaw/Kernel/Basic.lean": "",
+                             "CnLaw/Semantics/Administrative/DirB/Part2.lean": 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_054"\n'},
         )
         dec_same_law = _eval(
             _make_pr(files=["CnLaw/Semantics/Administrative/DirA/Part1.lean"]),
@@ -584,8 +586,10 @@ class AutoMergeGateTests(unittest.TestCase):
         disjoint_proof = amc.build_dependency_proof(
             candidate_paths=["CnLaw/Semantics/Economic/Demo/Rule.lean"],
             drift_files=["CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"],
-            candidate_texts={"CnLaw/Semantics/Economic/Demo/Rule.lean": 'import CnLaw.Kernel.Basic\ndef id1 := "cn_05_099"\n'},
-            drift_texts={"CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean": 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_017"\n'},
+            candidate_texts={"CnLaw/Kernel/Basic.lean": "",
+                             "CnLaw/Semantics/Economic/Demo/Rule.lean": 'import CnLaw.Kernel.Basic\ndef id1 := "cn_05_099"\n'},
+            drift_texts={"CnLaw/Kernel/Basic.lean": "",
+                             "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean": 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_017"\n'},
         )
         drift_disjoint = {
             "complete": True,
@@ -625,6 +629,88 @@ class AutoMergeGateTests(unittest.TestCase):
             ).action,
             "HOLD_MAIN_DRIFT",
         )
+
+    def test_exact_source_rejects_wrong_path_and_truncated_body(self) -> None:
+        path = "CnLaw/Semantics/A/File.lean"
+        payload = {"path": path, "encoding": "base64", "size": 3, "content": "YWJj\n"}
+        for data, expected in ((payload, "abc"), (dict(payload, path="other"), None),
+                               (dict(payload, size=6), None), (dict(payload, content="YWJ!j"), None)):
+            with patch.object(amc.subprocess, "check_output", return_value=json.dumps(data)):
+                self.assertEqual(amc.fetch_file_text_at_ref(amc.DEFAULT_REPO, path, HEAD_SHA), expected)
+
+    def test_exact_source_required_for_each_side_and_transitive_imports(self) -> None:
+        rule = "CnLaw/Semantics/Economic/Demo/Rule.lean"
+        response = "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"
+        helper = "CnLaw/Semantics/Economic/Shared/Helper.lean"
+        main = "d" * 40
+        newer = "e" * 40
+        distinct = 'def a := "cn_05_099"\n'
+        unrelated = 'def b := "cn_04_017"\n'
+        direct = "import CnLaw.Semantics.Administrative.InfectiousDisease.Response\n"
+        sources = {
+            (HEAD_SHA, rule): distinct,
+            (OLD_SHA, rule): direct + distinct,
+            (OLD_SHA, response): unrelated,
+            (main, response): unrelated,
+            (newer, response): distinct,
+        }
+
+        def evaluate(root, head=HEAD_SHA, tip=main, cache=None):
+            target = {"oid": tip, "history": {"nodes": [{"oid": tip}]}}
+            history = {"data": {"repository": {"defaultBranchRef": {"target": target}}}}
+            compare = {"status": "ahead", "ahead_by": 1, "files": [{"filename": response}]}
+            with (
+                patch.object(amc, "_gh_graphql", return_value=history),
+                patch.object(amc.subprocess, "check_output", return_value=json.dumps(compare)),
+                patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta(head_sha=head)),
+                patch.object(amc, "fetch_file_text_at_ref", side_effect=lambda repo, p, ref: sources.get((ref, p))),
+            ):
+                return amc._hydrate_and_evaluate(
+                    amc.DEFAULT_REPO, _make_pr(head_sha=head, files=[rule]),
+                    open_non_main_bases=set(), repo_owner="lean-cn-law", allow_high_impact=False,
+                    repo_root=root, drift_cache=cache,
+                )
+
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for path, text in ((rule, distinct), (response, unrelated), (helper, distinct)):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+
+            # Same CI base and same paths, different PR heads in either order.
+            for heads in ((HEAD_SHA, OLD_SHA), (OLD_SHA, HEAD_SHA)):
+                cache = {}
+                for head in heads:
+                    dec = evaluate(root, head, cache=cache)
+                    self.assertEqual(dec.action, "MERGE" if head == HEAD_SHA else "HOLD_MAIN_DRIFT", dec)
+                # Same candidate, different main SHA with a common law ID.
+                self.assertEqual(evaluate(root, tip=newer, cache=cache).action, "HOLD_MAIN_DRIFT")
+
+            for key in ((HEAD_SHA, rule), (main, response)):
+                text = sources.pop(key)
+                dec = evaluate(root)
+                self.assertEqual(dec.action, "HOLD_MAIN_DRIFT", dec)
+                self.assertIn(key[1], str(dec.reasons))
+                sources[key] = text
+
+            via_helper = "import CnLaw.Semantics.Economic.Shared.Helper\n"
+            sources[HEAD_SHA, rule] = via_helper + distinct
+            self.assertIn(helper, str(evaluate(root).reasons))
+            sources[HEAD_SHA, helper] = direct + distinct
+            sources[HEAD_SHA, response] = unrelated
+            self.assertIn("candidate imports", str(evaluate(root).reasons))
+            sources[HEAD_SHA, helper] = distinct
+            self.assertTrue(evaluate(root).eligible)
+
+            # Same helper path, different snapshots. Reverse dependencies must
+            # use the main version, even if the PR version is unrelated.
+            sources[main, response] = via_helper + unrelated
+            self.assertIn(helper, str(evaluate(root).reasons))
+            sources[main, helper] = "import CnLaw.Semantics.Economic.Demo.Rule\n"
+            sources[main, rule] = distinct
+            self.assertIn("imports candidate", str(evaluate(root).reasons))
+            sources[main, helper] = unrelated
+            self.assertTrue(evaluate(root).eligible)
 
     def test_rename_preserves_previous_filename_and_verifies_complete_file_count(self) -> None:
         # P1-4 regression: renaming `scripts/check_foo.py` (high-impact) -> `scripts/tool.py` (ordinary)
@@ -915,6 +1001,12 @@ class AutoMergeGateTests(unittest.TestCase):
             (tmp_root / cand_path).write_text(clean_rule, encoding="utf-8")
             (tmp_root / drift_path).write_text(drift_response, encoding="utf-8")
 
+            # Each immutable snapshot must also supply the imported modules.
+            imports = {
+                ("CnLaw/Kernel/Basic.lean", ref): "" for ref in (head_clean, head_importing, main_oid)
+            }
+            imports[(drift_path, head_importing)] = drift_response
+
             def run_fetch(file_map: dict[tuple[str, str], str | None], head: str) -> dict:
                 with (
                     patch.object(amc, "_gh_graphql", return_value=main_hist_payload),
@@ -922,7 +1014,7 @@ class AutoMergeGateTests(unittest.TestCase):
                     patch.object(
                         amc,
                         "fetch_file_text_at_ref",
-                        side_effect=lambda r, p, ref: file_map.get((p, ref)),
+                        side_effect=lambda r, p, ref: file_map.get((p, ref), imports.get((p, ref))),
                     ),
                 ):
                     return amc.fetch_main_drift(
@@ -999,13 +1091,14 @@ class AutoMergeGateTests(unittest.TestCase):
                 50502: _make_run_meta(pr_number=502, run_id=50502, head_sha=head_importing, base_sha=base_oid),
             }
             ref_texts = {
+                **imports,
                 (cand_path, head_clean): clean_rule,
                 (cand_path, head_importing): importing_rule,
                 (drift_path, main_oid): drift_response,
             }
             for order in ((pr_clean, pr_importing), (pr_importing, pr_clean)):
                 with self.subTest(cache_order=[p["number"] for p in order]):
-                    shared_cache: dict[str, dict] = {}
+                    shared_cache: amc.SourceCache = {}
                     decisions_by_num: dict[int, amc.MergeDecision] = {}
                     with (
                         patch.object(amc, "_gh_graphql", return_value=main_hist_payload),
@@ -1027,7 +1120,7 @@ class AutoMergeGateTests(unittest.TestCase):
                                 drift_cache=shared_cache,
                                 repo_root=tmp_root,
                             )
-                    self.assertEqual(len(shared_cache), 2)
+                    self.assertTrue(shared_cache)
                     self.assertTrue(decisions_by_num[501].eligible)
                     self.assertEqual(decisions_by_num[501].action, "MERGE")
                     self.assertFalse(decisions_by_num[502].eligible)

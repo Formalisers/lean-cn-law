@@ -46,13 +46,15 @@ import argparse
 import base64
 import dataclasses
 import json
+import os
 import re
 import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "scripts") not in sys.path:
@@ -421,37 +423,42 @@ def extract_coverage_refs(source: str) -> tuple[set[str], set[str]]:
     return modules, law_ids
 
 
-def _expand_transitive_imports(
-    initial_imports: set[str],
-    repo_root: Path | None,
-    *,
-    overrides: dict[str, str] | None = None,
-) -> set[str]:
-    """Compute transitive Lean import closure over local CnLaw modules."""
-    visited: set[str] = set(initial_imports)
-    queue: list[str] = list(initial_imports)
-    text_overrides = overrides or {}
-    while queue:
-        mod = queue.pop()
-        if not mod.startswith("CnLaw."):
+SourceReader = Callable[[str], str | None]
+SourceCache = dict[tuple[str, str, str], str]
+
+
+def _dependency_scope(
+    paths: Sequence[str],
+    read: SourceReader,
+    side: str,
+) -> tuple[set[str], set[str], set[str]]:
+    """Read each side's roots and import closure from the same immutable snapshot."""
+    modules: set[str] = set()
+    imports: set[str] = set()
+    law_ids: set[str] = set()
+    todo = [p for p in paths if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
+    visited: set[str] = set()
+    while todo:
+        path = todo.pop()
+        if path in visited:
             continue
-        rel = module_to_lean_path(mod)
-        text: str | None = text_overrides.get(rel)
-        if text is None and repo_root is not None:
-            p = repo_root / rel
-            if p.is_file():
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except OSError:
-                    text = None
+        visited.add(path)
+        text = read(path)
         if text is None:
-            continue
-        sub_imports, _ = extract_lean_imports_and_law_ids(text)
-        for dep in sub_imports:
-            if dep not in visited:
-                visited.add(dep)
-                queue.append(dep)
-    return visited
+            raise ValueError(f"missing {side} source text for dependency analysis ({path})")
+        if path.startswith("data/semantic_coverage/"):
+            mods, lids = extract_coverage_refs(text)
+            modules.update(mods)
+            law_ids.update(lids)
+        elif path.endswith(".lean"):
+            if path in paths and (module := lean_path_to_module(path)):
+                modules.add(module)
+            imps, lids = extract_lean_imports_and_law_ids(text)
+            if path in paths or path.startswith("CnLaw/Semantics/"):
+                law_ids.update(lids)
+            todo.extend(module_to_lean_path(mod) for mod in imps - imports if mod.startswith("CnLaw."))
+            imports.update(imps)
+    return modules, imports, law_ids
 
 
 def build_dependency_proof(
@@ -461,82 +468,24 @@ def build_dependency_proof(
     candidate_texts: dict[str, str] | None = None,
     drift_texts: dict[str, str] | None = None,
     repo_root: Path | None = None,
+    read_candidate: SourceReader | None = None,
+    read_drift: SourceReader | None = None,
 ) -> dict[str, Any]:
-    """Build verifiable module-import and statute-ID isolation evidence between candidate and main drift."""
-    cand_texts = dict(candidate_texts or {})
-    d_texts = dict(drift_texts or {})
+    """Build isolation evidence. Offline fixtures may supply a single complete snapshot."""
+    def offline(texts: dict[str, str] | None) -> SourceReader:
+        if texts is not None:
+            return texts.get
+        return lambda path: (repo_root / path).read_text(encoding="utf-8") if repo_root else None
 
-    cand_sensitive = [p for p in candidate_paths if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
-    drift_sensitive = [p for p in drift_files if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
-
-    cand_modules: set[str] = set()
-    cand_imports: set[str] = set()
-    cand_law_ids: set[str] = set()
-    for p in cand_sensitive:
-        text = cand_texts.get(p)
-        if text is None and repo_root is not None:
-            local = repo_root / p
-            if local.is_file():
-                try:
-                    text = local.read_text(encoding="utf-8")
-                except OSError:
-                    text = None
-        if text is None:
-            return {"verified": False, "reason": f"missing candidate source text for dependency analysis ({p})"}
-        if p.endswith(".lean"):
-            mod = lean_path_to_module(p)
-            if mod:
-                cand_modules.add(mod)
-            imps, lids = extract_lean_imports_and_law_ids(text)
-            cand_imports.update(imps)
-            cand_law_ids.update(lids)
-        elif p.startswith("data/semantic_coverage/"):
-            mods, lids = extract_coverage_refs(text)
-            cand_modules.update(mods)
-            cand_law_ids.update(lids)
-
-    drift_modules: set[str] = set()
-    drift_imports: set[str] = set()
-    drift_law_ids: set[str] = set()
-    for p in drift_sensitive:
-        text = d_texts.get(p)
-        if text is None and repo_root is not None:
-            local = repo_root / p
-            if local.is_file():
-                try:
-                    text = local.read_text(encoding="utf-8")
-                except OSError:
-                    text = None
-        if text is None:
-            return {"verified": False, "reason": f"missing main drift source text for dependency analysis ({p})"}
-        if p.endswith(".lean"):
-            mod = lean_path_to_module(p)
-            if mod:
-                drift_modules.add(mod)
-            imps, lids = extract_lean_imports_and_law_ids(text)
-            drift_imports.update(imps)
-            drift_law_ids.update(lids)
-        elif p.startswith("data/semantic_coverage/"):
-            mods, lids = extract_coverage_refs(text)
-            drift_modules.update(mods)
-            drift_law_ids.update(lids)
-
-    cand_imports = _expand_transitive_imports(cand_imports, repo_root, overrides=cand_texts)
-    drift_imports = _expand_transitive_imports(drift_imports, repo_root, overrides=d_texts)
-
-    # Also collect law_ids of directly imported CnLaw.Semantics modules so indirect same-law imports are caught.
-    for mod in list(cand_imports):
-        if mod.startswith("CnLaw.Semantics."):
-            rel = module_to_lean_path(mod)
-            txt = cand_texts.get(rel)
-            if txt is None and repo_root is not None and (repo_root / rel).is_file():
-                try:
-                    txt = (repo_root / rel).read_text(encoding="utf-8")
-                except OSError:
-                    txt = None
-            if txt:
-                _, lids = extract_lean_imports_and_law_ids(txt)
-                cand_law_ids.update(lids)
+    try:
+        cand_modules, cand_imports, cand_law_ids = _dependency_scope(
+            candidate_paths, read_candidate or offline(candidate_texts), "candidate",
+        )
+        drift_modules, drift_imports, drift_law_ids = _dependency_scope(
+            drift_files, read_drift or offline(drift_texts), "main drift",
+        )
+    except (OSError, ValueError) as exc:
+        return {"verified": False, "reason": str(exc)}
 
     return {
         "verified": True,
@@ -1652,16 +1601,19 @@ def fetch_file_text_at_ref(repo: str, path: str, ref: str) -> str | None:
     """Fetch UTF-8 text of a file at an exact commit SHA via GitHub Contents API."""
     try:
         raw = subprocess.check_output(
-            ["gh", "api", f"repos/{repo}/contents/{path}?ref={ref}"],
+            ["gh", "api", f"repos/{repo}/contents/{quote(path)}?ref={ref}"],
             text=True,
             encoding="utf-8",
             stderr=subprocess.PIPE,
         )
         payload = json.loads(raw)
-        if not isinstance(payload, dict) or payload.get("encoding") != "base64":
+        if (not isinstance(payload, dict) or payload.get("encoding") != "base64"
+                or payload.get("path") != path or not isinstance(payload.get("content"), str)):
             return None
-        content = base64.b64decode(str(payload.get("content") or "")).decode("utf-8")
-        return content
+        content = base64.b64decode("".join(payload["content"].split()), validate=True)
+        if len(content) != payload.get("size"):
+            return None
+        return content.decode("utf-8")
     except Exception:
         return None
 
@@ -1688,6 +1640,7 @@ def fetch_main_drift(
     candidate_paths: Sequence[str] = (),
     head_sha: str | None = None,
     repo_root: Path | None = None,
+    source_cache: SourceCache | None = None,
 ) -> dict[str, Any]:
     """Fetch commits, files, and dependency isolation evidence on `main` since checked base."""
     owner, name = repo.split("/", 1)
@@ -1700,7 +1653,7 @@ def fetch_main_drift(
     except Exception as exc:
         return {"complete": False, "reason": f"failed to query main history: {exc}", "commits": [], "files": []}
 
-    if not main_oid or not nodes:
+    if not rsi._AUDIT_HEAD_SHA.fullmatch(main_oid) or not nodes:
         return {"complete": False, "reason": "empty main history response", "commits": [], "files": []}
 
     base_oid = ""
@@ -1763,9 +1716,9 @@ def fetch_main_drift(
 
     status = str(cmp_data.get("status") or "")
     ahead_by = int(cmp_data.get("ahead_by") or 0)
-    if status == "identical" or ahead_by == 0:
+    if status == "identical" and ahead_by == 0:
         return {"complete": True, "commits": [], "files": [], "base_oid": base_oid, "main_oid": main_oid}
-    if status != "ahead" or ahead_by > MAX_MAIN_DRIFT_COMMITS:
+    if status != "ahead" or not 0 < ahead_by <= MAX_MAIN_DRIFT_COMMITS:
         return {
             "complete": False,
             "reason": f"main drift compare status={status} ahead_by={ahead_by} exceeds safe limit",
@@ -1809,28 +1762,40 @@ def fetch_main_drift(
     cand_sensitive = [p for p in candidate_paths if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
     drift_sensitive = [p for p in sorted_files if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
     if cand_sensitive and drift_sensitive:
-        # Always bind candidate texts strictly to `head_sha` and main drift texts strictly
-        # to `main_oid`; never fall back to local working-tree files (which may lag main_oid
-        # or omit PR-head edits such as newly added cross-directory imports).
-        cand_texts: dict[str, str] = {}
-        if head_sha and rsi._AUDIT_HEAD_SHA.fullmatch(head_sha):
-            for p in cand_sensitive:
-                txt = fetch_file_text_at_ref(repo, p, head_sha)
-                if txt is not None:
-                    cand_texts[p] = txt
-        drift_texts: dict[str, str] = {}
-        if main_oid and rsi._AUDIT_HEAD_SHA.fullmatch(main_oid):
-            for p in drift_sensitive:
-                txt = fetch_file_text_at_ref(repo, p, main_oid)
-                if txt is not None:
-                    drift_texts[p] = txt
-        dep_proof = build_dependency_proof(
-            candidate_paths=candidate_paths,
-            drift_files=sorted_files,
-            candidate_texts=cand_texts,
-            drift_texts=drift_texts,
-            repo_root=None,
-        )
+        # Re-read main on every evaluation. Only immutable source blobs are
+        # reusable across PRs. Neither checkout contents nor a previous proof
+        # are evidence for a new (head, main) pair.
+        cache = source_cache if source_cache is not None else {}
+
+        def read_at(ref: str, path: str) -> str | None:
+            key = (repo, ref, path)
+            if key not in cache:
+                text = None
+                if repo_root and (repo_root / ".git").exists():
+                    # Use only blobs identified by the requested commit, even in a shallow checkout.
+                    # Never fall back to the working tree, even on a fetch failure.
+                    blob = subprocess.run(
+                        ["git", "--no-replace-objects", "cat-file", "blob", f"{ref}:{path}"],
+                        cwd=repo_root, capture_output=True, env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+                    )
+                    if blob.returncode == 0:
+                        text = blob.stdout.decode("utf-8")
+                if text is None:
+                    text = fetch_file_text_at_ref(repo, path, ref)
+                if text is None:
+                    return None
+                cache[key] = text
+            return cache[key]
+
+        if not head_sha or not rsi._AUDIT_HEAD_SHA.fullmatch(head_sha):
+            dep_proof = {"verified": False, "reason": "missing candidate head SHA"}
+        else:
+            dep_proof = build_dependency_proof(
+                candidate_paths=candidate_paths,
+                drift_files=sorted_files,
+                read_candidate=lambda path: read_at(head_sha, path),
+                read_drift=lambda path: read_at(main_oid, path),
+            )
 
     return {
         "complete": True,
@@ -1850,7 +1815,7 @@ def _hydrate_and_evaluate(
     repo_owner: str,
     allow_high_impact: bool,
     live_child_check: bool = False,
-    drift_cache: dict[str, dict[str, Any]] | None = None,
+    drift_cache: SourceCache | None = None,
     run_meta_cache: dict[int, dict[str, Any] | None] | None = None,
     repo_root: Path | None = ROOT,
 ) -> MergeDecision:
@@ -1945,24 +1910,15 @@ def _hydrate_and_evaluate(
 
     main_drift: dict[str, Any] | None = None
     if (ci_ok or prelim_ok) and (ci_base_sha or ci_created_at):
-        drift_key = (
-            f"{ci_base_sha or ci_created_at}|{head_sha}|{'|'.join(candidate_paths if files_ok else ())}"
-            if head_sha
-            else ""
+        main_drift = fetch_main_drift(
+            repo,
+            ci_created_at,
+            ci_base_sha=ci_base_sha,
+            candidate_paths=candidate_paths if files_ok else (),
+            head_sha=head_sha,
+            repo_root=repo_root,
+            source_cache=drift_cache,
         )
-        if drift_cache is not None and drift_key and drift_key in drift_cache:
-            main_drift = drift_cache[drift_key]
-        else:
-            main_drift = fetch_main_drift(
-                repo,
-                ci_created_at,
-                ci_base_sha=ci_base_sha,
-                candidate_paths=candidate_paths if files_ok else (),
-                head_sha=head_sha,
-                repo_root=repo_root,
-            )
-            if drift_cache is not None and drift_key:
-                drift_cache[drift_key] = main_drift
 
     return evaluate_pr(
         pr,
@@ -2179,7 +2135,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         candidate_nums = [int(pr["number"]) for pr in all_open if _is_pre_screen_candidate(pr)]
         scanned_count = len(all_open)
 
-    drift_cache: dict[str, dict[str, Any]] = {}
+    drift_cache: SourceCache = {}
     run_meta_cache: dict[int, dict[str, Any] | None] = {}
     decisions: list[MergeDecision] = []
     for num in candidate_nums:
