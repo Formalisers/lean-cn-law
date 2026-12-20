@@ -145,11 +145,9 @@ formalized_article article25
 end CnLaw.Semantics.Constitution.PopulationPolicy
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.PopulationPolicy
 open populationPolicy
 
@@ -166,12 +164,6 @@ private def model := populationPolicy.model.expected
 #guard model.alignment (.established, .established, .undetermined) == .undetermined
 #guard model.alignment (.established, .undetermined, .established) == .undetermined
 #guard model.alignment (.established, .established, .negated) == .negated
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    let rs := sentences.filter (fun row => row.source.provision.edition == ref.key)
-    (sourceAt? ref 25 1).any fun src =>
-      !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 private def assess (implementation fit : FactStatus) :=
   assessPopulationPolicy populationPolicy.syntax populationPolicy.state

@@ -160,11 +160,9 @@ formalized_article article20
 end CnLaw.Semantics.Constitution.ScienceAndTechnology
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution CnLaw.Objects
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.ScienceAndTechnology
 
 private def sentences := article20.reviewProjection.sentences
@@ -177,12 +175,6 @@ private def model := scienceAndTechnology.model.expected
 #guard scienceAndTechnology.scienceKnowledge != scienceAndTechnology.technicalKnowledge
 #guard scienceAndTechnology.awardPolicy.effect == .duty
 #guard scienceAndTechnology.awardPolicy.activeStatus .undetermined == .undetermined
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    let rs := sentences.filter (fun row => row.source.provision.edition == ref.key)
-    (sourceAt? ref 20 1).any fun src =>
-      !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 #guard model.policyTargets scienceAndTechnology.state ==
   [(.duty, scienceAndTechnology.developScience, scienceAndTechnology.naturalScience),

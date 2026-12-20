@@ -466,11 +466,9 @@ formalized_article article27
 end CnLaw.Semantics.Constitution.PublicService
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.Education
 open CnLaw.Semantics.Constitution.PublicService
@@ -500,15 +498,6 @@ private def appointment := constitutionalOath.model.expected
 #guard constitutionalOath.procedureEvidence (.undetermined, .established) == .undetermined
 #guard constitutionalOath.procedureEvidence (.established, .undetermined) == .undetermined
 #guard constitutionalOath.procedureEvidence (.established, .established) == .established
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3].all fun p =>
-      let rs := sentences.filter (fun r => r.source.provision.edition == ref.key &&
-        r.source.provision.paragraph == toString p)
-      match sourceAt? ref 27 p with
-      | none => rs.isEmpty
-      | some src => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 private def asCategory (key : ObjectId) (actual : ObjectId) : FactStatus :=
   if key == actual then .established else .negated

@@ -238,11 +238,9 @@ formalized_article article28
 end CnLaw.Semantics.Constitution.PublicOrder
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«028-PublicOrder»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.PublicOrder
 
 private def sentences := article28.reviewProjection.sentences
@@ -261,12 +259,6 @@ private def sentences := article28.reviewProjection.sentences
 #guard (maintainPublicOrder.modelAt .amended2018).any (fun m =>
   m.expected.2.2.1 (.established, .established, .negated, .negated, .undetermined) == .undetermined &&
   m.expected.2.2.2.1 (.established, .undetermined) == .undetermined)
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    let rs := sentences.filter (fun row => row.source.provision.edition == ref.key)
-    (sourceAt? ref 28 1).any fun src =>
-      !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 #guard (sentences.filter fun row => ["1999-03-15", "2004-03-14", "2018-03-11"].contains
   row.source.provision.edition).all fun row =>

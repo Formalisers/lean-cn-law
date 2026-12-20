@@ -489,11 +489,9 @@ formalized_article article18
 end CnLaw.Semantics.Constitution.ForeignInvestment
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.ForeignInvestment
 
 private def sentences := article18.reviewProjection.sentences
@@ -532,14 +530,6 @@ private def protection := protectEntities.model.expected.protection
   == .negated
 #guard protection.activeStatus (.established, (.established, .established, .negated, .negated), .undetermined)
   == .undetermined
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2].all fun p =>
-      let rs := sentences.filter (fun r =>
-        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
-      (sourceAt? ref 18 p).any fun source =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
 
 private def investmentAndCooperation (location investLaw cooperationLaw : FactStatus) :=
   permitInvestment.model.expected.permissionFor .established

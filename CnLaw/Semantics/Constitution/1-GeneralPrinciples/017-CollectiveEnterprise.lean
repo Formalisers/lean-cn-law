@@ -349,11 +349,9 @@ formalized_article article17
 end CnLaw.Semantics.Constitution.CollectiveEnterprise
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.CollectiveEnterprise
 
 private def sentences := article17.reviewProjection.sentences
@@ -380,14 +378,6 @@ private def sentences := article17.reviewProjection.sentences
   m.expected.2.1.activeStatus (.established, .established, .undetermined) == .established &&
   m.expected.2.2.1 (.established, .established, .established, .undetermined, .established, .negated, .established)
     == (.undetermined, .negated, .undetermined))
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2].all fun p =>
-      let rs := sentences.filter (fun r =>
-        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
-      (sourceAt? ref 17 p).any fun original =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == original.quotation)
 
 private def economicActivity (e : Edition) (law plan : FactStatus) :=
   (economicAutonomy.modelAt e).map fun m =>

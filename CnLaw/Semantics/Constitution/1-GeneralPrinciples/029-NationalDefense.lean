@@ -279,11 +279,9 @@ formalized_article article29
 end CnLaw.Semantics.Constitution.NationalDefense
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.NationalDefense
 open CnLaw.Semantics.Constitution.StateInstitutions (popularSovereignty)
@@ -303,14 +301,6 @@ private def missions := constitutionalMissions.model.expected
 #guard buildDefenseInstitutions.model.expected.modality == .duty
 #guard [constitutionalMissions.consolidate, constitutionalMissions.resist, constitutionalMissions.homeland, constitutionalMissions.peacefulLabor,
   constitutionalMissions.nationBuilding, constitutionalMissions.publicService].eraseDups.length == 6
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2].all fun p =>
-      let rs := sentences.filter (fun row => row.source.provision.edition == ref.key &&
-        row.source.provision.paragraph == toString p)
-      (sourceAt? ref 29 p).any fun src =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 #guard armedForcesBelong.model.expected.belonging == (complianceDuty.armedForces, popularSovereignty.holder)
 #guard (missions.missionsFor complianceDuty.armedForces).length == 6

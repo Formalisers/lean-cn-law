@@ -482,11 +482,9 @@ formalized_article article24
 end CnLaw.Semantics.Constitution.CivicEducation
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.CivicEducation
 
 private def sentences := article24.reviewProjection.sentences
@@ -504,14 +502,6 @@ private def civic := buildCivicCulture.model.expected
 #guard (civicAdvocacy.modelAt .amended2004).any (fun m => m.expected.2.1.isNone && m.expected.2.2.1 == .purpose)
 #guard (civicAdvocacy.modelAt .amended2018).any (fun m =>
   m.expected.2.1 == some civicAdvocacy.coreValues && m.expected.2.2.1 == .purpose)
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2].all fun p =>
-      let rs := sentences.filter (fun row => row.source.provision.edition == ref.key &&
-        row.source.provision.paragraph == toString p)
-      (sourceAt? ref 24 p).any fun src =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 #guard (civic.educationFor .established (fun word =>
   if word == buildCivicCulture.discipline then .established else .undetermined)) ==

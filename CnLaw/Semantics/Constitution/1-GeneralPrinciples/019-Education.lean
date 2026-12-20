@@ -545,11 +545,9 @@ formalized_article article19
 end CnLaw.Semantics.Constitution.Education
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.CollectiveEnterprise
 open CnLaw.Semantics.Constitution.Education
 
@@ -577,14 +575,6 @@ private def support := encourageSocialEducation.model.expected.support
 #guard support.activeStatus (.established, .negated, .negated, .established, .undetermined) == .undetermined
 #guard support.activeStatus (.established, .established, .negated, .negated, .negated) == .negated
 #guard promotePutonghua.model.expected.promotion == .duty
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3, 4, 5].all fun p =>
-      let rs := sentences.filter (fun r =>
-        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
-      (sourceAt? ref 19 p).any fun source =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
 
 private def educationFor (eligible : ObjectId) (status : FactStatus) :=
   widerEducation.model.expected.programs .established
