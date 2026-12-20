@@ -11,13 +11,13 @@
   - **“都”管辖的并列主语。** [第三条](../../../CnLaw/Semantics/Constitution/1-GeneralPrinciples/003-StateOrganization.lean)的分版二元关系用 `| NOUN collect_selected listedOrgans` 收集本版直接成员，作用对象和代词归各自谓语。逐版核验三类或四类机关与三项谓语的组合。把成员移入人民代表大会节点、复制到另一类机关，或只把 2018 年监察机关的绑定移给旧版“审判机关”，都应失败。同文、同结构、同绑定的旧版仍可互用。新作者代码不写 `at_slot`。若该句型暂不支持自动绑定，先补内核与错挂反例，不能靠整句搜名字替代。
   - **分版句的词与短语。** 第四条“合法的”同时修饰“权利和利益”，第六条“所能”整体作“尽”的宾语。在对应短语内写 `model_word`，由内核按词模型名和直接父节点生成读取接口。`bind_selected` 只引用本支成员，`collect_selected` 按当版收集。首个并列项后加时，原词复用同一标识，旧版仍按单项读取，新版才按并列读取，见 [IndexShadow](../../../CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean)。回归独立核词序、角色及所属短语。试把“合法的”去掉修饰挂接，或把“所能”改挂为动词短语，原文不变也应失败。
 - **区分引用和推论。** 引用前句的定义不代表采纳前句所有结论。只复用目标句原文相符且唯一的节点；名称相同但正文不同应保持未解析。若某解释依赖同版另一句的语境，声明必要依据，按同版证据启用。文字未改与解释可沿用是两回事。 同一句已有明确的沿用范围时，用该句的 `source_named` 写一份源解释；节点通过 `<解释名>.retained` 读取声明范围内每一版的源解释。新增法源支持的候选仍按自己的适用条件登记，不借沿用范围扩大。
-  - **必要的同版语境复用原句。** 条文绑定了版本窗口时，`source_named` 自动给引用方提供 `<解释名>.editionContext`，不另定义窗口或复制引文。作者仍须声明哪条候选确实依赖该句；拿不到确切版本窗口时不能假定已生效。
+  - **必要的同版语境复用原句。** 通过目标句的已登记版次及法源核对同版语境，复用所需的声明。作者仍须声明哪条候选确实依赖该句；拿不到确切版本窗口时不能假定已生效。
 
   - **从引文所指的版本起沿用。** 条文的 `retained_from` 是默认起点；新增句起点不同时，在句上用同一个 `retained_from 起始版` 覆盖。后续登记且效力连续的版本默认沿用，不再手传版本表。某次修法确实修改或删除该句时，用 `through` 标明旧文本最后沿用的版本；有替换文本就从其法源另行声明。再用原文和历史对照核对，不把版本登记当原文核验。 限缩解释若依赖另一句，用同版且同文的保留记录核对语境；不要把初版日期当作该语境的结束日。
 
   - **句内只改一个节点。** 先写节点，再在同一行标有效版次。第三条的 `| NOUN "监察机关" .conj retained_from .amended2018 =>` 后接词模，紧随的顿号独立写 `| PUNCT "、" retained_from .amended2018`。第四条旧版顿号写 `| PUNCT "、" through .amended2004`。不复制整句，不手写 `absent` 或 `ClauseTree.writtenToken`。核对[原文和作用域](article-audit.md)及逐版模型。
-  - **整个短语换序。** 在原父节点下写同层的 `| NOUN .adjunction retained_from .amended2004 through .amended2004` 和 `| NOUN .adjunction retained_from .amended2018`，各自向下缩进。共有中心词在两组后只写一次。见[隔离示例 ReorderedModifiers](../../../CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean)，其中两版文字仅是测试数据。旧版在词上 `export_term`，新版同义词用 `use_term qualities.aid` 引用，换序不重定义。若词义确实变化，另列有依据的释义和适用范围。位置改变不产生新概念，内部锚点只供当版角色定位。
-  - **逐版执行。** 运行 `lake env lean CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean` 和 `python3 -m unittest scripts.tests.test_article_boundary`。核实词序、树形、挂接、模型与术语身份。并存节点可同时生效，不凭同级推断互斥。对替换位置用独立引文和结构断言拦截漏选、重选和错挂，同文也要验关系。预检和架构检查拒绝新的 `node_version` 列表、括号嵌套的树及不透明整行表达式。旧条目只按原文件和摘要保留，内部实现与隔离测试不受作者写法限制。
+  - **整个短语换序。** 在原父节点下写同层的 `| NOUN .adjunction through .amended2004` 和 `| NOUN .adjunction retained_from .amended2018`，各自向下缩进。第一组从句子的首版起生效，只有起点晚于句子首版时才需要再写起点。共有中心词在两组后只写一次。见[隔离示例 ReorderedModifiers](../../../CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean)，其中两版文字仅是测试数据。旧版在词上 `export_term`，新版同义词用 `use_term qualities.aid` 引用，换序不重定义。若词义确实变化，另列有依据的释义和适用范围。位置改变不产生新概念，内部锚点只供当版角色定位。
+  - **逐版执行。** 运行 `lake env lean CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean` 和 `python3 -m unittest discover -s scripts/tests/authoring -p test_article_boundary.py`。核实词序、树形、挂接、模型与术语身份。并存节点可同时生效，不凭同级推断互斥。对替换位置用独立引文和结构断言拦截漏选、重选和错挂，同文也要验关系。预检和架构检查拒绝新的 `node_version` 列表、括号嵌套的树及不透明整行表达式。旧条目只按原文件和摘要保留，内部实现与隔离测试不受作者写法限制。
   - **列举不拆成独立命题。** 总领语和项按结构绑定：总领语交代主体、共通条件、项间关系和后果，项保留自己的正文位置与条件；例如第88条辞退事由定位到 `1.1`–`1.5`，项间择一，但第（二）项内部两条件都要成立。可以点进单项复核，不另造一句独立的法律规则。职权清单等其他列举不得仅凭编号套用“择一触发”。
 
 ## 2. 逐句迁移，把同一事实只写一次

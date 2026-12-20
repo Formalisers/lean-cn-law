@@ -411,7 +411,7 @@ private def plan : RetainedInterpretation Edition ReviewTypeBinding (List Termin
 formalized_article reordered retained_from .amended2004 where
   | S qualities source 4 "1" plan
     | NOUN
-      | NOUN .adjunction retained_from .amended2004 through .amended2004
+      | NOUN .adjunction through .amended2004
         | ADJ "平等" export_term equal =>
             ClauseTree.word { explanation := "仅核对并列成分。", value := .term qualities.equal }
         | NOUN "团结" .conj export_term unity =>

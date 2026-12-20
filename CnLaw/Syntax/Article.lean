@@ -2912,10 +2912,12 @@ syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 declare_syntax_cat articleIndentedLine
 syntax (name := articleOpaqueLine) "|" "(" term ")" : articleIndentedLine
+declare_syntax_cat articleNodeWindow (behavior := symbol)
+syntax (name := articleNodeWindowRetainedFrom)
+  &" retained_from " term:max (&" through " term:max)? : articleNodeWindow
+syntax (name := articleNodeWindowThrough) &" through " term:max : articleNodeWindow
 syntax (name := articleWindowedLeaf) "|" ident str ("." ident)?
-  " retained_from " term:max (&" through " term:max)? (" => " term)? : articleIndentedLine
-syntax (name := articleEndingLeaf) "|" ident str ("." ident)?
-  &" through " term:max (" => " term)? : articleIndentedLine
+  articleNodeWindow (" => " term)? : articleIndentedLine
 syntax (name := articleWrittenLeaf) "|" ident str ("." ident)? : articleIndentedLine
 syntax (name := articleWrittenReviewedLeaf) "|" ident str ("." ident)?
   (&" export_term " ident)? (&" condition_input " ident)? " => " term : articleIndentedLine
@@ -2949,10 +2951,18 @@ syntax "collect_selected " ident (" : " term:max)? : articlePhraseExport
 syntax "bind_selected " ident " := " term:max : articlePhraseExport
 syntax &"export_term " ident ("[" str,+ "]")? : articlePhraseExport
 syntax (name := articleIndentedPhrase) withPosition(
-  "|" ident ("." ident)* (" retained_from " term:max)? (&" through " term:max)?
+  "|" ident ("." ident)* (articleNodeWindow)?
   articlePhraseExport* ("(" ident " := " term ")")? ("[" ident "]")?
   colGt many1Indent(ppLine colEq articleIndentedLine)
   (colGt "," term:max)?) : articleIndentedLine
+
+private def nodeWindowBounds (window : TSyntax `articleNodeWindow) :
+    MacroM (Option (TSyntax `term) × Option (TSyntax `term)) :=
+  match window with
+  | `(articleNodeWindow| retained_from $first:term $[through $last:term]?) =>
+    pure (some first, last)
+  | `(articleNodeWindow| through $last:term) => pure (none, some last)
+  | _ => Macro.throwErrorAt window "expected a node edition window"
 
 private def lowerNativePhrase (tag : TSyntax `ident) (attachment : Option (TSyntax `ident))
     (children : Array (TSyntax `labelledTree)) : MacroM (TSyntax `term) := do
@@ -3114,9 +3124,7 @@ private def directPhraseRelation (line : TSyntax `articleIndentedLine) : Option 
 
 private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   match line with
-  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? retained_from $_start:term
-      $[through $_end:term]? $[=> $_review:term]?) => dep.any (·.getId == `conj)
-  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? through $_end:term
+  | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $_window:articleNodeWindow
       $[=> $_review:term]?) => dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]?) => dep.any (·.getId == `conj)
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? , $_note:term) =>
@@ -3124,7 +3132,7 @@ private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   | `(articleIndentedLine| | $_tag:ident $_text:str $[. $dep:ident]? $[export_term $_id:ident]?
       $[condition_input $_input:ident]? => $_val:term) =>
     dep.any (·.getId == `conj)
-  | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $[retained_from $_start:term]? $[through $_end:term]? $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
+  | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $[$_window:articleNodeWindow]? $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
     marks.any (·.getId == `conj)
   | _ => false
 
@@ -3373,8 +3381,8 @@ private partial def lowerNestedIndentedTerms (tree : Syntax) : MacroM Syntax := 
     | other => pure other
 
 private partial def containsVersionedNode (stx : Syntax) : Bool :=
-  stx.isOfKind `CnLaw.Syntax.articleWindowedLeaf || stx.isOfKind `CnLaw.Syntax.articleEndingLeaf ||
-    (stx.isOfKind `CnLaw.Syntax.articleIndentedPhrase && (!stx[3].getArgs.isEmpty || !stx[4].getArgs.isEmpty)) ||
+  stx.isOfKind `CnLaw.Syntax.articleNodeWindowRetainedFrom ||
+    stx.isOfKind `CnLaw.Syntax.articleNodeWindowThrough ||
     stx.isOfKind `CnLaw.Syntax.articleSourceParagraphWindows ||
     stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedNode
 
@@ -3466,7 +3474,7 @@ private partial def selectedAnchors (role : TSyntax `term) (s : Syntax) : MacroM
 
 private partial def anchorSelectedLine (parent : TSyntax `term)
     (line : TSyntax `articleIndentedLine) : MacroM (TSyntax `articleIndentedLine) := do
-  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line |
+  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line |
     return ⟨← selectedAnchors parent line.raw⟩
   let role ← if tag.getId == `S then `(PhraseKind.sentence)
     else if children.any (fun c => directConjunct c && !containsVersionedNode c.raw) then `(PhraseKind.coordination)
@@ -3475,7 +3483,7 @@ private partial def anchorSelectedLine (parent : TSyntax `term)
     else if [`VERB, `AUX, `ADJ].contains tag.getId then `(PhraseKind.predicate)
     else pure parent
   let nested ← children.mapM (anchorSelectedLine role)
-  `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
+  `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
 
 /-- Collect phrase bindings in dependency order before lowering the native tree.
 A collection owns its lexical children, including version-specific alternatives. -/
@@ -3483,8 +3491,10 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
     (bindings : Array SelectedPhrase)
     (windows : Array (Option (TSyntax `term) × Option (TSyntax `term)) := #[]) :
     MacroM (TSyntax `articleIndentedLine × Array SelectedPhrase) := do
-  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
-  let windows := if first.isSome || last.isSome then windows.push (first, last) else windows
+  let `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) := line | return (line, bindings)
+  let windows ← match window with
+    | none => pure windows
+    | some window => do pure (windows.push (← nodeWindowBounds window))
   let start := bindings.size
   let mut bindings := bindings
   let mut nested := #[]
@@ -3494,7 +3504,7 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
     bindings := more
   let numberedChild (child : TSyntax `articleIndentedLine) :=
     child.raw.isOfKind `CnLaw.Syntax.articleIndentedPhrase &&
-      child.raw[5].getArgs.any fun spec =>
+      child.raw[4].getArgs.any fun spec =>
         match phraseSource? ⟨spec⟩ with
         | some (_, address) =>
           let first : TSyntax `str := ⟨address.raw[0]⟩
@@ -3521,7 +3531,7 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
       let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
       bindings := bindings.push ⟨id, some value, members, windows, false, none⟩
     | _ => keep := keep.push spec
-  let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
+  let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
 
 private partial def hasTypedSelection (s : Syntax) : Bool :=
@@ -3724,37 +3734,32 @@ private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : 
   if !containsVersionedNode line.raw then
     let child ← lowerIndentedLine line
     return ← `(RetainedNode.fixedFor (CnLaw.Edition.ArticleDefaults.family $defaults) (ltree% $child))
-  let terminal (tag : TSyntax `ident) (text : TSyntax `str) (dep : Option (TSyntax `ident))
-      (review : Option (TSyntax `term)) (first last : TSyntax `term) : MacroM (TSyntax `term) := do
+  let restrict (window : TSyntax `articleNodeWindow) (child : TSyntax `term) : MacroM (TSyntax `term) := do
+    let (first, last) ← nodeWindowBounds window
+    let first ← match first with
+      | some edition => `(some $edition)
+      | none => `(none)
+    let last ← match last with
+      | some edition => `(some $edition)
+      | none => `(none)
+    `(RetainedNode.within $defaults $editions $first $last $child)
+  match line with
+  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? $window:articleNodeWindow
+      $[=> $review:term]?) => do
     let plain ← match review with
       | some termValue => `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? => $termValue)
       | none => `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]?)
     let child ← lowerIndentedLine plain
-    `(RetainedNode.during $defaults $editions $first $last (ltree% $child))
-  match line with
-  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? through $stop:term $[=> $review:term]?) =>
-    terminal tag text dep review (← `(none)) (← `(some $stop))
-  | `(articleIndentedLine| | $tag:ident $text:str $[. $dep:ident]? retained_from $start:term
-      $[through $stop:term]? $[=> $review:term]?) => do
-    let last ← match stop with
-      | some stop => `(some $stop)
-      | none => `(none)
-    terminal tag text dep review (← `(some $start)) last
+    restrict window (← `(RetainedNode.fixed (ltree% $child)))
   | `(articleIndentedLine| | ([$branches:term,*])) =>
     for branch in branches.getElems do
       unless containsVersionedNode branch.raw do
         Macro.throwErrorAt branch "all alternatives must specify an edition range"
     `(RetainedNode.byEdition $defaults [$branches,*])
-  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) => do
-    if first.isSome || last.isSome then
-      let bound := fun x => match x with
-        | some (e : TSyntax `term) => `(some $e)
-        | none => `(none)
+  | `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?) => do
+    if let some window := window then
       let plain ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $children:articleIndentedLine* $[, $review:term]?)
-      let child ← lowerRetainedLine inlineModel defaults editions plain
-      let lo ← bound first
-      let hi ← bound last
-      return ← `(RetainedNode.within $defaults $editions $lo $hi $child)
+      return ← restrict window (← lowerRetainedLine inlineModel defaults editions plain)
     let sources := exports.filterMap phraseSource?
     unless sources.size == exports.size && sources.size ≤ 1 && name.isNone &&
         relation.isNone && pair.isNone do
