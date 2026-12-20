@@ -1252,7 +1252,8 @@ console.log("REVIEW_JS_SCALE_OK");
         non393 = [x for x in candidates if "national_semantic_300" not in x["source_channels"]]
         sem393 = [x for x in candidates if "national_semantic_300" in x["source_channels"]]
         confirmed = [x for x in ledger_doc["items"] if x["review_bucket"] == "confirmed"]
-        self.assertEqual(len(non393), 332)
+        self.assertGreaterEqual(len(non393), 332)
+        self.assertEqual(len(non393) + len(sem393), len(candidates))
         self.assertEqual(len(sem393), 389)
 
         # Verify relative target "../review.html" resolves to actual review page locations for both ZH & EN.

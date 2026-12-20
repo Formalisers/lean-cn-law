@@ -3935,6 +3935,8 @@ def scan_statute(
         "scanner_findings_count": len(filtered_findings),
         "by_detector": {d: by_detector.get(d, 0) for d in detectors if by_detector.get(d, 0) > 0},
         "by_hypothesis": dict(sorted(by_hypothesis.items())),
+        "is_article_filtered": bool(art_start is not None or art_end is not None or single_article is not None),
+        "detectors_run": list(detectors),
         "scanner_findings": filtered_findings,
         "articles": article_reports,
     }
@@ -4497,36 +4499,203 @@ def build_finding_shard_template(
     }
 
 
-def migrate_finding_shard(
+_PARAGRAPH_QUALIFIED_FID_RE = re.compile(r"-art[a-z0-9_]+-p\d+(?:_\d+)*-")
+_QUOTE_ELLIPSIS_SPLIT_RE = re.compile(r"(?:……|\.\.\.|…)+")
+
+
+def _norm_quote_ws(text: str) -> str:
+    return re.sub(r"\s+", "", (text or "").strip())
+
+
+def _split_quote_segments(quote: str) -> list[str]:
+    cleaned = (quote or "").strip()
+    if not cleaned:
+        return []
+    segments: list[str] = []
+    for part in _QUOTE_ELLIPSIS_SPLIT_RE.split(cleaned):
+        for line in part.splitlines():
+            seg = _norm_quote_ws(line)
+            if seg:
+                segments.append(seg)
+    return segments
+
+
+def _normalize_article_key_list(raw_articles: Any) -> list[str]:
+    if not isinstance(raw_articles, list):
+        return []
+    out: list[str] = []
+    for item in raw_articles:
+        s = str(item).strip()
+        if s:
+            out.append(s)
+    return out
+
+
+def _verify_legacy_1to1_match(
+    old_f: dict[str, Any],
+    target_new: dict[str, Any],
+    st_report: dict[str, Any],
+    st_input: StatuteScanInput | None,
+) -> tuple[bool, str]:
+    """Verify whether a legacy pre-paragraph finding has positive provenance evidence matching `target_new`.
+
+    A single surviving hit in `scan_payload` does NOT prove it is the same paragraph as `old_f`
+    (for instance, paragraph 1 may have been amended or stopped matching while paragraph 2 still
+    shares the same legacy parameter hash). Automatic 1-to-1 inheritance (`legacy_ids` + proof
+    transfer) requires:
+    1. Known, complete scan scope (unfiltered statute scan with explicit article `paragraph_count`).
+    2. Matching `law_id` and `articles` between `old_f` and `target_new`.
+    3. Non-empty verbatim `old_f["quote"]` aligning with `target_new["quote"]`.
+    4. Unique paragraph provenance: when `target_new` is paragraph-scoped, either full statute text
+       proves `old_f["quote"]` appears in `target_new["paragraphs"]` and in no other active
+       paragraph of the article, or the article is known to have exactly 1 paragraph (`paragraph_count == 1`).
+    """
+    old_law_id = str(old_f.get("law_id") or "").strip()
+    new_law_id = str(target_new.get("law_id") or "").strip()
+    if not old_law_id or old_law_id != new_law_id:
+        return False, "legacy finding law_id is missing or does not match candidate law_id"
+
+    old_arts = _normalize_article_key_list(old_f.get("articles"))
+    new_arts = _normalize_article_key_list(target_new.get("articles"))
+    if not old_arts or old_arts != new_arts:
+        return False, "legacy finding articles are missing or do not match candidate articles"
+
+    if st_report.get("is_article_filtered"):
+        return False, "scan payload was filtered to a subset of articles (incomplete scope)"
+
+    akey0 = new_arts[0]
+    raw_articles = st_report.get("articles")
+    if not isinstance(raw_articles, list):
+        return False, "scan payload is missing article scope metadata"
+    art_report = next(
+        (a for a in raw_articles if isinstance(a, dict) and str(a.get("article")) == akey0),
+        None,
+    )
+    if art_report is None:
+        return False, f"scan payload is missing scope metadata for article {akey0}"
+    para_count = art_report.get("paragraph_count")
+    if not isinstance(para_count, int) or isinstance(para_count, bool) or para_count < 1:
+        return False, f"article {akey0} paragraph_count is unknown (original scope unknown)"
+
+    old_quote_raw = old_f.get("quote")
+    new_quote_raw = target_new.get("quote")
+    if not isinstance(old_quote_raw, str) or not isinstance(new_quote_raw, str):
+        return False, "legacy or candidate finding is missing quote text"
+    old_segs = _split_quote_segments(old_quote_raw)
+    new_norm = _norm_quote_ws(new_quote_raw)
+    if not old_segs or not new_norm:
+        return False, "legacy or candidate finding quote is empty"
+
+    min_evidence_len = min(6, len(new_norm))
+    if sum(len(seg) for seg in old_segs) < min_evidence_len:
+        return False, "legacy quote is too short to establish source provenance"
+
+    old_joined = "".join(old_segs)
+    quote_aligned = (
+        old_joined == new_norm
+        or any(new_norm in seg for seg in old_segs)
+        or all(seg in new_norm for seg in old_segs)
+    )
+    if not quote_aligned:
+        return False, "legacy quote does not match current candidate quote"
+
+    target_paras = [str(p).strip() for p in (target_new.get("paragraphs") or ()) if str(p).strip()]
+    if target_paras:
+        art_rec = st_input.by_key.get(akey0) if st_input is not None else None
+        if art_rec is not None:
+            active_paras = [pno for pno, pst in art_rec.paragraphs if pst == "inForce"]
+            if not active_paras:
+                return False, f"article {akey0} has no active paragraphs in statute input"
+            para_norms = {pno: _norm_quote_ws(art_rec.paragraph_text(pno)) for pno in active_paras}
+            if len(target_paras) == 1:
+                tp = target_paras[0]
+                matched_paras = [
+                    pno for pno in active_paras if all(seg in para_norms[pno] for seg in old_segs)
+                ]
+                if matched_paras != [tp]:
+                    if tp not in matched_paras:
+                        return False, f"legacy quote does not appear in paragraph {tp} of article {akey0}"
+                    return (
+                        False,
+                        f"legacy quote matches multiple active paragraphs ({matched_paras}) and cannot uniquely locate paragraph {tp}",
+                    )
+            else:
+                tp_set = set(target_paras)
+                if not tp_set <= set(active_paras):
+                    return False, f"target paragraphs {target_paras} not all active in article {akey0}"
+                for seg in old_segs:
+                    seg_hits = [pno for pno in active_paras if seg in para_norms[pno]]
+                    if not seg_hits or not any(pno in tp_set for pno in seg_hits):
+                        return False, f"legacy quote segment does not appear in target paragraphs {target_paras}"
+                non_target_full = [
+                    pno
+                    for pno in active_paras
+                    if pno not in tp_set and all(seg in para_norms[pno] for seg in old_segs)
+                ]
+                if non_target_full:
+                    return (
+                        False,
+                        f"legacy quote also matches non-target paragraph(s) {non_target_full}",
+                    )
+        else:
+            if para_count != 1 or target_paras != ["1"]:
+                return (
+                    False,
+                    f"multi-paragraph article {akey0} (paragraph_count={para_count}) lacks full statute text to verify unique paragraph provenance",
+                )
+
+    return True, ""
+
+
+def _migrate_finding_shard_with_report(
     root: Path,
     existing_shard: dict[str, Any],
     scan_payload: dict[str, Any],
-) -> dict[str, Any]:
+    *,
+    statute_inputs: dict[str, StatuteScanInput] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
     """Migrate a pre-paragraph `cnlaw.defect_findings_shard.v1` shard onto paragraph-qualified finding IDs.
 
-    - Unambiguous 1-to-1 renames preserve curated proof references (`lean_file`, `lean_theorems`,
-      `patch_theorems`, etc.) and record `legacy_ids: [old_id]` so historical review links stay attributed.
-    - Ambiguous 1-to-N cross-paragraph splits emit all `N` distinct paragraph entries and record
-      `split_from_ids: [old_id]` on each split entry so stale review opinions on the collapsed key
-      fail closed until re-verified/re-adopted per paragraph.
-    - Curated findings whose IDs were not legacy scanner slugs are preserved verbatim.
+    Returns `(migrated_shard_doc, manual_review_notes)`.
     """
+    if not isinstance(existing_shard, dict):
+        raise ValueError("existing_shard must be a JSON object")
+    if "schema" in existing_shard and existing_shard["schema"] != SHARD_SCHEMA_VERSION:
+        raise ValueError(
+            f"Unsupported shard schema {existing_shard['schema']!r}; expected {SHARD_SCHEMA_VERSION!r}"
+        )
+    raw_existing = existing_shard.get("findings")
+    if raw_existing is not None and not isinstance(raw_existing, list):
+        raise ValueError("existing_shard['findings'] must be a list")
+
     fresh = build_finding_shard_template(root, scan_payload)
     fresh_by_id = {f["id"]: dict(f) for f in fresh["findings"]}
 
+    statutes_by_id = _statutes(root)
+    corpus_lookup = _build_corpus_lookup(root)
+    st_input_map: dict[str, StatuteScanInput | None] = dict(statute_inputs or {})
+
     # Map legacy paragraph-less shard slug -> ordered list of new paragraph-qualified finding IDs
     legacy_to_new_ids: dict[str, list[str]] = defaultdict(list)
+    new_id_to_statute: dict[str, dict[str, Any]] = {}
     seen_map_origins: set[tuple[Any, ...]] = set()
     probe_fids: dict[str, tuple[Any, ...]] = {}
     for st in scan_payload["statutes"]:
+        lid = str(st["law_id"])
+        if lid not in st_input_map:
+            st_input_map[lid] = (
+                load_statute_scan_input(root, statutes_by_id[lid], corpus_lookup=corpus_lookup)
+                if lid in statutes_by_id
+                else None
+            )
         for fn in st["scanner_findings"]:
             akey0 = str(fn["articles"][0])
             paras = [str(p).strip() for p in (fn.get("paragraphs") or ()) if str(p).strip()]
-            origin_sig = _finding_origin_signature(st["law_id"], fn)
+            origin_sig = _finding_origin_signature(lid, fn)
             if origin_sig in seen_map_origins:
                 continue
             new_fid = _allocate_shard_finding_id(
-                st["law_id"],
+                lid,
                 akey0,
                 fn["detector"].split("_")[0],
                 str(fn["id"]),
@@ -4537,16 +4706,51 @@ def migrate_finding_shard(
             if new_fid is None:
                 continue
             seen_map_origins.add(origin_sig)
-            leg_fid = _compute_legacy_shard_fid(st["law_id"], fn)
+            new_id_to_statute[new_fid] = st
+            leg_fid = _compute_legacy_shard_fid(lid, fn)
             if new_fid not in legacy_to_new_ids[leg_fid]:
                 legacy_to_new_ids[leg_fid].append(new_fid)
 
-    existing_findings = list(existing_shard.get("findings") or [])
-    existing_by_id: dict[str, dict[str, Any]] = {
-        str(f["id"]): f for f in existing_findings if isinstance(f, dict) and isinstance(f.get("id"), str)
-    }
+    existing_findings = list(raw_existing or [])
+    existing_by_id: dict[str, dict[str, Any]] = {}
+    for idx, old_f in enumerate(existing_findings):
+        if not isinstance(old_f, dict):
+            raise ValueError(f"existing_shard findings[{idx}] must be a JSON object")
+        raw_oid = old_f.get("id")
+        if not isinstance(raw_oid, str) or not raw_oid.strip():
+            raise ValueError(f"existing_shard findings[{idx}] is missing a valid string 'id'")
+        oid = raw_oid.strip()
+        if oid in existing_by_id:
+            raise ValueError(f"existing_shard contains duplicate finding id {oid!r}")
+        if "paragraphs" in old_f and old_f["paragraphs"] is not None:
+            raise ValueError(
+                f"Refusing to re-migrate shard: finding {oid!r} already declares 'paragraphs'; "
+                "--migrate-shard only accepts legacy pre-paragraph shards"
+            )
+        if old_f.get("legacy_ids"):
+            raise ValueError(
+                f"Refusing to re-migrate shard: finding {oid!r} already declares 'legacy_ids'; "
+                "--migrate-shard only accepts legacy pre-paragraph shards"
+            )
+        if old_f.get("split_from_ids"):
+            raise ValueError(
+                f"Refusing to re-migrate shard: finding {oid!r} already declares 'split_from_ids'; "
+                "--migrate-shard only accepts legacy pre-paragraph shards"
+            )
+        if _PARAGRAPH_QUALIFIED_FID_RE.search(oid):
+            raise ValueError(
+                f"Refusing to re-migrate shard: finding {oid!r} already uses a paragraph-qualified ID; "
+                "--migrate-shard only accepts legacy pre-paragraph shards"
+            )
+        if oid in fresh_by_id and (oid not in legacy_to_new_ids or fresh_by_id[oid].get("paragraphs")):
+            raise ValueError(
+                f"Refusing to re-migrate shard: finding {oid!r} already matches an active scan finding ID; "
+                "refusing to overwrite curated fields"
+            )
+        existing_by_id[oid] = old_f
 
     consumed_old_ids: set[str] = set()
+    manual_review_notes: list[dict[str, str]] = []
     migrated_findings: list[dict[str, Any]] = []
 
     for new_fid, new_entry in fresh_by_id.items():
@@ -4556,35 +4760,88 @@ def migrate_finding_shard(
         if leg_fid not in existing_by_id:
             continue
         old_f = existing_by_id[leg_fid]
-        consumed_old_ids.add(leg_fid)
         if len(mapped_new_ids) == 1:
-            target_new = fresh_by_id[mapped_new_ids[0]]
-            for keep_key in (
-                "lean_file",
-                "lean_theorems",
-                "patch_theorems",
-                "summary_en",
-                "target_citation",
-                "official_url",
-            ):
+            new_fid = mapped_new_ids[0]
+            target_new = fresh_by_id[new_fid]
+            st_report = new_id_to_statute[new_fid]
+            st_input = st_input_map.get(str(st_report["law_id"]))
+            verified, reason = _verify_legacy_1to1_match(old_f, target_new, st_report, st_input)
+            if not verified:
+                if leg_fid == target_new["id"]:
+                    raise ValueError(
+                        f"Cannot keep legacy finding {leg_fid!r} alongside active finding with identical ID ({reason})"
+                    )
+                manual_review_notes.append(
+                    {
+                        "legacy_id": leg_fid,
+                        "candidate_id": new_fid,
+                        "reason": reason,
+                    }
+                )
+                continue
+            consumed_old_ids.add(leg_fid)
+            keep_keys = (
+                (
+                    "title_zh",
+                    "summary_zh",
+                    "counterexample_zh",
+                    "quote",
+                    "lean_file",
+                    "lean_theorems",
+                    "patch_theorems",
+                    "summary_en",
+                    "target_citation",
+                    "official_url",
+                )
+                if leg_fid == target_new["id"]
+                else (
+                    "lean_file",
+                    "lean_theorems",
+                    "patch_theorems",
+                    "summary_en",
+                    "target_citation",
+                    "official_url",
+                )
+            )
+            for keep_key in keep_keys:
                 if keep_key in old_f:
                     target_new[keep_key] = old_f[keep_key]
             if leg_fid != target_new["id"]:
                 prior_leg = list(old_f.get("legacy_ids") or [])
                 target_new["legacy_ids"] = list(dict.fromkeys([*prior_leg, leg_fid]))
         else:
+            first_new = fresh_by_id[mapped_new_ids[0]]
+            st_report = new_id_to_statute[mapped_new_ids[0]]
+            old_law_id = str(old_f.get("law_id") or "").strip()
+            new_law_id = str(first_new.get("law_id") or "").strip()
+            old_arts = _normalize_article_key_list(old_f.get("articles"))
+            new_arts = _normalize_article_key_list(first_new.get("articles"))
+            if (
+                not old_law_id
+                or old_law_id != new_law_id
+                or not old_arts
+                or old_arts != new_arts
+                or st_report.get("is_article_filtered")
+            ):
+                manual_review_notes.append(
+                    {
+                        "legacy_id": leg_fid,
+                        "candidate_id": ",".join(mapped_new_ids),
+                        "reason": "legacy finding scope does not match split candidates or scan payload is filtered",
+                    }
+                )
+                continue
+            consumed_old_ids.add(leg_fid)
             for split_new_id in mapped_new_ids:
                 target_new = fresh_by_id[split_new_id]
                 prior_splits = list(target_new.get("split_from_ids") or [])
                 if leg_fid != target_new["id"]:
                     target_new["split_from_ids"] = list(dict.fromkeys([*prior_splits, leg_fid]))
 
-    # Preserve any hand-authored findings in existing_shard not produced by legacy scanner slugs
+    # Preserve unconsumed legacy findings (hand-authored entries or entries held back for manual review)
     for old_f in existing_findings:
-        if not isinstance(old_f, dict):
-            continue
-        oid = str(old_f.get("id") or "")
-        if oid and oid not in consumed_old_ids and oid not in fresh_by_id:
+        oid = str(old_f.get("id") or "").strip()
+        if oid and oid not in consumed_old_ids:
             migrated_findings.append(dict(old_f))
 
     merged_links: list[dict[str, Any]] = []
@@ -4598,11 +4855,44 @@ def migrate_finding_shard(
         seen_link_keys.add(lk)
         merged_links.append(dict(pl))
 
-    return {
-        "schema": SHARD_SCHEMA_VERSION,
-        "findings": migrated_findings,
-        "proof_links": merged_links,
-    }
+    return (
+        {
+            "schema": SHARD_SCHEMA_VERSION,
+            "findings": migrated_findings,
+            "proof_links": merged_links,
+        },
+        manual_review_notes,
+    )
+
+
+def migrate_finding_shard(
+    root: Path,
+    existing_shard: dict[str, Any],
+    scan_payload: dict[str, Any],
+    *,
+    statute_inputs: dict[str, StatuteScanInput] | None = None,
+) -> dict[str, Any]:
+    """Migrate a pre-paragraph `cnlaw.defect_findings_shard.v1` shard onto paragraph-qualified finding IDs.
+
+    - Unambiguous 1-to-1 renames preserve curated proof references (`lean_file`, `lean_theorems`,
+      `patch_theorems`, etc.) and record `legacy_ids: [old_id]` ONLY when positive quote and
+      paragraph provenance verify that `old_f` originates from the sole surviving candidate.
+    - Ambiguous 1-to-N cross-paragraph splits emit all `N` distinct paragraph entries and record
+      `split_from_ids: [old_id]` on each split entry so stale review opinions on the collapsed key
+      fail closed until re-verified/re-adopted per paragraph.
+    - Unverified 1-to-1 candidates (different quote, missing/ambiguous quote, or unknown/filtered
+      scope) are held for manual review: no `legacy_ids` and no proof transfer onto the new entry,
+      and the historical legacy finding is preserved verbatim.
+    - Already-migrated / paragraph-qualified shards are rejected fail-closed to prevent dropping
+      curated fields.
+    """
+    migrated, _ = _migrate_finding_shard_with_report(
+        root,
+        existing_shard,
+        scan_payload,
+        statute_inputs=statute_inputs,
+    )
+    return migrated
 
 
 # ---------------------------------------------------------------------------
@@ -4698,7 +4988,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--migrate-shard",
         type=Path,
         metavar="SHARD_JSON",
-        help="Migrate an existing pre-paragraph shard JSON onto paragraph-qualified IDs (preserving 1:1 legacy_ids & 1:N split_from_ids)",
+        help=(
+            "Migrate a legacy pre-paragraph shard JSON onto paragraph-qualified IDs "
+            "(requires full-statute all-detector scope; rejects already-migrated shards and holds "
+            "unverified 1:1 candidates for manual review without assigning legacy_ids or proofs)"
+        ),
     )
     parser.add_argument("--json", action="store_true", help="Output deterministic JSON")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root override (for isolated tests)")
@@ -4722,6 +5016,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("START article must be <= END article")
     if args.emit_obligations and (args.emit_finding_template or args.migrate_shard is not None):
         parser.error("--emit-obligations cannot be combined with --emit-finding-template or --migrate-shard")
+    if args.migrate_shard is not None:
+        if args.emit_finding_template:
+            parser.error("--migrate-shard cannot be combined with --emit-finding-template")
+        if args.article or args.articles:
+            parser.error("--migrate-shard requires full-statute scan scope (cannot combine with --article or --articles)")
+        if args.detector:
+            parser.error("--migrate-shard requires all detectors (cannot combine with --detector)")
 
     detectors = tuple(dict.fromkeys(args.detector)) if args.detector else DETECTOR_NAMES
     art_start, art_end = (args.articles[0], args.articles[1]) if args.articles else (None, None)
@@ -4741,7 +5042,30 @@ def main(argv: list[str] | None = None) -> int:
             existing_doc = json.loads(args.migrate_shard.read_text(encoding="utf-8"))
             if not isinstance(existing_doc, dict):
                 raise ValueError("--migrate-shard expects a schema v1 JSON object")
-            migrated = migrate_finding_shard(args.root.resolve(), existing_doc, payload)
+            scanned_laws = {str(st["law_id"]) for st in payload["statutes"]}
+            referenced_laws = sorted(
+                {
+                    str(f.get("law_id") or "").strip()
+                    for f in (existing_doc.get("findings") or [])
+                    if isinstance(f, dict) and str(f.get("law_id") or "").strip()
+                }
+            )
+            missing_laws = [lid for lid in referenced_laws if lid not in scanned_laws]
+            if missing_laws:
+                raise ValueError(
+                    f"--migrate-shard scan scope is missing statute(s) referenced in shard: {missing_laws}; "
+                    "pass matching --law, --department, or --all"
+                )
+            migrated, manual_notes = _migrate_finding_shard_with_report(
+                args.root.resolve(), existing_doc, payload
+            )
+            for note in manual_notes:
+                print(
+                    f"warning: kept legacy finding {note['legacy_id']} for manual review "
+                    f"(candidate {note['candidate_id']}: {note['reason']}); "
+                    "no legacy_ids or proof transferred",
+                    file=sys.stderr,
+                )
             sys.stdout.write(json.dumps(migrated, ensure_ascii=False, indent=2) + "\n")
             return 0
     except (ValueError, FileNotFoundError) as exc:

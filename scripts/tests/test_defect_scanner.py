@@ -443,6 +443,214 @@ class DefectScannerDetectorsTests(unittest.TestCase):
             ["CnLaw.Semantics.CivilCommercial.Cn99001.art11_proved_witness"],
         )
 
+        # Negative control 1 (same-parameter cross-paragraph mis-inheritance guard):
+        # Art. 10 still has the same law/article/thresholds/ratios, but paragraph 1 (甲单位)
+        # no longer hits (e.g. amended with a floor clamp) while only paragraph 2 (乙单位) hits.
+        # Even though `len(mapped_new_ids) == 1` under legacy key `cn_99_001-art10-penalty-69a169`,
+        # paragraph 2 MUST NOT inherit 甲单位's `art10_old_witness` or `legacy_ids`; the old entry
+        # MUST be preserved verbatim for manual review while Art. 11 still migrates 1-to-1 cleanly.
+        p1_amended_no_hit = "甲单位有违法所得的，处违法所得一倍以上五倍以下的罚款，违法所得不足十万元的，按十万元计算。"
+        st_only_p2 = _make_statute(
+            [
+                _make_article(
+                    "10",
+                    {
+                        "1": [_make_norm(p1_amended_no_hit, kind="penalty", who="甲单位")],
+                        "2": [_make_norm(p2_quote, kind="penalty", who="乙单位")],
+                    },
+                ),
+                _make_article(
+                    "11",
+                    {
+                        "1": [_make_norm(f"丙单位{shared_tail}", kind="penalty", who="丙单位")],
+                    },
+                ),
+            ]
+        )
+        report_only_p2 = ds.scan_statute(st_only_p2, detectors=("penalty_or_tier_cliff",))
+        only_p2_art10_hits = [f for f in report_only_p2["scanner_findings"] if f["articles"] == ["10"]]
+        self.assertEqual(len(only_p2_art10_hits), 1)
+        self.assertEqual(only_p2_art10_hits[0]["paragraphs"], ["2"])
+        self.assertEqual(
+            ds._compute_legacy_shard_fid("cn_99_001", only_p2_art10_hits[0]),
+            old_art10_collapsed_id,
+        )
+        payload_only_p2 = {
+            "schema_version": ds.SCHEMA_VERSION,
+            "doctrinal_notice": "仅余乙款反控测试",
+            "statutes": [report_only_p2],
+        }
+        legacy_doc_distinct_file = json.loads(json.dumps(legacy_shard_doc, ensure_ascii=False))
+        legacy_doc_distinct_file["findings"][0]["lean_file"] = (
+            "CnLaw/Semantics/CivilCommercial/Cn99001/Art10OldProof.lean"
+        )
+        for st_inputs_opt in (None, {"cn_99_001": st_only_p2}):
+            mig_only_p2 = ds.migrate_finding_shard(
+                ROOT,
+                legacy_doc_distinct_file,
+                payload_only_p2,
+                statute_inputs=st_inputs_opt,
+            )
+            art10_rows = [f for f in mig_only_p2["findings"] if f["articles"] == [10]]
+            self.assertEqual(len(art10_rows), 2)
+            new_p2_row = next(f for f in art10_rows if "-art10-p2-penalty-" in f["id"])
+            kept_old_row = next(f for f in art10_rows if f["id"] == old_art10_collapsed_id)
+            self.assertNotIn("legacy_ids", new_p2_row)
+            self.assertNotIn("split_from_ids", new_p2_row)
+            self.assertEqual(new_p2_row["quote"], p2_quote)
+            self.assertEqual(
+                new_p2_row["lean_theorems"],
+                ["TODO_art10_p2_penalty_or_tier_cliff_witness"],
+            )
+            self.assertNotEqual(
+                new_p2_row["lean_file"],
+                "CnLaw/Semantics/CivilCommercial/Cn99001/Art10OldProof.lean",
+            )
+            self.assertEqual(kept_old_row["quote"], p1_quote)
+            self.assertEqual(
+                kept_old_row["lean_theorems"],
+                ["CnLaw.Semantics.CivilCommercial.Cn99001.art10_old_witness"],
+            )
+            # Art. 11 single-paragraph positive control still migrates cleanly in the same pass
+            art11_rows = [f for f in mig_only_p2["findings"] if f["articles"] == [11]]
+            self.assertEqual(len(art11_rows), 1)
+            self.assertEqual(art11_rows[0].get("legacy_ids"), [old_art11_single_id])
+            self.assertEqual(
+                art11_rows[0]["lean_theorems"],
+                ["CnLaw.Semantics.CivilCommercial.Cn99001.art11_proved_witness"],
+            )
+
+        # Negative control 2 (ambiguous shared-tail quote on multi-paragraph article):
+        # Even if `old_f["quote"]` is a substring of `p2_quote`, when it also appears in p1
+        # (`有违法所得的，处违法所得一倍以上五倍以下的罚款`), it cannot uniquely locate p2.
+        ambig_shared_doc = json.loads(json.dumps(legacy_doc_distinct_file, ensure_ascii=False))
+        ambig_shared_doc["findings"][0]["quote"] = "有违法所得的，处违法所得一倍以上五倍以下的罚款"
+        mig_ambig_shared = ds.migrate_finding_shard(
+            ROOT,
+            ambig_shared_doc,
+            payload_only_p2,
+            statute_inputs={"cn_99_001": st_only_p2},
+        )
+        ambig_p2 = next(f for f in mig_ambig_shared["findings"] if "-art10-p2-penalty-" in f["id"])
+        self.assertNotIn("legacy_ids", ambig_p2)
+        self.assertEqual(ambig_p2["lean_theorems"], ["TODO_art10_p2_penalty_or_tier_cliff_witness"])
+        self.assertTrue(any(f["id"] == old_art10_collapsed_id for f in mig_ambig_shared["findings"]))
+
+        # Contrast control: when `old_f["quote"]` uniquely identifies p2 (`乙单位...`) AND full
+        # statute text is available, 1-to-1 inheritance succeeds; WITHOUT full statute text on a
+        # multi-paragraph article (`paragraph_count == 2`), unknown sibling text holds it for review.
+        p2_owned_doc = json.loads(json.dumps(legacy_doc_distinct_file, ensure_ascii=False))
+        p2_owned_doc["findings"][0]["quote"] = p2_quote
+        mig_p2_verified = ds.migrate_finding_shard(
+            ROOT,
+            p2_owned_doc,
+            payload_only_p2,
+            statute_inputs={"cn_99_001": st_only_p2},
+        )
+        verified_p2_rows = [f for f in mig_p2_verified["findings"] if f["articles"] == [10]]
+        self.assertEqual(len(verified_p2_rows), 1)
+        self.assertEqual(verified_p2_rows[0].get("legacy_ids"), [old_art10_collapsed_id])
+        self.assertEqual(
+            verified_p2_rows[0]["lean_theorems"],
+            ["CnLaw.Semantics.CivilCommercial.Cn99001.art10_old_witness"],
+        )
+        mig_p2_no_source = ds.migrate_finding_shard(ROOT, p2_owned_doc, payload_only_p2)
+        no_src_p2 = next(f for f in mig_p2_no_source["findings"] if "-art10-p2-penalty-" in f["id"])
+        self.assertNotIn("legacy_ids", no_src_p2)
+        self.assertEqual(no_src_p2["lean_theorems"], ["TODO_art10_p2_penalty_or_tier_cliff_witness"])
+        self.assertTrue(any(f["id"] == old_art10_collapsed_id for f in mig_p2_no_source["findings"]))
+
+        # Negative control 3 (empty quote, filtered scan, missing article scope metadata):
+        # All must hold Art. 11 for manual review with no `legacy_ids` and no proof transfer.
+        empty_quote_doc = json.loads(json.dumps(legacy_shard_doc, ensure_ascii=False))
+        empty_quote_doc["findings"][1]["quote"] = ""
+        mig_empty_q = ds.migrate_finding_shard(ROOT, empty_quote_doc, payload_same_params)
+        art11_empty_new = next(f for f in mig_empty_q["findings"] if "-art11-p1-penalty-" in f["id"])
+        self.assertNotIn("legacy_ids", art11_empty_new)
+        self.assertEqual(art11_empty_new["lean_theorems"], ["TODO_art11_p1_penalty_or_tier_cliff_witness"])
+        self.assertTrue(any(f["id"] == old_art11_single_id for f in mig_empty_q["findings"]))
+
+        filtered_report = ds.scan_statute(
+            st_same_params, detectors=("penalty_or_tier_cliff",), single_article="11"
+        )
+        self.assertTrue(filtered_report["is_article_filtered"])
+        mig_filtered = ds.migrate_finding_shard(
+            ROOT,
+            legacy_shard_doc,
+            {"schema_version": ds.SCHEMA_VERSION, "doctrinal_notice": "过滤范围反控", "statutes": [filtered_report]},
+        )
+        art11_filt_new = next(f for f in mig_filtered["findings"] if "-art11-p1-penalty-" in f["id"])
+        self.assertNotIn("legacy_ids", art11_filt_new)
+        self.assertEqual(art11_filt_new["lean_theorems"], ["TODO_art11_p1_penalty_or_tier_cliff_witness"])
+        self.assertTrue(any(f["id"] == old_art11_single_id for f in mig_filtered["findings"]))
+
+        no_scope_report = {**statute_report_a, "articles": []}
+        mig_no_scope = ds.migrate_finding_shard(
+            ROOT,
+            legacy_shard_doc,
+            {"schema_version": ds.SCHEMA_VERSION, "doctrinal_notice": "缺范围反控", "statutes": [no_scope_report]},
+        )
+        art11_noscope_new = next(f for f in mig_no_scope["findings"] if "-art11-p1-penalty-" in f["id"])
+        self.assertNotIn("legacy_ids", art11_noscope_new)
+        self.assertEqual(art11_noscope_new["lean_theorems"], ["TODO_art11_p1_penalty_or_tier_cliff_witness"])
+        self.assertTrue(any(f["id"] == old_art11_single_id for f in mig_no_scope["findings"]))
+
+        # Negative control 4 (refuse re-migrating already-migrated / new-format shards):
+        with self.assertRaisesRegex(ValueError, "Refusing to re-migrate shard"):
+            ds.migrate_finding_shard(ROOT, migrated_shard, payload_same_params)
+        stripped_new_shard = {
+            "schema": ds.SHARD_SCHEMA_VERSION,
+            "findings": [
+                {
+                    k: v
+                    for k, v in mig_art11[0].items()
+                    if k not in {"paragraphs", "legacy_ids", "split_from_ids"}
+                }
+            ],
+            "proof_links": [],
+        }
+        with self.assertRaisesRegex(ValueError, "Refusing to re-migrate shard"):
+            ds.migrate_finding_shard(ROOT, stripped_new_shard, payload_same_params)
+
+        # CLI `--migrate-shard` scope & re-migration guardrails
+        with tempfile.TemporaryDirectory() as tmp_cli:
+            tmp_p = Path(tmp_cli)
+            migrated_path = tmp_p / "migrated.json"
+            migrated_path.write_text(json.dumps(migrated_shard, ensure_ascii=False), encoding="utf-8")
+            with redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as cm_art:
+                    ds.main(["--law", "cn_03_007", "--article", "1", "--migrate-shard", str(migrated_path)])
+                self.assertEqual(cm_art.exception.code, 2)
+                with self.assertRaises(SystemExit) as cm_det:
+                    ds.main(
+                        [
+                            "--law",
+                            "cn_03_007",
+                            "--detector",
+                            "penalty_or_tier_cliff",
+                            "--migrate-shard",
+                            str(migrated_path),
+                        ]
+                    )
+                self.assertEqual(cm_det.exception.code, 2)
+            err_scope = io.StringIO()
+            with redirect_stderr(err_scope):
+                rc_scope = ds.main(["--law", "cn_03_007", "--migrate-shard", str(migrated_path)])
+            self.assertEqual(rc_scope, 2)
+            self.assertIn("missing statute(s) referenced in shard", err_scope.getvalue())
+            re_mig_doc = {
+                "schema": ds.SHARD_SCHEMA_VERSION,
+                "findings": [{**mig_art11[0], "law_id": "cn_03_007"}],
+                "proof_links": [],
+            }
+            re_mig_path = tmp_p / "re_mig_cn_03_007.json"
+            re_mig_path.write_text(json.dumps(re_mig_doc, ensure_ascii=False), encoding="utf-8")
+            err_remig = io.StringIO()
+            with redirect_stderr(err_remig):
+                rc_remig = ds.main(["--law", "cn_03_007", "--migrate-shard", str(re_mig_path)])
+            self.assertEqual(rc_remig, 2)
+            self.assertIn("Refusing to re-migrate shard", err_remig.getvalue())
+
         # Negative clean controls: floor-clamped `不足X按X计算`, monotone tier, personal-actor fine
         st_clean = _make_statute(
             [

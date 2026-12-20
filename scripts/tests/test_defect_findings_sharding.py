@@ -305,18 +305,18 @@ class LiveRepositoryDefectShardsTests(unittest.TestCase):
         self.assertEqual(bdl.main(["--check"]), 0)
 
     def test_readme_hygiene_anti_jargon_and_commonmark_bold_flanking(self) -> None:
-        readme_path = ROOT / "data" / "defect_findings" / "README.md"
-        self.assertTrue(readme_path.is_file(), "Missing data/defect_findings/README.md")
+        readme_path = ROOT / "docs" / "tooling" / "defect-findings-shards.md"
+        self.assertTrue(readme_path.is_file(), "Missing docs/tooling/defect-findings-shards.md")
         raw = readme_path.read_bytes()
-        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), "UTF-8 BOM forbidden in README.md")
-        self.assertNotIn(b"\r\n", raw, "CRLF forbidden in README.md")
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), "UTF-8 BOM forbidden in defect-findings-shards.md")
+        self.assertNotIn(b"\r\n", raw, "CRLF forbidden in defect-findings-shards.md")
         text = raw.decode("utf-8")
         for label, rx in BANNED_PUBLIC_JARGON:
-            self.assertIsNone(rx.search(text), f"README.md leaked internal jargon [{label}]")
+            self.assertIsNone(rx.search(text), f"defect-findings-shards.md leaked internal jargon [{label}]")
         self.assertEqual(
             find_commonmark_bold_flanking_errors(text),
             [],
-            "CommonMark bold-flanking defects found in data/defect_findings/README.md",
+            "CommonMark bold-flanking defects found in docs/tooling/defect-findings-shards.md",
         )
 
     def test_live_unproved_24_worker_partition_is_complete_and_zero_overlap(self) -> None:
@@ -1932,6 +1932,184 @@ class DefectFindingsShardingUnitTests(unittest.TestCase):
             collected=synth_collected,
         )
         self.assertEqual([e["ids"] for e in ingested], [[p1_id], [p2_id]])
+
+        # 7. End-to-end migration + ledger guard against cross-paragraph mis-inheritance:
+        #    When legacy Art. 14 finding carried paragraph 1's quote & proof, and a new scan
+        #    on Art. 14 only hits paragraph 2 under the same legacy key, `migrate_finding_shard`
+        #    MUST NOT issue `legacy_ids` or transfer the proof to paragraph 2, and historical
+        #    review links on the legacy key MUST stay bound to the preserved legacy entry rather
+        #    than promoting paragraph 2 in `build_defect_ledger`.
+        import defect_scanner as ds
+
+        p1_demo_quote = "经营者有不正当价格行为的，责令改正，没收违法所得，可以并处违法所得五倍以下的罚款"
+        p2_demo_quote = "情节严重的，责令停业整顿，或者由市场监督管理部门吊销营业执照。"
+        st_demo_only_p2 = ds.StatuteScanInput(
+            law_id="cn_05_001",
+            title_zh="中华人民共和国示范价格法",
+            short_title="示范价格法",
+            department_zh="经济法",
+            department_en="Economic",
+            module_s="CnLawNational.S.Economic.S001",
+            effective_date="2020-01-01",
+            mirror_path="",
+            is_unnumbered_body=False,
+            articles=[
+                ds.ArticleRecord(
+                    law_id="cn_05_001",
+                    sec_name="art14",
+                    article_key="14",
+                    base_no=14,
+                    suffix_raw="",
+                    status="inForce",
+                    paragraphs=[("1", "inForce"), ("2", "inForce")],
+                    open_texture=[],
+                    source_file="CnLawNational/S/Economic/S001.lean",
+                    line_no=1,
+                    norms_by_para={
+                        "1": [
+                            ds.CompiledNorm(
+                                kind="penalty",
+                                who="经营者",
+                                what="罚款",
+                                cond=(),
+                                exc=(),
+                                when="",
+                                amt="",
+                                scope="",
+                                quote=p1_demo_quote,
+                            )
+                        ],
+                        "2": [
+                            ds.CompiledNorm(
+                                kind="penalty",
+                                who="经营者",
+                                what="吊销",
+                                cond=(),
+                                exc=(),
+                                when="",
+                                amt="",
+                                scope="",
+                                quote=p2_demo_quote,
+                            )
+                        ],
+                    },
+                )
+            ],
+            has_any_compiled_norms=True,
+        )
+        synthetic_p2_hit = {
+            "id": "69a16959c3a6",
+            "detector": "penalty_or_tier_cliff",
+            "subkind": "zero_base_fallback_cliff",
+            "topic_class": "arithmetic_or_penalty_inversion",
+            "priority": "high",
+            "hypothesis_taxonomy": "legislativeDefect",
+            "hypothesis_label_zh": "待核立法技术瑕疵假说",
+            "articles": ["14"],
+            "paragraphs": ["2"],
+            "origin_key": "scan|penalty_or_tier_cliff|cn_05_001|14|p2|zero_base_fallback_cliff",
+            "legacy_origin_key": "scan|penalty_cliff|cn_05_001|14|zero_base_fallback_cliff",
+            "title_zh": "第14条第2款待核罚则阶梯",
+            "summary_zh": "第14条第2款独立罚则边界待人工核对。",
+            "counterexample_zh": "反例情景：情节严重档与兜底档衔接待核。",
+            "quote": p2_demo_quote,
+            "witness": {"article": "14", "paragraph": 2},
+        }
+        old_art14_leg_id = ds._compute_legacy_shard_fid("cn_05_001", synthetic_p2_hit)
+        only_p2_payload = {
+            "schema_version": ds.SCHEMA_VERSION,
+            "doctrinal_notice": "端到端台账防错继承检验",
+            "statutes": [
+                {
+                    "law_id": "cn_05_001",
+                    "title_zh": "中华人民共和国示范价格法",
+                    "short_title": "示范价格法",
+                    "department": "经济法",
+                    "department_en": "Economic",
+                    "is_article_filtered": False,
+                    "scanner_findings": [synthetic_p2_hit],
+                    "articles": [
+                        {
+                            "article": "14",
+                            "status": "inForce",
+                            "paragraph_count": 2,
+                            "compiled_norm_count": 2,
+                            "existing_leads": [],
+                            "scanner_findings": [synthetic_p2_hit],
+                        }
+                    ],
+                }
+            ],
+        }
+        legacy_art14_shard = {
+            "schema": "cnlaw.defect_findings_shard.v1",
+            "findings": [
+                {
+                    "id": old_art14_leg_id,
+                    "law_id": "cn_05_001",
+                    "articles": [14],
+                    "topic_class": "arithmetic_or_penalty_inversion",
+                    "priority": "high",
+                    "title_zh": "旧版第14条第1款罚则倒挂",
+                    "summary_zh": "旧版第14条第1款经营者罚则倒挂说明。",
+                    "counterexample_zh": "反例情景：违法所得 1,000 元时上限低于定额兜底。",
+                    "quote": p1_demo_quote,
+                    "lean_file": "CnLaw/Semantics/Economic/DemoPriceLaw.lean",
+                    "lean_theorems": ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_zero_base_penalty_inversion"],
+                }
+            ],
+            "proof_links": [],
+        }
+        mig_demo = ds.migrate_finding_shard(
+            self.root,
+            legacy_art14_shard,
+            only_p2_payload,
+            statute_inputs={"cn_05_001": st_demo_only_p2},
+        )
+        new_p2_mig = next(f for f in mig_demo["findings"] if "-art14-p2-penalty-" in f["id"])
+        kept_old_mig = next(f for f in mig_demo["findings"] if f["id"] == old_art14_leg_id)
+        self.assertNotIn("legacy_ids", new_p2_mig)
+        self.assertNotIn("split_from_ids", new_p2_mig)
+        self.assertEqual(new_p2_mig["lean_theorems"], ["TODO_art14_p2_penalty_or_tier_cliff_witness"])
+        self.assertEqual(kept_old_mig["quote"], p1_demo_quote)
+
+        # Attach a real Lean proof to the new p2 template and replay a historical `adopted` link
+        # referencing `old_art14_leg_id`: the disposition MUST stay on `old_art14_leg_id`, NEVER p2.
+        new_p2_mig["lean_file"] = "CnLaw/Semantics/Economic/DemoPriceLaw.lean"
+        new_p2_mig["lean_theorems"] = ["CnLaw.Semantics.Economic.DemoPriceLaw.art14_p2_shutdown_discretion_witness"]
+        self._write_shard("cn_05_001.json", mig_demo)
+        _write_utf8_lf(
+            links_file,
+            "\n".join(
+                json.dumps(obj, ensure_ascii=False)
+                for obj in [
+                    {
+                        "ids": [old_art14_leg_id],
+                        "kind": "independent",
+                        "reviewer": "陈律师",
+                        "reason": "仅针对旧版第14条第1款的历史独立复核",
+                        "edition": ed,
+                        "source": "issues/445#issuecomment-4001",
+                    },
+                    {
+                        "ids": [old_art14_leg_id],
+                        "kind": "adopted",
+                        "disposition": "interpretiveGap",
+                        "reviewer": "维护团队",
+                        "reason": "采纳旧版第14条第1款历史复核意见",
+                        "edition": ed,
+                        "source": "pull/2731",
+                    },
+                ]
+            )
+            + "\n",
+        )
+        guarded_ledger = bdl.build_ledger(self.root)
+        guarded_by_pid = {it["primary_id"]: it for it in guarded_ledger["items"]}
+        self.assertEqual(guarded_by_pid[old_art14_leg_id]["review_bucket"], "confirmed")
+        self.assertEqual(guarded_by_pid[old_art14_leg_id]["taxonomy"], "interpretiveGap")
+        self.assertEqual(guarded_by_pid[new_p2_mig["id"]]["review_bucket"], "candidate_to_review")
+        self.assertIsNone(guarded_by_pid[new_p2_mig["id"]]["taxonomy"])
 
 
 if __name__ == "__main__":
