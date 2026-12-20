@@ -296,9 +296,20 @@ set_option maxHeartbeats 4000000 in
         return output.read_text(encoding="utf-8")
 
 
+def registered_reviewer_modules(registrations: dict) -> set[str]:
+    modules = set()
+    for group in registrations.get("groups", []):
+        for module in group.get("discover_reviewers", []):
+            if not module.startswith("CnLawNormVerify.") or module not in group["imports"]:
+                raise ValueError(f"Discovered reviewer must be owned by its generated group: {module}")
+            modules.add(module_import(module))
+    return modules
+
+
 def discover_bindings(registrations: dict, all_models: bool = False,
                       extra_modules: list[str] | None = None, *, scan=scan_compiled_bindings) -> list[dict]:
     """Read attributes from compiled model environments, never from source tokens."""
+    review_modules = registered_reviewer_modules(registrations)
     if all_models:
         # Reuse the repository's ordinary-model inventory, including new files not yet
         # in the legacy manual review registry. Exclude marked advisory modules as usual.
@@ -318,7 +329,7 @@ def discover_bindings(registrations: dict, all_models: bool = False,
                              if "norm_projection" in (text := p.read_text(encoding="utf-8"))
                              or "formalized_article" in text}
     model_modules = sorted(set(model_modules) | edition_owner_candidates(ROOT) | organization_owner_candidates(ROOT)
-                           | projection_candidates | set(extra_modules or []))
+                           | projection_candidates | review_modules | set(extra_modules or []))
     # Parse a fresh copy for each caller, even if both gates read the same imports.
     records = [json.loads(line) for line in io.StringIO(scan(tuple(model_modules)))]
     for record in records:
@@ -1445,6 +1456,7 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
     affected = {module_name_for_path(Path(p)) for p in changed_paths
                 if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
     verifier_changed = bool(changed_paths & {
+        *(source_path_for_module(module).as_posix() for module in registered_reviewer_modules(registrations)),
         *(source_path_for_module(name.rsplit(".", 1)[0]).as_posix()
           for table in SENTENCE_CHECKS.values() for name in table.values()),
         "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ArticleAlignment.lean",

@@ -60,6 +60,13 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
                 with self.subTest(module=module), self.assertRaises(DiscoveryReached):
                     diff.return_value = (module.replace(".", "/") + ".lean\0").encode()
                     v.verify_required_projections({}, "base", discover=discover)
+            reviewer = "CnLawNormVerify.FixtureProjection"
+            registration = {"groups": [{"discover_reviewers": [reviewer], "imports": [reviewer]}]}
+            diff.return_value = (reviewer.replace(".", "/") + ".lean\0").encode()
+            with self.assertRaises(DiscoveryReached):
+                v.verify_required_projections(registration, "base", discover=discover)
+            with self.assertRaisesRegex(ValueError, "must be owned"):
+                v.registered_reviewer_modules({"groups": [{"discover_reviewers": [reviewer], "imports": []}]})
             diff.return_value = b"README.md\0"
             with contextlib.redirect_stdout(io.StringIO()) as output:
                 v.verify_required_projections({}, "base", discover=discover)

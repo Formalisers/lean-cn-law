@@ -648,9 +648,9 @@ end CnLaw.Semantics.Constitution.CongressPowers
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers
+import CnLawNormVerify.ConstitutionLegislativePowers
+import CnLawNormVerify.ConstitutionCongressPersonnel
+import CnLawNormVerify.ConstitutionListedPowers
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution CnLaw.Semantics.Constitution.CongressPowers

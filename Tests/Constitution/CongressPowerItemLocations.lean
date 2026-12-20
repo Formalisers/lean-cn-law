@@ -1,7 +1,7 @@
 import CnLaw.Generated.Constitution.RetainedParagraphs
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers
+import CnLawNormVerify.ConstitutionLegislativePowers
+import CnLawNormVerify.ConstitutionCongressPersonnel
+import CnLawNormVerify.ConstitutionListedPowers
 import CnLawNational.N.Constitution.S001.Part002
 
 open CnLaw CnLaw.LawSource CnLaw.Organization

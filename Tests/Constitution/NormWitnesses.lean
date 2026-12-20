@@ -7,8 +7,8 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Com
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteePersonnel
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeWork
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel
+import CnLawNormVerify.ConstitutionLegislativePowers
+import CnLawNormVerify.ConstitutionCongressPersonnel
 import CnLawNational.N.Constitution.S001
 
 /-! 宪法核验见证。下列缩写供单独编译使用，生成器逐项核对登记的模型和档案来源。 -/
