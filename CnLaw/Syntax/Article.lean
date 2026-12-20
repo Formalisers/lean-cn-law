@@ -1214,6 +1214,40 @@ def ClauseTree.localValueAt (tree : ClauseTree Component) (anchor : Anchor) (val
     Option (Option Value) :=
   ClauseTree.localIndexedValueAt tree.localAnchorIndex anchor value
 
+private def isPrintedItemLabel (text : String) : Bool :=
+  match text.toList with
+  | '（' :: suffix =>
+    match suffix.reverse with
+    | '）' :: digits => !digits.isEmpty && digits.all ("一二三四五六七八九十百千".toList.contains ·)
+    | _ => false
+  | _ => false
+
+/-- Preserve the actual item order and phrase boundaries for a typed collection.
+Readers identify words in the selected tree before this projection; punctuation
+and scopes come from that same tree. -/
+def ClauseTree.numberedSelection (tree : ClauseTree Component)
+    (members : List (Anchor × Value)) :
+    Option (List (String × RoseTree (String × Option Value))) := do
+  let selected := tree.fold fun label children =>
+    let payload := match label with
+      | .terminal cat word =>
+        (word.text, cat.anchor.bind fun actual =>
+          (members.find? (fun (anchor, _) => anchor.slot == actual.slot)).map Prod.snd)
+      | _ => ("", none)
+    RoseTree.node payload children
+  let item (node : RoseTree (String × Option Value)) := do
+    let first ← node.children.head?
+    guard (isPrintedItemLabel first.value.1)
+    guard (node.subtrees.any (·.value.2.isSome))
+    return (first.value.1, node)
+  let candidate := selected.subtrees.filterMap fun parent => do
+    guard (parent.children.length > 1)
+    let items ← parent.children.mapM item
+    guard ((parent.subtrees.filter (·.value.2.isSome)).length == members.length)
+    return items
+  let [items] := candidate | none
+  return items
+
 def ClauseTree.components (node : ClauseTree Component) : List (SourceComponent Component) :=
   PhraseStructure.Tree.yield node
 
@@ -3306,6 +3340,7 @@ private structure SelectedPhrase where
   value : Option (TSyntax `term)
   members : Array Name
   windows : Array (Option (TSyntax `term) × Option (TSyntax `term))
+  numbered : Bool := false
 
 -- A distributed binary relation requires coordinated subjects and a
 -- distributive marker. Endpoint, predicate and role readers belong to each
@@ -3360,6 +3395,17 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
     let (child, more) ← selectedPhrases inlineModel child bindings windows
     nested := nested.push child
     bindings := more
+  let numberedChild (child : TSyntax `articleIndentedLine) := Id.run do
+    let `(articleIndentedLine| | $_tag:ident $[. $_marks:ident]* $[retained_from $_first:term]? $[through $_last:term]? $_exports:articlePhraseExport* $[($_name:ident := $_rel:term)]? $[[$_pair:ident]]? $lines:articleIndentedLine* $[, $_review:term]?) := child | return false
+    let some (first : TSyntax `articleIndentedLine) := lines[0]? | return false
+    match first with
+    | `(articleIndentedLine| | $pos:ident $text:str $[. $_dep:ident]?)
+    | `(articleIndentedLine| | $pos:ident $text:str $[. $_dep:ident]? through $_to:term $[=> $_value:term]?)
+    | `(articleIndentedLine| | $pos:ident $text:str $[. $_dep:ident]? retained_from $_from:term
+        $[through $_to:term]? $[=> $_value:term]?) =>
+        return pos.getId == `PUNCT && isPrintedItemLabel text.getString
+    | _ => return false
+  let numbered := children.size > 1 && children.all numberedChild
   let mut keep := #[]
   for spec in exports do
     match spec with
@@ -3371,10 +3417,10 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
           children.any directConjunct then
         pure (some (← fixedCoordination .anonymous id children))
       else pure none
-      bindings := bindings.push ⟨id, value, selectedWords line.raw, windows⟩
+      bindings := bindings.push ⟨id, value, selectedWords line.raw, windows, numbered⟩
     | `(articlePhraseExport| bind_selected $id:ident := $value:term) =>
       let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
-      bindings := bindings.push ⟨id, some value, members, windows⟩
+      bindings := bindings.push ⟨id, some value, members, windows, false⟩
     | _ => keep := keep.push spec
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
@@ -3469,11 +3515,22 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
           Macro.throwErrorAt word.name "a selected member needs one unique anchored role"
         grouped := grouped.insert key
         let reader ← readLocal word
+        let reader ← if phrase.numbered then
+          let some anchor := word.anchor | Macro.throwErrorAt word.name "expected a typed slot"
+          `(($reader).map (Option.map (fun value => ($anchor, value))))
+        else pure reader
         readers := readers.push reader
-      body ← `(do
-        let $id ← ([$readers,*].mapM id).map List.reduceOption
-        guard ((!List.isEmpty $id) == $active)
-        ($body:term))
+      if phrase.numbered then
+        body ← `(do
+          let $id ← ([$readers,*].mapM id).map List.reduceOption
+          guard ((!List.isEmpty $id) == $active)
+          let $id ← if $active then ClauseTree.numberedSelection $tree $id else some []
+          ($body:term))
+      else
+        body ← `(do
+          let $id ← ([$readers,*].mapM id).map List.reduceOption
+          guard ((!List.isEmpty $id) == $active)
+          ($body:term))
   for word in words.reverse do
     if grouped.contains word.name.getId then continue
     if word.anchor.isNone then Macro.throwErrorAt word.name "selected words require a typed slot"

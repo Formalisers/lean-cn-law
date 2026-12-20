@@ -1,5 +1,8 @@
 import CnLaw.Kernel.Organization
 import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Syntax.Article
+import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 /-! 第六十二条、第六十三条和既有查询共用的动作、职位与机关类型。
 权能适用和原文位置由正式条文树提供。 -/
@@ -50,6 +53,70 @@ open CnLaw.Organization
   office : Office
   nomination : Option Nominator
   deriving DecidableEq, Repr
+
+/-- 罢免项中的机关指称和职务分居各自的原词节点。 -/
+@[legal_auxiliary "向逐项读取器传送原节点的机关和职务，构造子本身不是法定分类"]
+inductive RemovalOperand where
+  | body (identity : OrgId)
+  | position (office : Office)
+
+open CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+
+@[legal_auxiliary "用具名机关身份检验职务所属，不决定罢免行为是否发生"]
+private def officeBody (office : Office) : OrgId :=
+  match office with
+  | .president | .vicePresident => stateNature.subject.id
+  | .premier | .vicePremier | .stateCouncillor | .minister | .commissionDirector
+  | .auditorGeneral | .secretaryGeneral => stateCouncilOrgId
+  | .militaryChair | .militaryMember => centralMilitaryCommissionOrgId
+  | .supervisionDirector => nationalSupervisionCommissionOrgId
+  | .courtPresident => supremeCourtOrgId
+  | .procuratorGeneral => supremeProcuratorateOrgId
+
+@[legal_auxiliary "核对职务短语中的机关名称和已登记的稳定身份"]
+private def namedRemovalBody (word : String) : Option OrgId :=
+  if word == "中华人民共和国" then some stateNature.subject.id
+  else stateCouncilNames.decode word <|> centralMilitaryCommissionNames.decode word <|>
+    nationalSupervisionCommissionNames.decode word <|> supremeCourtNames.decode word <|>
+    supremeProcuratorateNames.decode word
+
+@[legal_auxiliary "按句法所属范围读取原文列明的职务"]
+private def removalOffices (tree : RoseTree (String × Option RemovalOperand)) :
+    Option (List Office) :=
+  let interpret (word : String) (operand : Option RemovalOperand)
+      (children : List (Option OrgId × (Option OrgId → Option (List Office)))) :
+      Option OrgId × (Option OrgId → Option (List Office)) :=
+    match operand with
+    | some (.body body) =>
+      (some body, fun _ => do
+        guard (namedRemovalBody word == some body && children.isEmpty)
+        return [])
+    | some (.position office) =>
+      (none, fun inherited => do
+        guard (inherited == some (officeBody office) && children.isEmpty)
+        return [office])
+    | none =>
+      (none, fun inherited => do
+        let body ← match children.filterMap Prod.fst with
+          | [] => some inherited
+          | [body] => some (some body)
+          | _ => none
+        return (← children.mapM (fun (_, visit) => visit body)).flatten)
+  (tree.fold (fun (word, operand) => interpret word operand)).2 none
+
+/-- 逐项核对职务与当前短语的具名机关，共用统领句的罢免职权。 -/
+@[legal_auxiliary "从已核各项和统领句生成授权记录"]
+def deriveRemovalAuthority (actor : OrgRef) (mode : CnLaw.NKind) (action : Action)
+    (items : List (String × RoseTree (String × Option RemovalOperand))) :
+    Option (OrgId × CnLaw.NKind × Action × List (List Power)) := do
+  let .organization identity := actor | none
+  guard (identity == npcOrgId && mode == .power && action == .remove)
+  let groups ← items.mapM fun (_, item) => do
+    let offices ← removalOffices item
+    guard (!offices.isEmpty)
+    return offices.map fun office => ⟨identity, action, office, none⟩
+  return (identity, mode, action, groups)
 
 end CnLaw.Semantics.Constitution.Personnel
 

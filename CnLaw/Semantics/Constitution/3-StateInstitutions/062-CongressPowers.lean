@@ -717,6 +717,22 @@ private def legacyListed62 :=
         fun (action, target) => [FactStatus.established,.negated,.undetermined].all fun status =>
           listedAt who action target status == ListedPowers.listed who action target status
 
+-- 同项的两个分句有不同提名条件。第五项的主席／总理提名也不属于第六项。
+#guard editions62.all fun edition => (powers.modelAt edition).any fun model =>
+  let (_, _, _, _, _, selection, _, _, _) := model.expected
+  match selection[1]?, selection[2]? with
+  | some government, some [chair, member] =>
+    let premierOnly := fun nominator : Personnel.Nominator =>
+      if nominator == .premier then FactStatus.established else .undetermined
+    chair == ⟨npcOrgId, .elect, .militaryChair, none⟩ &&
+    member == ⟨npcOrgId, .decideNominee, .militaryMember, some .militaryChair⟩ &&
+    chair.nominationEvidence premierOnly == .established &&
+    member.nominationEvidence premierOnly == .undetermined &&
+      government.any (fun power => power.office == .premier && power.nomination == some .president) &&
+      government.any (fun power => power.office == .vicePremier && power.nomination == some .premier) &&
+      government.all (·.nomination != some .militaryChair)
+  | _, _ => false
+
 -- 同一不适当判断只影响常委会决定，不扩张到预算。
 #guard editions62.all fun edition => (powers.modelAt edition).any fun model =>
   let (_, _, _, _, _, _, _, _, listedAt) := model.expected
