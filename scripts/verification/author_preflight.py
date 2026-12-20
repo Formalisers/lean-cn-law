@@ -18,7 +18,7 @@ from verification.verify_all import resolve_commit
 from verification.embedded_article_inventory import ARTICLE_TESTS, EMBEDDED_TEST_DEPENDENCIES
 from verification.embedded_article_tests import END, START, read_embedded_article_tests
 
-REGRESSION = "Tests/TerminologyCatalogue.lean"
+REGRESSION = "tests/semantics/TerminologyCatalogue.lean"
 TERM_SCRIPT = "scripts/query_terminology.py"
 
 
@@ -51,7 +51,7 @@ def check_scope(paths: set[str]) -> tuple[list[str], list[str]]:
             continue
         if path == "CnLaw.lean" or name.parts[0] in {"CnLaw", "CnLawNorm", "CnLawNormVerify"}:
             modules.append(module_name_for_path(name))
-        elif name.parts[0] == "Tests":
+        elif name.parts[0] == "Tests" or name.parts[:2] in {("tests", "semantics"), ("tests", "judgments")}:
             tests.append(path)
     return modules, tests
 
@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         for path in args.paths:
             parsed = PurePosixPath(path)
             if (parsed.is_absolute() or ".." in parsed.parts or parsed.suffix != ".lean"
-                    or parsed.parts[0] not in {"CnLaw", "CnLaw.lean", "CnLawNorm", "CnLawNormVerify", "Tests"}
+                    or not any(check_scope({parsed.as_posix()}))
                     or not (ROOT / path).is_file()):
                 raise ValueError(f"Expected an existing repository-relative Lean file: {path}")
             paths.add(parsed.as_posix())

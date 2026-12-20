@@ -170,7 +170,10 @@ SCOPES: dict[str, Scope] = {
         ),
         Scope(
             name="lean-tests",
-            coverage="Tests/**/*.lean, tests/fixtures/**/*.lean",
+            coverage=(
+                "tests/**/*.lean, tests/fixtures/**/*.lean, tests/semantics/**/*.lean "
+                "(historical uppercase Tests/** stays classified as lean-tests)"
+            ),
             manifest=None,
             obligation="scripts/tests/test_creditor_revocation_deadline.py",
             reason=(
@@ -180,13 +183,13 @@ SCOPES: dict[str, Scope] = {
             ),
             alternative_check=(
                 "scripts/tests/test_creditor_revocation_deadline.py builds the imported bridge "
-                "and compiles Tests/Semantics/CreditorRevocationDeadline.lean; "
+                "and compiles tests/semantics/CreditorRevocationDeadline.lean; "
                 "scripts/tests/test_review_outputs.py builds the dependencies and checks "
-                "Tests/Semantics/ReviewOutputs.lean in the CI "
+                "tests/semantics/ReviewOutputs.lean in the CI "
                 "regression suite; scripts/tests/test_review_proof_bindings.py copies "
                 "tests/fixtures/review-proof/CnLaw/Fixture.lean into a scratch repository. "
-                "The verification runner executes Tests/DerivedTerminology.lean; "
-                "Tests/Judgments/PropertyOvercharge.lean is an executable replay documented in "
+                "The verification runner executes tests/semantics/DerivedTerminology.lean; "
+                "tests/judgments/PropertyOvercharge.lean is an executable replay documented in "
                 "the mapping docs but no CI step runs it."
             ),
         ),
@@ -435,7 +438,7 @@ def _classify_one(rel: str, advisory: bool) -> str | None:
         return "judgment-replay"
     if rel.startswith("results/") or rel.startswith("docs/research/interpretation-impact/"):
         return "research-artifact"
-    if rel.startswith(("Tests/", "tests/fixtures/")):
+    if rel.startswith(("Tests/", "tests/")):
         return "lean-tests"
     if rel in ADVISORY_PROGRAMS:
         return "advisory-programs"

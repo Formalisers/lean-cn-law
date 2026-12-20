@@ -679,11 +679,11 @@ def main(argv: list[str] | None = None) -> int:
     check_no_sorry_or_custom_axiom(replays)
     modules = project_lean_modules()
     build_project_modules(modules)
-    run_cmd(lean_cmd("lake env lean Tests/TerminologyCatalogue.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/ArticleExactText.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/AuthorRelationExample.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/TerminologyCatalogue.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/ArticleExactText.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/AuthorRelationExample.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
-    run_cmd(lean_cmd("lake env lean Tests/NormSyntaxStructure.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/NormSyntaxStructure.lean"))
     for article in EARLY_ARTICLE_TESTS:
         run_embedded_article(article)
     run_cmd([sys.executable, "corpus/constitution-history/render_retained_paragraphs.py",
@@ -694,32 +694,32 @@ def main(argv: list[str] | None = None) -> int:
              "--article", "19", "--article", "20", "--article", "21", "--article", "22", "--article", "23",
              "--article", "24", "--article", "25", "--article", "26", "--article", "27", "--article", "28", "--article", "29", "--article", "30", "--article", "32", "--article", "33", "--article", "34", "--article", "35", "--article", "36", "--article", "37", "--article", "38", "--article", "39", "--article", "40", "--article", "41", "--article", "42", "--article", "43", "--article", "44", "--article", "45", "--article", "46", "--article", "47", "--article", "48", "--article", "49", "--article", "50", "--article", "51", "--article", "52", "--article", "53", "--article", "54", "--article", "55", "--article", "56", "--article", "57", "--article", "58", "--article", "59", "--article", "60", "--article", "61", "--article", "62", "--article", "63", "--check"])
     run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
-    run_cmd(lean_cmd("lake env lean Tests/RetainedTree.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/EditionCommencementGaps.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/RetainedTree.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/EditionCommencementGaps.lean"))
     for article in RETAINED_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd(lean_cmd("lake env lean Tests/Constitution/ConstitutionSourceRelocation.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/ConstitutionSourceRelocation.lean"))
     for article in REMAINING_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd(lean_cmd("lake env lean Tests/SemanticCompleteness.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/AuthorMinimalArticle.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/SemanticCompleteness.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/AuthorMinimalArticle.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.ConstitutionEconomy "
                      "CnLawNormVerify.ConstitutionRuleOfLaw CnLawNormVerify.ConstitutionEthnicRelations "
                      "CnLawNormVerify.ConstitutionOrganization CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
                      "CnLawNational.S.Constitution.S001"))
-    run_cmd(lean_cmd("lake env lean Tests/Constitution/NormWitnesses.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/Constitution/ConstitutionNormProjections.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/Constitution/CongressPowerItemLocations.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/SharedAdjunct.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/DerivedTerminology.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/NormWitnesses.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/ConstitutionNormProjections.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/CongressPowerItemLocations.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/SharedAdjunct.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/DerivedTerminology.lean"))
     run_cmd(lean_cmd("lake build CnLaw.Kernel.InterpretiveAuthority.CitedSelection "
                      "CnLaw.Kernel.ConductScope "
                      "CnLaw.Kernel.Organization.ArchiveAt "
                      "CnLaw.Semantics.Constitutional.Legislation.Promulgation"))
-    run_cmd(lean_cmd("lake env lean Tests/AuthoritativeTerminology.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/ConductScope.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/ScopedDefaultSelection.lean"))
-    run_cmd(lean_cmd("lake env lean Tests/AuthorizationChain.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/AuthoritativeTerminology.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/ConductScope.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/ScopedDefaultSelection.lean"))
+    run_cmd(lean_cmd("lake env lean tests/semantics/AuthorizationChain.lean"))
     # Keep local verification sequential. The CI examples use stdin, no
     # output modules, and none depend on the inventory helper's Lake target.
     if args.external_regressions:

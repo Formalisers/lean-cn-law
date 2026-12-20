@@ -12,11 +12,11 @@ import author_preflight as preflight
 class AuthorPreflightChecks(unittest.TestCase):
     def test_lean_modules_and_regressions_are_checked_separately(self):
         modules, tests = preflight.check_scope({
-            "CnLaw/Semantics/CivilCommercial/Example.lean", "Tests/TerminologyCatalogue.lean",
+            "CnLaw/Semantics/CivilCommercial/Example.lean", "tests/semantics/TerminologyCatalogue.lean",
             "docs/authoring.md", "CnLawNormVerify/Inventory.lean",
         })
         self.assertEqual(modules, ["CnLaw.Semantics.CivilCommercial.Example", "CnLawNormVerify.Inventory"])
-        self.assertEqual(tests, ["Tests/TerminologyCatalogue.lean"])
+        self.assertEqual(tests, ["tests/semantics/TerminologyCatalogue.lean"])
         self.assertEqual(preflight.quick_commands(modules, tests), [
             ["lake", "build", *modules], ["lake", "env", "lean", tests[0]],
         ])

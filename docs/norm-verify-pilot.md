@@ -117,7 +117,7 @@ Art. 89(7–12): `lake build CnLaw.Generated.NormVerify` checks the six 2018 sou
 
 ## 生成式核验入口
 
-`scripts/norm_verify_registrations.json` 显式登记模型回归函数及其真实数据参数。调用装配由 `scripts/build_norm_verify.py` 按法律归属生成到各部门 NormVerify 模块，`CnLaw/Generated/NormVerify.lean` 只汇集导入；宪法七组涉及版次选择的见证在 `Tests/Constitution/NormWitnesses.lean`，其余仍在 `scripts/norm_verify_witnesses.lean`。前者可独立编译，三个法源缩写须与登记的模型来源一致。普通模型无需为生成入口写新的手工模块。更新命令为 `python3 scripts/build_norm_verify.py`，`python3 scripts/build_norm_verify.py --check` 检验可重复性，`lake build CnLaw.Generated.NormVerify` 执行全部核验。advisory 脚本检查生成结果，默认生产入口及必需 CI 维持原边界。
+`scripts/norm_verify_registrations.json` 显式登记模型回归函数及其真实数据参数。调用装配由 `scripts/build_norm_verify.py` 按法律归属生成到各部门 NormVerify 模块，`CnLaw/Generated/NormVerify.lean` 只汇集导入；宪法七组涉及版次选择的见证在 `tests/semantics/constitution/NormWitnesses.lean`，其余仍在 `scripts/norm_verify_witnesses.lean`。前者可独立编译，三个法源缩写须与登记的模型来源一致。普通模型无需为生成入口写新的手工模块。更新命令为 `python3 scripts/build_norm_verify.py`，`python3 scripts/build_norm_verify.py --check` 检验可重复性，`lake build CnLaw.Generated.NormVerify` 执行全部核验。advisory 脚本检查生成结果，默认生产入口及必需 CI 维持原边界。
 
 生成核验叶模块的归属：
 
@@ -127,7 +127,7 @@ Art. 89(7–12): `lake build CnLaw.Generated.NormVerify` checks the six 2018 sou
 
 现有立法法等生成法条模块位于模型的上游（例如 Semantics/Constitutional/Legislation/Authority 导入 Generated/Constitutional/LegislationLaw）。核验叶模块位于模型下游，因此单独生成以避免循环导入。每个回归调用及审查过的证明段在登记中有唯一归属。
 
-核验生成入口的保留性：`scripts/tests/fixtures/norm_verify_required_regressions.json` 保存已审查的函数及完整参数登记基线，生成器逐项检查其仍在当前登记中（允许按法律重新归属，也允许新增核验）。移除或改变已审查调用须同步审查基线；不能仅凭生成文件新鲜度通过。生成的每组回归要求结果列表非空且每项为真。仍由独立 advisory 构建执行。
+核验生成入口的保留性：`data/norm_verify_required_regressions.json` 保存已审查的函数及完整参数登记基线，生成器逐项检查其仍在当前登记中（允许按法律重新归属，也允许新增核验）。移除或改变已审查调用须同步审查基线；不能仅凭生成文件新鲜度通过。生成的每组回归要求结果列表非空且每项为真。仍由独立 advisory 构建执行。
 
 ### 模型作者接口试点：宪法第96条第二款
 
@@ -268,7 +268,7 @@ def standingCommitteeScope : CnLaw.LegalModel.ScopeBinding Level where
 
 最后25项既有绑定分布在 Personnel、ListedPowers、CommitteeWork、DeputyMandate、DeputyProtection、LegislativePowers、MotionsAndQuestions、SupervisionCommissions 八个专题。将其关联到具体款项、解释范围与原有计算值；不改变实际计算函数。原来的148项降为147项是第7批将第89条第15项的重复范围/批准行为绑定归并为同一联合模型，并非漏掉一项法律判断。当前147/147项绑定有结构完整解释，132/132项标记法律判断及75/75种标记表示类型有解释关联。115项直接 LegalModel；32项既有已解释绑定仍使用迁移包装，未声称旧包装已全部撤除。自动发现的25组283项独立回归已通过；99项待审核、23项待来源/版本，均非一致结论。具体解释的权威、适用及竞争读法仍由证据解决。
 
-七类对照的可定位入口（分见 `scripts/norm_verify_witnesses.lean` 与 `Tests/Constitution/NormWitnesses.lean`，由 `lake build CnLaw.Generated.NormVerify CnLawNormVerify` 执行）：
+七类对照的可定位入口（分见 `scripts/norm_verify_witnesses.lean` 与 `tests/semantics/constitution/NormWitnesses.lean`，由 `lake build CnLaw.Generated.NormVerify CnLawNormVerify` 执行）：
 
 | 类别 | 真实 Norm 输入 | 合成改动或独立负控 | 历史/缺证限制 |
 |---|---|---|---|

@@ -36,7 +36,7 @@ docs/ (人类文档：指南、映射、专题、研究、复核、运维、工�
 | `docs/` | lowercase | 全仓面向人类阅读的文档、映射、专题、研究、复核、运维与审计报告 | `.md`（按子目录分工） | 人类维护（`docs/reports/`、`legal-mapping.md` 与 `STATUS.md` 自动区由脚本生成） |
 | `site/` | lowercase | 面向公众与法学界的双语静态官网（`lean-cn-law.com`） | HTML / CSS / JS / 静态资源 | `scripts/build_site.py` 生成；`v0.1`/`v0.2.0` 归档不可篡改 |
 | `scripts/` | lowercase | Python 工程驱动、校验门禁、生成管线与工具单测（`scripts/tests/`） | `.py` / `.sh` / 配置 + 唯一 `README.md` | 工程与内核维护；禁新增 `.lean`、除 `README.md` 外禁 `.md` |
-| `tests/` | lowercase | 非 Lake 库的 Lean 回归测试与测试样本（`semantics/`、`judgments/`、`fixtures/`） | `.lean` 及配套测试样本 | 人工编写；严禁与大写 `Tests/` 并存 |
+| `tests/` | lowercase | 非 Lake 库的 Lean 回归测试与测试样本（`semantics/`、`judgments/`、`fixtures/`） | `.lean` 及配套测试样本 | 人工编写；全仓仅保留小写 `tests/`（历史大写 `Tests/` 已并入，不得再建） |
 | `.vscode/` | 编辑器配置 | 可选的 Lean 工作区与扩展推荐 | 仅共享配置、说明和推荐清单 | 不放个人路径和凭据 |
 | `tools/` | 独立实验工具 | 句法试验、关系分析与本地预览 | 按工具分目录，入口及说明放在一起 | 不作为生产库导入或正式语义输入 |
 | `.github/` | 平台保留 | GitHub 平台识别的自动化工作流与社区健康元数据 | 仅 `CODEOWNERS`、`PULL_REQUEST_TEMPLATE.md`、`ISSUE_TEMPLATE/`、`workflows/`、`actions/` | 治理与 CI 团队维护；禁放业务或运维 `.md` |
@@ -62,7 +62,7 @@ docs/ (人类文档：指南、映射、专题、研究、复核、运维、工�
 | `docs/research/` | 实证研究文稿 | 阶段性学术研究报告与复现说明 |
 | `docs/en/` | 英文读者镜像 | 面向外部人类读者的英文指南、映射、专题与状态页 |
 
-`docs/` 与 `docs/en/` 根目录仅保留既有的仓库级核心手册与兼容入口，通过棘轮禁止继续新增扁平 `.md`。
+`docs/` 与 `docs/en/` 根目录仅保留既有的仓库级核心手册与兼容入口，通过棘轮禁止继续新增扁平 `.md`。`docs/` 根已有同名文件时，允许新增对应的 `docs/en/` 英文译文。
 
 ### 为什么测试分在 `tests/` 与 `scripts/tests/` 两处
 
