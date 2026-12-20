@@ -466,15 +466,15 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",59,0,"3","全国人民代表大会代表名额和代表产生办法由法律规定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»"],"spans":[[0,24]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"1","全国人民代表大会每届任期五年。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"1","全国人民代表大会每届任期五年。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","全国人民代表大会任期届满的两个月以前，全国人民代表大会常务委员会必须完成下届全国人民代表大会代表的选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,51]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","全国人民代表大会任期届满的两个月以前，全国人民代表大会常务委员会必须完成下届全国人民代表大会代表的选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»"],"spans":[[0,51]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","全国人民代表大会任期届满的两个月以前，全国人民代表大会常务委员会必须完成下届全国人民代表大会代表的选举。如果遇到不能进行选举的非常情况，由全国人民代表大会常务委员会以全体组成人员的三分之二以上的多数通过，可以推迟选举，延长本届全国人民代表大会的任期。在非常情况结束后一年内，必须完成下届全国人民代表大会代表的选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,51],[52,67],[68,101],[102,108],[109,124],[125,156]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","全国人民代表大会任期届满的两个月以前，全国人民代表大会常务委员会必须完成下届全国人民代表大会代表的选举。如果遇到不能进行选举的非常情况，由全国人民代表大会常务委员会以全体组成人员的三分之二以上的多数通过，可以推迟选举，延长本届全国人民代表大会的任期。在非常情况结束后一年内，必须完成下届全国人民代表大会代表的选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»"],"spans":[[0,51],[52,67],[68,101],[102,108],[109,124],[125,156]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","在非常情况结束后一年内，必须完成下届全国人民代表大会代表的选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","在非常情况结束后一年内，必须完成下届全国人民代表大会代表的选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»"],"spans":[[0,31]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","如果遇到不能进行选举的非常情况，由全国人民代表大会常务委员会以全体组成人员的三分之二以上的多数通过，可以推迟选举，延长本届全国人民代表大会的任期。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,15],[16,49],[50,56],[57,72]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","如果遇到不能进行选举的非常情况，由全国人民代表大会常务委员会以全体组成人员的三分之二以上的多数通过，可以推迟选举，延长本届全国人民代表大会的任期。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»"],"spans":[[0,15],[16,49],[50,56],[57,72]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,33]],"unmappedClauses":[]}
 
