@@ -396,7 +396,7 @@ formalized_article article1
       | NOUN "制度" =>
           model_word root_field classification : (ObjectId × ObjectId) :=
                 ⟨⟨"cn.constitution.socialistSystem"⟩, stateNature.ideology⟩
-              exposes fundamentalSystem.model.Shape.classification =>
+              exposes =>
               { explanation := "具体制度是否符合条件，由「社会主义制度」短语的解释按时点核查。"
                 value := (.term classification)
                 scopeFacets := [⟨"概念范围", "此处保留归类条件；是否符合，要对具体对象核对。"⟩] }
@@ -724,6 +724,35 @@ private def ban := "禁止任何组织或者个人破坏社会主义制度。"
 private def rows := article1.reviewProjection.sentences
 
 #guard rows.length == 19
+
+example : fundamentalSystem.classificationRef.field.name =
+    ``fundamentalSystem.model.Shape.classification := rfl
+
+private def classificationReference := fundamentalSystem.classificationRef
+private def systemRows := rows.filter (·.source.quotation == system)
+
+#guard systemRows.length == 6 && systemRows.all fun row =>
+  (classificationReference.resolve? row.source).any fun use =>
+    use.target == row.source && use.value == fundamentalSystem.classification
+
+-- Put the declaration on the other occurrence of the same word.
+private def misplacedClassification : ClauseTree LegalModel.ReviewTypeBinding :=
+  RoseTree.map (fun label => match label with
+  | .terminal category token =>
+    if category.anchor.any (·.slot == `classification) then
+      .terminal { category with fields := [] } token
+    else if token.text == "制度" then
+      .terminal { category with fields := [classificationReference.field.name] } token
+    else label
+  | _ => label) fundamentalSystem.syntax
+
+#guard
+  let field := classificationReference.field
+  let wrong := misplacedClassification.bindField ⟨`classification, .nominal⟩ field
+    fundamentalSystem.model classificationReference.targets
+  ClauseTree.grammar misplacedClassification == ClauseTree.grammar fundamentalSystem.syntax &&
+    (misplacedClassification.values.filter (fun label => label.cat.fields.contains field.name)).length == 1 &&
+    systemRows.all fun row => (wrong.resolve? row.source).isNone
 
 -- Six actual projections. The common root keys carry unchanged clauses.
 -- The new sentence needs its own mark even though the paragraph survives.

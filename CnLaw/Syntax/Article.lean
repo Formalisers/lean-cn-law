@@ -2624,8 +2624,11 @@ abbrev composedFieldAt {Field : Type → Type} (_ : (Instant : Type) → Field I
 declare_syntax_cat articleNodeRole
 syntax "root_field" : articleNodeRole
 syntax "root_time_field" : articleNodeRole
+declare_syntax_cat articleFieldExposure
+syntax " exposes " (ident)? : articleFieldExposure
+
 syntax (name := articleModelWord) "model_word " (articleNodeRole)? ident " : " term " := " term:max
-  (" at_slot " term:max)? (" exposes " ident)? (" as_value " ident)? " => " term : term
+  (" at_slot " term:max)? (articleFieldExposure)? (" as_value " ident)? " => " term : term
 
 syntax (name := articleModelPhrase) "model_phrase " (articleNodeRole)? ident (" : " term)?
   " := " term:max ("," term:max)? " => " term : term
@@ -2692,11 +2695,18 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
       (words.push ⟨name, bound, ty, value, some role, none, none, none⟩)
   if tree.isOfKind `CnLaw.Syntax.articleModelWord then
     let `(model_word $[$role:articleNodeRole]? $name:ident : $ty:term := $value:term
-          $[at_slot $anchor:term]? $[exposes $field:ident]?
+          $[at_slot $anchor:term]? $[$exposure:articleFieldExposure]?
           $[as_value $arg:ident]? => $render:term) := (⟨tree⟩ : TSyntax `term) |
       Macro.throwErrorAt tree "invalid named model word"
     let bound := mkIdentFrom name (mapping ++ name.getId)
     let arg := arg.getD name
+    let field ← exposure.mapM fun spec => do
+      let `(articleFieldExposure| exposes $[$field:ident]?) := spec |
+        Macro.throwErrorAt spec "expected a field exposure"
+      if let some field := field then return field
+      unless role.any (fun r => r.raw[0].getAtomVal == "root_field") do
+        Macro.throwErrorAt spec "bare exposes requires a root_field"
+      return mkIdentFrom name ((mapping.str "model").str "Shape" ++ name.getId)
     -- AI: The node header already carries the original text and native lexical
     -- category. A typed value can supply just its review fields.
     let render ← match render with
@@ -3182,7 +3192,7 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
 
 private partial def selectedWordIds (s : Syntax) : Array (TSyntax `ident) :=
   if let `(model_word $[$_:articleNodeRole]? $id:ident : $_:term := $_:term
-      $[at_slot $_:term]? $[exposes $_:ident]? $[as_value $_:ident]? => $_:term) :=
+      $[at_slot $_:term]? $[$_:articleFieldExposure]? $[as_value $_:ident]? => $_:term) :=
       (⟨s⟩ : TSyntax `term) then #[id]
   else s.getArgs.flatMap selectedWordIds
 
