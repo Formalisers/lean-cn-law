@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
@@ -12,7 +11,6 @@ namespace CnLaw.Semantics.Constitution.CivicEducation
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article24
   retained_from .enacted1982
@@ -218,7 +216,7 @@ formalized_article article24
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家提倡爱祖国、爱人民、爱劳动、爱科学、爱社会主义的公德，在人民中进行爱国主义、集体主义和国际主义、共产主义的教育，进行辩证唯物主义和历史唯物主义的教育，反对资本主义的、封建主义的和其他的腐朽思想。
-  | S civicAdvocacy source
+  | S civicAdvocacy source 24 "2"
       ({ conclusion := "国家提倡公德、开展教育并反对腐朽思想；2018 年在同一句增列核心价值观的倡导。"
          scopeNote := "在人民中就近限定第一组教育；第二组独立取证。反对思想不直接设定个人禁令或制裁。"
          value := do
@@ -484,6 +482,7 @@ formalized_article article24
 end CnLaw.Semantics.Constitution.CivicEducation
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution

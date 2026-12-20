@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
@@ -182,6 +181,7 @@ formalized_article article55
 end CnLaw.Semantics.Constitution.DefenseAndService
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«055-DefenseAndService»
 import CnLawNational.N.Constitution.S001.Part001
 

@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»
@@ -15,7 +14,6 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.LegalModel CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Semantics.Constitution.EconomicOrder
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article11
   retained_from .enacted1982
@@ -306,7 +304,8 @@ formalized_article article11
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保护个体经济的合法的权利和利益。
-  | S protectRights source
+  | S protectRights source 11 "1" retained_from .enacted1982 through .amended1993
+      source 11 "2" retained_from .amended1999
       ({ conclusion := "保护当版所列经济的合法权利和利益。",
          scopeNote := "旧版首款第二句仅列个体；1999 年移到第二款并列私营，2004 年扩至其他非公有制经济；权利和利益历版都分别核证。",
          value := do
@@ -681,7 +680,7 @@ formalized_article article11
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家鼓励、支持和引导非公有制经济的发展，并对非公有制经济依法实行监督和管理。
-  | S promoteAndSupervise source
+  | S promoteAndSupervise source 11 "2"
       ({ conclusion := "国家促进非公有制经济发展，依法监督和管理非公有制经济。",
          scopeNote := "同一主体，两支分别取证。依法只限定监督和管理，不能用引导代替管理。",
          value := return fun (inScope : FactStatus) (who : OrgId) (nonPublic : ObjectId → FactStatus)
@@ -796,6 +795,7 @@ formalized_article article11
 end CnLaw.Semantics.Constitution.NonPublicEconomy
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Objects CnLaw.Semantics.Constitution

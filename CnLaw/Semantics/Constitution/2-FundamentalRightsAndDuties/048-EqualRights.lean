@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»
 
@@ -292,6 +291,7 @@ formalized_article article48
 end CnLaw.Semantics.Constitution.EqualRights
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»
 import CnLawNational.N.Constitution.S001.Part001
 

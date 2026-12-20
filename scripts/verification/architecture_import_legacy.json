@@ -1346,136 +1346,16 @@
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»": [
       "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization"
     ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«018-ForeignInvestment»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«020-ScienceAndTechnology»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«021-HealthAndSports»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeritage»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«023-ProfessionalTalent»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«024-CivicEducation»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«026-Environment»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«027-PublicService»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«028-PublicOrder»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefense»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.Editions"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
     ],
     "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»": [
       "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"
     ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
     "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"
     ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«045-MaterialAssistance»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«050-OverseasChinese»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«051-ExerciseLimits»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«052-UnityDuties»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«053-CivicDuties»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«054-Motherland»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«055-DefenseAndService»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«056-TaxDuty»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
     "CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"
     ],
     "CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»": [

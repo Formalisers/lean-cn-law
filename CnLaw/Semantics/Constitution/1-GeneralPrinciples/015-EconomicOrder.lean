@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
@@ -14,14 +13,13 @@ namespace CnLaw.Semantics.Constitution.EconomicOrder
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
 formalized_article article15
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜国家在社会主义公有制基础上实行计划经济。
-  | S establishSystem source
+  | S establishSystem source 15 "1"
       ({ conclusion := "国家实行当版规定的经济体制。",
          scopeNote := "旧版计划经济的制度基础不能自动套用于 1993 年的新句。",
          value := do
@@ -267,7 +265,8 @@ formalized_article article15
     | PUNCT "。"
 
   -- AI 层级原文：句子｜禁止任何组织或者个人扰乱社会经济秩序，破坏国家经济计划。
-  | S prohibitDisorder source
+  | S prohibitDisorder source 15 "2" retained_from .enacted1982 through .amended1988
+      source 15 "3" retained_from .amended1993
       ({ conclusion := "禁止任一类主体扰乱社会经济秩序，旧版另列破坏国家经济计划。",
          scopeNote := "新版「依法」约束国家的禁止，不把法条写成针对行为人另加的动作条件。",
          value := do
@@ -381,6 +380,7 @@ formalized_article article15
 end CnLaw.Semantics.Constitution.EconomicOrder
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution

@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«025-PopulationPolicy»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»
@@ -292,6 +291,7 @@ formalized_article article49
 end CnLaw.Semantics.Constitution.FamilyProtection
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»
 import CnLawNational.N.Constitution.S001.Part001
 

@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»
@@ -17,7 +16,6 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.StateEnterprise
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article42
   retained_from .enacted1982
@@ -284,7 +282,7 @@ formalized_article article42
                 ability person capacityPossession capacityLabor)) => node }
     | PUNCT "。"
   -- AI 层级原文：句子｜国营企业和城乡集体经济组织的劳动者都应当以国家主人翁的态度对待自己的劳动。
-  | S conductAtWork source
+  | S conductAtWork source 42 "3"
       ({ conclusion := "核当版两类组织劳动者对待本人劳动的态度。",
          scopeNote := "1993 年国营改国有。组织性质和劳动关系分别取证，不从职责推定履行。",
          value := do
@@ -555,6 +553,7 @@ formalized_article article42
 end CnLaw.Semantics.Constitution.LaborAndEmployment
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»
 import CnLawNational.N.Constitution.S001.Part001
 import CnLaw.Syntax.SharedAdjunct

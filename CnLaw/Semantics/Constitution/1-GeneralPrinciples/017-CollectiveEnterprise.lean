@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
@@ -11,7 +10,6 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem
 namespace CnLaw.Semantics.Constitution.CollectiveEnterprise
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.StateEnterprise
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
@@ -20,7 +18,7 @@ formalized_article article17
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜集体经济组织在接受国家计划指导和遵守有关法律的前提下，有独立进行经济活动的自主权。
-  | S economicAutonomy source
+  | S economicAutonomy source 17 "1"
       ({ conclusion := "符合当版所列条件的集体经济组织有独立进行经济活动的自主权。",
          scopeNote := "1993 年删除接受国家计划指导的前提；保留须遵守有关法律。",
          value := do
@@ -148,7 +146,7 @@ formalized_article article17
     | PUNCT "。"
 
   -- AI 层级原文：句子｜集体经济组织依照法律规定实行民主管理，由它的全体劳动者选举和罢免管理人员，决定经营管理的重大问题。
-  | S democraticGovernance source
+  | S democraticGovernance source 17 "2"
       ({ conclusion := "集体经济组织实行民主管理；选举、罢免与重大决策的行动者和限定按各版查证。",
          scopeNote := "旧版明列全体劳动者。新版不从本文直接确定参加主体，也不以引文位置代替法律依据。",
          value := do
@@ -351,6 +349,7 @@ formalized_article article17
 end CnLaw.Semantics.Constitution.CollectiveEnterprise
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«017-CollectiveEnterprise»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution

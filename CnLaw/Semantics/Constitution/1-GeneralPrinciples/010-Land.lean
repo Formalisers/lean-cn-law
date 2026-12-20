@@ -1,5 +1,4 @@
 import CnLaw.Kernel.LegalModel.NormProjection
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 
@@ -13,7 +12,6 @@ namespace CnLaw.Semantics.Constitution.Land
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.CollectiveEconomy (boundedRuralRights)
 
 formalized_article article10
@@ -266,7 +264,7 @@ formalized_article article10
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家为了公共利益的需要，可以依照法律规定对土地实行征用。
-  | S acquireLand source
+  | S acquireLand source 10 "3"
       ({ conclusion := "国家为公共利益需要，可以依法对土地实行当版列明的取得方式。",
          scopeNote := "2004 年版起须给予补偿；不从本款推断具体主管机关、程序完成或补偿数额。",
          value := do
@@ -391,7 +389,7 @@ formalized_article article10
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何组织或者个人不得侵占、买卖、出租或者以其他形式非法转让土地。
-  | S prohibitLandTransfer source
+  | S prohibitLandTransfer source 10 "4"
       ({ conclusion := "禁止侵占、买卖及其他形式的非法土地转让；1982 年版另列出租。",
          scopeNote := "删去单列出租不等于授权所有出租；使用权转让与土地出售有别。",
          value := do
@@ -655,6 +653,7 @@ formalized_article article10
 end CnLaw.Semantics.Constitution.Land
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»

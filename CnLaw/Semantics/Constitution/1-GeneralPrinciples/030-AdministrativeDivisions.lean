@@ -1,6 +1,5 @@
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.Objects
 import CnLaw.Kernel.Organization
 import CnLaw.Kernel.Norm
@@ -534,6 +533,7 @@ example : ethnicAutonomousAreas.contains .ethnicTownship = false := by decide
 end CnLaw.Semantics.Constitution.LocalOrgans
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution

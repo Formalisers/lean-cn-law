@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»
@@ -13,7 +12,6 @@ namespace CnLaw.Semantics.Constitution.PrivateProperty
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.Land
 open CnLaw.Semantics.Constitution.PublicProperty (inviolability)
 
@@ -180,7 +178,7 @@ formalized_article article13
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家依照法律规定保护公民的私有财产的继承权。
-  | S protectInheritance source
+  | S protectInheritance source 13 "2"
       ({ conclusion := "国家依法保护公民财产相关的权利。旧版此句专指继承权，新版并列私有财产权与继承权。",
          scopeNote := "旧版私有财产限定继承权，新版它只在财产权一支内。不据本款决定具体继承人或份额。",
          value := do
@@ -489,6 +487,7 @@ formalized_article article13
 end CnLaw.Semantics.Constitution.PrivateProperty
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution

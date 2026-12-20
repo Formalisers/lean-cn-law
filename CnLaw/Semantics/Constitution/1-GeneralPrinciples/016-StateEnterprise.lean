@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 /-!
@@ -11,13 +10,12 @@ namespace CnLaw.Semantics.Constitution.StateEnterprise
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 formalized_article article16
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜国营企业在服从国家的统一领导和全面完成国家计划的前提下，在法律规定的范围内，有经营管理的自主权。
-  | S operateAutonomously source
+  | S operateAutonomously source 16 "1"
       ({ conclusion := "在法定范围内，旧版规定附前提的经营管理自主权，1993 年起明定自主经营权。",
          scopeNote := "1993 年删除服从统一领导和全面完成国家计划这两项列明前提，不代表其他法律不设约束。",
          value := do
@@ -197,7 +195,7 @@ formalized_article article16
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国营企业依照法律规定，通过职工代表大会和其他形式，实行民主管理。
-  | S democraticManagement source
+  | S democraticManagement source 16 "2"
       ({ conclusion := "当版所指企业通过职工代表大会和其他形式依法实行民主管理。",
          scopeNote := "方式开放。这里只核某项方式是否适用，不由一项成立推得企业已全面履行职责。",
          value := do
@@ -306,6 +304,7 @@ formalized_article article16
 end CnLaw.Semantics.Constitution.StateEnterprise
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterprise»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
