@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Deterministic unified 2-bucket defect ledger engine for LEAN-CHINA-LAW.
+"""Deterministic unified defect ledger engine for LEAN-CHINA-LAW.
 
-Ingests and deduplicates all 7 defect discovery channels into exactly two
-public review buckets:
+Ingests and deduplicates all 7 defect discovery channels into two initial
+review buckets. A review decision can move an entry into a third bucket:
   1. `confirmed`            (已人工复核实锤 — doctrinally adjudicated items)
   2. `candidate_to_review`  (机器筛出待人工复核 — deduplicated machine-screened
                              candidates awaiting human legal review, each tagged
                              with `has_lean_proof`, exact Lean module/theorems,
                              department, verbatim quote, and review links)
+  3. `resolved_false_positive` (已排除误报 — reviewed and dismissed)
 
 The 7 ingested channels are:
   1. `core_deep_audit`        — results/faults.json (results/summary.json)
@@ -2647,8 +2648,106 @@ def _apply_review_decisions(root: Path, entries: list[dict[str, Any]]) -> None:
             entry["adjudication"] = adjudication
 
 
+BUCKET_SORT_RANK: dict[str, int] = {
+    "confirmed": 0,
+    "candidate_to_review": 1,
+    "resolved_false_positive": 2,
+}
+
+
+def _apply_review_decisions(root: Path, entries: list[dict[str, Any]]) -> None:
+    """Apply validated human legal-review decision events from review_events.jsonl.
+
+    Offline checks validate the fields, not the identity or authority of the
+    reviewer. Maintainers must check attribution against the source comment.
+    Only explicit ``kind == "decision"`` events with a named reviewer,
+    source comment reference, rationale, and valid 4-way
+    ``disposition`` advance ledger buckets. Opinions, claims, objections, and
+    revisions never change adjudication status.
+    """
+    from review_ledger import event_source_url, read_lines, validate_event_shape
+
+    events_path = root / "results" / "national_300_semantic_audit" / "review_events.jsonl"
+    if not events_path.is_file():
+        return
+    events = read_lines(events_path)
+    decisions: list[dict[str, Any]] = []
+    for event in events:
+        validate_event_shape(event)
+        if event["kind"] == "decision":
+            decisions.append(event)
+    if not decisions:
+        return
+
+    sem_by_id: dict[str, dict[str, Any]] = {}
+    primary_by_id: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        primary_by_id[entry["primary_id"]] = entry
+        for sid in entry["source_ids"]:
+            if sid["channel"] == "national_semantic_300":
+                sem_by_id[sid["id"]] = entry
+
+    seen_event_keys: set[tuple[str, int, int | None]] = set()
+    decided_by_entry: dict[str, str] = {}
+    for event in decisions:
+        disposition = event["disposition"]
+        for cid in event["ids"]:
+            dedup_key = (cid, event["comment"], event.get("pr"))
+            if dedup_key in seen_event_keys:
+                raise ValueError(f"Duplicate decision event: {dedup_key}")
+            seen_event_keys.add(dedup_key)
+
+            entry = sem_by_id.get(cid) or primary_by_id.get(cid)
+            if entry is None:
+                raise ValueError(f"Decision event references unknown ledger candidate: {cid}")
+
+            expected_issue = DEPARTMENT_META.get(entry["department"], {}).get("issue_number")
+            if expected_issue != event["issue"]:
+                raise ValueError(
+                    f"Decision event issue #{event['issue']} does not match department {entry['department']} "
+                    f"(#{expected_issue}) for {cid}"
+                )
+
+            if disposition == "legislativeDefect" and not event.get("pr") and not entry["has_lean_proof"]:
+                raise ValueError(
+                    f"Confirming legislativeDefect without an existing Lean proof requires a reviewed PR: {cid}"
+                )
+
+            if entry["review_bucket"] == "confirmed" and "adjudication" not in entry:
+                if entry.get("taxonomy") != disposition:
+                    raise ValueError(
+                        f"Decision disposition {disposition!r} conflicts with confirmed core taxonomy "
+                        f"{entry.get('taxonomy')!r} for {entry['id']}"
+                    )
+
+            prev_disposition = decided_by_entry.get(entry["id"])
+            if prev_disposition is not None and prev_disposition != disposition:
+                raise ValueError(
+                    f"Conflicting decision dispositions for {entry['id']}: "
+                    f"{prev_disposition!r} vs {disposition!r}"
+                )
+            decided_by_entry[entry["id"]] = disposition
+
+            if disposition == "falsePositive":
+                entry["review_bucket"] = "resolved_false_positive"
+                entry["taxonomy"] = "falsePositive"
+            else:
+                entry["review_bucket"] = "confirmed"
+                entry["taxonomy"] = disposition
+
+            adjudication: dict[str, Any] = {
+                "disposition": disposition,
+                "reviewer": event["reviewer"].strip(),
+                "note": event["note"].strip(),
+                "source_url": event_source_url(event),
+            }
+            if "pr" in event:
+                adjudication["pr"] = event["pr"]
+            entry["adjudication"] = adjudication
+
+
 def build_ledger(root: Path = ROOT, *, include_source_proofs: bool = False) -> dict[str, Any]:
-    """Build the complete deduplicated 2-bucket defect ledger deterministically."""
+    """Build the complete deduplicated defect ledger deterministically."""
     from review_ledger import apply_proof_scopes
 
     shard_bundle = load_and_validate_defect_shards(root)
@@ -3428,11 +3527,11 @@ def render_ledger_json(root: Path = ROOT) -> str:
 
 
 def check_topic_ledger(root: Path = ROOT, *, base: str | None = None) -> int:
-    """Validate unified 2-bucket ledger generation deterministically in isolation.
+    """Validate unified ledger generation deterministically in isolation.
 
     Topic PRs do not need to edit ``results/unified_defects_ledger.json`` (post-merge
     ``sync-status.yml`` refreshes it centrally). Always verifies deterministic build and
-    the exact 2-bucket partition invariant; when ``base`` is given, rejects stale partial
+    the partition into confirmed, pending, and dismissed entries; when ``base`` is given, rejects stale partial
     edits to ``results/unified_defects_ledger.json``.
     """
     out_path = root / LEDGER_OUTPUT_REL

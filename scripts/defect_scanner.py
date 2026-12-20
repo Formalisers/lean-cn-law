@@ -4536,16 +4536,21 @@ def _verify_legacy_1to1_match(
     target_new: dict[str, Any],
     st_report: dict[str, Any],
     st_input: StatuteScanInput | None,
+    prior_st_input: StatuteScanInput | None = None,
 ) -> tuple[bool, str]:
     """Verify whether a legacy pre-paragraph finding has positive provenance evidence matching `target_new`.
 
     A single surviving hit in `scan_payload` does NOT prove it is the same paragraph as `old_f`
     (for instance, paragraph 1 may have been amended or stopped matching while paragraph 2 still
-    shares the same legacy parameter hash). Automatic 1-to-1 inheritance (`legacy_ids` + proof
-    transfer) requires:
+    shares the same legacy parameter hash, or a short legacy quote fragment once shared by both
+    paragraphs may now appear only in paragraph 2 after paragraph 1 was reworded). Automatic
+    1-to-1 inheritance (`legacy_ids` + proof transfer) requires:
     1. Known, complete scan scope (unfiltered statute scan with explicit article `paragraph_count`).
     2. Matching `law_id` and `articles` between `old_f` and `target_new`.
-    3. Non-empty verbatim `old_f["quote"]` aligning with `target_new["quote"]`.
+    3. Non-empty verbatim `old_f["quote"]` that covers the full current candidate quote
+       (`old_joined == new_norm` or `new_norm` contained in a legacy quote segment); a shorter
+       fragment is accepted ONLY when `prior_st_input` is explicitly provided and proves the
+       fragment also uniquely located `target_new["paragraphs"]` in the prior edition.
     4. Unique paragraph provenance: when `target_new` is paragraph-scoped, either full statute text
        proves `old_f["quote"]` appears in `target_new["paragraphs"]` and in no other active
        paragraph of the article, or the article is known to have exactly 1 paragraph (`paragraph_count == 1`).
@@ -4591,52 +4596,69 @@ def _verify_legacy_1to1_match(
         return False, "legacy quote is too short to establish source provenance"
 
     old_joined = "".join(old_segs)
-    quote_aligned = (
-        old_joined == new_norm
-        or any(new_norm in seg for seg in old_segs)
-        or all(seg in new_norm for seg in old_segs)
-    )
-    if not quote_aligned:
+    covers_full_candidate = old_joined == new_norm or any(new_norm in seg for seg in old_segs)
+    is_partial_fragment = (not covers_full_candidate) and all(seg in new_norm for seg in old_segs)
+    if not covers_full_candidate and not is_partial_fragment:
         return False, "legacy quote does not match current candidate quote"
+    if is_partial_fragment and prior_st_input is None:
+        return (
+            False,
+            "partial legacy quote fragment cannot prove original paragraph provenance without prior-edition statute text",
+        )
+
+    def _check_unique_in_article(art_rec: ArticleRecord, target_paras: list[str], label: str) -> tuple[bool, str]:
+        active_paras = [pno for pno, pst in art_rec.paragraphs if pst == "inForce"]
+        if not active_paras:
+            return False, f"article {akey0} has no active paragraphs in {label}"
+        para_norms = {pno: _norm_quote_ws(art_rec.paragraph_text(pno)) for pno in active_paras}
+        if len(target_paras) == 1:
+            tp = target_paras[0]
+            matched_paras = [
+                pno for pno in active_paras if all(seg in para_norms[pno] for seg in old_segs)
+            ]
+            if matched_paras != [tp]:
+                if tp not in matched_paras:
+                    return False, f"legacy quote does not appear in paragraph {tp} of article {akey0} ({label})"
+                return (
+                    False,
+                    f"legacy quote matches multiple active paragraphs ({matched_paras}) in {label} and cannot uniquely locate paragraph {tp}",
+                )
+        else:
+            tp_set = set(target_paras)
+            if not tp_set <= set(active_paras):
+                return False, f"target paragraphs {target_paras} not all active in article {akey0} ({label})"
+            for seg in old_segs:
+                seg_hits = [pno for pno in active_paras if seg in para_norms[pno]]
+                if not seg_hits or not any(pno in tp_set for pno in seg_hits):
+                    return False, f"legacy quote segment does not appear in target paragraphs {target_paras} ({label})"
+            non_target_full = [
+                pno
+                for pno in active_paras
+                if pno not in tp_set and all(seg in para_norms[pno] for seg in old_segs)
+            ]
+            if non_target_full:
+                return (
+                    False,
+                    f"legacy quote also matches non-target paragraph(s) {non_target_full} ({label})",
+                )
+        return True, ""
 
     target_paras = [str(p).strip() for p in (target_new.get("paragraphs") or ()) if str(p).strip()]
+    if prior_st_input is not None:
+        prior_art_rec = prior_st_input.by_key.get(akey0)
+        if prior_art_rec is None:
+            return False, f"article {akey0} missing from prior-edition statute text"
+        if target_paras:
+            ok_prior, reason_prior = _check_unique_in_article(prior_art_rec, target_paras, "prior edition")
+            if not ok_prior:
+                return False, reason_prior
+
     if target_paras:
         art_rec = st_input.by_key.get(akey0) if st_input is not None else None
         if art_rec is not None:
-            active_paras = [pno for pno, pst in art_rec.paragraphs if pst == "inForce"]
-            if not active_paras:
-                return False, f"article {akey0} has no active paragraphs in statute input"
-            para_norms = {pno: _norm_quote_ws(art_rec.paragraph_text(pno)) for pno in active_paras}
-            if len(target_paras) == 1:
-                tp = target_paras[0]
-                matched_paras = [
-                    pno for pno in active_paras if all(seg in para_norms[pno] for seg in old_segs)
-                ]
-                if matched_paras != [tp]:
-                    if tp not in matched_paras:
-                        return False, f"legacy quote does not appear in paragraph {tp} of article {akey0}"
-                    return (
-                        False,
-                        f"legacy quote matches multiple active paragraphs ({matched_paras}) and cannot uniquely locate paragraph {tp}",
-                    )
-            else:
-                tp_set = set(target_paras)
-                if not tp_set <= set(active_paras):
-                    return False, f"target paragraphs {target_paras} not all active in article {akey0}"
-                for seg in old_segs:
-                    seg_hits = [pno for pno in active_paras if seg in para_norms[pno]]
-                    if not seg_hits or not any(pno in tp_set for pno in seg_hits):
-                        return False, f"legacy quote segment does not appear in target paragraphs {target_paras}"
-                non_target_full = [
-                    pno
-                    for pno in active_paras
-                    if pno not in tp_set and all(seg in para_norms[pno] for seg in old_segs)
-                ]
-                if non_target_full:
-                    return (
-                        False,
-                        f"legacy quote also matches non-target paragraph(s) {non_target_full}",
-                    )
+            ok_cur, reason_cur = _check_unique_in_article(art_rec, target_paras, "current edition")
+            if not ok_cur:
+                return False, reason_cur
         else:
             if para_count != 1 or target_paras != ["1"]:
                 return (
@@ -4653,6 +4675,7 @@ def _migrate_finding_shard_with_report(
     scan_payload: dict[str, Any],
     *,
     statute_inputs: dict[str, StatuteScanInput] | None = None,
+    prior_statute_inputs: dict[str, StatuteScanInput] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
     """Migrate a pre-paragraph `cnlaw.defect_findings_shard.v1` shard onto paragraph-qualified finding IDs.
 
@@ -4764,8 +4787,16 @@ def _migrate_finding_shard_with_report(
             new_fid = mapped_new_ids[0]
             target_new = fresh_by_id[new_fid]
             st_report = new_id_to_statute[new_fid]
-            st_input = st_input_map.get(str(st_report["law_id"]))
-            verified, reason = _verify_legacy_1to1_match(old_f, target_new, st_report, st_input)
+            lid_cur = str(st_report["law_id"])
+            st_input = st_input_map.get(lid_cur)
+            prior_st_input = (prior_statute_inputs or {}).get(lid_cur)
+            verified, reason = _verify_legacy_1to1_match(
+                old_f,
+                target_new,
+                st_report,
+                st_input,
+                prior_st_input=prior_st_input,
+            )
             if not verified:
                 if leg_fid == target_new["id"]:
                     raise ValueError(
@@ -4871,18 +4902,22 @@ def migrate_finding_shard(
     scan_payload: dict[str, Any],
     *,
     statute_inputs: dict[str, StatuteScanInput] | None = None,
+    prior_statute_inputs: dict[str, StatuteScanInput] | None = None,
 ) -> dict[str, Any]:
     """Migrate a pre-paragraph `cnlaw.defect_findings_shard.v1` shard onto paragraph-qualified finding IDs.
 
     - Unambiguous 1-to-1 renames preserve curated proof references (`lean_file`, `lean_theorems`,
       `patch_theorems`, etc.) and record `legacy_ids: [old_id]` ONLY when positive quote and
-      paragraph provenance verify that `old_f` originates from the sole surviving candidate.
+      paragraph provenance verify that `old_f` originates from the sole surviving candidate
+      (partial quote fragments require explicit `prior_statute_inputs` confirming prior-edition
+      uniqueness).
     - Ambiguous 1-to-N cross-paragraph splits emit all `N` distinct paragraph entries and record
       `split_from_ids: [old_id]` on each split entry so stale review opinions on the collapsed key
       fail closed until re-verified/re-adopted per paragraph.
-    - Unverified 1-to-1 candidates (different quote, missing/ambiguous quote, or unknown/filtered
-      scope) are held for manual review: no `legacy_ids` and no proof transfer onto the new entry,
-      and the historical legacy finding is preserved verbatim.
+    - Unverified 1-to-1 candidates (different quote, partial fragment without prior source,
+      missing/ambiguous quote, or unknown/filtered scope) are held for manual review: no
+      `legacy_ids` and no proof transfer onto the new entry, and the historical legacy finding is
+      preserved verbatim.
     - Already-migrated / paragraph-qualified shards are rejected fail-closed to prevent dropping
       curated fields.
     """
@@ -4891,6 +4926,7 @@ def migrate_finding_shard(
         existing_shard,
         scan_payload,
         statute_inputs=statute_inputs,
+        prior_statute_inputs=prior_statute_inputs,
     )
     return migrated
 

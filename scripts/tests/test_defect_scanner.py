@@ -536,6 +536,77 @@ class DefectScannerDetectorsTests(unittest.TestCase):
         self.assertEqual(ambig_p2["lean_theorems"], ["TODO_art10_p2_penalty_or_tier_cliff_witness"])
         self.assertTrue(any(f["id"] == old_art10_collapsed_id for f in mig_ambig_shared["findings"]))
 
+        # Negative control 2b (amended paragraph 1 reworded so shared fragment now appears ONLY in p2):
+        # Change p1 from "甲单位有违法所得的..." to "甲单位取得违法收入的..." so current text matches the
+        # short legacy fragment ONLY in p2. Because the legacy fragment does not cover p2's full quote
+        # and originally belonged to both paragraphs, migration MUST STILL hold for manual review
+        # (both without prior_statute_inputs AND with prior_statute_inputs=st_same_params)!
+        p1_reworded_no_shared = "甲单位取得违法收入的，处违法所得一倍以上五倍以下的罚款，违法所得不足十万元的，按十万元计算。"
+        st_only_p2_reworded = _make_statute(
+            [
+                _make_article(
+                    "10",
+                    {
+                        "1": [_make_norm(p1_reworded_no_shared, kind="penalty", who="甲单位")],
+                        "2": [_make_norm(p2_quote, kind="penalty", who="乙单位")],
+                    },
+                ),
+                _make_article(
+                    "11",
+                    {
+                        "1": [_make_norm(f"丙单位{shared_tail}", kind="penalty", who="丙单位")],
+                    },
+                ),
+            ]
+        )
+        report_reworded = ds.scan_statute(st_only_p2_reworded, detectors=("penalty_or_tier_cliff",))
+        payload_reworded = {
+            "schema_version": ds.SCHEMA_VERSION,
+            "doctrinal_notice": "旧共同短句在新版仅剩乙款保留反控",
+            "statutes": [report_reworded],
+        }
+        for prior_opt in (None, {"cn_99_001": st_same_params}):
+            mig_reworded = ds.migrate_finding_shard(
+                ROOT,
+                ambig_shared_doc,
+                payload_reworded,
+                statute_inputs={"cn_99_001": st_only_p2_reworded},
+                prior_statute_inputs=prior_opt,
+            )
+            reworded_p2 = next(f for f in mig_reworded["findings"] if "-art10-p2-penalty-" in f["id"])
+            self.assertNotIn("legacy_ids", reworded_p2)
+            self.assertEqual(reworded_p2["lean_theorems"], ["TODO_art10_p2_penalty_or_tier_cliff_witness"])
+            self.assertTrue(any(f["id"] == old_art10_collapsed_id for f in mig_reworded["findings"]))
+
+        # Positive contrast for `prior_statute_inputs`: a fragment that uniquely named "乙单位" in BOTH
+        # the prior edition and current edition passes when `prior_statute_inputs` is explicitly supplied,
+        # yet still holds for manual review when `prior_statute_inputs` is omitted.
+        p2_partial_doc = json.loads(json.dumps(legacy_doc_distinct_file, ensure_ascii=False))
+        p2_partial_doc["findings"][0]["quote"] = "乙单位有违法所得的，处违法所得一倍以上五倍以下的罚款"
+        mig_p2_partial_no_prior = ds.migrate_finding_shard(
+            ROOT,
+            p2_partial_doc,
+            payload_reworded,
+            statute_inputs={"cn_99_001": st_only_p2_reworded},
+        )
+        p2_part_held = next(f for f in mig_p2_partial_no_prior["findings"] if "-art10-p2-penalty-" in f["id"])
+        self.assertNotIn("legacy_ids", p2_part_held)
+        self.assertEqual(p2_part_held["lean_theorems"], ["TODO_art10_p2_penalty_or_tier_cliff_witness"])
+        mig_p2_partial_with_prior = ds.migrate_finding_shard(
+            ROOT,
+            p2_partial_doc,
+            payload_reworded,
+            statute_inputs={"cn_99_001": st_only_p2_reworded},
+            prior_statute_inputs={"cn_99_001": st_same_params},
+        )
+        p2_part_ok = [f for f in mig_p2_partial_with_prior["findings"] if f["articles"] == [10]]
+        self.assertEqual(len(p2_part_ok), 1)
+        self.assertEqual(p2_part_ok[0].get("legacy_ids"), [old_art10_collapsed_id])
+        self.assertEqual(
+            p2_part_ok[0]["lean_theorems"],
+            ["CnLaw.Semantics.CivilCommercial.Cn99001.art10_old_witness"],
+        )
+
         # Contrast control: when `old_f["quote"]` uniquely identifies p2 (`乙单位...`) AND full
         # statute text is available, 1-to-1 inheritance succeeds; WITHOUT full statute text on a
         # multi-paragraph article (`paragraph_count == 2`), unknown sibling text holds it for review.
