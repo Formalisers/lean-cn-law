@@ -5,7 +5,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.PowerVocabulary
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CongressPowerSelection
 
 /-!
 # 全国人民代表大会的明列职权及其他职权
@@ -32,23 +32,7 @@ formalized_article article62
   | S powers source
       ({ conclusion := "全国人大行使本版逐项列明的职权。"
          scopeNote := "各项分别确定行为、对象和明文条件。其他职权须有独立依据。"
-         value := do
-           let .organization actor := congress | none
-           let personnel : List (List (Personnel.Action × Personnel.Office × Option Personnel.Nominator)) :=
-             [presidency, government, military] ++ (supervisionDirector.toList.map (fun x => [x])) ++
-               [court, procuratorate]
-           let selection := personnel.map fun routes =>
-             routes.map fun (action, office, nomination) =>
-               (⟨actor, action, office, nomination⟩ : Personnel.Power)
-           unless (residualRank, residualPowerDomain, residualAuthorityKind) ==
-               (highest.rank, highest.power, highest.category) && highest.holds congress do none
-           let listed := [planning, budget, reviewDecision, divisions, specialRegion, war]
-           let listedAt := fun (requester : OrgId) (action : ListedPowers.Action)
-               (target : ListedPowers.Subject) (assessment : FactStatus) =>
-             if requester == actor && listed.flatten.contains (action,target) then
-               if target == decision then impropriety assessment else .established
-             else .negated
-           return (actor, modality, amendment, oversight, basicLegislation, selection, listed, residual, listedAt) })
+         value := CongressPowerSelection.derive congress exerciseListed modality items })
     | PROPN "全国人民代表大会" =>
         use_term powerOrgans.npcTerm =>
           model_word congress : OrgRef := powerOrgans.npc =>
@@ -66,7 +50,7 @@ formalized_article article62
               { explanation := "统领各项职权。", value := .term modality }
       | PUNCT "："
       -- AI 层级原文：动词短语｜（一）修改宪法；（二）监督宪法的实施；（三）制定和修改刑事、民事、国家机构的和其他的基本法律；（四）选举中华人民共和国主席、副主席；（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；（七）选举国家监察委员会主任；选举最高人民法院院长；选举最高人民检察院检察长；审查和批准国民经济和社会发展计划和计划执行情况的报告；审查和批准国家的预算和预算执行情况的报告；改变或者撤销全国人民代表大会常务委员会不适当的决定；批准省、自治区和直辖市的建置；决定特别行政区的设立及其制度；决定战争和和平的问题；应当由最高国家权力机关行使的其他职权。
-      | VERB
+      | VERB collect_selected items : CongressPowerSelection.Operand
         -- AI 层级原文：动词短语｜（一）修改宪法；
         | VERB
           | PUNCT "（一）"
@@ -102,7 +86,7 @@ formalized_article article62
                     { explanation := "监督所指为宪法的实施，不是修改宪法。", value := .term implementation }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜（三）制定和修改刑事、民事、国家机构的和其他的基本法律；
-        | VERB bind_selected basicLegislation := ([criminalBinding,civilBinding,governmentLaw,otherBasic].flatMap fun target => [(enact,target),(amendBasic,target)])
+        | VERB
           | PUNCT "（三）"
           -- AI 层级原文：动词短语｜制定和修改刑事、民事、国家机构的和其他的基本法律
           | VERB
@@ -151,7 +135,7 @@ formalized_article article62
                         { explanation := "共同中心语中的法律，区别于行政法规与地方性法规。", value := .term basicLawCategory }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜（四）选举中华人民共和国主席、副主席；
-        | VERB bind_selected presidency := ([(electPresident,presidentBinding,none),(electPresident,vicePresidentBinding,none)])
+        | VERB
           | PUNCT "（四）"
           -- AI 层级原文：动词短语｜选举中华人民共和国主席、副主席
           | VERB
@@ -177,7 +161,7 @@ formalized_article article62
                       { explanation := "该项指明的职位。", value := .term vicePresidentBinding }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；
-        | VERB bind_selected government := ([(choosePremier,premierBinding,some nomPresident)] ++ [vicePremierBinding,stateCouncillorBinding,ministerBinding,commissionDirectorBinding,auditorGeneralBinding,secretaryGeneralBinding].map fun office => (chooseCabinet,office,some nomPremier))
+        | VERB
           | PUNCT "（五）"
           -- AI 层级原文：动词短语｜根据中华人民共和国主席的提名，决定国务院总理的人选
           | VERB
@@ -276,7 +260,7 @@ formalized_article article62
                       { explanation := "指本分句列出的国务院职务人选。", value := .term cabinetCandidate }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；
-        | VERB bind_selected military := ([(electMilitary,militaryChairBinding,none),(chooseMilitary,militaryMemberBinding,some nomMilitary)])
+        | VERB
           | PUNCT "（六）"
           -- AI 层级原文：动词短语｜选举中央军事委员会主席
           | VERB
@@ -332,7 +316,7 @@ formalized_article article62
                       { explanation := "指本分句明列的军委其他组成人员人选。", value := .term militaryCandidate }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜（七）选举国家监察委员会主任；
-        | VERB retained_from .amended2018 bind_selected supervisionDirector := ((electDirector,supervisionDirectorOffice,none))
+        | VERB retained_from .amended2018
           | PUNCT "（七）"
           -- AI 层级原文：动词短语｜选举国家监察委员会主任
           | VERB
@@ -349,7 +333,7 @@ formalized_article article62
                     { explanation := "该项指明的职位。", value := .term supervisionDirectorOffice }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜选举最高人民法院院长；
-        | VERB bind_selected court := ([(electCourt,courtPresidentOffice,none)])
+        | VERB
           | PUNCT "（七）" through .amended2004
           | PUNCT "（八）" retained_from .amended2018
           -- AI 层级原文：动词短语｜选举最高人民法院院长
@@ -367,7 +351,7 @@ formalized_article article62
                     { explanation := "该项指明的职位。", value := .term courtPresidentOffice }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜选举最高人民检察院检察长；
-        | VERB bind_selected procuratorate := ([(electProcuratorate,procuratorGeneralOffice,none)])
+        | VERB
           | PUNCT "（八）" through .amended2004
           | PUNCT "（九）" retained_from .amended2018
           -- AI 层级原文：动词短语｜选举最高人民检察院检察长
@@ -385,7 +369,7 @@ formalized_article article62
                     { explanation := "该项指明的职位。", value := .term procuratorGeneralOffice }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜审查和批准国民经济和社会发展计划和计划执行情况的报告；
-        | VERB bind_selected planning := ([plan, planReport].flatMap fun x => [(examinePlan,x),(approvePlan,x)])
+        | VERB
           | PUNCT "（九）" through .amended2004
           | PUNCT "（十）" retained_from .amended2018
           -- AI 层级原文：动词短语｜审查和批准国民经济和社会发展计划和计划执行情况的报告
@@ -434,7 +418,7 @@ formalized_article article62
                       { explanation := "该并列组的具体事项。", value := .term planReport }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜审查和批准国家的预算和预算执行情况的报告；
-        | VERB bind_selected budget := ([stateBudgetBinding,budgetReport].flatMap fun x => [(examineBudget,x),(approveBudget,x)])
+        | VERB
           | PUNCT "（十）" through .amended2004
           | PUNCT "（十一）" retained_from .amended2018
           -- AI 层级原文：动词短语｜审查和批准国家的预算和预算执行情况的报告
@@ -482,7 +466,7 @@ formalized_article article62
                         { explanation := "该并列组的具体事项。", value := .term budgetReport }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜改变或者撤销全国人民代表大会常务委员会不适当的决定；
-        | VERB bind_selected reviewDecision := ([(changeBinding,decision),(revokeBinding,decision)])
+        | VERB
           | PUNCT "（十一）" through .amended2004
           | PUNCT "（十二）" retained_from .amended2018
           -- AI 层级原文：动词短语｜改变或者撤销全国人民代表大会常务委员会不适当的决定
@@ -517,7 +501,7 @@ formalized_article article62
                       { explanation := "该并列组的具体事项。", value := .term decision }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜批准省、自治区和直辖市的建置；
-        | VERB bind_selected divisions := ([(approveDivision,province),(approveDivision,autonomousRegion),(approveDivision,municipality)])
+        | VERB
           | PUNCT "（十二）" through .amended2004
           | PUNCT "（十三）" retained_from .amended2018
           -- AI 层级原文：动词短语｜批准省、自治区和直辖市的建置
@@ -546,7 +530,7 @@ formalized_article article62
                     { explanation := "共同限定三个省级类别的建置事项。", value := .term divisionEstablishment }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜决定特别行政区的设立及其制度；
-        | VERB bind_selected specialRegion := ([(decideRegion,establishRegion),(decideRegion,regionSystem)])
+        | VERB
           | PUNCT "（十三）" through .amended2004
           | PUNCT "（十四）" retained_from .amended2018
           -- AI 层级原文：动词短语｜决定特别行政区的设立及其制度
@@ -577,7 +561,7 @@ formalized_article article62
                         { explanation := "该并列组的具体事项。", value := .term regionSystem }
           | PUNCT "；"
         -- AI 层级原文：动词短语｜决定战争和和平的问题；
-        | VERB bind_selected war := ([(decideWar,warAndPeaceBinding)])
+        | VERB
           | PUNCT "（十四）" through .amended2004
           | PUNCT "（十五）" retained_from .amended2018
           -- AI 层级原文：动词短语｜决定战争和和平的问题
@@ -620,16 +604,16 @@ formalized_article article62
                   -- AI 层级原文：名词短语｜最高国家权力机关
                   | NOUN
                     | ADJ "最高" .amod =>
-                        model_word residualRank : ObjectId := highest.rank =>
+                        model_word residualRank : CongressPowerSelection.ResidualQualifier := (.rank highest.rank) =>
                           { explanation := "承接第五十七条确定的最高层级。", value := .term residualRank }
                     -- AI 层级原文：名词短语｜国家权力机关
                     | NOUN
                       | NOUN "国家权力" =>
                           use_term powerOrgans.statePowerTerm =>
-                            model_word residualPowerDomain : ObjectId := highest.power =>
+                            model_word residualPowerDomain : CongressPowerSelection.ResidualQualifier := (.domain highest.power) =>
                               { explanation := "延续第二条的国家权力范畴。", value := .term residualPowerDomain }
                       | NOUN "机关" =>
-                          model_word residualAuthorityKind : ObjectId := highest.category =>
+                          model_word residualAuthorityKind : CongressPowerSelection.ResidualQualifier := (.category highest.category) =>
                             { explanation := "沿用第五十七条中的国家权力机关类别。", value := .term residualAuthorityKind }
                 | VERB "行使" =>
                     use_term powers.exerciseAuthorityTerm =>

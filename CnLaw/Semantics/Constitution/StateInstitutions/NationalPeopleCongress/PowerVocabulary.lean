@@ -60,7 +60,7 @@ inductive RemovalOperand where
   | body (identity : OrgId)
   | position (office : Office)
 
-open CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.OrganizationAuthority CnLaw.Syntax
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 
 @[legal_auxiliary "用具名机关身份检验职务所属，不决定罢免行为是否发生"]
@@ -82,38 +82,43 @@ private def namedRemovalBody (word : String) : Option OrgId :=
     supremeProcuratorateNames.decode word
 
 @[legal_auxiliary "按句法所属范围读取原文列明的职务"]
-private def removalOffices (tree : RoseTree (String × Option RemovalOperand)) :
+def officesInScope (tree : RoseTree (SelectedNode RemovalOperand)) :
     Option (List Office) :=
-  let interpret (word : String) (operand : Option RemovalOperand)
+  let interpret (node : SelectedNode RemovalOperand)
       (children : List (Option OrgId × (Option OrgId → Option (List Office)))) :
       Option OrgId × (Option OrgId → Option (List Office)) :=
-    match operand with
+    match node.binding with
     | some (.body body) =>
       (some body, fun _ => do
-        guard (namedRemovalBody word == some body && children.isEmpty)
+        guard (namedRemovalBody node.spelling == some body && children.isEmpty)
         return [])
     | some (.position office) =>
       (none, fun inherited => do
         guard (inherited == some (officeBody office) && children.isEmpty)
         return [office])
     | none =>
-      (none, fun inherited => do
+      let governing := if node.isModifier then
+        match children with
+        | [(some body, _)] => some body
+        | _ => none
+      else none
+      (governing, fun inherited => do
         let body ← match children.filterMap Prod.fst with
           | [] => some inherited
           | [body] => some (some body)
           | _ => none
         return (← children.mapM (fun (_, visit) => visit body)).flatten)
-  (tree.fold (fun (word, operand) => interpret word operand)).2 none
+  (tree.fold interpret).2 none
 
 /-- 逐项核对职务与当前短语的具名机关，共用统领句的罢免职权。 -/
 @[legal_auxiliary "从已核各项和统领句生成授权记录"]
 def deriveRemovalAuthority (actor : OrgRef) (mode : CnLaw.NKind) (action : Action)
-    (items : List (String × RoseTree (String × Option RemovalOperand))) :
+    (items : List (String × RoseTree (SelectedNode RemovalOperand))) :
     Option (OrgId × CnLaw.NKind × Action × List (List Power)) := do
   let .organization identity := actor | none
   guard (identity == npcOrgId && mode == .power && action == .remove)
   let groups ← items.mapM fun (_, item) => do
-    let offices ← removalOffices item
+    let offices ← officesInScope item
     guard (!offices.isEmpty)
     return offices.map fun office => ⟨identity, action, office, none⟩
   return (identity, mode, action, groups)

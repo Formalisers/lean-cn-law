@@ -1222,28 +1222,43 @@ private def isPrintedItemLabel (text : String) : Bool :=
     | _ => false
   | _ => false
 
+/-- An edition-selected node, retaining the spelling, typed binding, and
+whether the author attached the phrase as a modifier. -/
+structure SelectedNode (Value : Type u) where
+  spelling : String := ""
+  binding : Option Value := none
+  isModifier : Bool := false
+
 /-- Preserve the actual item order and phrase boundaries for a typed collection.
 Readers identify words in the selected tree before this projection; punctuation
 and scopes come from that same tree. -/
 def ClauseTree.numberedSelection (tree : ClauseTree Component)
     (members : List (Anchor × Value)) :
-    Option (List (String × RoseTree (String × Option Value))) := do
-  let selected := tree.fold fun label children =>
-    let payload := match label with
-      | .terminal cat word =>
-        (word.text, cat.anchor.bind fun actual =>
-          (members.find? (fun (anchor, _) => anchor.slot == actual.slot)).map Prod.snd)
-      | _ => ("", none)
-    RoseTree.node payload children
-  let item (node : RoseTree (String × Option Value)) := do
+    Option (List (String × RoseTree (SelectedNode Value))) := do
+  let Reader := List (Anchor × Value) → RoseTree (SelectedNode Value) × List (Anchor × Value)
+  let project := tree.fold (β := Reader) fun label children remaining =>
+      let (payload, remaining) := match label, remaining with
+        | .terminal cat word, (anchor, value) :: rest =>
+          if cat.anchor.any (fun actual => Anchor.slot actual == Anchor.slot anchor) then
+            (⟨word.text, some value, false⟩, rest)
+          else (⟨word.text, none, false⟩, remaining)
+        | .terminal _ word, [] => (⟨word.text, none, false⟩, [])
+        | .phrase _ .adjunction, _ => (⟨"", none, true⟩, remaining)
+        | _, _ => ({}, remaining)
+      let (projected, rest) := children.foldl (fun (seen, pending) (visit : Reader) =>
+        let (child, pending) := visit pending
+        (child :: seen, pending)) ([], remaining)
+      (RoseTree.node payload projected.reverse, rest)
+  let (selected, []) := project members | none
+  let item (node : RoseTree (SelectedNode Value)) := do
     let first ← node.children.head?
-    guard (isPrintedItemLabel first.value.1)
-    guard (node.subtrees.any (·.value.2.isSome))
-    return (first.value.1, node)
+    guard (isPrintedItemLabel first.value.spelling)
+    guard (node.subtrees.any (·.value.binding.isSome))
+    return (first.value.spelling, node)
   let candidate := selected.subtrees.filterMap fun parent => do
     guard (parent.children.length > 1)
     let items ← parent.children.mapM item
-    guard ((parent.subtrees.filter (·.value.2.isSome)).length == members.length)
+    guard ((parent.subtrees.filter (·.value.binding.isSome)).length == members.length)
     return items
   let [items] := candidate | none
   return items
@@ -2889,7 +2904,7 @@ syntax (name := articleWrittenReferenceLeaf) "|" ident str "(" ident ")"
   (colGt "," term:max)? : articleIndentedLine
 syntax "|" ident "⟨" term "⟩" : articleIndentedLine
 declare_syntax_cat articlePhraseExport
-syntax "collect_selected " ident : articlePhraseExport
+syntax "collect_selected " ident (" : " term:max)? : articlePhraseExport
 syntax "bind_selected " ident " := " term:max : articlePhraseExport
 syntax &"export_term " ident ("[" str,+ "]")? : articlePhraseExport
 syntax (name := articleIndentedPhrase) withPosition(
@@ -3341,6 +3356,7 @@ private structure SelectedPhrase where
   members : Array Name
   windows : Array (Option (TSyntax `term) × Option (TSyntax `term))
   numbered : Bool := false
+  operandType : Option (TSyntax `term) := none
 
 -- A distributed binary relation requires coordinated subjects and a
 -- distributive marker. Endpoint, predicate and role readers belong to each
@@ -3409,7 +3425,9 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
   let mut keep := #[]
   for spec in exports do
     match spec with
-    | `(articlePhraseExport| collect_selected $id:ident) =>
+    | `(articlePhraseExport| collect_selected $id:ident $[: $operandType:term]?) =>
+      if operandType.isSome && !numbered then
+        Macro.throwErrorAt id "a typed item collection requires numbered children"
       -- A stable coordination inside a changing sentence still has the
       -- same member boundaries as a fixed sentence. Compose its checked
       -- locals instead of flattening multi-word members into one list.
@@ -3417,10 +3435,10 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
           children.any directConjunct then
         pure (some (← fixedCoordination .anonymous id children))
       else pure none
-      bindings := bindings.push ⟨id, value, selectedWords line.raw, windows, numbered⟩
+      bindings := bindings.push ⟨id, value, selectedWords line.raw, windows, numbered, operandType⟩
     | `(articlePhraseExport| bind_selected $id:ident := $value:term) =>
       let members := selectedWords line.raw ++ (bindings.extract start bindings.size).map (·.name.getId)
-      bindings := bindings.push ⟨id, some value, members, windows, false⟩
+      bindings := bindings.push ⟨id, some value, members, windows, false, none⟩
     | _ => keep := keep.push spec
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
@@ -3517,7 +3535,10 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
         let reader ← readLocal word
         let reader ← if phrase.numbered then
           let some anchor := word.anchor | Macro.throwErrorAt word.name "expected a typed slot"
-          `(($reader).map (Option.map (fun value => ($anchor, value))))
+          if let some target := phrase.operandType then
+            let sourceType := word.type
+            `(($reader).map (Option.map (fun (value : $sourceType) => ($anchor, (↑value : $target)))))
+          else `(($reader).map (Option.map (fun value => ($anchor, value))))
         else pure reader
         readers := readers.push reader
       if phrase.numbered then
