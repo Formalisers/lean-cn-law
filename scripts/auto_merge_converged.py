@@ -1240,11 +1240,12 @@ def evaluate_pr(
                 head_converged_by.discard(login)
                 head_bare_approved_by.discard(login)
             elif state in {"COMMENTED", "APPROVED"}:
-                verdict, _, _ = rsi._audit_details(body, head_sha)
+                verdict, _, hi_ok = rsi._audit_details(body, head_sha)
                 if verdict == "CONVERGED":
                     head_converged_by.add(login)
                     head_bare_approved_by.discard(login)
-                    head_blocked_by.discard(key)
+                    if (not high_impact) or hi_ok:
+                        head_blocked_by.discard(key)
                 elif verdict == "CHANGES_REQUIRED" or verdict is None:
                     head_blocked_by.add(key)
                     head_converged_by.discard(login)
@@ -1265,9 +1266,11 @@ def evaluate_pr(
             if state == "CHANGES_REQUESTED":
                 head_blocked_by.add(key)
             elif state in {"COMMENTED", "APPROVED"}:
-                verdict, _, _ = rsi._audit_details(body, head_sha)
+                verdict, _, hi_ok = rsi._audit_details(body, head_sha)
                 if verdict == "CHANGES_REQUIRED" or verdict is None:
                     head_blocked_by.add(key)
+                elif verdict == "CONVERGED" and key not in participants and ((not high_impact) or hi_ok):
+                    head_blocked_by.discard(key)
         else:
             if state == "CHANGES_REQUESTED":
                 older_latest_state[key] = "CHANGES_REQUESTED"
@@ -1806,6 +1809,9 @@ def fetch_main_drift(
     cand_sensitive = [p for p in candidate_paths if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
     drift_sensitive = [p for p in sorted_files if p.startswith(DEPENDENCY_SENSITIVE_PREFIXES)]
     if cand_sensitive and drift_sensitive:
+        # Always bind candidate texts strictly to `head_sha` and main drift texts strictly
+        # to `main_oid`; never fall back to local working-tree files (which may lag main_oid
+        # or omit PR-head edits such as newly added cross-directory imports).
         cand_texts: dict[str, str] = {}
         if head_sha and rsi._AUDIT_HEAD_SHA.fullmatch(head_sha):
             for p in cand_sensitive:
@@ -1813,8 +1819,7 @@ def fetch_main_drift(
                 if txt is not None:
                     cand_texts[p] = txt
         drift_texts: dict[str, str] = {}
-        effective_root = repo_root if (repo_root and (repo_root / "CnLaw").is_dir()) else None
-        if effective_root is None:
+        if main_oid and rsi._AUDIT_HEAD_SHA.fullmatch(main_oid):
             for p in drift_sensitive:
                 txt = fetch_file_text_at_ref(repo, p, main_oid)
                 if txt is not None:
@@ -1824,7 +1829,7 @@ def fetch_main_drift(
             drift_files=sorted_files,
             candidate_texts=cand_texts,
             drift_texts=drift_texts,
-            repo_root=effective_root,
+            repo_root=None,
         )
 
     return {
@@ -1940,8 +1945,12 @@ def _hydrate_and_evaluate(
 
     main_drift: dict[str, Any] | None = None
     if (ci_ok or prelim_ok) and (ci_base_sha or ci_created_at):
-        drift_key = f"{ci_base_sha or ci_created_at}|{'|'.join(candidate_paths if files_ok else ())}"
-        if drift_cache is not None and drift_key in drift_cache:
+        drift_key = (
+            f"{ci_base_sha or ci_created_at}|{head_sha}|{'|'.join(candidate_paths if files_ok else ())}"
+            if head_sha
+            else ""
+        )
+        if drift_cache is not None and drift_key and drift_key in drift_cache:
             main_drift = drift_cache[drift_key]
         else:
             main_drift = fetch_main_drift(
@@ -1952,7 +1961,7 @@ def _hydrate_and_evaluate(
                 head_sha=head_sha,
                 repo_root=repo_root,
             )
-            if drift_cache is not None:
+            if drift_cache is not None and drift_key:
                 drift_cache[drift_key] = main_drift
 
     return evaluate_pr(
@@ -2191,6 +2200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ranked = rank_candidates(decisions)
     merged: list[tuple[int, str]] = []
     failed: list[tuple[int, str]] = []
+    write_failures = 0
 
     try:
         if args.apply:
@@ -2228,6 +2238,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     merged.append((fresh_dec.number, fresh_dec.head_sha))
                 else:
                     failed.append((fresh_dec.number, msg))
+                    write_failures += 1
     finally:
         # Always flush merged_count and reports even if a later candidate raises mid-batch.
         _flush_outputs(
@@ -2244,7 +2255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             json_out=args.json_out,
             print_stdout=True,
         )
-    return 0
+    return 1 if write_failures else 0
 
 
 if __name__ == "__main__":

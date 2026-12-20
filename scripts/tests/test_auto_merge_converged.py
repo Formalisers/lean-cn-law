@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -709,6 +710,329 @@ class AutoMergeGateTests(unittest.TestCase):
         self.assertEqual(dec.action, "HOLD_STALE_CROSS_CR")
         self.assertEqual(dec.stale_cross_reviewers, ("laazy",))
 
+        # Item 5: Same non-participant reviewer re-reviewing the SAME head SHA with a complete
+        # VERDICT: CONVERGED (APPROVED or COMMENTED) clears their own earlier CHANGES_REQUESTED.
+        for follow_state in ("APPROVED", "COMMENTED"):
+            with self.subTest(same_sha_follow_state=follow_state):
+                same_sha_cleared = _make_pr(
+                    reviews=[
+                        {
+                            "author": {"login": "zaenzhang", "__typename": "User"},
+                            "authorAssociation": "MEMBER",
+                            "state": "CHANGES_REQUESTED",
+                            "body": "Fix PR body",
+                            "submittedAt": "2026-12-19T07:00:00Z",
+                            "commit": {"oid": HEAD_SHA},
+                        },
+                        {
+                            "author": {"login": "zaenzhang", "__typename": "User"},
+                            "authorAssociation": "MEMBER",
+                            "state": follow_state,
+                            "body": _v2_converged_body(),
+                            "submittedAt": "2026-12-19T08:00:00Z",
+                            "commit": {"oid": HEAD_SHA},
+                        },
+                    ]
+                )
+                dec_ok = _eval(same_sha_cleared)
+                self.assertTrue(dec_ok.eligible, dec_ok)
+                self.assertEqual(dec_ok.action, "MERGE")
+
+        # Negative control 1: another reviewer approving on HEAD_SHA cannot clear zaenzhang's CR.
+        other_approves = _make_pr(
+            reviews=[
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "CHANGES_REQUESTED",
+                    "body": "Fix PR body",
+                    "submittedAt": "2026-12-19T07:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+                {
+                    "author": {"login": "laazy", "__typename": "User"},
+                    "authorAssociation": "OWNER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(),
+                    "submittedAt": "2026-12-19T08:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+            ]
+        )
+        self.assertEqual(_eval(other_approves).action, "SKIP")
+
+        # Negative control 2: same reviewer leaving a plain comment or bare APPROVED ("LGTM")
+        # without a parsed VERDICT: CONVERGED does NOT clear their CR (even if another approves).
+        for plain_state, plain_body in (("COMMENTED", "Thanks"), ("APPROVED", "LGTM")):
+            with self.subTest(plain_followup=plain_state):
+                plain_followup = _make_pr(
+                    reviews=[
+                        {
+                            "author": {"login": "zaenzhang", "__typename": "User"},
+                            "authorAssociation": "MEMBER",
+                            "state": "CHANGES_REQUESTED",
+                            "body": "Fix PR body",
+                            "submittedAt": "2026-12-19T07:00:00Z",
+                            "commit": {"oid": HEAD_SHA},
+                        },
+                        {
+                            "author": {"login": "zaenzhang", "__typename": "User"},
+                            "authorAssociation": "MEMBER",
+                            "state": plain_state,
+                            "body": plain_body,
+                            "submittedAt": "2026-12-19T08:00:00Z",
+                            "commit": {"oid": HEAD_SHA},
+                        },
+                        {
+                            "author": {"login": "laazy", "__typename": "User"},
+                            "authorAssociation": "OWNER",
+                            "state": "APPROVED",
+                            "body": _v2_converged_body(),
+                            "submittedAt": "2026-12-19T08:05:00Z",
+                            "commit": {"oid": HEAD_SHA},
+                        },
+                    ]
+                )
+                self.assertEqual(_eval(plain_followup).action, "SKIP")
+
+        # Negative control 3: reviewer who participated in PR commits cannot self-clear their CR.
+        participant_self_clear = _make_pr(
+            commits=[_make_commit(oid=HEAD_SHA, author_login="zaenzhang", committer_login="zaenzhang")],
+            reviews=[
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "CHANGES_REQUESTED",
+                    "body": "Needs fix",
+                    "submittedAt": "2026-12-19T07:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(),
+                    "submittedAt": "2026-12-19T08:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+                {
+                    "author": {"login": "laazy", "__typename": "User"},
+                    "authorAssociation": "OWNER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(),
+                    "submittedAt": "2026-12-19T08:05:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+            ],
+        )
+        self.assertEqual(_eval(participant_self_clear).action, "SKIP")
+
+        # Negative control 4: high-impact PR cannot be cleared on HEAD_SHA by an audit omitting High-Impact.
+        hi_downgrade = _make_pr(
+            files=["scripts/verification/verify_coverage.py"],
+            reviews=[
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "CHANGES_REQUESTED",
+                    "body": "High-impact blocker",
+                    "submittedAt": "2026-12-19T07:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(high_impact=False),
+                    "submittedAt": "2026-12-19T08:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+                {
+                    "author": {"login": "laazy", "__typename": "User"},
+                    "authorAssociation": "OWNER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(high_impact=True),
+                    "submittedAt": "2026-12-19T08:05:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+            ],
+        )
+        self.assertEqual(_eval(hi_downgrade, allow_high_impact=True).action, "SKIP")
+
+    def test_main_drift_strict_ref_binding_no_disk_fallback_and_head_scoped_cache(self) -> None:
+        # Item 4 regression: candidate and main drift texts must strictly bind to head_sha and
+        # main_oid (NEVER falling back to stale local working tree files), and drift_cache MUST
+        # isolate distinct head_sha values sharing the same ci_base_sha and candidate paths.
+        cand_path = "CnLaw/Semantics/Economic/Demo/Rule.lean"
+        drift_path = "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"
+        base_oid = "4" * 40
+        main_oid = "5" * 40
+        head_clean = "6" * 40
+        head_importing = "7" * 40
+
+        clean_rule = 'import CnLaw.Kernel.Basic\ndef id1 := "cn_05_099"\n'
+        importing_rule = (
+            "import CnLaw.Kernel.Basic\n"
+            "import CnLaw.Semantics.Administrative.InfectiousDisease.Response\n"
+            'def id1 := "cn_05_099"\n'
+        )
+        drift_response = 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_017"\n'
+
+        main_hist_payload = {
+            "data": {
+                "repository": {
+                    "defaultBranchRef": {
+                        "target": {
+                            "oid": main_oid,
+                            "history": {
+                                "nodes": [
+                                    {
+                                        "oid": main_oid,
+                                        "committedDate": "2026-12-19T08:10:00Z",
+                                        "parents": {"nodes": [{"oid": base_oid}]},
+                                    }
+                                ]
+                            },
+                        }
+                    }
+                }
+            }
+        }
+        compare_payload = json.dumps(
+            {
+                "status": "ahead",
+                "ahead_by": 1,
+                "commits": [{"sha": main_oid, "commit": {"committer": {"date": "2026-12-19T08:10:00Z"}}}],
+                "files": [{"filename": drift_path}],
+            }
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            (tmp_root / cand_path).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_root / drift_path).parent.mkdir(parents=True, exist_ok=True)
+            # Local working tree has stale clean files (without the PR head's cross-dir import).
+            (tmp_root / cand_path).write_text(clean_rule, encoding="utf-8")
+            (tmp_root / drift_path).write_text(drift_response, encoding="utf-8")
+
+            def run_fetch(file_map: dict[tuple[str, str], str | None], head: str) -> dict:
+                with (
+                    patch.object(amc, "_gh_graphql", return_value=main_hist_payload),
+                    patch.object(amc.subprocess, "check_output", return_value=compare_payload),
+                    patch.object(
+                        amc,
+                        "fetch_file_text_at_ref",
+                        side_effect=lambda r, p, ref: file_map.get((p, ref)),
+                    ),
+                ):
+                    return amc.fetch_main_drift(
+                        amc.DEFAULT_REPO,
+                        "2026-12-19T08:00:00Z",
+                        ci_base_sha=base_oid,
+                        candidate_paths=[cand_path],
+                        head_sha=head,
+                        repo_root=tmp_root,
+                    )
+
+            # 1. Positive control: both head_sha and main_oid fetched and disjoint -> MERGE.
+            drift_ok = run_fetch(
+                {(cand_path, head_clean): clean_rule, (drift_path, main_oid): drift_response},
+                head_clean,
+            )
+            self.assertTrue(drift_ok["dependency_proof"]["verified"])
+            dec_ok = _eval(_make_pr(head_sha=head_clean, files=[cand_path]), main_drift=drift_ok)
+            self.assertTrue(dec_ok.eligible, dec_ok)
+            self.assertEqual(dec_ok.action, "MERGE")
+
+            # 2. PR head adds cross-directory import -> HOLD_MAIN_DRIFT.
+            drift_imp = run_fetch(
+                {(cand_path, head_importing): importing_rule, (drift_path, main_oid): drift_response},
+                head_importing,
+            )
+            self.assertTrue(drift_imp["dependency_proof"]["verified"])
+            dec_imp = _eval(_make_pr(head_sha=head_importing, files=[cand_path]), main_drift=drift_imp)
+            self.assertFalse(dec_imp.eligible)
+            self.assertEqual(dec_imp.action, "HOLD_MAIN_DRIFT")
+
+            # 3. Candidate fetch fails (returns None) -> MUST NOT fall back to local disk Rule.lean!
+            drift_miss_cand = run_fetch(
+                {(cand_path, head_importing): None, (drift_path, main_oid): drift_response},
+                head_importing,
+            )
+            self.assertFalse(drift_miss_cand["dependency_proof"]["verified"])
+            dec_miss_cand = _eval(
+                _make_pr(head_sha=head_importing, files=[cand_path]),
+                main_drift=drift_miss_cand,
+            )
+            self.assertFalse(dec_miss_cand.eligible)
+            self.assertEqual(dec_miss_cand.action, "HOLD_MAIN_DRIFT")
+
+            # 4. Reverse direction: drift fetch at main_oid fails (returns None) -> MUST NOT read local disk!
+            drift_miss_main = run_fetch(
+                {(cand_path, head_clean): clean_rule, (drift_path, main_oid): None},
+                head_clean,
+            )
+            self.assertFalse(drift_miss_main["dependency_proof"]["verified"])
+            dec_miss_main = _eval(
+                _make_pr(head_sha=head_clean, files=[cand_path]),
+                main_drift=drift_miss_main,
+            )
+            self.assertFalse(dec_miss_main.eligible)
+            self.assertEqual(dec_miss_main.action, "HOLD_MAIN_DRIFT")
+
+            # 5. Cache key version isolation: two PRs share identical ci_base_sha & candidate_paths
+            #    but different head_sha; test BOTH evaluation orders with one shared drift_cache.
+            pr_clean = _make_pr(
+                number=501,
+                head_sha=head_clean,
+                files=[cand_path],
+                check_contexts=[_make_check_run("verify", run_id=50501), _make_check_run("verify-national", run_id=50501)],
+            )
+            pr_importing = _make_pr(
+                number=502,
+                head_sha=head_importing,
+                files=[cand_path],
+                check_contexts=[_make_check_run("verify", run_id=50502), _make_check_run("verify-national", run_id=50502)],
+            )
+            run_metas = {
+                50501: _make_run_meta(pr_number=501, run_id=50501, head_sha=head_clean, base_sha=base_oid),
+                50502: _make_run_meta(pr_number=502, run_id=50502, head_sha=head_importing, base_sha=base_oid),
+            }
+            ref_texts = {
+                (cand_path, head_clean): clean_rule,
+                (cand_path, head_importing): importing_rule,
+                (drift_path, main_oid): drift_response,
+            }
+            for order in ((pr_clean, pr_importing), (pr_importing, pr_clean)):
+                with self.subTest(cache_order=[p["number"] for p in order]):
+                    shared_cache: dict[str, dict] = {}
+                    decisions_by_num: dict[int, amc.MergeDecision] = {}
+                    with (
+                        patch.object(amc, "_gh_graphql", return_value=main_hist_payload),
+                        patch.object(amc.subprocess, "check_output", return_value=compare_payload),
+                        patch.object(amc, "fetch_workflow_run_meta", side_effect=lambda r, rid: run_metas[rid]),
+                        patch.object(
+                            amc,
+                            "fetch_file_text_at_ref",
+                            side_effect=lambda r, p, ref: ref_texts.get((p, ref)),
+                        ),
+                    ):
+                        for pr_item in order:
+                            decisions_by_num[pr_item["number"]] = amc._hydrate_and_evaluate(
+                                amc.DEFAULT_REPO,
+                                pr_item,
+                                open_non_main_bases=frozenset(),
+                                repo_owner="lean-cn-law",
+                                allow_high_impact=False,
+                                drift_cache=shared_cache,
+                                repo_root=tmp_root,
+                            )
+                    self.assertEqual(len(shared_cache), 2)
+                    self.assertTrue(decisions_by_num[501].eligible)
+                    self.assertEqual(decisions_by_num[501].action, "MERGE")
+                    self.assertFalse(decisions_by_num[502].eligible)
+                    self.assertEqual(decisions_by_num[502].action, "HOLD_MAIN_DRIFT")
+
     def test_blocks_draft_non_main_blocking_labels_and_unresolved_threads(self) -> None:
         self.assertFalse(_eval(_make_pr(is_draft=True)).eligible)
         self.assertFalse(_eval(_make_pr(base_ref="feat/parent")).eligible)
@@ -867,6 +1191,48 @@ class AutoMergeGateTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(attempts, [303, 303])
             self.assertEqual(gh_out.read_text(encoding="utf-8").splitlines(), ["merged_count=1"])
+
+        # Item 6: Actual --apply write failure returning (False, "merge failed") MUST exit non-zero
+        # while still flushing summary and merged_count=0; dry-run stays 0.
+        pr_fail = _make_pr(number=304, mergeable="MERGEABLE", merge_state="CLEAN")
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_out = Path(tmp) / "github_output.txt"
+            summary_out = Path(tmp) / "summary.md"
+            with (
+                patch.object(amc, "fetch_open_prs", return_value=[pr_fail]),
+                patch.object(amc, "fetch_single_pr", return_value=pr_fail),
+                patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta(pr_number=304)),
+                patch.object(amc, "fetch_stacked_child_prs", return_value=[]),
+                patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
+                patch.object(amc, "execute_squash_merge", return_value=(False, "merge failed")),
+            ):
+                rc_fail = amc.main(
+                    [
+                        "--apply",
+                        "--no-high-impact",
+                        "--max-merges",
+                        "5",
+                        "--github-output",
+                        str(gh_out),
+                        "--summary-md",
+                        str(summary_out),
+                    ]
+                )
+            self.assertEqual(rc_fail, 1)
+            self.assertEqual(gh_out.read_text(encoding="utf-8").splitlines(), ["merged_count=0"])
+            self.assertIn("#304", summary_out.read_text(encoding="utf-8"))
+            self.assertIn("merge failed", summary_out.read_text(encoding="utf-8"))
+
+            # Pure read-only dry-run still exits 0 and never calls execute_squash_merge.
+            with (
+                patch.object(amc, "fetch_open_prs", return_value=[pr_fail]),
+                patch.object(amc, "fetch_single_pr", return_value=pr_fail),
+                patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta(pr_number=304)),
+                patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
+                patch.object(amc, "execute_squash_merge", side_effect=AssertionError("dry-run must not merge")),
+            ):
+                rc_dry = amc.main(["--no-high-impact", "--max-merges", "5"])
+            self.assertEqual(rc_dry, 0)
 
     def test_workflow_is_strictly_read_only_candidate_reporter(self) -> None:
         wf = (ROOT / ".github/workflows/converged-pr-automerge.yml").read_text(encoding="utf-8")
