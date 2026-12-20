@@ -164,7 +164,7 @@ formalized_article article65
     | PUNCT "。"
   -- 2018 年只在职务所属机关的并列结构内增补「监察机关、」。
   -- AI 层级原文：句子｜全国人民代表大会常务委员会的组成人员不得担任国家行政机关、审判机关和检察机关的职务。
-  | S incompatibility source
+  | S incompatibility source 65 "4"
       ({ conclusion := "常委会组成人员不得兼任本版列明机关的职务。",
          scopeNote := "同一人在同一精确时点核对常委会成员与实际任职，不换算为日期。未列类别不等于其他法律准许。",
          value := do
