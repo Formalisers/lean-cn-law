@@ -661,19 +661,19 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",74,0,"1","全国人民代表大会代表，非经全国人民代表大会会议主席团许可，在全国人民代表大会闭会期间非经全国人民代表大会常务委员会许可，不受逮捕或者刑事审判。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyProtection","CnLaw.Semantics.Constitution.«3-StateInstitutions».«074-DeputyProceduralProtection»"],"spans":[[0,28],[29,70]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",75,0,"1","全国人民代表大会代表在全国人民代表大会各种会议上的发言和表决，不受法律追究。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,37]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",75,0,"1","全国人民代表大会代表在全国人民代表大会各种会议上的发言和表决，不受法律追究。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«075-DeputyMeetingProtection»"],"spans":[[0,37]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",76,0,"1","全国人民代表大会代表必须模范地遵守宪法和法律，保守国家秘密，并且在自己参加的生产、工作和社会活动中，协助宪法和法律的实施。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,22],[23,29],[30,60]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",76,0,"1","全国人民代表大会代表必须模范地遵守宪法和法律，保守国家秘密，并且在自己参加的生产、工作和社会活动中，协助宪法和法律的实施。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«076-DeputyDuties»"],"spans":[[0,22],[23,29],[30,60]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",76,0,"2","全国人民代表大会代表应当同原选举单位和人民保持密切的联系，听取和反映人民的意见和要求，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,28],[29,42],[43,50]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",76,0,"2","全国人民代表大会代表应当同原选举单位和人民保持密切的联系，听取和反映人民的意见和要求，努力为人民服务。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«076-DeputyDuties»"],"spans":[[0,28],[29,42],[43,50]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",77,0,"1","全国人民代表大会代表受原选举单位的监督。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,19]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",77,0,"1","全国人民代表大会代表受原选举单位的监督。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«077-DeputySupervisionAndRecall»"],"spans":[[0,19]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",77,0,"1","全国人民代表大会代表受原选举单位的监督。原选举单位有权依照法律规定的程序罢免本单位选出的代表。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,19],[20,46]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",77,0,"1","全国人民代表大会代表受原选举单位的监督。原选举单位有权依照法律规定的程序罢免本单位选出的代表。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«077-DeputySupervisionAndRecall»"],"spans":[[0,19],[20,46]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",77,0,"1","原选举单位有权依照法律规定的程序罢免本单位选出的代表。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,26]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",77,0,"1","原选举单位有权依照法律规定的程序罢免本单位选出的代表。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«077-DeputySupervisionAndRecall»"],"spans":[[0,26]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",78,0,"1","全国人民代表大会和全国人民代表大会常务委员会的组织和工作程序由法律规定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate"],"spans":[[0,35]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",78,0,"1","全国人民代表大会和全国人民代表大会常务委员会的组织和工作程序由法律规定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«078-CongressLegislativeReservation»"],"spans":[[0,35]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"1","中华人民共和国主席、副主席由全国人民代表大会选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Organizations","CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,24]],"unmappedClauses":[]}
 

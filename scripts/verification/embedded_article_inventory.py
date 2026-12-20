@@ -42,6 +42,10 @@ EARLY_ARTICLE_TESTS = (
     "3-StateInstitutions/072-ProposalRights.lean",
     "3-StateInstitutions/073-Interpellation.lean",
     "3-StateInstitutions/074-DeputyProceduralProtection.lean",
+    "3-StateInstitutions/075-DeputyMeetingProtection.lean",
+    "3-StateInstitutions/076-DeputyDuties.lean",
+    "3-StateInstitutions/077-DeputySupervisionAndRecall.lean",
+    "3-StateInstitutions/078-CongressLegislativeReservation.lean",
     "3-StateInstitutions/112-AutonomousOrganComposition.lean",
 )
 
@@ -90,6 +94,18 @@ ARTICLE_TESTS = EARLY_ARTICLE_TESTS + RETAINED_ARTICLE_TESTS + REMAINING_ARTICLE
 
 # These are imported only by the embedded test, never by the production target.
 EMBEDDED_TEST_DEPENDENCIES = {
+    "3-StateInstitutions/078-CongressLegislativeReservation.lean": (
+        "CnLawNational.N.Constitution.S001.Part002",
+    ),
+    "3-StateInstitutions/077-DeputySupervisionAndRecall.lean": (
+        "CnLawNational.N.Constitution.S001.Part002",
+    ),
+    "3-StateInstitutions/076-DeputyDuties.lean": (
+        "CnLawNational.N.Constitution.S001.Part002",
+    ),
+    "3-StateInstitutions/075-DeputyMeetingProtection.lean": (
+        "CnLawNational.N.Constitution.S001.Part002",
+    ),
     "3-StateInstitutions/074-DeputyProceduralProtection.lean": (
         "CnLawNational.N.Constitution.S001.Part002",
     ),

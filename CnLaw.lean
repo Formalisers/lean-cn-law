@@ -965,6 +965,10 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«071-InvestigationC
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«072-ProposalRights»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«073-Interpellation»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«074-DeputyProceduralProtection»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«075-DeputyMeetingProtection»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«076-DeputyDuties»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«077-DeputySupervisionAndRecall»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«078-CongressLegislativeReservation»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
