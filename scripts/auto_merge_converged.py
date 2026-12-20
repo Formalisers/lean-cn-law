@@ -61,6 +61,7 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 import repo_rsi_digest as rsi  # noqa: E402
+from semantic_mutation_check import mask_lean_source  # noqa: E402
 
 DEFAULT_REPO = "lean-cn-law/lean-cn-law"
 CANONICAL_CI_WORKFLOW = "Verify Lean 4 Formalization & Corpus Sync"
@@ -97,7 +98,10 @@ _GH_NOREPLY_RE = re.compile(
     r"^(?:\d+\+)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)@users\.noreply\.github\.com$",
     re.IGNORECASE,
 )
-_LEAN_IMPORT_RE = re.compile(r"(?m)^\s*import\s+([A-Za-z0-9_.]+)")
+# Lean.Parser.Module.header, after masking comments. Match whole names only:
+# accepting a prefix of an escaped or malformed target can hide a local import.
+_LEAN_MODULE_NAME = re.compile(r"[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
+_LEAN_IMPORT = re.compile(r"(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)\s*")
 _LAW_ID_RE = re.compile(r"\bcn_\d{2}_\d{3}\b")
 
 MAIN_DRIFT_SAFETY_WINDOW_SECONDS = 60
@@ -389,7 +393,27 @@ def module_to_lean_path(module: str) -> str:
 
 def extract_lean_imports_and_law_ids(source: str) -> tuple[set[str], set[str]]:
     """Extract top-level Lean `import` targets and `cn_XX_YYY` statute IDs."""
-    imports = set(_LEAN_IMPORT_RE.findall(source))
+    # The final marker survives a trailing line comment but not an open
+    # block comment. Never certify an empty header on a truncated snapshot.
+    masked = mask_lean_source(source.removeprefix("\ufeff") + "\n#")
+    if not masked.endswith("#"):
+        raise ValueError("unterminated Lean comment or literal")
+    header = masked[:-1].lstrip()
+    pos = re.match(r"(?:module\s+)?(?:prelude\s+)?", header).end()
+    imports: set[str] = set()
+    while clause := _LEAN_IMPORT.match(header, pos):
+        target = clause[1]
+        if not _LEAN_MODULE_NAME.fullmatch(target) or target in {
+            "all", "import", "public", "meta", "module", "prelude", "def", "theorem", "namespace",
+        }:
+            raise ValueError("missing or unsupported Lean import target")
+        if target == "CnLaw":
+            raise ValueError("aggregate Lean import cannot establish dependency isolation")
+        imports.add(target)
+        pos = clause.end()
+    # Do not silently stop at an unfamiliar modifier or a split module path.
+    if header.startswith(".", pos) or re.search(r"(?<![\w.'])import\b", header[pos:]):
+        raise ValueError("unparsed Lean import in dependency snapshot")
     law_ids = set(_LAW_ID_RE.findall(source))
     return imports, law_ids
 
@@ -453,7 +477,10 @@ def _dependency_scope(
         elif path.endswith(".lean"):
             if path in paths and (module := lean_path_to_module(path)):
                 modules.add(module)
-            imps, lids = extract_lean_imports_and_law_ids(text)
+            try:
+                imps, lids = extract_lean_imports_and_law_ids(text)
+            except ValueError as exc:
+                raise ValueError(f"{side} dependency analysis ({path}): {exc}") from exc
             if path in paths or path.startswith("CnLaw/Semantics/"):
                 law_ids.update(lids)
             todo.extend(module_to_lean_path(mod) for mod in imps - imports if mod.startswith("CnLaw."))

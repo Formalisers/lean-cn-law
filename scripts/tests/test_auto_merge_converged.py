@@ -638,6 +638,63 @@ class AutoMergeGateTests(unittest.TestCase):
             with patch.object(amc.subprocess, "check_output", return_value=json.dumps(data)):
                 self.assertEqual(amc.fetch_file_text_at_ref(amc.DEFAULT_REPO, path, HEAD_SHA), expected)
 
+    def test_lean_import_header_uses_tokens_not_lines(self) -> None:
+        source = (
+            "\ufeff/- outer /- import Fake.Hidden -/ -/module\r\nprelude\n"
+            "public/-a-/meta\nimport -- note\n CnLaw.Shared.One "
+            "import all /- b -/ CnLaw.Shared.Two\n"
+            "public import Init\n"
+            '-- import Fake.Comment\ndef s := "import Fake.String"\n'
+            'def raw := r#"\nimport Fake.Raw\n"#\n-- import Fake.End'
+        )
+        self.assertEqual(amc.extract_lean_imports_and_law_ids(source)[0],
+                         {"CnLaw.Shared.One", "CnLaw.Shared.Two", "Init"})
+
+    def test_main_drift_lean_imports_in_both_snapshot_directions(self) -> None:
+        rule = "CnLaw/Semantics/Economic/Demo/Rule.lean"
+        response = "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"
+        helper = "CnLaw/Semantics/Shared/Bridge.lean"
+        roots = {rule: 'def a := "cn_05_099"\n', response: 'def b := "cn_04_017"\n'}
+        pr = _make_pr(files=[rule])
+
+        def evaluate(origin, prefix, bridge=""):
+            snapshot = {**roots, origin: prefix + roots[origin], helper: bridge}
+            proof = amc.build_dependency_proof(
+                candidate_paths=[rule], drift_files=[response],
+                candidate_texts=snapshot if origin == rule else roots,
+                drift_texts=snapshot if origin == response else roots,
+            )
+            drift = {
+                "complete": True, "files": [response], "dependency_proof": proof,
+                "commits": [{"oid": "d" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
+            }
+            return _eval(pr, main_drift=drift)
+
+        for origin, other, reason in ((rule, response, "candidate imports"),
+                                      (response, rule, "imports candidate")):
+            module = other[:-5].replace("/", ".")
+            for prefix in ("import ", "import /- shared -/ ", "/- shared -/ import ",
+                           "module\npublic meta import\n", "module\nimport all ",
+                           "import/- nested /- note -/ -/-- trailing\r\n  "):
+                clause = prefix + module + "\n"
+                for indirect in (False, True):
+                    with self.subTest(origin=origin, prefix=prefix, indirect=indirect):
+                        dec = (evaluate(origin, "import /- via -/ CnLaw.Semantics.Shared.Bridge\n", clause)
+                               if indirect else evaluate(origin, clause))
+                        self.assertEqual(dec.action, "HOLD_MAIN_DRIFT", dec)
+                        self.assertIn(reason, str(dec.reasons))
+            # Comments, literals, and unrelated imports must not create dependencies.
+            clean = f'import Init\n/- import {module} -/\ndef note := "import {module}"\n'
+            self.assertEqual(evaluate(origin, clean).action, "MERGE")
+            for unknown in ("import /- open", "import\n", "import CnLaw..Missing\n",
+                            "import «CnLaw».Shared.Bridge\n", "import CnLaw\n",
+                            "private import CnLaw.Shared.Bridge\n"):
+                with self.subTest(origin=origin, unknown=unknown):
+                    dec = evaluate(origin, "import CnLaw.Semantics.Shared.Bridge\n", unknown)
+                    self.assertEqual(dec.action, "HOLD_MAIN_DRIFT", dec)
+                    self.assertIn(helper, str(dec.reasons))
+                    self.assertIn("dependency analysis", str(dec.reasons))
+
     def test_exact_source_required_for_each_side_and_transitive_imports(self) -> None:
         rule = "CnLaw/Semantics/Economic/Demo/Rule.lean"
         response = "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"
