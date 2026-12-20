@@ -1,0 +1,96 @@
+import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers
+import CnLawNational.N.Constitution.S001.Part002
+
+open CnLaw CnLaw.LawSource CnLaw.Organization
+open CnLaw.Semantics.Constitution CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Generated.Constitution.RetainedParagraphs
+
+private def powers62 : List SourceText :=
+  [LegislativePowers.legislativeFunctions.reading.source,
+   LegislativePowers.superviseConstitutionImplementation.reading.source,
+   LegislativePowers.basicLegislationPowers.reading.source,
+   Personnel.selectionItem4.reading.source,
+   Personnel.selectionItem5.reading.source,
+   Personnel.selectionItem6.reading.source,
+   Personnel.selectionItem7.reading.source,
+   Personnel.selectionItem8.reading.source,
+   Personnel.selectionItem9.reading.source,
+   ListedPowers.listedPairsItem10.reading.source,
+   ListedPowers.listedPairsItem11.reading.source,
+   ListedPowers.listedPairsItem12.reading.source,
+   ListedPowers.listedPairsItem13.reading.source,
+   ListedPowers.listedPairsItem14.reading.source,
+   ListedPowers.listedPairsItem15.reading.source,
+   ListedPowers.residualPowerScope.reading.source]
+
+private def editions62 : List Edition :=
+  [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
+
+private def items62 (edition : CnLaw.Edition.Reference) : List SourceText :=
+  ((sentenceIndex.rows.find? (·.1 == (.ordinary 62 : ArticleId))).map Prod.snd).getD [] |>.filterMap
+    fun (quotation, _) => (sentenceIndex.find? edition (.ordinary 62) quotation).filter
+      fun item => item.provision.paragraph.startsWith "1."
+
+private def itemContent (quote : String) : String :=
+  String.join ((quote.splitOn "）").drop 1 |>.intersperse "）")
+
+private def locations62 (n : Nat) := (List.range n).map (fun i => s!"1.{i+1}")
+
+-- Compare the archival item positions to the existing authority bindings.
+-- Except for the 2018 insertion, the operative text is retained at a new item number.
+#guard editions62.all fun edition =>
+  (editionFamily.reference? edition).any fun ref =>
+    let current := edition == .amended2018
+    let items := items62 ref
+    let expected := if current then powers62
+      else (powers62.take 6) ++ (powers62.drop 7)
+    let intro := LegislativePowers.congressPowerIntroduction.reading.source.quotation
+    items.map (·.provision.paragraph) == locations62 expected.length &&
+      (items.map (fun item => itemContent item.quotation)) ==
+        (expected.map (fun item => itemContent item.quotation)) &&
+      (sourceAt? ref 62 1).any (·.quotation == intro ++ String.join (items.map (·.quotation))) &&
+      (items.zipIdx.all fun (item, i) =>
+        (item.quotation.splitOn "；").length == (if i == 4 || i == 5 then 3 else
+          if i + 1 == items.length then 1 else 2))
+
+#guard (editionFamily.reference? .amended2018).any fun ref =>
+  let items := items62 ref
+  items.map (·.quotation) == powers62.map (·.quotation) &&
+    (items.map (·.provision.paragraph)) == powers62.map (·.provision.paragraph) &&
+    (sentenceIndex.find? ref (.ordinary 62) "（八）选举国家监察委员会主任；").isNone &&
+    (sentenceIndex.find? ref (.ordinary 62) "（四）罢免国家监察委员会主任；").isNone
+
+#guard (editionFamily.reference? .amended2004).any fun ref =>
+  (sentenceIndex.find? ref (.ordinary 62) "（七）选举国家监察委员会主任；").isNone &&
+  (sentenceIndex.find? ref (.ordinary 62) "（七）选举最高人民法院院长；").any
+    (·.provision.paragraph == "1.7")
+
+#guard Personnel.selectionItem7.expected == [⟨npcOrgId,.elect,.supervisionDirector,none⟩]
+#guard Personnel.removal .supervisionDirector == ⟨npcOrgId,.remove,.supervisionDirector,none⟩
+#guard !(Personnel.selectionItem8.expected.contains ⟨npcOrgId,.elect,.supervisionDirector,none⟩)
+#guard (Personnel.selectionItem5.expected.length,Personnel.selectionItem6.expected.length) == (7,2)
+#guard ListedPowers.otherPower npcOrgId "matter" none == .undetermined
+
+-- 独立抽取核对 2018 年的职权清单。实际表决和任免另需个案证据。
+private def extracted62 := CnLawNational.N.Constitution.S001.i_134.rules
+#guard extracted62.map (·.quote) == powers62.map (·.quotation)
+#guard extracted62.all fun record => record.kind == .power && record.who == "全国人民代表大会"
+#guard ([Personnel.selectionItem4, Personnel.selectionItem5, Personnel.selectionItem6,
+    Personnel.selectionItem7, Personnel.selectionItem8, Personnel.selectionItem9].zip
+    ((extracted62.drop 3).take 6)).all fun (model, record) =>
+  Personnel.decodeSelectionRecord record.what == some model.expected
+
+-- Each provision keeps its own authority conditions. Evidence for the premier's
+-- nomination does not satisfy the president's or the CMC chair's route.
+#guard (Personnel.selection .premier).nominationEvidence
+  (fun source => if source == .premier then .established else .undetermined) == .undetermined
+#guard (Personnel.selection .vicePremier).nominationEvidence
+  (fun source => if source == .premier then .established else .undetermined) == .established
+#guard (Personnel.selection .militaryMember).nominationEvidence
+  (fun source => if source == .premier then .established else .undetermined) == .undetermined
+#guard ListedPowers.listed npcOrgId .change .standingCommitteeDecision .undetermined == .undetermined
+#guard ListedPowers.listed npcscOrgId .change .standingCommitteeDecision .established == .negated
+#guard ListedPowers.listed npcOrgId .change .stateBudget .established == .negated

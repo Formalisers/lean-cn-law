@@ -20,10 +20,36 @@ def plain_sentences(text):
 _ITEM_HEADING = re.compile(r"^[（(][〇零一二三四五六七八九十百两0-9]+[）)]")
 
 
+def _congress_powers_segments(paragraphs, edition):
+    """Locate the printed list by its item markers, preserving internal punctuation."""
+    if not paragraphs or paragraphs[0] != "全国人民代表大会行使下列职权：":
+        raise ValueError("article 62 list introduction missing")
+    labels = ("一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
+              "十一", "十二", "十三", "十四", "十五", "十六")
+    items = paragraphs[1:]
+    # Article 41 of the 2018 amendment inserted item seven.
+    expected = 16 if edition == "2018-03-11" else 15
+    if len(items) != expected:
+        raise ValueError("article 62 item coverage incomplete")
+    for ordinal, (label, text) in enumerate(zip(labels, items), 1):
+        marker = f"（{label}）"
+        tail = "。" if ordinal == len(items) else "；"
+        if not text.startswith(marker) or not text.endswith(tail):
+            raise ValueError(f"article 62 malformed printed item {ordinal}")
+        if re.search(_ITEM_HEADING.pattern.removeprefix("^"), text[len(marker):]):
+            raise ValueError(f"article 62 combined printed item {ordinal}")
+    return paragraphs[0], items
+
+
 def _addressable_editions(article):
     rows = article_evidence(article)["editions"]
     for row in rows:
         paragraphs = row["paragraphs"] or []
+        if article == 62:
+            head, printed = _congress_powers_segments(paragraphs, row["edition"])
+            row["printed_items"] = printed
+            row["paragraphs"] = [head + "".join(printed)]
+            continue
         items = [text for text in paragraphs if _ITEM_HEADING.match(text.lstrip())]
         if not items:
             continue
@@ -88,6 +114,9 @@ def render(addresses, articles=()):
             for phrase, paragraphs in positions.items():
                 if len(paragraphs) == 1:
                     located[article, phrase][paragraphs[0]].append(row["edition"])
+            # Numbered items have their own printed path beneath the paragraph.
+            for ordinal, item in enumerate(row.get("printed_items", ()), 1):
+                located[article, item][f"1.{ordinal}"].append(row["edition"])
     entries = defaultdict(list)
     for (article, phrase), locations in located.items():
         rows = ", ".join(f"({json.dumps(editions)}, {json.dumps(str(para))})" for para, editions in locations.items())

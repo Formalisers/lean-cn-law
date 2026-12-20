@@ -58,6 +58,30 @@ class HistoricalTexts(unittest.TestCase):
         self.assertNotIn("| 30, 4 =>", division)
         self.assertIn("国家在必要时得设立特别行政区。", render([(31, 1)]))
 
+    def test_congress_powers_are_addressed_as_printed_items(self):
+        from render_retained_paragraphs import _congress_powers_segments, render
+
+        rendered = render([], [62])
+        self.assertIn("| 62, 1 =>", rendered)
+        self.assertNotIn("| 62, 2 =>", rendered)
+        self.assertIn('("（七）选举国家监察委员会主任；", [(["2018-03-11"], "1.7")])', rendered)
+        for row in article_evidence(62)["editions"]:
+            key, lines = row["edition"], row["paragraphs"]
+            with self.subTest(edition=key):
+                introduction, items = _congress_powers_segments(lines, key)
+                self.assertEqual(lines, [introduction, *items])
+                self.assertEqual([i for i, item in enumerate(items, 1) if item.count("；") > 1], [5, 6])
+                first, rest = items[4].split("；", 1)
+                broken = [introduction, *items[:4], first + "；", rest, *items[5:]]
+                with self.assertRaisesRegex(ValueError, "item coverage"):
+                    _congress_powers_segments(broken, key)
+                wrong_number = [introduction, *items[:6], "（八）" + items[6][len("（七）"):], *items[7:]]
+                with self.assertRaisesRegex(ValueError, "malformed printed item 7"):
+                    _congress_powers_segments(wrong_number, key)
+                combined = [introduction, *items[:4], items[4] + items[5], *items[5:]]
+                with self.assertRaisesRegex(ValueError, "combined printed item 5"):
+                    _congress_powers_segments(combined, key)
+
     def test_every_current_numbered_article_ends_before_the_next_heading(self):
         text = source("edition", 2018)
         for n in range(1, 144):
