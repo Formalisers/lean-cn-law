@@ -51,8 +51,35 @@ private def conductProbes :=
 section InheritedProjection
 open CnLaw.Semantics.Constitution.GeneralPrinciple
 
+private def foundationParts := ["以", "工农联盟", "为", "基础", "的"]
+
+private def directWords (tree : Tree) : List String :=
+  tree.children.map (String.join ∘ Tree.tokens)
+
+private def ownsFoundationMarkers (tree : Tree) : Bool :=
+  match tree.subtrees.filter (fun node => directWords node == foundationParts) with
+  | [parent] =>
+    parent.children[0]?.any (·.value.cat.slot == some `foundationIntro) &&
+      parent.children[2]?.any (·.value.cat.slot == some `foundationLink)
+  | _ => false
+
+private def moveFoundationIntroduction (tree : Tree) : Tree :=
+  tree.fold fun label children =>
+    match children with
+    | [intro, alliance, link, base, marker] =>
+      if children.map (String.join ∘ Tree.tokens) == foundationParts then
+        RoseTree.node label
+          [RoseTree.node alliance.value (intro :: alliance.children), link, base, marker]
+      else RoseTree.node label children
+    | _ => RoseTree.node label children
+
 private def foundationResolves (edition : CnLaw.Semantics.Constitution.Edition) : Bool :=
   (article1 edition).head?.any fun row =>
+    let original := row.tree.tree
+    let moved := moveFoundationIntroduction original
+    ownsFoundationMarkers original &&
+    Tree.tokens moved == Tree.tokens original &&
+    !ownsFoundationMarkers moved &&
     (resolvedProjection row Unit `foundationIntro "以").isSome &&
     (resolvedProjection row Unit `foundationIntro "为").isNone &&
     (resolvedProjection row Unit `foundationLink "以").isNone &&

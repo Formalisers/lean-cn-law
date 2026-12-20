@@ -439,8 +439,8 @@ formalized_article article10
             model_word encroach : ObjectId := ⟨"cn.constitution.art10.encroachLand"⟩ =>
                 { explanation := "这是一条独立的行为分支，不用其它违法行为代替。"
                   value := .term encroach }
-        | PUNCT "、"
-          , { explanation := "分隔同一并列中的侵占与买卖。", value := .fromSyntax }
+        | PUNCT "、" []
+          , { explanation := "分隔同一并列中的侵占与买卖。" }
         | VERB "买卖" .conj =>
             model_word sell : ObjectId := ⟨"cn.constitution.art10.tradeLand"⟩ =>
                 { explanation := "对象是土地，不把下一句有条件的使用权转让并入此项。"
@@ -738,6 +738,17 @@ private def printings10 :=
       let bad := changeGrounds tree drop
       bad.components.map (·.text) == tree.components.map (·.text) &&
         (acquireLand.retainedSource.evaluate e bad).isNone
+
+-- The separator inherits its direct coordination in every printing,
+-- while the 1982 rental branch belongs only to that printing.
+#guard printings10.all fun edition =>
+  (prohibitLandTransfer.retainedSyntax edition).join.any fun tree =>
+    tree.subtrees.any fun parent =>
+      let parts := parent.children.map (fun child => String.join ((ClauseTree.components child).map (·.text)))
+      parts.take 3 == ["侵占", "、", "买卖"] &&
+        parts.contains "、出租" == (edition == .enacted1982) &&
+        (parent.children[1]?.any fun comma =>
+          (ClauseTree.components comma).any (·.explanation == "分隔同一并列中的侵占与买卖。"))
 
 -- 相同印文可复用，两个版次界限不能相互借用。
 #guard printings10.all fun e =>

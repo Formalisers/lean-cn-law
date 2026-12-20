@@ -81,7 +81,7 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 | `condition_input`、句头解释与局部复核注记、`node_competition%` | 作者提供事实来源、法律解释和必要的区分证书。句法及类型可提供字段归属和投影，证据是否可用与解释是否成立须分别核验。 |
 | `export_term`、`use_term`、分段词形、`models` | 术语定义与复用分别发生在归属节点。分段保留共享中心词及各自原文位置，模型关联和同版出处可由树导出的部分只生成一次。 |
 | `edition_family`、`edition_keys` | 法源登记提供版别身份、日期及有依据的历史别名。仅在登记层维护。 |
-| `inserted_from`、`at .retained`、`history_suffixes`、`with_windows`、`node_version`、`at_slot`、括号树、`register_term_models`、`reviewed_clause` | 分别检查在用条文、隔离夹具和旧入口。第一条用句级 `inserted_from` 登记首次新增。已有句子开始覆盖更晚版次时用 `retained_from`；沿用同一句而位置发生变化时登记 `source` 地址窗口。旧调用被现有门禁冻结的，按已有迁移边界核对。 |
+| `inserted_from`、`at .retained`、`history_suffixes`、`with_windows`、`node_version`、`at_slot`、括号树、`register_term_models`、`reviewed_clause` | 分别检查在用条文、隔离夹具和旧入口。第一条用句级 `inserted_from` 登记首次新增。已有句子开始覆盖更晚版次时用 `retained_from`；沿用同一句而位置发生变化时登记 `source` 地址窗口。正式树没有手写 `at_slot` 调用；它只供内核生成锚点，作者门禁保留定位报错。其余旧入口按各自的迁移边界核对。 |
 | 生成与审计入口 | `term_declaration_id%`、`formalized_node_id%`、`owned_organization_word%`、`index_shared_organization%`、`selected_scope%` 由生成路径或技术夹具使用。词典、复核投影和覆盖清单由导出命令生成；作者从正式树及已有查询取值。内核的法模型属性、`clause_field` 及机关名称登记另属兼容、证据或查询接口。 |
 
 每组迁移先写明作者少写了什么，再用同一输入比较各版原文、树、法源地址、术语、实际查询及导出。只合并解析或选版实现时，作者继续使用原有写法。

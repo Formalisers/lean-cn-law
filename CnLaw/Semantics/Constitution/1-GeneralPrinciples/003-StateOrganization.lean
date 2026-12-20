@@ -675,6 +675,21 @@ private def borrowedCommission (tree : OrganTree) : OrganTree := Id.run do
     ClauseTree.grammar changed != ClauseTree.grammar tree &&
     !organScopeAccepts borrowedCommission e e
 
+private def commissionAsObject (tree : OrganTree) : OrganTree :=
+  tree.fold fun label children =>
+    let changed := match label with
+      | .terminal category word =>
+        if word.text == "监察机关" then .terminal { category with dependency := some .obj } word
+        else label
+      | _ => label
+    RoseTree.node changed children
+
+#guard (stateOrganAccountability.retainedSyntax .amended2018).join.any fun tree =>
+  let changed := commissionAsObject tree
+  changed.components.map (·.text) == tree.components.map (·.text) &&
+    ClauseTree.grammar changed != ClauseTree.grammar tree &&
+    !organScopeAccepts commissionAsObject .amended2018 .amended2018
+
 #guard organEditions.all fun requested => organEditions.all fun supplied =>
   organScopeAccepts id requested supplied ==
     ((requested == .amended2018) == (supplied == .amended2018))

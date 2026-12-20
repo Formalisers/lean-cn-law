@@ -3120,7 +3120,7 @@ private partial def writtenQuotation (stx : Syntax) : String :=
 private inductive IndentedParentRelation where
   | projected (name : TSyntax `ident) (pairedMarkers : Bool)
   | pair (first second slot : TSyntax `ident)
-  | grammatical (quotation : String)
+  | grammatical (quotation : Option String)
 
 /-- Only named relations on immediate child phrases are coordination members.
 Review wrappers, ordinary terminals and nested descendants do not supply a
@@ -3145,6 +3145,10 @@ private def directConjunct (line : TSyntax `articleIndentedLine) : Bool :=
   | `(articleIndentedLine| | $_tag:ident $[. $marks:ident]* $[$_window:articleNodeWindow]? $_exports:articlePhraseExport* $[($_name:ident := $_model:term)]? $[[$_pair:ident]]? $_children:articleIndentedLine* $[, $_note:term]?) =>
     marks.any (·.getId == `conj)
   | _ => false
+
+private def hasGrammarRelation (marks : Array (TSyntax `ident))
+    (children : Array (TSyntax `articleIndentedLine)) : Bool :=
+  marks.any (·.getId == `adjunction) || children.any directConjunct
 
 /-- Compile an inherited marker to the same typed projection as an explicitly
 named reference, preserving its existing anchor and its own source token. -/
@@ -3173,19 +3177,25 @@ private def inheritParentRelation (parent : Option IndentedParentRelation)
       if slot.isSome then Macro.throwErrorAt line "a grammatical relation has no model anchor"
       if [`NOUN, `PROPN, `VERB, `ADJ, `NUM].contains tag.getId then
         Macro.throwErrorAt line "a material token cannot inherit a grammar-only relation as its model"
-      let owner := Syntax.mkStrLit quotation
-      let explanation := Syntax.mkStrLit ("标记直接上层「" ++ quotation ++ "」的句法关系。")
+      let explanation := Syntax.mkStrLit (match quotation with
+        | some owner => "标记直接上层「" ++ owner ++ "」的句法关系。"
+        | none => "标记直接上层的句法关系。")
       let review ← match note with
         | none => `({ explanation := $explanation })
         | some review => pure review
       let `({ $fields:structInstField,* }) := review |
         Macro.throwErrorAt review "expected named review fields"
       let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
+      let marker := mkIdentFrom tag `marker
+      let withOwner ← match quotation with
+        | some owner =>
+          let owner := Syntax.mkStrLit owner
+          `({ $marker with scopeFacets := ⟨"所属句法层级", $owner⟩ :: ($marker).scopeFacets })
+        | none => pure (⟨marker.raw⟩ : TSyntax `term)
       let node ← `(ClauseTree.writtenTokenUsing $pos $text (fun spelling =>
-        let marker : CnLaw.LegalModel.SourceComponent CnLaw.LegalModel.ReviewTypeBinding :=
+        let $marker : CnLaw.LegalModel.SourceComponent CnLaw.LegalModel.ReviewTypeBinding :=
           { text := spelling, category := "", value := .fromSyntax, $fields,* }
-        ClauseTree.word { marker with
-          scopeFacets := ⟨"所属句法层级", $owner⟩ :: marker.scopeFacets }))
+        ClauseTree.word $withOwner))
       `(articleIndentedLine| | ($node))
     | none => Macro.throwErrorAt line "an inherited relation requires one relation on the direct parent"
   | _ => pure line
@@ -3314,8 +3324,8 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
           Macro.throwErrorAt anchor "both members of a paired parent must name their relations"
         pure (some (.pair first second anchor))
       | none, none =>
-        if marks.any (·.getId == `adjunction) || children.any directConjunct then
-          pure (some (.grammatical (String.join (children.toList.map (writtenQuotation ·.raw)))))
+        if hasGrammarRelation marks children then
+          pure (some (.grammatical (some (String.join (children.toList.map (writtenQuotation ·.raw))))))
         else pure none
     -- A conjunction linking this collection denotes its actual ordered
     -- members. It does not decide how evidence for those members combines.
@@ -3791,7 +3801,12 @@ private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : 
     let built ← attachPhraseReview built review
     let built ← if inlineModel && children.any directConjunct then
         `(ClauseTree.selectConjuncts $built) else pure built
-    let retained ← children.mapM (lowerRetainedLine inlineModel defaults editions)
+    -- Only stable direct children can establish the shared grammatical role.
+    -- The parent quotation itself depends on the selected edition.
+    let stable := children.filter (fun child => !containsVersionedNode child.raw)
+    let parent : Option IndentedParentRelation := if hasGrammarRelation marks stable then some (.grammatical none) else none
+    let retained ← children.mapM fun child => do
+      lowerRetainedLine inlineModel defaults editions (← inheritParentRelation parent child)
     let tree ← `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
     if let some (article, address) := sources[0]? then
       let family := mkIdent (← MonadQuotation.addMacroScope `sourceFamily)
