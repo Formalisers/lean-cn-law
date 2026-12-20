@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
@@ -18,7 +17,6 @@ open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
 
 formalized_article article33
   retained_from .enacted1982
-  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex
   where
   -- AI 层级原文：句子｜凡具有中华人民共和国国籍的人都是中华人民共和国公民。
   | S defineCitizenship source 33 "1"
@@ -186,7 +184,8 @@ formalized_article article33
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何公民享有宪法和法律规定的权利，同时必须履行宪法和法律规定的义务。
-  | S rightsAndDuties source 33 "3"
+  | S rightsAndDuties source 33 "3" retained_from .enacted1982 through .amended1999
+      source 33 "4" retained_from .amended2004
     -- AI 层级原文：名词短语｜任何公民
     | NOUN
       | DET "任何",
@@ -315,6 +314,7 @@ formalized_article article33
 end CnLaw.Semantics.Constitution.CitizenshipAndRights
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 
 open CnLaw CnLaw.Organization

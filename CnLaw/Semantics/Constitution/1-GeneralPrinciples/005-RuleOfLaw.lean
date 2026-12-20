@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 /-!
@@ -14,7 +13,6 @@ open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermi
 
 formalized_article article5
   retained_from .enacted1982
-  locate_sources CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex
   where
   -- AI 层级原文：句子｜中华人民共和国实行依法治国，建设社会主义法治国家。
   | S ruleOfLawState source 5 "1" retained_from .amended1999
@@ -95,7 +93,8 @@ formalized_article article5
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家维护社会主义法制的统一和尊严。
-  | S legalUnity source 5 "1"
+  | S legalUnity source 5 "1" retained_from .enacted1982 through .amended1993
+      source 5 "2" retained_from .amended1999
     | NOUN "国家" =>
         model_word root_field state : OrgId := stateNature.subject.id =>
           { explanation := "国家是维护义务的主体；本句未授予具体机关处置职权。",
@@ -154,7 +153,8 @@ formalized_article article5
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切法律、行政法规和地方性法规都不得同宪法相抵触。
-  | S constitutionalSupremacy source 5 "2"
+  | S constitutionalSupremacy source 5 "2" retained_from .enacted1982 through .amended1993
+      source 5 "3" retained_from .amended1999
     -- AI 层级原文：名词短语｜一切法律、行政法规和地方性法规
     | NOUN
       | DET "一切" =>
@@ -263,7 +263,8 @@ formalized_article article5
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切国家机关和武装力量、各政党和各社会团体、各企业事业组织都必须遵守宪法和法律。
-  | S complianceDuty source 5 "3"
+  | S complianceDuty source 5 "3" retained_from .enacted1982 through .amended1993
+      source 5 "4" retained_from .amended1999
     -- AI 层级原文：名词短语｜一切国家机关和武装力量、各政党和各社会团体、各企业事业组织
     | NOUN
       -- AI 层级原文：名词短语｜一切国家机关和武装力量
@@ -413,7 +414,8 @@ formalized_article article5
     | PUNCT "。"
 
   -- AI 层级原文：句子｜一切违反宪法和法律的行为，必须予以追究。
-  | S accountability source 5 "3"
+  | S accountability source 5 "3" retained_from .enacted1982 through .amended1993
+      source 5 "4" retained_from .amended1999
     -- AI 层级原文：名词短语｜一切违反宪法和法律的行为
     | NOUN
       | DET "一切" =>
@@ -504,7 +506,8 @@ formalized_article article5
     | PUNCT "。"
 
   -- AI 层级原文：句子｜任何组织或者个人都不得有超越宪法和法律的特权。
-  | S noPrivilege source 5 "4"
+  | S noPrivilege source 5 "4" retained_from .enacted1982 through .amended1993
+      source 5 "5" retained_from .amended1999
     -- AI 层级原文：名词短语｜任何组织或者个人
     | NOUN
       | DET "任何" =>
@@ -600,8 +603,8 @@ namespace CnLaw.ConstitutionArticle5Checks
 open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution CnLaw.Objects
 open CnLaw.Semantics.Constitution.RuleOfLaw
 
-#guard (ruleOfLawState.modelAt .amended1993).isNone
-#guard (ruleOfLawState.modelAt .amended1999).any (·.reading.source.provision.paragraph == "1")
+#guard (ruleOfLawStateHistory.ruleAt? .amended1993).isNone
+#guard (ruleOfLawStateHistory.ruleAt? .amended1999).any (·.reading.source.provision.paragraph == "1")
 #guard (legalUnity.modelAt .enacted1982).any (·.reading.source.provision.paragraph == "1")
 #guard (legalUnity.modelAt .amended2018).any (·.reading.source.provision.paragraph == "2")
 #guard (legalUnity.modelAt .enacted1982).map (fun m => m.expected.unity.key) ==
@@ -672,8 +675,9 @@ private def exactAddresses (edition : String) :=
   (rel.participants true, rel.participants false, rel.property)) ==
   [(.inl legalUnity.state, .inr (legalUnity.system, legalUnity.unity), .duty),
    (.inl legalUnity.state, .inr (legalUnity.system, legalUnity.dignity), .duty)]
-#guard ((ruleOfLawState.termEntries.filter (·.declaresTerm)).map
-  (·.source.provision.edition)).eraseDups == ["1999-03-15", "2004-03-14", "2018-03-11"]
+#guard ((ruleOfLawState.termEntries.filter (·.declaresTerm)).flatMap
+  (fun entry => (entry.fixedSources.getD [entry.source]).map (·.provision.edition))).eraseDups ==
+    ["1999-03-15", "2004-03-14", "2018-03-11"]
 #guard (constitutionalSupremacy.termEntries.filter (·.declaresTerm)).any
   (fun r => r.spelling == "地方性法规" && r.source.provision.paragraph == "3")
 
@@ -737,9 +741,9 @@ private def exactAddresses (edition : String) :=
 #guard exactAddresses "1988-04-12" == ["1", "2", "3", "3", "4"]
 #guard exactAddresses "2004-03-14" == ["1", "2", "3", "4", "4", "5"]
 #guard [Edition.enacted1982, .amended1988, .amended1993].all fun e =>
-  (ruleOfLawState.modelAt e).isNone
+  (ruleOfLawStateHistory.ruleAt? e).isNone
 #guard [Edition.amended1999, .amended2004, .amended2018].all fun e =>
-  (ruleOfLawState.modelAt e).any (·.reading.source.provision.paragraph == "1")
+  (ruleOfLawStateHistory.ruleAt? e).any (·.reading.source.provision.paragraph == "1")
 
 private def key (s : String) : ObjectId := ⟨"cn.constitution.art5." ++ s⟩
 

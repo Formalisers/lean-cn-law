@@ -46,7 +46,14 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 新增整句在句首写 `| S partyLeadership source 1 "2" inserted_from .amended2018`。它沿用 `retained_from` 的版次选择规则，但只在首版标记新增。仅从某版开始建模不表示该版新增。例中改回 `retained_from` 后原文仍可拼合，第一条的 `ClauseLineage.complete` 应拒绝漏标。作者不用在宏外再写句名或条号。
 
-先独立核两端档案，再取完整的 `reviewProjection`。明确沿用同一条文时，保留节点身份。原文不变、款位顺移时，在句的 `source` 中给各版的款号。第六条的公有制原则在 1982、1988、1993 版属第 2 款，1999 年起属第 1 款。句树与模型只写一次，原文核对脚本检查每版地址。仅有同文或同号不足以证明延续。改义另附来源与适用范围，拆分或合并也要分别核对两端的读法。
+先独立核两端档案，再取完整的 `reviewProjection`。明确沿用同一条文时，保留节点身份。原文不变、款位顺移时，在同一个句节点并排写 `source`，用 `retained_from` 与 `through` 写当版地址的窗口。第六条的公有制原则在 1982 至 1993 版属第 2 款，1999 版起属第 1 款。
+
+```lean
+  | S publicOwnershipPrinciples source 6 "2" retained_from .enacted1982 through .amended1993
+      source 6 "1" retained_from .amended1999
+```
+
+句树与模型仍只写一次。窗口必须唯一覆盖句子生效的版次，外部原文核对逐版检查地址、句序及原文。若款位固定，直接写一个字面款号，如第三十三条的 `source 33 "3" retained_from .amended2004`。仅有同文或同号不足以证明延续。改义另附来源与适用范围，拆分或合并也要分别核对两端的读法。
 
 跨条回归放在 [ConstitutionSourceRelocation.lean](../../../CnLaw/Semantics/Constitution/Tests/Sources/ConstitutionSourceRelocation.lean) 这样的已登记测试中。测试用的 `LineageSide` 含版次、独立原文与实际树的投影。核实该版无此条才填 `some []`，缺档用 `none`，核验应失败。测试在投影上直接调用内部校验器。正式句树无需填事件名或路径表。
 

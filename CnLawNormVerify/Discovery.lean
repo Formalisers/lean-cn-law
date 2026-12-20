@@ -221,14 +221,19 @@ private unsafe def realizedMappings (i : ModuleIdx)
         if let some value := (env.find? fixed).bind (·.value?) then
           if value.isAppOf ``CnLaw.Syntax.RetainedNode.fixedFor && value.getAppArgs.back!.isConstOf authored then
             let editions := decl.getPrefix.str "retainedEditions"
+            let reader := owner.str "modelAt"
             let sources ← match printed.find? owner with
               | some cached => pure cached
-              | none => printedSelections owner editions i (article.sentences.filter
-                  (·.legacyDeclarationKey == sentence.legacyDeclarationKey))
+              | none =>
+                let matching := article.sentences.filter
+                  (·.legacyDeclarationKey == sentence.legacyDeclarationKey)
+                if ((env.find? reader).bind (·.value?)).any
+                    (·.isAppOf ``CnLaw.Syntax.RetainedSource.declaredModelAt?) then
+                  declaredSelections owner editions i matching
+                else printedSelections owner editions i matching
             printed := printed.insert owner sources
             let some index := sources.findIdx? (· == some src)
               | throwError "Missing printed model at {owner}"
-            let reader := owner.str "modelAt"
             extra := [("retainedReader", toJson reader.toString),
               ("selectionWindow", toJson editions.toString), ("selectionIndex", toJson index),
               ("selectionEditions", toJson (sources.map fun s => s.map (·.provision.edition)))]

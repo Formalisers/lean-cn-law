@@ -1346,9 +1346,6 @@
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»": [
       "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization"
     ],
-    "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
-    ],
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»": [
       "CnLaw.Generated.Constitution.RetainedParagraphs"
     ],
@@ -1409,9 +1406,6 @@
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»": [
       "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.Editions"
-    ],
-    "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs"
     ],
     "CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»": [
       "CnLaw.Generated.Constitution.RetainedParagraphs"

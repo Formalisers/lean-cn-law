@@ -974,9 +974,9 @@ SENTENCE_CHECKS = {
     # The pursuit duty is reported as a difference, never as verified coverage.
     (RULE_OWNER, "cn_01_001", "2018-03-11", 5, 0): {
         f"CnLaw.Semantics.Constitution.RuleOfLaw.{sentence}": f"{RULE_CHECK}.{review}"
-        for sentence, review in (("ruleOfLawState", "governance"), ("legalUnity", "unity"),
-                                 ("constitutionalSupremacy", "supremacy"), ("complianceDuty", "compliance"),
-                                 ("noPrivilege", "privilege"))
+        for sentence, review in (("ruleOfLawState", "governance"), ("ruleOfLawStateHistory", "governance"),
+                                 ("legalUnity", "unity"), ("constitutionalSupremacy", "supremacy"),
+                                 ("complianceDuty", "compliance"), ("noPrivilege", "privilege"))
     },
     (STATE_NATURE_OWNER, "cn_01_001", "2018-03-11", 1, 0):
         {history: reviewed for history, (reviewed, _) in SENTENCE_REPLACEMENTS.items()},

@@ -166,10 +166,8 @@ formalized_article article6
     | PUNCT "。"
 
   -- AI 层级原文：句子｜社会主义公有制消灭人剥削人的制度，实行各尽所能，按劳分配的原则。
-  | S publicOwnershipPrinciples source 6
-      (fun edition => match edition with
-        | .enacted1982 | .amended1988 | .amended1993 => "2"
-        | _ => "1")
+  | S publicOwnershipPrinciples source 6 "2" retained_from .enacted1982 through .amended1993
+      source 6 "1" retained_from .amended1999
       ({ conclusion := "同一公有制说明消灭人剥削人的制度，并实行各尽所能、按劳分配的原则。",
          scopeNote := "不把制度层面的表述作为个案事实；本句没有具体分配率。",
          value := if systemModifier == UD.DepRel.acl && principleModifier == UD.DepRel.acl &&
@@ -708,4 +706,9 @@ private def extraExplanation (tree : PrinciplesTree) : PrinciplesTree :=
       tree.grammar == changed.grammar &&
       publicOwnershipPrinciples.retainedSource.evaluate edition changed ==
         publicOwnershipPrinciples.retainedSource.evaluate edition tree)
+-- A reused sentence cannot acquire a source in a gap or from two active addresses.
+#guard (RetainedSource.paragraphInWindows
+  [([Edition.amended1993], "2"), ([.amended2004], "1")] .amended1999).isNone
+#guard (RetainedSource.paragraphInWindows
+  [([Edition.amended1999], "2"), ([.amended1999], "1")] .amended1999).isNone
 CNLAW-END-TESTS -/
