@@ -101,13 +101,24 @@ theorem ledgerDuty_iff (c : TimberCase) :
      externalFacts := ["是否实施收购、加工、运输行为，以及是否明知林木为盗伐、滥伐等非法来源。"] },
    illegalSourceBreach⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
+/-- 防误报；不作为缺陷入库；待法学复核。
+第65条第二句禁止违反的三态完整刻画：成立当且仅当行为与明知均成立；否定当且仅当行为或明知任一被否定；
+待核当且仅当两者皆未被否定且至少一方待核（含行为待核、明知成立时保留待核，K4）。 -/
 theorem illegalSourceBreach_iff (c : TimberCase) :
-    illegalSourceBreach c = .established ↔
-      c.acquiredProcessedTransported = .established ∧
-        c.knowinglyIllegalSource = .established := by
+    (illegalSourceBreach c = .established ↔
+        c.acquiredProcessedTransported = .established ∧
+          c.knowinglyIllegalSource = .established) ∧
+    (illegalSourceBreach c = .negated ↔
+        c.acquiredProcessedTransported = .negated ∨
+          c.knowinglyIllegalSource = .negated) ∧
+    (illegalSourceBreach c = .undetermined ↔
+        c.acquiredProcessedTransported ≠ .negated ∧ c.knowinglyIllegalSource ≠ .negated ∧
+          (c.acquiredProcessedTransported = .undetermined ∨
+            c.knowinglyIllegalSource = .undetermined)) := by
   rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
-  cases a <;> cases k <;> simp [illegalSourceBreach, FactStatus.and_eq_established_iff]
+  cases a <;> cases k <;>
+    simp [illegalSourceBreach, FactStatus.and]
+  all_goals decide
 
 /-! ## 第66条：监督检查职责本身不等于处罚条款 -/
 
@@ -165,14 +176,76 @@ theorem supervisionAuthority_iff (c : SupervisionCase) :
      externalFacts := ["非法来源林木的收购/加工/运输事实、明知、主管部门身份、经核定价款及拟处罚金额。"] },
    art78Remedy⟩
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
+/-- 防误报；不作为缺陷入库；待法学复核。
+第78条停止与没收共用 `base = illegalSourceBreach ∧ 主管机关`，二者三态完整刻画一致：
+成立当且仅当行为、明知、主管机关均成立；否定当且仅当三者任一被否定；待核当且仅当均未被否定且至少一方待核。
+这一组刻画独立锁定两个分量，任何改写（如把没收或停止单独置真）都会破坏相应分支。 -/
 theorem art78Remedy_iff (c : TimberCase) :
-    (art78Remedy c).stopOrderDue = .established ↔
-      c.acquiredProcessedTransported = .established ∧
-        c.knowinglyIllegalSource = .established ∧ c.competentAuthority = .established := by
+    ((art78Remedy c).stopOrderDue = .established ↔
+        c.acquiredProcessedTransported = .established ∧
+          c.knowinglyIllegalSource = .established ∧ c.competentAuthority = .established) ∧
+    ((art78Remedy c).stopOrderDue = .negated ↔
+        c.acquiredProcessedTransported = .negated ∨
+          c.knowinglyIllegalSource = .negated ∨ c.competentAuthority = .negated) ∧
+    ((art78Remedy c).stopOrderDue = .undetermined ↔
+        c.acquiredProcessedTransported ≠ .negated ∧ c.knowinglyIllegalSource ≠ .negated ∧
+          c.competentAuthority ≠ .negated ∧
+          (c.acquiredProcessedTransported = .undetermined ∨
+            c.knowinglyIllegalSource = .undetermined ∨ c.competentAuthority = .undetermined)) ∧
+    ((art78Remedy c).confiscationDue = .established ↔
+        c.acquiredProcessedTransported = .established ∧
+          c.knowinglyIllegalSource = .established ∧ c.competentAuthority = .established) ∧
+    ((art78Remedy c).confiscationDue = .negated ↔
+        c.acquiredProcessedTransported = .negated ∨
+          c.knowinglyIllegalSource = .negated ∨ c.competentAuthority = .negated) ∧
+    ((art78Remedy c).confiscationDue = .undetermined ↔
+        c.acquiredProcessedTransported ≠ .negated ∧ c.knowinglyIllegalSource ≠ .negated ∧
+          c.competentAuthority ≠ .negated ∧
+          (c.acquiredProcessedTransported = .undetermined ∨
+            c.knowinglyIllegalSource = .undetermined ∨ c.competentAuthority = .undetermined)) := by
   rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
   cases a <;> cases k <;> cases ca <;>
-    simp [art78Remedy, illegalSourceBreach, FactStatus.and_eq_established_iff]
+    (simp [art78Remedy, illegalSourceBreach, FactStatus.and] <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+第78条罚款许可的三态完整刻画，独立于停止/没收，并保留缺价分支（K2、K3）：
+- 价款已核 `some price`：罚款许可成立当且仅当行为、明知、主管机关均成立且拟罚不超过三倍价款；
+  否定当且仅当行为/明知/主管机关任一被否，或拟罚超过三倍价款；待核当且仅当均未被否且至少一方待核。
+- 价款未核 `none`：罚款许可永不成立；违法被否或主管机关被否时否定，否则待核。
+本定理同时锁定“不超过”语义（把 `≤` 换成 `=` 会翻转恰好三倍价款的边界），使 K2 的改写被拦截。 -/
+theorem art78Remedy_fine_iff (c : TimberCase) (price : Nat) (hPrice : c.priceFen = some price) :
+    ((art78Remedy c).finePermitted = .established ↔
+        c.acquiredProcessedTransported = .established ∧
+          c.knowinglyIllegalSource = .established ∧ c.competentAuthority = .established ∧
+          c.proposedFineFen ≤ 3 * price) ∧
+    ((art78Remedy c).finePermitted = .negated ↔
+        c.acquiredProcessedTransported = .negated ∨
+          c.knowinglyIllegalSource = .negated ∨ c.competentAuthority = .negated ∨
+          ¬ c.proposedFineFen ≤ 3 * price) ∧
+    ((art78Remedy c).finePermitted = .undetermined ↔
+        c.acquiredProcessedTransported ≠ .negated ∧ c.knowinglyIllegalSource ≠ .negated ∧
+          c.competentAuthority ≠ .negated ∧ c.proposedFineFen ≤ 3 * price ∧
+          (c.acquiredProcessedTransported = .undetermined ∨
+            c.knowinglyIllegalSource = .undetermined ∨ c.competentAuthority = .undetermined)) := by
+  rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
+  subst hPrice
+  cases a <;> cases k <;> cases ca <;>
+    (by_cases hp : f ≤ 3 * price <;>
+      simp [art78Remedy, illegalSourceBreach, FactStatus.and, FactStatus.ofBool, hp] <;>
+        decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+价款未核时的罚款否定/待核分流：任意拟罚额与主管机关，违法否定或主管机关否定时罚款许可为否，
+其余为待核；罚款许可永不为成立（K2 缺价分支）。 -/
+theorem art78Remedy_fine_noprice_iff (c : TimberCase) (hPrice : c.priceFen = none) :
+    ((art78Remedy c).finePermitted = .established ↔ False) ∧
+    ((art78Remedy c).finePermitted = .negated ↔
+        c.acquiredProcessedTransported = .negated ∨
+          c.knowinglyIllegalSource = .negated ∨ c.competentAuthority = .negated) := by
+  rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
+  subst hPrice
+  cases a <;> cases k <;> cases ca <;>
+    simp [art78Remedy, illegalSourceBreach, FactStatus.and]
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem art78_fine_boundaries (p : Nat) :
@@ -210,6 +283,29 @@ theorem art78_unverified_price (c : TimberCase) (hPrice : c.priceFen = none)
    superiorIntervention⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
+第70条第2款上级介入的三态完整刻画（K1）：介入成立当且仅当行为、明知、未决、上级资格均成立；
+否定当且仅当任一被否定；待核当且仅当均未被否定且至少一方待核。该组刻画对任意案件锁定介入分量，
+替换为简单合取或把上级身份置否的改写都会破坏相应分支。 -/
+theorem superiorIntervention_iff (c : TimberCase) :
+    (superiorIntervention c = .established ↔
+        c.acquiredProcessedTransported = .established ∧
+          c.knowinglyIllegalSource = .established ∧
+          c.penaltyDecisionNotMade = .established ∧ c.superiorAuthority = .established) ∧
+    (superiorIntervention c = .negated ↔
+        c.acquiredProcessedTransported = .negated ∨
+          c.knowinglyIllegalSource = .negated ∨
+          c.penaltyDecisionNotMade = .negated ∨ c.superiorAuthority = .negated) ∧
+    (superiorIntervention c = .undetermined ↔
+        c.acquiredProcessedTransported ≠ .negated ∧ c.knowinglyIllegalSource ≠ .negated ∧
+          c.penaltyDecisionNotMade ≠ .negated ∧ c.superiorAuthority ≠ .negated ∧
+          (c.acquiredProcessedTransported = .undetermined ∨
+            c.knowinglyIllegalSource = .undetermined ∨
+            c.penaltyDecisionNotMade = .undetermined ∨ c.superiorAuthority = .undetermined)) := by
+  rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
+  cases a <;> cases k <;> cases nd <;> cases sa <;>
+    (simp [superiorIntervention, illegalSourceBreach, FactStatus.and] <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
 仅有台账违反而第65条第二句非法来源要件不成立时，第70条第2款不以监督检查职责自动触发。 -/
 theorem ledger_only_no_superior_sanction (c : TimberCase)
     (hIllegal : illegalSourceBreach c = .negated) :
@@ -238,23 +334,58 @@ theorem ledger_only_no_superior_sanction (c : TimberCase)
    ledgerEnforcementGap⟩
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-仅未建台账、无非法来源经营事实时，衔接标记成立，且第78条行政处罚不触发。 -/
+衔接标记 `and 台账违反 (not 非法来源违反)` 的三态完整刻画：
+成立当且仅当台账违反成立且非法来源违反否定；否定当且仅当台账违反否定或非法来源违反成立；
+待核当且仅当两者皆未被否定且至少一方待核（K4 保留行为待核不返回否）。 -/
+theorem ledgerEnforcementGap_iff (c : TimberCase) :
+    (ledgerEnforcementGap c = .established ↔
+        (ledgerDuty c).breach = .established ∧ illegalSourceBreach c = .negated) ∧
+    (ledgerEnforcementGap c = .negated ↔
+        (ledgerDuty c).breach = .negated ∨ illegalSourceBreach c = .established) ∧
+    (ledgerEnforcementGap c = .undetermined ↔
+        (ledgerDuty c).breach ≠ .negated ∧ illegalSourceBreach c ≠ .established ∧
+          ((ledgerDuty c).breach = .undetermined ∨ illegalSourceBreach c = .undetermined)) := by
+  rcases c with ⟨e, l, k, a, ca, sa, nd, cp, p, f⟩
+  cases e <;> cases l <;> cases a <;> cases k <;>
+    (simp [ledgerEnforcementGap, ledgerDuty, illegalSourceBreach, FactStatus.and, FactStatus.not] <;>
+      decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+仅未建台账、无非法来源经营事实时（K3），衔接标记成立，且第78条停止、没收、罚款三项以及第70条上级介入均为否；
+覆盖缺价分支：无论价款是否核定，单纯台账案件均不触发第78、70条后果。 -/
 theorem ledger_only_gap (c : TimberCase)
     (hEnterprise : c.timberEnterprise = .established)
     (hNoLedger : c.ledgerEstablished = .negated)
     (hNoIllegal : illegalSourceBreach c = .negated) :
     ledgerEnforcementGap c = .established ∧
       (art78Remedy c).stopOrderDue = .negated ∧
+      (art78Remedy c).confiscationDue = .negated ∧
+      (art78Remedy c).finePermitted = .negated ∧
       superiorIntervention c = .negated := by
   have hLedger : (ledgerDuty c).breach = .established := by
     unfold ledgerDuty
     simp [hEnterprise, hNoLedger, FactStatus.and, FactStatus.not]
-  unfold ledgerEnforcementGap
-  rw [hLedger, hNoIllegal]
-  refine ⟨by rfl, ?_, ?_⟩
-  · unfold art78Remedy
+  have hStop : (art78Remedy c).stopOrderDue = .negated := by
+    unfold art78Remedy
     rw [hNoIllegal]
     rfl
+  have hConf : (art78Remedy c).confiscationDue = .negated := by
+    unfold art78Remedy
+    rw [hNoIllegal]
+    rfl
+  have hFine : (art78Remedy c).finePermitted = .negated := by
+    have hAK : c.acquiredProcessedTransported = .negated ∨ c.knowinglyIllegalSource = .negated :=
+      (illegalSourceBreach_iff c).2.1.mp hNoIllegal
+    cases hp : c.priceFen with
+    | none =>
+        exact (art78Remedy_fine_noprice_iff c hp).2.mpr (hAK.elim Or.inl (fun h => Or.inr (Or.inl h)))
+    | some price =>
+        exact (art78Remedy_fine_iff c price hp).2.1.mpr
+          (hAK.elim (fun h => Or.inl h) (fun h => Or.inr (Or.inl h)))
+  refine ⟨?_, hStop, hConf, hFine, ?_⟩
+  · unfold ledgerEnforcementGap
+    rw [hLedger, hNoIllegal]
+    simp [FactStatus.and, FactStatus.not]
   · unfold superiorIntervention
     rw [hNoIllegal]
     rfl

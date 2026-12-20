@@ -70,5 +70,29 @@
     "article": "78",
     "module": "CnLaw.Semantics.Ecology.Forestry.TimberLedger",
     "theorem": "CnLaw.Semantics.Forestry.timberExamples"
+  },
+  {
+    "law_id": "cn_07_002",
+    "article": "78",
+    "module": "CnLaw.Semantics.Ecology.Forestry.TimberLedger",
+    "theorem": "CnLaw.Semantics.Forestry.art78Remedy_fine_iff"
+  },
+  {
+    "law_id": "cn_07_002",
+    "article": "78",
+    "module": "CnLaw.Semantics.Ecology.Forestry.TimberLedger",
+    "theorem": "CnLaw.Semantics.Forestry.art78Remedy_fine_noprice_iff"
+  },
+  {
+    "law_id": "cn_07_002",
+    "article": "70",
+    "module": "CnLaw.Semantics.Ecology.Forestry.TimberLedger",
+    "theorem": "CnLaw.Semantics.Forestry.superiorIntervention_iff"
+  },
+  {
+    "law_id": "cn_07_002",
+    "article": "65",
+    "module": "CnLaw.Semantics.Ecology.Forestry.TimberLedger",
+    "theorem": "CnLaw.Semantics.Forestry.ledgerEnforcementGap_iff"
   }
 ]
