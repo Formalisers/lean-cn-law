@@ -39,8 +39,8 @@ import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective
-import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
@@ -68,11 +68,11 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentFunc
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentStatus
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.StandingCommitteePowers
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalWork
-import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»
-import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 import CnLaw.Semantics.Constitution.EditionRegistry
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.HistoricalOrganization
@@ -675,13 +675,13 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",78,0,"1","全国人民代表大会和全国人民代表大会常务委员会的组织和工作程序由法律规定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate","CnLaw.Semantics.Constitution.«3-StateInstitutions».«078-CongressLegislativeReservation»"],"spans":[[0,35]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"1","中华人民共和国主席、副主席由全国人民代表大会选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Organizations","CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,24]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"1","中华人民共和国主席、副主席由全国人民代表大会选举。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Organizations","CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«079-PresidentialElection»"],"spans":[[0,24]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"2","有选举权和被选举权的年满四十五周岁的中华人民共和国公民可以被选为中华人民共和国主席、副主席。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,45]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"2","有选举权和被选举权的年满四十五周岁的中华人民共和国公民可以被选为中华人民共和国主席、副主席。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«079-PresidentialElection»"],"spans":[[0,45]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"3","中华人民共和国主席、副主席每届任期同全国人民代表大会每届任期相同。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,32]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",79,0,"3","中华人民共和国主席、副主席每届任期同全国人民代表大会每届任期相同。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«079-PresidentialElection»"],"spans":[[0,32]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",80,0,"1","中华人民共和国主席根据全国人民代表大会的决定和全国人民代表大会常务委员会的决定，公布法律，任免国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长，授予国家的勋章和荣誉称号，发布特赦令，宣布进入紧急状态，宣布战争状态，发布动员令。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,44],[45,81],[82,94],[95,100],[101,109],[110,116],[117,122]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",80,0,"1","中华人民共和国主席根据全国人民代表大会的决定和全国人民代表大会常务委员会的决定，公布法律，任免国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长，授予国家的勋章和荣誉称号，发布特赦令，宣布进入紧急状态，宣布战争状态，发布动员令。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«080-PresidentialDomesticPowers»"],"spans":[[0,44],[45,81],[82,94],[95,100],[101,109],[110,116],[117,122]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",81,0,"1","中华人民共和国主席代表中华人民共和国，进行国事活动，接受外国使节；根据全国人民代表大会常务委员会的决定，派遣和召回驻外全权代表，批准和废除同外国缔结的条约和重要协定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions","CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,18],[19,25],[26,32],[33,63],[64,82]],"unmappedClauses":[]}
 
@@ -6938,6 +6938,38 @@ end
     CnLaw.Semantics.Constitution.MotionsAndQuestions.answerDutyProjection
     NormSemanticsPilot.constitution)
 
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.protection","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
+    CnLaw.Semantics.Constitution.CollectiveEconomy.protectAndSupportHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.protection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"2","城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.urban","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
+    CnLaw.Semantics.Constitution.CollectiveEconomy.urbanCooperativesHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.urban
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"1","参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rights","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
+    CnLaw.Semantics.Constitution.CollectiveEconomy.boundedRuralRightsHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rights
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»","key":["cn_01_001","2018-03-11",10,0,"1","城市的土地属于国家所有。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.current","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.regressions
+    CnLaw.Semantics.Constitution.Land.urbanLandHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.current
+    NormSemanticsPilot.constitution)
+
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.Presidency","key":["cn_01_001","2018-03-11",84,0,"1","中华人民共和国主席缺位的时候，由副主席继任主席的职位。","List CnLaw.Semantics.Constitution.Presidency.VacancyStep","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
@@ -7655,30 +7687,6 @@ end
     CnLaw.Semantics.Constitution.ListedPowers.listedItem13Projection
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.protection","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
-    CnLaw.Semantics.Constitution.CollectiveEconomy.protectAndSupportHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.protection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"2","城镇中的手工业、工业、建筑业、运输业、商业、服务业等行业的各种形式的合作经济，都是社会主义劳动群众集体所有制经济。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.urban","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
-    CnLaw.Semantics.Constitution.CollectiveEconomy.urbanCooperativesHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.urban
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"1","参加农村集体经济组织的劳动者，有权在法律规定的范围内经营自留地、自留山、家庭副业和饲养自留畜。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rights","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
-    CnLaw.Semantics.Constitution.CollectiveEconomy.boundedRuralRightsHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rights
-    NormSemanticsPilot.constitution)
-
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»","key":["cn_01_001","2018-03-11",9,0,"1","矿藏、水流、森林、山岭、草原、荒地、滩涂等自然资源，都属于国家所有，即全民所有；由法律规定属于集体所有的森林和山岭、草原、荒地、滩涂除外。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources.ownership","typedSentence"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
@@ -7701,14 +7709,6 @@ end
   (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources.regressions
     CnLaw.Semantics.Constitution.NaturalResources.prohibitEncroachmentHistory_v_50_48_49_56_45_48_51_45_49_49
     CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources.ban
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»","key":["cn_01_001","2018-03-11",10,0,"1","城市的土地属于国家所有。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.current","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.regressions
-    CnLaw.Semantics.Constitution.Land.urbanLandHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.current
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»","key":["cn_01_001","2018-03-11",3,0,"3","国家行政机关、监察机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization.classes","typedAspect"]}
@@ -9153,6 +9153,14 @@ end
     "第七十四条　全国人民代表大会代表，非经全国人民代表大会会议主席团许可，在全国人民代表大会闭会期间非经全国人民代表大会常务委员会许可，不受逮捕或者刑事审判。"
     .exactParagraph)
 
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"1","农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rural","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.CollectiveEconomy.ruralCooperatives.modelAt CnLaw.Semantics.Constitution.CollectiveEconomy.article8.retainedEditions 5)
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rural
+    NormSemanticsPilot.constitution)
+
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.optionalHistoricalQuotationRegressions
     (CnLaw.LegalModel.HistoricalQuotationProjection.witnessAt? CnLaw.Semantics.Constitution.CouncilFunctions.historicalItem8Quotations 0 "第八十九条　")
@@ -9195,12 +9203,4 @@ end
   (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy.regressions
     (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelAt CnLaw.Semantics.Constitution.StateOwnershipEconomy.article7.retainedEditions 5)
     CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy.guarantee
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"1","农村中的生产、供销、信用、消费等各种形式的合作经济，是社会主义劳动群众集体所有制经济。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rural","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
-    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.CollectiveEconomy.ruralCooperatives.modelAt CnLaw.Semantics.Constitution.CollectiveEconomy.article8.retainedEditions 5)
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rural
     NormSemanticsPilot.constitution)
