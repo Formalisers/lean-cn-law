@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(HISTORY))
 
 from lean_module_path import module_name_for_path
-from render_retained_paragraphs import _addressable_editions, plain_sentences
+from archive_addresses import addressable_editions, plain_sentences
 from verification.embedded_article_inventory import ARTICLE_TESTS
 from verification.verify import lean_cmd
 
@@ -96,7 +96,7 @@ def verify_positions(rows, projects) -> tuple[int, int]:
 
     expected = set()
     for article in projects:
-        for edition in _addressable_editions(article):
+        for edition in addressable_editions(article):
             for paragraph, text in enumerate(edition["paragraphs"], 1):
                 key = article, edition["edition"], str(paragraph)
                 expected.add(key)
