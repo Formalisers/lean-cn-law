@@ -2115,6 +2115,57 @@ class RSIBacklogTriageTests(unittest.TestCase):
         live_metrics = rsi.compute_rsi_metrics(live_snap, now=now)
         self.assertEqual(live_metrics.backlog_triage["stale_unreserved_draft_for_relay"], [])
 
+    def test_live_draft_reservations_are_independent_of_author_activity(self) -> None:
+        now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+        sha = "a" * 40
+        at = "2026-12-19T04:00:00Z"
+        rest = {
+            "number": 42, "title": "feat: topic", "draft": True, "labels": [],
+            "user": {"login": "alice"}, "updated_at": at, "created_at": at,
+            "head": {"sha": sha, "repo": {"full_name": "other/repo"}},
+            "html_url": "https://github.com/other/repo/pull/42",
+        }
+        human = {"login": "bob", "__typename": "User"}
+        bot = {"login": "bot", "__typename": "Bot"}
+        author = {"login": "Alice", "__typename": "User"}
+        for actor, state, body, reserved, scheduled in (
+            (human, "COMMENTED", "请勿接管", True, False),
+            (human, "CHANGES_REQUESTED", "keep-draft", True, False),
+            (human, "COMMENTED", "明晚我来改", False, False),
+            (human, "PENDING", "请勿接管", False, False),
+            (human, "COMMENTED", "<!-- 请勿接管 -->", False, False),
+            (human, "COMMENTED", "<!-- lean-cn-law-draft-nudge:v1 sha=abc --> WIP", False, False),
+            (bot, "COMMENTED", "请勿接管", False, False),
+            (author, "COMMENTED", "明晚我来改", False, True),
+            (author, "COMMENTED", "请勿接管", True, True),
+        ):
+            with self.subTest(actor=actor, state=state, body=body):
+                review = {"author": actor, "state": state, "body": body, "submittedAt": at,
+                          "commit": {"oid": sha}}
+                node = {
+                    "author": rest["user"], "headRefOid": sha, "mergeable": "MERGEABLE",
+                    "reviewDecision": None,
+                    "latestOpinionatedReviews": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+                    "comments": {"pageInfo": {"hasPreviousPage": False}, "nodes": []},
+                    "reviews": {"pageInfo": {"hasPreviousPage": False}, "nodes": [review]},
+                    "reviewThreads": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+                    "commits": {"nodes": [{"commit": {"oid": sha, "committedDate": at}}]},
+                }
+                with (
+                    patch.object(rsi, "_gh_paginate", side_effect=[[rest], [], []]),
+                    patch.object(rsi, "_fetch_open_pr_nodes", return_value={(42, sha): node}),
+                    patch.object(rsi, "fetch_pr_files", return_value=[]),
+                ):
+                    snap = rsi.fetch_live_snapshot("other/repo", "")
+                snap["generated_at"] = "2026-12-19T12:00:00Z"
+                item = snap["open_prs"][0]
+                self.assertTrue(item["comments_complete"])
+                self.assertEqual(item.get("draft_reserved", False), reserved)
+                self.assertEqual(item.get("author_schedule_declared", False), scheduled)
+                self.assertEqual(item.get("latest_author_comment_at"), at if actor == author else None)
+                triage = rsi.compute_rsi_metrics(snap, now=now).backlog_triage
+                self.assertEqual(triage["stale_unreserved_draft_for_relay"], [] if reserved or scheduled else [42])
+
     def test_invalid_pr_triage_timestamps_fail_closed(self) -> None:
         for field in (
             "head_revised_at",

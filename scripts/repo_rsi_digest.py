@@ -1020,6 +1020,10 @@ def _extract_comment_signals(
     for review in reviews or ():
         if not isinstance(review, dict) or review.get("state") == "PENDING":
             continue
+        # Any human can mark a Draft as reserved. Only the PR author can
+        # reset the reply clock or declare their own schedule.
+        if _comment_triggers_draft_reservation(review):
+            draft_reserved = True
         actor = review.get("author")
         if _is_bot_comment_actor(actor):
             continue
@@ -1033,8 +1037,6 @@ def _extract_comment_signals(
         raw_body = review.get("body")
         if isinstance(raw_body, str) and _NUDGE_MARKER_PREFIX not in raw_body:
             visible = _HTML_COMMENT_RE.sub(" ", raw_body)
-            if _DRAFT_RESERVED_RE.search(visible):
-                draft_reserved = True
             if head_commit_utc is None or (dt_utc is not None and dt_utc >= head_commit_utc):
                 if _AUTHOR_SCHEDULE_RE.search(visible):
                     schedule_declared = True
@@ -1719,8 +1721,8 @@ def render_rsi_markdown(metrics: RSIMetrics) -> str:
             f"- **`author_revised_waiting_rereview` ({len(b2)})**: Ready `CHANGES_REQUESTED` PRs with a newer HEAD commit (`committedDate`) waiting >{REREVIEW_WAIT_HOURS}h for re-review — {_pr_links(b2)}",
             f"- **`external_fork_awaiting_ci` ({len(b3)})**: Ready cross-repo PRs with `action_required` or missing check runs awaiting security diff review and CI approval — {_pr_links(b3)}",
             f"- **`stale_conflicting_or_expiring` ({len(b4)})**: Ready conflicting PRs stale >{STALE_CONFLICT_HOURS}h since latest commit/update ({len(metrics.stale_conflicting_prs)}) and transition-window PRs expiring within {TRANSITION_EXPIRY_WARNING_DAYS}d ({expiring_unique_count}) — {_pr_links(b4)}",
-            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked for >= {STALE_RELAY_HOURS}h by current-HEAD unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`), or a conflict first observed on this HEAD. Requires complete comment history, no subsequent author commit or reply, and no visible author schedule. Excludes `needs-legal-review`/`needs-owner-decision`. Verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
-            f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Maintainer verification candidates — Unreserved Draft PRs idle >= {STALE_RELAY_HOURS}h with verified complete comment history (`comments_complete=True`, excluding drafts reserved in title, visible body, labels, or non-bot comments, and drafts with missing or paginated comment evidence); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b6)}",
+            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked for >= {STALE_RELAY_HOURS}h by current-HEAD unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`), or a conflict first observed on this HEAD. Requires complete PR conversation comments and review bodies, no subsequent author commit or reply, and no visible author schedule. Check inline replies separately. Excludes `needs-legal-review`/`needs-owner-decision`. Verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
+            f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Maintainer verification candidates — Unreserved Draft PRs idle >= {STALE_RELAY_HOURS}h with complete PR conversation comments and review bodies (`comments_complete=True`, excluding drafts reserved in title, visible body, labels, or non-bot comments, and drafts with missing or paginated comment evidence); check inline replies separately and verify live state before relaying via `maintainer-finish.md` — {_pr_links(b6)}",
         ]
     )
     if metrics.expiring_transition_prs:
