@@ -1,3 +1,5 @@
+import CnLawNational.S.Constitution.S001
+import CnLawNormVerify.RetainedConstructorEvidence
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLawNormVerify.ConstitutionLegislativePowers
 import CnLawNormVerify.ConstitutionCongressPersonnel
@@ -115,3 +117,31 @@ private def independentListedPairs :=
           if actor != npcOrgId || !independentListedPairs.contains (action, subject) then .negated
           else if subject == .standingCommitteeDecision then evidence else .established
         ListedPowers.listed actor action subject evidence == expected
+
+-- A compiled constructor must be bound to the real printed edition. A wrong
+-- digest or unlicensed use of Article 62 for the removal action yields no proof.
+#eval show Lean.MetaM Unit from do
+  let law := CnLawNational.S.Constitution.S001.statute
+  let digest := CnLawNational.S.Constitution.S001.sha256
+  let some reference := CnLaw.Semantics.Constitution.editionFamily.reference? .amended2018
+    | throwError "Article 62 needs the reviewed 2018 edition"
+  let some paragraph := CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? reference 62 1
+    | throwError "Article 62 paragraph archive missing"
+  let [articleOutline] := law.sections.filter (·.articleId == (.ordinary 62 : CnLaw.ArticleId))
+    | throwError "Article 62 outline missing"
+  let outline : NormSemanticsPilot.SourceStructure := ⟨reference, law, law.effectiveDate, digest, digest⟩
+  let source : NormSemanticsPilot.CompleteSourceEvidence :=
+    ⟨paragraph, articleOutline.subs.map Prod.fst, articleOutline.childPaths⟩
+  let owners := Std.HashSet.ofList ["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.PowerVocabulary"]
+  let bindings ← CnLawNormVerify.checkedRetainedConstructors owners [outline] [source]
+  unless bindings.contains ``ListedPowers.Action.decide &&
+      bindings.contains ``LegislativePowers.BasicLawClass.otherBasicLaw &&
+      bindings.contains ``Personnel.Nominator.militaryChair &&
+      !bindings.contains ``Personnel.Action.remove do
+    throwError "Incorrect formal constructor coverage for Article 62"
+  let wrongDigest ← CnLawNormVerify.checkedRetainedConstructors owners
+    [{ outline with expectedDigest := "other"}] [source]
+  let wrongPrint ← CnLawNormVerify.checkedRetainedConstructors owners [outline]
+    [{ source with full := { paragraph with quotation := paragraph.quotation ++ "另句。" }}]
+  unless wrongDigest.isEmpty && wrongPrint.isEmpty do
+    throwError "Unpinned or mismatched quotations supplied constructor coverage"

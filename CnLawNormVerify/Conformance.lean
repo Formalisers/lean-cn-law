@@ -2,6 +2,7 @@ import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.TemporalOrganization
 import CnLawNormVerify.Comparison
 import CnLawNormVerify.MeaningReferences
+import CnLawNormVerify.RetainedConstructorEvidence
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Generated.EditionHistory
 import Lean.DeprecatedModule
@@ -1441,6 +1442,8 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
         incomplete := incomplete.insert m ((incomplete.getD m #[]).push s!"{decl}: missing complete EnumerationMapping")
   let covered := dependencies env roots
   let judgmentCovered ← auditUnit <| meaningDependencies env roots
+  let retainedConstructors ← auditUnit <|
+    CnLawNormVerify.checkedRetainedConstructors selectedModules structures completeSources
   let mut rootModules : Std.HashSet String := {}
   for root in roots do
     rootModules := rootModules.insert (moduleOf env root)
@@ -1887,15 +1890,18 @@ unsafe def auditSemantics (modules : List String) (sourceRoot : String := ".") (
           let nonAction := nonActionTypeTag.hasTag env n
           if action == nonAction then
             errors := errors.push s!"{n}: choose exactly one legal_action or legal_non_action representation role"
-          else if action && (actionAdapters.getD n #[]).size != 1 then
-            errors := errors.push s!"{n}: missing unique source-bound Shared action adapter"
+          else if action then
+            let adapters := actionAdapters.getD n #[]
+            unless adapters.size == 1 ||
+                (adapters.isEmpty && ctors.all retainedConstructors.contains) do
+              errors := errors.push s!"{n}: missing unique source-bound Shared action adapter or complete formal action bindings"
         for ctor in ctors do
           if let some reason := auxiliaryTag.getParam? env ctor then
-            if mappedConstructors.contains ctor then
+            if mappedConstructors.contains ctor || retainedConstructors.contains ctor then
               errors := errors.push s!"{ctor}: mapped statutory constructor cannot be auxiliary"
             else
               IO.println s!"REVIEW auxiliary constructor {ctor}: {reason}"
-          else unless mappedConstructors.contains ctor do
+          else unless mappedConstructors.contains ctor || retainedConstructors.contains ctor do
             errors := errors.push s!"{ctor}: missing source-bound enumeration constructor mapping"
         unless judgmentCovered.contains n do
           errors := errors.push s!"{n}: no complete LegalModel association in modeled value"
