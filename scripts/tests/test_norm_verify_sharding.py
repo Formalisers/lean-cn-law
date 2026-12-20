@@ -416,6 +416,16 @@ class NormVerifyShardingTest(unittest.TestCase):
                 )
             self.assertEqual(scoped, {"cn_04_026", "cn_01_001", "cn_03_001"})
 
+            # The removed dynamic expression exists only on the base side.
+            base_show.stdout = (
+                "import CnLaw.Kernel.Edition\n"
+                "def ref (s k : String) : CnLaw.Edition.Reference := let t := s; ⟨t, k⟩\n"
+            )
+            with patch.object(nv.subprocess, "run", return_value=base_show):
+                self.assertIsNone(nv.compute_incremental_scoped_laws(
+                    {mod_name}, sources, base="base-sha", root=root,
+                ))
+
             # Non-literal LawIdentity.registered triggers fail-closed None fallback (#23 item 3)
             mod_file.write_text("def dyn (id : String) := LawIdentity.registered id\n", encoding="utf-8")
             self.assertIsNone(nv._referenced_laws_in_closure({mod_name}, sources, root=root))
@@ -1263,6 +1273,18 @@ class NormVerifyShardingTest(unittest.TestCase):
         for label, snippet, expected_leaves in (
             ("open_ctor_dyn", open_ctor_dyn, all_leaves),
             ("ref_record_dyn", ref_record_dyn, all_leaves),
+            ("ref_branch", "import CnLaw.Kernel.Edition\n"
+             "def ref (s k : String) (b : Bool) : CnLaw.Edition.Reference :=\n"
+             '  if b then ⟨"cn_04_026", k⟩ else ⟨s, k⟩\n', all_leaves),
+            ("ref_nested_tactic", "import CnLaw.Kernel.Edition\n"
+             "def ref (s : String) : CnLaw.Edition.Reference := let t := s; by constructor <;> exact t\n",
+             all_leaves),
+            ("ref_open_layout", "import CnLaw.Kernel.Edition\nopen /- split\n -/ CnLaw.Edition\n"
+             "def ref (s : String) : Option Reference := some (by constructor <;> exact s)\n",
+             all_leaves),
+            ("ref_literal_wrap", "import CnLaw.Kernel.Edition\n"
+             'def ref (k : String) : CnLaw.Edition.Reference := let t := k; ⟨"cn_04_026", t⟩\n',
+             ["CnLaw.Generated.Administrative.S026.NormVerify"]),
             ("ref_pun", "import CnLaw.Kernel.Edition\n"
              "def mkRef (instrument key : String) : CnLaw.Edition.Reference := { instrument, key }\n", all_leaves),
             ("ref_concat_layout", "import CnLaw.Kernel.Edition\n"

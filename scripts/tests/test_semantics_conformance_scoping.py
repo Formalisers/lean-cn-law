@@ -573,7 +573,50 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
                 "def mkRef (s k : String) : Reference :=\n"
                 "  ⟨s, k⟩\n"
             )
+            ref_expr = (
+                "import CnLaw.Kernel.Edition\n"
+                "def ref (s t k : String) (b : Bool) : CnLaw.Edition.Reference :=\n  "
+            )
+            wrapped = (
+                "import CnLaw.Kernel.Edition\n"
+                "def ref (s k title : String) : CnLaw.Edition.Reference × String :=\n  "
+            )
+            family = (
+                "import CnLaw.Kernel.Edition\n"
+                "def family : CnLaw.Edition.Family Bool :=\n"
+                '  let r : CnLaw.Edition.Reference := ⟨"cn_04_026", "v"⟩\n'
+                '  { instrument := "cn_04_026", registered := [(true, ⟨r, "title"⟩)]\n'
+                "    nonempty := by decide, sameInstrument := by decide\n"
+                "    uniqueKeys := by decide, uniqueValues := by decide }\n"
+            )
+            self.assertTrue(nvr.has_non_literal_registration(ref_expr + "⟨s, k⟩", {"s"}))
             for mod_tail, snippet in (
+                ("RefWrappedDynamic", wrapped + "⟨⟨s, k⟩, title⟩\n"),
+                ("RefWrappedConcat", wrapped + '⟨⟨"cn_04_" ++ s, k⟩, title⟩\n'),
+                ("RefShadowed", ref_expr + 'let r : CnLaw.Edition.Reference := ⟨"cn_04_026", k⟩; '
+                 'let r := s; ⟨r, k⟩\n'),
+                ("RefBranches", ref_expr + "if b then ⟨s, k⟩ else ⟨t, k⟩\n"),
+                ("RefBinding", ref_expr + "let x := s; ⟨x, k⟩\n"),
+                ("RefTacticBinding", ref_expr + "let x := s; by constructor <;> exact x\n"),
+                ("RefTacticBranch", ref_expr + 'if b then (by exact ⟨"cn_04_026", k⟩) else (by constructor <;> exact s)\n'),
+                ("RefTacticNested", "import CnLaw.Kernel.Edition\nopen CnLaw.Edition\n"
+                 "def ref (s : String) : Option Reference := some (by constructor <;> exact s)\n"),
+                ("RefOpenLayout", "import CnLaw.Kernel.Edition\nopen\n  CnLaw.Edition\n"
+                 "def ref (s : String) : Option Reference :=\n  some (by constructor <;> exact s)\n"),
+                ("RefOpenComment", "import CnLaw.Kernel.Edition\nopen /- outer\n /- inner -/ -/\n"
+                 "  CnLaw.Edition (Reference) in\n"
+                 "def ref (s : String) : Reference := ⟨s, s⟩\n"),
+                ("RefOpenMk", "import CnLaw.Kernel.Edition\nopen -- continued\n"
+                 "  CnLaw.Edition.Reference\n  (mk)\ndef ref (s : String) := mk s s\n"),
+                ("OpenRegisteredLayout", "import CnLaw.Kernel.LawSource\n"
+                 "open /- comment\n -/ CnLaw.LawSource.LawIdentity\n  (registered)\n"
+                 "def makeId (s : String) := registered s\n"),
+                ("RefSecondBranch", ref_expr + 'match b with\n  | true => ⟨"cn_04_026", k⟩\n  | false => .mk t k\n'),
+                ("RefAscribed", "import CnLaw.Kernel.Edition\n"
+                 "def ref (s k : String) := (⟨s, k⟩ : CnLaw.Edition.Reference)\n"),
+                ("RefNestedOpen", "import CnLaw.Kernel.Edition\nopen CnLaw.Edition\n"
+                 "def ref (s k : String) : Option Reference := some ⟨s, k⟩\n"),
+                ("RefConcatAnon", ref_expr + 'id ⟨"cn_04_" ++ s, k⟩\n'),
                 ("OpenCtorDyn", open_ctor_code),
                 ("RefRecordDyn", ref_record_code),
                 ("RefPun", ref_pun + ":= { instrument, key }\n"),
@@ -629,6 +672,27 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
             for mod_tail, snippet in (
                 ("OpenCtorLit", open_ctor_lit),
                 ("RefRecordLit", ref_record_lit),
+                ("RefWrappedLiteral", wrapped + '⟨⟨"cn_04_026", k⟩, title⟩\n'),
+                ("RefWrappedExact", wrapped + 'by exact ⟨⟨"cn_04_026", k⟩, title⟩\n'),
+                ("RefFamilyLocal", family),
+                ("RefMember", "import CnLaw.Kernel.Edition\n"
+                 'def law := "cn_04_026"\n'
+                 'example : True := by simp [CnLaw.Edition.Version.stateAt]\n'),
+                ("RefLiteralBranches", ref_expr + 'if b then ⟨"cn_04_026", k⟩ else .mk "cn_04_026" t\n'),
+                ("RefNeighborPair", ref_expr + 'let x := k; ⟨"cn_04_026", x⟩\n'
+                 'private def unrelated (s k : String) : String × String := ⟨s, k⟩\n'),
+                ("RefQuotedPair", ref_expr + '⟨"cn_04_026", "⟨s, k⟩"⟩\n'),
+                ("RefQuotedTactic", ref_expr + '⟨"cn_04_026", "note \\"by constructor\\" here"⟩\n'),
+                ("RefTacticLiteral", ref_expr + 'let x := k; by exact ⟨"cn_04_026", x⟩\n'),
+                ("RefTacticProof", ref_expr + 'have h : True := by decide\n  ⟨"cn_04_026", k⟩\n'),
+                ("RefOtherTactic", ref_record_lit + 'def pair (n : Nat) : Nat × Nat := by constructor <;> exact n\n'),
+                ("RefOtherNamespace", "import CnLaw.Kernel.Edition\n"
+                 "structure Other.Edition.Reference where\n  x : String\n  y : String\n"
+                 "open\n  Other.Edition\n"
+                 "def ref (s : String) : Option Reference := some (by constructor <;> exact s)\n"
+                 'def law := "cn_04_026"\n'),
+                ("RefOpenLayoutLiteral", "import CnLaw.Kernel.Edition\nopen\n  CnLaw.Edition.Reference\n"
+                 '  (mk)\ndef ref := mk "cn_04_026" "v"\n'),
                 ("RefExampleText", ref_record_lit + 'def note := "{ instrument, key }"\n'),
                 ("RefAnonSpaced", 'import CnLaw.Kernel.Edition\ndef okRef : CnLaw.Edition.Reference := ⟨ "cn_04_026", "v" ⟩\n'),
                 ("RefOpenSpaced", 'import CnLaw.Kernel.Edition\nopen CnLaw.Edition\ndef okRef : Reference := ⟨ "cn_04_026", "v" ⟩\n'),
