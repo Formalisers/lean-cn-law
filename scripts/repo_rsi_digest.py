@@ -120,10 +120,20 @@ _BOT_COMMENT_LOGINS: frozenset[str] = IGNORED_BOT_LOGINS | frozenset(
         "renovate[bot]",
     }
 )
+# Shared with the reminder. Require a live dependency declaration, not just a PR reference.
+DRAFT_DEPENDENCY_RE = re.compile(
+    r"(?:(?<!不再)(?<!无需)(?<!不用)(?<!不必)(?<!不)(?<!解除)(?:等待(?:\s*(?:前置(?:依赖)?|上游))?|前置依赖)"
+    r"|(?<!no longer )(?<!not )\b(?:depends\s+on|blocked\s+by|waiting\s+for)\b)"
+    r"\s*(?:PR\s*)?#\d+(?!\d)"
+    r"(?![ \t]*(?:(?:合入|合并)[ \t]*)?(?:[,，(（:：-][ \t]*)?"
+    r"(?:已(?:合入|合并|解除|解决)|(?:already\s+)?(?:merged|resolved)\b))",
+    re.IGNORECASE,
+)
 _DRAFT_RESERVED_RE = re.compile(
     r"负控|(?<![A-Za-z0-9])negative[\s_-]+control(?![A-Za-z0-9])|请勿接管|勿接管|保留草稿|开发中勿"
     r"|(?<![A-Za-z0-9])do[\s-]+not[\s-]+(?:take[\s-]*over|(?:mark[\s-]+)?ready|merge)(?![A-Za-z0-9])"
-    r"|(?<![A-Za-z0-9])keep[\s-]+draft(?![A-Za-z0-9])|(?<![A-Za-z0-9])wip(?![A-Za-z0-9])",
+    r"|(?<![A-Za-z0-9])keep[\s-]+draft(?![A-Za-z0-9])|(?<![A-Za-z0-9])wip(?![A-Za-z0-9])"
+    + "|" + DRAFT_DEPENDENCY_RE.pattern,
     re.IGNORECASE,
 )
 _AUTHOR_SCHEDULE_RE = re.compile(
@@ -948,10 +958,18 @@ def _iter_pr_comments(raw_comments: Any) -> tuple[list[dict[str, Any]], bool | N
         complete: bool | None = None
         if isinstance(page_info, dict) and isinstance(page_info.get("hasPreviousPage"), bool):
             complete = not page_info["hasPreviousPage"]
-        return ([c for c in (nodes or []) if isinstance(c, dict)], complete)
+        if not isinstance(nodes, list):
+            return ([], False)
+        comments = [c for c in nodes if isinstance(c, dict)]
+        return (comments, complete if len(comments) == len(nodes) else False)
     if isinstance(raw_comments, list):
-        return ([c for c in raw_comments if isinstance(c, dict)], True)
+        comments = [c for c in raw_comments if isinstance(c, dict)]
+        return (comments, len(comments) == len(raw_comments))
     return ([], None)
+
+
+def _visible_pr_body(pr: dict[str, Any]) -> str:
+    return _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
 
 
 def _comment_triggers_draft_reservation(comment: dict[str, Any]) -> bool:
@@ -1033,7 +1051,7 @@ def _is_reserved_draft(pr: dict[str, Any], excluded_negative_controls: set[int])
     if pr.get("draft_reserved") is True:
         return True
     label_text = "\n".join(_extract_label_names(pr))
-    visible_body = _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
+    visible_body = _visible_pr_body(pr)
     text = f"{pr.get('title') or ''}\n{visible_body}\n{label_text}"
     if _DRAFT_RESERVED_RE.search(text):
         return True
@@ -1095,7 +1113,7 @@ def classify_backlog_triage(
 
         raw_comments_list, inferred_comments_complete = _iter_pr_comments(pr.get("comments"))
         comments_complete = pr.get("comments_complete")
-        if comments_complete is None:
+        if comments_complete is None or ("comments" in pr and inferred_comments_complete is not True):
             comments_complete = inferred_comments_complete
         author_login = pr.get("author") or (pr.get("user") or {}).get("login")
         _, inline_author_comment_dt, inline_schedule = _extract_comment_signals(
@@ -1107,7 +1125,11 @@ def classify_backlog_triage(
             latest_author_comment_dt is None or inline_author_comment_dt > latest_author_comment_dt
         ):
             latest_author_comment_dt = inline_author_comment_dt
-        author_schedule_declared = bool(pr.get("author_schedule_declared", False)) or inline_schedule
+        author_schedule_declared = (
+            bool(pr.get("author_schedule_declared", False))
+            or inline_schedule
+            or bool(_AUTHOR_SCHEDULE_RE.search(_visible_pr_body(pr)))
+        )
 
         num = pr.get("number")
         if type(num) is not int or num <= 0:
@@ -1250,13 +1272,9 @@ def classify_backlog_triage(
         pr_head_sha = pr.get("head_sha")
         obs_head_sha = pr.get("conflict_observed_head_sha")
         conflict_head_matches = (
-            obs_head_sha is None
-            or (
-                isinstance(pr_head_sha, str)
-                and isinstance(obs_head_sha, str)
-                and bool(pr_head_sha)
-                and pr_head_sha == obs_head_sha
-            )
+            isinstance(pr_head_sha, str)
+            and _AUDIT_HEAD_SHA.fullmatch(pr_head_sha) is not None
+            and pr_head_sha == obs_head_sha
         )
         conflicting_stale = (
             is_conflicting
@@ -1268,6 +1286,7 @@ def classify_backlog_triage(
         )
         if (
             no_escalation_label
+            and comments_complete is True
             and not author_schedule_declared
             and not author_recently_active
             and (unanswered_cr_stale or failing_ci_stale or conflicting_stale)
@@ -1700,7 +1719,7 @@ def render_rsi_markdown(metrics: RSIMetrics) -> str:
             f"- **`author_revised_waiting_rereview` ({len(b2)})**: Ready `CHANGES_REQUESTED` PRs with a newer HEAD commit (`committedDate`) waiting >{REREVIEW_WAIT_HOURS}h for re-review — {_pr_links(b2)}",
             f"- **`external_fork_awaiting_ci` ({len(b3)})**: Ready cross-repo PRs with `action_required` or missing check runs awaiting security diff review and CI approval — {_pr_links(b3)}",
             f"- **`stale_conflicting_or_expiring` ({len(b4)})**: Ready conflicting PRs stale >{STALE_CONFLICT_HOURS}h since latest commit/update ({len(metrics.stale_conflicting_prs)}) and transition-window PRs expiring within {TRANSITION_EXPIRY_WARNING_DAYS}d ({expiring_unique_count}) — {_pr_links(b4)}",
-            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked by current-HEAD unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`, excluding queued/running `OTHER`), or explicitly timed merge conflicts for >= {STALE_RELAY_HOURS}h with no subsequent author commit, reply, or schedule (excluding `needs-legal-review`/`needs-owner-decision`; conflicts without a first-observed timestamp stay in conflict reminders only); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
+            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked for >= {STALE_RELAY_HOURS}h by current-HEAD unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`), or a conflict first observed on this HEAD. Requires complete comment history, no subsequent author commit or reply, and no visible author schedule. Excludes `needs-legal-review`/`needs-owner-decision`. Verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
             f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Maintainer verification candidates — Unreserved Draft PRs idle >= {STALE_RELAY_HOURS}h with verified complete comment history (`comments_complete=True`, excluding drafts reserved in title, visible body, labels, or non-bot comments, and drafts with missing or paginated comment evidence); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b6)}",
         ]
     )
@@ -2901,16 +2920,14 @@ def _review_metadata(
     ci_failed_at = _extract_ci_failed_at(context_nodes) if checks_detail == "FAILURE" else None
 
     comment_nodes, comments_complete = _iter_pr_comments(node.get("comments"))
-    raw_review_nodes = (
-        (node.get("reviews") or {}).get("nodes")
-        if isinstance(node.get("reviews"), dict)
-        else None
-    )
+    # Replies and schedules can also be submitted as reviews.
+    raw_review_nodes, reviews_complete = _iter_pr_comments(node.get("reviews"))
+    comments_complete = comments_complete is True and reviews_complete is True
     draft_reserved_in_comments, latest_author_comment_utc, author_schedule_declared = (
         _extract_comment_signals(
             comment_nodes,
             author if isinstance(author, str) else None,
-            reviews=raw_review_nodes if isinstance(raw_review_nodes, list) else None,
+            reviews=raw_review_nodes,
             head_commit_utc=head_commit_utc,
         )
     )
@@ -3142,9 +3159,11 @@ def fetch_live_snapshot(
                 rest_extras["is_cross_repository"] = cross_repo
         if "maintainer_can_modify" not in meta and isinstance(pr.get("maintainer_can_modify"), bool):
             rest_extras["maintainer_can_modify"] = pr["maintainer_can_modify"]
-        if bool(pr.get("draft", False)) and _DRAFT_RESERVED_RE.search(
-            _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
-        ):
+        # Snapshot exports omit the raw PR body. Preserve visible author intent before dropping it.
+        visible_body = _visible_pr_body(pr)
+        if _AUTHOR_SCHEDULE_RE.search(visible_body):
+            rest_extras["author_schedule_declared"] = True
+        if bool(pr.get("draft", False)) and _DRAFT_RESERVED_RE.search(visible_body):
             rest_extras["draft_reserved"] = True
         open_prs_out.append(
             {

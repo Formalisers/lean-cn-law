@@ -1563,6 +1563,7 @@ class RSIBacklogTriageTests(unittest.TestCase):
                     "number": 420, "draft": False, "author": "newcomer14", "mergeable": "CONFLICTING",
                     "checks": "SUCCESS", "head_revised_at": "2026-12-19T02:00:00Z",
                     "conflict_observed_at": "2026-12-19T03:00:00Z",
+                    "head_sha": "1" * 40, "conflict_observed_head_sha": "1" * 40,
                     "latest_author_comment_at": "2026-12-19T10:00:00Z", "labels": [],
                 },
                 # 421: Ready conflicting, head 12h ago (00:00) and conflict arose 1m ago (updated 11:59),
@@ -1634,6 +1635,10 @@ class RSIBacklogTriageTests(unittest.TestCase):
                 },
             ],
         }
+        # These Ready fixtures isolate blocker timing from missing comment evidence.
+        for pr in snap["open_prs"]:
+            if not pr["draft"]:
+                pr["comments"] = []
         metrics = rsi.compute_rsi_metrics(snap, now=now)
         self.assertEqual(metrics.backlog_triage["stale_blocked_ready_for_relay"], [401, 403, 412, 4211])
         self.assertEqual(metrics.backlog_triage["stale_unreserved_draft_for_relay"], [405, 423])
@@ -1659,6 +1664,33 @@ class RSIBacklogTriageTests(unittest.TestCase):
             "Label-marked keep-draft PRs (object list) must be treated as reserved drafts",
         )
 
+    def test_ready_relay_requires_complete_comments_and_a_bound_conflict(self) -> None:
+        now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+        start = "2026-12-19T06:00:00Z"
+        sha = "a" * 40
+        conflict = {"mergeable": "CONFLICTING", "head_sha": sha, "conflict_observed_at": start}
+
+        def candidates(fields: dict) -> list[int]:
+            triage, _, _ = rsi.classify_backlog_triage([{"number": 600, **fields}], ref_now=now)
+            return triage["stale_blocked_ready_for_relay"]
+
+        for blocker in (
+            {"changes_requested": True, "earliest_unanswered_cr_at": start},
+            {"checks_detail": "FAILURE", "ci_failed_at": start},
+            {**conflict, "conflict_observed_head_sha": sha},
+        ):
+            with self.subTest(blocker=blocker):
+                complete = {**blocker, "comments": []}
+                self.assertEqual(candidates(complete), [600])
+                self.assertEqual(candidates(blocker), [])
+                self.assertEqual(candidates({**complete, "comments_complete": False}), [])
+                self.assertEqual(candidates({**complete, "body": "明晚我来改"}), [])
+                self.assertEqual(candidates({**complete, "body": "<!-- 明晚我来改 -->"}), [600])
+                self.assertEqual(candidates({**complete, "labels": ["needs-owner-decision"]}), [])
+                self.assertEqual(candidates({**blocker, "comments": {"pageInfo": {"hasPreviousPage": False}}}), [])
+        self.assertEqual(candidates({**conflict, "comments": []}), [])
+        self.assertEqual(candidates({**conflict, "comments": [], "head_sha": "abc", "conflict_observed_head_sha": "abc"}), [])
+
     def test_relay_checks_detail_completeness_and_review_metadata_comments(self) -> None:
         now = datetime(2026, 12, 19, 12, 0, 0, tzinfo=timezone.utc)
         all_details = (
@@ -1672,7 +1704,7 @@ class RSIBacklogTriageTests(unittest.TestCase):
                     "generated_at": "2026-12-19T12:00:00Z",
                     "open_prs": [
                         {
-                            "number": 500, "draft": False, "author": "alice", "mergeable": "MERGEABLE",
+                            "number": 500, "draft": False, "author": "alice", "mergeable": "MERGEABLE", "comments": [],
                             "checks": "SUCCESS" if detail == "SUCCESS" else "RECHECK",
                             "checks_detail": detail,
                             "head_revised_at": "2026-12-19T02:00:00Z",
@@ -1789,6 +1821,17 @@ class RSIBacklogTriageTests(unittest.TestCase):
         self.assertTrue(meta["author_schedule_declared"])
         self.assertTrue(meta["draft_reserved"])
         self.assertTrue(meta["comments_complete"])
+
+        # A truncated reply history can hide a schedule even for a settled CI failure.
+        for field in ("comments", "reviews"):
+            partial = json.loads(json.dumps(node))
+            partial["comments"]["nodes"] = []
+            partial[field]["pageInfo"]["hasPreviousPage"] = True
+            incomplete = rsi._review_metadata(partial, files=[], files_complete=True)
+            self.assertFalse(incomplete["comments_complete"])
+            self.assertEqual(incomplete["checks_detail"], "FAILURE")
+            triage, _, _ = rsi.classify_backlog_triage([{"number": 501, **incomplete}], ref_now=now)
+            self.assertEqual(triage["stale_blocked_ready_for_relay"], [])
 
         # Stale-SHA CR vs current-HEAD CR attribution controls:
         # Commit B pushed at 00:00, late CR against OLD commit A arrives at 05:00, replayed at 12:00.
@@ -1934,12 +1977,12 @@ class RSIBacklogTriageTests(unittest.TestCase):
 
         # Mixed answered current-HEAD CR (01:00, answered by author at 03:00) + newer stale-SHA CR (05:00):
         # MUST NOT fall back to cross-version `latest_changes_requested_at` via fetch_live_snapshot -> classify!
-        def _live_node_from(num: int, gql_node: dict) -> dict:
+        def _live_node_from(num: int, gql_node: dict, body: str = "") -> dict:
             rest_pr = {
                 "number": num,
                 "title": f"feat: pr {num}",
                 "draft": False,
-                "body": "",
+                "body": body,
                 "created_at": "2026-12-18T00:00:00Z",
                 "updated_at": "2026-12-19T05:00:00Z",
                 "user": {"login": "alice"},
@@ -1949,12 +1992,20 @@ class RSIBacklogTriageTests(unittest.TestCase):
             }
             with (
                 patch.object(rsi, "_gh_paginate", side_effect=[[rest_pr], [], []]),
-                patch.object(rsi, "_fetch_open_pr_nodes", return_value={num: gql_node}),
+                patch.object(rsi, "_fetch_open_pr_nodes", return_value={(num, new_sha): gql_node}),
                 patch.object(rsi, "fetch_pr_files", return_value=[]),
             ):
                 snap = rsi.fetch_live_snapshot("other/repo", "")
             snap["generated_at"] = "2026-12-19T12:00:00Z"
             return snap
+
+        # A visible schedule must survive the live snapshot without retaining raw body text.
+        for body, expected in (("明晚我来改", []), ("<!-- 明晚我来改 -->", [503])):
+            live = _live_node_from(503, current_cr_node, body)
+            item = live["open_prs"][0]
+            self.assertNotIn("body", item)
+            self.assertEqual(item["earliest_unanswered_cr_at"], "2026-12-19T05:00:00Z")
+            self.assertEqual(rsi.compute_rsi_metrics(live, now=now).backlog_triage["stale_blocked_ready_for_relay"], expected)
 
         # 507: baseline — Commit B at 00:00, Reviewer 1 CR on B at 01:00, Author reply at 03:00 -> NOT in relay
         answered_cur_node = json.loads(json.dumps(current_cr_node))

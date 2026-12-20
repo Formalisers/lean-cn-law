@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "tests"))
 
 import nudge_stale_drafts as nudge  # noqa: E402
+import repo_rsi_digest as rsi  # noqa: E402
 import test_human_readability as readability  # noqa: E402
 
 NOW = datetime(2026, 12, 17, 14, 0, 0, tzinfo=timezone.utc)
@@ -118,6 +119,26 @@ class OptOutGuardTests(unittest.TestCase):
                 decision = nudge.evaluate_draft_pr(pr, now=NOW)
                 self.assertEqual(decision.action, "skip")
                 self.assertEqual(decision.reason, "opt_out")
+
+    def test_dependency_holds_match_in_reminders_and_relay(self) -> None:
+        for text, held in (
+            ("等待前置 PR #123 合入", True),
+            ("前置依赖 #234", True),
+            ("Depends on #123", True),
+            ("Blocked by PR #456", True),
+            ("参考 PR #123", False),
+            ("无需等待前置 PR #123 合入", False),
+            ("等待前置 PR #123 合入（已解除）", False),
+            ("前置依赖 #123 已解除", False),
+            ("Depends on #123 (merged)", False),
+            ("No longer depends on #123", False),
+        ):
+            for fields in ({"body": text}, {"title": text}, {"labels": [text]},
+                           {"comments": [{"body": text, "author": {"login": "alice"}}]}):
+                with self.subTest(fields=fields):
+                    decision = nudge.evaluate_draft_pr(_make_pr(hours_ago=48, **fields), now=NOW)
+                    self.assertEqual(decision.action, "skip" if held else "nudge")
+                    self.assertEqual(rsi._is_reserved_draft({"number": 1234, **fields}, set()), held)
 
     def test_reminder_describes_elapsed_time_without_inferring_author_silence(self) -> None:
         pr = _make_pr(hours_ago=24, ci_state="PENDING")

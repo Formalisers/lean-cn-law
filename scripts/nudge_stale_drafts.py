@@ -27,6 +27,8 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from repo_rsi_digest import DRAFT_DEPENDENCY_RE
+
 DEFAULT_REPO = "lean-cn-law/lean-cn-law"
 API_BASE = "https://api.github.com"
 
@@ -58,6 +60,7 @@ OPT_OUT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("负控", re.compile(r"负控")),
     ("请勿接管", re.compile(r"(?:请)?勿接管|开发中勿")),
     ("保留草稿", re.compile(r"保留草稿")),
+    ("waiting for dependency", DRAFT_DEPENDENCY_RE),
 )
 
 BOT_LOGINS: frozenset[str] = frozenset(
