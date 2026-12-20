@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import author_preflight as preflight
 
 
@@ -120,26 +120,40 @@ class AuthorPreflightChecks(unittest.TestCase):
                              ("lake", "env", "lean", regression))
 
     def test_embedded_imports_are_built_once_including_test_only_dependencies(self):
-        root = preflight.ROOT
-        article = preflight.ARTICLE_ROOT + "1-GeneralPrinciples/031-SpecialAdministrativeRegions.lean"
-        test_only = "CnLaw/Semantics/Constitution/StateInstitutions/InstitutionalPowers.lean"
-        national = "CnLawNational/N/Constitution/S001/Part001.lean"
+        chapter = "CnLaw/Semantics/ExampleLaw/1-Intro/"
+        article = chapter + "031-Review.lean"
+        test_only = "CnLaw/Semantics/ExampleLaw/Tests/Support.lean"
+        national = "CnLawNational/N/ExampleLaw/S001/Part001.lean"
         deps = [article, test_only, national, national, ".lake/packages/External/Helper.lean"]
-        with patch.object(preflight, "baseline_sha", return_value="base"), \
-                patch.object(preflight, "check_term_dependencies"), patch("verification.article_boundary.check_article_boundary") as boundary, \
-                patch.object(preflight.subprocess, "check_output",
-                             return_value="\n".join(str(root / dep) for dep in deps)) as read, \
-                patch.object(preflight, "run") as build, \
-                patch.object(preflight, "run_selected_embedded_article") as embedded:
-            self.assertEqual(preflight.main([article]), 0)
-            boundary.assert_called_once_with({article}, root)
-            build.assert_called_once_with("lake", "build",
-                "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»",
-                "CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers",
-                "CnLawNational.N.Constitution.S001.Part001")
-            self.assertIn("import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers",
-                          read.call_args.kwargs["input"])
-            embedded.assert_called_once_with(article)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / article
+            source.parent.mkdir(parents=True)
+            source.write_text(
+                "import Init\n/- CNLAW-EMBEDDED-TESTS\n"
+                "import CnLaw.Semantics.ExampleLaw.«1-Intro».«031-Review»\n"
+                "import CnLaw.Semantics.ExampleLaw.Tests.Support\n"
+                "import CnLawNational.N.ExampleLaw.S001.Part001\n"
+                "#guard true\nCNLAW-END-TESTS -/\n", encoding="utf8")
+            with patch.object(preflight, "ROOT", root), \
+                    patch.object(preflight, "ARTICLE_ROOT", chapter), \
+                    patch.object(preflight, "REGISTERED_EMBEDDED_ARTICLES", {article}), \
+                    patch.object(preflight, "baseline_sha", return_value="base"), \
+                    patch.object(preflight, "check_term_dependencies"), \
+                    patch("verification.article_boundary.check_article_boundary") as boundary, \
+                    patch.object(preflight.subprocess, "check_output",
+                                 return_value="\n".join(str(root / dep) for dep in deps)) as read, \
+                    patch.object(preflight, "run") as build, \
+                    patch.object(preflight, "run_selected_embedded_article") as embedded:
+                self.assertEqual(preflight.main([article]), 0)
+                boundary.assert_called_once_with({article}, root)
+                build.assert_called_once_with("lake", "build",
+                    "CnLaw.Semantics.ExampleLaw.«1-Intro».«031-Review»",
+                    "CnLaw.Semantics.ExampleLaw.Tests.Support",
+                    "CnLawNational.N.ExampleLaw.S001.Part001")
+                self.assertIn("import CnLaw.Semantics.ExampleLaw.Tests.Support",
+                              read.call_args.kwargs["input"])
+                embedded.assert_called_once_with(article)
 
     def test_unregistered_embedded_test_must_not_be_skipped(self):
         path = preflight.ARTICLE_ROOT + "Example.lean"

@@ -1,3 +1,7 @@
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CongressPowerSelection
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -27,7 +31,9 @@ open CnLaw.Semantics.Constitution
 
 /-- 供既有 2018 年权限入口和独立抽取对照读取的同一棵树。 -/
 @[legal_model, deprecated "Read powers from the Article 62 tree in the requested edition." (since := "2026-12-20")]
-def current := StateInstitution.powers.modelInEdition ⟨.amended2018, by decide⟩
+def current :=
+  let model := StateInstitution.powers.modelInEdition ⟨.amended2018, by decide⟩
+  CnLaw.LegalModel.mk model.reading ((CongressPowerSelection.derive model.expected).get (by decide +kernel))
 
 end CnLaw.Semantics.Constitution.CongressPowers
 
@@ -331,7 +337,7 @@ example : ¬ extraordinaryGround false 1 10 := by rw [proposalGround_iff]; decid
   CnLaw.LegalModel.mk presidiumReading (presidiumMayChair)
 
 /-- 第61条所称主席团是该次会议选出的组织类别，而非跨会议同一具名机关。 -/
-@[legal_model, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] def presidiumType : OrgType := ⟨"prc.npc.session_presidium"⟩
+@[legal_model, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] def presidiumType : OrgType := CnLaw.Semantics.Constitution.CongressSessions.chairing.presidium
 
 @[legal_model, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] def presidiumIdentity : CnLaw.LegalModel OrgType :=
   ⟨{ source := presidiumModelBinding.reading.source
@@ -381,11 +387,14 @@ open CnLaw.Semantics.Shared.ActionVocabulary (Action)
       return first ++ last }
 
 /-- 适当名额要求不是明确数量；每一少数民族均受要求约束。 -/
-@[legal_model, legal_non_action, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] inductive RepresentationStandard where
-  | eachMinority | appropriateness
-  deriving DecidableEq
+@[deprecated CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard (since := "2026-12-21")]
+abbrev RepresentationStandard := CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard
 
-attribute [deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] RepresentationStandard.eachMinority RepresentationStandard.appropriateness
+@[deprecated CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard.eachMinority (since := "2026-12-21")]
+abbrev RepresentationStandard.eachMinority := CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard.eachMinority
+
+@[deprecated CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard.appropriateness (since := "2026-12-21")]
+abbrev RepresentationStandard.appropriateness := CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard.appropriateness
 
 @[legal_model, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] def minorityStandards : CnLaw.LegalModel (List RepresentationStandard) :=
   ⟨minorityRepresentationBinding.reading,[.eachMinority,.appropriateness]⟩
@@ -416,11 +425,14 @@ attribute [deprecated "Compatibility declaration. Use the formal source tree for
 
 /-- 第59条第三款的法律保留是两个事项：代表名额与代表产生办法。
 不把法律保留本身当作已经给出人数、选举规则或机关的授权。 -/
-@[legal_model, legal_non_action, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] inductive ReservedElectionMatter where
-  | deputyNumbers | selectionMethod
-  deriving DecidableEq
+@[deprecated CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter (since := "2026-12-21")]
+abbrev ReservedElectionMatter := CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter
 
-attribute [deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] ReservedElectionMatter.deputyNumbers ReservedElectionMatter.selectionMethod
+@[deprecated CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter.deputyNumbers (since := "2026-12-21")]
+abbrev ReservedElectionMatter.deputyNumbers := CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter.deputyNumbers
+
+@[deprecated CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter.selectionMethod (since := "2026-12-21")]
+abbrev ReservedElectionMatter.selectionMethod := CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter.selectionMethod
 
 @[legal_model, deprecated "Compatibility declaration. Use the formal source tree for the corresponding provision." (since := "2026-12-20")] def reservedElectionMatters : CnLaw.LegalModel (List ReservedElectionMatter) :=
   ⟨{ source := constitutionFamily.source .amended2018 (.ordinary 59) "3" "全国人民代表大会代表名额和代表产生办法由法律规定。"

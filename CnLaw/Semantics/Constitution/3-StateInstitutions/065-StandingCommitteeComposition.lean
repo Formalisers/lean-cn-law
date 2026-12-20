@@ -2,7 +2,6 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSoverei
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
 
 /-!
 # 全国人大常委会组成与组成人员
@@ -17,6 +16,11 @@ open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
 open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Semantics.Constitution.EthnicRelations
 open CnLaw.Semantics.Constitution.CongressStatus (standing)
+
+/-- A representation assessment checks the standard named by the source. -/
+inductive RepresentationStandard where
+  | eachMinority | appropriateness
+  deriving DecidableEq
 
 formalized_article article65
   retained_from .enacted1982
@@ -100,7 +104,7 @@ formalized_article article65
         -- AI 层级原文：名词短语·修饰｜适当名额的
         | NOUN .adjunction
           | ADJ "适当" =>
-              model_word standard : CnLaw.Semantics.Constitution.Congress.RepresentationStandard := .appropriateness =>
+              model_word standard : RepresentationStandard := .appropriateness =>
                 { explanation := "不填具体数值；须有对本届常委会名额的适当性认定。", value := .term standard }
           | NOUN "名额"
           | PART "的"
@@ -113,11 +117,11 @@ formalized_article article65
           | NOUN "代表"
       , { formalization := fun node =>
           model_phrase root_field requirement :
-              (NKind × OrgRef × ObjectId × CnLaw.Semantics.Constitution.Congress.RepresentationStandard) :=
+              (NKind × OrgRef × ObjectId × RepresentationStandard) :=
             (representation.obligation, representation.committee, representation.minorities, representation.standard) =>
           model_phrase compliantAt :=
             (fun (term : ObjectId)
-                (assessed : ObjectId → OrgRef → ObjectId → CnLaw.Semantics.Constitution.Congress.RepresentationStandard → FactStatus) =>
+                (assessed : ObjectId → OrgRef → ObjectId → RepresentationStandard → FactStatus) =>
               assessed term requirement.2.1 requirement.2.2.1 requirement.2.2.2) => node }
     | PUNCT "。"
   -- AI 层级原文：句子｜全国人民代表大会选举并有权罢免全国人民代表大会常务委员会的组成人员。
@@ -225,6 +229,7 @@ end CnLaw.Semantics.Constitution.StandingCommitteeComposition
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeLists
 import CnLawNational.N.Constitution.S001.Part002
 

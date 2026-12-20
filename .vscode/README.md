@@ -6,7 +6,7 @@
 - 官方扩展与 InfoView 界面由 [vscode-lean4](https://github.com/leanprover/vscode-lean4/blob/master/lean4-infoview/README.md) 提供。
 - [术语预览转接](../scripts/lean_term_preview_server.py) 在送给 Lean 的编辑缓冲区补齐导入，不写回作者文件。
 - [位置映射](../scripts/lean_term_preview_protocol.py) 处理诊断、目标和定义跳转。编辑器里的源码位置与法源索引中的历史条款位置是两套坐标。
-- [真实条文回归](../scripts/tests/test_lean_term_preview_real_article.py) 验证转接层与 Lean 的交互。
+- [真实条文回归](../scripts/tests/editor/test_lean_term_preview_real_article.py) 验证转接层与 Lean 的交互。
 
 可选预览需要与当前代码版本配套的完整 SQLite 术语索引。转接程序以
 `python3 scripts/lean_term_preview_server.py --index <索引路径> --revision <提交号> -- lean --server`

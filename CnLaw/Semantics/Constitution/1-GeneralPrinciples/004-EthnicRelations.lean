@@ -1,6 +1,6 @@
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
-import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 
 /-!
 # 宪法总纲：民族平等、自治与民族自由
@@ -13,8 +13,8 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 namespace CnLaw.Semantics.Constitution.EthnicRelations
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
-open CnLaw.Semantics.Constitution.LocalOrgans (autonomousOrganRole autonomousOrganTypesBinding)
+open CnLaw.Semantics.Constitution.GeneralPrinciple
+open CnLaw.Semantics.Constitution.StateInstitution
 
 formalized_article article4
   retained_from .enacted1982
@@ -496,7 +496,7 @@ formalized_article article4
                   value := .term organPurpose }
           | NOUN "机关" =>
               model_word organClass : OrgType :=
-                CnLaw.Semantics.Constitution.LocalOrgans.autonomousOrganRole.expected =>
+                autonomousComposition.autonomyOrganRole =>
                 { explanation := "机关类别按第一百一十二条识别，不增设其他机关。", value := .term organClass }
           , { description := "复用第一百一十二条的组织角色，不假设另有第三个独立机关。"
               formalization := fun node =>
@@ -548,27 +548,27 @@ formalized_article article4
             model_phrase candidateTypes :
               (Edition → CnLaw.Semantics.Constitution.LocalOrgans.Unit → Option (List OrgType)) :=
               (fun edition area => do
-                let ref ← editionFamily.reference? edition
                 let role ← regionalAutonomy.exerciseByRole
-                guard (ref.key == autonomousOrganTypesBinding.provision.edition &&
-                  role.participants true == .inl autonomousOrganRole.expected)
-                return autonomousOrganTypesBinding.expected area) =>
+                guard (edition == .amended2018 &&
+                  role.participants true == .inl autonomousComposition.autonomyOrganRole)
+                return autonomousComposition.membersFor area) =>
             model_phrase exerciseRequest :
               (Edition → CnLaw.Semantics.Constitution.LocalOrgans.Unit → OrgType →
                 TemporalOrganization → ObjectId → Option (CnLaw.LegalModel.ScopeCondition
                   (CnLaw.LegalModel.ConceptReading × CnLaw.Semantics.Constitution.LocalOrgans.Unit ×
                     OrgType × ObjectId × ObjectRelation Bool (TemporalOrganization ⊕ ObjectId) ObjectId))) :=
               (fun edition area category institution event =>
-                match regionalAutonomy.candidateTypes edition area, regionalAutonomy.exerciseByRole with
-                | some kinds, some role =>
+                match regionalAutonomy.candidateTypes edition area, regionalAutonomy.exerciseByRole,
+                    autonomousComposition.retainedSource.readingAt edition with
+                | some kinds, some role, some reading =>
                   match role.participants false with
                   | .inr power =>
                     if kinds.contains category then
-                      some (.requires (autonomousOrganTypesBinding.reading, area, category, event,
+                      some (.requires (reading, area, category, event,
                         ⟨fun actor => if actor then .inl institution else .inr power, role.property⟩))
                     else some .excluded
                   | _ => none
-                | _, _ => none) => node }
+                | _, _, _ => none) => node }
     | PUNCT "。"
 
   -- AI 层级原文：句子｜各民族自治地方都是中华人民共和国不可分离的部分。
@@ -590,7 +590,7 @@ formalized_article article4
                 { explanation := "在地域上适用的自治制度，不以聚居事实代替法定设立。", value := .term areaSystem }
         | NOUN "地方" =>
             model_word lawfulAreas : (List CnLaw.Semantics.Constitution.LocalOrgans.Unit) :=
-              CnLaw.Semantics.Constitution.LocalOrgans.ethnicAutonomousAreasBinding.expected =>
+              autonomousAreas.units =>
                 { explanation := "中心词指法定民族自治地方类别，不指自治机关或任何聚居地。",
                   value := .term lawfulAreas }
         , { description := "复用第三十条第三款的法定类别；不以聚居事实代替设立认定。"
@@ -847,6 +847,7 @@ end CnLaw.Semantics.Constitution.EthnicRelations
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Syntax.SentenceSource
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
+import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 
 open CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.EthnicRelations
@@ -1140,10 +1141,12 @@ example (force : FactStatus) (facts : ObjectId → ObjectId → FactStatus) :
   rw [identity, identity]
 
 open CnLaw.Semantics.Constitution.LocalOrgans (autonomousOrganTypesBinding) in
+open CnLaw.Semantics.Constitution.StateInstitution in
 example (area : LocalOrgans.Unit) (category : OrgType) (institution : TemporalOrganization) (event : ObjectId) :
     regionalAutonomy.exerciseRequest .amended2018 area category institution event =
       if (autonomousOrganTypesBinding.expected area).contains category then
-        some (.requires (autonomousOrganTypesBinding.reading, area, category, event,
+        (autonomousComposition.retainedSource.readingAt .amended2018).map (fun reading =>
+          .requires (reading, area, category, event,
           ⟨fun actor => if actor then .inl institution else .inr regionalAutonomy.autonomyPower,
             regionalAutonomy.exercise⟩))
       else some .excluded := by rfl

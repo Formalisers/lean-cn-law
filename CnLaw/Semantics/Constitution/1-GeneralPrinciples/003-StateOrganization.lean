@@ -7,28 +7,19 @@ import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
-import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
-import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
-import CnLaw.Semantics.Shared.ActionVocabulary
-import CnLaw.Semantics.Shared.LegalIdentityRelations
-import CnLaw.Semantics.Shared.Qualifiers
-import CnLaw.Semantics.Shared.ReviewVocabulary
+import CnLaw.Syntax.ReviewVocabulary
 
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 
 namespace CnLaw.Semantics.Constitution.GeneralPrinciple
-open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
-open CnLaw.Semantics.Constitution.LocalOrgans
+open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
-open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
 
 open CnLaw.LegalModel
 open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination)
-open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus)
-open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
@@ -233,19 +224,19 @@ formalized_article article3
           [formationByAtNode, responsibilityTowardsAtNode, oversightThroughAtNode])
     | NOUN collect_selected listedOrgans
       | NOUN "国家行政机关" =>
-          model_word administration : OrgType := stateAdministrativeType =>
+          model_word administration : OrgType := ⟨"prc.state_administrative_organ"⟩ =>
             { explanation := "国家行政机关属于本款列明的机关类别；不在此认定个案中的行政权限。", value := .term administration }
       | PUNCT "、"
       | NOUN "监察机关" .conj retained_from .amended2018 =>
-          model_word supervisionCommission : OrgType := supervisionType =>
+          model_word supervisionCommission : OrgType := ⟨"prc.supervision_organ"⟩ =>
             { explanation := spelling ++ "自 2018 年在本款的并列主语中出现；不把这一关系倒推到旧版。", value := .term supervisionCommission }
       | PUNCT "、" retained_from .amended2018
       | NOUN "审判机关" .conj =>
-          model_word court : OrgType := peopleCourtType =>
+          model_word court : OrgType := ⟨"prc.people_court"⟩ =>
             { explanation := "审判机关是本款列名的机关类别，不等于某一个具名人民法院。", value := .term court }
       | PUNCT "、"
       | NOUN "检察机关" .conj =>
-          model_word procuratorate : OrgType := peopleProcuratorateType =>
+          model_word procuratorate : OrgType := ⟨"prc.people_procuratorate"⟩ =>
             { explanation := "检察机关是本款列名的机关类别，不表示具体案件的管辖权。", value := .term procuratorate }
     -- AI 层级原文：动词短语｜都由人民代表大会产生，对它负责，受它监督
     | VERB
@@ -450,6 +441,8 @@ end CnLaw.Semantics.Constitution.GeneralPrinciple
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
+import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 
 /-! Verify Article 3's six registered editions, the 2018 addition of the
 supervision commission, the shared-subject syntax and the typed values used by

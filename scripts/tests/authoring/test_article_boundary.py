@@ -7,8 +7,10 @@ import tempfile
 from pathlib import Path
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verification.article_boundary import ROOT, fingerprint, violations, outside_commands, CHAPTERS
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from verification.article_boundary import ROOT, fingerprint, violations, outside_commands
+
+CHAPTER = "CnLaw/Semantics/ExampleLaw/1-Intro/"
 
 
 class ArticleBoundary(unittest.TestCase):
@@ -25,21 +27,25 @@ class ArticleBoundary(unittest.TestCase):
         subprocess.run(["lake", "build", "CnLawNormVerify.ArticleBoundary"], cwd=ROOT, check=True)
         driver = r'''import CnLawNormVerify.ArticleBoundary
 #eval show Lean.CoreM Unit from do
-  let source ← IO.FS.readFile "CnLaw/Semantics/Constitution/1-GeneralPrinciples/001-StateNature.lean"
+  let source := "import CnLaw.Syntax.Article\nformalized_article exampleArticle retained_from .first where\n  | S registration source 1 \"1\"\n    | NOUN \"登记\"\n"
   for (name, preText, postText) in [("valid", "", "\n/- def fake := 1 -/"),
       ("model", "private def stray := 1\n", ""),
-      ("annotation", "", "\nattribute [legal_model] stateNature"),
+      ("annotation", "", "\nattribute [legal_model] registration"),
+      ("plainType", "", "\ninductive Kind where | token"),
+      ("typedAlias", "", "\nabbrev Shape : Type := Nat"),
+      ("modelAlias", "", "\nabbrev oldModel := 42"),
+      ("markedType", "", "\n@[legal_model] inductive BadType where | one"),
       ("wrapper", "", "\nopen Lean in\ndef stray := 1"),
       ("finiteBudget", "set_option maxHeartbeats 900000 in\n", ""),
       ("nestedBudget", "set_option maxRecDepth 4096 in\nset_option maxHeartbeats 900000 in\n", ""),
       ("unlimitedBudget", "set_option maxHeartbeats 0 in\n", ""),
       ("hiddenDefinition", "", "\nset_option maxHeartbeats 900000 in\ndef stray := 1")] do
-    CnLawNormVerify.ArticleBoundary.inspect name (source.replace "formalized_article article1" (preText ++ "formalized_article article1") ++ postText)
+    CnLawNormVerify.ArticleBoundary.inspect name (source.replace "formalized_article exampleArticle" (preText ++ "formalized_article exampleArticle") ++ postText)
 '''
         result = subprocess.run(["lake", "env", "lean", "--stdin"], input=driver, cwd=ROOT,
                                 stdout=subprocess.PIPE, encoding="utf-8", check=True)
         self.assertEqual([json.loads(line)["path"] for line in result.stdout.splitlines()],
-                         ["model", "annotation", "wrapper", "unlimitedBudget", "hiddenDefinition"])
+                         ["model", "annotation", "modelAlias", "markedType", "wrapper", "unlimitedBudget", "hiddenDefinition"])
 
     def test_author_source_accepts_coordinates_only(self):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article"], cwd=ROOT, check=True)
@@ -60,7 +66,10 @@ class ArticleBoundary(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             paths = []
-            for directory in (*CHAPTERS, "CnLaw/Semantics/Shared/"):
+            example = root / CHAPTER / "001-Fixture.lean"
+            example.parent.mkdir(parents=True)
+            example.write_text("import CnLaw.Syntax.Article\nformalized_article demo where\n", encoding="utf8")
+            for directory in (CHAPTER, "CnLaw/Semantics/Shared/"):
                 for name, body in [("002-Query", "def querySocial := publicManagement.managementInputsFor"),
                                    ("Imports", "-- no commands")]:
                     path = directory + name + ".lean"
@@ -69,12 +78,12 @@ class ArticleBoundary(unittest.TestCase):
                     (root / path).write_text("import Init\nnamespace Fixture\n" + body + "\nend Fixture\n")
             rows = outside_commands(paths, root)
             self.assertEqual([(r["path"], r["line"]) for r in rows],
-                             [(directory + "002-Query.lean", 3) for directory in CHAPTERS])
+                             [(CHAPTER + "002-Query.lean", 3)])
 
     def test_production_requires_indented_subtrees(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            path = CHAPTERS[0] + "Fixture.lean"
+            path = CHAPTER + "Fixture.lean"
             (root / path).parent.mkdir(parents=True)
             lines = [
                 "| ([node_version retained_from .amended2004 => hidden])",
@@ -94,7 +103,7 @@ class ArticleBoundary(unittest.TestCase):
     def test_reject_manual_word_and_relation_anchors(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            path = CHAPTERS[0] + "ManualSlots.lean"
+            path = CHAPTER + "ManualSlots.lean"
             (root / path).parent.mkdir(parents=True)
             (root / path).write_text(
                 "import CnLaw.Syntax.Article\nset_option maxHeartbeats 900000 in\nformalized_article demo retained_from .amended2004 where\n"
@@ -116,11 +125,10 @@ class ArticleBoundary(unittest.TestCase):
         # Use the formal-tree address and the compiled payload reader. A word still
         # printed outside a closed window must not inherit its expired binding.
         subprocess.run(["lake", "build", "CnLawNormVerify.Discovery",
-                        "CnLaw.Syntax.SentenceSource",
-                        "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"],
+                        "CnLaw.Syntax.SentenceSource"],
                        cwd=ROOT, check=True)
-        source = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text(encoding="utf-8")
-        header = source.split("private def fixed", 1)[0]
+        source = (ROOT / "tests/fixtures/authoring/editions/RetainedWindows.lean").read_text(encoding="utf-8")
+        header = source.split("namespace IndexShadow", 1)[0]
         fixture = source.split("namespace IndexShadow\n", 1)[1].split("end IndexShadow", 1)[0]
         reverse = fixture.split('    | NOUN "团结"', 1)[0] + r'''    | NOUN collect_selected qualities
       | NOUN "团结" =>
@@ -161,11 +169,10 @@ class ArticleBoundary(unittest.TestCase):
 
     def test_phrase_windows_against_independent_printings(self):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
-                        "CnLaw.Syntax.SentenceSource",
-                        "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"], cwd=ROOT, check=True)
-        src = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text(encoding="utf-8")
+                        "CnLaw.Syntax.SentenceSource"], cwd=ROOT, check=True)
+        src = (ROOT / "tests/fixtures/authoring/editions/RetainedWindows.lean").read_text(encoding="utf-8")
         body = src.split("namespace ReorderedModifiers\n", 1)[1].split("end ReorderedModifiers", 1)[0]
-        header = src.split("private def fixed", 1)[0]
+        header = src.split("namespace IndexShadow", 1)[0]
         first = "retained_from .amended2004 through .amended2004"
         second = "retained_from .amended2018"
         cases = {
@@ -174,7 +181,7 @@ class ArticleBoundary(unittest.TestCase):
             "Coexist": body.replace('      | NOUN "关系"', '      | NOUN through .amended2018\n        | NOUN "关系"'),
             "Overlap": body.replace(first, "retained_from .amended2004"),
             "Gap": body.replace("reordered retained_from .amended2004",
-                                       "reordered retained_from .amended1993"),
+                                       "reordered retained_from .amended2003"),
             "WrongEdition": body.replace(first, "LATER").replace(second, first).replace("LATER", second),
             "BadAttachment": body.replace(".adjunction " + second, ".projection " + second),
         }

@@ -53,7 +53,7 @@ startup or recompilation.
 
 With the project built and the same pinned index, set
 `CNLAW_REAL_PREVIEW_INDEX` and `CNLAW_REAL_PREVIEW_REVISION`, then run
-`lake env python3 -m unittest discover -s scripts/tests -p test_lean_term_preview_real_article.py`.
+`lake env python3 -m unittest discover -s scripts/tests/editor -p test_lean_term_preview_real_article.py`.
 This verifies that declarations inside the real Article 2 macro jump to the
 numbered Article 1 source without changing either file. Run through Lake:
 compiled objects alone are not enough for Lean's go-to-definition; the language

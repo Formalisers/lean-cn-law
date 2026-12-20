@@ -406,8 +406,8 @@ jobs:
         run: |
           CNLAW_REAL_PREVIEW_REVISION="$(git rev-parse HEAD)"
           export CNLAW_REAL_PREVIEW_REVISION
-          python3 -m unittest discover -s scripts/tests -p test_term_preview_build.py
-          lake env python3 -m unittest discover -s scripts/tests -p test_lean_term_preview_real_article.py
+          python3 -m unittest discover -s scripts/tests/editor -p test_term_preview_build.py
+          lake env python3 -m unittest discover -s scripts/tests/editor -p test_lean_term_preview_real_article.py
 
       - name: Upload terminology catalogue
         if: steps.changes.outputs.docs_only != 'true'

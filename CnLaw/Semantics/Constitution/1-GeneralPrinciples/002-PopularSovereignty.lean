@@ -17,11 +17,9 @@ open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
-open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
 
 open CnLaw.LegalModel
 open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination)
-open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 

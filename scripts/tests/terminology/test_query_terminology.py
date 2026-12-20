@@ -8,10 +8,10 @@ from unittest.mock import patch
 import subprocess
 from tempfile import TemporaryDirectory
 
-sys.path.insert(0, str(Path(__file__).parents[1]))
+sys.path.insert(0, str(Path(__file__).parents[2]))
 
 SPEC = importlib.util.spec_from_file_location(
-    "query_terminology", Path(__file__).parents[1] / "query_terminology.py"
+    "query_terminology", Path(__file__).parents[2] / "query_terminology.py"
 )
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -292,9 +292,9 @@ class TerminologyLookup(unittest.TestCase):
 
     def test_combined_scope_uses_each_candidate_origin_and_keeps_date(self):
         row = self.index["entries"][0]
-        row["source"] = "cn_01_001:2018:1:2"
+        row["source"] = "fixture_statute:2018:1:2"
         row["models"][0]["source"] = "cn_03_001:2020:10:1"
-        row["models"][1]["source"] = "cn_01_001:2018:1:2"
+        row["models"][1]["source"] = "fixture_statute:2018:1:2"
         result = MODULE.lookup(self.index, "同名", "2020-03-01", country="cn", department="民法商法")
         hit, = result["matches"]
         self.assertEqual(("CN", "CivilCommercial", "2020-03-01"),
@@ -305,7 +305,7 @@ class TerminologyLookup(unittest.TestCase):
 
     def test_pending_source_is_not_assigned_a_country_or_department(self):
         row = self.index["entries"][0]
-        row["source"] = 'pending "cn_01_001":edition:1:1'
+        row["source"] = 'pending "fixture_statute":edition:1:1'
         self.assertTrue(MODULE.lookup(self.index, "first.term")["found"])
         self.assertFalse(MODULE.lookup(self.index, "first.term", country="CN")["found"])
 

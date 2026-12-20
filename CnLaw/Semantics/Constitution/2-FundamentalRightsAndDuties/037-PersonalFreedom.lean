@@ -3,7 +3,7 @@ import CnLaw.Syntax.SemanticCompleteness
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
-import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 
 /-!
 # 宪法第二章：人身自由、逮捕程序与禁止非法拘禁、搜查
@@ -20,7 +20,7 @@ namespace CnLaw.Semantics.Constitution.PersonalFreedom
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
-open CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 
@@ -113,7 +113,7 @@ formalized_article article37
           | S
             | PROPN "人民检察院" =>
                 model_word root_field procuratorateOrganization : OrgType :=
-                  peopleProcuratorateType =>
+                  stateOrganAccountability.procuratorate =>
                   { explanation := "复用宪法第一百三十四条界定的人民检察院类别；具体机关层级另核。",
                     value := .term procuratorateOrganization }
             -- AI 层级原文：动词短语｜批准或者决定
@@ -136,7 +136,7 @@ formalized_article article37
           -- AI 层级原文：从句｜人民法院决定
           | S .conj
             | PROPN "人民法院" =>
-                model_word root_field courtOrganization : OrgType := peopleCourtType =>
+                model_word root_field courtOrganization : OrgType := stateOrganAccountability.court =>
                   { explanation := "复用宪法第一百二十八条界定的人民法院类别；具体法院层级另核。",
                     value := .term courtOrganization }
             | VERB "决定" condition_input courtDecision =>
@@ -159,7 +159,7 @@ formalized_article article37
           | ADP "由",
             { explanation := "指定执行机关。", value := .term arrestProtection.publicSecurityOrganization }
           | PROPN "公安机关" =>
-              model_word root_field publicSecurityOrganization : OrgType := publicSecurityType =>
+              model_word root_field publicSecurityOrganization : OrgType := ⟨"prc.public_security_organ"⟩ =>
                 { explanation := "复用宪法第一百四十条提到的公安机关类别；具体执行机关另核。",
                   value := .term publicSecurityOrganization }
           | VERB "执行" condition_input publicSecurityExecution =>
@@ -444,6 +444,7 @@ end CnLaw.Semantics.Constitution.PersonalFreedom
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»
+import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 
 open CnLaw CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution.PersonalFreedom

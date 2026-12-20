@@ -188,7 +188,7 @@ SCOPES: dict[str, Scope] = {
                 "the law-owned review-output fixtures in the CI "
                 "regression suite; scripts/tests/test_review_proof_bindings.py copies "
                 "tests/fixtures/review-proof/CnLaw/Fixture.lean into a scratch repository. "
-                "The verification runner executes tests/semantics/DerivedTerminology.lean; "
+                "The verification runner executes tests/fixtures/authoring/terms/DerivedTerminology.lean; "
                 "the registered law suites execute the provenance checks and judgment replays."
             ),
         ),

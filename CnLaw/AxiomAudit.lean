@@ -278,6 +278,12 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Organization.unanchored_territory_never_authorized
 #print axioms CnLaw.Organization.undetermined_facts_never_authorized
 #print axioms CnLaw.Organization.verifyBoundaryExceptionAt_sound
+-- CnLaw.Kernel.QuantityCriteria
+#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_exact
+#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_mismatch
+#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_missing
+#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_qualitative
+#print axioms CnLaw.Semantics.ComparisonConditions.reportedQuantity_mismatched
 -- CnLaw.Kernel.RulePair
 #print axioms CnLaw.RulePair.blocked_has_no_effect
 #print axioms CnLaw.RulePair.conflict_iff
@@ -22885,12 +22891,6 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.CorpusPosition.resolveAt_inForce_all_ancestors_inForce
 #print axioms CnLaw.CorpusPosition.security_section_heading_boundaries
 #print axioms CnLaw.CorpusPosition.security_section_headings_not_item_paths
--- CnLaw.Semantics.Shared.QuantityCriteria
-#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_exact
-#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_mismatch
-#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_missing
-#print axioms CnLaw.Semantics.ComparisonConditions.assessQuantity_qualitative
-#print axioms CnLaw.Semantics.ComparisonConditions.reportedQuantity_mismatched
 -- CnLaw.Semantics.Shared.Relations
 #print axioms CnLaw.Semantics.Shared.Relations.mutual_established_iff
 -- CnLaw.Semantics.Shared.StatutoryAllocation

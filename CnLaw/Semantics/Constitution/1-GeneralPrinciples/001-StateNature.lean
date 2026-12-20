@@ -7,10 +7,7 @@ import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
-import CnLaw.Semantics.Shared.ActionVocabulary
-import CnLaw.Semantics.Shared.LegalIdentityRelations
-import CnLaw.Semantics.Shared.Qualifiers
-import CnLaw.Semantics.Shared.ReviewVocabulary
+import CnLaw.Syntax.ReviewVocabulary
 
 
 namespace CnLaw.Semantics.Constitution.GeneralPrinciple
@@ -18,14 +15,50 @@ open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
-open CnLaw.Semantics.Shared.Qualifiers (QualifierKind DegreeAdverbKind TemporalQualifier TemporalDegreeAdverb DegreeQualification)
 
 open CnLaw.LegalModel
 open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination)
-open CnLaw.Semantics.Shared.LegalIdentityRelations (TemporalPersonStatus)
-open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
+
+open CnLaw.LegalModel
+open CnLaw.Organization (FactStatus)
+open CnLaw.Objects (PersonId)
+
+inductive PersonStatusKind where
+  | worker | peasant
+  deriving DecidableEq
+
+abbrev TemporalPersonStatus : Type := TemporalConcept PersonStatusKind
+
+/-- 共用的限定词身份，不在这里规定任何特定法源的含义。 -/
+inductive QualifierKind where
+  | foundation
+  | fundamental
+  | essential
+  deriving DecidableEq
+
+abbrev TemporalQualifier : Type := TemporalConcept QualifierKind
+
+/-- 程度副词的身份；最高程度不预设比较域、数值刻度或唯一最高项。 -/
+inductive DegreeAdverbKind where
+  | superlative
+  deriving DecidableEq
+
+abbrev TemporalDegreeAdverb : Type := TemporalConcept DegreeAdverbKind
+
+/-- 副词修饰的对象是定性限定词；如何应用仍由具体法源规定。 -/
+structure DegreeQualification where
+  degree : TemporalDegreeAdverb
+  qualifier : TemporalQualifier
+
+
+instance : CnLaw.Syntax.ReviewDomain TemporalPersonStatus :=
+  ⟨"qualifier", "个人身份", "Personal status", some .qualifier⟩
+
+instance : CnLaw.Syntax.ReviewDomain TemporalQualifier :=
+  ⟨"qualifier", "限定词", "Qualifier", none⟩
+
 
 /-! ## 第1条：国家性质、根本制度与禁止破坏
 
@@ -551,7 +584,7 @@ formalized_article article1
                     (fun actor => actor.isLeft) =>
                   model_phrase organizationInterpretations :
                     (CnLaw.Syntax.NodeCompetition.Alternatives
-                      (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
+                      (String × CnLaw.Syntax.ActorScopeReading)) :=
                     ((CnLaw.Syntax.NodeCompetition.Alternatives.named
                       ("art1.2.organization.all",
                         { title := "所有组织"
@@ -592,7 +625,7 @@ formalized_article article1
                     (fun actor => actor.isRight) =>
                   model_phrase personInterpretations :
                     (CnLaw.Syntax.NodeCompetition.Alternatives
-                      (String × CnLaw.Semantics.Shared.ActorScopeReading)) :=
+                      (String × CnLaw.Syntax.ActorScopeReading)) :=
                     ((CnLaw.Syntax.NodeCompetition.Alternatives.named
                       ("art1.2.person.all",
                         { title := "所有个人"
@@ -623,7 +656,7 @@ formalized_article article1
             , { description := "「组织或者个人」是「破坏」的主体范围。"
                 formalization := fun node =>
                   model_phrase actorWord :=
-                    (CnLaw.Semantics.Shared.actorScopeWord (Instant := Int)
+                    (CnLaw.Syntax.actorScopeWord (Instant := Int)
                        prohibitUndermine.model.reading
                        { kind := .statutoryText
                          sourceTitle := "中华人民共和国宪法第1条第2款"

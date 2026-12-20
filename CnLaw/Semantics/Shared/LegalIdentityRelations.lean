@@ -1,25 +1,21 @@
-import CnLaw.Kernel.ActorIdentityEvidence
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 namespace CnLaw.Semantics.Shared.LegalIdentityRelations
 
-open CnLaw.LegalModel
-open CnLaw.Organization (FactStatus)
-open CnLaw.Objects (PersonId)
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.PersonStatusKind (since := "2026-05-22")]
+abbrev PersonStatusKind := CnLaw.Semantics.Constitution.GeneralPrinciple.PersonStatusKind
 
-@[legal_auxiliary "人的身份属性名称，不等同于自然人的标识或任何群体成员资格"]
-inductive PersonStatusKind where
-  | worker | peasant
-  deriving DecidableEq
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalPersonStatus (since := "2026-05-22")]
+abbrev TemporalPersonStatus := CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalPersonStatus
 
-@[legal_auxiliary "身份名称稳定，其解释与依据按时点查询"]
-abbrev TemporalPersonStatus := TemporalConcept PersonStatusKind
+open CnLaw.LegalModel CnLaw.Organization CnLaw.Objects
 
 /-- 身份证据关联人与身份类别，不单独证明其与群体的参与关系。 -/
-@[legal_auxiliary "人的时变身份关系记录；与群体成员资格分别建模"]
+@[deprecated "Use TemporalRelation for the selected identity evidence." (since := "2026-12-21")]
 abbrev PersonStatusRecord (Instant : Type) :=
   TemporalRelation Instant PersonId Unit PersonStatusKind
 
-@[legal_auxiliary "读取该人该时点的身份记录；缺项或冲突不视为否定"]
+@[deprecated "Use identityFactStatus on the selected TemporalRelation." (since := "2026-12-21")]
 def TemporalPersonStatus.statusAt (status : TemporalPersonStatus)
     (records : List (PersonStatusRecord Instant))
     (readingApplies : ConceptReading → Instant → Bool)

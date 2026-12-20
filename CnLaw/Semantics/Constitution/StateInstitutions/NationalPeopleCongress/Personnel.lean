@@ -20,7 +20,12 @@ namespace CnLaw.Semantics.Constitution.CongressRemoval
 open CnLaw.Semantics.Constitution
 
 @[legal_model]
-def current := (StateInstitution.removals.modelAt .amended2018).get (by rfl)
+def current : CnLaw.LegalModel
+    (CnLaw.Organization.OrgId × CnLaw.NKind × Personnel.Action × List (List Personnel.Power)) :=
+  let model := (StateInstitution.removals.modelAt .amended2018).get (by rfl)
+  let (identity, mode, action, groups) := model.expected
+  ⟨model.reading, (identity, mode, action,
+    groups.map fun members => members.map fun (_, office) => ⟨identity, action, office, none⟩)⟩
 
 end CnLaw.Semantics.Constitution.CongressRemoval
 

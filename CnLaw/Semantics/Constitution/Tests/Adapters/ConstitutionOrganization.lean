@@ -8,11 +8,19 @@ rendering fields. This module has no dependency on the national Norm data. -/
 namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.Organization CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.OrganizationAuthority
-open CnLaw.Semantics.Constitution.LocalOrgans
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLawNormVerify.ArticleAlignment
 
 private def id3 (key : String) : ObjectId := ⟨"cn.constitution.art3." ++ key⟩
+
+-- Independent expected identities. Reading the actual nodes here would let a changed ID pass.
+private def npcOrgId : OrgId := ⟨"cn-npc"⟩
+private def localCongressType : OrgType := ⟨"prc.local_people_congress"⟩
+private def stateAdministrativeType : OrgType := ⟨"prc.state_administrative_organ"⟩
+private def supervisionType : OrgType := ⟨"prc.supervision_organ"⟩
+private def peopleCourtType : OrgType := ⟨"prc.people_court"⟩
+private def peopleProcuratorateType : OrgType := ⟨"prc.people_procuratorate"⟩
+
 
 /-- A list of actors and a list of predicates checked separately would miss
 a swapped endpoint or a missing edge for just one actor. -/

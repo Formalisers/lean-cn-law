@@ -50,6 +50,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionJudiciaryOrganization
 import CnLaw.Semantics.Constitution.StateInstitutions.IndependentPowers
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalCoordination
@@ -66,7 +67,6 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentLead
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentStatus
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.StandingCommitteePowers
-import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalWork
@@ -893,7 +893,7 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",111,0,"2","居民委员会、村民委员会设人民调解、治安保卫、公共卫生等委员会，办理本居住地区的公共事务和公益事业，调解民间纠纷，协助维护社会治安，并且向人民政府反映群众的意见、要求和提出建议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization","CnLaw.Semantics.Constitutional.GrassrootsAutonomy.Organizations"],"spans":[[0,16],[17,21],[22,30],[31,48],[49,55],[56,64],[65,87]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",112,0,"1","民族自治地方的自治机关是自治区、自治州、自治县的人民代表大会和人民政府。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization"],"spans":[[0,35]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",112,0,"1","民族自治地方的自治机关是自治区、自治州、自治县的人民代表大会和人民政府。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»"],"spans":[[0,35]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",113,0,"1","自治区、自治州、自治县的人民代表大会中，除实行区域自治的民族的代表外，其他居住在本行政区域内的民族也应当有适当名额的代表。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.AutonomousRepresentation"],"spans":[[0,19],[20,34],[35,60]],"unmappedClauses":[]}
 
@@ -4716,6 +4716,38 @@ end
     CnLaw.Semantics.Constitution.StateInstitutions.defenseConstructionGoalsProjection
     NormSemanticsPilot.constitution)
 
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.equality","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.ethnicEqualityHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.equality
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.areas","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.areas
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.assistance","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.minorityDevelopmentHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.assistance
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.freedoms","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.freedoms
+    NormSemanticsPilot.constitution)
+
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers","key":["cn_01_001","2018-03-11",31,0,"1","国家在必要时得设立特别行政区。在特别行政区内实行的制度按照具体情况由全国人民代表大会以法律规定。","List (CnLaw.Organization.OrgId × CnLaw.Semantics.Shared.ActionVocabulary.Action)","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
@@ -4830,7 +4862,7 @@ end
     CnLaw.Semantics.Constitution.Congress.congressTermQuantityProjection
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","key":["cn_01_001","2018-03-11",59,0,"1","各少数民族都应当有适当名额的代表。","List CnLaw.Semantics.Constitution.Congress.RepresentationStandard","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","key":["cn_01_001","2018-03-11",59,0,"1","各少数民族都应当有适当名额的代表。","List CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
@@ -4891,7 +4923,7 @@ end
     CnLaw.Semantics.Constitution.Congress.ordinaryElectionBinding
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","key":["cn_01_001","2018-03-11",59,0,"3","全国人民代表大会代表名额和代表产生办法由法律规定。","List CnLaw.Semantics.Constitution.Congress.ReservedElectionMatter","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","key":["cn_01_001","2018-03-11",59,0,"3","全国人民代表大会代表名额和代表产生办法由法律规定。","List CnLaw.Semantics.Constitution.CongressComposition.ReservedElectionMatter","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
@@ -4928,7 +4960,7 @@ end
     CnLaw.Semantics.Constitution.StandingCommitteeTerm.committeeOfficeTypeModel
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm","key":["cn_01_001","2018-03-11",65,0,"6","全国人民代表大会常务委员会组成人员中，应当有适当名额的少数民族代表。","List (CnLaw.Organization.OrgId × CnLaw.Semantics.Constitution.Congress.RepresentationStandard)","enumeration"]}
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm","key":["cn_01_001","2018-03-11",65,0,"6","全国人民代表大会常务委员会组成人员中，应当有适当名额的少数民族代表。","List (CnLaw.Organization.OrgId × CnLaw.Semantics.Constitution.StandingCommitteeComposition.RepresentationStandard)","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
@@ -6684,38 +6716,6 @@ end
     CnLaw.Semantics.Constitution.DeputyProtection.protectionBinding
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.equality","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.ethnicEqualityHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.equality
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.areas","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.areas
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.assistance","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.minorityDevelopmentHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.assistance
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.freedoms","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.freedoms
-    NormSemanticsPilot.constitution)
-
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLaw.Semantics.Constitution.LegislativePowers.amendmentProposalModelBindingReview
     CnLaw.Semantics.Constitution.LegislativePowers.amendmentProposalModelBinding
@@ -7832,6 +7832,14 @@ end
     (CnLaw.LegalModel.HistoricalQuotationProjection.witnessAt? CnLaw.Semantics.Constitution.LocalOrgans.grassrootsSecondParagraphHistoricalTexts 5 "第一百一十一条　")
     "第一百一十一条　城市和农村按居民居住地区设立的居民委员会或者村民委员会是基层群众性自治组织。居民委员会、村民委员会的主任、副主任和委员由居民选举。居民委员会、村民委员会同基层政权的相互关系由法律规定。\n居民委员会、村民委员会设人民调解、治安保卫、公共卫生等委员会，办理本居住地区的公共事务和公益事业，调解民间纠纷，协助维护社会治安，并且向人民政府反映群众的意见、要求和提出建议。"
     .exactParagraph)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.protection","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelAt CnLaw.Semantics.Constitution.EthnicRelations.article4.retainedEditions 5)
+    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.protection
+    NormSemanticsPilot.constitution)
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.optionalHistoricalQuotationRegressions
@@ -9140,14 +9148,6 @@ end
     (CnLaw.LegalModel.HistoricalQuotationProjection.witnessAt? CnLaw.Semantics.Constitution.DeputyProtection.protectionQuotation 0 "第七十四条　")
     "第七十四条　全国人民代表大会代表，非经全国人民代表大会会议主席团许可，在全国人民代表大会闭会期间非经全国人民代表大会常务委员会许可，不受逮捕或者刑事审判。"
     .exactParagraph)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。","CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.protection","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
-    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelAt CnLaw.Semantics.Constitution.EthnicRelations.article4.retainedEditions 5)
-    CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.protection
-    NormSemanticsPilot.constitution)
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.optionalHistoricalQuotationRegressions

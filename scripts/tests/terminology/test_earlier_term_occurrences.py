@@ -1,14 +1,34 @@
 import sys
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).parents[1]))
+sys.path.insert(0, str(Path(__file__).parents[2]))
 
 from earlier_term_occurrences import address, search, search_many
 
 
 class EarlierTerms(unittest.TestCase):
-    law, edition = "cn_01_001", "2018-03-11"
+    law, edition = "fixture_statute", "2020-07-02"
+
+    def fixture_archive(self, law, edition):
+        if law != self.law:
+            raise ValueError("no unique archive")
+        positions = {"2000-01-01": ("7", "9"), self.edition: ("10", "12")}
+        if edition not in positions:
+            raise ValueError("specify an exact registered edition")
+        flag_article, final = positions[edition]
+        return [
+            ("2", "1", "服务有记录。"), ("2", "2", "应由地方各级提供服务。"),
+            ("3", "2", "地方各级共同登记。"), ("3", "4", "由管理单位统一领导。"),
+            (flag_article, "1", "服务标志应保持可见。"), (final, "1", "规则至此。"),
+        ]
+
+    def setUp(self):
+        reader = patch("earlier_term_occurrences.archive", side_effect=self.fixture_archive)
+        reader.start()
+        self.addCleanup(reader.stop)
+
 
     def test_archived_text_without_exports(self):
         result = search("地方各级", self.law, self.edition, "3")
@@ -18,13 +38,13 @@ class EarlierTerms(unittest.TestCase):
         self.assertEqual(row["quotation"][row["start"]:row["end"]], "地方各级")
         self.assertEqual((row["nodes"], row["exportStatus"]), ([], "unknown"))
         self.assertEqual(search("地方各级", self.law, self.edition, "2")["matches"], [])
-        self.assertEqual(search("地方各级", self.law, "1982-12-04", "3")["matchCount"], 1)
+        self.assertEqual(search("地方各级", self.law, "2000-01-01", "3")["matchCount"], 1)
 
     def test_compiled_node_and_exact_export(self):
         row, = search("地方各级", self.law, self.edition, "3")["matches"]
         text = row["quotation"]
         quote = dict(registration="registered", law=self.law, edition=self.edition,
-                     article="2", paragraph="2", quotation=text, key="powerOrgans", nodes=[
+                     article="2", paragraph="2", quotation=text, key="localServices", nodes=[
                          dict(parent=None, word=None, syntaxCategory="S"),
                          dict(parent=0, word=text[:row["start"]], syntaxCategory="NOUN"),
                          dict(parent=0, word=None, syntaxCategory="NOUN"),
@@ -32,10 +52,10 @@ class EarlierTerms(unittest.TestCase):
                          dict(parent=2, word="各级", syntaxCategory="NOUN"),
                          dict(parent=0, word=text[row["end"]:], syntaxCategory="NOUN"),
                      ])
-        entry = dict(id="powerOrgans.localLevelsTerm", term="地方各级",
+        entry = dict(id="localServices.localLevelsTerm", term="地方各级",
                      source=f"{self.law}:{self.edition}:2:2", quotation=text,
                      firstToken=1, tokenCount=2)
-        other = {**entry, "source": f"{self.law}:1982-12-04:2:2", "id": "wrong"}
+        other = {**entry, "source": f"{self.law}:2000-01-01:2:2", "id": "wrong"}
         result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[entry, other])
         match, = result["matches"]
         node, = match["nodes"]
@@ -44,12 +64,12 @@ class EarlierTerms(unittest.TestCase):
         result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[other])
         self.assertEqual(result["matches"][0]["exportStatus"], "not-in-verified-index")
         retained = {**other, "id": "retained", "recordedWindows": [{
-            "edition": self.edition, "window": {"from": 20180311, "until": None},
+            "edition": self.edition, "window": {"from": 20200702, "until": None},
         }]}
         result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[retained])
         self.assertEqual(result["matches"][0]["nodes"][0]["exports"], ["retained"])
-        moved = {**retained, "source": f"{self.law}:1982-12-04:1:1",
-                 "printedSources": [f"{self.law}:1982-12-04:1:1", entry["source"]]}
+        moved = {**retained, "source": f"{self.law}:2000-01-01:1:1",
+                 "printedSources": [f"{self.law}:2000-01-01:1:1", entry["source"]]}
         result = search("地方各级", self.law, self.edition, "3", syntax=[quote], exports=[moved])
         self.assertEqual(result["matches"][0]["nodes"][0]["exports"], ["retained"])
         variant = {**retained, "firstToken": 0, "quotation": "旧文", "printedDefinitions": [entry]}
@@ -73,9 +93,7 @@ class EarlierTerms(unittest.TestCase):
             search("地方各级", self.law, self.edition, "3", syntax=[quote, quote])
 
     def test_batch_uses_one_archive_and_keeps_each_terms_page(self):
-        from unittest.mock import patch
-        from earlier_term_occurrences import archive
-        with patch("earlier_term_occurrences.archive", wraps=archive) as reader:
+        with patch("earlier_term_occurrences.archive", wraps=self.fixture_archive) as reader:
             result = search_many(["地方", "地方各级", "统一领导"], self.law, self.edition,
                                  "3", before_paragraph=4, page=2, page_size=1)
         reader.assert_called_once_with(self.law, self.edition)
@@ -85,21 +103,17 @@ class EarlierTerms(unittest.TestCase):
                           for q in result["queries"]], [[("3", "2")], [("3", "2")], []])
 
     def test_search_runs_through_the_actual_end_of_each_edition(self):
-        for edition, before, flag_article in (
-            ("1982-12-04", 138, 136), ("1988-04-12", 138, 136),
-            ("1993-03-29", 138, 136), ("1999-03-15", 138, 136),
-            ("2004-03-14", 138, 136), ("2018-03-11", 143, 141),
-        ):
+        for edition, before, flag_article in (("2000-01-01", 9, 7), (self.edition, 12, 10)):
             with self.subTest(edition=edition):
-                result = search("国旗", self.law, edition, str(before))
+                result = search("标志", self.law, edition, str(before))
                 self.assertIn((str(flag_article), "1"),
                               {(m["article"], m["paragraph"]) for m in result["matches"]})
                 with self.assertRaisesRegex(ValueError, "not found"):
-                    search("国旗", self.law, edition, str(before + 1))
+                    search("标志", self.law, edition, str(before + 1))
 
     def test_fail_closed_on_unknown_archive_or_address(self):
         with self.assertRaisesRegex(ValueError, "exact registered"):
-            search("地方", self.law, "2018-03-12", "3")
+            search("地方", self.law, "2020-07-03", "3")
         with self.assertRaisesRegex(ValueError, "not found"):
             search("地方", self.law, self.edition, "999")
         with self.assertRaisesRegex(ValueError, "no unique"):

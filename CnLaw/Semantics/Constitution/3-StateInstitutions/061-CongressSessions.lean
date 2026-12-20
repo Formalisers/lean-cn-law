@@ -2,7 +2,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
+import CnLaw.Kernel.NumericBounds
 import CnLaw.Kernel.VotingThreshold
 
 /-!
@@ -194,7 +194,7 @@ formalized_article article61
           model_word elect : ObjectId := ⟨"cn.constitution.art61.elect"⟩ =>
             { explanation := "须为本次会议选举。", value := .term elect }
       | NOUN "主席团" =>
-          model_word presidium : OrgType := Congress.presidiumType =>
+          model_word presidium : OrgType := ⟨"prc.npc.session_presidium"⟩ =>
             { explanation := "本次会议选出的主席团。", value := .term presidium }
       -- AI 层级原文：动词短语｜主持会议
       | VERB
@@ -222,6 +222,7 @@ end CnLaw.Semantics.Constitution.CongressSessions
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
 import CnLawNational.N.Constitution.S001.Part001
 import CnLawNational.N.Constitution.S001.Part002
 

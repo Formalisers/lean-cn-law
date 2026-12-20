@@ -20,7 +20,6 @@ from lean_module_path import module_name_for_path
 from semantic_mutation_check import mask_lean_source
 from sync_registry import is_semantics_test
 
-FROZEN = "scripts/verification/architecture_import_legacy.json"
 GENERIC_LEAN_ROOTS = ("tests", "scripts/verification")
 OTHER_LIBRARIES = ("CnLawNational", "CnLawNational.lean", "CnLawNorm", "CnLawNorm.lean",
                    "CnLawNormVerify", "CnLawNormVerify.lean")
@@ -62,32 +61,26 @@ def paths_to_legacy(graph: dict[str, set[str]], modern: set[str], legacy: set[st
     return reachable, direct
 
 
-def edges(grouped):
-    return {(source, target) for source, targets in grouped.items() for target in targets}
-
-
-def check_imports(graph, modern, legacy, frozen) -> tuple[int, int]:
+def check_imports(graph, modern, legacy, required_modern=()) -> tuple[int, int]:
     reachable, direct = paths_to_legacy(graph, modern, legacy)
-    old_reachable = edges(frozen["reachable"])
-    old_direct = edges(frozen["direct"])
     errors = [
-        "Legacy dependency: " + " → ".join(reachable[pair])
-        for pair in sorted(reachable.keys() - old_reachable)
+        "Legacy dependency: " + " → ".join(path)
+        for _, path in sorted(reachable.items())
     ]
-    errors.extend("New legacy import: " + " → ".join(pair) for pair in sorted(direct - old_direct))
+    errors.extend("Direct legacy import: " + " → ".join(pair) for pair in sorted(direct))
     errors.extend(f"Formalized module has lost its authored tree: {name}"
-                  for name in sorted(set(frozen["modern"]) & graph.keys() - modern))
+                  for name in sorted(set(required_modern) & graph.keys() - modern))
     if errors:
         raise ValueError("\n".join(errors))
     return len(modern), len(reachable)
 
 
-def read_graph(tree: Path, files: list[Path], registered_legacy: set[str]):
+def read_graph(tree: Path, files: list[Path]):
     paths = [path for path in sorted(files) if not is_semantics_test(tree / path, tree)]
     names = [module_name_for_path(path) for path in paths]
     resolved = [str((tree / path).resolve()) for path in paths]
     graph = dict(zip(names, header_imports(ROOT, resolved, native=True), strict=True))
-    modern, legacy = set(), registered_legacy & set(names)
+    modern, legacy = set(), set()
     for name, path in zip(names, paths, strict=True):
         is_modern, is_legacy = module_roles(path, (tree / path).read_text(encoding="utf-8"))
         if is_modern:
@@ -97,29 +90,43 @@ def read_graph(tree: Path, files: list[Path], registered_legacy: set[str]):
     return graph, modern, legacy
 
 
-def revision_graph(ref: str, registered_legacy: set[str]):
-    with tempfile.TemporaryDirectory(prefix="cnlaw-architecture-base-") as directory:
-        tree = Path(directory)
-        task = subprocess.Popen(
-            ["git", "archive", "--format=tar", ref, "--", "CnLaw", "CnLaw.lean"],
-            cwd=ROOT, stdout=subprocess.PIPE,
-        )
-        files = []
+def revision_lean_sources(ref: str, *scopes: str):
+    with subprocess.Popen(
+        ["git", "archive", "--format=tar", ref, "--", *scopes],
+        cwd=ROOT, stdout=subprocess.PIPE,
+    ) as task:
         with tarfile.open(fileobj=task.stdout, mode="r|") as archive:
             for member in archive:
                 path = Path(member.name)
-                if not member.isfile() or path.suffix != ".lean":
-                    continue
-                target = (tree / path).resolve()
-                if not target.is_relative_to(tree.resolve()):
-                    raise ValueError(f"Invalid architecture snapshot path: {path}")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(archive.extractfile(member).read())
-                files.append(path)
+                if member.isfile() and path.suffix == ".lean":
+                    yield path, archive.extractfile(member).read()
         task.stdout.close()
         if task.wait():
-            raise ValueError(f"Cannot read architecture baseline at {ref}")
-        return read_graph(tree, files, registered_legacy)
+            raise ValueError(f"Cannot read architecture revision {ref}")
+
+
+def revision_graph(ref: str):
+    with tempfile.TemporaryDirectory(prefix="cnlaw-architecture-base-") as directory:
+        tree = Path(directory)
+        files = []
+        for path, contents in revision_lean_sources(ref, "CnLaw", "CnLaw.lean"):
+            target = (tree / path).resolve()
+            if not target.is_relative_to(tree.resolve()):
+                raise ValueError(f"Invalid architecture snapshot path: {path}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(contents)
+            files.append(path)
+        return read_graph(tree, files)
+
+
+def revision_formalized_modules(ref: str) -> set[str]:
+    # The base protects tree ownership only; its import graph cannot waive an error.
+    return {
+        module_name_for_path(path)
+        for path, source in revision_lean_sources(ref, "CnLaw/Semantics")
+        if b"formalized_article" in source and not is_semantics_test(path, Path())
+        and module_roles(path, source.decode("utf8"))[0]
+    }
 
 
 def require_production_test_boundary(graph: dict[str, set[str]], articles: set[str]) -> None:
@@ -163,14 +170,34 @@ def require_lean_semantics_sources(root: Path = ROOT) -> None:
         raise ValueError("Python verifiers belong outside CnLaw/Semantics:\n" + "\n".join(python_sources))
 
 
+def require_test_layout(base: str, root: Path = ROOT) -> None:
+    scopes = ("tests", "scripts/tests")
+    baseline = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", "-z", base, "--", *scopes],
+        cwd=root, encoding="utf8",
+    ).split("\0")
+    current = subprocess.check_output(
+        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", *scopes],
+        cwd=root, encoding="utf8",
+    ).split("\0")
+    new_tests = {Path(path) for path in set(current) - set(baseline) if (root / path).is_file()}
+    misplaced = sorted(path.as_posix() for path in new_tests
+                       if path.parts[:2] == ("tests", "semantics")
+                       or path.suffix in {".lean", ".py"} and
+                       (len(path.parts) == 2 and path.parts[0] == "tests"
+                        or len(path.parts) == 3 and path.parts[:2] == ("scripts", "tests")))
+    if misplaced:
+        raise ValueError("New tests require an existing or purpose-specific subdirectory, "
+                         "outside tests/semantics:\n" + "\n".join(misplaced))
+
+
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--base", help="prevent adding exceptions to an existing baseline")
+    cli.add_argument("--base", help="check that existing formalized modules retain their trees")
     cli.add_argument("--record", metavar="REVISION", help="print legacy edges from a Git revision")
-    cli.add_argument("--legacy-artifact", action="append", default=[], help="record a pre-tree generated module")
     args = cli.parse_args()
     if args.record:
-        graph, modern, legacy = revision_graph(args.record, set(args.legacy_artifact))
+        graph, modern, legacy = revision_graph(args.record)
         reachable, direct = paths_to_legacy(graph, modern, legacy)
         groups = {}
         for label, pairs in (("reachable", reachable), ("direct", direct)):
@@ -178,11 +205,13 @@ def main() -> None:
             for source, target in sorted(pairs):
                 grouped[source].append(target)
             groups[label] = grouped
-        print(json.dumps({"artifacts": sorted(set(args.legacy_artifact)), "modern": sorted(modern),
+        print(json.dumps({"modern": sorted(modern),
                           **groups}, ensure_ascii=False))
         return
 
     require_lean_semantics_sources()
+    if args.base:
+        require_test_layout(args.base)
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean",
          *GENERIC_LEAN_ROOTS, *OTHER_LIBRARIES],
@@ -190,19 +219,9 @@ def main() -> None:
     )
     files = [Path(path) for path in set(tracked.split("\0"))
              if path.endswith(".lean") and (ROOT / path).is_file()]
-    frozen = json.loads((ROOT / FROZEN).read_text(encoding="utf-8"))
-    if args.base:
-        existing = subprocess.run(["git", "show", f"{args.base}:{FROZEN}"], cwd=ROOT,
-                                  capture_output=True, text=True, encoding="utf-8")
-        if existing.returncode == 0:
-            old = json.loads(existing.stdout)
-            for field in ("direct", "reachable"):
-                if edges(frozen[field]) - edges(old[field]):
-                    raise ValueError("Architecture migrations may remove legacy exceptions only")
-            if any(set(old[field]) - set(frozen[field]) for field in ("artifacts", "modern")):
-                raise ValueError("Keep the recorded classifications of legacy artifacts and formalized modules")
     production = [path for path in files if path.parts[0] in {"CnLaw", "CnLaw.lean"}]
-    graph, modern, legacy = read_graph(ROOT, production, set(frozen["artifacts"]))
+    graph, modern, legacy = read_graph(ROOT, production)
+    required_modern = revision_formalized_modules(args.base) if args.base else set()
     law_test_paths = {path for path in production if is_semantics_test(ROOT / path, ROOT)}
     additional = sorted((set(files) - set(production)) | law_test_paths)
     names = {
@@ -219,8 +238,8 @@ def main() -> None:
     law_tests = {names[path] for path in law_test_paths}
     require_repository_test_imports(full_graph, repository_tests, repository_tests | law_tests, modern)
     require_production_test_boundary(full_graph, modern)
-    count, remaining = check_imports(graph, modern, legacy, frozen)
-    print(f"Checked architecture imports for {count} formalized modules; {remaining} frozen paths remain.")
+    count, remaining = check_imports(graph, modern, legacy, required_modern)
+    print(f"Checked architecture imports for {count} formalized modules; {remaining} legacy paths remain.")
 
 
 if __name__ == "__main__":

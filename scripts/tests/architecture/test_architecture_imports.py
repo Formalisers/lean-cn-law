@@ -4,11 +4,12 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from verification.check_architecture_imports import (
-    check_imports, module_roles, require_generic_imports,
+    check_imports, module_roles, read_graph, require_generic_imports,
     require_lean_semantics_sources, require_production_test_boundary, require_repository_test_imports,
+    require_test_layout,
 )
 
 
@@ -34,6 +35,25 @@ class ArchitectureImports(unittest.TestCase):
             shared.parent.mkdir(parents=True)
             moved.rename(shared)
             require_lean_semantics_sources(root)
+
+    def test_only_new_tests_must_follow_the_directory_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            old = root / "tests/semantics/Historical.lean"
+            old.parent.mkdir(parents=True)
+            old.write_text("import Init\n", encoding="utf8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.org",
+                            "commit", "-qm", "Fixture baseline"], cwd=root, check=True)
+            allowed = root / "tests/fixtures/authoring/syntax/Example.lean"
+            allowed.parent.mkdir(parents=True)
+            allowed.write_text("import Init\n", encoding="utf8")
+            require_test_layout("HEAD", root)
+            added = old.with_name("New.lean")
+            added.write_text("import Init\n", encoding="utf8")
+            with self.assertRaisesRegex(ValueError, r"tests/semantics/New\.lean"):
+                require_test_layout("HEAD", root)
 
     def test_generic_lean_tools_and_tests_cannot_import_any_law_module(self):
         fixtures = "tests.semantics.ExactText"
@@ -75,24 +95,48 @@ class ArchitectureImports(unittest.TestCase):
 
     def test_legacy_import_cannot_be_hidden_in_a_shared_module(self):
         graph = {"Article": {"Shared", "Types"}, "Shared": {"Older"}, "Types": set(), "Older": set()}
-        fixture = {"modern": ["Article"], "reachable": {}, "direct": {}}
         with self.assertRaisesRegex(ValueError, r"Legacy dependency: Article.*Shared.*Older"):
-            check_imports(graph, {"Article"}, {"Older"}, fixture)
+            check_imports(graph, {"Article"}, {"Older"})
 
         graph["Shared"] = set()
-        self.assertEqual(check_imports(graph, {"Article"}, {"Older"}, fixture), (1, 0))
+        self.assertEqual(check_imports(graph, {"Article"}, {"Older"}), (1, 0))
 
-    def test_existing_indirect_import_does_not_allow_a_new_direct_import(self):
-        graph = {"Article": {"Shared"}, "Shared": {"Older"}, "Older": set()}
-        frozen = {"modern": ["Article"], "reachable": {"Article": ["Older"]},
-                  "direct": {"Shared": ["Older"]}}
-        self.assertEqual(check_imports(graph, {"Article"}, {"Older"}, frozen), (1, 1))
+    def test_a_removed_direct_import_cannot_be_reintroduced(self):
+        graph = {"Article": {"Shared"}, "Shared": set(), "Older": set()}
+        modern, legacy = {"Article"}, {"Older"}
+        self.assertEqual(check_imports(graph, modern, legacy), (1, 0))
         graph["Article"].add("Older")
-        with self.assertRaisesRegex(ValueError, r"New legacy import: Article.*Older"):
-            check_imports(graph, {"Article"}, {"Older"}, frozen)
+        with self.assertRaisesRegex(ValueError, r"Direct legacy import: Article.*Older"):
+            check_imports(graph, modern, legacy)
+
+    def test_source_graph_rejects_reverse_path_to_compatibility(self):
+        article = Path("CnLaw/Semantics/Example/Article.lean")
+        compatibility = article.with_name("Compatibility.lean")
+        helper = Path("CnLaw/Syntax/ExampleHelper.lean")
+        files = [article, compatibility, helper]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in files:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / article).write_text(
+                "import CnLaw.Syntax.ExampleHelper\nformalized_article sample where\n",
+                encoding="utf8",
+            )
+            (root / compatibility).write_text(
+                "import CnLaw.Semantics.Example.Article\ndef old := 1\n",
+                encoding="utf8",
+            )
+            (root / helper).write_text("import Init\n", encoding="utf8")
+            self.assertEqual(check_imports(*read_graph(root, files)), (1, 0))
+            (root / helper).write_text(
+                "import CnLaw.Semantics.Example.Compatibility\n", encoding="utf8",
+            )
+            with self.assertRaisesRegex(
+                ValueError, r"Legacy dependency: .*Article.*ExampleHelper.*Compatibility",
+            ):
+                check_imports(*read_graph(root, files))
 
     def test_formalized_module_cannot_lose_its_tree(self):
         graph = {"Article": set()}
-        frozen = {"modern": ["Article"], "reachable": {}, "direct": {}}
         with self.assertRaisesRegex(ValueError, "has lost its authored tree"):
-            check_imports(graph, set(), {"Article"}, frozen)
+            check_imports(graph, set(), {"Article"}, {"Article"})

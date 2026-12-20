@@ -3,7 +3,8 @@ import CnLaw.Kernel.VotingThreshold
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
+import CnLaw.Kernel.NumericBounds
+import CnLaw.Kernel.TimePeriod
 
 /-!
 # 全国人大任期与换届选举
@@ -373,6 +374,7 @@ end CnLaw.Semantics.Constitution.CongressTerm
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
 import CnLawNational.N.Constitution.S001.Part001
 import CnLawNational.N.Constitution.S001.Part002
 

@@ -5,7 +5,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
+import CnLaw.Kernel.QuantityCriteria
 
 /-!
 # 全国人大代表的选出、适当名额、选举主持和法律保留
@@ -23,7 +23,12 @@ open CnLaw.Semantics.Constitution.CongressStatus (standing)
 open CnLaw.Semantics.Constitution.GeneralPrinciple (divisionOutline establishSpecialRegion)
 open CnLaw.Semantics.Constitution.EthnicRelations
 open CnLaw.Semantics.Constitution.RuleOfLaw
-open CnLaw.Semantics.ComparisonConditions (QuantitySample QuantityFinding)
+open CnLaw.Semantics.ComparisonConditions (QuantitySample QuantityFinding assessQuantity reportedQuantity)
+
+/-- The two separate matters reserved by Article 59. -/
+inductive ReservedElectionMatter where
+  | deputyNumbers | selectionMethod
+  deriving DecidableEq
 
 formalized_article article59
   retained_from .enacted1982
@@ -119,7 +124,9 @@ formalized_article article59
           -- AI 层级原文：名词短语｜适当名额
           | NOUN
             | ADJ "适当" .amod =>
-                model_word appropriate : (QuantitySample → Option QuantityFinding → FactStatus) := Congress.minoritySeatAssessment =>
+                model_word appropriate : (QuantitySample → Option QuantityFinding → FactStatus) :=
+                  (assessQuantity (some (.qualitative .count
+                    ⟨"本民族全国人大代表名额", "按本条适用解释核定的代表人数"⟩ reportedQuantity))) =>
                   { explanation := "沿用名额认定标准，具体数量不能自行推定。", value := .term appropriate }
             | NOUN "名额" =>
                 model_word seats : ObjectId := ⟨"cn.constitution.art59.seats"⟩ =>
@@ -172,13 +179,13 @@ formalized_article article59
               model_word committee : OrgRef := standing.committee =>
                 { explanation := "主持机关是常委会。", value := .term committee }
       | VERB "主持" =>
-          model_word chair : Congress.Function := .presideDeputyElection =>
+          model_word chair : ObjectId := ⟨"cn.constitution.art59.presideDeputyElection"⟩ =>
             { explanation := "主持选举不等于选出代表。", value := .term chair }
       , { formalization := fun node =>
-          model_phrase root_field procedure : (OrgRef × Congress.Function × OrgRef × ObjectId × ObjectId) :=
+          model_phrase root_field procedure : (OrgRef × ObjectId × OrgRef × ObjectId × ObjectId) :=
             (presiding.committee, presiding.chair, presiding.congress, presiding.deputy, presiding.election) =>
           model_phrase chairedAt :=
-            (fun (event : ObjectId) (proof : ObjectId → OrgRef → Congress.Function → OrgRef →
+            (fun (event : ObjectId) (proof : ObjectId → OrgRef → ObjectId → OrgRef →
                 ObjectId → ObjectId → FactStatus) =>
               let (actor, act, body, role, target) := procedure
               proof event actor act body role target) => node }
@@ -194,12 +201,12 @@ formalized_article article59
       -- AI 层级原文：名词短语｜代表名额和代表产生办法
       | NOUN collect_selected matters
         | NOUN "代表名额" =>
-            model_word numbers : Congress.ReservedElectionMatter := .deputyNumbers =>
+            model_word numbers : ReservedElectionMatter := .deputyNumbers =>
               { explanation := "法定名额事项，区别于个别群体名额是否适当。", value := .term numbers }
         | CCONJ "和" =>
             ClauseTree.word { explanation := "两项都由法律规定。", value := .term reservation.matters }
         | NOUN "代表产生办法" .conj =>
-            model_word method : Congress.ReservedElectionMatter := .selectionMethod =>
+            model_word method : ReservedElectionMatter := .selectionMethod =>
               { explanation := "代表产生办法单独核对法律规定。", value := .term method }
     -- AI 层级原文：动词短语｜由法律规定
     | VERB
@@ -215,11 +222,11 @@ formalized_article article59
           model_word prescribe : ObjectId := ⟨"cn.constitution.art59.prescribe"⟩ =>
             { explanation := "不据本条推断实际名额和办法。", value := .term prescribe }
       , { formalization := fun node =>
-          model_phrase root_field reserved : (OrgRef × ObjectId × ObjectId × List Congress.ReservedElectionMatter) :=
+          model_phrase root_field reserved : (OrgRef × ObjectId × ObjectId × List ReservedElectionMatter) :=
             (reservation.congress, reservation.law, reservation.prescribe, reservation.matters) =>
           model_phrase regulatedBy :=
             (fun (provision : ObjectId) (proof : ObjectId → OrgRef → ObjectId → ObjectId →
-                Congress.ReservedElectionMatter → FactStatus) =>
+                ReservedElectionMatter → FactStatus) =>
               let (body, basis, act, items) := reserved
               items.map fun item => (item, proof provision body basis act item)) => node }
     | PUNCT "。"
@@ -228,6 +235,7 @@ end CnLaw.Semantics.Constitution.CongressComposition
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
 import CnLawNational.N.Constitution.S001.Part001
 import CnLawNational.N.Constitution.S001.Part002
 
@@ -299,11 +307,11 @@ private def sample59 : QuantitySample :=
 #guard [FactStatus.established,.negated,.undetermined].all fun status =>
   minoritySeats.assessment "group-a" sample59 (some ⟨sample59,status⟩) == status
 #guard presiding.model.expected.procedure ==
-  (.organization npcscOrgId,.presideDeputyElection,.organization npcOrgId,composition.deputy,
+  (.organization npcscOrgId,⟨"cn.constitution.art59.presideDeputyElection"⟩,.organization npcOrgId,composition.deputy,
     ⟨"cn.constitution.art59.election"⟩)
 #guard [npcOrgId,npcscOrgId,stateCouncilOrgId].all fun actor =>
   let result := presiding.chairedAt event59 fun ev who act body role target =>
-    if ev == event59 && who == .organization actor && act == .presideDeputyElection &&
+    if ev == event59 && who == .organization actor && act == ⟨"cn.constitution.art59.presideDeputyElection"⟩ &&
       body == .organization npcOrgId && role == composition.deputy && target == presiding.election
     then .established else .undetermined
   result == (if actor == npcscOrgId then .established else .undetermined)
@@ -312,7 +320,7 @@ private def sample59 : QuantitySample :=
   [FactStatus.established, .negated, .undetermined].all fun second =>
     let another : ObjectId := ⟨"another-election"⟩
     let query (key : ObjectId) := presiding.chairedAt key fun supplied who act body role target =>
-      if who == .organization npcscOrgId && act == .presideDeputyElection &&
+      if who == .organization npcscOrgId && act == ⟨"cn.constitution.art59.presideDeputyElection"⟩ &&
           body == .organization npcOrgId && role == composition.deputy &&
           target == presiding.election then
         if supplied == event59 then first

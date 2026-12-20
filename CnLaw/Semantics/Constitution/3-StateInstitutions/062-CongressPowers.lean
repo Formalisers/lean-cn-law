@@ -3,8 +3,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSoverei
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
-import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
-import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CongressPowerSelection
+import CnLaw.Semantics.Constitution.Shared.CongressPowerTypes
+import CnLaw.Syntax.ScopedMembers
 
 /-!
 # 全国人民代表大会的明列职权及其他职权
@@ -19,8 +19,14 @@ open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.GeneralPrinciple (establishSpecialRegion)
-open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.CongressStatus (highest)
+
+/-- Existing typed words supply the roles in the common numbered clause reader. -/
+abbrev CongressActions := LegislativePowers.Function ⊕ Personnel.Action ⊕ ListedPowers.Action
+abbrev CongressDetails :=
+  LegislativePowers.BasicLawClass ⊕ Personnel.Office ⊕ Personnel.Nominator ⊕ OrgId ⊕
+    OrgRef ⊕ ListedPowers.Subject ⊕ (FactStatus → FactStatus) ⊕
+    CongressPowerSelection.ResidualQualifier ⊕ LocalOrgans.Unit ⊕ ObjectId
 
 formalized_article article62
   retained_from .enacted1982
@@ -45,7 +51,7 @@ formalized_article article62
               { explanation := "统领各项职权。", value := .term modality }
       | PUNCT "："
       -- AI 层级原文：动词短语｜（一）修改宪法；（二）监督宪法的实施；（三）制定和修改刑事、民事、国家机构的和其他的基本法律；（四）选举中华人民共和国主席、副主席；（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；（七）选举国家监察委员会主任；选举最高人民法院院长；选举最高人民检察院检察长；审查和批准国民经济和社会发展计划和计划执行情况的报告；审查和批准国家的预算和预算执行情况的报告；改变或者撤销全国人民代表大会常务委员会不适当的决定；批准省、自治区和直辖市的建置；决定特别行政区的设立及其制度；决定战争和和平的问题；应当由最高国家权力机关行使的其他职权。
-      | VERB collect_selected items : CongressPowerSelection.Operand
+      | VERB collect_selected items : (ClauseOperand CongressActions CongressDetails ListedPowers.ResidualPowerBasis)
         -- AI 层级原文：动词短语｜（一）修改宪法；
         | VERB source 62 "1[1].1"
           | PUNCT "（一）"
@@ -183,7 +189,7 @@ formalized_article article62
               -- AI 层级原文：名词短语·修饰｜国务院总理的
               | NOUN .adjunction
                 | PROPN "国务院" =>
-                    model_word premierInstitution : OrgId := stateCouncilOrgId =>
+                    model_word premierInstitution : OrgId := ⟨"cn-state-council"⟩ =>
                       { explanation := "国务院限定总理职务的所属。", value := .term premierInstitution }
                 -- AI 层级原文：名词短语｜总理
                 | NOUN
@@ -221,7 +227,7 @@ formalized_article article62
               -- AI 层级原文：名词短语·修饰｜国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的
               | NOUN .adjunction
                 | PROPN "国务院" =>
-                    model_word cabinetInstitution : OrgId := stateCouncilOrgId =>
+                    model_word cabinetInstitution : OrgId := powers.premierInstitution =>
                       { explanation := "国务院限定本分句各并列职务的所属。", value := .term cabinetInstitution }
                 -- AI 层级原文：名词短语｜副总理、国务委员、各部部长、各委员会主任、审计长、秘书长
                 | NOUN
@@ -265,7 +271,7 @@ formalized_article article62
             -- AI 层级原文：名词短语｜中央军事委员会主席
             | NOUN
               | PROPN "中央军事委员会" =>
-                  model_word militaryChairInstitution : OrgId := centralMilitaryCommissionOrgId =>
+                  model_word militaryChairInstitution : OrgId := ⟨"cn-cmc"⟩ =>
                     { explanation := "限定本项选举的主席职务。", value := .term militaryChairInstitution }
               | NOUN "主席" =>
                   model_word militaryChairBinding : Personnel.Office := .militaryChair =>
@@ -297,7 +303,7 @@ formalized_article article62
               -- AI 层级原文：名词短语·修饰｜中央军事委员会其他组成人员的
               | NOUN .adjunction
                 | PROPN "中央军事委员会" =>
-                    model_word militaryMemberInstitution : OrgId := centralMilitaryCommissionOrgId =>
+                    model_word militaryMemberInstitution : OrgId := powers.militaryChairInstitution =>
                       { explanation := "限定依提名决定的其他组成人员。", value := .term militaryMemberInstitution }
                 -- AI 层级原文：名词短语｜其他组成人员
                 | NOUN
@@ -321,7 +327,7 @@ formalized_article article62
             -- AI 层级原文：名词短语｜国家监察委员会主任
             | NOUN
               | PROPN "国家监察委员会" =>
-                  model_word directorInstitution : OrgId := nationalSupervisionCommissionOrgId =>
+                  model_word directorInstitution : OrgId := ⟨"cn-nsc"⟩ =>
                     { explanation := "识别本项明列职务的机关所属。", value := .term directorInstitution }
               | NOUN "主任" =>
                   model_word supervisionDirectorOffice : Personnel.Office := .supervisionDirector =>
@@ -340,7 +346,7 @@ formalized_article article62
             -- AI 层级原文：名词短语｜最高人民法院院长
             | NOUN
               | PROPN "最高人民法院" =>
-                  model_word courtInstitution : OrgId := supremeCourtOrgId =>
+                  model_word courtInstitution : OrgId := ⟨"cn-spc"⟩ =>
                     { explanation := "识别本项明列职务的机关所属。", value := .term courtInstitution }
               | NOUN "院长" =>
                   model_word courtPresidentOffice : Personnel.Office := .courtPresident =>
@@ -359,7 +365,7 @@ formalized_article article62
             -- AI 层级原文：名词短语｜最高人民检察院检察长
             | NOUN
               | PROPN "最高人民检察院" =>
-                  model_word procuratorInstitution : OrgId := supremeProcuratorateOrgId =>
+                  model_word procuratorInstitution : OrgId := ⟨"cn-spp"⟩ =>
                     { explanation := "识别本项明列职务的机关所属。", value := .term procuratorInstitution }
               | NOUN "检察长" =>
                   model_word procuratorGeneralOffice : Personnel.Office := .procuratorGeneral =>
@@ -637,6 +643,8 @@ end CnLaw.Semantics.Constitution.StateInstitution
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Syntax.SentenceSource
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
+import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CongressPowerSelection
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers
@@ -669,6 +677,9 @@ private def returns62 := article62.reviewProjection.sentences
       groups.contains ["设立","及","其制度"] &&
       (groups.contains ["选举","国家监察委员会主任"] == (edition == .amended2018))
 
+private def powers62In (edition : Edition) :=
+  (powers.modelAt edition).bind fun model => CongressPowerSelection.derive model.expected
+
 private def legacySelections62 :=
   [Personnel.selectionItem4.expected, Personnel.selectionItem5.expected, Personnel.selectionItem6.expected,
    Personnel.selectionItem7.expected, Personnel.selectionItem8.expected, Personnel.selectionItem9.expected]
@@ -678,9 +689,7 @@ private def legacyListed62 :=
    ListedPowers.listedPairsItem12.expected, ListedPowers.listedPairsItem13.expected,
    ListedPowers.listedPairsItem14.expected, ListedPowers.listedPairsItem15.expected]
 
-#guard editions62.all fun edition => (powers.modelAt edition).any fun model =>
-  let (actor, mode, amendment, oversight, basicLegislation, selection, listed, residual, listedAt) :=
-    model.expected
+#guard editions62.all fun edition => (powers62In edition).any fun (actor, mode, amendment, oversight, basicLegislation, selection, listed, residual, listedAt) =>
   let personnel := if edition == .amended2018 then legacySelections62
     else legacySelections62.take 3 ++ legacySelections62.drop 4
   actor == npcOrgId && mode == .power &&
@@ -694,9 +703,49 @@ private def legacyListed62 :=
         fun (action, target) => [FactStatus.established,.negated,.undetermined].all fun status =>
           listedAt who action target status == ListedPowers.listed who action target status
 
--- 同项的两个分句有不同提名条件。第五项的主席／总理提名也不属于第六项。
+-- 独立核对正式树输出的每个分句，不经旧职权接口拼回条件。
+private def nominators62 (clause : GovernedClause CongressActions CongressDetails) :
+    List Personnel.Nominator :=
+  clause.conditions.flatMap fun branch => branch.values.filterMap fun node =>
+    node.binding.bind fun
+      | .inr (.inr (.inl nominator)) => some nominator
+      | _ => none
+
+private def offices62 (clause : GovernedClause CongressActions CongressDetails) :
+    List Personnel.Office :=
+  clause.target.values.filterMap fun node => node.binding.bind fun
+    | .inr (.inl office) => some office
+    | _ => none
+
+private def personnelActions62 (clauses : List (GovernedClause CongressActions CongressDetails)) :
+    List (List Personnel.Action) :=
+  clauses.map fun clause => clause.actions.filterMap fun
+    | .inr (.inl action) => some action
+    | _ => none
+
+private def actualClauses62 :
+    GovernedItem CongressActions CongressDetails ListedPowers.ResidualPowerBasis →
+      List (GovernedClause CongressActions CongressDetails)
+  | .governed clauses => clauses
+  | .openClause _ _ => []
+
 #guard editions62.all fun edition => (powers.modelAt edition).any fun model =>
-  let (_, _, _, _, _, selection, _, _, _) := model.expected
+  let authority := model.expected
+  let appointments := (authority.items[4]?.map (actualClauses62 ∘ Prod.snd)).getD []
+  let military := (authority.items[5]?.map (actualClauses62 ∘ Prod.snd)).getD []
+  (authority.items[4]?.map Prod.fst) == some "（五）" &&
+    (authority.items[5]?.map Prod.fst) == some "（六）" &&
+    authority.actor == npcOrgId && authority.mode == .power &&
+    personnelActions62 appointments == [[.decideNominee], [.decideNominee]] &&
+    appointments.map nominators62 == [[.president], [.premier]] &&
+    appointments.map offices62 == [[.premier],
+      [.vicePremier, .stateCouncillor, .minister, .commissionDirector, .auditorGeneral, .secretaryGeneral]] &&
+    personnelActions62 military == [[.elect], [.decideNominee]] &&
+    military.map nominators62 == [[], [.militaryChair]] &&
+    military.map offices62 == [[.militaryChair], [.militaryMember]]
+
+-- 同项的两个分句有不同提名条件。第五项的主席／总理提名也不属于第六项。
+#guard editions62.all fun edition => (powers62In edition).any fun (_, _, _, _, _, selection, _, _, _) =>
   match selection[1]?, selection[2]? with
   | some government, some [chair, member] =>
     let premierOnly := fun nominator : Personnel.Nominator =>
@@ -711,8 +760,7 @@ private def legacyListed62 :=
   | _, _ => false
 
 -- 同一不适当判断只影响常委会决定，不扩张到预算。
-#guard editions62.all fun edition => (powers.modelAt edition).any fun model =>
-  let (_, _, _, _, _, _, _, _, listedAt) := model.expected
+#guard editions62.all fun edition => (powers62In edition).any fun (_, _, _, _, _, _, _, _, listedAt) =>
   [FactStatus.established,.negated,.undetermined].all fun status =>
     listedAt npcOrgId .change .standingCommitteeDecision status == status &&
       listedAt npcOrgId .approve .stateBudget status == .established

@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from check_term_import_cycles import proposed_imports
 from term_binding_index import binding_reader, build
 
@@ -96,11 +96,11 @@ class TermBindingIndexTests(unittest.TestCase):
 
         self.payload["entries"][0].update({
             "term": "公民", "lexical": {"english": "Citizen"},
-            "models": [{"source": "cn_01_001:2018-03-11:33:1", "recordedWindows": [
+            "models": [{"source": "fixture_statute:2018-03-11:33:1", "recordedWindows": [
                 {"window": {"from": 20180311, "until": None}},
             ]}],
-            "occurrences": [{"source": "cn_01_001:2018-03-11:33:1"}],
-            "source": "cn_01_001:2018-03-11:33:1",
+            "occurrences": [{"source": "fixture_statute:2018-03-11:33:1"}],
+            "source": "fixture_statute:2018-03-11:33:1",
         })
         self.payload["lexicalDefinitions"] = [{"chinese": "公民", "english": "Citizen"}]
         self.payload["fieldReferences"] = [{"field": "characterization"}]
@@ -144,9 +144,9 @@ class TermBindingIndexTests(unittest.TestCase):
             item.update({"term": item["id"], "models": []})
         subject = self.payload["entries"][0]
         subject["term"] = "国家"
-        subject["source"] = "cn_01_001:2018-03-11:1:1"
+        subject["source"] = "fixture_statute:2018-03-11:1:1"
         subject["occurrences"] = [
-            {"source": f"cn_01_001:2018-03-11:{i}:1",
+            {"source": f"fixture_statute:2018-03-11:{i}:1",
              "recordedWindows": [{"window": {"from": 20180311, "until": None}}]}
             for i in range(25_000)
         ]

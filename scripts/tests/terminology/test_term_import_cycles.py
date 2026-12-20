@@ -5,7 +5,7 @@ import tempfile
 from unittest.mock import patch
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import author_preflight

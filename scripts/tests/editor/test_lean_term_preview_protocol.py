@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from check_term_import_cycles import PreviewBuffer
 from lean_term_preview_protocol import CheckedVersion, NavigationRequest, apply_editor_changes, offset_at_utf16
 

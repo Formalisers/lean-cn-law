@@ -188,7 +188,7 @@ private def extracted62 := CnLawNational.N.Constitution.S001.i_134.rules
 -- 保持公开机关接口，并与正式树的当版主体核对。
 #guard Congress.Function.electSupervisionDirector.holder == npcOrgId
 #guard (StateInstitution.powers.modelAt .amended2018).any fun model =>
-  model.expected.1 == Congress.Function.electSupervisionDirector.holder
+  model.expected.actor == Congress.Function.electSupervisionDirector.holder
 
 -- 用迁移前保留的短语配对检查查询在整个有限输入域的结果。
 private def independentListedPairs :=
@@ -221,7 +221,7 @@ private def independentListedPairs :=
   let outline : NormSemanticsPilot.SourceStructure := ⟨reference, law, law.effectiveDate, digest, digest⟩
   let source : NormSemanticsPilot.CompleteSourceEvidence :=
     ⟨paragraph, articleOutline.subs.map Prod.fst, articleOutline.childPaths⟩
-  let owners := Std.HashSet.ofList ["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.PowerVocabulary"]
+  let owners := Std.HashSet.ofList ["CnLaw.Semantics.Constitution.Shared.CongressPowerTypes"]
   let bindings ← CnLawNormVerify.checkedRetainedConstructors owners [outline] [source]
   unless bindings.contains ``ListedPowers.Action.decide &&
       bindings.contains ``LegislativePowers.BasicLawClass.otherBasicLaw &&

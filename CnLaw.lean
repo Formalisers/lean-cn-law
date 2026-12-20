@@ -28,12 +28,14 @@ import CnLaw.Kernel.LegalModel.NormProjection
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import CnLaw.Kernel.Norm
+import CnLaw.Kernel.NumericBounds
 import CnLaw.Kernel.Objects
 import CnLaw.Kernel.OfficeHolding
 import CnLaw.Kernel.OfficeHolding.Temporal
 import CnLaw.Kernel.Organization
 import CnLaw.Kernel.Organization.ArchiveAt
 import CnLaw.Kernel.OrganizationIdentity
+import CnLaw.Kernel.QuantityCriteria
 import CnLaw.Kernel.RulePair
 import CnLaw.Kernel.Schedule
 import CnLaw.Kernel.StatutoryHolidayCalendar
@@ -839,6 +841,7 @@ import CnLaw.Semantics.Constitution.EditionRegistry
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.AdministrativeDivisions
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.Shared.CongressPowerTypes
 import CnLaw.Semantics.Constitution.StateInstitutions.CentralMilitaryCommission
 import CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions
 import CnLaw.Semantics.Constitution.StateInstitutions.IndependentPowers
@@ -953,6 +956,7 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«064-CongressVoting»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.ConductDispersal
@@ -1904,7 +1908,9 @@ import CnLaw.Syntax.Article
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.EditionRegistry
 import CnLaw.Syntax.Projection
+import CnLaw.Syntax.ReviewVocabulary
 import CnLaw.Syntax.RuleConditions
+import CnLaw.Syntax.ScopedMembers
 import CnLaw.Syntax.SemanticCompleteness
 import CnLaw.Syntax.Sentence
 import CnLaw.Syntax.SentenceSource

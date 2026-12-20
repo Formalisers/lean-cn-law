@@ -9,8 +9,8 @@ from scripts.verification.embedded_article_tests import END, START, extract_embe
 
 
 class EmbeddedArticleTests(unittest.TestCase):
-    def test_registered_tests_cover_all_marked_constitution_files_once(self):
-        repository = Path(__file__).resolve().parents[2]
+    def test_registered_tests_cover_all_marked_files_once(self):
+        repository = Path(__file__).resolve().parents[3]
         root = repository / SEMANTICS_TEST_ROOT
         marked = []
         for article in root.rglob("*.lean"):

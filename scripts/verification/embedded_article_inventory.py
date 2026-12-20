@@ -33,6 +33,7 @@ EARLY_ARTICLE_TESTS = (
     "3-StateInstitutions/063-CongressRemoval.lean",
     "3-StateInstitutions/064-CongressVoting.lean",
     "3-StateInstitutions/065-StandingCommitteeComposition.lean",
+    "3-StateInstitutions/112-AutonomousOrganComposition.lean",
 )
 
 RETAINED_ARTICLE_TESTS = (

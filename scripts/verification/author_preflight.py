@@ -57,6 +57,8 @@ def check_scope(paths: set[str]) -> tuple[list[str], list[str]]:
             modules.append(module_name_for_path(name))
         elif name.parts[0] == "Tests" or name.parts[:2] in {("tests", "semantics"), ("tests", "judgments")}:
             tests.append(path)
+        elif name.parts[:3] == ("tests", "fixtures", "authoring"):
+            tests.append(path)
     return modules, tests
 
 

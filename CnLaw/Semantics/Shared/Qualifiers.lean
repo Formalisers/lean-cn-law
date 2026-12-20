@@ -1,33 +1,20 @@
-import CnLaw.Kernel.LegalModel
-import CnLaw.Kernel.LegalModel.Attributes
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 namespace CnLaw.Semantics.Shared.Qualifiers
-open CnLaw.LegalModel
 
-/-- 共用的限定词身份，不在这里规定任何特定法源的含义。 -/
-@[legal_auxiliary "跨法源共用的限定词标识；不预设具体条文中的适用范围"]
-inductive QualifierKind where
-  | foundation
-  | fundamental
-  | essential
-  deriving DecidableEq
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.QualifierKind (since := "2026-05-22")]
+abbrev QualifierKind := CnLaw.Semantics.Constitution.GeneralPrinciple.QualifierKind
 
-@[legal_auxiliary "限定词保留稳定身份，复用按时点筛选有据解释的接口"]
-abbrev TemporalQualifier := TemporalConcept QualifierKind
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalQualifier (since := "2026-05-22")]
+abbrev TemporalQualifier := CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalQualifier
 
-/-- 程度副词的身份；最高程度不预设比较域、数值刻度或唯一最高项。 -/
-@[legal_auxiliary "程度副词的通用标识；不预设比较域或唯一最高项"]
-inductive DegreeAdverbKind where
-  | superlative
-  deriving DecidableEq
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.DegreeAdverbKind (since := "2026-05-22")]
+abbrev DegreeAdverbKind := CnLaw.Semantics.Constitution.GeneralPrinciple.DegreeAdverbKind
 
-@[legal_auxiliary "程度副词共用按时点查询解释的机制"]
-abbrev TemporalDegreeAdverb := TemporalConcept DegreeAdverbKind
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalDegreeAdverb (since := "2026-05-22")]
+abbrev TemporalDegreeAdverb := CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalDegreeAdverb
 
-/-- 副词修饰的对象是定性限定词；如何应用仍由具体法源规定。 -/
-@[legal_auxiliary "程度词与其修饰的限定词分别绑定，不把组合当作单个词"]
-structure DegreeQualification where
-  degree : TemporalDegreeAdverb
-  qualifier : TemporalQualifier
+@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.DegreeQualification (since := "2026-05-22")]
+abbrev DegreeQualification := CnLaw.Semantics.Constitution.GeneralPrinciple.DegreeQualification
 
 end CnLaw.Semantics.Shared.Qualifiers

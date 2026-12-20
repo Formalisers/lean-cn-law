@@ -680,28 +680,29 @@ def main(argv: list[str] | None = None) -> int:
     check_no_sorry_or_custom_axiom(replays)
     modules = project_lean_modules()
     build_project_modules(modules)
-    run_cmd(lean_cmd("lake env lean tests/semantics/ArticleExactText.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/AuthorRelationExample.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/syntax/ArticleExactText.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/relations/AuthorRelationExample.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/relations/ScopedMembers.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
     for article in EARLY_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd(lean_cmd("lake env lean tests/semantics/EditionCommencementGaps.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/editions/EditionCommencementGaps.lean"))
     for article in RETAINED_ARTICLE_TESTS:
         run_embedded_article(article)
     for article in REMAINING_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd(lean_cmd("lake env lean tests/semantics/AuthorMinimalArticle.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/syntax/AuthorMinimalArticle.lean"))
     run_cmd([sys.executable, "scripts/verification/run_registered_audits.py"])
     run_cmd([sys.executable, "scripts/verification/run_registered_audits.py", "--tag", "source-concordance"])
-    run_cmd(lean_cmd("lake env lean tests/semantics/SharedAdjunct.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/DerivedTerminology.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/syntax/SharedAdjunct.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/terms/DerivedTerminology.lean"))
     run_cmd(lean_cmd("lake build CnLaw.Kernel.InterpretiveAuthority.CitedSelection "
                      "CnLaw.Kernel.ConductScope "
                      "CnLaw.Kernel.Organization.ArchiveAt "
                      "CnLaw.Semantics.Constitutional.Legislation.Promulgation"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/AuthoritativeTerminology.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/ConductScope.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/ScopedDefaultSelection.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/terms/AuthoritativeTerminology.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/relations/ConductScope.lean"))
+    run_cmd(lean_cmd("lake env lean tests/fixtures/authoring/relations/ScopedDefaultSelection.lean"))
     # Keep local verification sequential. The CI examples use stdin, no
     # output modules, and none depend on the inventory helper's Lake target.
     if args.external_regressions:

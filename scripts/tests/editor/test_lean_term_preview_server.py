@@ -4,8 +4,9 @@ import subprocess
 import tempfile
 import sys
 import unittest
+from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from check_term_import_cycles import PreviewBuffer
 from lean_term_preview_server import PreviewServer, notification, read_message, write_message
 
@@ -15,27 +16,36 @@ class EmbeddedPreviewTests(unittest.TestCase):
         from embedded_test_preview import with_tests, START, END
         from lean_term_preview_protocol import CheckedVersion
 
-        root = Path(__file__).resolve().parents[2]
-        for filename in ("001-StateNature", "003-StateOrganization", "031-SpecialAdministrativeRegions"):
-            relative = f"CnLaw/Semantics/Constitution/1-GeneralPrinciples/{filename}.lean"
-            source = (root / relative).read_text(encoding="utf-8").replace("\n", "\r\n")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            chapter = "CnLaw/Semantics/ExampleLaw/1-Intro"
+            relative = f"{chapter}/001-Scope.lean"
+            helper = f"{chapter}/Support.lean"
+            (root / chapter).mkdir(parents=True)
+            owner = "CnLaw.Semantics.ExampleLaw.«1-Intro».«001-Scope»"
+            support = "CnLaw.Semantics.ExampleLaw.«1-Intro».Support"
+            (root / helper).write_text(f"import {owner}\ndef helper := 1\n", encoding="utf8")
+            source = (f"import Init\nformalized_article sample where\n"
+                      f"  | S clause\n    | NOUN \"例\"\n\n{START}\n"
+                      f"import {owner}\nimport {support}\n#guard true\n{END}\n").replace("\n", "\r\n")
             buffer = PreviewBuffer("import Provider\r\n" + source, 0, 1)
-            live = with_tests(root, relative, buffer)
-            self.assertGreater(live.helper_lines, 0)
-            self.assertNotIn(START, live.text)
-            self.assertNotIn(END, live.text)
-            self.assertNotIn(f"import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«{filename}»", live.text)
-            original = source.splitlines()
-            visible = live.text.splitlines()
-            for i, row in enumerate(original):
-                self.assertEqual(live.source_line(live.lean_line(i)), i)
-                if row.startswith(("#guard", "formalized_article")):
-                    self.assertEqual(visible[live.lean_line(i)], row)
-            pos = {"line": live.helper_line + 1, "character": 0}
-            self.assertIsNone(live.source_line(pos["line"]))
-            diag = {"range": {"start": pos, "end": pos}, "message": "broken helper"}
-            restored = CheckedVersion(1, 1, live).editor_diagnostics([diag], None)[0]
-            self.assertEqual(restored["range"]["start"]["line"], original.index(START))
+            with patch("embedded_test_preview.REGISTERED", {relative}):
+                live = with_tests(root, relative, buffer)
+        self.assertGreater(live.helper_lines, 0)
+        self.assertNotIn(START, live.text)
+        self.assertNotIn(END, live.text)
+        self.assertNotIn(f"import {owner}", live.text)
+        original = source.splitlines()
+        visible = live.text.splitlines()
+        for i, row in enumerate(original):
+            self.assertEqual(live.source_line(live.lean_line(i)), i)
+            if row.startswith(("#guard", "formalized_article")):
+                self.assertEqual(visible[live.lean_line(i)], row)
+        pos = {"line": live.helper_line + 1, "character": 0}
+        self.assertIsNone(live.source_line(pos["line"]))
+        diag = {"range": {"start": pos, "end": pos}, "message": "broken helper"}
+        restored = CheckedVersion(1, 1, live).editor_diagnostics([diag], None)[0]
+        self.assertEqual(restored["range"]["start"]["line"], original.index(START))
 
     def test_transitive_helpers_use_the_live_article(self):
         from embedded_test_preview import _test_imports
@@ -63,7 +73,7 @@ class EmbeddedPreviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected one test import"):
             with_tests(self.root, next(iter(REGISTERED)), broken)
 
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
 
 
 class ServerTests(unittest.TestCase):
@@ -240,7 +250,7 @@ class ServerTests(unittest.TestCase):
 
     def test_editor_never_opens_full_json_on_the_hot_path(self):
         proc = subprocess.run([sys.executable,
-            str(Path(__file__).resolve().parents[1] / "lean_term_preview_server.py"),
+            str(Path(__file__).resolve().parents[2] / "lean_term_preview_server.py"),
             "--index", "large-full-catalogue.json", "--revision", "a" * 40,
             "--", sys.executable, "-c", "raise SystemExit(77)"],
             text=True, capture_output=True)

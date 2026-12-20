@@ -5,27 +5,35 @@ import json
 from pathlib import Path
 import subprocess
 
-from verification.embedded_article_inventory import ARTICLE_TESTS
+from verification.check_architecture_imports import module_roles
 from sync_registry import is_semantics_test
 
 ROOT = Path(__file__).resolve().parents[2]
-CHAPTERS = tuple("CnLaw/Semantics/Constitution/" + name + "/"
-                 for name in sorted({Path(p).parts[0] for p in ARTICLE_TESTS}))
 FROZEN = Path(__file__).with_name("article_boundary_legacy.json")
 
 
+def formalized_chapters(root):
+    return tuple(sorted({
+        path.parent.relative_to(root).as_posix() + "/"
+        for path in (root / "CnLaw/Semantics").rglob("*.lean")
+        if path.parent.name[:1].isdigit() and not is_semantics_test(path, root)
+        and module_roles(path.relative_to(root), path.read_text(encoding="utf8"))[0]
+    }))
+
+
 def outside_commands(paths, root=ROOT):
+    chapters = formalized_chapters(root)
     candidates = sorted({Path(p).as_posix() for p in paths
                          if Path(p).as_posix().startswith("CnLaw/Semantics/")
                          and Path(p).suffix == ".lean"
                          and not is_semantics_test(root / p, root)
-                         and (Path(p).as_posix().startswith(CHAPTERS) or
+                         and (Path(p).as_posix().startswith(chapters) or
                               "formalized_article" in (root / p).read_text(encoding="utf-8"))})
     if not candidates:
         return []
     subprocess.run(["lake", "build", "CnLawNormVerify.ArticleBoundary"], cwd=ROOT, check=True)
     inspected = ", ".join(
-        f"({json.dumps(path, ensure_ascii=False)}, {str(path.startswith(CHAPTERS)).lower()})"
+        f"({json.dumps(path, ensure_ascii=False)}, {str(path.startswith(chapters)).lower()})"
         for path in candidates
     )
     driver = f"""import CnLawNormVerify.ArticleBoundary

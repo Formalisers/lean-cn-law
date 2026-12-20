@@ -1,7 +1,7 @@
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
-import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
+import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»
 
 /-!
 # 宪法第二章：通信自由和通信秘密
@@ -16,7 +16,7 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
-open CnLaw.Semantics.OrganizationAuthority (publicSecurityType peopleProcuratorateType)
+open CnLaw.Semantics.Constitution.PersonalFreedom
 
 formalized_article article40
   retained_from .enacted1982
@@ -151,13 +151,13 @@ formalized_article article40
         -- AI 层级原文：名词短语｜公安机关或者检察机关
         | NOUN collect_selected organs
           | PROPN "公安机关" =>
-              model_word police : OrgType := publicSecurityType =>
+              model_word police : OrgType := arrestProtection.publicSecurityOrganization =>
                 { explanation := "复用公安机关类别；个案实施主体须另核。", value := .term police }
           | CCONJ "或者" =>
               model_word eitherOrgan : (FactStatus → FactStatus → FactStatus) := FactStatus.or =>
                 { explanation := "同一次检查由公安机关或检察机关实施。", value := .term eitherOrgan }
           | PROPN "检察机关" .conj =>
-              model_word procuratorate : OrgType := peopleProcuratorateType =>
+              model_word procuratorate : OrgType := arrestProtection.procuratorateOrganization =>
                 { explanation := "由检察机关实施是另一机关分支，不等于检察机关作过决定即可。",
                   value := .term procuratorate }
       -- AI 层级原文：介词短语·修饰｜依照法律规定的程序
@@ -312,6 +312,7 @@ end CnLaw.Semantics.Constitution.CommunicationsProtection
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»
+import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLawNational.N.Constitution.S001.Part001
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax

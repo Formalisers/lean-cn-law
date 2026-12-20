@@ -38,6 +38,29 @@ private partial def opaqueNodes (stx : Syntax) : Array Syntax :=
     #[stx]
   else stx.getArgs.flatMap opaqueNodes
 
+private partial def hasModelAttribute (stx : Syntax) : Bool :=
+  [.str .anonymous "legal_model", .str .anonymous "legal_auxiliary", .str .anonymous "norm_projection",
+    .str .anonymous "legal_source"].contains stx.getId || stx.getArgs.any hasModelAttribute
+
+/-- Types and review display metadata do not declare legal facts or evaluations.
+Defining a model, writing a transparent value alias, or registering a type
+with a legal model attribute still has to be done at its formal tree. -/
+private def vocabularyOnly (cmd : Syntax) : Bool :=
+  if !cmd.isOfKind `Lean.Parser.Command.declaration || hasModelAttribute cmd[0] then false
+  else
+    let decl := cmd[1]
+    if [`Lean.Parser.Command.inductive, `Lean.Parser.Command.structure].contains decl.getKind then true
+    else if decl.isOfKind `Lean.Parser.Command.abbrev then
+      match (⟨decl[2][1][0][1]⟩ : TSyntax `term) with
+      | `(term| Type) => true
+      | _ => false
+    else if decl.isOfKind `Lean.Parser.Command.instance then
+      let target := decl[4][1][1]
+      target.isOfKind `Lean.Parser.Term.app &&
+        target[0].getId == `CnLaw.Syntax.ReviewDomain &&
+        decl[5][1].isOfKind `Lean.Parser.Term.anonymousCtor
+    else false
+
 def inspect (path src : String) (migratedChapter : Bool := false) : CoreM Unit := do
   -- Keep source slices in the same newline convention as the parser positions.
   let src := src.replace "\r\n" "\n"
@@ -52,7 +75,7 @@ def inspect (path src : String) (migratedChapter : Bool := false) : CoreM Unit :
   for cmd in inputs do
     if [`Lean.Parser.Command.namespace, `Lean.Parser.Command.open,
         `Lean.Parser.Command.end, `Lean.Parser.Command.moduleDoc,
-        `Lean.Parser.Command.eoi].contains cmd.getKind then continue
+        `Lean.Parser.Command.eoi].contains cmd.getKind || vocabularyOnly cmd then continue
     let some start := cmd.getPos? | throwError "Missing command start in {path}"
     let some stop := cmd.getTailPos? | throwError "Missing command end in {path}"
     IO.println (Json.mkObj [("path", toJson path), ("line", toJson (map.toPosition start).line),

@@ -1,3 +1,5 @@
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.PowerVocabulary
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
@@ -10,63 +12,36 @@ namespace CnLaw.Semantics.Constitution.CongressPowerSelection
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
 open CnLaw.Semantics.Constitution.CongressStatus (highest standing)
 open CnLaw.Semantics.Constitution.RuleOfLaw
-open CnLaw.Semantics.Constitution.GeneralPrinciple (establishSpecialRegion)
-open CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.Constitution.GeneralPrinciple (establishSpecialRegion powerOrgans)
+open CnLaw.Semantics.Constitution.StateInstitution (CongressActions CongressDetails)
 
-/-- 兜底事项中来自同一机关称谓的三个不同限定。 -/
-@[legal_auxiliary "分别核验最高层级、权力范畴和机关类别"]
-inductive ResidualQualifier where
-  | rank (id : ObjectId)
-  | domain (id : ObjectId)
-  | category (id : ObjectId)
-  deriving DecidableEq
-
-/-- 为逐项读取器传输各原词的既有语义值。 -/
-@[legal_auxiliary "保留词节点的语义类型，不由语法词类猜测法定内容"]
-inductive Operand where
-  | legislation (action : LegislativePowers.Function)
+@[legal_auxiliary "为旧接口读取正式树已分类的对象与条件"]
+private inductive Operand where
   | lawClass (target : LegislativePowers.BasicLawClass)
-  | personnel (action : Personnel.Action)
   | office (value : Personnel.Office)
   | nominator (value : Personnel.Nominator)
   | body (value : OrgId)
   | organ (value : OrgRef)
-  | listed (action : ListedPowers.Action)
   | subject (value : ListedPowers.Subject)
   | constraint (evaluate : FactStatus → FactStatus)
   | qualifier (value : ResidualQualifier)
-  | residual (value : ListedPowers.ResidualPowerBasis)
   | region (value : LocalOrgans.Unit)
   | object (value : ObjectId)
 
-@[legal_auxiliary "把立法动作装入原节点的读取值"]
-instance : Coe LegislativePowers.Function Operand := ⟨.legislation⟩
-@[legal_auxiliary "把基本法律类别装入原节点的读取值"]
-instance : Coe LegislativePowers.BasicLawClass Operand := ⟨.lawClass⟩
-@[legal_auxiliary "把人事动作装入原节点的读取值"]
-instance : Coe Personnel.Action Operand := ⟨.personnel⟩
-@[legal_auxiliary "把职务装入原节点的读取值"]
-instance : Coe Personnel.Office Operand := ⟨.office⟩
-@[legal_auxiliary "把提名职位装入原节点的读取值"]
-instance : Coe Personnel.Nominator Operand := ⟨.nominator⟩
-@[legal_auxiliary "把具名机关身份装入原节点的读取值"]
-instance : Coe OrgId Operand := ⟨.body⟩
-@[legal_auxiliary "把机关指称装入原节点的读取值"]
-instance : Coe OrgRef Operand := ⟨.organ⟩
-@[legal_auxiliary "把明列动作装入原节点的读取值"]
-instance : Coe ListedPowers.Action Operand := ⟨.listed⟩
-@[legal_auxiliary "把明列事项装入原节点的读取值"]
-instance : Coe ListedPowers.Subject Operand := ⟨.subject⟩
-@[legal_auxiliary "把同分句事实条件装入原节点的读取值"]
-instance : Coe (FactStatus → FactStatus) Operand := ⟨.constraint⟩
-@[legal_auxiliary "把兜底事项的限定装入原节点的读取值"]
-instance : Coe ResidualQualifier Operand := ⟨.qualifier⟩
-@[legal_auxiliary "把兜底事项的依据装入原节点的读取值"]
-instance : Coe ListedPowers.ResidualPowerBasis Operand := ⟨.residual⟩
-@[legal_auxiliary "把特别行政区的既有类型装入原节点的读取值"]
-instance : Coe LocalOrgans.Unit Operand := ⟨.region⟩
-@[legal_auxiliary "把其他原文指称保留在原有层级"]
-instance : Coe ObjectId Operand := ⟨.object⟩
+private def detail : CongressDetails → Operand
+  | .inl item => .lawClass item
+  | .inr (.inl item) => .office item
+  | .inr (.inr (.inl item)) => .nominator item
+  | .inr (.inr (.inr (.inl item))) => .body item
+  | .inr (.inr (.inr (.inr (.inl item)))) => .organ item
+  | .inr (.inr (.inr (.inr (.inr (.inl item))))) => .subject item
+  | .inr (.inr (.inr (.inr (.inr (.inr (.inl item)))))) => .constraint item
+  | .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl item))))))) => .qualifier item
+  | .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl item)))))))) => .region item
+  | .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr item)))))))) => .object item
+
+private def details (tree : RoseTree (SelectedNode CongressDetails)) : RoseTree (SelectedNode Operand) :=
+  tree.map fun node => ⟨node.spelling, node.binding.map detail, node.isModifier, node.sourceAddress⟩
 
 @[legal_auxiliary "逐项片段保留原字和已选中词值"]
 private abbrev ItemTree := RoseTree (SelectedNode Operand)
@@ -90,13 +65,10 @@ private inductive ItemEffect where
       (check : Option (FactStatus → FactStatus))
   | residual (basis : ListedPowers.ResidualPowerBasis)
 
-@[legal_auxiliary "识别能支配分句的类型化动词"]
-private def actions (subtree : ItemTree) : List GoverningAction :=
-  (fields subtree).filterMap fun (_, value) => match value with
-    | .legislation action => some (.legislation action)
-    | .personnel action => some (.personnel action)
-    | .listed action => some (.listed action)
-    | _ => none
+private def actionKind : CongressActions → GoverningAction
+  | .inl action => .legislation action
+  | .inr (.inl action) => .personnel action
+  | .inr (.inr action) => .listed action
 
 @[legal_auxiliary "用已登记的提名角色核对该分句的原文身份"]
 private def nominatorText : Personnel.Nominator → String
@@ -156,15 +128,12 @@ private def listedSubjects (target : ItemTree) : Option (List ListedPowers.Subje
   return (← target.fold (fun node => project node.binding)).2
 
 @[legal_auxiliary "读取各分句的实际动词和同句的适用条件"]
-private def clauseEffect (actor : OrgId) (clause : ItemTree) : Option ItemEffect := do
-  let branches := clause.children
-  let [index] := (branches.zipIdx.filter (fun (branch, _) => !(actions branch).isEmpty)).map Prod.snd
-    | none
-  let head ← branches[index]?
-  let before := branches.take index
-  let target := RoseTree.node {} (branches.drop (index + 1))
+private def clauseEffect (actor : OrgId)
+    (clause : GovernedClause CongressActions CongressDetails) : Option ItemEffect := do
+  let before := clause.conditions.map details
+  let target := details clause.target
   let targetFields := fields target
-  match actions head with
+  match clause.actions.map actionKind with
   | [.personnel action] => personnelClause actor action before target
   | [.legislation action] =>
     guard ([.amendConstitution, .superviseImplementation].contains action)
@@ -208,12 +177,10 @@ private def clauseEffect (actor : OrgId) (clause : ItemTree) : Option ItemEffect
   | _ => none
 
 @[legal_auxiliary "保留每个法律项，不把项内分句合并为一个条件域"]
-private def itemEffect (actor : OrgId) (exercise : ObjectId) (item : ItemTree) : Option ItemEffect := do
-  let operands := fields item
-  let residual := operands.filterMap fun (_, value) => match value with
-    | .residual basis => some basis
-    | _ => none
-  if let [basis] := residual then
+private def itemEffect (actor : OrgId) (exercise : ObjectId) :
+    GovernedItem CongressActions CongressDetails ListedPowers.ResidualPowerBasis → Option ItemEffect
+  | .openClause basis context => do
+    let operands := fields (details context)
     let qualifiers := operands.filterMap fun (_, value) => match value with
       | .qualifier value => some value
       | _ => none
@@ -223,16 +190,16 @@ private def itemEffect (actor : OrgId) (exercise : ObjectId) (item : ItemTree) :
     guard (qualifiers == [.rank highest.rank, .domain highest.power, .category highest.category] &&
       exerciseBound == [exercise] && highest.holds (.organization actor))
     return .residual basis
-  let clauses := (item.children.drop 1).filter (fun subtree => !(fields subtree).isEmpty)
-  let effects ← clauses.mapM (clauseEffect actor)
-  match effects with
-  | [one] => return one
-  | first :: rest =>
-    let routes ← (first :: rest).mapM fun effect => match effect with
-      | .personnel routes => some routes
-      | _ => none
-    return .personnel routes.flatten
-  | [] => none
+  | .governed clauses => do
+    let effects ← clauses.mapM (clauseEffect actor)
+    match effects with
+    | [one] => return one
+    | first :: rest =>
+      let routes ← (first :: rest).mapM fun effect => match effect with
+        | .personnel routes => some routes
+        | _ => none
+      return .personnel routes.flatten
+    | [] => none
 
 private abbrev PowerModel :=
   OrgId × NKind × LegislativePowers.Function × LegislativePowers.Function ×
@@ -242,11 +209,12 @@ private abbrev PowerModel :=
       (OrgId → ListedPowers.Action → ListedPowers.Subject → FactStatus → FactStatus)
 
 /-- 从每版真实编号项和统领句导出兼容查询。 -/
-@[legal_auxiliary "依直接支配关系生成权能，不断言实际行权"]
-def derive (actor : OrgRef) (exercise : ObjectId) (mode : NKind) (items : List (String × ItemTree)) :
+@[legal_auxiliary "依直接支配关系生成权能，不断言实际行权",
+  deprecated "Read the numbered authority from powers.modelAt." (since := "2026-12-20")]
+def derive (scope : NumberedAuthority NKind CongressActions CongressDetails ListedPowers.ResidualPowerBasis) :
     Option PowerModel := do
-  let .organization identity := actor | none
-  guard (identity == npcOrgId && mode == .power)
+  let ⟨identity, exercise, mode, items⟩ := scope
+  guard (identity == powerOrgans.npcInstitution.id && mode == .power)
   let effects ← items.mapM (itemEffect identity exercise ∘ Prod.snd)
   let constitutional : List LegislativePowers.Function := effects.filterMap fun effect => match effect with
     | .constitutional action => some action
@@ -272,16 +240,5 @@ def derive (actor : OrgRef) (exercise : ObjectId) (mode : NKind) (items : List (
       | none => .negated
   return (identity, mode, amendment, oversight, legislation,
     selection, listed.map Prod.fst, residual, query)
-
- @[legal_auxiliary "从编号项及所属统领句自动取得版内职权"]
-instance : NumberedSentence
-    ((Anchor × OrgRef) × (Anchor × ObjectId) × (Anchor × NKind) × Unit)
-    Operand PowerModel where
-  conclusion := "全国人大行使本版逐项列明的职权。"
-  scopeNote := "各项分别确定行为、对象和明文条件。其他职权须有独立依据。"
-  evaluate
-    | ((subject, actor), (predicate, exercise), (nominal, mode), ()), items => do
-      guard (subject.role == .sentence && predicate.role == .predicate && nominal.role == .nominal)
-      derive actor exercise mode items
 
 end CnLaw.Semantics.Constitution.CongressPowerSelection

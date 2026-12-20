@@ -2,7 +2,7 @@
 
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import queue
 import subprocess
 import sys
@@ -10,7 +10,7 @@ import threading
 import time
 import unittest
 
-SCRIPTS = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parents[2]
 ROOT = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 from lean_term_preview_server import read_message, write_message
@@ -86,14 +86,44 @@ class LeanSession:
             self.process.stdout.close()
 
 
+def registered_editor_cases():
+    cases = sorted((ROOT / "CnLaw/Semantics").glob("*/Tests/Editor/term-preview.json"))
+    if not cases:
+        raise ValueError("no registered project editor fixtures")
+    return [(p.parent.parent.parent.name, json.loads(p.read_text(encoding="utf8"))) for p in cases]
+
+
+class RegisteredEditorCases(unittest.TestCase):
+    def test_registered_inputs_still_name_provider_and_consumer_nodes(self):
+        for label, case in registered_editor_cases():
+            with self.subTest(case=label):
+                provider = (ROOT / case["provider"]).read_text(encoding="utf8")
+                consumer = (ROOT / case["consumer"]).read_text(encoding="utf8")
+                term, binding = case["references"]
+                self.assertIn(f'export_term {term.rsplit(".", 1)[1]}', provider)
+                self.assertIn(f"use_term {term}", consumer)
+                self.assertIn(binding, consumer)
+                self.assertIn(f"formalized_article {case['consumerArticle']}", consumer)
+
+
 @unittest.skipUnless(os.environ.get("CNLAW_REAL_PREVIEW_INDEX")
                      and os.environ.get("CNLAW_REAL_PREVIEW_REVISION"),
                      "Requires a built checkout and a pinned terminology index")
 class RealArticlePreviewTest(unittest.TestCase):
+    @staticmethod
+    def provider_import(case):
+        from lean_module_path import module_name_for_path
+
+        return "import " + module_name_for_path(PurePosixPath(case["provider"]))
+
     @unittest.skipUnless(os.name == "posix", "POSIX VS Code launch path")
     def test_embedded_article_goals_and_diagnostics_track_unsaved_text(self):
-        chapter = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples"
-        file = chapter / "001-StateNature.lean"
+        for label, case in registered_editor_cases():
+            with self.subTest(case=label):
+                self.check_embedded_goals(case)
+
+    def check_embedded_goals(self, case):
+        file = ROOT / case["provider"]
         original = file.read_bytes()
         self.addCleanup(lambda: self.assertEqual(file.read_bytes(), original))
         source = original.decode("utf-8")
@@ -125,22 +155,23 @@ class RealArticlePreviewTest(unittest.TestCase):
                     "contentChanges": [{"text": edited.replace(extra, extra.replace("== 5", "== 4"))}]})
         inspect(2)
 
-    def test_article1_scoping_retains_candidates_and_required_context(self):
+    def test_scoping_retains_candidates_and_required_context(self):
+        for label, case in registered_editor_cases():
+            with self.subTest(case=label):
+                self.check_scoping(case["lookup"])
+
+    def check_scoping(self, case):
         from query_terminology import lookup_database
 
         index = Path(os.environ["CNLAW_REAL_PREVIEW_INDEX"])
         revision = os.environ["CNLAW_REAL_PREVIEW_REVISION"]
-        prefix = "CnLaw.Semantics.Constitution.StateInstitutions."
-        terms = {"stateNature.workerClassTerm": 4, "stateNature.workerPeasantAllianceTerm": 1,
-                 "stateNature.socialismTerm": 3, "prohibitUndermine.organizationTerm": 2,
-                 "prohibitUndermine.personTerm": 2}
-        for term, minimum in terms.items():
-            for edition in ("1982-12-04", "1988-04-12", "1993-03-29", "1999-03-15",
-                            "2004-03-14", "2018-03-11"):
+        required = case["requiredContext"]
+        for term, minimum in case["terms"].items():
+            for edition in case["editions"]:
                 for selector in ("edition", "effective_on"):
                     with self.subTest(term=term, edition=edition, selector=selector):
                         def candidates(**scope):
-                            result = lookup_database(index, revision, prefix + term,
+                            result = lookup_database(index, revision, case["namespace"] + "." + term,
                                                      **{selector: edition}, **scope)
                             self.assertEqual(len(result["matches"]), 1)
                             row = result["matches"][0]
@@ -148,26 +179,29 @@ class RealArticlePreviewTest(unittest.TestCase):
                             return row["models"]
 
                         all_models = candidates()
-                        scoped = candidates(law="cn_01_001", article="1")
+                        scoped = candidates(law=case["law"], article=case["article"])
                         self.assertGreaterEqual(len(all_models), minimum)
                         self.assertCountEqual(scoped, all_models)
-                        if term == "stateNature.socialismTerm" and selector == "effective_on":
-                            narrow = [m for m in scoped if m["model"] == "article1SocialismAtDate"]
+                        if term == required["term"] and selector == "effective_on":
+                            narrow = [m for m in scoped if m["model"] == required["model"]]
                             self.assertEqual(len(narrow), 1)
                             self.assertEqual(narrow[0]["requiredContextSource"], {
-                                "location": "cn_01_001:2018-03-11:1:2",
-                                "quotation": "中国共产党领导是中国特色社会主义最本质的特征。"})
+                                "location": required["location"], "quotation": required["quotation"]})
                             self.assertEqual(narrow[0]["recordedSourceStatus"],
-                                             "recorded-in-force" if edition == "2018-03-11"
+                                             "recorded-in-force" if edition == required["edition"]
                                              else "outside-required-context")
 
-    def test_article2_macro_reference_jumps_to_numbered_article1_without_explicit_import(self):
-        chapter = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples"
-        file = chapter / "002-PopularSovereignty.lean"
-        provider = chapter / "001-StateNature.lean"
+    def test_macro_reference_jumps_to_numbered_provider_without_explicit_import(self):
+        for label, case in registered_editor_cases():
+            with self.subTest(case=label):
+                self.check_reference(case)
+
+    def check_reference(self, case):
+        file = ROOT / case["consumer"]
+        provider = ROOT / case["provider"]
         old = file.read_bytes()
         self.addCleanup(lambda: self.assertEqual(file.read_bytes(), old))
-        explicit_import = "import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"
+        explicit_import = self.provider_import(case)
         original = old.decode("utf-8")
         authored = "".join(line for line in original.splitlines(keepends=True)
                            if line.rstrip("\r\n") != explicit_import)
@@ -180,12 +214,12 @@ class RealArticlePreviewTest(unittest.TestCase):
         self.addCleanup(server.close)
         server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": 1})
         session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
-        for name in ("stateNature.prcTerm", "stateNature.subject"):
+        for name in case["references"]:
             with self.subTest(name=name):
                 lines = authored.splitlines()
                 ix = next(i for i, text in enumerate(lines) if name in text)
                 point = {"textDocument": {"uri": uri}, "position": {
-                    "line": ix, "character": lines[ix].index(name) + len("stateNature."),
+                    "line": ix, "character": lines[ix].index(name) + name.rfind(".") + 1,
                 }}
                 links = server.request("textDocument/definition", point)
                 self.assertTrue(links, name)
@@ -200,17 +234,24 @@ class RealArticlePreviewTest(unittest.TestCase):
         self.assertEqual([d for d in diagnostics if d.get("severity") == 1], [])
 
     def test_rapid_remove_and_restore_term_import_keeps_current_infoview_position(self):
-        file = ROOT / "CnLaw/Semantics/Constitution/1-GeneralPrinciples/002-PopularSovereignty.lean"
+        for label, case in registered_editor_cases():
+            with self.subTest(case=label):
+                self.check_rapid_edits(case)
+
+    def check_rapid_edits(self, case):
+        file = ROOT / case["consumer"]
+        term, reference = case["references"]
         old = file.read_bytes()
         self.addCleanup(lambda: self.assertEqual(file.read_bytes(), old))
         source = old.decode("utf-8").replace(
-            "import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»\n", "")
+            self.provider_import(case) + "\n", "")
         tail = 'def previewIntentionalError : Nat := /-𠀀é-/ "not a natural number"'
         # Shift both the goal and the deliberate error after the initial check.
         initial = source + "\n" + tail + "\n"
-        good = initial.replace("formalized_article article2", "\nformalized_article article2")
+        marker = "formalized_article " + case["consumerArticle"]
+        good = initial.replace(marker, "\n" + marker)
         self.assertNotEqual(initial, good)
-        without = good.replace("use_term stateNature.prcTerm =>", "")
+        without = good.replace(f"use_term {term} =>", "")
         self.assertNotEqual(good, without)
         uri = file.resolve().as_uri()
         server = LeanSession([sys.executable, str(SCRIPTS / "lean_term_preview_server.py"),
@@ -227,9 +268,9 @@ class RealArticlePreviewTest(unittest.TestCase):
         server.request("textDocument/waitForDiagnostics", {"uri": uri, "version": 5})
         new_session = server.request("$/lean/rpc/connect", {"uri": uri})["sessionId"]
         lines = good.splitlines()
-        ix = next(i for i, text in enumerate(lines) if "stateNature.subject =>" in text)
+        ix = next(i for i, text in enumerate(lines) if f"{reference} =>" in text)
         point = {"textDocument": {"uri": uri}, "position": {
-            "line": ix, "character": lines[ix].index("stateNature.subject") + len("stateNature."),
+            "line": ix, "character": lines[ix].index(reference) + reference.rfind(".") + 1,
         }}
         goal_parameters = {**point, "method": "Lean.Widget.getInteractiveTermGoal", "params": point}
         # Lean 4.36 allocates a fresh ID on each connect. The previous session
