@@ -14,7 +14,7 @@ import build_skeleton
 import verify
 from corpus_checksums import (
     _RESERVED_DOS_NAMES, _relative_path, article_directory_digest, read_verified_corpus,
-    load_law_identity_links, read_registered_complete_archive,
+    load_law_identity_links, read_registered_complete_archive, registered_archived_texts,
 )
 from extract_definitions import definition_report
 from norm_sources import CorpusIndex, Position, Rejection
@@ -82,6 +82,15 @@ class CorpusChecksumsTests(unittest.TestCase):
             "sha256": hashlib.sha256(self.old_file.read_bytes()).hexdigest(),
         }
         (directory.parent / "edition_events.json").write_text("[]", encoding="utf-8")
+
+    def test_archive_registration_keeps_the_pin_generator_guards(self):
+        archive = self.historical
+        self.assertEqual(registered_archived_texts({"archived_texts": [archive]}), [archive])
+        for entries in ([archive, dict(archive)],
+                        [dict(archive, local_file="old.md")],
+                        [dict(archive, sha256=archive["sha256"].upper())]):
+            with self.subTest(entries=entries), self.assertRaises(ValueError):
+                registered_archived_texts({"archived_texts": entries})
 
     def write_manifest(self):
         manifest = {"corpora": [self.current, self.single], "historical_editions": [self.historical]}

@@ -134,6 +134,21 @@ def read_verified_corpus(root: Path, entry: dict) -> dict[str, bytes]:
     return verified
 
 
+def registered_archived_texts(manifest: dict) -> list[dict]:
+    """Validate the archive registrations formerly checked by the Lean pin generator."""
+    entries = manifest.get("archived_texts", [])
+    seen = set()
+    for entry in entries:
+        locator = _relative_path(entry["local_file"], "local_file")
+        if locator.parts[0] != "corpus" or len(locator.parts) < 2 or locator in seen:
+            raise ValueError(f"Invalid or duplicate archived text: {locator}")
+        digest = entry.get("sha256")
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError(f"{locator}: expected a lowercase SHA-256 digest")
+        seen.add(locator)
+    return entries
+
+
 def verify_corpus_inventory(root: Path, manifest: dict) -> None:
     tracked = set(subprocess.check_output(
         ["git", "ls-files", "-z", "--", "corpus"], cwd=root, encoding="utf-8"
@@ -181,16 +196,9 @@ def read_registered_complete_archive(root: Path, source: dict) -> tuple[dict, by
 def render_archive_text_pins(manifest: dict) -> str:
     q = lambda value: json.dumps(value, ensure_ascii=False)
     rows = []
-    seen = set()
-    for item in sorted(manifest.get("archived_texts", []), key=lambda r: r["local_file"]):
-        locator = _relative_path(item["local_file"], "local_file")
-        digest = item["sha256"]
-        if locator.parts[0] != "corpus" or len(locator.parts) < 2 or locator in seen:
-            raise ValueError(f"Invalid or duplicate archived text: {locator}")
-        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
-            raise ValueError(f"{locator}: expected a lowercase SHA-256 digest")
-        seen.add(locator)
-        rows.append(f"  ({q(PurePosixPath(*locator.parts[1:]).as_posix())}, {q(digest)})")
+    for item in sorted(registered_archived_texts(manifest), key=lambda row: row["local_file"]):
+        locator = PurePosixPath(item["local_file"])
+        rows.append(f"  ({q(PurePosixPath(*locator.parts[1:]).as_posix())}, {q(item['sha256'])})")
     return (
         "-- AI: Generated from corpus/manifest.json.\n"
         "namespace CnLaw.CorpusTextPins\n\n"
