@@ -109,6 +109,27 @@ class HistoricalTexts(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "malformed printed item"):
                     _numbered_congress_segments(broken, key, 67)
 
+    def test_council_composition_printing_maps_to_three_legal_paragraphs(self):
+        from archive_addresses import _composition_paragraphs, sentence_source_evidence
+
+        evidence = {row["edition"]: row for row in sentence_source_evidence(86)}
+        for raw in article_evidence(86)["editions"]:
+            edition, lines = raw["edition"], raw["paragraphs"]
+            with self.subTest(edition=edition):
+                self.assertEqual(len(lines), 10)
+                self.assertEqual(evidence[edition]["numbered_groups"], [])
+                self.assertEqual(evidence[edition]["paragraphs"], [
+                    {"address": "1", "sentences": ["".join(lines[:8])]},
+                    {"address": "2", "sentences": [
+                        "国务院实行总理负责制。", "各部、各委员会实行部长、主任负责制。"]},
+                    {"address": "3", "sentences": [lines[9]]},
+                ])
+                broken = [*lines[:2], lines[2][:-1] + "。", *lines[3:]]
+                with self.assertRaisesRegex(ValueError, "article 86 malformed composition list"):
+                    _composition_paragraphs(broken, edition, 86)
+                with self.assertRaisesRegex(ValueError, "article 86 malformed composition list"):
+                    _composition_paragraphs(lines[:3] + lines[4:], edition, 86)
+
     def test_committee_composition_printing_maps_to_four_legal_paragraphs(self):
         from archive_addresses import addressable_editions
 

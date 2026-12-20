@@ -975,6 +975,8 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«081-PresidentialFo
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«082-VicePresidentialDuties»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«083-PresidentialContinuance»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«084-PresidentialVacancies»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«085-StateCouncilIdentity»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«086-StateCouncilOrganization»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection

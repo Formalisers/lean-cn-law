@@ -52,6 +52,8 @@ EARLY_ARTICLE_TESTS = (
     "3-StateInstitutions/082-VicePresidentialDuties.lean",
     "3-StateInstitutions/083-PresidentialContinuance.lean",
     "3-StateInstitutions/084-PresidentialVacancies.lean",
+    "3-StateInstitutions/085-StateCouncilIdentity.lean",
+    "3-StateInstitutions/086-StateCouncilOrganization.lean",
     "3-StateInstitutions/112-AutonomousOrganComposition.lean",
 )
 
@@ -100,6 +102,12 @@ ARTICLE_TESTS = EARLY_ARTICLE_TESTS + RETAINED_ARTICLE_TESTS + REMAINING_ARTICLE
 
 # These are imported only by the embedded test, never by the production target.
 EMBEDDED_TEST_DEPENDENCIES = {
+    "3-StateInstitutions/086-StateCouncilOrganization.lean": (
+        "CnLawNational.N.Constitution.S001.Part002",
+    ),
+    "3-StateInstitutions/085-StateCouncilIdentity.lean": (
+        "CnLawNational.N.Constitution.S001.Part002",
+    ),
     "3-StateInstitutions/084-PresidentialVacancies.lean": (
         "CnLawNational.N.Constitution.S001.Part002",
     ),

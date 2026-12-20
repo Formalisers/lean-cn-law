@@ -49,6 +49,29 @@ def _numbered_congress_segments(paragraphs, edition, article):
     return paragraphs[0], items
 
 
+
+_COMPOSITION_LISTS = {
+    65: ("全国人民代表大会常务委员会由下列人员组成：", 4, 3),
+    86: ("国务院由下列人员组成：", 7, 2),
+}
+
+
+def _composition_paragraphs(paragraphs, edition, article):
+    """Unnumbered office lines continue their colon-led statutory paragraph."""
+    introduction, office_count, trailing_count = _COMPOSITION_LISTS[article]
+    office_end = 1 + office_count
+    offices = paragraphs[1:office_end]
+    trailing = paragraphs[office_end:]
+    expected_tails = ["，"] * (office_count - 1) + ["。"]
+    if (not paragraphs or paragraphs[0] != introduction or
+            len(offices) != office_count or len(trailing) != trailing_count or
+            [item[-1:] for item in offices] != expected_tails or
+            any(any(mark in item[:-1] for mark in ("，", "。", "；", "：")) for item in offices) or
+            not all(plain_sentences(part) for part in trailing)):
+        raise ValueError(f"article {article} malformed composition list in {edition}")
+    return [introduction + "".join(offices), *trailing]
+
+
 def addressable_editions(article):
     rows = article_evidence(article)["editions"]
     for row in rows:
@@ -58,15 +81,8 @@ def addressable_editions(article):
             row["printed_items"] = printed
             row["paragraphs"] = [head + "".join(printed)]
             continue
-        if article == 65:
-            # The four unnumbered office lines complete the colon-led sentence.
-            # Preserve all original punctuation; do not invent statutory items.
-            if (len(paragraphs) != 8 or
-                paragraphs[0] != "全国人民代表大会常务委员会由下列人员组成：" or
-                [part[-1:] for part in paragraphs[1:5]] != ["，", "，", "，", "。"] or
-                not all(part.endswith("。") for part in paragraphs[5:])):
-                raise ValueError(f"article 65 malformed composition list in {row['edition']}")
-            row["paragraphs"] = ["".join(paragraphs[:5]), *paragraphs[5:]]
+        if article in _COMPOSITION_LISTS:
+            row["paragraphs"] = _composition_paragraphs(paragraphs, row["edition"], article)
             continue
         items = [text for text in paragraphs if _ITEM_HEADING.match(text.lstrip())]
         if not items:
