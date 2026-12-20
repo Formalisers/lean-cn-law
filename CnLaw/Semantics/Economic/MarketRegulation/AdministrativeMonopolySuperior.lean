@@ -280,6 +280,17 @@ theorem art61_conduct_iff (f : Art61ConductFacts) :
      externalFacts := ["具体机关所处的行政层级及其是否为国务院。"] },
    hierarchicalSuperiorStatus⟩
 
+/-- 第61条默认书面报告的实际处理入口：上级机关存在性直接取自行政层级结果，
+而非单独给定，以核验层级判定确实传导到报告路径。 -/
+@[legal_model] def defaultReportEntry (level : Nat) (subject violation specialProvision : FactStatus) :
+    FactStatus :=
+  FactStatus.all [subject, violation, hierarchicalSuperiorStatus level, specialProvision.not]
+
+/-- 第61条默认责令改正的实际处理入口：与书面报告共用同一层级结果。 -/
+@[legal_model] def defaultCorrectionEntry (level : Nat) (subject violation specialProvision : FactStatus) :
+    FactStatus :=
+  FactStatus.all [subject, violation, hierarchicalSuperiorStatus level, specialProvision.not]
+
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem reportAvailable_iff (f : SuperiorFacts) :
     reportAvailable f = .established ↔
@@ -338,6 +349,101 @@ theorem defaultMechanismGap_iff (f : SuperiorFacts) :
   rw [and4_eq_established_iff]
   simp [not_eq_established_iff]
 
+/-- 书面报告三态：成立当且仅当主体/行为成立、上级存在且无特别规定；否定当且仅当存在否定项；
+未定当且仅当无否定项且至少一项未定。防误报；不作为缺陷入库；待法学复核。 -/
+theorem reportAvailable_three_state (f : SuperiorFacts) :
+    (reportAvailable f = .established ↔
+      f.subject = .established ∧ f.violation = .established ∧
+      f.superiorExists = .established ∧ f.specialProvision = .negated) ∧
+    (reportAvailable f = .negated ↔
+      f.subject = .negated ∨ f.violation = .negated ∨
+      f.superiorExists = .negated ∨ f.specialProvision = .established) ∧
+    (reportAvailable f = .undetermined ↔
+      f.subject ≠ .negated ∧ f.violation ≠ .negated ∧
+      f.superiorExists ≠ .negated ∧ f.specialProvision ≠ .established ∧
+      (f.subject = .undetermined ∨ f.violation = .undetermined ∨
+       f.superiorExists = .undetermined ∨ f.specialProvision = .undetermined)) := by
+  rcases f with ⟨s, v, sup, disp, ag, sp⟩
+  unfold reportAvailable
+  cases s <;> cases v <;> cases sup <;> cases sp <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
+
+/-- 责令改正三态：与书面报告同构。防误报；不作为缺陷入库；待法学复核。 -/
+theorem correctionAvailable_three_state (f : SuperiorFacts) :
+    (correctionAvailable f = .established ↔
+      f.subject = .established ∧ f.violation = .established ∧
+      f.superiorExists = .established ∧ f.specialProvision = .negated) ∧
+    (correctionAvailable f = .negated ↔
+      f.subject = .negated ∨ f.violation = .negated ∨
+      f.superiorExists = .negated ∨ f.specialProvision = .established) ∧
+    (correctionAvailable f = .undetermined ↔
+      f.subject ≠ .negated ∧ f.violation ≠ .negated ∧
+      f.superiorExists ≠ .negated ∧ f.specialProvision ≠ .established ∧
+      (f.subject = .undetermined ∨ f.violation = .undetermined ∨
+       f.superiorExists = .undetermined ∨ f.specialProvision = .undetermined)) := by
+  rcases f with ⟨s, v, sup, disp, ag, sp⟩
+  unfold correctionAvailable
+  cases s <;> cases v <;> cases sup <;> cases sp <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
+
+/-- 处分三态：不以行政层级上级机关存在为前提（上级字段不参与）。防误报；不作为缺陷入库；待法学复核。 -/
+theorem disciplineAvailable_three_state (f : SuperiorFacts) :
+    (disciplineAvailable f = .established ↔
+      f.subject = .established ∧ f.violation = .established ∧
+      f.lawfulDisciplineRoute = .established ∧ f.specialProvision = .negated) ∧
+    (disciplineAvailable f = .negated ↔
+      f.subject = .negated ∨ f.violation = .negated ∨
+      f.lawfulDisciplineRoute = .negated ∨ f.specialProvision = .established) ∧
+    (disciplineAvailable f = .undetermined ↔
+      f.subject ≠ .negated ∧ f.violation ≠ .negated ∧
+      f.lawfulDisciplineRoute ≠ .negated ∧ f.specialProvision ≠ .established ∧
+      (f.subject = .undetermined ∨ f.violation = .undetermined ∨
+       f.lawfulDisciplineRoute = .undetermined ∨ f.specialProvision = .undetermined)) := by
+  rcases f with ⟨s, v, sup, disp, ag, sp⟩
+  unfold disciplineAvailable
+  cases s <;> cases v <;> cases disp <;> cases sp <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
+
+/-- 处理建议三态：以上级机关存在为前提。防误报；不作为缺陷入库；待法学复核。 -/
+theorem recommendationAvailable_three_state (f : SuperiorFacts) :
+    (recommendationAvailable f = .established ↔
+      f.subject = .established ∧ f.violation = .established ∧
+      f.antitrustAgencyInvolved = .established ∧ f.superiorExists = .established ∧
+      f.specialProvision = .negated) ∧
+    (recommendationAvailable f = .negated ↔
+      f.subject = .negated ∨ f.violation = .negated ∨
+      f.antitrustAgencyInvolved = .negated ∨ f.superiorExists = .negated ∨
+      f.specialProvision = .established) ∧
+    (recommendationAvailable f = .undetermined ↔
+      f.subject ≠ .negated ∧ f.violation ≠ .negated ∧
+      f.antitrustAgencyInvolved ≠ .negated ∧ f.superiorExists ≠ .negated ∧
+      f.specialProvision ≠ .established ∧
+      (f.subject = .undetermined ∨ f.violation = .undetermined ∨
+       f.antitrustAgencyInvolved = .undetermined ∨ f.superiorExists = .undetermined ∨
+       f.specialProvision = .undetermined)) := by
+  rcases f with ⟨s, v, sup, disp, ag, sp⟩
+  unfold recommendationAvailable
+  cases s <;> cases v <;> cases ag <;> cases sup <;> cases sp <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
+
+/-- 默认机制空白三态：上级缺失且无特别规定时成立。防误报；不作为缺陷入库；待法学复核。 -/
+theorem defaultMechanismGap_three_state (f : SuperiorFacts) :
+    (defaultMechanismGap f = .established ↔
+      f.subject = .established ∧ f.violation = .established ∧
+      f.superiorExists = .negated ∧ f.specialProvision = .negated) ∧
+    (defaultMechanismGap f = .negated ↔
+      f.subject = .negated ∨ f.violation = .negated ∨
+      f.superiorExists = .established ∨ f.specialProvision = .established) ∧
+    (defaultMechanismGap f = .undetermined ↔
+      f.subject ≠ .negated ∧ f.violation ≠ .negated ∧
+      f.superiorExists ≠ .established ∧ f.specialProvision ≠ .established ∧
+      (f.subject = .undetermined ∨ f.violation = .undetermined ∨
+       f.superiorExists = .undetermined ∨ f.specialProvision = .undetermined)) := by
+  rcases f with ⟨s, v, sup, disp, ag, sp⟩
+  unfold defaultMechanismGap
+  cases s <;> cases v <;> cases sup <;> cases sp <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
+
 /-- 特别规定与默认路径互斥：特别规定成立时，默认纠正路径不成立（改依特别规定处理）。
 防误报；不作为缺陷入库；待法学复核。 -/
 theorem special_displaces_default (f : SuperiorFacts)
@@ -346,11 +452,85 @@ theorem special_displaces_default (f : SuperiorFacts)
   unfold correctionAvailable defaultMechanismGap
   simp [FactStatus.all, FactStatus.not, hs, and_negated_right, and_negated_left]
 
-/-- 防误报；不作为缺陷入库；待法学复核。 -/
-theorem hierarchy_iff (level : Nat) :
-    hierarchicalSuperiorStatus level = .negated ↔ level = 0 := by
+/-- 任意正层级（level ≥ 1）都存在行政层级上级机关：该结论不限于层级1，
+对层级2及以上同样成立。防误报；不作为缺陷入库；待法学复核。 -/
+theorem hierarchicalSuperiorStatus_pos (level : Nat) (hpos : 1 ≤ level) :
+    hierarchicalSuperiorStatus level = .established := by
   unfold hierarchicalSuperiorStatus
-  by_cases h : level = 0 <;> simp [h]
+  have hne : level ≠ 0 := by omega
+  simp [hne]
+
+/-- 层级状态的三态刻画：否定当且仅当为最高层级0，肯定当且仅当为正层级，
+不存在未定情形。防误报；不作为缺陷入库；待法学复核。 -/
+theorem hierarchy_iff (level : Nat) :
+    (hierarchicalSuperiorStatus level = .negated ↔ level = 0) ∧
+    (hierarchicalSuperiorStatus level = .established ↔ 1 ≤ level) ∧
+    (hierarchicalSuperiorStatus level = .undetermined ↔ False) := by
+  unfold hierarchicalSuperiorStatus
+  by_cases h : level = 0
+  · simp [h]
+  · have hpos : 1 ≤ level := by omega
+    simp [h]
+    exact hpos
+
+/-- 层级结果传导核验：任意正层级（主体、行为成立且无特别规定）时，
+实际处理入口的书面报告与责令改正均应成立；替换为「层级1以外的正层级返回未定」
+的实现即会使本命题失败，故该命题锁定正层级充分性。防误报；不作为缺陷入库；待法学复核。 -/
+theorem positive_level_default_applies (level : Nat) (hpos : 1 ≤ level)
+    (hsub hvio : FactStatus) (hnsp : hsub = .established) (hdv : hvio = .established) :
+    defaultReportEntry level hsub hvio FactStatus.negated = .established ∧
+    defaultCorrectionEntry level hsub hvio FactStatus.negated = .established := by
+  subst hnsp hdv
+  have hall := hierarchicalSuperiorStatus_pos level hpos
+  constructor
+  · unfold defaultReportEntry
+    simp [hall, FactStatus.not]
+    decide
+  · unfold defaultCorrectionEntry
+    simp [hall, FactStatus.not]
+    decide
+
+/-- 实际处理入口三态：书面报告在主体/行为成立时，成立当且仅当上级存在且无特别规定，
+否定当且仅当上级缺失（最高层级0）或存在否定项，未定当且仅当主体或行为未定。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem defaultReportEntry_three_state (level : Nat)
+    (subject violation specialProvision : FactStatus) :
+    (defaultReportEntry level subject violation specialProvision = .established ↔
+      subject = .established ∧ violation = .established ∧
+      hierarchicalSuperiorStatus level = .established ∧ specialProvision = .negated) ∧
+    (defaultReportEntry level subject violation specialProvision = .negated ↔
+      subject = .negated ∨ violation = .negated ∨
+      hierarchicalSuperiorStatus level = .negated ∨ specialProvision = .established) ∧
+    (defaultReportEntry level subject violation specialProvision = .undetermined ↔
+      subject ≠ .negated ∧ violation ≠ .negated ∧
+      hierarchicalSuperiorStatus level ≠ .negated ∧ specialProvision ≠ .established ∧
+      (subject = .undetermined ∨ violation = .undetermined ∨
+       hierarchicalSuperiorStatus level = .undetermined ∨
+       specialProvision = .undetermined)) := by
+  unfold defaultReportEntry
+  generalize hierarchicalSuperiorStatus level = hs
+  cases subject <;> cases violation <;> cases hs <;> cases specialProvision <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
+
+/-- 实际处理入口三态：责令改正的三态刻画，与书面报告同构。防误报；不作为缺陷入库；待法学复核。 -/
+theorem defaultCorrectionEntry_three_state (level : Nat)
+    (subject violation specialProvision : FactStatus) :
+    (defaultCorrectionEntry level subject violation specialProvision = .established ↔
+      subject = .established ∧ violation = .established ∧
+      hierarchicalSuperiorStatus level = .established ∧ specialProvision = .negated) ∧
+    (defaultCorrectionEntry level subject violation specialProvision = .negated ↔
+      subject = .negated ∨ violation = .negated ∨
+      hierarchicalSuperiorStatus level = .negated ∨ specialProvision = .established) ∧
+    (defaultCorrectionEntry level subject violation specialProvision = .undetermined ↔
+      subject ≠ .negated ∧ violation ≠ .negated ∧
+      hierarchicalSuperiorStatus level ≠ .negated ∧ specialProvision ≠ .established ∧
+      (subject = .undetermined ∨ violation = .undetermined ∨
+       hierarchicalSuperiorStatus level = .undetermined ∨
+       specialProvision = .undetermined)) := by
+  unfold defaultCorrectionEntry
+  generalize hierarchicalSuperiorStatus level = hs
+  cases subject <;> cases violation <;> cases hs <;> cases specialProvision <;>
+    simp [FactStatus.all, FactStatus.and, FactStatus.not]
 
 /-- 合成对照：国务院所处最高层级（level 0）无上级机关且无特别规定时，
 书面报告、责令改正与处理建议三条默认路径均不能成立；特别规定成立则排除空白判断。

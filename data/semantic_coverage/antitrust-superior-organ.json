@@ -82,5 +82,59 @@
     "article": "61",
     "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
     "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.art61_conduct_iff"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.hierarchicalSuperiorStatus_pos"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.positive_level_default_applies"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.defaultReportEntry_three_state"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.defaultCorrectionEntry_three_state"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.reportAvailable_three_state"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.correctionAvailable_three_state"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.disciplineAvailable_three_state"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.recommendationAvailable_three_state"
+  },
+  {
+    "law_id": "cn_05_041",
+    "article": "61",
+    "module": "CnLaw.Semantics.Economic.MarketRegulation.AdministrativeMonopolySuperior",
+    "theorem": "CnLaw.Semantics.MarketRegulation.AdministrativeMonopolySuperior.defaultMechanismGap_three_state"
   }
 ]
