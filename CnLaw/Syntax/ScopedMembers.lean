@@ -130,6 +130,8 @@ a numbered item remain available to the provision's queries. -/
 structure GovernedClause (Action Detail : Type) where
   conditions : List (RoseTree (SelectedNode Detail))
   actions : List Action
+  /-- Keep qualifiers that modify the action phrase itself. -/
+  actionScope : RoseTree (SelectedNode Detail)
   target : RoseTree (SelectedNode Detail)
 
 inductive GovernedItem (Action Detail Open : Type) where
@@ -167,9 +169,11 @@ def SelectedNode.governedItem
     guard (!clauses.isEmpty)
     let parts ← clauses.mapM fun clause => do
       let (conditions, actions, target) ← SelectedNode.governedBranches acts clause
+      let actionScope ← clause.children[conditions.length]?
       guard (!target.children.isEmpty)
       return { conditions := conditions.map (·.map detail)
                actions := actions
+               actionScope := actionScope.map detail
                target := target.map detail }
     return .governed parts
   | _ => none

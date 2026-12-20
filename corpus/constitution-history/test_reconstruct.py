@@ -49,8 +49,8 @@ class HistoricalTexts(unittest.TestCase):
     def test_archive_addresses_do_not_treat_printed_items_as_paragraphs(self):
         from archive_addresses import addressable_editions
 
-        with self.assertRaisesRegex(ValueError, "article 67 has printed items"):
-            addressable_editions(67)
+        with self.assertRaisesRegex(ValueError, "article 89 has printed items"):
+            addressable_editions(89)
         for row in addressable_editions(30):
             self.assertEqual(len(row["paragraphs"]), 3)
             self.assertEqual(row["paragraphs"][0],
@@ -82,6 +82,32 @@ class HistoricalTexts(unittest.TestCase):
                 combined = [introduction, *items[:4], items[4] + items[5], *items[5:]]
                 with self.assertRaisesRegex(ValueError, "combined printed item 5"):
                     _numbered_congress_segments(combined, key, 62)
+
+    def test_standing_committee_powers_keep_versioned_item_addresses(self):
+        from archive_addresses import _numbered_congress_segments, sentence_source_evidence
+
+        editions = {row["edition"]: row for row in sentence_source_evidence(67)}
+        self.assertEqual(sum(len(row["numbered_groups"][0]["items"])
+                             for row in editions.values()), 127)
+        for row in article_evidence(67)["editions"]:
+            key, lines = row["edition"], row["paragraphs"]
+            with self.subTest(edition=key):
+                printed = editions[key]
+                self.assertEqual(printed["paragraphs"],
+                                 [{"address": "1", "sentences": ["".join(lines)]}])
+                self.assertEqual(printed["numbered_groups"],
+                                 [{"paragraph": "1", "sentence": 1, "items": lines[1:]}])
+                latest = key == "2018-03-11"
+                self.assertEqual(len(lines[1:]), 22 if latest else 21)
+                self.assertTrue(lines[11].startswith(
+                    "（十一）根据国家监察委员会主任的提请" if latest
+                    else "（十一）根据最高人民法院院长的提请"))
+                approval = lines[13 if latest else 12]
+                self.assertIn("，并且批准", approval)
+                broken = [*lines[:-1], lines[-2][:lines[-2].index("）") + 1] +
+                          lines[-1][lines[-1].index("）") + 1:]]
+                with self.assertRaisesRegex(ValueError, "malformed printed item"):
+                    _numbered_congress_segments(broken, key, 67)
 
     def test_committee_composition_printing_maps_to_four_legal_paragraphs(self):
         from archive_addresses import addressable_editions

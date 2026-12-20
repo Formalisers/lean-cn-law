@@ -15,23 +15,32 @@ def plain_sentences(text):
 _ITEM_HEADING = re.compile(r"^[（(][〇零一二三四五六七八九十百两0-9]+[）)]")
 
 
+_CONGRESS_LISTS = {
+    62: ("全国人民代表大会行使下列职权：", 15),
+    63: ("全国人民代表大会有权罢免下列人员：", 5),
+    67: ("全国人民代表大会常务委员会行使下列职权：", 21),
+}
+
+
+def _item_marker(ordinal):
+    digits = "〇一二三四五六七八九"
+    tens, units = divmod(ordinal, 10)
+    prefix = (digits[tens] if tens > 1 else "") + ("十" if tens else "")
+    return "（" + prefix + (digits[units] if units else "") + "）"
+
+
 def _numbered_congress_segments(paragraphs, edition, article):
     """Locate the printed list by its item markers, preserving internal punctuation."""
-    intro, base_count = {
-        62: ("全国人民代表大会行使下列职权：", 15),
-        63: ("全国人民代表大会有权罢免下列人员：", 5),
-    }[article]
+    intro, base_count = _CONGRESS_LISTS[article]
     if not paragraphs or paragraphs[0] != intro:
         raise ValueError(f"article {article} list introduction missing")
-    labels = ("一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
-              "十一", "十二", "十三", "十四", "十五", "十六")
     items = paragraphs[1:]
-    # Articles 41 and 42 of the 2018 amendment each inserted one item.
+    # The 2018 amendment inserted one supervisory-commission item in each list.
     expected = base_count + (edition == "2018-03-11")
     if len(items) != expected:
         raise ValueError(f"article {article} item coverage incomplete")
-    for ordinal, (label, text) in enumerate(zip(labels, items), 1):
-        marker = f"（{label}）"
+    for ordinal, text in enumerate(items, 1):
+        marker = _item_marker(ordinal)
         tail = "。" if ordinal == len(items) else "；"
         if not text.startswith(marker) or not text.endswith(tail):
             raise ValueError(f"article {article} malformed printed item {ordinal}")
@@ -44,7 +53,7 @@ def addressable_editions(article):
     rows = article_evidence(article)["editions"]
     for row in rows:
         paragraphs = row["paragraphs"] or []
-        if article in (62, 63):
+        if article in _CONGRESS_LISTS:
             head, printed = _numbered_congress_segments(paragraphs, row["edition"], article)
             row["printed_items"] = printed
             row["paragraphs"] = [head + "".join(printed)]
