@@ -1833,6 +1833,51 @@ structure RetainedSource (Edition : Type) (Component : Type u) (Value : Type) wh
   readingAt : Edition → Option ConceptReading
   evaluate : Edition → ClauseTree Component → Option Value
 
+/-- Construct an authored source from its declared address and the selected
+syntax. The independent edition text is checked by the corpus verifier. -/
+def RetainedSource.fromDeclaredTree {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (family : CnLaw.Edition.Family Edition)
+    (addressAt : Edition → Option (CnLaw.ArticleId × String))
+    (syntaxAt : RetainedNode Edition Component) (conclusion scopeNote : String)
+    (evaluate : Edition → ClauseTree Component → Option Value) :
+    RetainedSource Edition Component Value :=
+  ⟨fun edition =>
+    match (syntaxAt edition).join with
+    | none => none
+    | some tree => do
+      let reference ← family.reference? edition
+      let (article, paragraph) ← addressAt edition
+      let quotation := String.join ((ClauseTree.components tree).map SourceComponent.text)
+      return {
+        source := CnLaw.LawSource.SourceText.inEdition reference article paragraph quotation
+        methods := [.literal]
+        conclusion := conclusion
+        scopeNote := scopeNote },
+   evaluate⟩
+
+/-- A model query uses the selected node and authored reading. It does not
+construct a review projection or compare the text with an archive. -/
+def RetainedSource.declaredModelAt? {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (editions : List Edition) (source : RetainedSource Edition Component Value)
+    (syntaxAt : RetainedNode Edition Component) (edition : Edition) : Option (LegalModel Value) :=
+  match (syntaxAt edition).join with
+  | none => none
+  | some tree => do
+    guard (editions.contains edition)
+    let reading ← source.readingAt edition
+    let value ← source.evaluate edition tree
+    return ⟨reading, value⟩
+
+def ArticleSentence.declaredViewBinding? {Edition Value : Type} {Component : Type u}
+    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
+    (editions : List Edition) (source : RetainedSource Edition Component Value)
+    (syntaxAt : RetainedNode Edition Component) (edition : Edition) :
+    Option (RetainedSentenceBinding Value) :=
+  if editions.contains edition then
+    retainedTreeBinding? key family syntaxAt source.readingAt source.evaluate edition
+  else none
+
+
 def RetainedSource.fromHistory [DecidableEq Edition] (history : Versioned Edition Value) :
     RetainedSource Edition Component Value :=
   ⟨fun e => (history.ruleAt? e).map (·.reading), fun e _ => history.expectedAt? e⟩
@@ -3305,6 +3350,10 @@ syntax (name := articleSourceAddressInForce) withPosition(
   "|" &"S" ident &" source " num str (articleEditionScope)? (&"lineage" term:max)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
+syntax (name := articleDeclaredSourceModel) withPosition(
+  "|" &"S" ident &" source " num str term:max (articleEditionScope)? (&"lineage" term:max)?
+  colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
+
 syntax (name := articleSourceAtRoot) withPosition(
   "|" &"S" ident &" source " term:max (articleEditionScope)? (&"lineage" term:max)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
@@ -3833,7 +3882,16 @@ macro_rules
             insertions := insertions.push (← `( ($key, CnLaw.Edition.Family.reference? $family $start) ))
             let retained ← `(articleEditionScope| retained_from $start:term $[through $stop:term]?)
             normalized := (⟨normalized.raw.setArg idx (raw[idx].setArg 0 retained.raw)⟩ : TSyntax `articleSentenceSpec)
-      let authoredItem := normalized
+      let (authoredItem, sourceAddress) :
+          TSyntax `articleSentenceSpec × Option (TSyntax `num × TSyntax `str) ←
+        if normalized.raw.isOfKind `CnLaw.Syntax.articleDeclaredSourceModel then do
+          let args := normalized.raw.getArgs
+          unless args.size == 10 do
+            Macro.throwErrorAt normalized "unexpected declared source structure"
+          let sentence := Syntax.node normalized.raw.getHeadInfo `CnLaw.Syntax.articleSourceAtRoot
+            (args.extract 0 4 ++ args.extract 6 10)
+          pure (⟨sentence⟩, some (⟨args[4]!⟩, ⟨args[5]!⟩))
+        else pure (normalized, none)
       -- AI: Use the retained start as the candidate witness, not as proof
       -- of text identity. Explicit edition locators remain available.
       let authoredItem ←
@@ -3939,39 +3997,44 @@ macro_rules
           clauseCommands := clauseCommands.push (← `(def $retainedSyntax := $assembled))
           let history ← match history with
             | `(({ conclusion := $conclusion:str, scopeNote := $scope:str, value := $model:term })) => do
-              let article ← sourceArticle items mapping
-              -- Anchor the archive in the resolved family namespace. Never let
-              -- the sentence or its enclosing namespace shadow the index.
-              let registry := if retainedFamily == some family && explicitFamily.isNone then
-                  Name.mkSimple "articleEditionDefaults"
-                else family.getId
-              let [(owner, [])] ← Macro.resolveGlobalName registry |
-                Macro.throwErrorAt mapping "cannot resolve a unique edition registry"
-              let archive := mkCIdentFrom mapping (owner.getPrefix.str "articleSentenceIndex")
               let evaluate ← selectedEvaluator editions retainedSyntax words selected model
-              let resolved ← if let some n := article then
-                `(CnLaw.ArticleId.ordinary $n)
+              if let some (number, path) := sourceAddress then
+                `(RetainedSource.fromDeclaredTree $family
+                  (fun _ => some (CnLaw.ArticleId.ordinary $number, $path))
+                  $retainedSyntax $conclusion $scope $evaluate)
               else
-                -- Opaque legacy alternatives still require an explicit source.
-                for child in children do
-                  if let `(articleIndentedLine| | ([$_branches:term,*])) := child then
-                    Macro.throwErrorAt mapping "a versioned sentence needs an article source anchor"
-                let found := mkIdentFrom mapping (mapping.getId.str "printedArticle")
+                let article ← sourceArticle items mapping
+                -- Anchor the archive in the resolved family namespace. Never let
+                -- the sentence or its enclosing namespace shadow the index.
+                let registry := if retainedFamily == some family && explicitFamily.isNone then
+                    Name.mkSimple "articleEditionDefaults"
+                  else family.getId
+                let [(owner, [])] ← Macro.resolveGlobalName registry |
+                  Macro.throwErrorAt mapping "cannot resolve a unique edition registry"
+                let archive := mkCIdentFrom mapping (owner.getPrefix.str "articleSentenceIndex")
+                let resolved ← if let some n := article then
+                  `(CnLaw.ArticleId.ordinary $n)
+                else
+                  -- Opaque legacy alternatives still require an explicit source.
+                  for child in children do
+                    if let `(articleIndentedLine| | ([$_branches:term,*])) := child then
+                      Macro.throwErrorAt mapping "a versioned sentence needs an article source anchor"
+                  let found := mkIdentFrom mapping (mapping.getId.str "printedArticle")
+                  clauseCommands := clauseCommands.push (← `(
+                    private def $found := RetainedNode.printedArticle? $family $archive $editions $retainedSyntax))
+                  let resolved := mkIdentFrom mapping (mapping.getId.str "resolvedPrintedArticle")
+                  let expected ← match inferredArticle with
+                    | some previous => `(some $previous)
+                    | none => `(none)
+                  inferredArticle := some resolved
+                  clauseCommands := clauseCommands.push (← `(
+                    run_cmd emitInferredArticleId $(quote resolved.getId) $found $expected))
+                  `($resolved)
+                let locations := mkIdentFrom mapping (mapping.getId.str "printedLocations")
                 clauseCommands := clauseCommands.push (← `(
-                  private def $found := RetainedNode.printedArticle? $family $archive $editions $retainedSyntax))
-                let resolved := mkIdentFrom mapping (mapping.getId.str "resolvedPrintedArticle")
-                let expected ← match inferredArticle with
-                  | some previous => `(some $previous)
-                  | none => `(none)
-                inferredArticle := some resolved
-                clauseCommands := clauseCommands.push (← `(
-                  run_cmd emitInferredArticleId $(quote resolved.getId) $found $expected))
-                `($resolved)
-              let locations := mkIdentFrom mapping (mapping.getId.str "printedLocations")
-              clauseCommands := clauseCommands.push (← `(
-                run_cmd emitPrintedLocations $(quote locations.getId) (printedLocations $family $archive $resolved $retainedSyntax $editions)))
-              `(RetainedSource.fromResolvedPrints $family $resolved $locations $conclusion $scope
-                  (RetainedSource.fromPrintedTree $family $archive $resolved $retainedSyntax $conclusion $scope $evaluate))
+                  run_cmd emitPrintedLocations $(quote locations.getId) (printedLocations $family $archive $resolved $retainedSyntax $editions)))
+                `(RetainedSource.fromResolvedPrints $family $resolved $locations $conclusion $scope
+                    (RetainedSource.fromPrintedTree $family $archive $resolved $retainedSyntax $conclusion $scope $evaluate))
             | _ =>
               if subjectGroup.isSome then
                 `(RetainedSource.forGrammar $retainedSyntax $history)
@@ -3991,28 +4054,39 @@ macro_rules
           clauseCommands := clauseCommands.push (← `(
             set_option maxRecDepth 4096 in
             run_cmd validateRetainedSyntaxReferences $key $family $editions $retainedSyntax))
-          let coverage := mkIdentFrom mapping (mapping.getId.str "retainedCoverageProof")
-          -- This bound is local to elaborating a single closed equality.
-          -- Full multi-edition compilations can include longer, heavily annotated sentences.
-          -- This does not change the tested property, accepted axioms, or audit budget.
-          clauseCommands := clauseCommands.push (← `(
-            set_option maxRecDepth 4096 in
-            set_option maxHeartbeats 900000 in
-            @[legal_auxiliary "AI: reuse one kernel-checked retained coverage proof"]
-            private theorem $coverage :
-                ArticleSentence.retainedCoverage $key $family $editions $retainedSource $retainedSyntax =
-                  true := by decide +kernel))
-          clauseCommands := clauseCommands.push (← `(
-            def $binding :=
-              ArticleSentence.checkedRetainedSourceFor $key $family $editions $retainedSource $retainedSyntax $coverage))
+          let modelIn := mkIdentFrom mapping (mapping.getId.str "modelInEdition")
+          if sourceAddress.isSome then
+            clauseCommands := clauseCommands.push (← `(
+              def $binding :=
+                ArticleSentence.declaredViewBinding? $key $family $editions $retainedSource $retainedSyntax))
+            clauseCommands := clauseCommands.push (← `(
+              def $modelAt := RetainedSource.declaredModelAt? $editions $retainedSource $retainedSyntax))
+            clauseCommands := clauseCommands.push (← `(
+              def $modelIn (edition : CnLaw.Edition.Selection $editions)
+                  (available : ($modelAt edition.val).isSome = true := by decide +kernel) :=
+                ($modelAt edition.val).get available))
+          else
+            let coverage := mkIdentFrom mapping (mapping.getId.str "retainedCoverageProof")
+            -- This bound is local to elaborating a single closed equality.
+            -- Full multi-edition compilations can include longer, heavily annotated sentences.
+            -- This does not change the tested property, accepted axioms, or audit budget.
+            clauseCommands := clauseCommands.push (← `(
+              set_option maxRecDepth 4096 in
+              set_option maxHeartbeats 900000 in
+              @[legal_auxiliary "AI: reuse one kernel-checked retained coverage proof"]
+              private theorem $coverage :
+                  ArticleSentence.retainedCoverage $key $family $editions $retainedSource $retainedSyntax =
+                    true := by decide +kernel))
+            clauseCommands := clauseCommands.push (← `(
+              def $binding :=
+                ArticleSentence.checkedRetainedSourceFor $key $family $editions $retainedSource $retainedSyntax $coverage))
+            clauseCommands := clauseCommands.push (← `(
+              def $modelAt := fun edition => ($binding edition).map RetainedSentenceBinding.model))
+            clauseCommands := clauseCommands.push (← `(
+              def $modelIn := fun edition =>
+                ArticleSentence.checkedRetainedModelAt $key $family $editions $retainedSource $retainedSyntax edition $coverage))
           clauseCommands := clauseCommands.push (← `(
             def $view := fun edition => ($binding edition).map RetainedSentenceBinding.view))
-          clauseCommands := clauseCommands.push (← `(
-            def $modelAt := fun edition => ($binding edition).map RetainedSentenceBinding.model))
-          let modelIn := mkIdentFrom mapping (mapping.getId.str "modelInEdition")
-          clauseCommands := clauseCommands.push (← `(
-            def $modelIn := fun edition =>
-              ArticleSentence.checkedRetainedModelAt $key $family $editions $retainedSource $retainedSyntax edition $coverage))
           let occurrences := mkIdentFrom mapping (mapping.getId.str "termOccurrencesAt")
           clauseCommands := clauseCommands.push (← `(
             def $occurrences := ArticleSentence.retainedTermEntries $family $windows $retainedSyntax $view))
