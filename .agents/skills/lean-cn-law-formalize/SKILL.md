@@ -57,7 +57,7 @@ description: "Lean 4 法条形式化建模与旧模型迁移、漏洞反例证�
 - **按法、按条限定作用域**：除非制定法明文转致，**严禁将异义术语合并为单一全局共享类型或谓词**；应限定在所属法律与专题命名空间下并在映射文档注明定义条文与版本。
 - **新建或迁移 `CnLaw/Semantics/` 前，先读两处**：
   1. **架构与法源关联细则（按需全文）**：[`semantics-architecture-ref.md`](semantics-architecture-ref.md)（与 [语料版本与内核架构参考](../../../docs/corpus-and-kernel-internals.md#法源解释与模型关联) 同步）。新增或修改的 Semantics 模块必须通过 `check_semantics_conformance.py --base` 六项硬门禁：
-     - 实质模型的解释与法源从所属树节点派生，不在树外手写第二次登记；只有必须维护未迁移模块时，才查阅参考文档的旧接口兼容细则；
+     - 实质模型的解释与法源从所属树节点派生，不在树外手写第二次登记；只有必须维护未迁移模块时，才查阅参考文档的旧接口兼容细则。新架构生产文件不得直接或间接导入旧模型文件。运行 [全仓导入检查](../../../scripts/verification/check_architecture_imports.py)，旧依赖登记只减不增；语料核对与测试单独运行。
      - 条号使用显式 `ArticleId.ordinary` / `.inserted` / `.dotted` / `.body`，禁止旧 `⟨n, s⟩`（`ArticleId.mk`）、已弃用的 `ArticleKey` / `ArticleId.numbered` 与 `DatedReference`；
      - 有限法律枚举显式标注 `@[legal_action]` 或 `@[legal_non_action]`，沿用旧动作枚举时保留其唯一适配器与 `EnumerationMapping`；新树上入口由条文本身定义动作，需要复用时明确引用定义出处，不把同名动作全局合并；
      - 版次和时效使用注册法源、树上的沿用范围及真实改动节点；树接口统一生成登记，不手写各版模型，也不跨文件复制裸法源声明；

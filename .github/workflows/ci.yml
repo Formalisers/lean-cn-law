@@ -289,7 +289,10 @@ jobs:
           else
             run_proofs
           fi
-          if [[ "$GITHUB_EVENT_NAME" != push ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 scripts/verification/check_architecture_imports.py
+          else
+            python3 scripts/verification/check_architecture_imports.py --base "$base"
             python3 scripts/check_semantics_conformance.py --base "$base"
           fi
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then

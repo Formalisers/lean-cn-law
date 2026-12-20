@@ -1,0 +1,41 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from verification.check_architecture_imports import check_imports, module_roles
+
+
+class ArchitectureImports(unittest.TestCase):
+    def test_model_comments_and_type_only_dependencies(self):
+        law = Path("CnLaw/Semantics/Example/Article.lean")
+        self.assertEqual(module_roles(law, "-- formalized_article example\n@[simp] def outside := 1"),
+                         (False, True))
+        self.assertEqual(module_roles(law, "formalized_article example where"), (True, False))
+        self.assertEqual(module_roles(law, 'structure Evidence where\n  key : Nat'),
+                         (False, False))
+
+    def test_legacy_import_cannot_be_hidden_in_a_shared_module(self):
+        graph = {"Article": {"Shared", "Types"}, "Shared": {"Older"}, "Types": set(), "Older": set()}
+        fixture = {"modern": ["Article"], "reachable": {}, "direct": {}}
+        with self.assertRaisesRegex(ValueError, r"Legacy dependency: Article.*Shared.*Older"):
+            check_imports(graph, {"Article"}, {"Older"}, fixture)
+
+        graph["Shared"] = set()
+        self.assertEqual(check_imports(graph, {"Article"}, {"Older"}, fixture), (1, 0))
+
+    def test_existing_indirect_import_does_not_allow_a_new_direct_import(self):
+        graph = {"Article": {"Shared"}, "Shared": {"Older"}, "Older": set()}
+        frozen = {"modern": ["Article"], "reachable": {"Article": ["Older"]},
+                  "direct": {"Shared": ["Older"]}}
+        self.assertEqual(check_imports(graph, {"Article"}, {"Older"}, frozen), (1, 1))
+        graph["Article"].add("Older")
+        with self.assertRaisesRegex(ValueError, r"New legacy import: Article.*Older"):
+            check_imports(graph, {"Article"}, {"Older"}, frozen)
+
+    def test_formalized_module_cannot_lose_its_tree(self):
+        graph = {"Article": set()}
+        frozen = {"modern": ["Article"], "reachable": {}, "direct": {}}
+        with self.assertRaisesRegex(ValueError, "has lost its authored tree"):
+            check_imports(graph, set(), {"Article"}, frozen)
