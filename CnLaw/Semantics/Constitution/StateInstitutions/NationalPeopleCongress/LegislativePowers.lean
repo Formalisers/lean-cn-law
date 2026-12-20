@@ -33,7 +33,10 @@ open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 /-! ## 第62条第1—3项：立法及监督职权 -/
 
 /-- 此处识别本条明列的职权主体。第67条另行规定常委会的监督权；议案是否属于基本法律须另行认定。 -/
-@[legal_model] def holder (_ : Function) : Option OrgId := some CongressPowers.current.expected.1
+@[legal_model] def legislativePowerHolder (_ : Function) : Option OrgId := some CongressPowers.current.expected.1
+
+@[deprecated legislativePowerHolder (since := "2026-12-20"), legal_auxiliary "旧查询入口转发到正式条文派生模型"]
+abbrev holder : Function → Option OrgId := legislativePowerHolder
 
 
 @[legal_model] def legislativeFunctionsModelBinding :=
@@ -42,7 +45,7 @@ open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
       conclusion := "全国人大修改宪法、监督实施，并制定修改基本法律。"
       scopeNote := "基本法律性质和具体程序须另查。"
       supporting := [⟨(constitutionFamily.source .amended2018 62 "1.2" "（二）监督宪法的实施；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.3" "（三）制定和修改刑事、民事、国家机构的和其他的基本法律；"),.relatedProvision,"同一判断所涉独立条文。"⟩] }
-    ((holder))
+    ((legislativePowerHolder))
 
 /-! ## 第64条：修宪提议与不同议案的表决（第一款法源复用） -/
 

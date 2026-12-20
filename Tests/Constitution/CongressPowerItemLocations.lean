@@ -71,10 +71,10 @@ private def locations62 (n : Nat) := (List.range n).map (fun i => s!"1.{i+1}")
     (·.provision.paragraph == "1.7")
 
 #guard Personnel.selectionItem7.expected == [⟨npcOrgId,.elect,.supervisionDirector,none⟩]
-#guard Personnel.removal .supervisionDirector == ⟨npcOrgId,.remove,.supervisionDirector,none⟩
+#guard Personnel.removalForOffice .supervisionDirector == ⟨npcOrgId,.remove,.supervisionDirector,none⟩
 #guard !(Personnel.selectionItem8.expected.contains ⟨npcOrgId,.elect,.supervisionDirector,none⟩)
 #guard (Personnel.selectionItem5.expected.length,Personnel.selectionItem6.expected.length) == (7,2)
-#guard ListedPowers.otherPower npcOrgId "matter" none == .undetermined
+#guard ListedPowers.residualPower npcOrgId "matter" none == .undetermined
 
 -- 独立抽取核对 2018 年的职权清单。实际表决和任免另需个案证据。
 private def extracted62 := CnLawNational.N.Constitution.S001.i_134.rules
@@ -87,15 +87,15 @@ private def extracted62 := CnLawNational.N.Constitution.S001.i_134.rules
 
 -- Each provision keeps its own authority conditions. Evidence for the premier's
 -- nomination does not satisfy the president's or the CMC chair's route.
-#guard (Personnel.selection .premier).nominationEvidence
+#guard (Personnel.selectionForOffice .premier).nominationEvidence
   (fun source => if source == .premier then .established else .undetermined) == .undetermined
-#guard (Personnel.selection .vicePremier).nominationEvidence
+#guard (Personnel.selectionForOffice .vicePremier).nominationEvidence
   (fun source => if source == .premier then .established else .undetermined) == .established
-#guard (Personnel.selection .militaryMember).nominationEvidence
+#guard (Personnel.selectionForOffice .militaryMember).nominationEvidence
   (fun source => if source == .premier then .established else .undetermined) == .undetermined
-#guard ListedPowers.listed npcOrgId .change .standingCommitteeDecision .undetermined == .undetermined
-#guard ListedPowers.listed npcscOrgId .change .standingCommitteeDecision .established == .negated
-#guard ListedPowers.listed npcOrgId .change .stateBudget .established == .negated
+#guard ListedPowers.listedPower npcOrgId .change .standingCommitteeDecision .undetermined == .undetermined
+#guard ListedPowers.listedPower npcscOrgId .change .standingCommitteeDecision .established == .negated
+#guard ListedPowers.listedPower npcOrgId .change .stateBudget .established == .negated
 
 -- 保持公开机关接口，并与正式树的当版主体核对。
 #guard Congress.Function.electSupervisionDirector.holder == npcOrgId
@@ -116,7 +116,7 @@ private def independentListedPairs :=
         let expected :=
           if actor != npcOrgId || !independentListedPairs.contains (action, subject) then .negated
           else if subject == .standingCommitteeDecision then evidence else .established
-        ListedPowers.listed actor action subject evidence == expected
+        ListedPowers.listedPower actor action subject evidence == expected
 
 -- A compiled constructor must be bound to the real printed edition. A wrong
 -- digest or unlicensed use of Article 62 for the removal action yields no proof.
@@ -145,3 +145,26 @@ private def independentListedPairs :=
     [{ source with full := { paragraph with quotation := paragraph.quotation ++ "另句。" }}]
   unless wrongDigest.isEmpty && wrongPrint.isEmpty do
     throwError "Unpinned or mismatched quotations supplied constructor coverage"
+
+-- 保留旧签名和定义等价性，生产调用经新入口读取同一条文模型。
+set_option linter.deprecated false in
+example : Personnel.selection = Personnel.selectionForOffice := rfl
+
+set_option linter.deprecated false in
+example : Personnel.removal = Personnel.removalForOffice := rfl
+
+set_option linter.deprecated false in
+example : ListedPowers.listed = ListedPowers.listedPower := rfl
+
+set_option linter.deprecated false in
+example :
+    ListedPowers.listed (actor := npcOrgId) (action := .change)
+      (subject := .standingCommitteeDecision) (impropriety := .established) =
+    ListedPowers.listedPower npcOrgId .change .standingCommitteeDecision .established := rfl
+
+set_option linter.deprecated false in
+example {Matter : Type} :
+    ListedPowers.otherPower (Matter := Matter) = ListedPowers.residualPower (Matter := Matter) := rfl
+
+set_option linter.deprecated false in
+example : LegislativePowers.holder = LegislativePowers.legislativePowerHolder := rfl

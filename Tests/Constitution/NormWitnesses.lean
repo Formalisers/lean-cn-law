@@ -538,7 +538,7 @@ def presidencyNormRegressions (constitution : CnLawNormVerify.Snapshot)
       t.kind == .other && t.who == "中华人民共和国主席、副主席" && t.cond.isEmpty &&
       t.what == "每届任期同全国人民代表大会每届任期相同" && t.quote == termCeilingBinding.quotation && termCeilingBinding.expected == none)
     return e.who == "全国人民代表大会" && [Personnel.Office.president,.vicePresident].all fun o =>
-      (Personnel.selection o).actor == npcOrgId && (Personnel.selection o).action == .elect
+      (Personnel.selectionForOffice o).actor == npcOrgId && (Personnel.selectionForOffice o).action == .elect
   let continuingText (text sep : String) := Id.run do
     let paths := [(81,"1","第八十一条"),(82,"1","第八十二条"),(82,"2",""),(83,"1","第八十三条"),
       (84,"1","第八十四条"),(84,"2",""),(84,"3","")]
@@ -1412,20 +1412,20 @@ private def families : List (String × String × List Office) :=
    ("（九）", "（六）", [.procuratorGeneral])]
 
 #guard families.all fun (pick, dismiss, offices) =>
-  (source 62).agreesWith (powers pick) (offices.map selection) == some true &&
-  (source 63).agreesWith (powers dismiss) (offices.map removal) == some true
+  (source 62).agreesWith (powers pick) (offices.map selectionForOffice) == some true &&
+  (source 63).agreesWith (powers dismiss) (offices.map removalForOffice) == some true
 
-#guard (source 62).agreesWith (project "（五）" .premier) (selection .premier) = some true ∧
-    (source 62).agreesWith (project "（七）" .supervisionDirector) (selection .supervisionDirector) = some true ∧
-    (source 63).agreesWith (project "（二）" .premier) (removal .premier) = some true ∧
-    (source 63).agreesWith (project "（四）" .supervisionDirector) (removal .supervisionDirector) = some true
+#guard (source 62).agreesWith (project "（五）" .premier) (selectionForOffice .premier) = some true ∧
+    (source 62).agreesWith (project "（七）" .supervisionDirector) (selectionForOffice .supervisionDirector) = some true ∧
+    (source 63).agreesWith (project "（二）" .premier) (removalForOffice .premier) = some true ∧
+    (source 63).agreesWith (project "（四）" .supervisionDirector) (removalForOffice .supervisionDirector) = some true
 
 #guard (source 62).agreesWith (project "（五）" .premier)
-    {selection .premier with nomination := some .premier} = some false ∧
-    (source 62).agreesWith (project "（五）" .premier) {selection .premier with action := .elect} = some false ∧
+    {selectionForOffice .premier with nomination := some .premier} = some false ∧
+    (source 62).agreesWith (project "（五）" .premier) {selectionForOffice .premier with action := .elect} = some false ∧
     (source 63).agreesWith (project "（四）" .supervisionDirector)
-      {removal .supervisionDirector with actor := npcscOrgId} = some false ∧
-    (source 62).agreesWith (project "（七）" .premier) (selection .premier) = none
+      {removalForOffice .supervisionDirector with actor := npcscOrgId} = some false ∧
+    (source 62).agreesWith (project "（七）" .premier) (selectionForOffice .premier) = none
 
 -- Item 5 retains the nomination inside what. Its separate condition list is empty.
 #guard (source 62).decode (fun rules => do
@@ -1439,14 +1439,14 @@ private def withDecisionText (text : String) (rules : List Norm) :=
 
 #guard (source 62).decode (fun rs => project "（五）" .premier
     (withDecisionText "根据国务院总理的提名，决定国务院总理的人选" rs)) =
-      some {selection .premier with nomination := some .premier}
+      some {selectionForOffice .premier with nomination := some .premier}
 #guard (source 62).decode (fun rs => project "（五）" .premier
     (withDecisionText "决定国务院总理的人选" rs)) = none
 
 private def changedPremierAgrees (edit : Norm → Norm) : Option Bool := do
   let actual ← (source 62).decode fun rules => project "（五）" .premier
     (rules.map fun r => if r.quote.startsWith "（五）" then edit r else r)
-  return decide (actual = selection .premier)
+  return decide (actual = selectionForOffice .premier)
 
 #guard changedPremierAgrees id = some true
 #guard changedPremierAgrees (fun r => {r with cond := ["新增前提"]}) = none
@@ -1455,9 +1455,9 @@ private def changedPremierAgrees (edit : Norm → Norm) : Option Bool := do
 
 private def wrongEdition := lookup ⟨.registered constitution.law, "2004-03-14", ⟨62, 0⟩, "1"⟩ constitution
 example : wrongEdition = .unavailableEdition := rfl
-example : wrongEdition.agreesWith (project "（五）" .premier) (selection .premier) = none := rfl
+example : wrongEdition.agreesWith (project "（五）" .premier) (selectionForOffice .premier) = none := rfl
 
-example : (selection .premier).nominationEvidence (fun _ => .undetermined) = .undetermined := by
+example : (selectionForOffice .premier).nominationEvidence (fun _ => .undetermined) = .undetermined := by
   decide +kernel
 
 #guard (source 62).decode (fun rs => powers "（五）"
@@ -1482,7 +1482,7 @@ private def quoteTrial (replacement : Option String) : Option (Bool × Bool) := 
     if r.quote.startsWith "（七）" then {r with quote := replacement.getD r.quote} else r
   let [r] := updated.filter (fun n => n.quote.startsWith "（七）") | none
   let p ← project "（七）" .supervisionDirector updated
-  return (decide (p = selection .supervisionDirector), r.quote == expected)
+  return (decide (p = selectionForOffice .supervisionDirector), r.quote == expected)
 
 #guard oldLine = some "（七）选举最高人民法院院长；"
 #guard currentLine = some "（七）选举国家监察委员会主任；"

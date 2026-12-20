@@ -26,9 +26,13 @@ open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 
 /-- 第10至15项明列职权。第12项要求对象确为常委会的决定，其是否不适当另行认定。
 对 actor、action、subject 联合匹配；仅对常委会决定这个对象行使改变或撤销权时才使用不适当事实，其它明列事项按各自行为判断。 -/
-@[legal_model] def listed (actor : OrgId) (action : Action) (subject : Subject)
+@[legal_model] def listedPower (actor : OrgId) (action : Action) (subject : Subject)
     (impropriety : FactStatus) : FactStatus :=
   CongressPowers.current.expected.2.2.2.2.2.2.2.2 actor action subject impropriety
+
+@[deprecated listedPower (since := "2026-12-20"), legal_auxiliary "旧查询入口转发到正式条文派生模型"]
+abbrev listed (actor : OrgId) (action : Action) (subject : Subject)
+    (impropriety : FactStatus) : FactStatus := listedPower actor action subject impropriety
 
 
 @[legal_model] def listedFunctionsModelBinding :=
@@ -37,7 +41,7 @@ open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
       conclusion := "计划预算审查批准、常委会不适当决定的改变撤销、行政区建置及特别行政区制度、战争和平决定分列。"
       scopeNote := "各项行为与对象分别核对；不适当为外部认定。"
       supporting := [⟨(constitutionFamily.source .amended2018 62 "1.11" "（十一）审查和批准国家的预算和预算执行情况的报告；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.12" "（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.13" "（十三）批准省、自治区和直辖市的建置；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.14" "（十四）决定特别行政区的设立及其制度；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.15" "（十五）决定战争和和平的问题；"),.relatedProvision,"同一判断所涉独立条文。"⟩] }
-    ((listed))
+    ((listedPower))
 
 /-! ## 正式条文树的各项职权对照 -/
 @[legal_auxiliary "穷尽表示动作的有限输入集合，并非每项职权"]
@@ -50,11 +54,15 @@ theorem actionUniverse_complete (a : Action) : a ∈ actionUniverse := by cases 
 
 /-- 第16项要求有权主体就该具体事项是否应由最高国家权力机关行使作出认定；缺少认定时职权依据待定。
 basis 是针对具体 matter 的外部依据评估；即使机关为人大，缺少依据仍不会从第16项自动产生具体权力。 -/
-@[legal_model] def otherPower {Matter : Type} (actor : OrgId) (matter : Matter)
+@[legal_model] def residualPower {Matter : Type} (actor : OrgId) (matter : Matter)
     (basis : Option (Matter → FactStatus)) : FactStatus :=
   let other : ComparisonConditions.Residual Matter :=
     .explicit (fun m => (basis.map (fun assess => assess m)).getD .undetermined)
   (FactStatus.ofBool (actor == CongressPowers.current.expected.1)).and (other.assess .negated matter)
+
+@[deprecated residualPower (since := "2026-12-20"), legal_auxiliary "旧查询入口转发到正式条文派生模型"]
+abbrev otherPower {Matter : Type} (actor : OrgId) (matter : Matter)
+    (basis : Option (Matter → FactStatus)) : FactStatus := residualPower actor matter basis
 
 
 @[legal_model] def residualPowerModelBinding :=
@@ -62,6 +70,6 @@ basis 是针对具体 matter 的外部依据评估；即使机关为人大，缺
     { source := (constitutionFamily.source .amended2018 62 "1.16" "（十六）应当由最高国家权力机关行使的其他职权。"), methods := [.literal]
       conclusion := "全国人大行使应当由最高国家权力机关行使的其他职权。"
       scopeNote := "其他事项是否应属最高国家权力机关须有依据，缺证待定。" }
-    (((fun actor matter basis => otherPower (Matter := _root_.Unit) actor matter basis)))
+    (((fun actor matter basis => residualPower (Matter := _root_.Unit) actor matter basis)))
 
 end CnLaw.Semantics.Constitution.ListedPowers

@@ -65,8 +65,11 @@ private def coveredOfficeRoute (routes : List Power)
         covers office (officeUniverse_complete office))
 
 /-- 既有全域入口读取第六十二条 2018 年版的树模型。 -/
-@[legal_model] def selection : Office → Power :=
+@[legal_model] def selectionForOffice : Office → Power :=
   coveredOfficeRoute selectionRoutes selectionHasOffice
+
+@[deprecated selectionForOffice (since := "2026-12-20"), legal_auxiliary "旧查询入口转发到正式条文派生模型"]
+abbrev selection : Office → Power := selectionForOffice
 
 /-- 外部认定须对应指定提名人及本次人选。此处核验提名条件，任命最终效力另行判断。
 有提名者时核对相应外部认定，没有本条明列提名条件时不增造该事实要求；不判断其他任职手续。 -/
@@ -81,7 +84,7 @@ private def selectionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.Sour
       supporting := [⟨(constitutionFamily.source .amended2018 62 "1.5" "（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.6" "（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.7" "（七）选举国家监察委员会主任；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.8" "（八）选举最高人民法院院长；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.9" "（九）选举最高人民检察院检察长；"),.relatedProvision,"同一判断所涉独立条文。"⟩] }
 
 @[legal_model] def selectionRouteModelBinding :=
-  CnLaw.LegalModel.mk selectionReading (selection, Power.nominationEvidence)
+  CnLaw.LegalModel.mk selectionReading (selectionForOffice, Power.nominationEvidence)
 
 /-! ## 第63条第1—6项：罢免职务 -/
 
@@ -97,8 +100,11 @@ private theorem removalHasOffice :
   decide +kernel
 
 /-- 2018 年罢免职务查询使用同一正式条文树。 -/
-@[legal_model] def removal : Office → Power :=
+@[legal_model] def removalForOffice : Office → Power :=
   coveredOfficeRoute removalItemRoutes.flatten removalHasOffice
+
+@[deprecated removalForOffice (since := "2026-12-20"), legal_auxiliary "旧查询入口转发到正式条文派生模型"]
+abbrev removal : Office → Power := removalForOffice
 
 @[legal_model] def removalRouteModelBinding :=
   CnLaw.LegalModel.mk
@@ -106,6 +112,6 @@ private theorem removalHasOffice :
       conclusion := "全国人大有权罢免各项所列职务。"
       scopeNote := "本条未列提名条件，其他程序法源另查。"
       supporting := [⟨(editionFamily.source .amended2018 63 "1.2" "（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(editionFamily.source .amended2018 63 "1.3" "（三）中央军事委员会主席和中央军事委员会其他组成人员；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(editionFamily.source .amended2018 63 "1.4" "（四）国家监察委员会主任；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(editionFamily.source .amended2018 63 "1.5" "（五）最高人民法院院长；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(editionFamily.source .amended2018 63 "1.6" "（六）最高人民检察院检察长。"),.relatedProvision,"同一判断所涉独立条文。"⟩] }
-    ((removal))
+    ((removalForOffice))
 
 end CnLaw.Semantics.Constitution.Personnel
