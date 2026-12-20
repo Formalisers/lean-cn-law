@@ -9,7 +9,6 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSoverei
 
 namespace CnLaw.Semantics.Constitution.CongressStatus
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature powerOrgans)
 
 formalized_article article57
@@ -77,9 +76,10 @@ formalized_article article57
           model_word identification : NKind := .definition =>
             { explanation := "明定常设机关的身份。", value := .term identification }
       | PROPN "全国人民代表大会常务委员会" export_term npcscTerm =>
-          model_word committee : OrgRef := (.organization npcscIdentity.expected) =>
-            { explanation := "沿用已有全国人大常委会标识。", value := .term committee }
+          model_word committeeInstitution : TemporalOrganization := ⟨⟨"cn-npcsc"⟩⟩ =>
+            { explanation := "沿用已有全国人大常委会标识。", value := .term committeeInstitution }
       , { formalization := fun node =>
+          model_phrase root_field committee : OrgRef := (.organization standing.committeeInstitution.id) =>
           model_phrase root_field relation :
             (PropertyAttribution OrgRef (NKind × ObjectId × ObjectId × OrgRef)) :=
             ⟨standing.committee, standing.identification, standing.permanent, standing.organ,
@@ -95,6 +95,9 @@ import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 import CnLawNational.N.Constitution.S001.Part001
 open CnLaw CnLaw.Organization CnLaw.Semantics.Constitution CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.CongressStatus
+#guard standing.committeeInstitution.id.key == "cn-npcsc"
+#guard standing.committee == .organization standing.committeeInstitution.id
+
 private def rows57 := article57.reviewProjection.sentences
 #guard rows57.length == 12
 #guard (rows57.map (·.source.provision.edition)).eraseDups.length == 6

@@ -8,16 +8,12 @@ import CnLaw.Kernel.RulePair
 import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
-import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
-import CnLaw.Semantics.Shared.LegalIdentityRelations
-import CnLaw.Semantics.Shared.Qualifiers
-import CnLaw.Semantics.Shared.ReviewVocabulary
 
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 
 namespace CnLaw.Semantics.Constitution.StateInstitutions
-open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
+open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
@@ -127,9 +123,9 @@ formalized_article article2
     -- AI 层级原文：名词短语｜全国人民代表大会和地方各级人民代表大会
     | NOUN
       | PROPN "全国人民代表大会" export_term npcTerm =>
-          model_word root_field npc : CnLaw.Organization.OrgRef := (.organization npcOrgId) =>
+          model_word npcInstitution : TemporalOrganization := ⟨⟨"cn-npc"⟩⟩ =>
             { explanation := "全国人民代表大会是具名中央机关；「全国人民代表大会」沿用既有机关身份。"
-              value := .term npc
+              value := .term npcInstitution
               scopeFacets := [⟨"机关身份", "只引用既有机关标识，不在此核查某一届组成或现实记录。"⟩] }
       | CCONJ "和" []
       -- AI 层级原文：名词短语｜地方各级人民代表大会
@@ -165,6 +161,7 @@ formalized_article article2
                 (.organizationType powerOrgans.localCongressHead) => node }
       , { description := "「是」界定机关范围。两类人大同为人民行使国家权力的机关，不据此断定个案发生或合法。"
           formalization := fun node =>
+            model_phrase root_field npc : OrgRef := (.organization powerOrgans.npcInstitution.id) =>
             model_phrase root_field exercise : (MediatedAction OrgRef) :=
               ⟨powerOrgans.actor, powerOrgans.action, powerOrgans.statePower,
                 [powerOrgans.npc, powerOrgans.localCongress]⟩ =>
@@ -585,7 +582,8 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
 open CnLaw.Semantics.Constitution.StateInstitutions in
 #guard !(prohibitUndermine.applicableSystemReading ⟨"unrelated-object-kind"⟩ none).isSome
 open CnLaw.Semantics.Constitution.StateInstitutions in
-#guard powerOrgans.organs.contains (.organization CnLaw.Semantics.OrganizationAuthority.npcOrgId)
+#guard powerOrgans.npcInstitution.id.key == "cn-npc" &&
+  powerOrgans.organs.contains (.organization CnLaw.Semantics.OrganizationAuthority.npcOrgId)
 open CnLaw.Semantics.Constitution.StateInstitutions in
 #guard !powerOrgans.organs.contains (.organization CnLaw.Semantics.OrganizationAuthority.stateCouncilOrgId)
 open CnLaw.Semantics.Constitution.StateInstitutions in
