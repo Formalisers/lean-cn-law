@@ -94,3 +94,24 @@ private def extracted62 := CnLawNational.N.Constitution.S001.i_134.rules
 #guard ListedPowers.listed npcOrgId .change .standingCommitteeDecision .undetermined == .undetermined
 #guard ListedPowers.listed npcscOrgId .change .standingCommitteeDecision .established == .negated
 #guard ListedPowers.listed npcOrgId .change .stateBudget .established == .negated
+
+-- 保持公开机关接口，并与正式树的当版主体核对。
+#guard Congress.Function.electSupervisionDirector.holder == npcOrgId
+#guard (CongressPowers.powers.modelAt .amended2018).any fun model =>
+  model.expected.1 == Congress.Function.electSupervisionDirector.holder
+
+-- 用迁移前保留的短语配对检查查询在整个有限输入域的结果。
+private def independentListedPairs :=
+  [ListedPowers.listedPairsItem10Mapping.entries, ListedPowers.listedPairsItem11Mapping.entries,
+   ListedPowers.listedPairsItem12Mapping.entries, ListedPowers.listedPairsItem13Mapping.entries,
+   ListedPowers.listedPairsItem14Mapping.entries, ListedPowers.listedPairsItem15Mapping.entries]
+    |>.flatten |>.flatMap Prod.snd
+
+#guard [npcOrgId, npcscOrgId].all fun actor =>
+  ListedPowers.actionUniverse.all fun action =>
+    ListedPowers.listedSubjectTerms.expected.all fun subject =>
+      [FactStatus.established, .negated, .undetermined].all fun evidence =>
+        let expected :=
+          if actor != npcOrgId || !independentListedPairs.contains (action, subject) then .negated
+          else if subject == .standingCommitteeDecision then evidence else .established
+        ListedPowers.listed actor action subject evidence == expected

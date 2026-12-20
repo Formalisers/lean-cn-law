@@ -5,9 +5,23 @@ import Lean.Meta.PPGoal
 
 open Lean CnLaw CnLaw.LawSource CnLaw.LegalModel
 
+/-- 直接读取已命名模型的 expected 时保留模型依赖。穿过元组选择器时仍保留
+该边界，避免只为发现引用而求值已核验的整棵版次树。 -/
+private partial def namedExpectedModel? (value : Expr) : Option Name :=
+  match value with
+  | .proj ``LegalModel 1 receiver => receiver.constName?
+  | .proj ``Prod _ receiver => namedExpectedModel? receiver
+  | _ =>
+    let getLast := value.getAppArgs.back?
+    if value.isAppOf ``LegalModel.expected then getLast.bind Expr.constName?
+    else if value.isAppOf ``Prod.fst || value.isAppOf ``Prod.snd then
+      getLast.bind namedExpectedModel?
+    else none
+
 /-- 消去实际可计算的字段投影，但不展开法律计算本身。版本参数从
 (Reading × parameters).2 取得时，不应将被丢弃的 Reading 计为判断依赖。 -/
 private partial def judgmentReferences (value : Expr) : MetaM (Array Name) := do
+  if let some model := namedExpectedModel? value then return #[model]
   let projected := match value with
     | .proj .. => true
     | _ => value.getAppFn.constName?.any fun name =>

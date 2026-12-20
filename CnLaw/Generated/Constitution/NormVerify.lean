@@ -292,11 +292,11 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1","中华人民共和国的行政区域划分如下：（一）全国分为省、自治区、直辖市；（二）省、自治区分为自治州、县、自治县、市；（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,16],[18,19],[20,25],[26,29],[30,33],[35,36],[37,38],[39,47],[48,49],[50,53],[54,55],[57,58],[59,60],[61,67],[68,71],[72,73]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.1","（一）全国分为省、自治区、直辖市；"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[7,8],[9,12],[13,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.1","（一）全国分为省、自治区、直辖市；"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[1,2],[3,8],[9,12],[13,16]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.2","（二）省、自治区分为自治州、县、自治县、市；"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[10,13],[14,15],[16,19],[20,21]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.2","（二）省、自治区分为自治州、县、自治县、市；"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[1,2],[3,4],[5,13],[14,15],[16,19],[20,21]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.3","（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[10,11],[12,15],[16,17]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"1.3","（三）县、自治县分为乡、民族乡、镇。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization","CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[1,2],[3,4],[5,11],[12,15],[16,17]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",30,0,"2","直辖市和较大的市分为区、县。"],"owners":["CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»"],"spans":[[0,11],[12,13]],"unmappedClauses":[]}
 
@@ -486,37 +486,41 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1","全国人民代表大会行使下列职权："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.1","（一）修改宪法；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers"],"spans":[[3,7]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1","全国人民代表大会行使下列职权：\n（一）修改宪法；\n（二）监督宪法的实施；\n（三）制定和修改刑事、民事、国家机构的和其他的基本法律；\n（四）选举中华人民共和国主席、副主席；\n（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；\n（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；\n（七）选举国家监察委员会主任；\n（八）选举最高人民法院院长；\n（九）选举最高人民检察院检察长；\n（十）审查和批准国民经济和社会发展计划和计划执行情况的报告；\n（十一）审查和批准国家的预算和预算执行情况的报告；\n（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定；\n（十三）批准省、自治区和直辖市的建置；\n（十四）决定特别行政区的设立及其制度；\n（十五）决定战争和和平的问题；\n（十六）应当由最高国家权力机关行使的其他职权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[0,14]],"unmappedClauses":[{"start":16,"end":23,"text":"（一）修改宪法","mapped":0,"total":5,"ambiguous":false},{"start":25,"end":35,"text":"（二）监督宪法的实施","mapped":0,"total":8,"ambiguous":false},{"start":37,"end":64,"text":"（三）制定和修改刑事、民事、国家机构的和其他的基本法律","mapped":0,"total":23,"ambiguous":false},{"start":66,"end":84,"text":"（四）选举中华人民共和国主席、副主席","mapped":0,"total":15,"ambiguous":false},{"start":86,"end":114,"text":"（五）根据中华人民共和国主席的提名，决定国务院总理的人选","mapped":0,"total":25,"ambiguous":false},{"start":115,"end":162,"text":"根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选","mapped":0,"total":41,"ambiguous":false},{"start":164,"end":178,"text":"（六）选举中央军事委员会主席","mapped":0,"total":12,"ambiguous":false},{"start":179,"end":212,"text":"根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选","mapped":0,"total":32,"ambiguous":false},{"start":214,"end":228,"text":"（七）选举国家监察委员会主任","mapped":0,"total":12,"ambiguous":false},{"start":230,"end":243,"text":"（八）选举最高人民法院院长","mapped":0,"total":11,"ambiguous":false},{"start":245,"end":260,"text":"（九）选举最高人民检察院检察长","mapped":0,"total":13,"ambiguous":false},{"start":262,"end":291,"text":"（十）审查和批准国民经济和社会发展计划和计划执行情况的报告","mapped":0,"total":27,"ambiguous":false},{"start":293,"end":317,"text":"（十一）审查和批准国家的预算和预算执行情况的报告","mapped":0,"total":22,"ambiguous":false},{"start":319,"end":348,"text":"（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定","mapped":0,"total":27,"ambiguous":false},{"start":350,"end":368,"text":"（十三）批准省、自治区和直辖市的建置","mapped":0,"total":15,"ambiguous":false},{"start":370,"end":388,"text":"（十四）决定特别行政区的设立及其制度","mapped":0,"total":16,"ambiguous":false},{"start":390,"end":404,"text":"（十五）决定战争和和平的问题","mapped":0,"total":12,"ambiguous":false},{"start":406,"end":428,"text":"（十六）应当由最高国家权力机关行使的其他职权","mapped":0,"total":20,"ambiguous":false}]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.10","（十）审查和批准国民经济和社会发展计划和计划执行情况的报告；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[3,29]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1","全国人民代表大会行使下列职权：（一）修改宪法；（二）监督宪法的实施；（三）制定和修改刑事、民事、国家机构的和其他的基本法律；（四）选举中华人民共和国主席、副主席；（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；（七）选举国家监察委员会主任；（八）选举最高人民法院院长；（九）选举最高人民检察院检察长；（十）审查和批准国民经济和社会发展计划和计划执行情况的报告；（十一）审查和批准国家的预算和预算执行情况的报告；（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定；（十三）批准省、自治区和直辖市的建置；（十四）决定特别行政区的设立及其制度；（十五）决定战争和和平的问题；（十六）应当由最高国家权力机关行使的其他职权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[0,14],[18,22],[26,30],[31,33],[37,39],[40,44],[45,47],[48,52],[54,56],[57,61],[65,76],[77,80],[86,95],[96,98],[99,106],[107,109],[112,117],[118,120],[121,129],[130,134],[135,139],[140,146],[147,150],[151,154],[155,157],[161,172],[175,184],[185,187],[188,203],[204,206],[210,221],[225,235],[239,251],[255,257],[258,264],[265,271],[272,278],[279,281],[286,288],[289,293],[294,296],[297,303],[304,306],[311,313],[315,333],[334,336],[341,344],[345,348],[349,352],[353,355],[360,367],[368,370],[372,374],[379,383],[384,386],[387,389],[397,407],[410,412]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.11","（十一）审查和批准国家的预算和预算执行情况的报告；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[4,24]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.1","（一）修改宪法；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,7]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.12","（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[4,29]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.10","（十）审查和批准国民经济和社会发展计划和计划执行情况的报告；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,29]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.13","（十三）批准省、自治区和直辖市的建置；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[4,18]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.11","（十一）审查和批准国家的预算和预算执行情况的报告；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[4,24]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.14","（十四）决定特别行政区的设立及其制度；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[4,18]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.12","（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[4,29]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.15","（十五）决定战争和和平的问题；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[4,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.13","（十三）批准省、自治区和直辖市的建置；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[4,18]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.16","（十六）应当由最高国家权力机关行使的其他职权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers"],"spans":[[4,22]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.14","（十四）决定特别行政区的设立及其制度；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[4,18]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.2","（二）监督宪法的实施；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers"],"spans":[[3,10]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.15","（十五）决定战争和和平的问题；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[4,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.3","（三）制定和修改刑事、民事、国家机构的和其他的基本法律；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers"],"spans":[[3,27]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.16","（十六）应当由最高国家权力机关行使的其他职权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[4,22]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.4","（四）选举中华人民共和国主席、副主席；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,18]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.2","（二）监督宪法的实施；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,10]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.5","（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions","CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,76]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.3","（三）制定和修改刑事、民事、国家机构的和其他的基本法律；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,27]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.6","（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,48]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.4","（四）选举中华人民共和国主席、副主席；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,18]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.7","（七）选举国家监察委员会主任；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.5","（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions","CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,76]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.8","（八）选举最高人民法院院长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,13]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.6","（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,48]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.9","（九）选举最高人民检察院检察长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,15]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.7","（七）选举国家监察委员会主任；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,14]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.8","（八）选举最高人民法院院长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,13]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.9","（九）选举最高人民检察院检察长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»"],"spans":[[3,15]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[0,16]],"unmappedClauses":[]}
 
@@ -1458,7 +1462,11 @@ end
 
 section
 namespace NormSemanticsPilot.CongressFixtures
-open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority CnLaw.Semantics.Constitution.Congress
+open CnLaw CnLaw.Organization CnLawNormVerify
+open CnLaw.Semantics.OrganizationAuthority CnLaw.Semantics.Constitution.Congress
+
+private abbrev constitution : Snapshot :=
+  { law := "cn_01_001", edition := "2018-03-11", items := CnLawNational.N.Constitution.S001.items }
 
 private def source (article : Nat) (path : String) :=
   lookup ⟨.registered constitution.law, constitution.edition, ⟨article, 0⟩, path⟩ constitution
@@ -1510,11 +1518,18 @@ example :
     (source 61 "1").agreesWith (officer 0 .procedure "召集全国人民代表大会会议")
       Function.conveneSession.holder = some true ∧
     (source 62 "1").agreesWith (officer 6 .power "选举国家监察委员会主任")
-      Function.electSupervisionDirector.holder = some true ∧
+      CnLaw.Semantics.Constitution.CongressPowers.current.expected.1 = some true ∧
     (source 62 "1").agreesWith (officer 6 .power "选举国家监察委员会主任")
       Function.conveneSession.holder = some false := by
   simp only [source, lookup, constitution, CnLawNational.N.Constitution.S001.items, List.filter_append]
-  exact ⟨rfl, rfl, rfl, rfl⟩
+  have checked :
+      [CnLaw.Semantics.OrganizationAuthority.npcOrgId].Perm
+        [CnLaw.Semantics.Constitution.CongressPowers.current.expected.1] :=
+    CnLaw.Semantics.Constitution.LegislativePowers.congressPowerIntroductionMapping.complete
+  have actor := List.singleton_inj.mp (List.perm_singleton.mp checked.symm)
+  refine ⟨rfl, rfl, ?_, rfl⟩
+  rw [actor]
+  rfl
 
 private def termYears : List Norm → Option Nat
   | [r] => if r.kind == .procedure && r.who == "全国人民代表大会" && r.what == "每届任期五年"

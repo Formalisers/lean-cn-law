@@ -481,6 +481,36 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         repeat = text_mapping_inventory([b], paragraphs={anchor:"乙。乙。"})
         self.assertEqual(next(r for r in repeat if r["key"][-1]=="乙。乙。")["spans"],[])
 
+    def test_ordered_coverage_projects_only_bound_offsets_to_same_version_numbered_items(self):
+        from generation.build_norm_verify import text_mapping_inventory
+        anchor = ("fixture", "v1", 62, 0, "1")
+        first = "（一）选举甲；"
+        second = "（二）罢免乙。"
+        pieces = [["引导句：（一）", False], ["选举", True], ["甲；" + second, False]]
+        quote = "".join(text for text, _ in pieces)
+        binding = {"kind": "realized_positions", "registration": "registered",
+                   "law": "fixture", "edition": "v1", "article": 62, "suffix": 0,
+                   "paragraph": "1", "quotation": quote, "module": "Fixture", "declaration": "Fixture.rule",
+                   "mappedText": [{"kind": "ordered", "terms": [], "pieces": pieces}]}
+        pinned = "引导句：\n" + first + "\n" + second
+        items = {anchor: {"1.1": first, "1.2": second}}
+
+        def item_rows(candidate, paragraph=pinned):
+            return {row["key"][4]: row for row in text_mapping_inventory(
+                [candidate], paragraphs={anchor: paragraph}, numbered_items=items
+            ) if row["key"][4] != "1"}
+
+        rows = item_rows(binding)
+        self.assertEqual(set(rows), {"1.1"})
+        self.assertEqual(rows["1.1"]["key"][-1], first)
+        self.assertEqual(rows["1.1"]["spans"], [[3, 5]])
+        self.assertEqual(item_rows(dict(binding, edition="v2")), {})
+        self.assertEqual(item_rows(binding, pinned.replace("罢免", "征召")), {})
+        duplicate = quote + first
+        duplicate_binding = dict(binding, quotation=duplicate,
+            mappedText=[{"kind": "ordered", "terms": [], "pieces": pieces + [[first, False]]}])
+        self.assertEqual(item_rows(duplicate_binding, duplicate), {})
+
     def test_nested_excerpt_coverage_requires_unique_same_anchor_and_preserves_regression(self):
         from generation.build_norm_verify import (text_mapping_inventory,
                                                    missing_text_mapping_spans, newly_unmapped_clauses)

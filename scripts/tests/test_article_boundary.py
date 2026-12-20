@@ -29,13 +29,17 @@ class ArticleBoundary(unittest.TestCase):
   for (name, preText, postText) in [("valid", "", "\n/- def fake := 1 -/"),
       ("model", "private def stray := 1\n", ""),
       ("annotation", "", "\nattribute [legal_model] stateNature"),
-      ("wrapper", "", "\nopen Lean in\ndef stray := 1")] do
+      ("wrapper", "", "\nopen Lean in\ndef stray := 1"),
+      ("finiteBudget", "set_option maxHeartbeats 900000 in\n", ""),
+      ("nestedBudget", "set_option maxRecDepth 4096 in\nset_option maxHeartbeats 900000 in\n", ""),
+      ("unlimitedBudget", "set_option maxHeartbeats 0 in\n", ""),
+      ("hiddenDefinition", "", "\nset_option maxHeartbeats 900000 in\ndef stray := 1")] do
     CnLawNormVerify.ArticleBoundary.inspect name (source.replace "formalized_article article1" (preText ++ "formalized_article article1") ++ postText)
 '''
         result = subprocess.run(["lake", "env", "lean", "--stdin"], input=driver, cwd=ROOT,
                                 stdout=subprocess.PIPE, encoding="utf-8", check=True)
         self.assertEqual([json.loads(line)["path"] for line in result.stdout.splitlines()],
-                         ["model", "annotation", "wrapper"])
+                         ["model", "annotation", "wrapper", "unlimitedBudget", "hiddenDefinition"])
 
     def test_adjacent_query_cannot_hide_in_an_unmarked_file(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -78,14 +82,14 @@ class ArticleBoundary(unittest.TestCase):
             path = CHAPTERS[0] + "ManualSlots.lean"
             (root / path).parent.mkdir(parents=True)
             (root / path).write_text(
-                "import CnLaw.Syntax.Article\nformalized_article demo retained_from .amended2004 where\n"
+                "import CnLaw.Syntax.Article\nset_option maxHeartbeats 900000 in\nformalized_article demo retained_from .amended2004 where\n"
                 '  | S sample source archive\n    | NOUN\n'
                 '      | ADP "以" [] at_slot intro\n'
                 '      | VERB "为" [relation] at_slot link , { explanation := "test" }\n'
                 '      | NOUN "基础" => model_word basis : Nat := 1 at_slot ⟨`basis, .nominal⟩ => exampleNode\n'
-                '      | NOUN "at_slot" -- at_slot inside comments is inert\n')
+                '      | NOUN "at_slot" -- at_slot inside comments is inert\n', encoding="utf-8", newline="\r\n")
             rows = outside_commands([path], root)
-            self.assertEqual([row["line"] for row in rows], [5, 6, 7])
+            self.assertEqual([row["line"] for row in rows], [6, 7, 8])
             errors = list(violations(rows, {}))
             self.assertEqual(len(errors), 3)
             self.assertTrue(all("owning phrase" in msg for msg in errors))

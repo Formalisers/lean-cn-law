@@ -11,6 +11,17 @@ open Lean
 private def article (cmd : Syntax) : Bool :=
   cmd.isOfKind `CnLaw.Syntax.formalizedArticleCmd
 
+/-- Finite elaboration budgets may scope one article without changing its
+authored command boundary. Other wrapped commands are still outside the tree. -/
+private partial def articleBody? (cmd : Syntax) : Option Syntax :=
+  if article cmd then some cmd else
+  if cmd.isOfKind `Lean.Parser.Command.in &&
+      cmd[0].isOfKind `Lean.Parser.Command.set_option &&
+      #[`maxHeartbeats, `maxRecDepth].contains cmd[0][1].getId &&
+      (cmd[0][3].isNatLit?).any (· > 0) then
+    articleBody? cmd[2]
+  else none
+
 private partial def containsArticle (cmd : Syntax) : Bool :=
   article cmd || cmd.getArgs.any containsArticle
 
@@ -28,6 +39,8 @@ private partial def opaqueNodes (stx : Syntax) : Array Syntax :=
   else stx.getArgs.flatMap opaqueNodes
 
 def inspect (path src : String) : CoreM Unit := do
+  -- Keep source slices in the same newline convention as the parser positions.
+  let src := src.replace "\r\n" "\n"
   let commands := (← Parser.testParseModule (← getEnv) path src)[1].getArgs
   -- These two migrated chapters also own their otherwise unmarked siblings.
   -- Inspect them before an auxiliary can be split into a sidecar module.
@@ -35,7 +48,10 @@ def inspect (path src : String) : CoreM Unit := do
   unless commands.any containsArticle || chapter.contains "/CnLaw/Semantics/Constitution/1-GeneralPrinciples/" ||
       chapter.contains "/CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/" do return
   let map := src.toFileMap
-  let inputs := commands.flatMap fun cmd => if article cmd then opaqueNodes cmd else #[cmd]
+  let inputs := commands.flatMap fun cmd =>
+    match articleBody? cmd with
+    | some body => opaqueNodes body
+    | none => #[cmd]
   for cmd in inputs do
     if [`Lean.Parser.Command.namespace, `Lean.Parser.Command.open,
         `Lean.Parser.Command.end, `Lean.Parser.Command.moduleDoc,

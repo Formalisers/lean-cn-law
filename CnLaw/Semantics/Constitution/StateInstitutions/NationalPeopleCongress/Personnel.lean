@@ -1,3 +1,4 @@
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Kernel.LegalModel.Attributes
@@ -21,13 +22,6 @@ open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 
 /-! ## 第62条第4—9项：选举与决定人选 -/
 
-/-- 第62、63条人事事项的职务全集，用类型保存不同职务，避免由相同机关名称合并主席、总理等职位。 -/
-@[legal_model, legal_non_action] inductive Office where
-  | president | vicePresident | premier | vicePremier | stateCouncillor | minister
-  | commissionDirector | auditorGeneral | secretaryGeneral | militaryChair | militaryMember
-  | supervisionDirector | courtPresident | procuratorGeneral
-  deriving DecidableEq, Repr
-
 /-- 有限表示类型的全部构造子，用于穷尽输入而非法定范围假设。 -/
 @[legal_auxiliary "穷尽表示类型供选任与罢免模型计算，不作为任何版本的法定职务名单"]
 def officeUniverse : List Office :=
@@ -39,35 +33,86 @@ def officeUniverse : List Office :=
 theorem officeUniverse_complete (office : Office) : office ∈ officeUniverse := by
   cases office <;> decide
 
-/-- 第62条选举、决定人选与第63条罢免的动作不同，即使职务相同也不合并。 -/
-@[legal_model, legal_action] inductive Action where
-  | elect | decideNominee | remove
-  deriving DecidableEq, Repr
+/-- 从当版已核验的编号项汇集人事职权。 -/
+@[legal_auxiliary "核对既有的逐项短语和法定配对"]
+private def selectionItem4Entries : List (String × List Power) :=
+  [("选举中华人民共和国主席、副主席",[⟨npcOrgId,.elect,.president,none⟩,⟨npcOrgId,.elect,.vicePresident,none⟩])]
 
-/-- 第62条明列的提名职务，不能从机关身份推定本次提名已经作出。 -/
-@[legal_model, legal_non_action] inductive Nominator where
-  | president | premier | militaryChair
-  deriving DecidableEq, Repr
+@[legal_auxiliary "核对既有的逐项短语和法定配对"]
+private def selectionItem5Entries : List (String × List Power) :=
+  [("根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选",[⟨npcOrgId,.decideNominee,.premier,some .president⟩,⟨npcOrgId,.decideNominee,.vicePremier,some .premier⟩,⟨npcOrgId,.decideNominee,.stateCouncillor,some .premier⟩,⟨npcOrgId,.decideNominee,.minister,some .premier⟩,⟨npcOrgId,.decideNominee,.commissionDirector,some .premier⟩,⟨npcOrgId,.decideNominee,.auditorGeneral,some .premier⟩,⟨npcOrgId,.decideNominee,.secretaryGeneral,some .premier⟩])]
 
-/-- 这里只核验所引条款的权限范围。其中选举与罢免条款未列提名条件；其他法源中的程序要求另查。
-人事权限记录包含有权机关、动作、职位及可能的提名来源。none 是本条没有明列提名条件，不意味着所有程序均可省略。 -/
-@[legal_model] structure Power where
-  actor : OrgId
-  action : Action
-  office : Office
-  nomination : Option Nominator
-  deriving DecidableEq, Repr
+@[legal_auxiliary "核对既有的逐项短语和法定配对"]
+private def selectionItem6Entries : List (String × List Power) :=
+  [("选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选",[⟨npcOrgId,.elect,.militaryChair,none⟩,⟨npcOrgId,.decideNominee,.militaryMember,some .militaryChair⟩])]
 
-/-- 按第62条明列职务给出全国人大的选举或决定人选路径及提名主体。 -/
-@[legal_model] def selection (office : Office) : Power :=
-  match office with
-  | .premier => ⟨npcOrgId, .decideNominee, office, some .president⟩
-  | .vicePremier | .stateCouncillor | .minister | .commissionDirector | .auditorGeneral | .secretaryGeneral =>
-    ⟨npcOrgId, .decideNominee, office, some .premier⟩
-  | .militaryMember => ⟨npcOrgId, .decideNominee, office, some .militaryChair⟩
-  | .president | .vicePresident | .militaryChair | .courtPresident | .procuratorGeneral =>
-    ⟨npcOrgId, .elect, office, none⟩
-  | .supervisionDirector => ⟨Congress.Function.electSupervisionDirector.holder, .elect, office, none⟩
+@[legal_auxiliary "核对既有的逐项短语和法定配对"]
+private def selectionItem7Entries : List (String × List Power) :=
+  [("选举国家监察委员会主任",[⟨npcOrgId,.elect,.supervisionDirector,none⟩])]
+
+@[legal_auxiliary "核对既有的逐项短语和法定配对"]
+private def selectionItem8Entries : List (String × List Power) :=
+  [("选举最高人民法院院长",[⟨npcOrgId,.elect,.courtPresident,none⟩])]
+
+@[legal_auxiliary "核对既有的逐项短语和法定配对"]
+private def selectionItem9Entries : List (String × List Power) :=
+  [("选举最高人民检察院检察长",[⟨npcOrgId,.elect,.procuratorGeneral,none⟩])]
+
+@[legal_auxiliary "保留同一印刷项下全部独立的权能记录"]
+private def selectionItemIndependentRows : List (List Power) :=
+  [selectionItem4Entries, selectionItem5Entries, selectionItem6Entries, selectionItem7Entries, selectionItem8Entries, selectionItem9Entries].map (·.flatMap Prod.snd)
+
+@[legal_auxiliary "从正式条文树读取按印刷项分组的权能"]
+private def selectionItemRoutes : List (List Power) :=
+  CongressPowers.current.expected.2.2.2.2.2.1
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 900000 in
+@[legal_auxiliary "一次核对所有编号项的短语配对与正式句树"]
+private theorem selectionItemRowsMatch : selectionItemIndependentRows = selectionItemRoutes := by
+  decide +kernel
+
+@[legal_auxiliary "查询第六十二条 2018 年版的选择路线"]
+private def selectionRoutes : List Power := selectionItemRoutes.flatten
+
+@[legal_auxiliary "保留独立 Norm 解码所用的原文与职位记录"]
+private def selectionEntries : List (String × List Power) :=
+  [("中华人民共和国主席、副主席",[⟨npcOrgId,.elect,.president,none⟩,⟨npcOrgId,.elect,.vicePresident,none⟩]),
+      ("国务院总理的人选",[⟨npcOrgId,.decideNominee,.premier,some .president⟩]),
+      ("副总理、国务委员、各部部长、各委员会主任、审计长、秘书长",[⟨npcOrgId,.decideNominee,.vicePremier,some .premier⟩,⟨npcOrgId,.decideNominee,.stateCouncillor,some .premier⟩,⟨npcOrgId,.decideNominee,.minister,some .premier⟩,⟨npcOrgId,.decideNominee,.commissionDirector,some .premier⟩,⟨npcOrgId,.decideNominee,.auditorGeneral,some .premier⟩,⟨npcOrgId,.decideNominee,.secretaryGeneral,some .premier⟩]),
+      ("选举中央军事委员会主席",[⟨npcOrgId,.elect,.militaryChair,none⟩]),
+      ("中央军事委员会其他组成人员",[⟨npcOrgId,.decideNominee,.militaryMember,some .militaryChair⟩]),
+      ("选举国家监察委员会主任",[⟨npcOrgId,.elect,.supervisionDirector,none⟩]),
+      ("选举最高人民法院院长",[⟨npcOrgId,.elect,.courtPresident,none⟩]),
+      ("选举最高人民检察院检察长",[⟨npcOrgId,.elect,.procuratorGeneral,none⟩])]
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 900000 in
+@[legal_auxiliary "以一次内核核验确认独立选举与提名记录完整等于条文树"]
+private theorem selectionEntriesMatch :
+    selectionEntries.flatMap Prod.snd = selectionRoutes := by
+  calc
+    selectionEntries.flatMap Prod.snd = selectionItemIndependentRows.flatten := by decide
+    _ = selectionRoutes := congrArg List.flatten selectionItemRowsMatch
+
+@[legal_auxiliary "从已核验的同一份职位记录证明全域查询的覆盖"]
+private theorem selectionHasOffice :
+    officeUniverse.all (fun office => (selectionRoutes.find? (·.office == office)).isSome) = true := by
+  rw [← selectionEntriesMatch]
+  decide
+
+@[legal_auxiliary "对已证明覆盖职务全集的路线执行全域查询"]
+private def coveredOfficeRoute (routes : List Power)
+    (covers : officeUniverse.all (fun office => (routes.find? (·.office == office)).isSome) = true)
+    (office : Office) : Power :=
+  (routes.find? (·.office == office)).get
+    ((List.all_eq_true (l := officeUniverse)
+      (p := fun candidate => (routes.find? (·.office == candidate)).isSome)).mp
+        covers office (officeUniverse_complete office))
+
+/-- 既有全域入口读取第六十二条 2018 年版的树模型。 -/
+@[legal_model] def selection : Office → Power :=
+  coveredOfficeRoute selectionRoutes selectionHasOffice
 
 /-- 外部认定须对应指定提名人及本次人选。此处核验提名条件，任命最终效力另行判断。
 有提名者时核对相应外部认定，没有本条明列提名条件时不增造该事实要求；不判断其他任职手续。 -/
@@ -75,31 +120,37 @@ theorem officeUniverse_complete (office : Office) : office ∈ officeUniverse :=
   power.nomination.elim .established assessment
 
 
-@[legal_model] def selectionRouteModelBinding :=
-  CnLaw.LegalModel.mk
+@[legal_auxiliary "读取兼容查询原有的法源与解释元数据"]
+private def selectionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
     { source := (constitutionFamily.source .amended2018 62 "1.4" "（四）选举中华人民共和国主席、副主席；"), methods := [.literal]
       conclusion := "全国人大按所列职务分别选举或根据特定提名人决定人选。"
       scopeNote := "提名须针对该次人选；决定人选不等同于任命生效。"
       supporting := [⟨(constitutionFamily.source .amended2018 62 "1.5" "（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.6" "（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.7" "（七）选举国家监察委员会主任；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.8" "（八）选举最高人民法院院长；"),.relatedProvision,"同一判断所涉独立条文。"⟩, ⟨(constitutionFamily.source .amended2018 62 "1.9" "（九）选举最高人民检察院检察长；"),.relatedProvision,"同一判断所涉独立条文。"⟩] }
-    (((selection, Power.nominationEvidence)))
+
+@[legal_model] def selectionRouteModelBinding :=
+  CnLaw.LegalModel.mk selectionReading (selection, Power.nominationEvidence)
+
+@[legal_auxiliary "把原有阅读元数据与已选择的职务路线组合"]
+private def selectionModel (routes : List Power) : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk
+    { selectionReading with
+      source := constitutionFamily.source .amended2018 62 "1" "全国人民代表大会行使下列职权："
+      supporting := ⟨selectionReading.source,.relatedProvision,"首项选举职务。"⟩ :: selectionReading.supporting }
+    routes
 
 /-- 保留完整职务—动作—提名人记录；交换不同职务的提名或决定方式会改变这份名单。 -/
 @[legal_model] def selectionPowers : CnLaw.LegalModel (List Power) :=
-  CnLaw.LegalModel.mk
-    { selectionRouteModelBinding.reading with
-      source := constitutionFamily.source .amended2018 62 "1" "全国人民代表大会行使下列职权："
-      supporting := ⟨selectionRouteModelBinding.reading.source,.relatedProvision,"首项选举职务。"⟩ :: selectionRouteModelBinding.reading.supporting }
-    (officeUniverse.map selection)
+  selectionModel selectionRoutes
+
+@[legal_auxiliary "复用同一份独立职务记录的完整性证明"]
+private def selectionMapping (routes : List Power)
+    (same : selectionEntries.flatMap Prod.snd = routes) :
+    CnLaw.LegalModel.EnumerationMapping (selectionModel routes) :=
+  { entries := selectionEntries
+    complete := List.Perm.of_eq same }
 
 @[legal_model] def selectionPowerMapping : CnLaw.LegalModel.EnumerationMapping selectionPowers :=
-  { entries := [("中华人民共和国主席、副主席",[⟨npcOrgId,.elect,.president,none⟩,⟨npcOrgId,.elect,.vicePresident,none⟩]),
-      ("国务院总理的人选",[⟨npcOrgId,.decideNominee,.premier,some .president⟩]),
-      ("副总理、国务委员、各部部长、各委员会主任、审计长、秘书长",[⟨npcOrgId,.decideNominee,.vicePremier,some .premier⟩,⟨npcOrgId,.decideNominee,.stateCouncillor,some .premier⟩,⟨npcOrgId,.decideNominee,.minister,some .premier⟩,⟨npcOrgId,.decideNominee,.commissionDirector,some .premier⟩,⟨npcOrgId,.decideNominee,.auditorGeneral,some .premier⟩,⟨npcOrgId,.decideNominee,.secretaryGeneral,some .premier⟩]),
-      ("选举中央军事委员会主席",[⟨npcOrgId,.elect,.militaryChair,none⟩]),
-      ("中央军事委员会其他组成人员",[⟨npcOrgId,.decideNominee,.militaryMember,some .militaryChair⟩]),
-      ("选举国家监察委员会主任",[⟨npcOrgId,.elect,.supervisionDirector,none⟩]),
-      ("选举最高人民法院院长",[⟨npcOrgId,.elect,.courtPresident,none⟩]),
-      ("选举最高人民检察院检察长",[⟨npcOrgId,.elect,.procuratorGeneral,none⟩])] }
+  selectionMapping selectionRoutes selectionEntriesMatch
 
 /-! ## 第63条第1—6项：罢免职务 -/
 
@@ -131,17 +182,6 @@ theorem officeUniverse_complete (office : Office) : office ∈ officeUniverse :=
       ("最高人民法院院长",[⟨npcOrgId,.remove,.courtPresident,none⟩]),
       ("最高人民检察院检察长",[⟨npcOrgId,.remove,.procuratorGeneral,none⟩])] }
 
-/-! ## 共享动作概念的本条解释适配
-只提供该法律语境下的动作词义成分，不改变主体、对象、程序及外部事实条件。 -/
-
-@[legal_model] def congressPersonnelActionConcepts : CnLaw.LegalModel (Action → List CnLaw.Semantics.Shared.ActionVocabulary.Action) :=
-  CnLaw.LegalModel.mk { selectionRouteModelBinding.reading with supporting := selectionRouteModelBinding.reading.supporting ++ [⟨removalPowers.reading.source,.relatedProvision,"罢免的共同动作。"⟩] ++ removalPowers.reading.supporting ++ [⟨selectionPowers.reading.source,.relatedProvision,"全国人大职权总句。"⟩] }
-    (fun
-      | .elect => [.elect]
-      | .decideNominee => [.decide]
-      | .remove => [.remove])
-
-
 /-! ## 第62条第4—9项及第63条：逐项真实规范记录
 既有 selection 与 removal 是权能模型，逐项绑定保证实际条项的完整职位、
 选举／决定人选和提名主体均能独立对照；不将名单的总句冒充每个子项的证据。 -/
@@ -154,9 +194,6 @@ open CnLaw.LegalModel
   | "国务院总理" => some .premier
   | "中央军事委员会主席" => some .militaryChair
   | _ => none
-
-@[legal_model] def selectionNominatorDecoderBinding :=
-  CnLaw.LegalModel.mk selectionRouteModelBinding.reading decodeSelectionNominator
 
 /-- 对实际选择语句拆分动作、提名人和明列职位项。既有术语表仅识别
 法定职位；实际语句给出的动作及提名人独立进入对照。 -/
@@ -174,102 +211,119 @@ open CnLaw.LegalModel
     selectionPowerMapping.decode stripped.toString
   return powers.map (fun p => {p with action := .decideNominee,nomination := some nominator})
 
-@[legal_model] def selectionDecoderBinding :=
-  CnLaw.LegalModel.mk selectionRouteModelBinding.reading decodeSelectionClause
-
 @[legal_model] def decodeSelectionRecord (text : String) : Option (List Power) :=
   decodeCoveredClauses "；" decodeSelectionClause text
-
-@[legal_model] def selectionRecordDecoderBinding :=
-  CnLaw.LegalModel.mk selectionRouteModelBinding.reading decodeSelectionRecord
 
 /-- 罢免动作由实际记录提供；候选人名单的提名条件不会迁入罢免。 -/
 @[legal_model] def decodeRemovalRecord (text : String) : Option (List Power) := do
   let offices ← text.dropPrefix? "罢免"
   removalPowerMapping.decode offices.toString
 
-@[legal_model] def removalDecoderBinding :=
-  CnLaw.LegalModel.mk removalRouteModelBinding.reading decodeRemovalRecord
 
+@[legal_auxiliary "将该编号项的现有阅读与树中同位的结果配对"]
+private def selectionItemModel (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
+    (rows : List (List Power)) (index : Nat) : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk reading ((rows[index]?).getD [])
+
+@[legal_auxiliary "以同一份分项等式保留旧短语映射的完整性证明"]
+private def selectionItemMappingAt (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
+    (rows : List (List Power)) (index : Nat) (entries : List (String × List Power))
+    (verified : selectionItemIndependentRows = rows)
+    (same : entries.flatMap Prod.snd = (selectionItemIndependentRows[index]?).getD [])
+    (present : entries.all (fun e => !(e.1 == "") && !e.2.isEmpty) = true := by decide)
+    (distinctTerms : (entries.map Prod.fst).Nodup := by decide)
+    (distinctValues : (entries.flatMap Prod.snd).Nodup := by decide) :
+    CnLaw.LegalModel.EnumerationMapping (selectionItemModel reading rows index) :=
+  let select := fun items : List (List Power) => items[index]?.getD []
+  have matched : select selectionItemIndependentRows = select rows := congrArg select verified
+  { entries := entries, termsPresent := present, distinctTerms := distinctTerms, distinctValues := distinctValues
+    complete := List.Perm.of_eq (same.trans matched) }
+
+@[legal_auxiliary "保留本印刷项的法源和解释"]
+private def selectionItem4Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := constitutionFamily.source .amended2018 62 "1.4" "（四）选举中华人民共和国主席、副主席；"
+  methods := [.literal]
+  conclusion := "本项列明具体选择行为、职位及明文提名路线。"
+  scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem4 : CnLaw.LegalModel (List Power) :=
-  ⟨{ source := constitutionFamily.source .amended2018 62 "1.4" "（四）选举中华人民共和国主席、副主席；"
-     methods := [.literal],conclusion := "本项列明具体选择行为、职位及明文提名路线。"
-     scopeNote := "实际任职资格、提名事实与有效性另查。" },([.president,.vicePresident] : List Office).map selection⟩
-
-@[legal_model] def selectionItem4Mapping : EnumerationMapping selectionItem4 :=
-  { entries := [("选举中华人民共和国主席、副主席",[⟨npcOrgId,.elect,.president,none⟩,⟨npcOrgId,.elect,.vicePresident,none⟩])]
-    termsPresent := by simp }
+  selectionItemModel selectionItem4Reading selectionItemRoutes 0
 
 @[norm_projection] def selectionItem4Projection : EnumerationProjection selectionItem4 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_model] def selectionItem5 : CnLaw.LegalModel (List Power) :=
-  ⟨{ source := constitutionFamily.source .amended2018 62 "1.5" "（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"
-     methods := [.literal],conclusion := "本项列明具体选择行为、职位及明文提名路线。"
-     scopeNote := "实际任职资格、提名事实与有效性另查。" },([.premier,.vicePremier,.stateCouncillor,.minister,.commissionDirector,.auditorGeneral,.secretaryGeneral] : List Office).map selection⟩
+@[legal_auxiliary "保留本印刷项的法源和解释"]
+private def selectionItem5Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := constitutionFamily.source .amended2018 62 "1.5" "（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"
+  methods := [.literal]
+  conclusion := "本项列明具体选择行为、职位及明文提名路线。"
+  scopeNote := "实际任职资格、提名事实与有效性另查。"
 
-@[legal_model] def selectionItem5Mapping : EnumerationMapping selectionItem5 :=
-  { entries := [("根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选",[⟨npcOrgId,.decideNominee,.premier,some .president⟩,⟨npcOrgId,.decideNominee,.vicePremier,some .premier⟩,⟨npcOrgId,.decideNominee,.stateCouncillor,some .premier⟩,⟨npcOrgId,.decideNominee,.minister,some .premier⟩,⟨npcOrgId,.decideNominee,.commissionDirector,some .premier⟩,⟨npcOrgId,.decideNominee,.auditorGeneral,some .premier⟩,⟨npcOrgId,.decideNominee,.secretaryGeneral,some .premier⟩])]
-    termsPresent := by simp }
+@[legal_model] def selectionItem5 : CnLaw.LegalModel (List Power) :=
+  selectionItemModel selectionItem5Reading selectionItemRoutes 1
 
 @[norm_projection] def selectionItem5Projection : EnumerationProjection selectionItem5 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord
     variants := [(fun t => t.replace "中华人民共和国主席的提名" "国务院总理的提名",some false)] }
 
-@[legal_model] def selectionItem6 : CnLaw.LegalModel (List Power) :=
-  ⟨{ source := constitutionFamily.source .amended2018 62 "1.6" "（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"
-     methods := [.literal],conclusion := "本项列明具体选择行为、职位及明文提名路线。"
-     scopeNote := "实际任职资格、提名事实与有效性另查。" },([.militaryChair,.militaryMember] : List Office).map selection⟩
+@[legal_auxiliary "保留本印刷项的法源和解释"]
+private def selectionItem6Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := constitutionFamily.source .amended2018 62 "1.6" "（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"
+  methods := [.literal]
+  conclusion := "本项列明具体选择行为、职位及明文提名路线。"
+  scopeNote := "实际任职资格、提名事实与有效性另查。"
 
-@[legal_model] def selectionItem6Mapping : EnumerationMapping selectionItem6 :=
-  { entries := [("选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选",[⟨npcOrgId,.elect,.militaryChair,none⟩,⟨npcOrgId,.decideNominee,.militaryMember,some .militaryChair⟩])]
-    termsPresent := by simp }
+@[legal_model] def selectionItem6 : CnLaw.LegalModel (List Power) :=
+  selectionItemModel selectionItem6Reading selectionItemRoutes 2
 
 @[norm_projection] def selectionItem6Projection : EnumerationProjection selectionItem6 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_model] def selectionItem7 : CnLaw.LegalModel (List Power) :=
-  ⟨{ source := constitutionFamily.source .amended2018 62 "1.7" "（七）选举国家监察委员会主任；"
-     methods := [.literal],conclusion := "本项列明具体选择行为、职位及明文提名路线。"
-     scopeNote := "实际任职资格、提名事实与有效性另查。" },([.supervisionDirector] : List Office).map selection⟩
+@[legal_auxiliary "保留本印刷项的法源和解释"]
+private def selectionItem7Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := constitutionFamily.source .amended2018 62 "1.7" "（七）选举国家监察委员会主任；"
+  methods := [.literal]
+  conclusion := "本项列明具体选择行为、职位及明文提名路线。"
+  scopeNote := "实际任职资格、提名事实与有效性另查。"
 
-@[legal_model] def selectionItem7Mapping : EnumerationMapping selectionItem7 :=
-  { entries := [("选举国家监察委员会主任",[⟨npcOrgId,.elect,.supervisionDirector,none⟩])]
-    termsPresent := by simp }
+@[legal_model] def selectionItem7 : CnLaw.LegalModel (List Power) :=
+  selectionItemModel selectionItem7Reading selectionItemRoutes 3
 
 @[norm_projection] def selectionItem7Projection : EnumerationProjection selectionItem7 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_model] def selectionItem8 : CnLaw.LegalModel (List Power) :=
-  ⟨{ source := constitutionFamily.source .amended2018 62 "1.8" "（八）选举最高人民法院院长；"
-     methods := [.literal],conclusion := "本项列明具体选择行为、职位及明文提名路线。"
-     scopeNote := "实际任职资格、提名事实与有效性另查。" },([.courtPresident] : List Office).map selection⟩
+@[legal_auxiliary "保留本印刷项的法源和解释"]
+private def selectionItem8Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := constitutionFamily.source .amended2018 62 "1.8" "（八）选举最高人民法院院长；"
+  methods := [.literal]
+  conclusion := "本项列明具体选择行为、职位及明文提名路线。"
+  scopeNote := "实际任职资格、提名事实与有效性另查。"
 
-@[legal_model] def selectionItem8Mapping : EnumerationMapping selectionItem8 :=
-  { entries := [("选举最高人民法院院长",[⟨npcOrgId,.elect,.courtPresident,none⟩])]
-    termsPresent := by simp }
+@[legal_model] def selectionItem8 : CnLaw.LegalModel (List Power) :=
+  selectionItemModel selectionItem8Reading selectionItemRoutes 4
 
 @[norm_projection] def selectionItem8Projection : EnumerationProjection selectionItem8 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_model] def selectionItem9 : CnLaw.LegalModel (List Power) :=
-  ⟨{ source := constitutionFamily.source .amended2018 62 "1.9" "（九）选举最高人民检察院检察长；"
-     methods := [.literal],conclusion := "本项列明具体选择行为、职位及明文提名路线。"
-     scopeNote := "实际任职资格、提名事实与有效性另查。" },([.procuratorGeneral] : List Office).map selection⟩
+@[legal_auxiliary "保留本印刷项的法源和解释"]
+private def selectionItem9Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := constitutionFamily.source .amended2018 62 "1.9" "（九）选举最高人民检察院检察长；"
+  methods := [.literal]
+  conclusion := "本项列明具体选择行为、职位及明文提名路线。"
+  scopeNote := "实际任职资格、提名事实与有效性另查。"
 
-@[legal_model] def selectionItem9Mapping : EnumerationMapping selectionItem9 :=
-  { entries := [("选举最高人民检察院检察长",[⟨npcOrgId,.elect,.procuratorGeneral,none⟩])]
-    termsPresent := by simp }
+@[legal_model] def selectionItem9 : CnLaw.LegalModel (List Power) :=
+  selectionItemModel selectionItem9Reading selectionItemRoutes 5
 
 @[norm_projection] def selectionItem9Projection : EnumerationProjection selectionItem9 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
+
 
 @[legal_model] def removalItem1 : CnLaw.LegalModel (List Power) :=
   ⟨{ source := constitutionFamily.source .amended2018 63 "1.1" "（一）中华人民共和国主席、副主席；"
@@ -365,5 +419,50 @@ open CnLaw.LegalModel
 @[norm_projection] def removalIntroductionProjection : EnumerationProjection removalIntroduction :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],
     decode := fun text => removalIntroductionMapping.decode ("全国人民代表大会" ++ text) }
+
+@[legal_model] def selectionItem4Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem4 :=
+  selectionItemMappingAt selectionItem4Reading selectionItemRoutes 0 selectionItem4Entries selectionItemRowsMatch (by decide)
+    (present := by simp [selectionItem4Entries])
+
+@[legal_model] def selectionItem5Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem5 :=
+  selectionItemMappingAt selectionItem5Reading selectionItemRoutes 1 selectionItem5Entries selectionItemRowsMatch (by decide)
+    (present := by simp [selectionItem5Entries])
+
+@[legal_model] def selectionItem6Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem6 :=
+  selectionItemMappingAt selectionItem6Reading selectionItemRoutes 2 selectionItem6Entries selectionItemRowsMatch (by decide)
+    (present := by simp [selectionItem6Entries])
+
+@[legal_model] def selectionItem7Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem7 :=
+  selectionItemMappingAt selectionItem7Reading selectionItemRoutes 3 selectionItem7Entries selectionItemRowsMatch (by decide)
+    (present := by simp [selectionItem7Entries])
+
+@[legal_model] def selectionItem8Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem8 :=
+  selectionItemMappingAt selectionItem8Reading selectionItemRoutes 4 selectionItem8Entries selectionItemRowsMatch (by decide)
+    (present := by simp [selectionItem8Entries])
+
+@[legal_model] def selectionItem9Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem9 :=
+  selectionItemMappingAt selectionItem9Reading selectionItemRoutes 5 selectionItem9Entries selectionItemRowsMatch (by decide)
+    (present := by simp [selectionItem9Entries])
+
+/-! ## 既有解码查询入口 -/
+
+@[legal_model] def congressPersonnelActionConcepts : CnLaw.LegalModel (Action → List CnLaw.Semantics.Shared.ActionVocabulary.Action) :=
+  CnLaw.LegalModel.mk { selectionRouteModelBinding.reading with supporting := selectionRouteModelBinding.reading.supporting ++ [⟨removalPowers.reading.source,.relatedProvision,"罢免的共同动作。"⟩] ++ removalPowers.reading.supporting ++ [⟨selectionPowers.reading.source,.relatedProvision,"全国人大职权总句。"⟩] }
+    (fun
+      | .elect => [.elect]
+      | .decideNominee => [.decide]
+      | .remove => [.remove])
+
+@[legal_model] def removalDecoderBinding :=
+  CnLaw.LegalModel.mk removalRouteModelBinding.reading decodeRemovalRecord
+
+@[legal_model] def selectionDecoderBinding :=
+  CnLaw.LegalModel.mk selectionRouteModelBinding.reading decodeSelectionClause
+
+@[legal_model] def selectionNominatorDecoderBinding :=
+  CnLaw.LegalModel.mk selectionRouteModelBinding.reading decodeSelectionNominator
+
+@[legal_model] def selectionRecordDecoderBinding :=
+  CnLaw.LegalModel.mk selectionRouteModelBinding.reading decodeSelectionRecord
 
 end CnLaw.Semantics.Constitution.Personnel

@@ -1,3 +1,4 @@
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Kernel.LegalModel.Attributes
@@ -20,6 +21,16 @@ import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 模型的布尔参数表示已经核定的事件与事实，缺日期使用 Option，未知事实不以猜测补齐。
 全称定理刻画延期门槛、临时召集代表提议条件；边界算例说明恰达比例和低于比例的区别，而非证明某次会议程序合法。
 -/
+namespace CnLaw.Semantics.Constitution.CongressPowers
+
+open CnLaw.Semantics.Constitution
+
+/-- 供既有 2018 年权限入口和独立抽取对照读取的同一棵树。 -/
+@[legal_auxiliary "读正式条文树已覆盖的 2018 年版本"]
+def current := powers.modelInEdition ⟨.amended2018, by decide⟩
+
+end CnLaw.Semantics.Constitution.CongressPowers
+
 namespace CnLaw.Semantics.Constitution.Congress
 
 open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
@@ -113,10 +124,17 @@ example : ¬ minorityRepresentationSupported (fun _ : _root_.Unit => .undetermin
 /-! ## 第59条第二款、第61条第一二款、第62条第七项：共同机关职权模型 -/
 
 
+@[legal_auxiliary "由第62条共同主体节点读取既有的监察委主任选举机关"]
+private def supervisionDirectorElector : Option OrgId :=
+  match CongressPowers.powers.congress with
+  | .organization actor => some actor
+  | _ => none
+
 /-- 将各条明示动作映射至承担机关：代表选举主持与会议召集归常委会，主席团和国家监察委员会主任选举归全国人大。 -/
 @[legal_model] def Function.holder : Function → OrgId
   | .presideDeputyElection | .conveneSession => npcscOrgId
-  | .electSessionPresidium | .electSupervisionDirector => npcOrgId
+  | .electSessionPresidium => npcOrgId
+  | .electSupervisionDirector => supervisionDirectorElector.get (by decide)
 
 
 def institutionFunctionsReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where

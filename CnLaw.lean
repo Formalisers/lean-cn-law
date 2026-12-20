@@ -865,6 +865,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Com
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeReview
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeWork
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.PowerVocabulary
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyMandate
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyProtection
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers
@@ -941,6 +942,7 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«058-LegislativePow
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.ConductDispersal
