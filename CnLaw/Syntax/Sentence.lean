@@ -146,20 +146,4 @@ macro_rules
       @[legal_versioned_components $history $[with_review_adapter $adapter]?] def $mapping : LegalModel.OrderedSourceMapping $base $component :=
         $fields)
 
-/-- AI: For a time-parametric sentence, derive the syntax input and retain the
-day-based source witness from the same model. The witness does not choose
-a time type for the sentence projections passed to the review body. -/
-syntax "reviewed_clause " ident " : " term " of_temporal " ident " at " "." &"retained "
-  term " in " ident &" as " ident " aliases_by_edition " term
-  " syntax_subject " term " := " "fun " ident " => " term : command
-
-macro_rules
-  | `(reviewed_clause $mapping:ident : $component:term of_temporal $base:ident at .retained
-      $editions:term in $family:ident as $history:ident aliases_by_edition $names:term
-      syntax_subject $subject:term := fun $sentence:ident => $fields:term) =>
-    `(reviewed_clause $mapping : $component of ($base CnLaw.TemporalValidity.Day) at .retained
-        $editions in $family as $history aliases_by_edition $names :=
-      let $sentence := LegalModel.BoundSentenceSyntax.mk $base $subject
-      $fields)
-
 end CnLaw.LegalModel

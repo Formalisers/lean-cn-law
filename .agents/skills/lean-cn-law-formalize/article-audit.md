@@ -70,18 +70,20 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 按 [条文语法](../../../CnLaw/Syntax/Article.lean)、[版别登记](../../../CnLaw/Syntax/EditionRegistry.lean) 和[旧句入口](../../../CnLaw/Syntax/Sentence.lean) 核对。词和短语已经共用一个窗口语法及选版入口。两者都可以只写 `through`，省略的起点取所属句的首版。句级或条级的出现范围由其上层约束，法源地址由 `source` 独立登记。
 
-| 入口 | 作者提供的事实及核对边界 |
-|---|---|
-| `formalized_article`、`S`、缩进树、词性、依存及修饰标记 | 条文结构、节点身份及挂接由作者写在树上。内核用 Linglib 的词性、依存和树表示。审查可由结构唯一推导的标记时，用原文相同、挂接不同的正反例。 |
-| `retained_from`、`through` | 对词和短语采用相同的闭区间选择。句和条还确定下一级可用的已登记版别。已有词值和短语模型继续随所属节点选版。 |
-| `source` | 声明条、句、项或更深层的法源位置。改号或调位时可为同一节点登记多个版次地址。地址重复、缺失和窗口冲突须分别核验。 |
-| `model_word`、`model_phrase`、`root_field`、`root_time_field`、`exposes`、`as_value` | 作者在归属节点提供实际类型、值、句级角色或确需发布的字段。值已给出完整类型时，直接写 `model_phrase organs := exercise.channels`，无需再写 `List OrgRef`。依靠期望类型解析的匿名构造器或 `.purpose` 保留类型注解。句内取值与整句字段分别声明。第一条的 `root_time_field feature` 接收时点类型和时钟，普通字段可保留函数本身。`as_value` 只改写 `=>` 后的局部名。发布词自己的同名 `root_field` 时，在值后写 `exposes`，内核按节点取得投影。第一条的 `classificationRef` 核对同版法源与节点锚点，同文的另一处「制度」不能代替原节点。 |
-| `[]`、具名关系引用、短语关系及绑定注记 | 关系归于实际层级。父层关系唯一时从直接父节点取得。多关系、并列连接和跨句引用各有归属，保留同文错挂的反例。 |
-| `collect_selected`、`bind_selected` | 前者给出该版实际成员及树序，编号集合还保留项的位置。后者对所属短语内的有类型输入求值，拒绝借用旁支。同一类型能从用法唯一推出时，再核对能否省略类型声明。 |
-| `condition_input`、句头解释与局部复核注记、`node_competition%` | 作者提供事实来源、法律解释和必要的区分证书。句法及类型可提供字段归属和投影，证据是否可用与解释是否成立须分别核验。 |
-| `export_term`、`use_term`、分段词形、`models` | 术语定义与复用分别发生在归属节点。分段保留共享中心词及各自原文位置，模型关联和同版出处可由树导出的部分只生成一次。 |
-| `edition_family`、`edition_keys` | 法源登记提供版别身份、日期及有依据的历史别名。仅在登记层维护。 |
-| `inserted_from`、`at .retained`、`history_suffixes`、`with_windows`、`node_version`、`at_slot`、括号树、`register_term_models`、`reviewed_clause` | 分别检查在用条文、隔离夹具和旧入口。第一条用句级 `inserted_from` 登记首次新增。已有句子开始覆盖更晚版次时用 `retained_from`；沿用同一句而位置发生变化时登记 `source` 地址窗口。正式树没有手写 `at_slot` 调用；它只供内核生成锚点，作者门禁保留定位报错。其余旧入口按各自的迁移边界核对。 |
-| 生成与审计入口 | `term_declaration_id%`、`formalized_node_id%`、`owned_organization_word%`、`index_shared_organization%`、`selected_scope%` 由生成路径或技术夹具使用。词典、复核投影和覆盖清单由导出命令生成；作者从正式树及已有查询取值。内核的法模型属性、`clause_field` 及机关名称登记另属兼容、证据或查询接口。 |
+| 入口 | 结论 | 实际调用与边界 |
+|---|---|---|
+| `formalized_article`、`S`、缩进树、词性、依存及修饰标记 | 作者提供句法与挂接。 | 第三条监察机关的词面不变，改并列为宾语或移入旁支均失败。内核采用 Linglib 的树与角色。 |
+| `retained_from`、`through` | 词和短语共用窗口及选版。作者说明实际沿用范围。 | 第三条监察机关和顿号在 2018 年前缺席；起点可从所属句取得。第六十三条选中版次后仍保留法定项号。 |
+| `source`、句级 `inserted_from` | 法源地址共用内部表示。首次新增仍单独声明。 | 改号或调位时在同一节点登记多个地址窗口。第一条句级 `inserted_from` 登记新增事件；单纯移动地址不能产生该事件。查重叠、漏版和同文错位。 |
+| `model_word`、`model_phrase` | 类型明确的短语值可省注解；作者提供不可推导的类型和值。 | 第二条 `model_phrase organs := exercise.channels`；匿名构造器和依赖期望类型的 `.purpose` 仍需注解。第一条「根本」保留对外字段 `role`，省去未使用的 `as_value` 局部别名。 |
+| `root_field`、`root_time_field`、`exposes` | 句内值、句级字段、时点及公开引用各有语义。同名公开投影自动取得。 | 第一条 `feature` 接收时点类型和时钟。公开同名字段直接写 `exposes`；另一处同文「制度」不能替代 `classificationRef` 的目标。 |
+| `[]`、具名关系、短语绑定及复核注记 | 从直接父层推导唯一关系；作者说明多读法或额外法律限定。 | 第一条「以」「为」共享父关系并各自保留锚点。第十条顿号随各版共同的直属并列关系绑定，旧版「出租」独立选入。 |
+| `collect_selected`、`bind_selected` | 有序收集与局部求值分别保留。 | 第六十三条同型成员从直接编号项推导，`collect_selected offices` 省目标类型；第六十二条异型 `ClauseOperand` 需要共同目标类型以选择强制转换。第十条 `bind_selected otherMeans` 构造本支限定，不能用列表代替或借用旁支。 |
+| `condition_input`、句头解释、`node_competition%` | 证据角色由作者标记，键从该词自己的 `model_word` 取得。解释与反例仍需独立证据。 | 第三十七条两处「决定」分别取检察院、法院各自的键；原文不变而两键互换仍失败。缺词模直接报错。第一条竞争解释仍需已知且不同的答案。 |
+| `export_term`、`use_term`、分段词形、`models` | 定义与复用分别绑定实际词节点。作者提供词义、分段范围和尚不能从树推得的专门释义。 | 第一条「工农联盟」的模型说明保留联盟及成员证据边界；第四条外显的「民族」复用原术语，同时从本节点的词模取得条件键。 |
+| `edition_family`、`edition_keys` | 仅在法源登记层维护。 | 作者在登记层给出真实版别身份、日期及历史别名；条文生成稳定的历史名称。 |
+| `with_windows`、`node_version`、旧括号树、`at_slot`、`register_term_models`、`reviewed_clause` | 测试兼容或内部生成。 | `RetainedTree` 用旧树独立对照缺席、跨版错绑和不同款位；`TerminologyCatalogue` 直接测下层目录注册。正式条文无手写 `at_slot`，门禁仍定位拒绝；`reviewed_clause` 的 `of` 由条文宏生成。 |
+| `as_value`、`history_suffixes`、作者句级 `at .retained`、`reviewed_clause of_temporal` | 已删除无调用或重复入口。 | 第一条原局部别名未被引用；其余三个拼法在生产及夹具中均无调用。历史名称继续从法源登记生成。 |
+| 生成与审计入口 | 生成或技术夹具专用。 | `term_declaration_id%`、`formalized_node_id%`、`owned_organization_word%`、`index_shared_organization%`、`selected_scope%` 各自保留原用途。词典、复核投影和覆盖清单由导出命令生成。 |
 
 每组迁移先写明作者少写了什么，再用同一输入比较各版原文、树、法源地址、术语、实际查询及导出。只合并解析或选版实现时，作者继续使用原有写法。

@@ -2916,7 +2916,6 @@ private partial def bindModelPhrases (mapping : Name) (inputs : Array NamedModel
 
 declare_syntax_cat articleEditionScope
 syntax " inserted_from " term:max (&" through " term:max)? : articleEditionScope
-syntax " at " "." &"retained " term " in " ident : articleEditionScope
 syntax " retained_from " term:max (&" through " term:max)? : articleEditionScope
 declare_syntax_cat articleIndentedLine
 syntax (name := articleOpaqueLine) "|" "(" term ")" : articleIndentedLine
@@ -3517,6 +3516,17 @@ private partial def anchorSelectedLine (parent : TSyntax `term)
   let nested ← children.mapM (anchorSelectedLine role)
   `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $exports:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
 
+private def numberedChild (child : TSyntax `articleIndentedLine) :=
+  child.raw.isOfKind `CnLaw.Syntax.articleIndentedPhrase &&
+    child.raw[4].getArgs.any fun spec =>
+      match phraseSource? ⟨spec⟩ with
+      | some (_, address) =>
+        let first : TSyntax `str := ⟨address.raw[0]⟩
+        match CnLaw.LawSource.ArticlePosition.parse? first.getString with
+        | some (.sentence _ _ path) => !path.isEmpty
+        | _ => false
+      | none => false
+
 /-- Collect phrase bindings in dependency order before lowering the native tree.
 A collection owns its lexical children, including version-specific alternatives. -/
 private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articleIndentedLine)
@@ -3534,16 +3544,6 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
     let (child, more) ← selectedPhrases inlineModel child bindings windows
     nested := nested.push child
     bindings := more
-  let numberedChild (child : TSyntax `articleIndentedLine) :=
-    child.raw.isOfKind `CnLaw.Syntax.articleIndentedPhrase &&
-      child.raw[4].getArgs.any fun spec =>
-        match phraseSource? ⟨spec⟩ with
-        | some (_, address) =>
-          let first : TSyntax `str := ⟨address.raw[0]⟩
-          match CnLaw.LawSource.ArticlePosition.parse? first.getString with
-          | some (.sentence _ _ path) => !path.isEmpty
-          | _ => false
-        | none => false
   let numbered := children.size > 1 && children.all numberedChild
   let mut keep := #[]
   for spec in exports do
@@ -3566,10 +3566,18 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[$window:articleNodeWindow]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
 
-private partial def hasTypedSelection (s : Syntax) : Bool :=
-  match (⟨s⟩ : TSyntax `articlePhraseExport) with
-  | `(articlePhraseExport| collect_selected $_:ident : $_:term) => true
-  | _ => s.getArgs.any hasTypedSelection
+/-- Numbered children select the edition-specific evaluator on their own.
+A target type is useful only when operands need a common coercion. -/
+private partial def hasDerivedSelection (s : Syntax) : Bool :=
+  if let `(articleIndentedLine| | $_tag:ident $[. $_marks:ident]* $[$_window:articleNodeWindow]? $exports:articlePhraseExport* $[($_name:ident := $_relation:term)]? $[[$_pair:ident]]? $children:articleIndentedLine* $[, $_review:term]?) :=
+      (⟨s⟩ : TSyntax `articleIndentedLine) then
+    let declared := exports.any fun spec =>
+      match spec with
+      | `(articlePhraseExport| collect_selected $_:ident $[: $target:term]?) =>
+        target.isSome || children.any numberedChild
+      | _ => false
+    declared || children.any (hasDerivedSelection ·.raw)
+  else s.getArgs.any hasDerivedSelection
 
 /-- Compare grammatical structure before reusing a selected evaluator. The
 preorder with child counts preserves nesting even for identical token streams.
@@ -3700,8 +3708,16 @@ private def inferredNumberedInterpretation (authoredItem : TSyntax `articleSente
     (selected : Array SelectedPhrase) : MacroM (TSyntax `term) := do
   let #[group] := selected |
     Macro.throwErrorAt authoredItem "a derived numbered sentence needs exactly one typed collection"
-  let some operand := group.operandType |
-    Macro.throwErrorAt group.name "expected a typed numbered collection"
+  unless group.numbered do
+    Macro.throwErrorAt group.name "expected a numbered collection"
+  let operand ← match group.operandType with
+    | some target => pure target
+    | none => do
+      let some first := words.find? (fun word => group.members.contains word.name.getId) |
+        Macro.throwErrorAt group.name "empty numbered collection"
+      -- Without an explicit coercion target, the checked reader list must
+      -- elaborate at the common type declared by its members.
+      pure first.type
   let mut contextType ← `(Unit)
   let mut context ← `(())
   for word in words.reverse do
@@ -3849,7 +3865,6 @@ private def rootArticleAt (source : TSyntax `articleRootSource) (family : TSynta
 
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
-  (" history_suffixes " term:max)?
   (&" source " articleRootSource)? " where " articleSentenceSpec+ : command
 
 private def temporalRoot (word : NamedModelWord) : Bool :=
@@ -3942,7 +3957,6 @@ private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Arr
 macro_rules
   | `(formalized_article $name:ident
       $[retained_from $first:term $[through $last:term]? $[in $retainedFamily:ident with_windows $windows:term]?]?
-      $[history_suffixes $suffixes:term]?
       $[source $rootSource:articleRootSource]? where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
     -- AI: Without explicit compatibility inputs, resolve the single declaration
@@ -3968,7 +3982,6 @@ macro_rules
       let address ← rootArticleAt source family retainedWindows
       commands := commands.push (← `(def $reader (edition : _) := $address edition))
       rootReader := some (reader, ⟨source.raw[0]⟩)
-    let suffixes := suffixes.orElse fun _ => defaultSuffixes
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
     if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
       let window := mkIdentFrom name (name.getId.str "retainedWindow")
@@ -4000,7 +4013,7 @@ macro_rules
       -- All sentence forms put the optional edition scope before the children.
       -- Keep the event on its own edition while reusing the retained window.
       let derivedAddress (s : Syntax) :=
-        s.isOfKind `CnLaw.Syntax.articleInheritedSourceAddress && hasTypedSelection s
+        s.isOfKind `CnLaw.Syntax.articleInheritedSourceAddress && hasDerivedSelection s
       let derived := if authoredItem.raw.isOfKind `choice then
           authoredItem.raw.getArgs.find? derivedAddress
         else if derivedAddress authoredItem.raw then some authoredItem.raw else none
@@ -4093,8 +4106,6 @@ macro_rules
             | some scope => match scope with
               | `(articleEditionScope| retained_from $first:term $[through $last:term]?) =>
                 pure (← retainedEditionsTerm family windows first last, family)
-              | `(articleEditionScope| at .retained $editions:term in $family:ident) =>
-                pure (editions, family)
               | _ => Macro.throwErrorAt scope "unsupported sentence edition scope"
           if reviewFamily.isNone then reviewFamily := some family
           let defaults ← `(({ family := $family, windows := $windows } : CnLaw.Edition.ArticleDefaults _))
@@ -4275,8 +4286,6 @@ macro_rules
       let (editions, family) ← match editionScope with
         | some scope =>
           match scope with
-          | `(articleEditionScope| at .retained $editions:term in $family:ident) =>
-            pure (editions, family)
           | `(articleEditionScope| retained_from $first:term $[through $last:term]?) =>
             let some (family, windows) := articleWindows |
               Macro.throwErrorAt scope "a sentence's retained_from requires the article's registered edition family"
@@ -4290,7 +4299,7 @@ macro_rules
       if reviewFamily.isNone then reviewFamily := some family
       -- AI: Allocate a stable history name when this sentence's tree owns it.
       let history := mkIdentFrom mapping (mapping.getId.appendAfter "History")
-      let suffixes ← match suffixes with
+      let suffixes ← match defaultSuffixes with
         | some known => pure known
         | none => `([])
       let stem := quote history.getId.getString!
