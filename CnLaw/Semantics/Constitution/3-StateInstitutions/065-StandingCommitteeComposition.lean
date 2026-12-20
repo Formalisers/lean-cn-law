@@ -40,8 +40,9 @@ formalized_article article65
         -- AI 层级原文：名词短语｜下列人员
         | NOUN
           | DET "下列",
-            { explanation := "指向冒号后的完整明列。", value := .term offices.compose }
-          | NOUN "人员"
+            { explanation := "指向冒号后的完整明列。", value := .term offices.seats }
+          | NOUN "人员",
+            { explanation := "组成限于明列的席位；具体任职另证。", value := .term offices.seats }
       | VERB "组成" =>
           model_word compose : ObjectId := ⟨"cn.constitution.art65.compose"⟩ =>
             { explanation := "统领冒号后的四类职务；不是四次独立任命。", value := .term compose }
@@ -60,7 +61,10 @@ formalized_article article65
           | NUM "若干" =>
               model_word viceCount : Option Nat := none =>
                 { explanation := "本处未定名额，不是零席。", value := .term viceCount }
-          | NOUN "人"
+          | NOUN "人",
+            { explanation := "以人员计副委员长席位。", value := .term offices.viceSeats }
+          , { formalization := fun node =>
+              model_phrase root_field viceSeats : (ObjectId × Option Nat) := (offices.viceChair, offices.viceCount) => node }
         | PUNCT "，"
         | NOUN "秘书长" .conj export_term secretaryTerm =>
             model_word secretary : ObjectId := ⟨"cn.constitution.art65.secretaryGeneral"⟩ =>
@@ -74,12 +78,15 @@ formalized_article article65
           | NUM "若干" =>
               model_word ordinaryCount : Option Nat := none =>
                 { explanation := "本处未定名额，不是零席。", value := .term ordinaryCount }
-          | NOUN "人"
+          | NOUN "人",
+            { explanation := "以人员计委员席位。", value := .term offices.memberSeats }
+          , { formalization := fun node =>
+              model_phrase root_field memberSeats : (ObjectId × Option Nat) := (offices.ordinaryMember, offices.ordinaryCount) => node }
       , { formalization := fun node =>
           model_phrase root_field seats : (OrgRef × List (ObjectId × Option Nat)) :=
             (offices.committee,
-              [(offices.chair, some 1), (offices.viceChair, offices.viceCount),
-               (offices.secretary, some 1), (offices.ordinaryMember, offices.ordinaryCount)]) => node }
+              [(offices.chair, some 1), offices.viceSeats,
+               (offices.secretary, some 1), offices.memberSeats]) => node }
     | PUNCT "。"
   -- AI 层级原文：句子｜全国人民代表大会常务委员会组成人员中，应当有适当名额的少数民族代表。
   | S representation source 65 "2"
@@ -89,8 +96,9 @@ formalized_article article65
           use_term standing.npcscTerm =>
             model_word committee : OrgRef := standing.committee =>
               { explanation := "名额义务的机关。", value := .term committee }
-      | NOUN "组成人员"
-      | ADP "中"
+      | NOUN "组成人员",
+        { explanation := "适当性认定以该届常委会实际组成为范围。", value := .term representation.requirement }
+      | ADP "中" []
     | PUNCT "，"
     -- AI 层级原文：动词短语｜应当有适当名额的少数民族代表
     | VERB
@@ -106,15 +114,17 @@ formalized_article article65
           | ADJ "适当" =>
               model_word standard : RepresentationStandard := .appropriateness =>
                 { explanation := "不填具体数值；须有对本届常委会名额的适当性认定。", value := .term standard }
-          | NOUN "名额"
-          | PART "的"
+          | NOUN "名额",
+            { explanation := "应核定实际代表名额是否适当；本款未定数值。", value := .term representation.standard }
+          | PART "的" []
         -- AI 层级原文：名词短语｜少数民族代表
         | NOUN
           | NOUN "少数民族" =>
               use_term protectionAndRelations.minorityTerm =>
                 model_word minorities : ObjectId := protectionAndRelations.minority =>
                   { explanation := "沿用第四条的群体概念，不引入第五十九条的逐民族量化。", value := .term minorities }
-          | NOUN "代表"
+          | NOUN "代表",
+            { explanation := "认定的是常委会组成中的少数民族代表名额。", value := .term representation.requirement }
       , { formalization := fun node =>
           model_phrase root_field requirement :
               (NKind × OrgRef × ObjectId × RepresentationStandard) :=
@@ -155,8 +165,9 @@ formalized_article article65
               use_term standing.npcscTerm =>
                 model_word committee : OrgRef := standing.committee =>
                   { explanation := "共同宾语所属机关。", value := .term committee }
-          | PART "的"
-        | NOUN "组成人员"
+          | PART "的" []
+        | NOUN "组成人员",
+          { explanation := "选举和罢免共用本常委会组成人员这一对象。", value := .term personnel.authority }
       , { formalization := fun node =>
           model_phrase root_field authority : (OrgRef × ObjectId × NKind × ObjectId × OrgRef) :=
             (personnel.congress, personnel.elect, personnel.authorityKind, personnel.remove, personnel.committee) =>
@@ -179,7 +190,7 @@ formalized_article article65
              let listed := match category with
                | none => FactStatus.undetermined
                | some kind => FactStatus.ofBool (categories.contains kind)
-             (member person instant committee).and ((holds person instant holding category).and listed)
+             (membership member person instant).and ((officeHeld holds person instant category).and listed)
            return (ban, committee, holding, categories, conflictAt) })
     -- AI 层级原文：名词短语｜全国人民代表大会常务委员会的组成人员
     | NOUN
@@ -189,8 +200,11 @@ formalized_article article65
             use_term standing.npcscTerm =>
               model_word committee : OrgRef := standing.committee =>
                 { explanation := "限定主体是具体成员，不是该机关。", value := .term committee }
-        | PART "的"
-      | NOUN "组成人员"
+        | PART "的" []
+      | NOUN "组成人员" =>
+          model_word membership : ((ObjectId → Int → OrgRef → FactStatus) → ObjectId → Int → FactStatus) :=
+            (fun verified person instant => verified person instant incompatibility.committee) =>
+            { explanation := "在查询时点核定同一人是否为本常委会组成人员。", value := .term membership }
     -- AI 层级原文：动词短语｜不得担任国家行政机关、审判机关和检察机关的职务
     | VERB
       | AUX "不得" =>
@@ -221,8 +235,14 @@ formalized_article article65
             | NOUN "检察机关" .conj =>
                 model_word procuratorates : OrgType := stateOrganAccountability.procuratorate =>
                   { explanation := "职务所属机关类别，不是某一个具名人民检察院。", value := .term procuratorates }
-          | PART "的"
-        | NOUN "职务"
+          | PART "的" []
+        | NOUN "职务" =>
+            model_word officeHeld :
+                ((ObjectId → Int → ObjectId → Option OrgType → FactStatus) →
+                  ObjectId → Int → Option OrgType → FactStatus) :=
+              (fun verified person instant category =>
+                verified person instant incompatibility.holding category) =>
+              { explanation := "核定同一人同一时点实际担任该类机关的职务。", value := .term officeHeld }
     | PUNCT "。"
 
 end CnLaw.Semantics.Constitution.StandingCommitteeComposition
@@ -373,5 +393,29 @@ private def comparedEditions65 : List (Edition × CommitteeLists.Edition) :=
         states65.all fun holdsOffice =>
           query holder65 0 (office.map translatedClass65) (fun _ _ _ => isMember) (fun _ _ _ _ => holdsOffice) ==
               CommitteeLists.expressIncompatibility previous office isMember holdsOffice
+
+-- The two open quantities refer to different offices.
+#guard offices.viceSeats == (offices.viceChair, none) &&
+  offices.memberSeats == (offices.ordinaryMember, none) &&
+  offices.viceSeats.1 != offices.memberSeats.1
+
+private def words65 (tree : ClauseTree LegalModel.ReviewTypeBinding) : List String :=
+  tree.grammar.filterMap fun row =>
+    match row.1 with
+    | .inl text => some text
+    | .inr _ => none
+
+-- Making the office head a child of the modifier changes only governance.
+#guard editions65.all fun edition =>
+  (incompatibility.retainedSyntax edition).join.any fun tree =>
+    let moved := tree.fold fun label (children : List (ClauseTree LegalModel.ReviewTypeBinding)) =>
+      match children with
+      | [modifier, office] =>
+        if words65 office == ["职务"] && (words65 modifier).getLast? == some "的" then
+          RoseTree.node label [RoseTree.node modifier.value (modifier.children ++ [office])]
+        else RoseTree.node label children
+      | _ => RoseTree.node label children
+    words65 moved == words65 tree && ClauseTree.grammar moved != ClauseTree.grammar tree &&
+      (incompatibility.retainedSource.evaluate edition moved).isNone
 
 CNLAW-END-TESTS -/

@@ -553,17 +553,17 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"1","全国人民代表大会常务委员会由下列人员组成："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,20]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"1","全国人民代表大会常务委员会由下列人员组成：委员长，副委员长若干人，秘书长，委员若干人。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm","CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,20],[21,24],[25,31],[33,36],[37,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"1","全国人民代表大会常务委员会由下列人员组成：委员长，副委员长若干人，秘书长，委员若干人。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm","CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,20],[21,24],[25,32],[33,36],[37,42]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"2","全国人民代表大会常务委员会组成人员中，应当有适当名额的少数民族代表。"],"owners":["CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,13],[19,24],[27,31]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"2","全国人民代表大会常务委员会组成人员中，应当有适当名额的少数民族代表。"],"owners":["CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,17],[19,26],[27,33]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"2","委员长，"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,4]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"3","全国人民代表大会选举并有权罢免全国人民代表大会常务委员会的组成人员。"],"owners":["CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,28]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"3","全国人民代表大会选举并有权罢免全国人民代表大会常务委员会的组成人员。"],"owners":["CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,28],[29,33]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"3","副委员长若干人，"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,7]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"4","全国人民代表大会常务委员会的组成人员不得担任国家行政机关、监察机关、审判机关和检察机关的职务。"],"owners":["CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,13],[18,28],[29,33],[34,38],[39,43]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"4","全国人民代表大会常务委员会的组成人员不得担任国家行政机关、监察机关、审判机关和检察机关的职务。"],"owners":["CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»"],"spans":[[0,13],[14,28],[29,33],[34,38],[39,43],[44,46]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"4","秘书长，"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,3]],"unmappedClauses":[]}
 

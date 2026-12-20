@@ -66,22 +66,37 @@ def SelectedNode.scopedMembers [BEq Owner]
   (SelectedNode.ownedMembers classify recognizes
     (fun owner member => owner == ownerOf member) tree).map (List.map Prod.snd)
 
-/-- Preserve every numbered group and its attached owner in the derived result.
-The context records the actor, modality, and action at their actual anchors. -/
+/-- A personnel list denotes holders of its specified offices, with
+the owner of each office supplied by its own numbered item. -/
+structure ListedOfficeHolders (Owner Member : Type) where
+  select : List (List (Owner × Member)) → Option (List (List (Owner × Member)))
+
+/-- A closed list fixes the scope to the mentioned office-holder pairs.
+A repeated pair cannot count as another person or another authorization. -/
+def ListedOfficeHolders.exact [BEq (Owner × Member)] : ListedOfficeHolders Owner Member :=
+  ⟨fun groups => do
+    let pairs := groups.flatten
+    guard (!pairs.isEmpty && pairs.eraseDups.length == pairs.length)
+    return groups⟩
+
+/-- Preserve each group, its office holders and its attached owner.
+The context records the interpretation of the introductory phrase as well
+as the actor, modality and action at their actual anchors. -/
 instance : NumberedSentence
-    ((Anchor × OrgRef) × (Anchor × Mode) × (Anchor × Action) × Unit)
+    ((Anchor × OrgRef) × (Anchor × Mode) × (Anchor × Action) ×
+      (Anchor × ListedOfficeHolders Owner Member) × Unit)
     (Owner ⊕ Member) (OrgId × Mode × Action × List (List (Owner × Member))) where
   conclusion := "按统领句与各编号项的语法支配关系读取权限。"
   scopeNote := "保留各项的所属关系和顺序；不判断该行为是否已经发生。"
   evaluate
-    | ((subject, actor), (_, mode), (verb, action), ()), items => do
-      guard (subject.role == .sentence && verb.role == .predicate)
+    | ((subject, actor), (_, mode), (verb, action), (target, holders), ()), items => do
+      guard (subject.role == .sentence && verb.role == .predicate && target.role == .nominal)
       let .organization actorId := actor | none
       let groups ← items.mapM fun (_, item) => do
         let members ← SelectedNode.ownedMembers id (fun _ _ => true) (fun _ _ => true) item
         guard (!members.isEmpty)
         pure members
-      return (actorId, mode, action, groups)
+      return (actorId, mode, action, ← holders.select groups)
 
 
 /-- The types on the clause's original nodes determine whether a binding

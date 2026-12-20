@@ -36,8 +36,13 @@ formalized_article article63
             { explanation := "统领全部明列职位。", value := .term removeAction }
       -- AI 层级原文：名词短语｜下列人员
       | NOUN
-        | DET "下列"
-        | NOUN "人员"
+        | DET "下列",
+          { explanation := "指向冒号后的各法定编号项，按本版名单确定范围。", value := .term removals.holders }
+        | NOUN "人员" =>
+            model_word holders : ListedOfficeHolders OrgId Personnel.Office :=
+              ListedOfficeHolders.exact =>
+              { explanation := "所列人员须是相应机关的职务担任者；职务名本身不证明个人任职。",
+                value := .term holders }
       | PUNCT "："
       -- AI 层级原文：名词短语｜（一）中华人民共和国主席、副主席；（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；（三）中央军事委员会主席和中央军事委员会其他组成人员；（四）国家监察委员会主任；最高人民法院院长；最高人民检察院检察长。
       | NOUN collect_selected offices
@@ -111,7 +116,7 @@ formalized_article article63
               | NOUN "主席" =>
                   model_word militaryChairOffice : (OrgId ⊕ Personnel.Office) := (.inr .militaryChair) =>
                     { explanation := "罢免权所列职位。", value := .term militaryChairOffice }
-            | CCONJ "和"
+            | CCONJ "和" []
             -- AI 层级原文：名词短语｜中央军事委员会其他组成人员
             | NOUN .conj
               | PROPN "中央军事委员会" =>
@@ -236,5 +241,22 @@ private def clauseTokens63 (tree : ClauseTree CnLaw.LegalModel.ReviewTypeBinding
     | _ => RoseTree.node label members
   (clauseTokens63 tree) == (clauseTokens63 misbound) && ClauseTree.grammar tree != ClauseTree.grammar misbound &&
     (removals.retainedSource.evaluate .amended2018 misbound).isNone
+
+#guard (removals.holders.select
+  [[(supremeCourtOrgId, .courtPresident)], [(supremeCourtOrgId, .courtPresident)]]).isNone
+
+-- The noun remains in the printing while its grammatical parent changes.
+#guard editions63.all fun edition =>
+  (removals.retainedSyntax edition).join.any fun tree =>
+    let moved := tree.fold fun label (children : List (ClauseTree CnLaw.LegalModel.ReviewTypeBinding)) =>
+      match children with
+      | [determiner, head] =>
+        if clauseTokens63 determiner == ["下列"] && clauseTokens63 head == ["人员"] then
+          RoseTree.node label [RoseTree.node determiner.value [head]]
+        else RoseTree.node label children
+      | _ => RoseTree.node label children
+    clauseTokens63 moved == clauseTokens63 tree &&
+      ClauseTree.grammar moved != ClauseTree.grammar tree &&
+      (removals.retainedSource.evaluate edition moved).isNone
 
 CNLAW-END-TESTS -/
