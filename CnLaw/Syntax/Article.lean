@@ -1852,18 +1852,21 @@ private def printedLocationOrder (lhs rhs : String × String × String) : Bool :
   lhs.1 < rhs.1
 
 /-- Read the exact archive location selected at elaboration for each active version.
-The kernel still binds the archived quotation to the selected authored tree. -/
+The kernel still binds the archived quotation to the selected authored tree.
+An uncached edition keeps the exact archival reading lookup. The selected
+model remains subject to its authored edition window. -/
 private def RetainedSource.fromResolvedPrints {Edition Value : Type} {Component : Type u}
     [DecidableEq Edition] (family : CnLaw.Edition.Family Edition) (article : CnLaw.ArticleId)
     (locations : Array (String × String × String)) (conclusion scopeNote : String)
-    (evaluate : Edition → ClauseTree Component → Option Value) :
+    (archiveSource : RetainedSource Edition Component Value) :
     RetainedSource Edition Component Value :=
-  ⟨fun edition => do
+  { archiveSource with readingAt := fun edition => do
       let reference ← family.reference? edition
-      let (_, paragraph, quotation) ← locations.binSearch (reference.key, "", "") printedLocationOrder
-      let source := CnLaw.LawSource.SourceText.inEdition reference article paragraph quotation
-      return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote },
-   evaluate⟩
+      match locations.binSearch (reference.key, "", "") printedLocationOrder with
+      | some (_, paragraph, quotation) =>
+        let source := CnLaw.LawSource.SourceText.inEdition reference article paragraph quotation
+        return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote }
+      | none => archiveSource.readingAt edition }
 
 /-- Without a fixed sentence anchor the registered archive must identify
 one article by exact text at every selected date. Do not guess from names. -/
@@ -3889,7 +3892,8 @@ macro_rules
               let locations := mkIdentFrom mapping (mapping.getId.str "printedLocations")
               clauseCommands := clauseCommands.push (← `(
                 run_cmd emitPrintedLocations $(quote locations.getId) (printedLocations $family $archive $resolved $retainedSyntax $editions)))
-              `(RetainedSource.fromResolvedPrints $family $resolved $locations $conclusion $scope $evaluate)
+              `(RetainedSource.fromResolvedPrints $family $resolved $locations $conclusion $scope
+                  (RetainedSource.fromPrintedTree $family $archive $resolved $retainedSyntax $conclusion $scope $evaluate))
             | _ =>
               if subjectGroup.isSome then
                 `(RetainedSource.forGrammar $retainedSyntax $history)

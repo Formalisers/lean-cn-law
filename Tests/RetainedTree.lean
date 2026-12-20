@@ -457,7 +457,7 @@ namespace ResolvedPrintedLocations
 abbrev family := editionFamily
 def articleSentenceIndex : LawSource.PrintedSentenceIndex :=
   ⟨"cn_01_001",
-    [(4, [("档案文字。", [(["2004-03-14"], "1"), (["2018-03-11"], "2")])])]⟩
+    [(4, [("档案文字。", [(["1999-03-15"], "3"), (["2004-03-14"], "1"), (["2018-03-11"], "2")])])]⟩
 
 -- 同文异款仍按对应版次保留各自的档案位置。
 formalized_article differentPositions retained_from .amended2004 in family with_windows articleEditionDefaults.windows where
@@ -467,6 +467,9 @@ formalized_article differentPositions retained_from .amended2004 in family with_
 
 #guard (sameText.readingAt .amended2004).any fun r => r.source.provision.paragraph == "1"
 #guard (sameText.readingAt .amended2018).any fun r => r.source.provision.paragraph == "2"
-#guard (sameText.readingAt .amended1999).isNone
+-- 非建模版仍可查档案引文，不能取得适用该版的模型。
+#guard (sameText.readingAt .amended1999).any fun r => r.source.provision.paragraph == "3"
+#guard (sameText.modelAt .amended1999).isNone
+#guard (sameText.readingAt .amended1993).isNone
 
 end ResolvedPrintedLocations
