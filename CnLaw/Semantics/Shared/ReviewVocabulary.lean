@@ -10,7 +10,7 @@ namespace CnLaw.Semantics.Shared
 instance : CnLaw.Syntax.ReviewDomain CnLaw.Organization.TemporalOrganization :=
   ⟨"organization", "组织", "Organization", none⟩
 
-instance : CnLaw.Syntax.ReviewDomain ActionVocabulary.TemporalAction :=
+instance : CnLaw.Syntax.ReviewDomain (CnLaw.LegalModel.TemporalConcept ActionVocabulary.Action) :=
   ⟨"action", "动作", "Action", none⟩
 
 instance : CnLaw.Syntax.ReviewDomain LegalIdentityRelations.TemporalPersonStatus :=

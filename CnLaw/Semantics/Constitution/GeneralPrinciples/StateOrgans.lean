@@ -32,6 +32,30 @@ open CnLaw.Semantics.Shared.ActionVocabulary (Action)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow)
 
+/-- 序言中的具名组织身份；历史或政治性叙述不形式化为个别强制权限。 -/
+@[legal_model] def politicalConsultativeConferenceId : OrgId := ⟨"cn-cppcc"⟩
+
+@[legal_model] def politicalConsultativeConferenceIdentity : LegalModel OrgId :=
+  ⟨{ source := constitutionFamily.source .amended2018 ArticleId.body "10" "社会主义的建设事业必须依靠工人、农民和知识分子，团结一切可以团结的力量。在长期的革命、建设、改革过程中，已经结成由中国共产党领导的，有各民主党派和各人民团体参加的，包括全体社会主义劳动者、社会主义事业的建设者、拥护社会主义的爱国者、拥护祖国统一和致力于中华民族伟大复兴的爱国者的广泛的爱国统一战线，这个统一战线将继续巩固和发展。中国人民政治协商会议是有广泛代表性的统一战线组织，过去发挥了重要的历史作用，今后在国家政治生活、社会生活和对外友好活动中，在进行社会主义现代化建设、维护国家的统一和团结的斗争中，将进一步发挥它的重要作用。中国共产党领导的多党合作和政治协商制度将长期存在和发展。"
+     methods := [.literal]
+     conclusion := "序言明文指称中国人民政治协商会议。"
+     scopeNote := "2018年固定正文序言的相应段；全国Norm暂无此定位，不据历史叙述认定个案权限。" }, politicalConsultativeConferenceId⟩
+
+@[legal_model, legal_organization] def politicalConsultativeConferenceNames : IdentityNames politicalConsultativeConferenceIdentity :=
+  ⟨["中国人民政治协商会议"], by decide, by decide, by decide, false, []⟩
+
+/-- 序言中的具名组织身份；历史或政治性叙述不形式化为个别强制权限。 -/
+@[legal_model, deprecated "Legacy organization identifier, retained for existing models." (since := "2026-12-20")] def peoplesLiberationArmyId : OrgId := ⟨"cn-pla"⟩
+
+@[legal_model, deprecated "Legacy organization identifier, retained for existing models." (since := "2026-12-20")] def peoplesLiberationArmyIdentity : LegalModel OrgId :=
+  ⟨{ source := constitutionFamily.source .amended2018 ArticleId.body "6" "中华人民共和国成立以后，我国社会逐步实现了由新民主主义到社会主义的过渡。生产资料私有制的社会主义改造已经完成，人剥削人的制度已经消灭，社会主义制度已经确立。工人阶级领导的、以工农联盟为基础的人民民主专政，实质上即无产阶级专政，得到巩固和发展。中国人民和中国人民解放军战胜了帝国主义、霸权主义的侵略、破坏和武装挑衅，维护了国家的独立和安全，增强了国防。经济建设取得了重大的成就，独立的、比较完整的社会主义工业体系已经基本形成，农业生产显著提高。教育、科学、文化等事业有了很大的发展，社会主义思想教育取得了明显的成效。广大人民的生活有了较大的改善。"
+     methods := [.literal]
+     conclusion := "序言明文指称中国人民解放军。"
+     scopeNote := "2018年固定正文序言的相应段；全国Norm暂无此定位，不据历史叙述认定个案权限。" }, peoplesLiberationArmyId⟩
+
+@[legal_model, legal_organization, deprecated "Legacy organization identifier, retained for existing models." (since := "2026-12-20")] def peoplesLiberationArmyNames : IdentityNames peoplesLiberationArmyIdentity :=
+  ⟨["中国人民解放军"], by decide, by decide, by decide, false, []⟩
+
 /-! ## 第29条：国家的武装力量类别 -/
 
 /-- 不把武装力量这一宪法概念等同于某一个具名组织或具体行动指令。 -/
