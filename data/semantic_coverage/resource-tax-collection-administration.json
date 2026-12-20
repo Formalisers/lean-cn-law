@@ -1,0 +1,164 @@
+[
+  {
+    "law_id": "cn_05_056",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.taxAuthorityCollection_established_iff"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.taxAuthorityCollection_negated_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.taxAuthorityCollection_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.departmentCooperationDuty_established_iff"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.departmentCooperationDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.departmentCooperationDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.saleOccurrenceTiming_established_if_either"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.saleOccurrenceTiming_negated_only_both"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.saleOccurrenceTiming_undetermined_if_any"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.selfUseOccurrenceTiming_established_iff"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.selfUseOccurrenceTiming_negated_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.selfUseOccurrenceTiming_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "11",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.filingPlace_established_if_either"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "11",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.filingPlace_negated_only_both"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "11",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.filingPlace_undetermined_if_any"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.periodicFilingChoice_established_if_either"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.periodicFilingChoice_negated_only_both"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.periodicFilingChoice_undetermined_if_any"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.perOccasionPermission_established_iff"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.perOccasionPermission_negated_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.perOccasionPermission_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.periodicFilingDuty_established_iff"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.periodicFilingDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.periodicFilingDuty_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.perOccasionFilingDuty_established_iff"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.perOccasionFilingDuty_negated_stays"
+  },
+  {
+    "law_id": "cn_05_056",
+    "article": "12",
+    "module": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.ResourceTaxCollectionAdministration.perOccasionFilingDuty_undetermined_stays"
+  }
+]
