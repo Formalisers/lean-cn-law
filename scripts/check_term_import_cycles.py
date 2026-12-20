@@ -14,6 +14,7 @@ import tempfile
 
 from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
 from semantic_mutation_check import mask_lean_source
+from sync_registry import is_semantics_test
 from term_binding_index import BindingReader, binding_reader, pinned_owners
 
 _TERM_REF = re.compile(r"(?<![\w.])use_term(?=[\s(])\s*(?:\(\s*)*([\w'.]+)")
@@ -324,6 +325,15 @@ def apply_term_imports(root: Path, missing: dict[str, list[str]]) -> None:
 
 
 
+def production_term_sources(root: Path) -> set[str]:
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", "CnLaw/Semantics"],
+        cwd=root, text=True, encoding="utf-8",
+    )
+    return {p for p in tracked.split("\0") if p.endswith(".lean")
+            and (root / p).is_file() and not is_semantics_test(root / p, root)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", required=True, type=Path)
@@ -331,11 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[1]
     try:
-        paths = subprocess.check_output(
-            ["git", "ls-files", "-z", "--", "CnLaw/Semantics"],
-            cwd=root, text=True, encoding="utf-8",
-        )
-        sources = {p for p in paths.split("\0") if p.endswith(".lean") and (root / p).is_file()}
+        sources = production_term_sources(root)
         if not sources:
             raise ValueError("No semantics modules were found for term dependency verification.")
         missing = check_worktree(root, sources, args.index, args.commit)

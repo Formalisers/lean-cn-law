@@ -1,5 +1,6 @@
 """Pre-build term dependency checks must fail closed and report full cycles."""
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
@@ -9,10 +10,32 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import author_preflight
-from check_term_import_cycles import PreviewBuffer, check_edges, insert_imports, pinned_owners, proposed_imports
+from check_term_import_cycles import (
+    PreviewBuffer, check_edges, insert_imports, pinned_owners, production_term_sources,
+    proposed_imports,
+)
 
 
 class TermImportCycleTests(unittest.TestCase):
+    def test_production_index_check_does_not_resolve_test_only_terms(self):
+        source = "CnLaw/Semantics/Example/Production.lean"
+        fixture = "CnLaw/Semantics/Example/Tests/Syntax/Fixture.lean"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            for relative, reference in ((source, "Main.publicTerm"), (fixture, "Mock.localTerm")):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"use_term {reference} => model\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            selected = production_term_sources(root)
+            self.assertEqual(selected, {source})
+            for relative in selected:
+                self.assertEqual(proposed_imports(
+                    (root / relative).read_text(encoding="utf-8"),
+                    {"Main.publicTerm": "CnLaw.First"},
+                ), {"CnLaw.First"})
+
     def test_same_file_and_already_available_are_not_added(self):
         graph = {"Chap.Earlier": set(), "Chap.Later": {"Chap.Earlier"}}
         self.assertEqual(check_edges(graph, {"Chap.Later": {"Chap.Later", "Chap.Earlier"}}), {})

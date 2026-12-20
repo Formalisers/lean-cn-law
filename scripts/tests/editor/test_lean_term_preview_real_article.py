@@ -4,11 +4,14 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import queue
+import re
 import subprocess
 import sys
 import threading
 import time
 import unittest
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 SCRIPTS = Path(__file__).resolve().parents[2]
 ROOT = SCRIPTS.parent
@@ -223,7 +226,13 @@ class RealArticlePreviewTest(unittest.TestCase):
                 }}
                 links = server.request("textDocument/definition", point)
                 self.assertTrue(links, name)
-                self.assertEqual(links[0]["targetUri"], provider.resolve().as_uri())
+                target_uri = urlsplit(links[0]["targetUri"])
+                self.assertEqual((target_uri.scheme, target_uri.netloc), ("file", ""))
+                target_path = target_uri.path
+                if os.name == "nt":
+                    # Lean can escape the colon of a Windows drive in file URIs.
+                    target_path = re.sub(r"^/([A-Za-z])%3[Aa](?=/)", r"/\1:", target_path)
+                self.assertEqual(Path(url2pathname(target_path)).resolve(), provider.resolve())
                 self.assertEqual(links[0]["originSelectionRange"]["start"]["line"], ix)
                 target = links[0]["targetSelectionRange"]
                 self.assertTrue(target["start"]["character"] < target["end"]["character"])
