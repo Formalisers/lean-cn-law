@@ -956,6 +956,7 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«064-CongressVoting»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«066-StandingCommitteeDuration»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection

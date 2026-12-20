@@ -575,9 +575,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"8","全国人民代表大会常务委员会的组成人员不得担任国家行政机关、监察机关、审判机关和检察机关的职务。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeLists"],"spans":[[0,46]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",66,0,"1","全国人民代表大会常务委员会每届任期同全国人民代表大会每届任期相同，它行使职权到下届全国人民代表大会选出新的常务委员会为止。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,32],[33,60]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",66,0,"1","全国人民代表大会常务委员会每届任期同全国人民代表大会每届任期相同，它行使职权到下届全国人民代表大会选出新的常务委员会为止。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm","CnLaw.Semantics.Constitution.«3-StateInstitutions».«066-StandingCommitteeDuration»"],"spans":[[0,32],[33,60]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",66,0,"2","委员长、副委员长连续任职不得超过两届。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,18]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",66,0,"2","委员长、副委员长连续任职不得超过两届。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm","CnLaw.Semantics.Constitution.«3-StateInstitutions».«066-StandingCommitteeDuration»"],"spans":[[0,18]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",67,0,"1","全国人民代表大会常务委员会行使下列职权："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers"],"spans":[[0,19]],"unmappedClauses":[]}
 
