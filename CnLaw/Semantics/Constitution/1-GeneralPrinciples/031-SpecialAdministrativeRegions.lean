@@ -196,6 +196,8 @@ formalized_article article31
 end CnLaw.Semantics.Constitution.LocalOrgans
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 
@@ -222,8 +224,8 @@ private def sentences := article31.reviewProjection.sentences
 #guard prescribeSpecialRegionSystem.model.expected.path (.established, .negated, .established) == .negated
 #guard directSubdivision .specialAdministrativeRegion .county .established == .undetermined
 
--- The lower-level archived source used by Article 95/96 models agrees with
--- Article 31's two author-tree sentences in the very same version and paragraph.
+-- The Article 95/96 models cite Article 31's formal source. Compare the
+-- complete text separately with the archived paragraph in each edition.
 private def related31 (sources : List LawSource.SourceText) :=
   (sources.filter (fun s => s.provision.article == .ordinary 31)).map
     (fun s => (s.provision.registeredKey?, s.quotation))

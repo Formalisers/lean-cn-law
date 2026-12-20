@@ -9,7 +9,6 @@ import CnLaw.Syntax.Projection
 import CnLaw.Syntax.Continuity
 import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
-import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLaw.Semantics.Shared.LegalIdentityRelations
 import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.ReviewVocabulary
@@ -19,7 +18,6 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 namespace CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
-open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
@@ -159,12 +157,12 @@ formalized_article article2
                 model_phrase localLevelAxes : (ObjectId × ObjectId × ScopeQuantifier) :=
                   (powerOrgans.localLevel, powerOrgans.level, powerOrgans.levelQuantifier) => node }
         | NOUN "人民代表大会" =>
-            model_word localCongressHead : OrgRef := (.organizationType localCongressType) =>
+            model_word localCongressHead : OrgType := ⟨"prc.local_people_congress"⟩ =>
               { explanation := "中心词为人大，地方各级限定类别，不指某一现实机关。",
                 value := .term localCongressHead }
         , { formalization := fun node =>
               model_phrase root_field localCongress : CnLaw.Organization.OrgRef :=
-                powerOrgans.localCongressHead => node }
+                (.organizationType powerOrgans.localCongressHead) => node }
       , { description := "「是」界定机关范围。两类人大同为人民行使国家权力的机关，不据此断定个案发生或合法。"
           formalization := fun node =>
             model_phrase root_field exercise : (MediatedAction OrgRef) :=
@@ -325,6 +323,7 @@ formalized_article article2
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 import CnLawNormVerify.ArticleAlignment
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty
 import CnLawNational.N.Constitution.S001

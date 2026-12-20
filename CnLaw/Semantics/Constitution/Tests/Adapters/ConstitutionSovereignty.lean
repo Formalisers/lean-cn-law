@@ -1,6 +1,7 @@
 -- @audit-support
 import CnLawNormVerify.CheckedAspect
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
+import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 
 /-! Preserve the four reviewed extraction checks on the compiled sentences.
 These partial correspondences do not turn the definition into a grant of
