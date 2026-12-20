@@ -961,6 +961,10 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«067-StandingCommit
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«068-StandingCommitteeLeadership»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«069-StandingCommitteeAccountability»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«070-SpecialCommittees»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«071-InvestigationCommittees»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«072-ProposalRights»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«073-Interpellation»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«074-DeputyProceduralProtection»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
