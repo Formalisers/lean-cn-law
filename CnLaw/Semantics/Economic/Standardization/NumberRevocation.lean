@@ -26,6 +26,31 @@ https://flk.npc.gov.cn/ ，核对日期 2026-12-15。
 namespace CnLaw.Semantics.Standardization
 open CnLaw CnLaw.Organization
 
+/-! ## 三值连接词的三态刻画（供各输出分量逐项核验复用） -/
+
+/-- `and` 的三态刻画：established 须两侧皆成立，negated 为任一侧被否，undetermined 为皆非。 -/
+theorem and_threeState (a b : FactStatus) :
+    (FactStatus.and a b = .established ↔ a = .established ∧ b = .established) ∧
+    (FactStatus.and a b = .negated ↔ a = .negated ∨ b = .negated) ∧
+    (FactStatus.and a b = .undetermined ↔
+      ¬(a = .established ∧ b = .established) ∧ ¬(a = .negated ∨ b = .negated)) := by
+  cases a <;> cases b <;> decide
+
+/-- `or` 的三态刻画：established 为任一侧被立，negated 须两侧皆被否，undetermined 为皆非。 -/
+theorem or_threeState (a b : FactStatus) :
+    (FactStatus.or a b = .established ↔ a = .established ∨ b = .established) ∧
+    (FactStatus.or a b = .negated ↔ a = .negated ∧ b = .negated) ∧
+    (FactStatus.or a b = .undetermined ↔
+      ¬(a = .established ∨ b = .established) ∧ ¬(a = .negated ∧ b = .negated)) := by
+  cases a <;> cases b <;> decide
+
+/-- `not` 的三态刻画：被立与被否互换，未定保持未定。 -/
+theorem not_threeState (a : FactStatus) :
+    (FactStatus.not a = .established ↔ a = .negated) ∧
+    (FactStatus.not a = .negated ↔ a = .established) ∧
+    (FactStatus.not a = .undetermined ↔ a = .undetermined) := by
+  cases a <;> decide
+
 /-! ## 第24条：标准编号义务与编号规则 -/
 
 @[legal_source] def art24 : LawSource.SourceText where
@@ -60,6 +85,24 @@ theorem numberingRule_iff (c : NumberingRuleCase) :
   rcases c with ⟨s, a⟩
   cases s <;> cases a <;> decide
 
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。编号义务分量三态锁定：若把 `dutyToNumber` 误写为恒否，本定理即失配。 -/
+theorem numberingRule_dutyToNumber_iff (c : NumberingRuleCase) :
+    ((numberingRule c).dutyToNumber = .established ↔ c.standardExists = .established) ∧
+    ((numberingRule c).dutyToNumber = .negated ↔ c.standardExists = .negated) ∧
+    ((numberingRule c).dutyToNumber = .undetermined ↔ c.standardExists = .undetermined) := by
+  rcases c with ⟨s, a⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases a <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。规则制定公布义务分量三态锁定。 -/
+theorem numberingRule_ruleMakingDuty_iff (c : NumberingRuleCase) :
+    ((numberingRule c).ruleMakingDuty = .established ↔ c.ruleAuthority = .established) ∧
+    ((numberingRule c).ruleMakingDuty = .negated ↔ c.ruleAuthority = .negated) ∧
+    ((numberingRule c).ruleMakingDuty = .undetermined ↔ c.ruleAuthority = .undetermined) := by
+  rcases c with ⟨s, a⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases a <;> decide)
+
 /-! ## 第34条：编号、复审、备案缺失时的限期改正 -/
 
 @[legal_source] def art34 : LawSource.SourceText where
@@ -93,6 +136,27 @@ theorem explainAndCorrect_iff (c : Art34Case) :
           c.failedFiling = .established) := by
   rcases c with ⟨s, n, r, f⟩
   cases s <;> cases n <;> cases r <;> cases f <;> decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。限期改正触发分量的完整三态刻画：成立于适格主体加上三类欠缺之一。 -/
+theorem explainAndCorrect_threeState_iff (c : Art34Case) :
+    (explainAndCorrect c = .established ↔
+      c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedReview = .established ∨
+          c.failedFiling = .established)) ∧
+    (explainAndCorrect c = .negated ↔
+      c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedReview = .negated ∧
+          c.failedFiling = .negated)) ∧
+    (explainAndCorrect c = .undetermined ↔
+      ¬(c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedReview = .established ∨
+          c.failedFiling = .established)) ∧
+      ¬(c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedReview = .negated ∧
+          c.failedFiling = .negated))) := by
+  rcases c with ⟨s, n, r, f⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases n <;> cases r <;> cases f <;> decide)
 
 /-! ## 第39条第2款：团体标准、企业标准实质违法的废止后果 -/
 
@@ -140,6 +204,62 @@ theorem standardAbolition_iff (c : Art39Case) :
       c.corrected = .negated := by
   rcases c with ⟨g, v, o, d, k⟩
   cases g <;> cases v <;> cases o <;> cases d <;> cases k <;> decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。责令改正分量三态刻画：成立于团体或企业标准且有实质违反。 -/
+theorem standardAbolition_orderDue_iff (c : Art39Case) :
+    ((standardAbolition c).orderDue = .established ↔
+      c.groupOrEnterpriseStandard = .established ∧ c.substantiveViolation = .established) ∧
+    ((standardAbolition c).orderDue = .negated ↔
+      c.groupOrEnterpriseStandard = .negated ∨ c.substantiveViolation = .negated) ∧
+    ((standardAbolition c).orderDue = .undetermined ↔
+      ¬(c.groupOrEnterpriseStandard = .established ∧ c.substantiveViolation = .established) ∧
+      ¬(c.groupOrEnterpriseStandard = .negated ∨ c.substantiveViolation = .negated)) := by
+  rcases c with ⟨g, v, o, d, k⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases g <;> cases v <;> cases o <;> cases d <;> cases k <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。废止分量三态刻画：成立于责令后逾期未改。 -/
+theorem standardAbolition_abolitionDue_iff_three (c : Art39Case) :
+    ((standardAbolition c).abolitionDue = .established ↔
+      (c.groupOrEnterpriseStandard = .established ∧ c.substantiveViolation = .established ∧
+       c.orderedToCorrect = .established ∧ c.deadlineExpired = .established ∧
+       c.corrected = .negated)) ∧
+    ((standardAbolition c).abolitionDue = .negated ↔
+      (c.groupOrEnterpriseStandard = .negated ∨ c.substantiveViolation = .negated ∨
+       c.orderedToCorrect = .negated ∨ c.deadlineExpired = .negated ∨
+       c.corrected = .established)) ∧
+    ((standardAbolition c).abolitionDue = .undetermined ↔
+      ¬(c.groupOrEnterpriseStandard = .established ∧ c.substantiveViolation = .established ∧
+        c.orderedToCorrect = .established ∧ c.deadlineExpired = .established ∧
+        c.corrected = .negated) ∧
+      ¬(c.groupOrEnterpriseStandard = .negated ∨ c.substantiveViolation = .negated ∨
+        c.orderedToCorrect = .negated ∨ c.deadlineExpired = .negated ∨
+        c.corrected = .established)) := by
+  rcases c with ⟨g, v, o, d, k⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases g <;> cases v <;> cases o <;> cases d <;> cases k <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。公示分量为独立输出，绑定与废止相同的法定触发事实（责令后逾期未改）；
+若把 `publicNoticeDue` 误写为恒否或恒等未定，本定理即失配，故不再由撤销定理代偿。 -/
+theorem standardAbolition_publicNoticeDue_iff (c : Art39Case) :
+    ((standardAbolition c).publicNoticeDue = .established ↔
+      (c.groupOrEnterpriseStandard = .established ∧ c.substantiveViolation = .established ∧
+       c.orderedToCorrect = .established ∧ c.deadlineExpired = .established ∧
+       c.corrected = .negated)) ∧
+    ((standardAbolition c).publicNoticeDue = .negated ↔
+      (c.groupOrEnterpriseStandard = .negated ∨ c.substantiveViolation = .negated ∨
+       c.orderedToCorrect = .negated ∨ c.deadlineExpired = .negated ∨
+       c.corrected = .established)) ∧
+    ((standardAbolition c).publicNoticeDue = .undetermined ↔
+      ¬(c.groupOrEnterpriseStandard = .established ∧ c.substantiveViolation = .established ∧
+        c.orderedToCorrect = .established ∧ c.deadlineExpired = .established ∧
+        c.corrected = .negated) ∧
+      ¬(c.groupOrEnterpriseStandard = .negated ∨ c.substantiveViolation = .negated ∨
+        c.orderedToCorrect = .negated ∨ c.deadlineExpired = .negated ∨
+        c.corrected = .established)) := by
+  rcases c with ⟨g, v, o, d, k⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases g <;> cases v <;> cases o <;> cases d <;> cases k <;> decide)
 
 /-! ## 第40条第1款：机关标准未编号或备案的撤销编号与废止替代 -/
 
@@ -190,6 +310,96 @@ theorem agencyStandardRemedy_iff (c : Art40Case) :
         c.correctedUnderArt34 = .negated ∧ c.failedFiling = .established := by
   rcases c with ⟨s, n, f, k, h⟩
   cases s <;> cases n <;> cases f <;> cases k <;> cases h <;> decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。共同触发条件分量三态刻画：适格主体、有未编号或未备案且未按第34条改正。 -/
+theorem agencyStandardRemedy_condition_iff (c : Art40Case) :
+    ((agencyStandardRemedy c).condition = .established ↔
+      (c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated) ∧
+    ((agencyStandardRemedy c).condition = .negated ↔
+      (c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established) ∧
+    ((agencyStandardRemedy c).condition = .undetermined ↔
+      ¬((c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated) ∧
+      ¬((c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established)) := by
+  rcases c with ⟨s, n, f, k, h⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases n <;> cases f <;> cases k <;> cases h <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。撤销编号路径分量三态刻画，与共同触发条件同源。 -/
+theorem agencyStandardRemedy_revokeNumberRoute_iff (c : Art40Case) :
+    ((agencyStandardRemedy c).revokeNumberRoute = .established ↔
+      (c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated) ∧
+    ((agencyStandardRemedy c).revokeNumberRoute = .negated ↔
+      (c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established) ∧
+    ((agencyStandardRemedy c).revokeNumberRoute = .undetermined ↔
+      ¬((c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated) ∧
+      ¬((c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established)) := by
+  rcases c with ⟨s, n, f, k, h⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases n <;> cases f <;> cases k <;> cases h <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。公告废止未备案标准路径分量的完整三态刻画。 -/
+theorem agencyStandardRemedy_abolishUnfiledRoute_iff_three (c : Art40Case) :
+    ((agencyStandardRemedy c).abolishUnfiledRoute = .established ↔
+      (c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated ∧ c.failedFiling = .established) ∧
+    ((agencyStandardRemedy c).abolishUnfiledRoute = .negated ↔
+      ((c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established) ∨ c.failedFiling = .negated) ∧
+    ((agencyStandardRemedy c).abolishUnfiledRoute = .undetermined ↔
+      ¬((c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated ∧ c.failedFiling = .established) ∧
+      ¬(((c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established) ∨ c.failedFiling = .negated)) := by
+  rcases c with ⟨s, n, f, k, h⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases n <;> cases f <;> cases k <;> cases h <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。处分分量三态刻画，与共同触发条件同源。 -/
+theorem agencyStandardRemedy_disciplineDue_iff (c : Art40Case) :
+    ((agencyStandardRemedy c).disciplineDue = .established ↔
+      (c.agencySubject = .established ∧
+        (c.failedNumbering = .established ∨ c.failedFiling = .established)) ∧
+        c.correctedUnderArt34 = .negated) ∧
+    ((agencyStandardRemedy c).disciplineDue = .negated ↔
+      (c.agencySubject = .negated ∨
+        (c.failedNumbering = .negated ∧ c.failedFiling = .negated)) ∨
+        c.correctedUnderArt34 = .established) := by
+  rcases c with ⟨s, n, f, k, h⟩
+  refine ⟨?_, ?_⟩ <;> (cases s <;> cases n <;> cases f <;> cases k <;> cases h <;> decide)
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。撤销编号可执行分量三态刻画：须共同触发条件成立且存在可撤销编号。 -/
+theorem agencyStandardRemedy_revokeExecutable_iff (c : Art40Case) :
+    ((agencyStandardRemedy c).revokeExecutable = .established ↔
+      (agencyStandardRemedy c).condition = .established ∧ c.hasNumber = .established) ∧
+    ((agencyStandardRemedy c).revokeExecutable = .negated ↔
+      (agencyStandardRemedy c).condition = .negated ∨ c.hasNumber = .negated) ∧
+    ((agencyStandardRemedy c).revokeExecutable = .undetermined ↔
+      ¬((agencyStandardRemedy c).condition = .established ∧ c.hasNumber = .established) ∧
+      ¬((agencyStandardRemedy c).condition = .negated ∨ c.hasNumber = .negated)) := by
+  rcases c with ⟨s, n, f, k, h⟩
+  refine ⟨?_, ?_, ?_⟩ <;> (cases s <;> cases n <;> cases f <;> cases k <;> cases h <;> decide)
 
 /-! ## 第42条：社会团体、企业标准未依法编号的撤销编号与解释候选 -/
 
@@ -266,6 +476,102 @@ theorem numberRevocation_iff (broad : Bool) (c : NumberingCase) :
   rcases c with ⟨g, o, d, k, h, ir⟩
   cases g <;> cases o <;> cases d <;> cases k <;> cases h <;> cases ir <;>
     cases broad <;> decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。责令改正分量三态刻画（两种读法一致地取自“未依法编号”分量）。 -/
+theorem numberRevocation_orderDue_iff (broad : Bool) (c : NumberingCase) :
+    ((numberRevocation broad c).orderDue = .established ↔
+      (if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .established) ∧
+    ((numberRevocation broad c).orderDue = .negated ↔
+      (if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .negated) ∧
+    ((numberRevocation broad c).orderDue = .undetermined ↔
+      ¬((if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .established) ∧
+      ¬((if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .negated)) := by
+  rcases c with ⟨g, o, d, k, h, ir⟩
+  cases broad <;> simp only <;>
+    (refine ⟨?_, ?_, ?_⟩ <;>
+      (cases g <;> cases o <;> cases d <;> cases k <;> cases h <;> cases ir <;> decide))
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。撤销分量三态刻画：成立于“未依法编号”成立且责令后逾期未改。 -/
+theorem numberRevocation_revocationDue_iff_three (broad : Bool) (c : NumberingCase) :
+    ((numberRevocation broad c).revocationDue = .established ↔
+      (if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .established ∧
+      ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .established) ∧
+    ((numberRevocation broad c).revocationDue = .negated ↔
+      (if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .negated ∨
+      ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .negated) ∧
+    ((numberRevocation broad c).revocationDue = .undetermined ↔
+      ¬((if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .established ∧
+        ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .established) ∧
+      ¬((if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .negated ∨
+        ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .negated)) := by
+  rcases c with ⟨g, o, d, k, h, ir⟩
+  cases broad <;> simp only <;>
+    (refine ⟨?_, ?_, ?_⟩ <;>
+      (cases g <;> cases o <;> cases d <;> cases k <;> cases h <;> cases ir <;> decide))
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。公示分量为独立输出，绑定与撤销相同的法定触发事实（未依法编号且责令后逾期未改）；
+若把 `publicNoticeDue` 误写为恒否，本定理即失配，故不能只凭撤销定理代偿。 -/
+theorem numberRevocation_publicNoticeDue_iff (broad : Bool) (c : NumberingCase) :
+    ((numberRevocation broad c).publicNoticeDue = .established ↔
+      (if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .established ∧
+      ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .established) ∧
+    ((numberRevocation broad c).publicNoticeDue = .negated ↔
+      (if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .negated ∨
+      ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .negated) ∧
+    ((numberRevocation broad c).publicNoticeDue = .undetermined ↔
+      ¬((if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .established ∧
+        ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .established) ∧
+      ¬((if broad then c.coveredStandard.and (c.hasNumber.not.or c.irregularNumber)
+        else c.coveredStandard.and c.hasNumber.not) = .negated ∨
+        ((c.orderedToCorrect.and c.deadlineExpired).and c.corrected.not) = .negated)) := by
+  rcases c with ⟨g, o, d, k, h, ir⟩
+  cases broad <;> simp only <;>
+    (refine ⟨?_, ?_, ?_⟩ <;>
+      (cases g <;> cases o <;> cases d <;> cases k <;> cases h <;> cases ir <;> decide))
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。撤销可执行分量三态刻画：尚须存在可撤销编号，编号缺失即转无标的分支。 -/
+theorem numberRevocation_revocationExecutable_iff (broad : Bool) (c : NumberingCase) :
+    ((numberRevocation broad c).revocationExecutable = .established ↔
+      (numberRevocation broad c).revocationDue = .established ∧ c.hasNumber = .established) ∧
+    ((numberRevocation broad c).revocationExecutable = .negated ↔
+      (numberRevocation broad c).revocationDue = .negated ∨ c.hasNumber = .negated) ∧
+    ((numberRevocation broad c).revocationExecutable = .undetermined ↔
+      ¬((numberRevocation broad c).revocationDue = .established ∧ c.hasNumber = .established) ∧
+      ¬((numberRevocation broad c).revocationDue = .negated ∨ c.hasNumber = .negated)) := by
+  rcases c with ⟨g, o, d, k, h, ir⟩
+  cases broad <;> simp only <;>
+    (refine ⟨?_, ?_, ?_⟩ <;>
+      (cases g <;> cases o <;> cases d <;> cases k <;> cases h <;> cases ir <;> decide))
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+防误报。无标的分支分量三态刻画：撤销条件成立但编号被否时成立。 -/
+theorem numberRevocation_noObjectBranch_iff (broad : Bool) (c : NumberingCase) :
+    ((numberRevocation broad c).noObjectBranch = .established ↔
+      (numberRevocation broad c).revocationDue = .established ∧ c.hasNumber = .negated) ∧
+    ((numberRevocation broad c).noObjectBranch = .negated ↔
+      (numberRevocation broad c).revocationDue = .negated ∨ c.hasNumber = .established) ∧
+    ((numberRevocation broad c).noObjectBranch = .undetermined ↔
+      ¬((numberRevocation broad c).revocationDue = .established ∧ c.hasNumber = .negated) ∧
+      ¬((numberRevocation broad c).revocationDue = .negated ∨ c.hasNumber = .established)) := by
+  rcases c with ⟨g, o, d, k, h, ir⟩
+  cases broad <;> simp only <;>
+    (refine ⟨?_, ?_, ?_⟩ <;>
+      (cases g <;> cases o <;> cases d <;> cases k <;> cases h <;> cases ir <;> decide))
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 从未编号且逾期不改正时，撤销条件成立但没有编号标的；第42条文义不提供废止标准路径。 -/

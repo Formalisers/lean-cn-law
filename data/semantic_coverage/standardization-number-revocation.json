@@ -64,5 +64,101 @@
     "article": "42",
     "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
     "theorem": "CnLaw.Semantics.Standardization.candidate_interpretations_disagree"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "24",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberingRule_dutyToNumber_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "24",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberingRule_ruleMakingDuty_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "34",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.explainAndCorrect_threeState_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "39",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.standardAbolition_orderDue_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "39",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.standardAbolition_abolitionDue_iff_three"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "39",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.standardAbolition_publicNoticeDue_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "40",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.agencyStandardRemedy_condition_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "40",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.agencyStandardRemedy_revokeNumberRoute_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "40",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.agencyStandardRemedy_abolishUnfiledRoute_iff_three"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "40",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.agencyStandardRemedy_disciplineDue_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "40",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.agencyStandardRemedy_revokeExecutable_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "42",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberRevocation_orderDue_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "42",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberRevocation_revocationDue_iff_three"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "42",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberRevocation_publicNoticeDue_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "42",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberRevocation_revocationExecutable_iff"
+  },
+  {
+    "law_id": "cn_05_007",
+    "article": "42",
+    "module": "CnLaw.Semantics.Economic.Standardization.NumberRevocation",
+    "theorem": "CnLaw.Semantics.Standardization.numberRevocation_noObjectBranch_iff"
   }
 ]
