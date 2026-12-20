@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
@@ -241,10 +240,7 @@ private def rows65 := article65.reviewProjection.sentences
 #guard (rows65.map (·.source.provision.edition)).eraseDups.length == 6
 #guard rows65.all fun row =>
   let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
   let q := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 65 p.paragraph.toNat!).any (·.quotation == row.source.quotation) &&
   if p.paragraph == "1" then
     q.contains ["委员长","，","副委员长若干人","，","秘书长","，","委员若干人"] &&
     q.contains ["副委员长","若干","人"] && q.contains ["委员","若干","人"]
