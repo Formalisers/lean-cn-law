@@ -72,7 +72,6 @@
   ],
   "reachable": {
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.Editions",
       "CnLaw.Semantics.Constitution.StateInstitutions.Organizations",
       "CnLaw.Semantics.Constitutional.Legislation.AdministrativeRegulations",
@@ -260,7 +259,6 @@
       "CnLaw.Semantics.Shared.ReviewVocabulary"
     ],
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.Editions",
       "CnLaw.Semantics.Constitution.StateInstitutions.Organizations",
       "CnLaw.Semantics.Constitutional.Legislation.AdministrativeRegulations",
@@ -1324,7 +1322,6 @@
       "CnLaw.Semantics.Constitutional.Organization.Authority"
     ],
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.StateInstitutions.Organizations",
       "CnLaw.Semantics.Shared.ActionVocabulary",
       "CnLaw.Semantics.Shared.LegalIdentityRelations",
@@ -1332,7 +1329,6 @@
       "CnLaw.Semantics.Shared.ReviewVocabulary"
     ],
     "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»": [
-      "CnLaw.Generated.Constitution.RetainedParagraphs",
       "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization",
       "CnLaw.Semantics.Constitution.StateInstitutions.Organizations",
       "CnLaw.Semantics.Shared.LegalIdentityRelations",
