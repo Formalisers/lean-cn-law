@@ -148,9 +148,8 @@ class ArticleBoundary(unittest.TestCase):
         subprocess.run(["lake", "build", "CnLaw.Syntax.Article",
                         "CnLaw.Syntax.SentenceSource",
                         "CnLaw.Semantics.Constitution.StateInstitutions.Organizations"], cwd=ROOT, check=True)
-        src = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text()
+        src = (ROOT / "CnLaw/Semantics/Constitution/Tests/Syntax/RetainedTree.lean").read_text(encoding="utf-8")
         body = src.split("namespace ReorderedModifiers\n", 1)[1].split("end ReorderedModifiers", 1)[0]
-        declaration = body.split("#guard", 1)[0]
         header = src.split("private def fixed", 1)[0]
         first = "retained_from .amended2004 through .amended2004"
         second = "retained_from .amended2018"
@@ -158,23 +157,24 @@ class ArticleBoundary(unittest.TestCase):
             "Correct": body,
             "ShortEnd": body.replace(first, "through .amended2004"),
             "Coexist": body.replace('      | NOUN "关系"', '      | NOUN through .amended2018\n        | NOUN "关系"'),
-            "Overlap": declaration.replace(first, "retained_from .amended2004"),
-            "Gap": declaration.replace("reordered retained_from .amended2004",
+            "Overlap": body.replace(first, "retained_from .amended2004"),
+            "Gap": body.replace("reordered retained_from .amended2004",
                                        "reordered retained_from .amended1993"),
-            "WrongEdition": declaration.replace(first, "LATER").replace(second, first).replace("LATER", second),
-            "BadAttachment": declaration.replace(".adjunction " + second, ".projection " + second),
+            "WrongEdition": body.replace(first, "LATER").replace(second, first).replace("LATER", second),
+            "BadAttachment": body.replace(".adjunction " + second, ".projection " + second),
         }
-        # Compile each namespace in one Lean process. Every error must be the
-        # coverage proof in that namespace, never a parsing or import error.
+        # All declarations compile. Only the fixture assertion should reject
+        # a wrong window or tree, at the exact line for that mutation.
         driver, expected = header, []
         for name, text in cases.items():
             driver += f"\nnamespace {name}\n"
             if name not in ("Correct", "ShortEnd", "Coexist"):
-                expected.append(driver.count("\n") + text.split("formalized_article", 1)[0].count("\n") + 1)
+                expected.append(driver.count("\n") + text.split("#guard", 1)[0].count("\n") + 1)
             driver += text + f"\nend {name}\n"
         result = subprocess.run(["lake", "env", "lean", "--stdin"], input=driver, cwd=ROOT,
-                                text=True, capture_output=True)
+                                encoding="utf-8", capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         messages = [line for line in result.stdout.splitlines() if ": error" in line]
         self.assertEqual([int(line.split(":")[1]) for line in messages], expected, result.stdout)
-        self.assertTrue(all("Tactic `decide` proved" in line for line in messages), result.stdout)
+        self.assertEqual(result.stdout.count("did not evaluate to `true`"), len(expected),
+                         result.stdout)

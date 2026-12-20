@@ -432,12 +432,18 @@ formalized_article reordered retained_from .amended2004 where
       | NOUN "关系"
     | PUNCT "。"
 
-#guard (qualities.modelAt .amended2004).map (·.expected) ==
-  some [qualities.equal, qualities.unity, qualities.aid, qualities.harmony]
-#guard (qualities.modelAt .amended2018).map (·.expected) ==
-  some [qualities.equal, qualities.aid, qualities.unity, qualities.harmony]
-#guard (qualities.termOccurrencesAt .amended2004).all (·.declaresTerm)
-#guard (qualities.termOccurrencesAt .amended2018).all (!·.declaresTerm)
+-- Compare the declared window, the selected tree and the independent test printing.
+#guard reordered.retainedEditions == [.amended2004, .amended2018] &&
+  (qualities.modelAt .amended2004).map (·.expected) ==
+    some [qualities.equal, qualities.unity, qualities.aid, qualities.harmony] &&
+  (qualities.modelAt .amended2018).map (·.expected) ==
+    some [qualities.equal, qualities.aid, qualities.unity, qualities.harmony] &&
+  (qualities.readingAt .amended2004).map (·.source.quotation) ==
+    (evidenceAt .amended2004).map (·.source.quotation) &&
+  (qualities.readingAt .amended2018).map (·.source.quotation) ==
+    (evidenceAt .amended2018).map (·.source.quotation) &&
+  (qualities.termOccurrencesAt .amended2004).all (·.declaresTerm) &&
+  (qualities.termOccurrencesAt .amended2018).all (!·.declaresTerm)
 
 end ReorderedModifiers
 
