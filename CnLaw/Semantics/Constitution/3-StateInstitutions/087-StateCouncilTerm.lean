@@ -1,0 +1,156 @@
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«085-StateCouncilIdentity»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«086-StateCouncilOrganization»
+
+/-!
+# 国务院任期及连续任职上限
+
+每届任期同全国人大。连续两届的限制只列总理、副总理、国务委员。
+-/
+
+namespace CnLaw.Semantics.Constitution.StateCouncilTerm
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
+open CnLaw.Semantics.Constitution.CongressStatus (standing)
+open CnLaw.Semantics.Constitution
+open CnLaw.Semantics.Constitution.CongressTerm (termLength)
+open CnLaw.Semantics.Constitution.StateCouncilIdentity (identity)
+open CnLaw.Semantics.Constitution.StateCouncilOrganization (composition councilResponsibility)
+
+formalized_article article87
+  retained_from .enacted1982
+  where
+  -- AI 层级原文：句子｜国务院每届任期同全国人民代表大会每届任期相同。
+  | S duration source 87 "1"
+    -- AI 层级原文：名词短语｜国务院每届任期
+    | NOUN
+      | PROPN "国务院" =>
+          use_term identity.cabinetTerm =>
+            model_word cabinet : OrgId := identity.cabinet =>
+              { explanation := "指第八十五条规定的国务院。", value := .term cabinet }
+      -- AI 层级原文：名词短语｜每届任期
+      | NOUN
+        | DET "每届" =>
+            model_word everyCabinetTerm : CnLaw.LegalModel.ScopeQuantifier := termLength.eachTerm =>
+              { explanation := "逐届适用。", value := .term everyCabinetTerm }
+        | NOUN "任期" =>
+            use_term termLength.tenureTerm =>
+              model_word cabinetTerm : ObjectId := termLength.tenure =>
+                { explanation := "同第六十条的任期概念。", value := .term cabinetTerm }
+    -- AI 层级原文：动词短语｜同全国人民代表大会每届任期相同
+    | VERB
+      -- AI 层级原文：介词短语·修饰｜同全国人民代表大会每届任期
+      | ADP .adjunction
+        | ADP "同",
+            { explanation := "引出任期比较的对象。", value := .term duration.legislature }
+        -- AI 层级原文：名词短语｜全国人民代表大会每届任期
+        | NOUN
+          | PROPN "全国人民代表大会" =>
+              use_term powerOrgans.npcTerm =>
+                model_word legislature : OrgRef := powerOrgans.npc =>
+                  { explanation := "沿用第二条的全国人民代表大会。", value := .term legislature }
+          -- AI 层级原文：名词短语｜每届任期
+          | NOUN
+            | DET "每届" =>
+                model_word everyLegislativeTerm : CnLaw.LegalModel.ScopeQuantifier := termLength.eachTerm =>
+                  { explanation := "逐届适用。", value := .term everyLegislativeTerm }
+            | NOUN "任期" =>
+                use_term termLength.tenureTerm =>
+                  model_word legislativeTerm : ObjectId := termLength.tenure =>
+                    { explanation := "同第六十条的任期概念。", value := .term legislativeTerm }
+      | ADJ "相同" =>
+          model_word equality : NKind := .definition =>
+            { explanation := "两机关每届任期相同。", value := .term equality }
+      , { formalization := fun node =>
+          model_phrase root_field rule :
+            (OrgId × OrgRef × CnLaw.LegalModel.ScopeQuantifier × ObjectId) :=
+            (duration.cabinet, duration.legislature, duration.everyCabinetTerm,
+              duration.cabinetTerm) =>
+          model_phrase sameDuration :=
+            (fun (cabinetYears congressYears : Nat) => cabinetYears == congressYears) => node }
+    | PUNCT "。"
+  -- AI 层级原文：句子｜总理、副总理、国务委员连续任职不得超过两届。
+  | S limit source 87 "2"
+    -- AI 层级原文：名词短语｜总理、副总理、国务委员
+    | NOUN collect_selected offices
+      | NOUN "总理" =>
+          model_word premier : Personnel.Office := councilResponsibility.head =>
+            { explanation := "与国务院组成中的对应职务一致。", value := .term premier }
+      | PUNCT "、" =>
+          ClauseTree.word { explanation := "连接同一谓语支配的职务。", value := .term offices }
+      | NOUN "副总理" .conj =>
+          model_word vice : Personnel.Office := composition.viceSeat.1 =>
+            { explanation := "与国务院组成中的对应职务一致。", value := .term vice }
+      | PUNCT "、" =>
+          ClauseTree.word { explanation := "连接同一谓语支配的职务。", value := .term offices }
+      | NOUN "国务委员" .conj =>
+          model_word councillor : Personnel.Office := composition.councillorSeat.1 =>
+            { explanation := "与国务院组成中的对应职务一致。", value := .term councillor }
+    -- AI 层级原文：动词短语｜连续任职不得超过两届
+    | VERB
+      -- AI 层级原文：动词短语·修饰｜连续任职
+      | VERB .adjunction
+        | ADV "连续" .advmod =>
+            model_word consecutive : ObjectId := ⟨"cn.constitution.art87.consecutive"⟩ =>
+              { explanation := "限制的是连续任职。", value := .term consecutive }
+        | VERB "任职" =>
+            model_word holding : ObjectId := ⟨"cn.constitution.art87.holding"⟩ =>
+              { explanation := "计数对象为连续任职的届数。", value := .term holding }
+      -- AI 层级原文：动词短语｜不得超过两届
+      | VERB
+        | AUX "不得" =>
+            model_word force : NKind := .prohibition =>
+              { explanation := "禁止超出两届。", value := .term force }
+        | VERB "超过" =>
+            model_word exceed : ObjectId := ⟨"cn.constitution.art87.exceed"⟩ =>
+              { explanation := "恰好两届在本上限以内。", value := .term exceed }
+        -- AI 层级原文：名词短语｜两届
+        | NOUN
+          | NUM "两" =>
+              model_word maximum : Nat := 2 =>
+                { explanation := "连续届数的上限。", value := .term maximum }
+          | NOUN "届",
+              { explanation := "届数是任职期间的计数。", value := .term limit.holding }
+      , { formalization := fun node =>
+          model_phrase root_field rule : (List Personnel.Office × ObjectId × Nat × NKind) :=
+            (limit.offices, limit.consecutive, limit.maximum, limit.force) =>
+          model_phrase exceedsLimit :=
+            (fun (office : Personnel.Office) (consecutiveTerms : Nat) =>
+              if limit.offices.contains office then some (decide (consecutiveTerms > limit.maximum)) else none) => node }
+    | PUNCT "。"
+
+end CnLaw.Semantics.Constitution.StateCouncilTerm
+
+/- CNLAW-EMBEDDED-TESTS
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«087-StateCouncilTerm»
+import CnLawNational.N.Constitution.S001.Part002
+open CnLaw CnLaw.Organization CnLaw.Objects
+open CnLaw.Semantics.Constitution.StateCouncilTerm
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
+open CnLaw.Semantics.Constitution.CongressStatus (standing)
+
+private def rows := article87.reviewProjection.sentences
+private def reference := CnLawNational.N.Constitution.S001.i_186.rules ++ CnLawNational.N.Constitution.S001.i_187.rules
+#guard rows.length == 12 && (rows.map (·.source.provision.edition)).eraseDups.length == 6
+#guard ((rows.filter (·.source.provision.edition == "2018-03-11")).map (·.source.quotation)) ==
+  reference.map (·.quote)
+#guard reference.map (·.kind) == [.other, .prohibition]
+private def states : List FactStatus := [.established, .negated, .undetermined]
+
+open CnLaw.Semantics.Constitution
+open CnLaw.Semantics.Constitution.StateCouncilOrganization (composition)
+#guard duration.rule ==
+  (⟨"cn-state-council"⟩, powerOrgans.npc, .universal, ⟨"cn.constitution.art60.tenure"⟩)
+#guard duration.sameDuration 5 5 && duration.sameDuration 6 6 && !duration.sameDuration 5 6
+#guard limit.offices == [.premier, .vicePremier, .stateCouncillor]
+#guard limit.force == .prohibition
+#guard limit.exceedsLimit .premier 2 == some false && limit.exceedsLimit .premier 3 == some true
+#guard limit.exceedsLimit .vicePremier 3 == some true &&
+  limit.exceedsLimit .stateCouncillor 3 == some true
+#guard (composition.seatScope .secretaryGeneral).isSome &&
+  limit.exceedsLimit .secretaryGeneral 3 == none
+#guard limit.exceedsLimit .minister 3 == none
+
+CNLAW-END-TESTS -/

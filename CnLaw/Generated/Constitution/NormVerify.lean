@@ -729,17 +729,19 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",86,0,"9","国务院实行总理负责制。各部、各委员会实行部长、主任负责制。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,10],[11,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",87,0,"1","国务院每届任期同全国人民代表大会每届任期相同。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,22]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",87,0,"1","国务院每届任期同全国人民代表大会每届任期相同。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«087-StateCouncilTerm»"],"spans":[[0,22]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",87,0,"2","总理、副总理、国务委员连续任职不得超过两届。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,21]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",87,0,"2","总理、副总理、国务委员连续任职不得超过两届。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«087-StateCouncilTerm»"],"spans":[[0,21]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"1","副总理、国务委员协助总理工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,14]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"1","副总理、国务委员协助总理工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«088-StateCouncilMeetings»"],"spans":[[0,14]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"1","总理领导国务院的工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,10]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"1","总理领导国务院的工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«088-StateCouncilMeetings»"],"spans":[[0,10]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"2","总理、副总理、国务委员、秘书长组成国务院常务会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,24]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"1","总理领导国务院的工作。副总理、国务委员协助总理工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«088-StateCouncilMeetings»"],"spans":[[0,10],[11,25]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"3","总理召集和主持国务院常务会议和国务院全体会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization"],"spans":[[0,22]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"2","总理、副总理、国务委员、秘书长组成国务院常务会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«088-StateCouncilMeetings»"],"spans":[[0,24]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",88,0,"3","总理召集和主持国务院常务会议和国务院全体会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization","CnLaw.Semantics.Constitution.«3-StateInstitutions».«088-StateCouncilMeetings»"],"spans":[[0,22]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",89,0,"1","国务院行使下列职权："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFunctions"],"spans":[[0,10]],"unmappedClauses":[]}
 
