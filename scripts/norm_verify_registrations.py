@@ -23,7 +23,14 @@ LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 LEAN_MODULE_PART = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LAW_ID_RE = re.compile(r"cn_\d{2}_\d{3}")
 HEX64_RE = re.compile(r"[0-9a-f]{64}")
-IMPORT_RE = re.compile(r"^\s*import\s+(CnLaw(?:\.[A-Za-z_][A-Za-z0-9_]*)+)\b", re.MULTILINE)
+IMPORT_RE = re.compile(
+    r"^\s*(?:(?:public|meta)\s+)*import\s+(?:all\s+)?(CnLaw(?:\.[A-Za-z_][A-Za-z0-9_]*)+)\b",
+    re.MULTILINE,
+)
+_UNSUPPORTED_IMPORT_LINE_RE = re.compile(
+    r"^\s*(?!import\b)(?:[A-Za-z_][A-Za-z0-9_]*\s+)+import\b[^\n]*\bCnLaw\.[^\n]*",
+    re.MULTILINE,
+)
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 STRING_LITERAL_RE = re.compile(r'"((?:\\.|[^"\\\r\n])*)"')
 
@@ -1020,14 +1027,30 @@ _NON_LITERAL_REGISTERED_PATTERNS = (
     re.compile(r'(?:\blaw\s*:=|\bLawIdentity\s*:=|Provision\.mk|⟨)\s*(?:\(\s*)*\.registered\b(?!\s*")'),
     re.compile(r'(?<![\w.])\.registered\b(?!\s*")[^,⟩:=]*:\s*(?:\w+\.)*LawIdentity\b'),
     re.compile(r'(?:CnLaw\.Edition\.|Edition\.)?Reference\.mk\b(?!\s*")'),
-    re.compile(r':\s*(?:CnLaw\.)?Edition\.Reference\s*:=\s*⟨\s*(?!")'),
+    re.compile(r':\s*(?:CnLaw\.)?Edition\.Reference\b[^;\n]*:=\s*(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*⟨\s*(?!")'),
+)
+_DOT_REGISTERED_NON_LITERAL_RE = re.compile(r'(?<![\w.])\.registered\b(?!\s*")')
+_LOCAL_REGISTERED_CTOR_RE = re.compile(r"(?:^\s*|\binductive\b[^\n]*)\|\s*registered\b", re.MULTILINE)
+_LAW_SOURCE_CONTEXT_RE = re.compile(
+    r"\b(?:LawIdentity|LawSource|Provision|SourceText|LegalModel|legal_model)\b"
 )
 _INSTRUMENT_ASSIGN_RE = re.compile(r"\binstrument\s*:=\s*([^\s,}\n]+)")
 
 
 def has_non_literal_registration(code: str) -> bool:
-    """Use the same conservative constructor checks on base and HEAD Lean code."""
-    return any(pattern.search(code) for pattern in _NON_LITERAL_REGISTERED_PATTERNS)
+    """Use the same conservative constructor checks on base and HEAD Lean code.
+
+    Any `.registered` not immediately followed by a string literal falls back conservatively
+    (`True`) unless the module declares its own local `| registered` domain constructor AND
+    contains no law-source types (`LawIdentity`, `LawSource`, `Provision`, `SourceText`,
+    `LegalModel`, `legal_model`).
+    """
+    if any(pattern.search(code) for pattern in _NON_LITERAL_REGISTERED_PATTERNS):
+        return True
+    if _DOT_REGISTERED_NON_LITERAL_RE.search(code):
+        if not _LOCAL_REGISTERED_CTOR_RE.search(code) or _LAW_SOURCE_CONTEXT_RE.search(code):
+            return True
+    return False
 
 
 def _has_unresolved_dynamic_law_identity(
@@ -1101,6 +1124,9 @@ def referenced_laws_in_closure(
         raw_text = path.read_text(encoding="utf-8")
         code, literals = _strip_lean_comments_keep_strings(raw_text)
         closure_texts.append((mod, code, literals))
+        for raw_imp in _UNSUPPORTED_IMPORT_LINE_RE.finditer(code):
+            if not IMPORT_RE.match(raw_imp.group(0)):
+                return None
         for imp_match in IMPORT_RE.finditer(code):
             imp = imp_match.group(1)
             if imp not in visited:

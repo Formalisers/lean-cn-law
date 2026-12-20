@@ -1128,6 +1128,53 @@ class NormVerifyShardingTest(unittest.TestCase):
             self.assertNotEqual(core1, core2)
             self.assertFalse(nv.conclusions_fresh(report_path, root=tmp_root))
 
+    def test_dynamic_tactic_registered_and_public_import_fallback_both_entries(self) -> None:
+        """Both incremental scanner (`_scan_text_for_laws`) and closure resolver (`_referenced_laws_in_closure`)
+        must return None on equivalent dynamic `.registered` forms (including `by exact .registered s`),
+        while keeping literal scoping, comment filtering, and `public import` traversal intact."""
+        named_dyn = "def makeId (s : String) := LawIdentity.registered s\n"
+        tactic_dyn = "def makeId (s : String) : LawIdentity := by exact .registered s\n"
+        literal_tactic = '-- by exact .registered s\ndef makeId : LawIdentity := by exact .registered "cn_04_026"\n'
+        domain_enum_only = "inductive Rank | registered (who : Nat)\ndef f := .registered 1\n"
+
+        self.assertIsNone(nv._scan_text_for_laws(named_dyn, {}, check_dynamic=True))
+        self.assertIsNone(nv._scan_text_for_laws(tactic_dyn, {}, check_dynamic=True))
+        self.assertEqual(nv._scan_text_for_laws(literal_tactic, {}, check_dynamic=True), {"cn_04_026"})
+        self.assertEqual(nv._scan_text_for_laws(domain_enum_only, {}, check_dynamic=True), set())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            (tmp_root / "CnLaw/Semantics/Topic").mkdir(parents=True)
+            (tmp_root / "CnLaw/Semantics/Topic/Owner.lean").write_text(
+                'def src := "cn_04_026"\n', encoding="utf-8"
+            )
+            (tmp_root / "CnLaw/Semantics/Topic/PublicConsumer.lean").write_text(
+                "public import CnLaw.Semantics.Topic.Owner\ndef x := src\n", encoding="utf-8"
+            )
+            (tmp_root / "CnLaw/Semantics/Topic/DynNamed.lean").write_text(named_dyn, encoding="utf-8")
+            (tmp_root / "CnLaw/Semantics/Topic/DynTactic.lean").write_text(tactic_dyn, encoding="utf-8")
+            (tmp_root / "CnLaw/Semantics/Topic/LitTactic.lean").write_text(literal_tactic, encoding="utf-8")
+            sources = {"cn_04_026": {"law": "cn_04_026"}}
+
+            self.assertEqual(
+                nv._semantics_import_closure({"CnLaw.Semantics.Topic.PublicConsumer"}, root=tmp_root),
+                {"CnLaw.Semantics.Topic.PublicConsumer", "CnLaw.Semantics.Topic.Owner"},
+            )
+            self.assertEqual(
+                nv._referenced_laws_in_closure({"CnLaw.Semantics.Topic.PublicConsumer"}, sources, root=tmp_root),
+                {"cn_04_026"},
+            )
+            self.assertIsNone(
+                nv._referenced_laws_in_closure({"CnLaw.Semantics.Topic.DynNamed"}, sources, root=tmp_root)
+            )
+            self.assertIsNone(
+                nv._referenced_laws_in_closure({"CnLaw.Semantics.Topic.DynTactic"}, sources, root=tmp_root)
+            )
+            self.assertEqual(
+                nv._referenced_laws_in_closure({"CnLaw.Semantics.Topic.LitTactic"}, sources, root=tmp_root),
+                {"cn_04_026"},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

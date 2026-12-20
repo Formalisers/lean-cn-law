@@ -456,6 +456,89 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
                 )
             )
 
+            # Tactic-mode dot-notation dynamic identity (`by exact .registered s`) MUST fall back to None
+            (tmp_root / "CnLaw/Semantics/Topic/DynamicTactic.lean").write_text(
+                "import CnLaw.Kernel.LawSource\n"
+                "open CnLaw.LawSource\n"
+                "def makeId (s : String) : LawIdentity := by exact .registered s\n",
+                encoding="utf-8",
+            )
+            self.assertIsNone(
+                nvr.referenced_laws_in_closure(
+                    ["CnLaw.Semantics.Topic.DynamicTactic"],
+                    sources,
+                    root=tmp_root,
+                )
+            )
+
+            # Decoy local `| registered` enum in a file that ALSO uses LawIdentity cannot bypass fallback
+            (tmp_root / "CnLaw/Semantics/Topic/DynamicDecoy.lean").write_text(
+                "inductive LocalTag | registered (x : Nat)\n"
+                "def makeId (s : String) : LawIdentity := by exact .registered s\n",
+                encoding="utf-8",
+            )
+            self.assertIsNone(
+                nvr.referenced_laws_in_closure(
+                    ["CnLaw.Semantics.Topic.DynamicDecoy"],
+                    sources,
+                    root=tmp_root,
+                )
+            )
+
+            # Positive contrast: literal tactic dot-notation & comment noise still scope precisely
+            (tmp_root / "CnLaw/Semantics/Topic/LiteralTactic.lean").write_text(
+                "import CnLaw.Kernel.LawSource\n"
+                "-- by exact .registered s in comment ignored\n"
+                'def makeId : LawIdentity := by exact .registered "cn_04_026"\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                nvr.referenced_laws_in_closure(
+                    ["CnLaw.Semantics.Topic.LiteralTactic"],
+                    sources,
+                    root=tmp_root,
+                ),
+                {"cn_04_026"},
+            )
+
+            # Qualified Lean 4 imports (`public import` and nested block comment) resolve transitively;
+            # unrecognized qualified imports fail closed (`None`).
+            (tmp_root / "CnLaw/Semantics/Topic/PublicConsumer.lean").write_text(
+                "public import CnLaw.Semantics.Topic.Owner\ndef y := src\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                nvr.referenced_laws_in_closure(
+                    ["CnLaw.Semantics.Topic.PublicConsumer"],
+                    sources,
+                    root=tmp_root,
+                ),
+                {"cn_04_026"},
+            )
+            (tmp_root / "CnLaw/Semantics/Topic/CommentedPublicConsumer.lean").write_text(
+                "public /- outer /- note -/ -/ import CnLaw.Semantics.Topic.Owner\ndef z := src\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                nvr.referenced_laws_in_closure(
+                    ["CnLaw.Semantics.Topic.CommentedPublicConsumer"],
+                    sources,
+                    root=tmp_root,
+                ),
+                {"cn_04_026"},
+            )
+            (tmp_root / "CnLaw/Semantics/Topic/UnknownQualifiedConsumer.lean").write_text(
+                "private import CnLaw.Semantics.Topic.Owner\ndef w := src\n",
+                encoding="utf-8",
+            )
+            self.assertIsNone(
+                nvr.referenced_laws_in_closure(
+                    ["CnLaw.Semantics.Topic.UnknownQualifiedConsumer"],
+                    sources,
+                    root=tmp_root,
+                )
+            )
+
     def test_parenthesized_law_identity_and_topic_part_are_not_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

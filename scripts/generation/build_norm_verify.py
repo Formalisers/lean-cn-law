@@ -337,8 +337,12 @@ def _semantics_import_closure(seed_modules: set[str], root: Path | None = None) 
         path = resolved_root.joinpath(*mod.split(".")).with_suffix(".lean")
         if not path.is_file():
             continue
-        text = path.read_text(encoding="utf-8")
-        for imp in re.findall(r"^import\s+(CnLaw\.[A-Za-z0-9_.]+)", text, re.MULTILINE):
+        text = _strip_lean_comments_preserving_strings(path.read_text(encoding="utf-8"))
+        for imp in re.findall(
+            r"^\s*(?:(?:public|meta)\s+)*import\s+(?:all\s+)?(CnLaw\.[A-Za-z0-9_.]+)",
+            text,
+            re.MULTILINE,
+        ):
             if imp not in visited and imp not in skip_generated and not part_re.fullmatch(imp):
                 queue.append(imp)
     return visited
@@ -422,6 +426,7 @@ def _strip_lean_comments_preserving_strings(text: str) -> str:
             continue
         if ch == "/" and nxt == "-":
             block_depth = 1
+            out.append(" ")
             i += 2
             continue
         if ch == '"':
