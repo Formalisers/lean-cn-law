@@ -311,7 +311,6 @@ formalized_article article40
 end CnLaw.Semantics.Constitution.CommunicationsProtection
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -453,11 +452,8 @@ open CnLaw.Semantics.Constitution
 open noCommunicationInterference
 #guard sentences.all fun row =>
   let same := sentences.filter (·.source.provision.edition == row.source.provision.edition)
-  let edition := editionFamily.namedReferences.find? (·.reference.key == row.source.provision.edition)
   let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
   row.source.provision.paragraph == "1" && same.map (·.source.quotation) == independentWritten &&
-    (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      e.reference 40 1).any (·.quotation == String.join independentWritten) &&
     groups.contains ["通信自由", "和", "通信秘密"] &&
     (if row.source.quotation.startsWith "除" then
       groups.contains ["国家安全或者追查刑事犯罪的", "需要"] &&

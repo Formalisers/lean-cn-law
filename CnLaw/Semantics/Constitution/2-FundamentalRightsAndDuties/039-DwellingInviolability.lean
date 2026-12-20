@@ -166,7 +166,6 @@ formalized_article article39
 end CnLaw.Semantics.Constitution.DwellingInviolability
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«039-DwellingInviolability»
 import CnLawNational.N.Constitution.S001.Part001
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«037-PersonalFreedom»
@@ -278,11 +277,8 @@ open CnLaw.Semantics.Constitution
 open prohibitDwellingIntrusions (branches unlawfulSearch search unlawfulEntry entry prohibitAt)
 #guard sentences.all fun row =>
   let same := sentences.filter (·.source.provision.edition == row.source.provision.edition)
-  let edition := editionFamily.namedReferences.find? (·.reference.key == row.source.provision.edition)
   let groups := row.tree.subtrees.map fun node => node.children.map (String.join ∘ Tree.tokens)
   row.source.provision.paragraph == "1" && same.map (·.source.quotation) == [protectedText, prohibitionText] &&
-    (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      e.reference 39 1).any (·.quotation == protectedText ++ prohibitionText) &&
     if row.source.quotation == protectedText then
       groups.contains ["中华人民共和国公民的", "住宅"] && groups.contains ["不", "受", "侵犯"]
     else

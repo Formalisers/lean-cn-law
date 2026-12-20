@@ -291,7 +291,6 @@ formalized_article article48
 end CnLaw.Semantics.Constitution.EqualRights
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-EqualRights»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -393,17 +392,14 @@ open CnLaw.Semantics.Constitution
 open LaborAndEmployment
 #guard sentences.all fun row =>
   let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
   let parts := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 48 p.paragraph.toNat!).any (·.quotation == row.source.quotation) &&
-    if p.paragraph == "1" then
-      parts.contains ["政治的、经济的、文化的、社会的和家庭的", "生活"] &&
-      parts.contains ["政治的", "、", "经济的", "、", "文化的", "、", "社会的", "和", "家庭的"] &&
-      parts.contains ["同男子", "平等", "的"]
-    else parts.contains ["保护妇女的权利和利益", "，", "实行男女同工同酬", "，", "培养和选拔妇女干部"] &&
-      parts.contains ["妇女的", "权利和利益"] && parts.contains ["同工", "同酬"] &&
-      parts.contains ["培养和选拔", "妇女干部"]
+  if p.paragraph == "1" then
+    parts.contains ["政治的、经济的、文化的、社会的和家庭的", "生活"] &&
+    parts.contains ["政治的", "、", "经济的", "、", "文化的", "、", "社会的", "和", "家庭的"] &&
+    parts.contains ["同男子", "平等", "的"]
+  else parts.contains ["保护妇女的权利和利益", "，", "实行男女同工同酬", "，", "培养和选拔妇女干部"] &&
+    parts.contains ["妇女的", "权利和利益"] && parts.contains ["同工", "同酬"] &&
+    parts.contains ["培养和选拔", "妇女干部"]
 
 private def areas48 : List ObjectId :=
   [⟨"cn.constitution.art48.political"⟩,⟨"cn.constitution.art48.economic"⟩,

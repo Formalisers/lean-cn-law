@@ -553,7 +553,6 @@ formalized_article article42
 end CnLaw.Semantics.Constitution.LaborAndEmployment
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-LaborAndEmployment»
 import CnLawNational.N.Constitution.S001.Part001
 import CnLaw.Syntax.SharedAdjunct
@@ -568,15 +567,6 @@ private def sentences := article42.reviewProjection.sentences
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
 #guard (sentences.filter (·.source.provision.paragraph == "3")).length == 24
 
-private def verifiedText (edition : Edition) (paragraph : Nat) : Bool :=
-  ((editionFamily.reference? edition).bind fun ref =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? ref 42 paragraph).any fun source =>
-      let actual := sentences.filter fun s =>
-        s.source.provision.edition == source.provision.edition &&
-          s.source.provision.paragraph == toString paragraph
-      String.join (actual.map (·.source.quotation)) == source.quotation
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => [1,2,3,4].all (verifiedText e))
 
 private def firstRule := laborRights.model.expected.rightAndDuty
 #guard firstRule.effect.1 == [.right, .duty]

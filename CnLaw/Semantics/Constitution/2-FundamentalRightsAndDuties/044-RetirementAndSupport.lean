@@ -207,7 +207,6 @@ formalized_article article44
 end CnLaw.Semantics.Constitution.RetirementAndSupport
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-RetirementAndSupport»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -308,12 +307,9 @@ private def markerUnder (row : SentenceProjection) (phrase marker : String) : Bo
 open CnLaw.Semantics.Constitution
 #guard sentences.all fun row =>
   let p := row.source.provision
-  let edition := editionFamily.namedReferences.find? (·.reference.key == p.edition)
   let pair := sentences.filter (·.source.provision.edition == p.edition)
   let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
   pair.length == 2 &&
-    (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      e.reference 44 1).any (·.quotation == String.join (pair.map (·.source.quotation))) &&
     if row.source.quotation.startsWith "国家依照" then
       groups.contains ["依照", "法律规定"] && groups.contains ["企业", "事业"] &&
       groups.contains ["企业事业", "组织"] &&

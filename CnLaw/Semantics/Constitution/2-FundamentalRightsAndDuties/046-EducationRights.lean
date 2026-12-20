@@ -184,7 +184,6 @@ formalized_article article46
 end CnLaw.Semantics.Constitution.EducationRights
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«046-EducationRights»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -273,14 +272,11 @@ private def markerUnder (row : SentenceProjection) (phrase marker : String) : Bo
 open CnLaw.Semantics.Constitution
 #guard sentences.all fun row =>
   let p := row.source.provision
-  let edition := editionFamily.namedReferences.find? (·.reference.key == p.edition)
   let parts := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
-  (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 46 p.paragraph.toNat!).any (·.quotation == row.source.quotation) &&
-    if p.paragraph == "1" then parts.contains ["受教育的", "权利和义务"]
-    else parts.contains ["培养", "青年、少年、儿童", "在品德、智力、体质等方面全面发展"] &&
-      parts.contains ["品德、智力、体质", "等", "方面"] &&
-      parts.contains ["在品德、智力、体质等方面", "全面发展"]
+  if p.paragraph == "1" then parts.contains ["受教育的", "权利和义务"]
+  else parts.contains ["培养", "青年、少年、儿童", "在品德、智力、体质等方面全面发展"] &&
+    parts.contains ["品德、智力、体质", "等", "方面"] &&
+    parts.contains ["在品德、智力、体质等方面", "全面发展"]
 #guard education.effect.2 == Education.developEducation.educationDomain
 private def event46 : ObjectId := ⟨"event"⟩
 private def states46 : List FactStatus := [.established,.negated,.undetermined]

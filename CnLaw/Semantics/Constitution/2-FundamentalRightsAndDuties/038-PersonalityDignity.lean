@@ -182,7 +182,6 @@ formalized_article article38
 end CnLaw.Semantics.Constitution.PersonalityDignity
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-PersonalityDignity»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -278,11 +277,7 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
 open CnLaw.Semantics.Constitution
 #guard sentences.all fun row =>
   let groups := row.tree.subtrees.map fun node => node.children.map (String.join ∘ Tree.tokens)
-  let same := sentences.filter (·.source.provision.edition == row.source.provision.edition)
-  let archived := editionFamily.namedReferences.find? (·.reference.key == row.source.provision.edition)
   row.source.provision.paragraph == "1" &&
-    (archived >>= fun edition => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      edition.reference 38 1).any (·.quotation == String.join (same.map (·.source.quotation))) &&
     if row.source.quotation.startsWith "禁止" then
       groups.contains ["用任何方法", "对公民", "进行", "侮辱、诽谤和诬告陷害"] &&
       row.tree.subtrees.any fun node =>

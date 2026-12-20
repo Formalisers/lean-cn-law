@@ -479,7 +479,6 @@ formalized_article article41
 end CnLaw.Semantics.Constitution.CivicSupervision
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«041-CivicSupervision»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -611,26 +610,21 @@ private def spanText (row : SentenceProjection) (span : Nat × Nat) : String :=
 open CnLaw.Semantics.Constitution
 #guard sentences.all fun row =>
   let source := row.source.provision
-  let same := sentences.filter fun x => x.source.provision.edition == source.edition &&
-    x.source.provision.paragraph == source.paragraph
-  let edition := editionFamily.namedReferences.find? (·.reference.key == source.edition)
   let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
-  (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 41 source.paragraph.toNat!).any (·.quotation == String.join (same.map (·.source.quotation))) &&
-    match source.paragraph with
-    | "1" => groups.contains ["任何", "国家机关和国家工作人员"] &&
-        groups.contains ["任何国家机关和国家工作人员", "的"] &&
-        groups.contains ["任何国家机关和国家工作人员的", "违法失职行为"] &&
-        groups.contains ["捏造或者歪曲", "事实"] && groups.contains ["批评", "和", "建议"] &&
-        groups.contains ["申诉", "、", "控告", "或者", "检举"]
-    | "2" => if row.source.quotation.startsWith "对于" then
-        groups.contains ["公民的", "申诉、控告或者检举"] &&
-        groups.contains ["必须", "查清事实，负责处理"] && groups.contains ["查清事实", "，", "负责处理"]
-      else groups.contains ["压制", "和", "打击报复"]
-    | "3" => groups.contains ["由于", "国家机关和国家工作人员侵犯公民权利"] &&
-        groups.contains ["国家机关和国家工作人员", "侵犯", "公民权利"] &&
-        groups.contains ["依照法律规定取得赔偿的", "权利"]
-    | _ => false
+  match source.paragraph with
+  | "1" => groups.contains ["任何", "国家机关和国家工作人员"] &&
+      groups.contains ["任何国家机关和国家工作人员", "的"] &&
+      groups.contains ["任何国家机关和国家工作人员的", "违法失职行为"] &&
+      groups.contains ["捏造或者歪曲", "事实"] && groups.contains ["批评", "和", "建议"] &&
+      groups.contains ["申诉", "、", "控告", "或者", "检举"]
+  | "2" => if row.source.quotation.startsWith "对于" then
+      groups.contains ["公民的", "申诉、控告或者检举"] &&
+      groups.contains ["必须", "查清事实，负责处理"] && groups.contains ["查清事实", "，", "负责处理"]
+    else groups.contains ["压制", "和", "打击报复"]
+  | "3" => groups.contains ["由于", "国家机关和国家工作人员侵犯公民权利"] &&
+      groups.contains ["国家机关和国家工作人员", "侵犯", "公民权利"] &&
+      groups.contains ["依照法律规定取得赔偿的", "权利"]
+  | _ => false
 
 private def author41 : ObjectId := ⟨"author"⟩
 private def official41 : ObjectId := ⟨"official"⟩

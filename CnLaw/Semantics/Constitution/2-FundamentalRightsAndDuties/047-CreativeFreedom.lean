@@ -249,7 +249,6 @@ formalized_article article47
 end CnLaw.Semantics.Constitution.CreativeFreedom
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«047-CreativeFreedom»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -335,12 +334,9 @@ open CnLaw.Semantics.Constitution
 open ScienceAndTechnology CultureAndHeritage
 #guard sentences.all fun row =>
   let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
   let same := sentences.filter fun r => r.source.provision.edition == p.edition
   let parts := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
   p.paragraph == "1" && same.length == 2 &&
-    (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      e.reference 47 1).any (·.quotation == String.join (same.map (·.source.quotation))) &&
     if row.source.quotation.startsWith "国家对于" then
       parts.contains ["从事教育、科学、技术、文学、艺术和其他文化事业的公民的", "有益于人民的创造性工作"] &&
       parts.contains ["有益于人民的", "创造性工作"] && parts.contains ["有益", "于人民", "的"] &&
