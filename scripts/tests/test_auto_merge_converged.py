@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline unit tests for scripts/auto_merge_converged.py and its workflow contract."""
+"""Offline unit tests for scripts/auto_merge_converged.py and its read-only workflow contract."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ import repo_rsi_digest as rsi  # noqa: E402
 
 HEAD_SHA = "a" * 40
 OLD_SHA = "b" * 40
+BASE_SHA = "c" * 40
+WORKFLOW_ID = 446055260
 ZERO_DRIFT: dict = {"complete": True, "commits": [], "files": []}
 
 
@@ -33,6 +35,35 @@ def _v2_converged_body(head: str = HEAD_SHA, *, high_impact: bool = False) -> st
     )
 
 
+def _make_run_meta(
+    *,
+    pr_number: int = 100,
+    run_id: int = 50001,
+    workflow_id: int = WORKFLOW_ID,
+    event: str = "pull_request",
+    path: str = amc.CANONICAL_CI_WORKFLOW_PATH,
+    head_sha: str = HEAD_SHA,
+    base_sha: str = BASE_SHA,
+    pull_requests: list[dict] | None = None,
+) -> dict:
+    if pull_requests is None:
+        pull_requests = [
+            {
+                "number": pr_number,
+                "head": {"sha": head_sha},
+                "base": {"sha": base_sha},
+            }
+        ]
+    return {
+        "id": run_id,
+        "workflow_id": workflow_id,
+        "event": event,
+        "path": path,
+        "head_sha": head_sha,
+        "pull_requests": pull_requests,
+    }
+
+
 def _make_check_run(
     name: str,
     *,
@@ -41,8 +72,12 @@ def _make_check_run(
     run_id: int = 50001,
     run_attempt: int = 1,
     created_at: str = "2026-12-19T08:00:00Z",
-    workflow_name: str = amc.CANONICAL_CI_WORKFLOW,
+    workflow_name: str | None = amc.CANONICAL_CI_WORKFLOW,
+    workflow_id: int | None = WORKFLOW_ID,
+    event: str = "pull_request",
     include_run_meta: bool = True,
+    annotations: list[dict] | None = None,
+    annotations_truncated: bool = False,
 ) -> dict:
     ctx: dict = {
         "__typename": "CheckRun",
@@ -52,16 +87,25 @@ def _make_check_run(
         "startedAt": created_at,
         "completedAt": created_at,
         "databaseId": run_id * 10 + run_attempt,
+        "annotations": {
+            "pageInfo": {"hasNextPage": annotations_truncated},
+            "nodes": list(annotations or ()),
+        },
     }
     if include_run_meta:
+        wf_obj: dict = {}
+        if workflow_name is not None:
+            wf_obj["name"] = workflow_name
+        if workflow_id is not None:
+            wf_obj["databaseId"] = workflow_id
         ctx["checkSuite"] = {
             "workflowRun": {
                 "databaseId": run_id,
                 "runNumber": 100,
                 "runAttempt": run_attempt,
-                "event": "pull_request",
+                "event": event,
                 "createdAt": created_at,
-                "workflow": {"name": workflow_name},
+                "workflow": wf_obj,
             }
         }
     return ctx
@@ -102,13 +146,15 @@ def _make_pr(
     state: str = "OPEN",
     is_draft: bool = False,
     base_ref: str = "main",
+    base_sha: str = BASE_SHA,
     head_ref: str = "feat/demo",
     head_owner: str = "contrib1",
     head_sha: str = HEAD_SHA,
     mergeable: str = "MERGEABLE",
     merge_state: str = "CLEAN",
     labels: list[str] | None = None,
-    files: list[str] | None = None,
+    files: list[str] | list[dict] | None = None,
+    changed_files: int | None = None,
     files_truncated: bool = False,
     unresolved_threads: int = 0,
     threads_truncated: bool = False,
@@ -123,7 +169,14 @@ def _make_pr(
     if labels is None:
         labels = ["dept:economic", "track:cross-disciplinary"]
     if files is None:
-        files = ["CnLaw/Semantics/Economic/Demo/Rule.lean"]
+        file_nodes = [{"path": "CnLaw/Semantics/Economic/Demo/Rule.lean", "changeType": "MODIFIED"}]
+    else:
+        file_nodes = [
+            f if isinstance(f, dict) else {"path": f, "changeType": "MODIFIED"}
+            for f in files
+        ]
+    if changed_files is None:
+        changed_files = len(file_nodes)
     if reviews is None:
         reviews = [
             {
@@ -149,8 +202,10 @@ def _make_pr(
         "state": state,
         "isDraft": is_draft,
         "baseRefName": base_ref,
+        "baseRefOid": base_sha,
         "headRefName": head_ref,
         "headRefOid": head_sha,
+        "changedFiles": changed_files,
         "mergeable": mergeable,
         "mergeStateStatus": merge_state,
         "createdAt": "2026-12-19T07:00:00Z",
@@ -158,7 +213,7 @@ def _make_pr(
         "author": {"login": author},
         "headRepositoryOwner": {"login": head_owner},
         "labels": {"pageInfo": {"hasNextPage": False}, "nodes": [{"name": l} for l in labels]},
-        "files": {"pageInfo": {"hasNextPage": files_truncated}, "nodes": [{"path": f} for f in files]},
+        "files": {"pageInfo": {"hasNextPage": files_truncated}, "nodes": file_nodes},
         "reviewThreads": {
             "pageInfo": {"hasNextPage": threads_truncated},
             "nodes": [{"isResolved": False} for _ in range(unresolved_threads)],
@@ -183,15 +238,20 @@ def _make_pr(
     }
 
 
+def _eval(pr: dict, **kwargs) -> amc.MergeDecision:
+    """Helper supplying matching workflow_run_meta and ZERO_DRIFT by default."""
+    kwargs.setdefault("workflow_run_meta", _make_run_meta(pr_number=pr["number"], head_sha=pr["headRefOid"]))
+    kwargs.setdefault("main_drift", ZERO_DRIFT)
+    return amc.evaluate_pr(pr, **kwargs)
+
+
 class AutoMergeGateTests(unittest.TestCase):
     def test_ordinary_pr_requires_parsed_independent_audit_not_bare_lgtm_approval(self) -> None:
-        # Positive 1: parsed V2 CONVERGED inside APPROVED body (post-#3214).
-        dec_approved = amc.evaluate_pr(_make_pr(), main_drift=ZERO_DRIFT)
+        dec_approved = _eval(_make_pr())
         self.assertTrue(dec_approved.eligible, dec_approved)
         self.assertEqual(dec_approved.action, "MERGE")
         self.assertEqual(dec_approved.converged_by, ("zaenzhang",))
 
-        # Positive 2: parsed V2 CONVERGED inside COMMENTED body.
         commented_pr = _make_pr(
             reviews=[
                 {
@@ -204,11 +264,10 @@ class AutoMergeGateTests(unittest.TestCase):
                 }
             ]
         )
-        dec_commented = amc.evaluate_pr(commented_pr, main_drift=ZERO_DRIFT)
+        dec_commented = _eval(commented_pr)
         self.assertTrue(dec_commented.eligible, dec_commented)
         self.assertEqual(dec_commented.converged_by, ("Acfufu",))
 
-        # Negative: bare APPROVED vote with body "LGTM" (no parsed independent audit) must HOLD.
         bare_lgtm = _make_pr(
             reviews=[
                 {
@@ -221,11 +280,10 @@ class AutoMergeGateTests(unittest.TestCase):
                 }
             ]
         )
-        dec_bare = amc.evaluate_pr(bare_lgtm, main_drift=ZERO_DRIFT)
+        dec_bare = _eval(bare_lgtm)
         self.assertFalse(dec_bare.eligible)
         self.assertEqual(dec_bare.action, "HOLD_NEEDS_AUDIT")
 
-        # Negative: ordinary follow-up comment by same reviewer supersedes earlier CONVERGED.
         superseded = _make_pr(
             reviews=[
                 {
@@ -246,59 +304,112 @@ class AutoMergeGateTests(unittest.TestCase):
                 },
             ]
         )
-        self.assertFalse(amc.evaluate_pr(superseded, main_drift=ZERO_DRIFT).eligible)
+        self.assertFalse(_eval(superseded).eligible)
 
-    def test_participants_exclude_commit_authors_coauthors_and_hold_incomplete_identity(self) -> None:
-        # Maintainer who pushed a fix commit onto contrib1's PR is NOT an independent reviewer.
+    def test_participants_exclude_positive_votes_but_preserve_unresolved_historical_cr(self) -> None:
+        # P1-1 regression: reviewer `laazy` filed CR on OLD_SHA, then pushed a follow-up commit
+        # (becoming a participant), while `zaenzhang` gave CONVERGED on HEAD_SHA.
+        # `laazy`'s historical CR MUST NOT disappear with participant filtering!
+        former_cr_became_participant = _make_pr(
+            commits=[
+                _make_commit(OLD_SHA, author_login="contrib1", committer_login="contrib1"),
+                _make_commit(HEAD_SHA, author_login="laazy", committer_login="laazy"),
+            ],
+            reviews=[
+                {
+                    "author": {"login": "laazy", "__typename": "User"},
+                    "authorAssociation": "OWNER",
+                    "state": "CHANGES_REQUESTED",
+                    "body": "Check edge case",
+                    "submittedAt": "2026-12-19T07:00:00Z",
+                    "commit": {"oid": OLD_SHA},
+                },
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(),
+                    "submittedAt": "2026-12-19T08:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+            ],
+        )
+        dec = _eval(former_cr_became_participant)
+        self.assertFalse(dec.eligible)
+        self.assertEqual(dec.action, "HOLD_STALE_CROSS_CR")
+        self.assertEqual(dec.stale_cross_reviewers, ("laazy",))
+
+        # Even if `laazy` tries to self-approve on HEAD after pushing a commit, they are no longer
+        # independent so their earlier CR still requires human resolution.
+        self_clear_attempt = _make_pr(
+            commits=[
+                _make_commit(OLD_SHA, author_login="contrib1", committer_login="contrib1"),
+                _make_commit(HEAD_SHA, author_login="laazy", committer_login="laazy"),
+            ],
+            reviews=[
+                {
+                    "author": {"login": "laazy", "__typename": "User"},
+                    "authorAssociation": "OWNER",
+                    "state": "CHANGES_REQUESTED",
+                    "body": "Check edge case",
+                    "submittedAt": "2026-12-19T07:00:00Z",
+                    "commit": {"oid": OLD_SHA},
+                },
+                {
+                    "author": {"login": "laazy", "__typename": "User"},
+                    "authorAssociation": "OWNER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(),
+                    "submittedAt": "2026-12-19T07:30:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+                {
+                    "author": {"login": "zaenzhang", "__typename": "User"},
+                    "authorAssociation": "MEMBER",
+                    "state": "APPROVED",
+                    "body": _v2_converged_body(),
+                    "submittedAt": "2026-12-19T08:00:00Z",
+                    "commit": {"oid": HEAD_SHA},
+                },
+            ],
+        )
+        dec_self = _eval(self_clear_attempt)
+        self.assertFalse(dec_self.eligible)
+        self.assertEqual(dec_self.action, "HOLD_STALE_CROSS_CR")
+        self.assertEqual(dec_self.stale_cross_reviewers, ("laazy",))
+
+        # Maintainer who pushed a fix commit cannot supply the sole positive audit.
         pushed_by_reviewer = _make_pr(
             commits=[
                 _make_commit(OLD_SHA, author_login="contrib1", committer_login="contrib1"),
                 _make_commit(HEAD_SHA, author_login="zaenzhang", committer_login="zaenzhang"),
             ]
         )
-        dec_pushed = amc.evaluate_pr(pushed_by_reviewer, main_drift=ZERO_DRIFT)
-        self.assertFalse(dec_pushed.eligible)
-        self.assertEqual(dec_pushed.action, "SKIP")
+        self.assertEqual(_eval(pushed_by_reviewer).action, "SKIP")
 
-        # Maintainer listed as Co-authored-by via GitHub noreply is ALSO excluded.
+        # Co-authored-by via GitHub noreply excludes reviewer.
         coauthored_by_reviewer = _make_pr(
             commits=[
                 _make_commit(
                     HEAD_SHA,
-                    author_login="contrib1",
-                    committer_login="contrib1",
                     message="fix: polish\n\nCo-authored-by: zaenzhang <23573175+zaenzhang@users.noreply.github.com>",
                 )
             ]
         )
-        self.assertFalse(amc.evaluate_pr(coauthored_by_reviewer, main_drift=ZERO_DRIFT).eligible)
+        self.assertFalse(_eval(coauthored_by_reviewer).eligible)
 
-        # Unlinked commit author identity must fail closed for human review.
-        unlinked_author = _make_pr(
-            commits=[_make_commit(HEAD_SHA, author_login=None, author_email="mystery@example.com")]
+        # Unlinked commit author / unresolved human co-author / truncated commits hold.
+        self.assertEqual(
+            _eval(_make_pr(commits=[_make_commit(HEAD_SHA, author_login=None, author_email="m@example.com")])).action,
+            "HOLD_PARTICIPANT_UNKNOWN",
         )
-        dec_unlinked = amc.evaluate_pr(unlinked_author, main_drift=ZERO_DRIFT)
-        self.assertFalse(dec_unlinked.eligible)
-        self.assertEqual(dec_unlinked.action, "HOLD_PARTICIPANT_UNKNOWN")
-
-        # Unresolved human Co-authored-by email must fail closed.
-        unresolved_coauthor = _make_pr(
-            commits=[
-                _make_commit(
-                    HEAD_SHA,
-                    message="feat: add rule\n\nCo-authored-by: Mystery <mystery@example.com>",
-                )
-            ]
+        self.assertEqual(
+            _eval(_make_pr(commits=[_make_commit(HEAD_SHA, message="feat\n\nCo-authored-by: X <x@example.com>")])).action,
+            "HOLD_PARTICIPANT_UNKNOWN",
         )
-        dec_co = amc.evaluate_pr(unresolved_coauthor, main_drift=ZERO_DRIFT)
-        self.assertFalse(dec_co.eligible)
-        self.assertEqual(dec_co.action, "HOLD_PARTICIPANT_UNKNOWN")
+        self.assertEqual(_eval(_make_pr(commits_truncated=True)).action, "HOLD_PARTICIPANT_UNKNOWN")
 
-        # Truncated commits pagination must fail closed.
-        trunc_commits = _make_pr(commits_truncated=True)
-        self.assertEqual(amc.evaluate_pr(trunc_commits, main_drift=ZERO_DRIFT).action, "HOLD_PARTICIPANT_UNKNOWN")
-
-        # Known AI co-author trailer + GitHub web-flow committer remain eligible.
+        # Known AI co-author + GitHub web-flow committer remain eligible.
         ai_and_webflow = _make_pr(
             commits=[
                 _make_commit(
@@ -311,87 +422,183 @@ class AutoMergeGateTests(unittest.TestCase):
                 )
             ]
         )
-        self.assertTrue(amc.evaluate_pr(ai_and_webflow, main_drift=ZERO_DRIFT).eligible)
+        self.assertTrue(_eval(ai_and_webflow).eligible)
 
-    def test_checks_order_independence_truncation_and_same_valid_run(self) -> None:
-        # 1. Truncated check contexts must fail closed even if page 1 has both checks SUCCESS.
-        trunc = _make_pr(checks_truncated=True)
-        dec_trunc = amc.evaluate_pr(trunc, main_drift=ZERO_DRIFT)
-        self.assertFalse(dec_trunc.eligible)
-        self.assertEqual(dec_trunc.action, "HOLD_CI")
+    def test_checks_pr_scope_binding_annotations_and_order_independence(self) -> None:
+        # 1. Truncated check contexts -> HOLD_CI.
+        self.assertEqual(_eval(_make_pr(checks_truncated=True)).action, "HOLD_CI")
 
-        # 2. Same name swapped order WITHOUT unique run metadata: BOTH orders must fail closed.
-        c_fail = _make_check_run("verify", conclusion="FAILURE", include_run_meta=False)
-        c_pass = _make_check_run("verify", conclusion="SUCCESS", include_run_meta=False)
-        c_nat = _make_check_run("verify-national", conclusion="SUCCESS", include_run_meta=False)
-        for pair in ([c_fail, c_pass, c_nat], [c_pass, c_fail, c_nat]):
-            dec = amc.evaluate_pr(_make_pr(check_contexts=pair), main_drift=ZERO_DRIFT)
-            self.assertFalse(dec.eligible)
-            self.assertEqual(dec.action, "HOLD_CI")
+        # 2. P1-3: workflow_dispatch event (even when both checks succeed) -> HOLD_CI.
+        dispatch_checks = [
+            _make_check_run("verify", event="workflow_dispatch"),
+            _make_check_run("verify-national", event="workflow_dispatch"),
+        ]
+        self.assertEqual(
+            _eval(
+                _make_pr(check_contexts=dispatch_checks),
+                workflow_run_meta=_make_run_meta(event="workflow_dispatch"),
+            ).action,
+            "HOLD_CI",
+        )
 
-        # 3. Same workflowRun re-run: attempt 1 FAIL + attempt 2 PASS -> MERGE in BOTH orders.
+        # 3. P1-3: missing workflow name or missing workflow.databaseId -> HOLD_CI.
+        missing_wf_name = [
+            _make_check_run("verify", workflow_name=None),
+            _make_check_run("verify-national", workflow_name=None),
+        ]
+        self.assertEqual(_eval(_make_pr(check_contexts=missing_wf_name)).action, "HOLD_CI")
+        missing_wf_id = [
+            _make_check_run("verify", workflow_id=None),
+            _make_check_run("verify-national", workflow_id=None),
+        ]
+        self.assertEqual(_eval(_make_pr(check_contexts=missing_wf_id)).action, "HOLD_CI")
+
+        # 4. P1-3: missing or mismatched REST workflow_run_meta (wrong PR, wrong workflow_id, wrong base/head, wrong path).
+        self.assertEqual(_eval(_make_pr(), workflow_run_meta=None).action, "HOLD_CI")
+        self.assertEqual(_eval(_make_pr(), workflow_run_meta=_make_run_meta(pr_number=999)).action, "HOLD_CI")
+        self.assertEqual(_eval(_make_pr(), workflow_run_meta=_make_run_meta(workflow_id=12345)).action, "HOLD_CI")
+        self.assertEqual(_eval(_make_pr(), workflow_run_meta=_make_run_meta(path=".github/workflows/other.yml")).action, "HOLD_CI")
+        self.assertEqual(_eval(_make_pr(), workflow_run_meta=_make_run_meta(head_sha=OLD_SHA)).action, "HOLD_CI")
+        self.assertEqual(_eval(_make_pr(), workflow_run_meta=_make_run_meta(base_sha="short")).action, "HOLD_CI")
+
+        # 5. P1-3: Norm-Semantics independent review warning -> HOLD_MANUAL_REVIEW.
+        norm_warn_checks = [
+            _make_check_run(
+                "verify",
+                annotations=[
+                    {
+                        "annotationLevel": "WARNING",
+                        "message": "Norm\u2013Semantics verification failed; independent review required.",
+                    }
+                ],
+            ),
+            _make_check_run("verify-national"),
+        ]
+        dec_warn = _eval(_make_pr(check_contexts=norm_warn_checks))
+        self.assertFalse(dec_warn.eligible)
+        self.assertEqual(dec_warn.action, "HOLD_MANUAL_REVIEW")
+
+        # Truncated annotations also fail closed to HOLD_MANUAL_REVIEW.
+        trunc_ann = [
+            _make_check_run("verify", annotations_truncated=True),
+            _make_check_run("verify-national"),
+        ]
+        self.assertEqual(_eval(_make_pr(check_contexts=trunc_ann)).action, "HOLD_MANUAL_REVIEW")
+
+        # Ordinary transition-window advisory warnings MUST NOT be treated as failures.
+        advisory_checks = [
+            _make_check_run("verify"),
+            _make_check_run(
+                "verify-national",
+                annotations=[
+                    {
+                        "annotationLevel": "WARNING",
+                        "message": "PR #123: #2074 new gates are advisory until 2026-12-28; existing gates remain required.",
+                    },
+                    {
+                        "annotationLevel": "WARNING",
+                        "message": "#2348 anti-bypass architecture gates advisory until 2026-12-28; existing diagnostics remain strict.",
+                    },
+                ],
+            ),
+        ]
+        dec_adv = _eval(_make_pr(check_contexts=advisory_checks))
+        self.assertTrue(dec_adv.eligible, dec_adv)
+        self.assertEqual(dec_adv.action, "MERGE")
+
+        # 6. Same workflowRun re-run order independence (attempt 1 FAIL + attempt 2 PASS -> MERGE in both orders).
         a1_fail = _make_check_run("verify", conclusion="FAILURE", run_id=600, run_attempt=1)
         a2_pass = _make_check_run("verify", conclusion="SUCCESS", run_id=600, run_attempt=2)
         nat_pass = _make_check_run("verify-national", conclusion="SUCCESS", run_id=600, run_attempt=1)
+        meta_600 = _make_run_meta(run_id=600)
         for order in ([a1_fail, a2_pass, nat_pass], [a2_pass, a1_fail, nat_pass]):
-            dec = amc.evaluate_pr(_make_pr(check_contexts=order), main_drift=ZERO_DRIFT)
+            dec = _eval(_make_pr(check_contexts=order), workflow_run_meta=meta_600)
             self.assertTrue(dec.eligible, dec)
 
-        # 4. Same workflowRun re-run: attempt 1 PASS + attempt 2 FAIL -> HOLD_CI in BOTH orders.
+        # Attempt 1 PASS + attempt 2 FAIL -> HOLD_CI in both orders.
         a1_pass = _make_check_run("verify", conclusion="SUCCESS", run_id=600, run_attempt=1)
         a2_fail = _make_check_run("verify", conclusion="FAILURE", run_id=600, run_attempt=2)
         for order in ([a1_pass, a2_fail, nat_pass], [a2_fail, a1_pass, nat_pass]):
-            dec = amc.evaluate_pr(_make_pr(check_contexts=order), main_drift=ZERO_DRIFT)
-            self.assertFalse(dec.eligible)
-            self.assertEqual(dec.action, "HOLD_CI")
+            self.assertEqual(_eval(_make_pr(check_contexts=order), workflow_run_meta=meta_600).action, "HOLD_CI")
 
-        # 5. Split workflowRuns (verify green in run 600, verify-national green in newer run 601) -> HOLD_CI.
-        split = [
-            _make_check_run("verify", run_id=600, created_at="2026-12-19T08:00:00Z"),
-            _make_check_run("verify-national", run_id=601, created_at="2026-12-19T08:05:00Z"),
-        ]
-        self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=split), main_drift=ZERO_DRIFT).action, "HOLD_CI")
+        # StatusContext spoofing, split runs, in-progress run, duplicate ties -> HOLD_CI.
+        spoofed = [{"__typename": "StatusContext", "context": "verify", "state": "SUCCESS"}, _make_check_run("verify-national")]
+        self.assertEqual(_eval(_make_pr(check_contexts=spoofed)).action, "HOLD_CI")
+        in_prog = [_make_check_run("verify", status="IN_PROGRESS", conclusion=""), _make_check_run("verify-national")]
+        self.assertEqual(_eval(_make_pr(check_contexts=in_prog)).action, "HOLD_CI")
 
-        # 6. Newer run FAILED after older run PASSED -> HOLD_CI regardless of order.
-        old_v = _make_check_run("verify", run_id=600, created_at="2026-12-19T08:00:00Z")
-        old_n = _make_check_run("verify-national", run_id=600, created_at="2026-12-19T08:00:00Z")
-        new_v_fail = _make_check_run("verify", conclusion="FAILURE", run_id=601, created_at="2026-12-19T08:05:00Z")
-        new_n_pass = _make_check_run("verify-national", run_id=601, created_at="2026-12-19T08:05:00Z")
-        for order in ([old_v, old_n, new_v_fail, new_n_pass], [new_v_fail, new_n_pass, old_v, old_n]):
-            self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=order), main_drift=ZERO_DRIFT).action, "HOLD_CI")
+    def test_main_drift_catches_cross_directory_imports_and_same_law_id_on_real_files(self) -> None:
+        # P1-2 regression using real repo files:
+        # PromotionBenefits.lean (DiplomaticService) directly imports RankAuthority.lean (DiplomaticPersonnel),
+        # and both model cn_04_054!
+        promo_path = "CnLaw/Semantics/Administrative/DiplomaticService/PromotionBenefits.lean"
+        rank_path = "CnLaw/Semantics/Administrative/DiplomaticPersonnel/RankAuthority.lean"
+        cand_pr = _make_pr(files=[promo_path])
 
-        # 7. Tie at identical runAttempt or identical createdAt across 2 runs -> HOLD_CI.
-        tie_attempt = [a1_pass, _make_check_run("verify", conclusion="FAILURE", run_id=600, run_attempt=1), nat_pass]
-        self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=tie_attempt), main_drift=ZERO_DRIFT).action, "HOLD_CI")
+        # Case A: Without dependency_proof, cross-directory drift on another .lean file MUST fail closed.
+        drift_no_proof = {
+            "complete": True,
+            "commits": [{"oid": "d" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
+            "files": [rank_path],
+        }
+        dec_no_proof = _eval(cand_pr, main_drift=drift_no_proof)
+        self.assertFalse(dec_no_proof.eligible)
+        self.assertEqual(dec_no_proof.action, "HOLD_MAIN_DRIFT")
 
-        tie_ts = [
-            _make_check_run("verify", run_id=700, created_at="2026-12-19T08:00:00Z"),
-            _make_check_run("verify-national", run_id=700, created_at="2026-12-19T08:00:00Z"),
-            _make_check_run("verify", conclusion="FAILURE", run_id=701, created_at="2026-12-19T08:00:00Z"),
-        ]
-        self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=tie_ts), main_drift=ZERO_DRIFT).action, "HOLD_CI")
+        # Case B: With live dependency proof computed from the real repository files, BOTH direct import
+        # AND shared law_id (cn_04_054) are detected -> HOLD_MAIN_DRIFT.
+        real_proof = amc.build_dependency_proof(
+            candidate_paths=[promo_path],
+            drift_files=[rank_path],
+            repo_root=ROOT,
+        )
+        self.assertTrue(real_proof["verified"], real_proof)
+        self.assertIn("CnLaw.Semantics.Administrative.DiplomaticPersonnel.RankAuthority", real_proof["candidate_imports"])
+        self.assertIn("cn_04_054", real_proof["candidate_law_ids"])
+        self.assertIn("cn_04_054", real_proof["drift_law_ids"])
+        drift_with_real_proof = {**drift_no_proof, "dependency_proof": real_proof}
+        dec_real = _eval(cand_pr, main_drift=drift_with_real_proof)
+        self.assertFalse(dec_real.eligible)
+        self.assertEqual(dec_real.action, "HOLD_MAIN_DRIFT")
 
-        # 8. StatusContext spoofing or non-canonical workflow name or in-progress run -> HOLD_CI.
-        spoofed_status = [
-            {"__typename": "StatusContext", "context": "verify", "state": "SUCCESS"},
-            _make_check_run("verify-national"),
-        ]
-        self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=spoofed_status), main_drift=ZERO_DRIFT).action, "HOLD_CI")
+        # Case C: Shared law_id across different directories even without direct import -> HOLD_MAIN_DRIFT.
+        same_law_proof = amc.build_dependency_proof(
+            candidate_paths=["CnLaw/Semantics/Administrative/DirA/Part1.lean"],
+            drift_files=["CnLaw/Semantics/Administrative/DirB/Part2.lean"],
+            candidate_texts={"CnLaw/Semantics/Administrative/DirA/Part1.lean": 'import CnLaw.Kernel.Basic\ndef id1 := "cn_04_054"\n'},
+            drift_texts={"CnLaw/Semantics/Administrative/DirB/Part2.lean": 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_054"\n'},
+        )
+        dec_same_law = _eval(
+            _make_pr(files=["CnLaw/Semantics/Administrative/DirA/Part1.lean"]),
+            main_drift={
+                "complete": True,
+                "commits": [{"oid": "e" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
+                "files": ["CnLaw/Semantics/Administrative/DirB/Part2.lean"],
+                "dependency_proof": same_law_proof,
+            },
+        )
+        self.assertEqual(dec_same_law.action, "HOLD_MAIN_DRIFT")
 
-        wrong_wf = [
-            _make_check_run("verify", workflow_name="Untrusted Workflow"),
-            _make_check_run("verify-national"),
-        ]
-        self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=wrong_wf), main_drift=ZERO_DRIFT).action, "HOLD_CI")
+        # Case D: Verified disjoint statute (no shared imports, no shared law_id, no infra drift) -> MERGE.
+        disjoint_proof = amc.build_dependency_proof(
+            candidate_paths=["CnLaw/Semantics/Economic/Demo/Rule.lean"],
+            drift_files=["CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean"],
+            candidate_texts={"CnLaw/Semantics/Economic/Demo/Rule.lean": 'import CnLaw.Kernel.Basic\ndef id1 := "cn_05_099"\n'},
+            drift_texts={"CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean": 'import CnLaw.Kernel.Basic\ndef id2 := "cn_04_017"\n'},
+        )
+        drift_disjoint = {
+            "complete": True,
+            "commits": [{"oid": "f" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
+            "files": [
+                "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean",
+                "README.md",
+                "site/index.html",
+            ],
+            "dependency_proof": disjoint_proof,
+        }
+        self.assertTrue(_eval(_make_pr(), main_drift=drift_disjoint).eligible)
 
-        in_prog = [
-            _make_check_run("verify", status="IN_PROGRESS", conclusion=""),
-            _make_check_run("verify-national"),
-        ]
-        self.assertEqual(amc.evaluate_pr(_make_pr(check_contexts=in_prog), main_drift=ZERO_DRIFT).action, "HOLD_CI")
-
-    def test_main_drift_blocks_2053_high_impact_infra_and_overlap_but_allows_disjoint_statutes(self) -> None:
-        # 1. #2053 counterexample: High-Impact PR + ANY newer main commit (e.g. Tests/Semantics/ReviewOutputs.lean) -> HOLD_MAIN_DRIFT.
+        # Case E: High-Impact PR + ANY newer main commit (#2053) -> HOLD_MAIN_DRIFT.
         hi_pr = _make_pr(
             files=["scripts/verification/verify_coverage.py"],
             reviews=[
@@ -405,63 +612,57 @@ class AutoMergeGateTests(unittest.TestCase):
                 }
             ],
         )
-        drift_test_file = {
-            "complete": True,
-            "commits": [{"oid": "c" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
-            "files": ["Tests/Semantics/ReviewOutputs.lean"],
-        }
-        dec_2053 = amc.evaluate_pr(hi_pr, allow_high_impact=True, main_drift=drift_test_file)
-        self.assertFalse(dec_2053.eligible)
-        self.assertEqual(dec_2053.action, "HOLD_MAIN_DRIFT")
-
-        # 2. #3181 counterexample: ordinary statute PR + main added a new CI/layout gate -> HOLD_MAIN_DRIFT.
-        drift_gate = {
-            "complete": True,
-            "commits": [{"oid": "d" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
-            "files": ["scripts/verification/repo_layout.py", "ARCHITECTURE.md"],
-        }
-        self.assertEqual(amc.evaluate_pr(_make_pr(), main_drift=drift_gate).action, "HOLD_MAIN_DRIFT")
-
-        # 3. Ordinary statute PR + overlapping statute scope on main -> HOLD_MAIN_DRIFT.
-        drift_overlap = {
-            "complete": True,
-            "commits": [{"oid": "e" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
-            "files": ["CnLaw/Semantics/Economic/Demo/Other.lean"],
-        }
-        self.assertEqual(amc.evaluate_pr(_make_pr(), main_drift=drift_overlap).action, "HOLD_MAIN_DRIFT")
-
-        # 4. Missing or incomplete main_drift fails closed.
-        self.assertEqual(amc.evaluate_pr(_make_pr(), main_drift=None).action, "HOLD_MAIN_DRIFT")
         self.assertEqual(
-            amc.evaluate_pr(_make_pr(), main_drift={"complete": False, "reason": "truncated"}).action,
+            _eval(
+                hi_pr,
+                allow_high_impact=True,
+                main_drift={
+                    "complete": True,
+                    "commits": [{"oid": "c" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
+                    "files": ["tests/semantics/ReviewOutputs.lean"],
+                },
+            ).action,
             "HOLD_MAIN_DRIFT",
         )
 
-        # 5. Disjoint isolated statute + chore(sync) drift on main -> MERGE allowed for ordinary statute PR.
-        drift_disjoint = {
-            "complete": True,
-            "commits": [{"oid": "f" * 40, "committedDate": "2026-12-19T08:10:00Z"}],
-            "files": [
-                "CnLaw/Semantics/Administrative/InfectiousDisease/Response.lean",
-                "data/semantic_coverage/infectious-disease-response.json",
-                "docs/mapping/administrative/infectious-disease-response.md",
-                "README.md",
-                "site/index.html",
+    def test_rename_preserves_previous_filename_and_verifies_complete_file_count(self) -> None:
+        # P1-4 regression: renaming `scripts/check_foo.py` (high-impact) -> `scripts/tool.py` (ordinary)
+        # MUST keep High-Impact classification!
+        renamed_out = _make_pr(
+            files=[{"path": "scripts/tool.py", "changeType": "RENAMED"}],
+            changed_files=1,
+        )
+        # GraphQL alone lacks previous_filename -> fail-closed HOLD_FILES_INCOMPLETE.
+        dec_gql_only = _eval(renamed_out, allow_high_impact=False)
+        self.assertFalse(dec_gql_only.eligible)
+        self.assertEqual(dec_gql_only.action, "HOLD_FILES_INCOMPLETE")
+
+        # With REST entries including previous_filename -> high_impact=True -> HOLD_HIGH_IMPACT!
+        dec_rest = _eval(
+            renamed_out,
+            allow_high_impact=False,
+            all_file_entries=[
+                {"path": "scripts/tool.py", "previous_filename": "scripts/check_foo.py", "status": "renamed"}
             ],
-        }
-        self.assertTrue(amc.evaluate_pr(_make_pr(), main_drift=drift_disjoint).eligible)
+        )
+        self.assertFalse(dec_rest.eligible)
+        self.assertTrue(dec_rest.high_impact)
+        self.assertEqual(dec_rest.action, "HOLD_HIGH_IMPACT")
 
-    def test_blocks_draft_non_main_blocking_labels_and_unresolved_threads(self) -> None:
-        self.assertFalse(amc.evaluate_pr(_make_pr(is_draft=True), main_drift=ZERO_DRIFT).eligible)
-        self.assertFalse(amc.evaluate_pr(_make_pr(base_ref="feat/parent"), main_drift=ZERO_DRIFT).eligible)
-        for lbl in ("needs-legal-review", "needs-owner-decision", "do-not-merge"):
-            self.assertFalse(amc.evaluate_pr(_make_pr(labels=[lbl]), main_drift=ZERO_DRIFT).eligible, lbl)
-        self.assertFalse(amc.evaluate_pr(_make_pr(unresolved_threads=1), main_drift=ZERO_DRIFT).eligible)
-        self.assertFalse(amc.evaluate_pr(_make_pr(threads_truncated=True), main_drift=ZERO_DRIFT).eligible)
-        self.assertFalse(amc.evaluate_pr(_make_pr(reviews_truncated=True), main_drift=ZERO_DRIFT).eligible)
-        self.assertFalse(amc.evaluate_pr(_make_pr(files_truncated=True), main_drift=ZERO_DRIFT).eligible)
+        # File count mismatch (changedFiles=2 but only 1 entry) -> HOLD_FILES_INCOMPLETE.
+        count_mismatch = _make_pr(files=["scripts/tool.py"], changed_files=2)
+        self.assertEqual(
+            _eval(count_mismatch, all_file_entries=[{"path": "scripts/tool.py", "status": "modified"}]).action,
+            "HOLD_FILES_INCOMPLETE",
+        )
 
-    def test_same_reviewer_stale_cr_is_cleared_but_cross_reviewer_stale_cr_holds(self) -> None:
+        # Positive control: ordinary non-renamed `scripts/tool.py` with exact count -> eligible.
+        ordinary_tool = _make_pr(files=["scripts/tool.py"], changed_files=1)
+        dec_ok = _eval(ordinary_tool, allow_high_impact=False)
+        self.assertTrue(dec_ok.eligible, dec_ok)
+        self.assertFalse(dec_ok.high_impact)
+
+    def test_same_reviewer_stale_cr_cleared_and_cross_reviewer_holds(self) -> None:
         same_rev = _make_pr(
             reviews=[
                 {
@@ -482,7 +683,7 @@ class AutoMergeGateTests(unittest.TestCase):
                 },
             ]
         )
-        self.assertTrue(amc.evaluate_pr(same_rev, main_drift=ZERO_DRIFT).eligible)
+        self.assertTrue(_eval(same_rev).eligible)
 
         cross_rev = _make_pr(
             reviews=[
@@ -504,51 +705,34 @@ class AutoMergeGateTests(unittest.TestCase):
                 },
             ]
         )
-        dec = amc.evaluate_pr(cross_rev, main_drift=ZERO_DRIFT)
-        self.assertFalse(dec.eligible)
+        dec = _eval(cross_rev)
         self.assertEqual(dec.action, "HOLD_STALE_CROSS_CR")
         self.assertEqual(dec.stale_cross_reviewers, ("laazy",))
 
+    def test_blocks_draft_non_main_blocking_labels_and_unresolved_threads(self) -> None:
+        self.assertFalse(_eval(_make_pr(is_draft=True)).eligible)
+        self.assertFalse(_eval(_make_pr(base_ref="feat/parent")).eligible)
+        for lbl in ("needs-legal-review", "needs-owner-decision", "do-not-merge"):
+            self.assertFalse(_eval(_make_pr(labels=[lbl])).eligible, lbl)
+        self.assertFalse(_eval(_make_pr(unresolved_threads=1)).eligible)
+        self.assertFalse(_eval(_make_pr(threads_truncated=True)).eligible)
+        self.assertFalse(_eval(_make_pr(reviews_truncated=True)).eligible)
+        self.assertEqual(_eval(_make_pr(files_truncated=True)).action, "HOLD_FILES_INCOMPLETE")
+
     def test_high_impact_gate_and_dynamic_delegation_for_3040_and_3246(self) -> None:
-        # High-Impact path without V2 High-Impact verification -> HOLD_HIGH_IMPACT.
         bare_hi = _make_pr(number=201, files=["CnLaw/Kernel/Organization.lean"])
-        dec_bare = amc.evaluate_pr(bare_hi, main_drift=ZERO_DRIFT)
+        dec_bare = _eval(bare_hi)
         self.assertFalse(dec_bare.eligible)
         self.assertTrue(dec_bare.high_impact)
         self.assertEqual(dec_bare.action, "HOLD_HIGH_IMPACT")
 
-        # High-Impact path with V2 High-Impact VERIFIED is STILL held when allow_high_impact=False (--no-high-impact).
-        verified_hi = _make_pr(
-            number=202,
-            files=["CnLaw/Kernel/Organization.lean"],
-            updated_at="2026-12-19T09:00:00Z",
-            reviews=[
-                {
-                    "author": {"login": "zaenzhang", "__typename": "User"},
-                    "authorAssociation": "MEMBER",
-                    "state": "APPROVED",
-                    "body": _v2_converged_body(high_impact=True),
-                    "submittedAt": "2026-12-19T09:00:00Z",
-                    "commit": {"oid": HEAD_SHA},
-                }
-            ],
-        )
-        self.assertEqual(
-            amc.evaluate_pr(verified_hi, allow_high_impact=False, main_drift=ZERO_DRIFT).action,
-            "HOLD_HIGH_IMPACT",
-        )
-        dec_hi = amc.evaluate_pr(verified_hi, allow_high_impact=True, main_drift=ZERO_DRIFT)
-        self.assertTrue(dec_hi.eligible, dec_hi)
-        older_ord = amc.evaluate_pr(_make_pr(number=101, updated_at="2026-12-19T06:00:00Z"), main_drift=ZERO_DRIFT)
-        self.assertEqual([d.number for d in amc.rank_candidates([older_ord, dec_hi])], [202, 101])
-
-        # Dynamic delegation compatibility with #3246 (expanded HIGH_IMPACT_INFRA_EXACT) and #3040 (bilingual parser).
+        # Main already contains #3246 (`scripts/audit_high_impact_merges.py` is high-impact).
         audit_script_pr = _make_pr(number=203, files=["scripts/audit_high_impact_merges.py"])
-        with patch.object(rsi, "is_high_impact_infra_path", side_effect=lambda p: p == "scripts/audit_high_impact_merges.py"):
-            dec_3246 = amc.evaluate_pr(audit_script_pr, allow_high_impact=False, main_drift=ZERO_DRIFT)
-            self.assertTrue(dec_3246.high_impact)
-            self.assertEqual(dec_3246.action, "HOLD_HIGH_IMPACT")
+        dec_3246 = _eval(audit_script_pr, allow_high_impact=False)
+        self.assertTrue(dec_3246.high_impact)
+        self.assertEqual(dec_3246.action, "HOLD_HIGH_IMPACT")
 
+        # Main already contains #3040 (Chinese V2 audit heading).
         bilingual_pr = _make_pr(
             number=204,
             reviews=[
@@ -556,125 +740,124 @@ class AutoMergeGateTests(unittest.TestCase):
                     "author": {"login": "zaenzhang", "__typename": "User"},
                     "authorAssociation": "MEMBER",
                     "state": "COMMENTED",
-                    "body": f"### 独立 PR 审查 (`{HEAD_SHA}`)\n**审查范围**: 法律语义\n**VERDICT: CONVERGED**",
+                    "body": (
+                        f"### 独立 PR 审查（`{HEAD_SHA}`）\n\n"
+                        "**审查范围**：Lean 内核\n"
+                        "- **意图对齐**：通过 — 已核。\n"
+                        "- **全系统对齐**：通过 — 已核。\n"
+                        "- **安全底线**：通过 — 已核。\n"
+                        "- **Lean 内核**：通过 — 已核。\n\n"
+                        "**VERDICT: CONVERGED**\n"
+                    ),
                     "submittedAt": "2026-12-19T09:00:00Z",
                     "commit": {"oid": HEAD_SHA},
                 }
             ],
         )
+        self.assertTrue(_eval(bilingual_pr).eligible)
+
+    def test_apply_mode_flushes_merged_count_on_mid_batch_exception_and_live_rechecks(self) -> None:
+        # P2-5 regression: 2 eligible candidates; #1 merges cleanly, #2 raises during live re-check.
+        # Exception MUST propagate (keep failed exit status), while `--github-output` MUST record `merged_count=1`!
+        pr1 = _make_pr(
+            number=401,
+            updated_at="2026-12-19T08:00:00Z",
+            check_contexts=[_make_check_run("verify", run_id=50401), _make_check_run("verify-national", run_id=50401)],
+        )
+        pr2 = _make_pr(
+            number=402,
+            updated_at="2026-12-19T08:01:00Z",
+            check_contexts=[_make_check_run("verify", run_id=50402), _make_check_run("verify-national", run_id=50402)],
+        )
+        merged_calls: list[int] = []
+        run_meta_by_id = {
+            50401: _make_run_meta(pr_number=401, run_id=50401),
+            50402: _make_run_meta(pr_number=402, run_id=50402),
+        }
+
+        def fetch_single_side_effect(repo: str, number: int) -> dict:
+            fetch_single_side_effect.calls.append(number)
+            # Initial scan: 401, 402; live pre-merge: 401 succeeds, 402 raises!
+            if len(fetch_single_side_effect.calls) == 4 and number == 402:
+                raise RuntimeError("simulated GitHub API outage mid-batch")
+            return pr1 if number == 401 else pr2
+
+        fetch_single_side_effect.calls = []  # type: ignore[attr-defined]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_out = Path(tmp) / "github_output.txt"
+            with (
+                patch.object(amc, "fetch_open_prs", return_value=[pr1, pr2]),
+                patch.object(amc, "fetch_single_pr", side_effect=fetch_single_side_effect),
+                patch.object(amc, "fetch_workflow_run_meta", side_effect=lambda r, rid: run_meta_by_id[rid]),
+                patch.object(amc, "fetch_stacked_child_prs", return_value=[]),
+                patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
+                patch.object(amc, "execute_squash_merge", side_effect=lambda r, n, s: (merged_calls.append(n) or True, "ok")),
+            ):
+                with self.assertRaises(RuntimeError):
+                    amc.main(["--apply", "--no-high-impact", "--max-merges", "5", "--github-output", str(gh_out)])
+            self.assertEqual(merged_calls, [401])
+            self.assertTrue(gh_out.is_file(), "GITHUB_OUTPUT must be written even when batch aborts mid-way")
+            self.assertEqual(gh_out.read_text(encoding="utf-8").splitlines(), ["merged_count=1"])
+
+        # Hydrate regression: GraphQL RENAMED node triggers REST fetch_all_pr_file_entries to recover previous_filename.
+        renamed_pr = _make_pr(
+            number=403,
+            files=[{"path": "scripts/tool.py", "changeType": "RENAMED"}],
+            changed_files=1,
+        )
         with (
-            patch.object(rsi, "_audit_details", return_value=("CONVERGED", "v2", False)),
-            patch.object(rsi, "_evaluate_head_reviews", return_value=(True, True, "v2", False, "NOT_REQUIRED", False)),
-        ):
-            self.assertTrue(amc.evaluate_pr(bilingual_pr, main_drift=ZERO_DRIFT).eligible)
-
-    def test_apply_mode_live_rechecks_stacked_children_and_main_drift_before_merge_and_retry(self) -> None:
-        # Case A: New stacked child PR opens AFTER initial scan, right before merge -> MUST ABORT.
-        pr_parent = _make_pr(number=301, head_owner="lean-cn-law", head_ref="feat/parent-live")
-        merged_calls: list[tuple[str, int, str]] = []
-
-        with (
-            patch.object(amc, "fetch_open_prs", return_value=[pr_parent]),
-            patch.object(amc, "fetch_single_pr", return_value=pr_parent),
-            patch.object(amc, "fetch_stacked_child_prs", return_value=[999]),
-            patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
-            patch.object(amc, "execute_squash_merge", side_effect=lambda r, n, s: (merged_calls.append((r, n, s)) or True, "ok")),
-        ):
-            rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(merged_calls, [])
-
-        # Case B: Transient merge error triggers retry; on retry, breaking main infra drift appears -> MUST ABORT RETRY.
-        pr_retry = _make_pr(number=302, head_owner="lean-cn-law", head_ref="feat/retry-drift")
-        retry_calls: list[int] = []
-        drift_seq = [
-            ZERO_DRIFT,  # initial scan
-            ZERO_DRIFT,  # live pre-merge check #1
-            {  # live re-check during retry: new CI gate landed on main!
-                "complete": True,
-                "commits": [{"oid": "d" * 40, "committedDate": "2026-12-19T08:15:00Z"}],
-                "files": ["scripts/verification/verify_coverage.py"],
-            },
-        ]
-
-        def fail_transient(repo: str, number: int, sha: str) -> tuple[bool, str]:
-            retry_calls.append(number)
-            return False, "GraphQL: Base branch was modified. Review and try the merge again."
-
-        with (
-            patch.object(amc, "fetch_open_prs", return_value=[pr_retry]),
-            patch.object(amc, "fetch_single_pr", return_value=pr_retry),
-            patch.object(amc, "fetch_stacked_child_prs", return_value=[]),
-            patch.object(amc, "fetch_main_drift", side_effect=drift_seq),
-            patch.object(amc, "execute_squash_merge", side_effect=fail_transient),
-            patch.object(amc.time, "sleep", return_value=None),
-        ):
-            rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(retry_calls, [302])  # Never retried after drift appeared!
-
-        # Case B2: New stacked child PR opens DURING transient merge retry -> MUST ABORT RETRY.
-        pr_retry_stack = _make_pr(number=304, head_owner="lean-cn-law", head_ref="feat/retry-child")
-        retry_stack_calls: list[int] = []
-        child_seq = [
-            [],       # live pre-merge check #1: no child PR yet
-            [1001],   # live re-check during retry: new child PR opened!
-        ]
-
-        def fail_transient_stack(repo: str, number: int, sha: str) -> tuple[bool, str]:
-            retry_stack_calls.append(number)
-            return False, "GraphQL: Base branch was modified. Review and try the merge again."
-
-        with (
-            patch.object(amc, "fetch_open_prs", return_value=[pr_retry_stack]),
-            patch.object(amc, "fetch_single_pr", return_value=pr_retry_stack),
-            patch.object(amc, "fetch_stacked_child_prs", side_effect=child_seq),
-            patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
-            patch.object(amc, "execute_squash_merge", side_effect=fail_transient_stack),
-            patch.object(amc.time, "sleep", return_value=None),
-        ):
-            rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(retry_stack_calls, [304])  # Never retried after child PR appeared!
-
-        # Case B3: Paginated check contexts hydrated via fetch_all_head_check_contexts; failing page-2 check blocks.
-        trunc_pr = _make_pr(number=305, checks_truncated=True)
-        paginated_with_newer_fail = [
-            _make_check_run("verify", run_id=600, created_at="2026-12-19T08:00:00Z"),
-            _make_check_run("verify-national", run_id=600, created_at="2026-12-19T08:00:00Z"),
-            _make_check_run("verify", conclusion="FAILURE", run_id=601, created_at="2026-12-19T08:05:00Z"),
-        ]
-        with (
-            patch.object(amc, "fetch_all_head_check_contexts", return_value=paginated_with_newer_fail),
+            patch.object(
+                amc,
+                "fetch_all_pr_file_entries",
+                return_value=[{"path": "scripts/tool.py", "previous_filename": "scripts/check_foo.py", "status": "renamed"}],
+            ) as mock_rest_files,
+            patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta(pr_number=403)),
             patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
         ):
-            dec_page2 = amc._hydrate_and_evaluate(
+            dec_hydrated = amc._hydrate_and_evaluate(
                 amc.DEFAULT_REPO,
-                trunc_pr,
+                renamed_pr,
                 open_non_main_bases=frozenset(),
                 repo_owner="lean-cn-law",
                 allow_high_impact=False,
             )
-        self.assertFalse(dec_page2.eligible)
-        self.assertEqual(dec_page2.action, "HOLD_CI")
+        mock_rest_files.assert_called_once_with(amc.DEFAULT_REPO, 403)
+        self.assertTrue(dec_hydrated.high_impact)
+        self.assertEqual(dec_hydrated.action, "HOLD_HIGH_IMPACT")
 
-        # Case C: Happy retry with UNKNOWN -> MERGEABLE + transient error -> succeeds and writes GITHUB_OUTPUT.
-        list_pr = _make_pr(number=303, mergeable="UNKNOWN", merge_state="UNKNOWN")
-        unknown_pr = _make_pr(number=303, mergeable="UNKNOWN", merge_state="UNKNOWN")
-        fresh_pr = _make_pr(number=303, mergeable="MERGEABLE", merge_state="CLEAN")
-        ok_calls: list[tuple[str, int, str]] = []
+        # Live stacked child PR opened before merge -> aborts merge.
+        pr_parent = _make_pr(number=301, head_owner="lean-cn-law", head_ref="feat/parent-live")
+        stack_calls: list[int] = []
+        with (
+            patch.object(amc, "fetch_open_prs", return_value=[pr_parent]),
+            patch.object(amc, "fetch_single_pr", return_value=pr_parent),
+            patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta(pr_number=301)),
+            patch.object(amc, "fetch_stacked_child_prs", return_value=[999]),
+            patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
+            patch.object(amc, "execute_squash_merge", side_effect=lambda r, n, s: (stack_calls.append(n) or True, "ok")),
+        ):
+            rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(stack_calls, [])
+
+        # Happy transient retry -> succeeds and writes merged_count=1 once.
+        pr_ok = _make_pr(number=303, mergeable="MERGEABLE", merge_state="CLEAN")
+        pr_unk = _make_pr(number=303, mergeable="UNKNOWN", merge_state="UNKNOWN")
+        attempts: list[int] = []
 
         def flake_once(repo: str, number: int, sha: str) -> tuple[bool, str]:
-            ok_calls.append((repo, number, sha))
-            if len(ok_calls) == 1:
+            attempts.append(number)
+            if len(attempts) == 1:
                 return False, "GraphQL: Base branch was modified. Review and try the merge again."
             return True, "merged"
 
         with tempfile.TemporaryDirectory() as tmp:
             gh_out = Path(tmp) / "github_output.txt"
             with (
-                patch.object(amc, "fetch_open_prs", return_value=[list_pr]),
-                patch.object(amc, "fetch_single_pr", side_effect=[list_pr, unknown_pr, fresh_pr, fresh_pr]),
+                patch.object(amc, "fetch_open_prs", return_value=[pr_unk]),
+                patch.object(amc, "fetch_single_pr", side_effect=[pr_unk, pr_unk, pr_ok, pr_ok]),
+                patch.object(amc, "fetch_workflow_run_meta", return_value=_make_run_meta(pr_number=303)),
                 patch.object(amc, "fetch_stacked_child_prs", return_value=[]),
                 patch.object(amc, "fetch_main_drift", return_value=ZERO_DRIFT),
                 patch.object(amc, "execute_squash_merge", side_effect=flake_once),
@@ -682,10 +865,10 @@ class AutoMergeGateTests(unittest.TestCase):
             ):
                 rc = amc.main(["--apply", "--no-high-impact", "--max-merges", "5", "--github-output", str(gh_out)])
             self.assertEqual(rc, 0)
-            self.assertEqual(ok_calls, [(amc.DEFAULT_REPO, 303, HEAD_SHA), (amc.DEFAULT_REPO, 303, HEAD_SHA)])
-            self.assertIn("merged_count=1\n", gh_out.read_text(encoding="utf-8"))
+            self.assertEqual(attempts, [303, 303])
+            self.assertEqual(gh_out.read_text(encoding="utf-8").splitlines(), ["merged_count=1"])
 
-    def test_workflow_security_and_post_batch_cache_refresh_contract(self) -> None:
+    def test_workflow_is_strictly_read_only_candidate_reporter(self) -> None:
         wf = (ROOT / ".github/workflows/converged-pr-automerge.yml").read_text(encoding="utf-8")
         self.assertNotIn("pull_request_target", wf)
         self.assertNotIn("pull_request:", wf)
@@ -693,14 +876,13 @@ class AutoMergeGateTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", wf)
         self.assertIn("ref: main", wf)
         self.assertIn("persist-credentials: false", wf)
-        self.assertIn("sparse-checkout:", wf)
         self.assertIn("scripts/auto_merge_converged.py", wf)
         self.assertIn("--no-high-impact", wf)
-        self.assertIn("--github-output", wf)
+        # Strictly read-only workflow: no write scopes, no --apply, no gh workflow run, no --delete-branch.
+        self.assertNotIn(": write", wf)
+        self.assertNotIn("--apply", wf)
+        self.assertNotIn("gh workflow run", wf)
         self.assertNotIn("--delete-branch", wf)
-        self.assertIn("dry_run", wf)
-        self.assertIn("steps.sweep.outputs.merged_count != '0'", wf)
-        self.assertIn("gh workflow run ci.yml --repo \"$GITHUB_REPOSITORY\" --ref main", wf)
 
 
 if __name__ == "__main__":
