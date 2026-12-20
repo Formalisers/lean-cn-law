@@ -1,3 +1,4 @@
+import CnLaw.Kernel.LegalModel.EnumerationProjection
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitution.Editions
@@ -85,26 +86,6 @@ set_option maxHeartbeats 900000 in
 private theorem listedPairsItemRowsMatch : listedPairsItemIndependentRows = listedPairsItemRoutes := by
   decide +kernel
 
-@[legal_auxiliary "将该编号项的现有阅读与树中同位的结果配对"]
-private def listedPairsItemModel (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
-    (rows : List (List (Action × Subject))) (index : Nat) : CnLaw.LegalModel (List (Action × Subject)) :=
-  CnLaw.LegalModel.mk reading ((rows[index]?).getD [])
-
-@[legal_auxiliary "以同一份分项等式保留旧短语映射的完整性证明"]
-private def listedPairsItemMappingAt (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
-    (rows : List (List (Action × Subject))) (index : Nat) (entries : List (String × List (Action × Subject)))
-    (verified : listedPairsItemIndependentRows = rows)
-    (same : entries.flatMap Prod.snd = (listedPairsItemIndependentRows[index]?).getD [])
-    (present : entries.all (fun e => !(e.1 == "") && !e.2.isEmpty) = true := by decide)
-    (distinctTerms : (entries.map Prod.fst).Nodup := by decide)
-    (distinctValues : (entries.flatMap Prod.snd).Nodup := by decide) :
-    CnLaw.LegalModel.EnumerationMapping (listedPairsItemModel reading rows index) :=
-  let select := fun items : List (List (Action × Subject)) => items[index]?.getD []
-  have matched : select listedPairsItemIndependentRows = select rows := congrArg select verified
-  { entries := entries, termsPresent := present, distinctTerms := distinctTerms, distinctValues := distinctValues
-    complete := List.Perm.of_eq (same.trans matched) }
-
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def listedPairsItem10Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := listedFunctionsModelBinding.reading.source
   methods := [.literal]
@@ -112,9 +93,8 @@ private def listedPairsItem10Reading : CnLaw.Interpretation.Reading CnLaw.LawSou
   scopeNote := "仅明列范围；本项外部事实仍应单独核验。"
 
 @[legal_model] def listedPairsItem10 : CnLaw.LegalModel (List (Action × Subject)) :=
-  listedPairsItemModel listedPairsItem10Reading listedPairsItemRoutes 0
+  CnLaw.LegalModel.mk listedPairsItem10Reading (listedPairsItemRoutes[0]?.getD [])
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def listedPairsItem11Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := (constitutionFamily.source .amended2018 62 "1.11" "（十一）审查和批准国家的预算和预算执行情况的报告；")
   methods := [.literal]
@@ -122,9 +102,8 @@ private def listedPairsItem11Reading : CnLaw.Interpretation.Reading CnLaw.LawSou
   scopeNote := "仅明列范围；本项外部事实仍应单独核验。"
 
 @[legal_model] def listedPairsItem11 : CnLaw.LegalModel (List (Action × Subject)) :=
-  listedPairsItemModel listedPairsItem11Reading listedPairsItemRoutes 1
+  CnLaw.LegalModel.mk listedPairsItem11Reading (listedPairsItemRoutes[1]?.getD [])
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def listedPairsItem12Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := (constitutionFamily.source .amended2018 62 "1.12" "（十二）改变或者撤销全国人民代表大会常务委员会不适当的决定；")
   methods := [.literal]
@@ -132,9 +111,8 @@ private def listedPairsItem12Reading : CnLaw.Interpretation.Reading CnLaw.LawSou
   scopeNote := "仅明列范围；本项外部事实仍应单独核验。"
 
 @[legal_model] def listedPairsItem12 : CnLaw.LegalModel (List (Action × Subject)) :=
-  listedPairsItemModel listedPairsItem12Reading listedPairsItemRoutes 2
+  CnLaw.LegalModel.mk listedPairsItem12Reading (listedPairsItemRoutes[2]?.getD [])
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def listedPairsItem13Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := (constitutionFamily.source .amended2018 62 "1.13" "（十三）批准省、自治区和直辖市的建置；")
   methods := [.literal]
@@ -142,9 +120,8 @@ private def listedPairsItem13Reading : CnLaw.Interpretation.Reading CnLaw.LawSou
   scopeNote := "仅明列范围；本项外部事实仍应单独核验。"
 
 @[legal_model] def listedPairsItem13 : CnLaw.LegalModel (List (Action × Subject)) :=
-  listedPairsItemModel listedPairsItem13Reading listedPairsItemRoutes 3
+  CnLaw.LegalModel.mk listedPairsItem13Reading (listedPairsItemRoutes[3]?.getD [])
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def listedPairsItem14Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := (constitutionFamily.source .amended2018 62 "1.14" "（十四）决定特别行政区的设立及其制度；")
   methods := [.literal]
@@ -152,9 +129,8 @@ private def listedPairsItem14Reading : CnLaw.Interpretation.Reading CnLaw.LawSou
   scopeNote := "仅明列范围；本项外部事实仍应单独核验。"
 
 @[legal_model] def listedPairsItem14 : CnLaw.LegalModel (List (Action × Subject)) :=
-  listedPairsItemModel listedPairsItem14Reading listedPairsItemRoutes 4
+  CnLaw.LegalModel.mk listedPairsItem14Reading (listedPairsItemRoutes[4]?.getD [])
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def listedPairsItem15Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := (constitutionFamily.source .amended2018 62 "1.15" "（十五）决定战争和和平的问题；")
   methods := [.literal]
@@ -162,7 +138,7 @@ private def listedPairsItem15Reading : CnLaw.Interpretation.Reading CnLaw.LawSou
   scopeNote := "仅明列范围；本项外部事实仍应单独核验。"
 
 @[legal_model] def listedPairsItem15 : CnLaw.LegalModel (List (Action × Subject)) :=
-  listedPairsItemModel listedPairsItem15Reading listedPairsItemRoutes 5
+  CnLaw.LegalModel.mk listedPairsItem15Reading (listedPairsItemRoutes[5]?.getD [])
 
 /-! ## 第62条第16项：其他职权的依据 -/
 
@@ -182,7 +158,8 @@ basis 是针对具体 matter 的外部依据评估；即使机关为人大，缺
       scopeNote := "其他事项是否应属最高国家权力机关须有依据，缺证待定。" }
     (((fun actor matter basis => otherPower (Matter := _root_.Unit) actor matter basis)))
 
-@[legal_model] def allowedPairs (subjects : List Subject) : List (Action × Subject) :=
+@[legal_auxiliary "按给定对象读取已确认的条文路线"]
+def allowedPairs (subjects : List Subject) : List (Action × Subject) :=
   subjects.flatMap (fun s => (actionUniverse.filter (fun a => listed npcOrgId a s .established == .established)).map (fun a => (a,s)))
 
 
@@ -269,27 +246,33 @@ basis 是针对具体 matter 的外部依据评估；即使机关为人大，缺
     decode := residualPowerScopeMapping.decode }
 
 @[legal_model] def listedPairsItem10Mapping : CnLaw.LegalModel.EnumerationMapping listedPairsItem10 :=
-  listedPairsItemMappingAt listedPairsItem10Reading listedPairsItemRoutes 0 listedPairsItem10Entries listedPairsItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality listedPairsItem10Reading listedPairsItemRoutes (fun rows => rows[0]?.getD [])
+    listedPairsItem10Entries listedPairsItemRowsMatch (by decide)
     (present := by simp [listedPairsItem10Entries])
 
 @[legal_model] def listedPairsItem11Mapping : CnLaw.LegalModel.EnumerationMapping listedPairsItem11 :=
-  listedPairsItemMappingAt listedPairsItem11Reading listedPairsItemRoutes 1 listedPairsItem11Entries listedPairsItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality listedPairsItem11Reading listedPairsItemRoutes (fun rows => rows[1]?.getD [])
+    listedPairsItem11Entries listedPairsItemRowsMatch (by decide)
     (present := by simp [listedPairsItem11Entries])
 
 @[legal_model] def listedPairsItem12Mapping : CnLaw.LegalModel.EnumerationMapping listedPairsItem12 :=
-  listedPairsItemMappingAt listedPairsItem12Reading listedPairsItemRoutes 2 listedPairsItem12Entries listedPairsItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality listedPairsItem12Reading listedPairsItemRoutes (fun rows => rows[2]?.getD [])
+    listedPairsItem12Entries listedPairsItemRowsMatch (by decide)
     (present := by simp [listedPairsItem12Entries])
 
 @[legal_model] def listedPairsItem13Mapping : CnLaw.LegalModel.EnumerationMapping listedPairsItem13 :=
-  listedPairsItemMappingAt listedPairsItem13Reading listedPairsItemRoutes 3 listedPairsItem13Entries listedPairsItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality listedPairsItem13Reading listedPairsItemRoutes (fun rows => rows[3]?.getD [])
+    listedPairsItem13Entries listedPairsItemRowsMatch (by decide)
     (present := by simp [listedPairsItem13Entries])
 
 @[legal_model] def listedPairsItem14Mapping : CnLaw.LegalModel.EnumerationMapping listedPairsItem14 :=
-  listedPairsItemMappingAt listedPairsItem14Reading listedPairsItemRoutes 4 listedPairsItem14Entries listedPairsItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality listedPairsItem14Reading listedPairsItemRoutes (fun rows => rows[4]?.getD [])
+    listedPairsItem14Entries listedPairsItemRowsMatch (by decide)
     (present := by simp [listedPairsItem14Entries])
 
 @[legal_model] def listedPairsItem15Mapping : CnLaw.LegalModel.EnumerationMapping listedPairsItem15 :=
-  listedPairsItemMappingAt listedPairsItem15Reading listedPairsItemRoutes 5 listedPairsItem15Entries listedPairsItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality listedPairsItem15Reading listedPairsItemRoutes (fun rows => rows[5]?.getD [])
+    listedPairsItem15Entries listedPairsItemRowsMatch (by decide)
     (present := by simp [listedPairsItem15Entries])
 
 /-! ## 既有解码查询入口 -/

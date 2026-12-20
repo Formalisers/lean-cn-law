@@ -26,7 +26,7 @@ namespace CnLaw.Semantics.Constitution.CongressPowers
 open CnLaw.Semantics.Constitution
 
 /-- 供既有 2018 年权限入口和独立抽取对照读取的同一棵树。 -/
-@[legal_auxiliary "读正式条文树已覆盖的 2018 年版本"]
+@[legal_model]
 def current := powers.modelInEdition ⟨.amended2018, by decide⟩
 
 end CnLaw.Semantics.Constitution.CongressPowers

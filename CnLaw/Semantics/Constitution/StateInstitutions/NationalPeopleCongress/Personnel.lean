@@ -1,3 +1,4 @@
+import CnLaw.Kernel.LegalModel.EnumerationProjection
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -120,7 +121,6 @@ private def coveredOfficeRoute (routes : List Power)
   power.nomination.elim .established assessment
 
 
-@[legal_auxiliary "读取兼容查询原有的法源与解释元数据"]
 private def selectionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText :=
     { source := (constitutionFamily.source .amended2018 62 "1.4" "（四）选举中华人民共和国主席、副主席；"), methods := [.literal]
       conclusion := "全国人大按所列职务分别选举或根据特定提名人决定人选。"
@@ -130,27 +130,17 @@ private def selectionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.Sour
 @[legal_model] def selectionRouteModelBinding :=
   CnLaw.LegalModel.mk selectionReading (selection, Power.nominationEvidence)
 
-@[legal_auxiliary "把原有阅读元数据与已选择的职务路线组合"]
-private def selectionModel (routes : List Power) : CnLaw.LegalModel (List Power) :=
+/-- 保留完整职务、动作与提名人的逐项记录。 -/
+@[legal_model] def selectionPowers : CnLaw.LegalModel (List Power) :=
   CnLaw.LegalModel.mk
     { selectionReading with
       source := constitutionFamily.source .amended2018 62 "1" "全国人民代表大会行使下列职权："
       supporting := ⟨selectionReading.source,.relatedProvision,"首项选举职务。"⟩ :: selectionReading.supporting }
-    routes
-
-/-- 保留完整职务—动作—提名人记录；交换不同职务的提名或决定方式会改变这份名单。 -/
-@[legal_model] def selectionPowers : CnLaw.LegalModel (List Power) :=
-  selectionModel selectionRoutes
-
-@[legal_auxiliary "复用同一份独立职务记录的完整性证明"]
-private def selectionMapping (routes : List Power)
-    (same : selectionEntries.flatMap Prod.snd = routes) :
-    CnLaw.LegalModel.EnumerationMapping (selectionModel routes) :=
-  { entries := selectionEntries
-    complete := List.Perm.of_eq same }
+    selectionRoutes
 
 @[legal_model] def selectionPowerMapping : CnLaw.LegalModel.EnumerationMapping selectionPowers :=
-  selectionMapping selectionRoutes selectionEntriesMatch
+  { entries := selectionEntries
+    complete := List.Perm.of_eq selectionEntriesMatch }
 
 /-! ## 第63条第1—6项：罢免职务 -/
 
@@ -220,26 +210,6 @@ open CnLaw.LegalModel
   removalPowerMapping.decode offices.toString
 
 
-@[legal_auxiliary "将该编号项的现有阅读与树中同位的结果配对"]
-private def selectionItemModel (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
-    (rows : List (List Power)) (index : Nat) : CnLaw.LegalModel (List Power) :=
-  CnLaw.LegalModel.mk reading ((rows[index]?).getD [])
-
-@[legal_auxiliary "以同一份分项等式保留旧短语映射的完整性证明"]
-private def selectionItemMappingAt (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
-    (rows : List (List Power)) (index : Nat) (entries : List (String × List Power))
-    (verified : selectionItemIndependentRows = rows)
-    (same : entries.flatMap Prod.snd = (selectionItemIndependentRows[index]?).getD [])
-    (present : entries.all (fun e => !(e.1 == "") && !e.2.isEmpty) = true := by decide)
-    (distinctTerms : (entries.map Prod.fst).Nodup := by decide)
-    (distinctValues : (entries.flatMap Prod.snd).Nodup := by decide) :
-    CnLaw.LegalModel.EnumerationMapping (selectionItemModel reading rows index) :=
-  let select := fun items : List (List Power) => items[index]?.getD []
-  have matched : select selectionItemIndependentRows = select rows := congrArg select verified
-  { entries := entries, termsPresent := present, distinctTerms := distinctTerms, distinctValues := distinctValues
-    complete := List.Perm.of_eq (same.trans matched) }
-
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def selectionItem4Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.4" "（四）选举中华人民共和国主席、副主席；"
   methods := [.literal]
@@ -247,13 +217,12 @@ private def selectionItem4Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
   scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem4 : CnLaw.LegalModel (List Power) :=
-  selectionItemModel selectionItem4Reading selectionItemRoutes 0
+  CnLaw.LegalModel.mk selectionItem4Reading (selectionItemRoutes[0]?.getD [])
 
 @[norm_projection] def selectionItem4Projection : EnumerationProjection selectionItem4 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def selectionItem5Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.5" "（五）根据中华人民共和国主席的提名，决定国务院总理的人选；根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选；"
   methods := [.literal]
@@ -261,14 +230,13 @@ private def selectionItem5Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
   scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem5 : CnLaw.LegalModel (List Power) :=
-  selectionItemModel selectionItem5Reading selectionItemRoutes 1
+  CnLaw.LegalModel.mk selectionItem5Reading (selectionItemRoutes[1]?.getD [])
 
 @[norm_projection] def selectionItem5Projection : EnumerationProjection selectionItem5 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord
     variants := [(fun t => t.replace "中华人民共和国主席的提名" "国务院总理的提名",some false)] }
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def selectionItem6Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.6" "（六）选举中央军事委员会主席；根据中央军事委员会主席的提名，决定中央军事委员会其他组成人员的人选；"
   methods := [.literal]
@@ -276,13 +244,12 @@ private def selectionItem6Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
   scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem6 : CnLaw.LegalModel (List Power) :=
-  selectionItemModel selectionItem6Reading selectionItemRoutes 2
+  CnLaw.LegalModel.mk selectionItem6Reading (selectionItemRoutes[2]?.getD [])
 
 @[norm_projection] def selectionItem6Projection : EnumerationProjection selectionItem6 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def selectionItem7Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.7" "（七）选举国家监察委员会主任；"
   methods := [.literal]
@@ -290,13 +257,12 @@ private def selectionItem7Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
   scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem7 : CnLaw.LegalModel (List Power) :=
-  selectionItemModel selectionItem7Reading selectionItemRoutes 3
+  CnLaw.LegalModel.mk selectionItem7Reading (selectionItemRoutes[3]?.getD [])
 
 @[norm_projection] def selectionItem7Projection : EnumerationProjection selectionItem7 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def selectionItem8Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.8" "（八）选举最高人民法院院长；"
   methods := [.literal]
@@ -304,13 +270,12 @@ private def selectionItem8Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
   scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem8 : CnLaw.LegalModel (List Power) :=
-  selectionItemModel selectionItem8Reading selectionItemRoutes 4
+  CnLaw.LegalModel.mk selectionItem8Reading (selectionItemRoutes[4]?.getD [])
 
 @[norm_projection] def selectionItem8Projection : EnumerationProjection selectionItem8 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := decodeSelectionRecord }
 
-@[legal_auxiliary "保留本印刷项的法源和解释"]
 private def selectionItem9Reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.9" "（九）选举最高人民检察院检察长；"
   methods := [.literal]
@@ -318,7 +283,7 @@ private def selectionItem9Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
   scopeNote := "实际任职资格、提名事实与有效性另查。"
 
 @[legal_model] def selectionItem9 : CnLaw.LegalModel (List Power) :=
-  selectionItemModel selectionItem9Reading selectionItemRoutes 5
+  CnLaw.LegalModel.mk selectionItem9Reading (selectionItemRoutes[5]?.getD [])
 
 @[norm_projection] def selectionItem9Projection : EnumerationProjection selectionItem9 :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
@@ -421,27 +386,33 @@ private def selectionItem9Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
     decode := fun text => removalIntroductionMapping.decode ("全国人民代表大会" ++ text) }
 
 @[legal_model] def selectionItem4Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem4 :=
-  selectionItemMappingAt selectionItem4Reading selectionItemRoutes 0 selectionItem4Entries selectionItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality selectionItem4Reading selectionItemRoutes (fun rows => rows[0]?.getD [])
+    selectionItem4Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem4Entries])
 
 @[legal_model] def selectionItem5Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem5 :=
-  selectionItemMappingAt selectionItem5Reading selectionItemRoutes 1 selectionItem5Entries selectionItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality selectionItem5Reading selectionItemRoutes (fun rows => rows[1]?.getD [])
+    selectionItem5Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem5Entries])
 
 @[legal_model] def selectionItem6Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem6 :=
-  selectionItemMappingAt selectionItem6Reading selectionItemRoutes 2 selectionItem6Entries selectionItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality selectionItem6Reading selectionItemRoutes (fun rows => rows[2]?.getD [])
+    selectionItem6Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem6Entries])
 
 @[legal_model] def selectionItem7Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem7 :=
-  selectionItemMappingAt selectionItem7Reading selectionItemRoutes 3 selectionItem7Entries selectionItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality selectionItem7Reading selectionItemRoutes (fun rows => rows[3]?.getD [])
+    selectionItem7Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem7Entries])
 
 @[legal_model] def selectionItem8Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem8 :=
-  selectionItemMappingAt selectionItem8Reading selectionItemRoutes 4 selectionItem8Entries selectionItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality selectionItem8Reading selectionItemRoutes (fun rows => rows[4]?.getD [])
+    selectionItem8Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem8Entries])
 
 @[legal_model] def selectionItem9Mapping : CnLaw.LegalModel.EnumerationMapping selectionItem9 :=
-  selectionItemMappingAt selectionItem9Reading selectionItemRoutes 5 selectionItem9Entries selectionItemRowsMatch (by decide)
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality selectionItem9Reading selectionItemRoutes (fun rows => rows[5]?.getD [])
+    selectionItem9Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem9Entries])
 
 /-! ## 既有解码查询入口 -/

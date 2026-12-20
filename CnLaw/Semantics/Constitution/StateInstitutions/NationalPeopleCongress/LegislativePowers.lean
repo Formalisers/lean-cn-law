@@ -1,3 +1,4 @@
+import CnLaw.Kernel.LegalModel.EnumerationProjection
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
 import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Semantics.Shared.ActionVocabulary
@@ -88,34 +89,11 @@ private theorem legislativeCoverageMatches :
 private def aggregateLegislativeFunctions (coverage : LegislativeCoverage) : List Function :=
   coverage.1 ++ coverage.2.1 ++ (coverage.2.2.1.map Prod.fst).eraseDups
 
-@[legal_auxiliary "从正式条文的已核验字段生成既有查询"]
-private def legislativeModelOf {α : Type}
-    (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
-    (coverage : LegislativeCoverage) (view : LegislativeCoverage → List α) : CnLaw.LegalModel (List α) :=
-  CnLaw.LegalModel.mk reading (view coverage)
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 900000 in
-@[legal_auxiliary "复用同一次对照来验证旧短语映射的完整性"]
-private def legislativeMappingOf {α : Type}
-    (reading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText)
-    (coverage : LegislativeCoverage) (view : LegislativeCoverage → List α) (entries : List (String × List α))
-    (verified : independentLegislativeCoverage = coverage)
-    (same : entries.flatMap Prod.snd = view independentLegislativeCoverage)
-    (present : entries.all (fun e => !(e.1 == "") && !e.2.isEmpty) = true := by decide)
-    (distinctTerms : (entries.map Prod.fst).Nodup := by decide)
-    (distinctValues : (entries.flatMap Prod.snd).Nodup := by decide) :
-    CnLaw.LegalModel.EnumerationMapping (legislativeModelOf reading coverage view) :=
-  have matched : view independentLegislativeCoverage = view coverage := congrArg view verified
-  { entries := entries, termsPresent := present, distinctTerms := distinctTerms, distinctValues := distinctValues
-    complete := @List.Perm.of_eq α (entries.flatMap Prod.snd)
-      (view coverage) (same.trans matched) }
-
 @[legal_model] def legislativeFunctions : CnLaw.LegalModel (List Function) :=
-  legislativeModelOf legislativeFunctionsModelBinding.reading legislativeCoverage aggregateLegislativeFunctions
+  CnLaw.LegalModel.mk legislativeFunctionsModelBinding.reading (aggregateLegislativeFunctions legislativeCoverage)
 
 @[legal_model] def legislativeFunctionMapping : CnLaw.LegalModel.EnumerationMapping legislativeFunctions :=
-  legislativeMappingOf legislativeFunctionsModelBinding.reading legislativeCoverage aggregateLegislativeFunctions
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality legislativeFunctionsModelBinding.reading legislativeCoverage aggregateLegislativeFunctions
     [("修改宪法",[.amendConstitution]), ("监督宪法的实施",[.superviseImplementation]),
      ("制定和修改",[.enactBasicLaw,.amendBasicLaw])] legislativeCoverageMatches (by decide)
 
@@ -186,16 +164,15 @@ open CnLaw.LegalModel
 open CnLaw.VotingThreshold
 
 @[legal_model] def constitutionalAmendmentPower : CnLaw.LegalModel (List Function) :=
-  legislativeModelOf legislativeFunctionsModelBinding.reading legislativeCoverage (·.1)
+  CnLaw.LegalModel.mk legislativeFunctionsModelBinding.reading (legislativeCoverage.1)
 
 @[legal_model] def constitutionalAmendmentPowerMapping : EnumerationMapping constitutionalAmendmentPower :=
-  legislativeMappingOf legislativeFunctionsModelBinding.reading legislativeCoverage (·.1) constitutionalAmendmentEntries legislativeCoverageMatches rfl
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality legislativeFunctionsModelBinding.reading legislativeCoverage (·.1) constitutionalAmendmentEntries legislativeCoverageMatches rfl
 
 @[norm_projection] def constitutionalAmendmentPowerProjection : EnumerationProjection constitutionalAmendmentPower :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := []
     decode := constitutionalAmendmentPowerMapping.decode }
 
-@[legal_auxiliary "保留既有印刷项的出处和解释"]
 private def superviseConstitutionImplementationReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.2" "（二）监督宪法的实施；"
   methods := [.literal]
@@ -203,16 +180,15 @@ private def superviseConstitutionImplementationReading : CnLaw.Interpretation.Re
   scopeNote := "不排除第67条另授予常委会的监督权。"
 
 @[legal_model] def superviseConstitutionImplementation : CnLaw.LegalModel (List Function) :=
-  legislativeModelOf superviseConstitutionImplementationReading legislativeCoverage (·.2.1)
+  CnLaw.LegalModel.mk superviseConstitutionImplementationReading (legislativeCoverage.2.1)
 
 @[legal_model] def superviseConstitutionImplementationMapping : EnumerationMapping superviseConstitutionImplementation :=
-  legislativeMappingOf superviseConstitutionImplementationReading legislativeCoverage (·.2.1) supervisionEntries legislativeCoverageMatches rfl
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality superviseConstitutionImplementationReading legislativeCoverage (·.2.1) supervisionEntries legislativeCoverageMatches rfl
 
 @[norm_projection] def superviseConstitutionImplementationProjection : EnumerationProjection superviseConstitutionImplementation :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := []
     decode := superviseConstitutionImplementationMapping.decode }
 
-@[legal_auxiliary "保留既有印刷项的出处和解释"]
 private def basicLegislationPowersReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1.3" "（三）制定和修改刑事、民事、国家机构的和其他的基本法律；"
   methods := [.literal]
@@ -220,17 +196,16 @@ private def basicLegislationPowersReading : CnLaw.Interpretation.Reading CnLaw.L
   scopeNote := "基本法律性质另查，不把兜底等同于任何法律。"
 
 @[legal_model] def basicLegislationPowers : CnLaw.LegalModel (List (Function × BasicLawClass)) :=
-  legislativeModelOf basicLegislationPowersReading legislativeCoverage (·.2.2.1)
+  CnLaw.LegalModel.mk basicLegislationPowersReading (legislativeCoverage.2.2.1)
 
 @[legal_model] def basicLegislationMapping : EnumerationMapping basicLegislationPowers :=
-  legislativeMappingOf basicLegislationPowersReading legislativeCoverage (·.2.2.1) basicLegislationEntries legislativeCoverageMatches rfl
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality basicLegislationPowersReading legislativeCoverage (·.2.2.1) basicLegislationEntries legislativeCoverageMatches rfl
 
 @[norm_projection] def basicLegislationProjection : EnumerationProjection basicLegislationPowers :=
   { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
     decode := basicLegislationMapping.decode }
 
 /-- 第62条的统领句确定各项共同机关及职权性质，子项须分别核验。 -/
-@[legal_auxiliary "保留既有印刷项的出处和解释"]
 private def congressPowerIntroductionReading : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
   source := constitutionFamily.source .amended2018 62 "1" "全国人民代表大会行使下列职权："
   methods := [.literal]
@@ -238,10 +213,10 @@ private def congressPowerIntroductionReading : CnLaw.Interpretation.Reading CnLa
   scopeNote := "具体职权及条件来自各项，不由总句推出其他权限。"
 
 @[legal_model] def congressPowerIntroduction : CnLaw.LegalModel (List OrgId) :=
-  legislativeModelOf congressPowerIntroductionReading legislativeCoverage (·.2.2.2)
+  CnLaw.LegalModel.mk congressPowerIntroductionReading (legislativeCoverage.2.2.2)
 
 @[legal_model] def congressPowerIntroductionMapping : EnumerationMapping congressPowerIntroduction :=
-  legislativeMappingOf congressPowerIntroductionReading legislativeCoverage (·.2.2.2) congressIntroductionEntries legislativeCoverageMatches rfl
+  CnLaw.LegalModel.EnumerationMapping.ofProjectedEquality congressPowerIntroductionReading legislativeCoverage (·.2.2.2) congressIntroductionEntries legislativeCoverageMatches rfl
 
 @[legal_model, legal_organization_use] def congressPowerIntroductionRefs : OrganizationReferences congressPowerIntroductionMapping :=
   ⟨fun organ => some (.organization organ)⟩
