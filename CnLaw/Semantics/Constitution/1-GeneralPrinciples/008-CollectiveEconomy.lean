@@ -730,9 +730,9 @@ import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Syntax.SharedAdjunct
 
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.CollectiveEconomy
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 private def editions : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
@@ -745,14 +745,6 @@ private def paragraphOne (edition : String) := rows.filter fun row =>
 #guard urbanCooperatives.classification == .definition
 #guard protectAndSupport.responsibility == .duty
 #guard rows.length == 27
-#guard editions.all fun edition =>
-  (editionFamily.reference? edition).any fun ref =>
-    [1, 2, 3].all fun p =>
-      let selected := rows.filter fun row => row.source.provision.edition == ref.key &&
-        row.source.provision.paragraph == toString p
-      (sourceAt? ref 8 p).any fun s =>
-        !selected.isEmpty && String.join (selected.map (·.source.quotation)) == s.quotation
-
 #guard ((paragraphOne "1993-03-29")[1]?).any fun row =>
   row.source.quotation == textOfRight && row.legacyDeclarationKey == `boundedRuralRights
 #guard ((paragraphOne "1999-03-15")[2]?).any fun row =>

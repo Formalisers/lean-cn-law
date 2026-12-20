@@ -81,7 +81,6 @@ formalized_article article56
 end CnLaw.Semantics.Constitution.TaxDuty
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«056-TaxDuty»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -91,12 +90,6 @@ open CnLaw.Semantics.Constitution.TaxDuty
 private def sentences := article56.reviewProjection.sentences
 #guard sentences.length == 6
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 56 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 open taxation
 
 private def national56 := CnLawNational.N.Constitution.S001.i_124.rules

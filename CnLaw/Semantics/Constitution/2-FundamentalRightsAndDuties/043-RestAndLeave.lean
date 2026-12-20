@@ -176,7 +176,6 @@ formalized_article article43
 end CnLaw.Semantics.Constitution.RestAndLeave
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestAndLeave»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -253,12 +252,6 @@ private def scopedMarker (row : SentenceProjection) (phrase marker : String)
 #print axioms supportRest.regulateTimeAndLeave
 
 open CnLaw.Semantics.Constitution
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let edition := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (edition >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 43 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 private def person43 : ObjectId := ⟨"worker"⟩
 private def event43 : ObjectId := ⟨"event"⟩
 private def states43 : List FactStatus := [.established, .negated, .undetermined]

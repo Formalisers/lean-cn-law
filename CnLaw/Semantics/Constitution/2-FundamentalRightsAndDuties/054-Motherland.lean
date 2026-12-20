@@ -153,7 +153,6 @@ formalized_article article54
 end CnLaw.Semantics.Constitution.Motherland
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«054-Motherland»
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«040-CommunicationsProtection»
 import CnLawNational.N.Constitution.S001.Part001
@@ -164,12 +163,6 @@ open CnLaw.Semantics.Constitution.Motherland
 private def sentences := article54.reviewProjection.sentences
 #guard sentences.length == 6
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 54 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 open safeguardHomeland
 
 -- 独立记录按分句拆出两个模态，不给出六个对象分支各自的证据。

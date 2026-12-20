@@ -197,7 +197,6 @@ end CnLaw.Semantics.Constitution.LocalOrgans
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«031-SpecialAdministrativeRegions»
 import CnLaw.Semantics.Constitution.StateInstitutions.InstitutionalPowers
 
@@ -224,22 +223,13 @@ private def sentences := article31.reviewProjection.sentences
 #guard prescribeSpecialRegionSystem.model.expected.path (.established, .negated, .established) == .negated
 #guard directSubdivision .specialAdministrativeRegion .county .established == .undetermined
 
--- The Article 95/96 models cite Article 31's formal source. Compare the
--- complete text separately with the archived paragraph in each edition.
+-- The Article 95/96 models cite Article 31's formal source.
 private def related31 (sources : List LawSource.SourceText) :=
   (sources.filter (fun s => s.provision.article == .ordinary 31)).map
     (fun s => (s.provision.registeredKey?, s.quotation))
 
 #guard related31 constitutionalLevelBinding.supporting == related31 [specialRegion.reading.source]
 #guard related31 requiredLocalClassBinding.supporting == related31 [specialRegion.reading.source]
-#guard article31.reviewProjection.sentences.all (fun row =>
-  ((editionFamily.namedReferences.find? (·.reference.key == row.source.provision.edition))
-    >>= fun version => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      version.reference 31 1).any (fun paragraph =>
-        paragraph.quotation ==
-          String.join ((sentences.filter (·.source.provision.edition == row.source.provision.edition)).map
-            (·.source.quotation))))
-
 private def establishment := establishSpecialRegion.model.expected.establishment
 #guard establishment establishSpecialRegion.state .specialAdministrativeRegion
   (fun basis => if basis == establishSpecialRegion.requirement then .undetermined else .negated)

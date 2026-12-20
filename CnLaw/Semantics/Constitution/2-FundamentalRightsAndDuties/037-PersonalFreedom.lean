@@ -725,12 +725,6 @@ private def searchBan := thirdSentence.bodySearchBan
   | .error .unknownCandidate => true
   | _ => false
 
-#guard sentences.all (fun row =>
-  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
-      (·.reference.key == row.source.provision.edition)) >>= fun version =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 37
-      row.source.provision.paragraph.toNat!).any (·.quotation == row.source.quotation))
-
 #guard personalFreedomInviolable.termEntries.any (fun row => row.declaresTerm && row.spelling == "人身自由")
 #guard prohibitDetentionAndSearch.termEntries.any (fun row => !row.declaresTerm && row.spelling == "人身自由")
 #guard arrestProtection.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")

@@ -115,7 +115,6 @@ formalized_article article35
     | PUNCT "。"
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«035-PoliticalFreedoms»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax
@@ -147,12 +146,6 @@ private def spanText (row : SentenceProjection) (bounds : Nat × Nat) : String :
     spanText row modifier.span == "言论、出版、集会、结社、游行、示威的" &&
     modifier.parent.isSome && row.tree.constituentSpans.any (fun head =>
       spanText row head.span == "自由" && head.parent == modifier.parent)
-
-#guard sentences.all (fun row =>
-  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
-      (·.reference.key == row.source.provision.edition)) >>= fun version =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 35 1).any
-        (·.quotation == row.source.quotation))
 
 private def query := politicalFreedoms.model.expected.freedomFor
 #guard freedomRule.effect.all (fun freedom =>

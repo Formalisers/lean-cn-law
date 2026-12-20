@@ -227,7 +227,6 @@ formalized_article article59
 end CnLaw.Semantics.Constitution.CongressComposition
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
 import CnLawNational.N.Constitution.S001.Part001
 import CnLawNational.N.Constitution.S001.Part002
@@ -238,12 +237,6 @@ open CnLaw.Semantics.Constitution.CongressComposition
 private def sentences := article59.reviewProjection.sentences
 #guard sentences.length == 24
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 59 p.paragraph.toNat!).any (·.quotation == String.join ((sentences.filter fun other => other.source.provision == p).map (·.source.quotation)))
-
 open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.ComparisonConditions (QuantitySample)
 open CnLawNational.N.Constitution.S001

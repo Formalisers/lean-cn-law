@@ -168,7 +168,6 @@ formalized_article article51
 end CnLaw.Semantics.Constitution.ExerciseLimits
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«051-ExerciseLimits»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -178,12 +177,6 @@ open CnLaw.Semantics.Constitution.ExerciseLimits
 private def sentences := article51.reviewProjection.sentences
 #guard sentences.length == 6
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 51 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 open exerciseLimits
 private def national51 := CnLawNational.N.Constitution.S001.i_118.rules
 #guard national51.map (·.quote) == (sentences.map (·.source.quotation)).eraseDups

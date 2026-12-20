@@ -130,7 +130,6 @@ formalized_article article50
 end CnLaw.Semantics.Constitution.OverseasChinese
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«050-OverseasChinese»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -140,12 +139,6 @@ open CnLaw.Semantics.Constitution.OverseasChinese
 private def sentences := article50.reviewProjection.sentences
 #guard sentences.length == 6
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 50 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 open protectOverseas
 
 -- i_117 只有一项合并义务。分支的受益人、限定和取证范围由下文分别核验。

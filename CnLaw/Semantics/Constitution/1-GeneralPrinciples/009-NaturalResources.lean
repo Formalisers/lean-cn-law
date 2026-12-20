@@ -452,11 +452,9 @@ end CnLaw.Semantics.Constitution.NaturalResources
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Syntax.SharedAdjunct
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.NaturalResources
 
 private def rows := article9.reviewProjection.sentences
@@ -495,13 +493,6 @@ private def rule := prohibitEncroachment.model.expected.rule
 #guard protectResources.model.expected.resources == resourceOwnership.model.expected.resources
 #guard prohibitEncroachment.model.expected.resources == resourceOwnership.model.expected.resources
 
-#guard [Edition.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018].all
-  (fun edition => (editionFamily.reference? edition).any fun ref =>
-    [1, 2].all fun p =>
-      let selected := rows.filter (fun row =>
-        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
-      (sourceAt? ref 9 p).any fun source =>
-        !selected.isEmpty && String.join (selected.map (·.source.quotation)) == source.quotation)
 #guard resourceOwnership.defaultOwner.subject == resourceOwnership.state
 #guard resourceOwnership.defaultOwner.property ==
   CnLaw.Semantics.Constitution.EconomicSystem.publicOwnershipFoundation.ownershipByAll

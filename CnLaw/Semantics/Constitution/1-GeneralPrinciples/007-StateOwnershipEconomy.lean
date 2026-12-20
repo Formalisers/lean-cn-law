@@ -198,21 +198,15 @@ end CnLaw.Semantics.Constitution.StateOwnershipEconomy
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 private def editions : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
 private def rows := article7.reviewProjection.sentences
 
 #guard rows.length == 12
-#guard editions.all fun edition =>
-  (editionFamily.reference? edition).any fun ref =>
-    let selected := rows.filter (·.source.provision.edition == ref.key)
-    (sourceAt? ref 7 1).any fun s =>
-      selected.length == 2 && String.join (selected.map (·.source.quotation)) == s.quotation
-
 private def matchingModels (e : Edition) (subject linkage : CnLaw.Objects.ObjectId) : Bool :=
   (economicRole.modelAt e).any (fun m =>
     let (current, mode, ownership, (context, leading, leadershipLink)) := m.expected

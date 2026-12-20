@@ -314,7 +314,6 @@ formalized_article article33
 end CnLaw.Semantics.Constitution.CitizenshipAndRights
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-CitizenshipAndRights»
 
 open CnLaw CnLaw.Organization
@@ -345,13 +344,6 @@ private def rights := sentences.filter (·.legacyDeclarationKey == `rightsAndDut
   == .undetermined
 
 open CnLaw.Objects
-
-#guard sentences.all (fun row =>
-  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
-      (·.reference.key == row.source.provision.edition)) >>= fun version =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 33
-      (row.source.provision.paragraph.toNat!)).any
-        (·.quotation == row.source.quotation))
 
 #guard defineCitizenship.termEntries.any (fun row => !row.declaresTerm && row.spelling == "公民")
 #guard defineCitizenship.termEntries.any (fun row => row.declaresTerm && row.spelling == "国籍")

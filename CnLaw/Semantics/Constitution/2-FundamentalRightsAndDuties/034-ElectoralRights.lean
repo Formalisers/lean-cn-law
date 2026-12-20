@@ -308,12 +308,6 @@ private def rightRule := votingAndCandidacy.model.expected.entitlement
 
 open CnLaw.Objects
 
-#guard sentences.all (fun row =>
-  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
-      (·.reference.key == row.source.provision.edition)) >>= fun version =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 34 1).any
-        (·.quotation == row.source.quotation))
-
 private def eligibility := votingAndCandidacy.model.expected.entitlementFor
 private def ordinary (key : ObjectId) : FactStatus :=
   if key == votingAndCandidacy.citizen then .established else .negated

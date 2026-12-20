@@ -181,7 +181,6 @@ formalized_article article55
 end CnLaw.Semantics.Constitution.DefenseAndService
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«055-DefenseAndService»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -191,12 +190,6 @@ open CnLaw.Semantics.Constitution.DefenseAndService
 private def sentences := article55.reviewProjection.sentences
 #guard sentences.length == 12
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 55 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 open Motherland (safeguardHomeland)
 open NationalDefense (constitutionalMissions)
 

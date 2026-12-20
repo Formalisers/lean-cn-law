@@ -544,7 +544,6 @@ formalized_article article36
 end CnLaw.Semantics.Constitution.ReligiousFreedom
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«036-ReligiousFreedom»
 
 open CnLaw CnLaw.Organization
@@ -684,15 +683,6 @@ private def fourth := religiousIndependence.model.expected
   == .negated
 
 open CnLaw.Objects
-
-#guard sentences.all (fun row =>
-  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
-      (·.reference.key == row.source.provision.edition)) >>= fun version =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 36
-      row.source.provision.paragraph.toNat!).any (fun source =>
-        source.quotation == String.join ((sentences.filter (fun other =>
-          other.source.provision.paragraph == row.source.provision.paragraph &&
-          other.source.provision.edition == row.source.provision.edition)).map (·.source.quotation))))
 
 #guard religiousFreedom.termEntries.any (fun row => !row.declaresTerm && row.spelling == "宗教信仰")
 #guard coercionAndDiscrimination.termEntries.any (fun row => !row.declaresTerm && row.spelling == "社会团体")

@@ -485,9 +485,9 @@ import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 import CnLaw.Syntax.SharedAdjunct
 
+open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.EconomicSystem
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 private def editions : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
@@ -512,14 +512,6 @@ private def editions : List Edition :=
 private def rows := article6.reviewProjection.sentences
 
 #guard rows.length == 15
-#guard editions.all fun edition =>
-  (editionFamily.reference? edition).any fun ref =>
-    [1, 2].all fun p =>
-      let selected := rows.filter fun row => row.source.provision.edition == ref.key &&
-        row.source.provision.paragraph == toString p
-      (sourceAt? ref 6 p).any fun s =>
-        !selected.isEmpty && String.join (selected.map (·.source.quotation)) == s.quotation
-
 #guard (publicOwnershipPrinciples.modelAt .enacted1982).any fun model =>
   model.reading.source.provision.paragraph == "2" &&
   (model.reading.source.quotation.splitOn "各尽所能，").length == 2

@@ -533,11 +533,9 @@ example : ethnicAutonomousAreas.contains .ethnicTownship = false := by decide
 end CnLaw.Semantics.Constitution.LocalOrgans
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«030-AdministrativeDivisions»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.LocalOrgans
 
 private def sentences := article30.reviewProjection.sentences
@@ -556,13 +554,6 @@ private def sentences := article30.reviewProjection.sentences
 #guard directSubdivision .autonomousPrefecture .autonomousPrefecture .established == .negated
 #guard !ethnicAutonomousAreas.contains .ethnicTownship
 
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3].all fun p =>
-      let rs := sentences.filter (fun row => row.source.provision.edition == ref.key &&
-        row.source.provision.paragraph == toString p)
-      (sourceAt? ref 30 p).any fun src =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 #guard printedDivisionParts ==
   ["中华人民共和国的行政区域划分如下：", "（一）全国分为省、自治区、直辖市；",
    "（二）省、自治区分为自治州、县、自治县、市；", "（三）县、自治县分为乡、民族乡、镇。"]

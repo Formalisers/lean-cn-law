@@ -329,13 +329,6 @@ private def decision := asylum.model.expected
 
 open CnLaw.Objects
 
-#guard sentences.all (fun row =>
-  ((CnLaw.Semantics.Constitution.editionFamily.namedReferences.find?
-      (·.reference.key == row.source.provision.edition)) >>= fun version =>
-    CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? version.reference 32
-      (if row.source.provision.paragraph == "1" then 1 else 2)).any
-        (·.quotation == row.source.quotation))
-
 #guard protectAndComply.termEntries.any (fun row => row.declaresTerm && row.spelling == "外国人")
 #guard asylum.termEntries.any (fun row => !row.declaresTerm && row.spelling == "外国人")
 

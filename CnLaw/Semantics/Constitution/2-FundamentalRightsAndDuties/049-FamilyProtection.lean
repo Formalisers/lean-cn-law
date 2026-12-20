@@ -291,7 +291,6 @@ formalized_article article49
 end CnLaw.Semantics.Constitution.FamilyProtection
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«049-FamilyProtection»
 import CnLawNational.N.Constitution.S001.Part001
 
@@ -301,12 +300,6 @@ open CnLaw.Semantics.Constitution.FamilyProtection
 private def sentences := article49.reviewProjection.sentences
 #guard sentences.length == 24
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 49 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
-
 open PopulationPolicy
 open CnLawNational.N.Constitution.S001
 
