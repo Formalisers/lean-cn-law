@@ -18,7 +18,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 REGISTRATIONS = ROOT / "scripts/norm_verify_registrations.json"
-REQUIRED_REGRESSIONS = ROOT / "scripts/tests/fixtures/norm_verify_required_regressions.json"
+REQUIRED_REGRESSIONS = ROOT / "data/norm_verify_required_regressions.json"
+REQUIRED_REGRESSIONS_REL = REQUIRED_REGRESSIONS.relative_to(ROOT).as_posix()
 WITNESSES = ROOT / "scripts/norm_verify_witnesses.lean"
 OUTPUT = ROOT / "CnLaw/Generated/NormVerify.lean"
 LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
@@ -81,7 +82,7 @@ NORMVERIFY_FINGERPRINT_PATHS = [
     "scripts/norm_verify_registrations.json",
     "scripts/norm_verify_registrations",
     "scripts/norm_verify_witnesses.lean",
-    "scripts/tests/fixtures/norm_verify_required_regressions.json",
+    REQUIRED_REGRESSIONS_REL,
     "scripts/verification/normverify_deferrals.py",
     "scripts/verification/normverify_deferrals.json",
     "scripts/parsers.py",
@@ -102,7 +103,7 @@ GLOBAL_VERIFIER_EXACT_PATHS = frozenset({
     "scripts/norm_verify_registrations.py",
     "scripts/norm_verify_registrations.json",
     "scripts/norm_verify_witnesses.lean",
-    "scripts/tests/fixtures/norm_verify_required_regressions.json",
+    REQUIRED_REGRESSIONS_REL,
     "scripts/parsers.py",
     "scripts/corpus_checksums.py",
     "scripts/semantic_coverage.py",
@@ -2445,7 +2446,7 @@ def _verifier_core_digest(root: Path) -> str:
         "scripts/verification/check_semantics_conformance.py",
         "scripts/norm_verify_registrations.py",
         "scripts/norm_verify_witnesses.lean",
-        "scripts/tests/fixtures/norm_verify_required_regressions.json",
+        REQUIRED_REGRESSIONS_REL,
         "scripts/verification/normverify_deferrals.py",
         "scripts/verification/normverify_deferrals.json",
         "scripts/parsers.py",

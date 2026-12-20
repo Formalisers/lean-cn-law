@@ -778,9 +778,13 @@ class NormVerifyShardingTest(unittest.TestCase):
         self.assertIsNone(nv._scan_text_for_laws(tricky_dyn, {"cn_04_026": {"cn_04_026"}}, check_dynamic=True))
 
         # Narrowed conclusions_input_fingerprint watches NormVerify inputs without whole-scripts bloat
+        self.assertEqual(nv.REQUIRED_REGRESSIONS_REL, "data/norm_verify_required_regressions.json")
         self.assertIn("corpus", nv.NORMVERIFY_FINGERPRINT_PATHS)
         self.assertIn("scripts/norm_verify_witnesses.lean", nv.NORMVERIFY_FINGERPRINT_PATHS)
-        self.assertIn("scripts/tests/fixtures/norm_verify_required_regressions.json", nv.NORMVERIFY_FINGERPRINT_PATHS)
+        self.assertIn(nv.REQUIRED_REGRESSIONS_REL, nv.NORMVERIFY_FINGERPRINT_PATHS)
+        self.assertIn(nv.REQUIRED_REGRESSIONS_REL, nv.GLOBAL_VERIFIER_EXACT_PATHS)
+        self.assertNotIn("scripts/tests/fixtures/norm_verify_required_regressions.json", nv.NORMVERIFY_FINGERPRINT_PATHS)
+        self.assertNotIn("scripts/tests/fixtures/norm_verify_required_regressions.json", nv.GLOBAL_VERIFIER_EXACT_PATHS)
         self.assertIn("scripts/norm_verify_registrations", nv.NORMVERIFY_FINGERPRINT_PATHS)
         self.assertNotIn("scripts", nv.NORMVERIFY_FINGERPRINT_PATHS)
 
@@ -1069,6 +1073,60 @@ class NormVerifyShardingTest(unittest.TestCase):
         self.assertEqual(units_marker, units_clean)
         self.assertEqual(conc_marker["material"], 15)
         self.assertEqual(conc_clean["material"], 15)
+
+    def test_required_regressions_manifest_under_data_invalidates_global_cache_and_digests(self) -> None:
+        """Editing ONLY data/norm_verify_required_regressions.json must trigger global change,
+        invalidate conclusions_fresh, and change _verifier_core_digest."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp) / "repo"
+            tmp_root.mkdir()
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(
+                    [
+                        "git",
+                        "-c", "user.name=Test",
+                        "-c", "user.email=test@example.invalid",
+                        "-c", "commit.gpgsign=false",
+                        *args,
+                    ],
+                    cwd=tmp_root,
+                    text=True,
+                ).strip()
+
+            git("init", "-q")
+            reg_rel = nv.REQUIRED_REGRESSIONS_REL
+            self.assertEqual(reg_rel, "data/norm_verify_required_regressions.json")
+            reg_file = tmp_root / reg_rel
+            reg_file.parent.mkdir(parents=True, exist_ok=True)
+            reg_file.write_text('{"regressions": ["demo.a"]}\n', encoding="utf-8", newline="\n")
+            (tmp_root / "lean-toolchain").write_text("leanprover/lean4:v4.36.0\n", encoding="utf-8", newline="\n")
+            git("add", "--", reg_rel, "lean-toolchain")
+            git("commit", "-qm", "commit1")
+
+            fp1 = nv.conclusions_input_fingerprint(root=tmp_root)
+            core1 = nv._verifier_core_digest(tmp_root)
+            report_path = tmp_root / "conclusions.json"
+            report_path.write_text(
+                json.dumps({"schema": 1, "selection": "discovered", "inputFingerprint": fp1}) + "\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(nv.conclusions_fresh(report_path, root=tmp_root))
+
+            # Commit 2 changes ONLY data/norm_verify_required_regressions.json
+            reg_file.write_text('{"regressions": ["demo.a", "demo.b"]}\n', encoding="utf-8", newline="\n")
+            git("add", "--", reg_rel)
+            git("commit", "-qm", "commit2")
+
+            global_changed, changed_laws = nv.classify_verifier_changes([reg_rel], root=tmp_root)
+            self.assertTrue(global_changed)
+            self.assertEqual(changed_laws, set())
+
+            fp2 = nv.conclusions_input_fingerprint(root=tmp_root)
+            core2 = nv._verifier_core_digest(tmp_root)
+            self.assertNotEqual(fp1, fp2)
+            self.assertNotEqual(core1, core2)
+            self.assertFalse(nv.conclusions_fresh(report_path, root=tmp_root))
 
 
 if __name__ == "__main__":
