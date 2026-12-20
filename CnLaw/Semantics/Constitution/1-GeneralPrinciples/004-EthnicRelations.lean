@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
@@ -61,7 +60,7 @@ formalized_article article4
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等、团结、互助关系。
-  | S protectionAndRelations source
+  | S protectionAndRelations source 4 "1"
       ({ conclusion := "国家保障合法权利和利益；同一国家维护并发展逐版列明的民族关系。",
          scopeNote := "合法性同时限定权利和利益；关系性质只列入该版原文所列各项。",
          value :=
@@ -846,6 +845,7 @@ formalized_article article4
 end CnLaw.Semantics.Constitution.EthnicRelations
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 
 open CnLaw.Syntax CnLaw.Semantics.Constitution

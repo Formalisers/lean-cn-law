@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.LegalModel.EditionBindings
 import CnLaw.Kernel.LegalModel.StructuredProjection
 import CnLaw.Kernel.LegalModel.TemporalQuery
@@ -225,8 +224,13 @@ formalized_article article3
   | S stateOrganAccountability source
       (open stateOrganAccountability in
         CnLaw.Syntax.RetainedSource.binaryRelations
-          (fun edition => (editionFamily.reference? edition).bind fun ref =>
-            CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? ref 3 3)
+          (fun edition =>
+            match (retainedSyntax edition).join with
+            | none => none
+            | some tree => do
+              let reference ← editionFamily.reference? edition
+              let quotation := String.join (tree.components.map (·.text))
+              return CnLaw.LawSource.SourceText.inEdition reference (.ordinary 3) "3" quotation)
           "列名机关均与人民代表大会具有本款的三项关系。"
           "不由这三项关系推断同级机关或个案任免、报告及监督程序。"
           listedOrgans

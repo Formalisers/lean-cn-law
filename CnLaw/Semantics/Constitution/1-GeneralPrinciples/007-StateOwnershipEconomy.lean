@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem»
 
 /-!
@@ -18,7 +17,7 @@ formalized_article article7
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜国营经济是社会主义全民所有制经济，是国民经济中的主导力量。
-  | S economicRole source
+  | S economicRole source 7 "1"
       ({ conclusion := "以版内表述说明全民所有制属性及其在国民经济中的主导地位。",
          scopeNote := "不推断国营、国有的跨法同义或主体资产的实际归属。",
          value := do
@@ -134,7 +133,7 @@ formalized_article article7
     | PUNCT "。"
 
   -- AI 层级原文：句子｜国家保障国营经济的巩固和发展。
-  | S protectEconomy source
+  | S protectEconomy source 7 "1"
       ({ conclusion := "国家保障当版所指经济的巩固及发展。",
          scopeNote := "保障义务不指派具体机关或措施。",
          value := do
@@ -196,6 +195,7 @@ formalized_article article7
 end CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
 /- CNLAW-EMBEDDED-TESTS
+import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»
 
 open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
