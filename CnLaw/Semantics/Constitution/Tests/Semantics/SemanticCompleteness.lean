@@ -49,7 +49,7 @@ private def conductProbes :=
     (fun _ => .negated) conductProbes == [model.searchAction]
 
 section InheritedProjection
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 
 private def foundationResolves (edition : CnLaw.Semantics.Constitution.Edition) : Bool :=
   (article1 edition).head?.any fun row =>
@@ -74,7 +74,7 @@ private def foundationResolves (edition : CnLaw.Semantics.Constitution.Edition) 
 end InheritedProjection
 
 section Article2
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 
 private def management := publicManagement.model.expected
 #guard [`legalBasis, `channels].all (hasUniqueInputLeaf publicManagement.syntax)

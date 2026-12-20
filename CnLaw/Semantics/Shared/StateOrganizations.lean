@@ -1,9 +1,9 @@
-import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 namespace CnLaw.Semantics.Shared.StateOrganizations
 
 open CnLaw.Organization
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 
 /-- 仅为旧接口保留；来源节点负责定义和登记中华人民共和国。 -/
 @[legal_auxiliary "旧接口兼容；对象由宪法第一条相应节点定义",

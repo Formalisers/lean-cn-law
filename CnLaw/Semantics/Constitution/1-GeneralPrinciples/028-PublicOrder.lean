@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem
 namespace CnLaw.Semantics.Constitution.PublicOrder
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Semantics.Constitution.CommunicationsProtection
 

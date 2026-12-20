@@ -11,7 +11,7 @@ namespace CnLaw.Semantics.Constitution.ForeignPersons
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.RuleOfLaw
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 
 formalized_article article32
   retained_from .enacted1982
@@ -395,7 +395,7 @@ private def identityFor (holder category aspect : ObjectId) : FactStatus :=
 
 private def presenceEvidence (status : FactStatus) (holder : ObjectId) (country : OrgId)
     (location : ObjectId) : FactStatus :=
-  if holder == claimant && country == StateInstitutions.stateNature.subject.id &&
+  if holder == claimant && country == GeneralPrinciple.stateNature.subject.id &&
     location == protectAndComply.territory then status else .undetermined
 
 private def covered (who : OrgId) (holder key : ObjectId) (inside : FactStatus) :=
@@ -408,7 +408,7 @@ private def dutyOf (holder law : ObjectId) (inside : FactStatus) :=
   protectAndComply.legalDutyForHolder .established holder law identityFor (presenceEvidence inside)
 
 #guard [.established, .negated, .undetermined].all fun status =>
-  covered StateInstitutions.stateNature.subject.id claimant protectAndComply.protectedInterest status == status &&
+  covered GeneralPrinciple.stateNature.subject.id claimant protectAndComply.protectedInterest status == status &&
   dutyOf claimant RuleOfLaw.constitutionalSupremacy.nationalLaw status == status
 #guard covered protectAndComply.state claimant protectAndComply.protectedRight .established == .undetermined
 #guard covered ⟨"other"⟩ claimant protectAndComply.protectedInterest .established == .negated
@@ -418,7 +418,7 @@ private def dutyOf (holder law : ObjectId) (inside : FactStatus) :=
 -- 规范适用与实际保护、实际守法分开取证。
 private def observedProtection (key : ObjectId) :=
   protectAndComply.protectedInFact claimant key fun who act person item =>
-    if who == StateInstitutions.stateNature.subject.id && act == protectAndComply.protect &&
+    if who == GeneralPrinciple.stateNature.subject.id && act == protectAndComply.protect &&
        person == claimant && item == protectAndComply.protectedRight then .established else .undetermined
 #guard observedProtection protectAndComply.protectedRight == .established
 #guard observedProtection protectAndComply.protectedInterest == .undetermined
@@ -426,6 +426,6 @@ private def observedProtection (key : ObjectId) :=
 #guard [.established, .negated, .undetermined].all fun status =>
   protectAndComply.complianceInFact claimant (fun person act country law =>
     if person == claimant && act == protectAndComply.obey &&
-       country == StateInstitutions.stateNature.subject.id &&
+       country == GeneralPrinciple.stateNature.subject.id &&
        law == RuleOfLaw.constitutionalSupremacy.nationalLaw then status else .undetermined) == status
 CNLAW-END-TESTS -/

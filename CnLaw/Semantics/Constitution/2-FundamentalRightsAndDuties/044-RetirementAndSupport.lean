@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«043-RestA
 namespace CnLaw.Semantics.Constitution.RetirementAndSupport
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.CivicSupervision
 open CnLaw.Semantics.Constitution.RestAndLeave

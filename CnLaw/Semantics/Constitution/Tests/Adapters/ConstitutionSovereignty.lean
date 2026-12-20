@@ -9,7 +9,7 @@ authority or the two conditions into an individual right. -/
 namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty
 open CnLawNormVerify
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 
 open CnLawNormVerify.CheckedAspect

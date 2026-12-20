@@ -925,7 +925,7 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         owner = v.ORGANIZATION_OWNER
         anchor = dict(law="cn_01_001", edition="2018-03-11", article=3, suffix=0,
                       title="宪法", paragraph="3", registration="registered", quotation="fixture")
-        tree = dict(anchor, module=owner, sentence=v.STATE_NAMESPACE + "stateOrganAccountability",
+        tree = dict(anchor, module=owner, sentence=v.GENERAL_PRINCIPLE_NAMESPACE + "stateOrganAccountability",
                     mappedText=[dict(kind="ordered")])
         model = dict(anchor, module=v.ORGANIZATION_CHECK, directModel=True,
                      declaration=v.ORGANIZATION_CHECK + ".accountability")
@@ -960,7 +960,7 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
     def test_checked_aspects_require_one_edition_binding_and_preserve_distinct_keys(self):
         from generation import build_norm_verify as v
         owner = v.SOVEREIGNTY_OWNER
-        history = v.STATE_NAMESPACE + "powerOrgansHistory"
+        history = v.GENERAL_PRINCIPLE_NAMESPACE + "powerOrgansHistory"
         prefix = ["cn_01_001", "2018-03-11", 2, 0, "2", "fixture"]
         model = dict(zip(("law", "edition", "article", "suffix", "paragraph", "quotation"), prefix),
                      module=owner, directModel=True, registration="registered", models=[history],

@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder�
 namespace CnLaw.Semantics.Constitution.NonPublicEconomy
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.LegalModel CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Semantics.Constitution.EconomicOrder
 
@@ -1033,13 +1033,13 @@ private def classCount : Edition → Nat
       [(NKind.duty, protectRights.right, a), (.duty, protectRights.interest, b)]
     query .established ⟨"other"⟩ (fun _ => .established) (fun _ _ => .established) ==
       expected .negated .negated &&
-    query .undetermined CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id (fun _ => .established) (fun _ _ => .established) ==
+    query .undetermined CnLaw.Semantics.Constitution.GeneralPrinciple.stateNature.subject.id (fun _ => .established) (fun _ _ => .established) ==
       expected .undetermined .undetermined &&
     kinds.zipIdx.all fun (kind, i) =>
       allStates11.all fun status =>
         let facts := fun id => if id == kind then status else FactStatus.negated
         let covered := if i < classCount e then status else FactStatus.negated
-        query .established CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id facts (fun key target =>
+        query .established CnLaw.Semantics.Constitution.GeneralPrinciple.stateNature.subject.id facts (fun key target =>
           if key != protectRights.lawfulness then .negated
           else if target == protectRights.right then .established else .undetermined) ==
             expected covered (covered.and .undetermined)

@@ -6,6 +6,8 @@ deprecated_module "Use the formal Article 30 and 31 modules." (since := "2026-12
 
 namespace CnLaw.Semantics.Constitution.LocalOrgans
 
+open CnLaw.Semantics.Constitution.GeneralPrinciple (divisionOutline)
+
 -- Legacy proofs opening LocalOrgans use the predecessor form of natural-number bounds.
 attribute [scoped simp] Nat.lt_succ_iff
 

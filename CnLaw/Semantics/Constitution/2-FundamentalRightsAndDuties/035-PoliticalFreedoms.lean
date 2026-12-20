@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivatePropert
 namespace CnLaw.Semantics.Constitution.PoliticalFreedoms
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 
 formalized_article article35
@@ -189,7 +189,7 @@ open CnLaw.Objects CnLaw.Semantics.Constitution
 
 private def holder35 : ObjectId := ⟨"case.speaker"⟩
 private def citizen35 (holder : ObjectId) (nation : OrgId) (kind : ObjectId) : FactStatus :=
-  if holder == holder35 && nation == StateInstitutions.stateNature.subject.id &&
+  if holder == holder35 && nation == GeneralPrinciple.stateNature.subject.id &&
      kind == PrivateProperty.protectListedOwnership.citizen then .established else .undetermined
 
 #guard associations.all fun (right, activity) =>

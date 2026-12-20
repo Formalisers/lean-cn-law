@@ -15,8 +15,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«022-CultureAndHeri
 namespace CnLaw.Semantics.Constitution.CreativeFreedom
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.Education
 open CnLaw.Semantics.Constitution.ScienceAndTechnology
@@ -350,7 +350,7 @@ open ScienceAndTechnology CultureAndHeritage
 #guard freedom.effect.2 == [scienceAndTechnology.research, culturalFreedoms.creation,
   culturalFreedoms.otherCulturalActivity]
 #guard culturalFreedoms.freedomAt key.citizen key.work .established
-  (fun person country kind => if person == key.citizen && country == StateInstitutions.stateNature.subject.id
+  (fun person country kind => if person == key.citizen && country == GeneralPrinciple.stateNature.subject.id
     then one culturalFreedoms.citizen .established kind else .undetermined)
   (fun event person verb activity => if event == key.work && person == key.citizen &&
     verb == culturalFreedoms.undertake && activity == scienceAndTechnology.research then .established else .undetermined) ==

@@ -70,44 +70,44 @@ private def phenomenon : ClauseTree Unit :=
   (term.tokenCount, options.length)) == [(1, 3)]
 
 -- AI: The first-para reference is the sole unmarked reading at this node.
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard (fundamentalSystem.socialismInterpretations.selected? none).any
   (fun choice => choice.key == `article1SocialismFromFirst)
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard (fundamentalSystem.socialismInterpretations.selected? (some `article1SocialismGeneral)).any
   (fun choice => choice.key == `article1SocialismGeneral)
 
 #guard ((NodeCompetition.Alternatives.named ("甲", 1) ("乙", 2)).selected? none).isNone
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard fundamentalSystem.socialismInterpretationsCompetition.problems.isEmpty
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard
   let sources := fundamentalSystem.socialismInterpretationsCompetition.sources
   sources.size == 3 && sources.all (·.fragment.isSome)
 
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard ((article1 .enacted1982).any fun row =>
   row.tree.tree.subtrees.any fun node =>
     String.join (Tree.tokens node) == "社会主义" &&
     (node.value.cat.review.bind (·.model)) == some fundamentalSystem.socialismInterpretationsCompetition.node &&
     (node.value.cat.review.map (·.description)) == some "本句对「社会主义」的竞争解释。")
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard (fundamentalSystem.socialismInterpretationsCompetition.sources.filter fun proof =>
   proof.right == `article1SocialismFromFirst).map (·.left) ==
   #[`article1SocialismGeneral, `article1SocialismAtDate]
 
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard (fundamentalSystem.syntax.components.find?
     (fun row => row.text == "社会主义")).any
   (fun row => row.category == "classificationCriterion")
 
 -- AI: The authored first clause must retain a resolved review at each leaf.
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions
 #guard ((Terminology.lookup terminology_index "社会主义").flatMap fun (_, offers) =>
   offers.map (·.1.declaration)).contains `article1SocialismFromFirst
 
@@ -542,7 +542,7 @@ example : firstClauseValueType `politicalSystem = some
     (CnLaw.Objects.PropertyAttribution ObjectId CnLaw.Objects.ObjectId) := rfl
 
 -- AI: The real candidate judgments decide one object independently.
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 example (q : ObjectClassificationQuery Int ObjectId ObjectId CnLaw.Organization.OrgId
     ObjectId (ContextualClassification ObjectId))
     (general : ((fundamentalSystem.socialismInterpretations.first.interpret
@@ -558,9 +558,9 @@ example (q : ObjectClassificationQuery Int ObjectId ObjectId CnLaw.Organization.
       fundamentalSystem.model.reading).judgesObjectAt_unique q limited positive)⟩
 
 -- AI: These are the named, source-adjacent proofs, not separate definitions of the readings.
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard prohibitUndermine.organizationInterpretationsCompetition.problems.isEmpty
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions in
 #guard prohibitUndermine.personInterpretationsCompetition.problems.isEmpty
 
 end CnLaw.TerminologyCatalogueChecks
@@ -569,7 +569,7 @@ end CnLaw.TerminologyCatalogueChecks
 -- A pre-2018 query cannot yield either verdict from the 2018 interpretation,
 -- even if the supplied case otherwise has ample observation and source evidence.
 open CnLaw.LegalModel CnLaw.Organization CnLaw.Objects
-  CnLaw.Semantics.Constitution.StateInstitutions in
+  CnLaw.Semantics.Constitution.GeneralPrinciple in
 example (q : ObjectClassificationQuery Unit ObjectId ObjectId OrgId ObjectId
     (ContextualClassification ObjectId)) (answer : Bool) :
     Not ((fundamentalSystem.socialismInterpretations.second.interpret
@@ -585,7 +585,7 @@ example (q : ObjectClassificationQuery Unit ObjectId ObjectId OrgId ObjectId
 namespace CnLaw.TerminologyCatalogueChecks.ParentProof
 open CnLaw.Organization CnLaw.Objects
 open CnLaw.Interpretation.NodeObservation
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw.Semantics.Shared.LegalIdentityRelations
 
 private abbrev ActorCase :=
@@ -644,7 +644,7 @@ end CnLaw.TerminologyCatalogueChecks.ParentProof
 
 namespace CnLaw.TerminologyCatalogueChecks.ExplicitExternalReading
 open CnLaw.Syntax CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions
 
 private def term := stateNature.workerPeasantAllianceTerm
 

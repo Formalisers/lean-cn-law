@@ -14,7 +14,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Con
 namespace CnLaw.Semantics.Constitution.StandingCommitteeComposition
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Semantics.Constitution.EthnicRelations
 open CnLaw.Semantics.Constitution.CongressStatus (standing)
 

@@ -12,7 +12,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 namespace CnLaw.Semantics.Constitution.EducationRights
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.Education
 
@@ -283,7 +283,7 @@ private def states46 : List FactStatus := [.established,.negated,.undetermined]
 private def check46 (e who : ObjectId) (access compliance : FactStatus) :=
   educationOfCitizens.educationAt e who .established
     (fun person country k =>
-      if person == student && country == StateInstitutions.stateNature.subject.id &&
+      if person == student && country == GeneralPrinciple.stateNature.subject.id &&
         k == PrivateProperty.protectListedOwnership.citizen then .established else .undetermined)
     (fun event person kind what =>
       if event != event46 || person != student || what != Education.developEducation.educationDomain then .undetermined
@@ -307,7 +307,7 @@ private def cultivate46 (e who age field : ObjectId) (other : FactStatus) :=
       else if age == k then .established else .negated)
     (fun category k => if category == cultivateFullDevelopment.aspects && k == field then other else .undetermined)
     (fun event g person aim manner k =>
-      if event == event46 && g == StateInstitutions.stateNature.subject.id && person == student &&
+      if event == event46 && g == GeneralPrinciple.stateNature.subject.id && person == student &&
         aim == ⟨"cn.constitution.art46.development"⟩ && manner == ⟨"cn.constitution.art46.comprehensive"⟩ &&
         k == ⟨"cn.constitution.art46.character"⟩ then .established else .undetermined)
 #guard ages46.all fun age => listed46.all fun field =>

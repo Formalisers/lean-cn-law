@@ -923,9 +923,11 @@ def projection_identity(binding: dict, aspect: str) -> list:
 # The generated Lean equality checks the compiled model, not just the source.
 STATE_NATURE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"
 STATE_NATURE_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature"
+# Historical projection type names are still used when matching the reviewed baseline.
 STATE_NAMESPACE = "CnLaw.Semantics.Constitution.StateInstitutions."
+GENERAL_PRINCIPLE_NAMESPACE = "CnLaw.Semantics.Constitution.GeneralPrinciple."
 SENTENCE_REPLACEMENTS = {
-    STATE_NAMESPACE + history + "History": (STATE_NATURE_CHECK + "." + reviewed,
+    GENERAL_PRINCIPLE_NAMESPACE + history + "History": (STATE_NATURE_CHECK + "." + reviewed,
                                             "List " + STATE_NAMESPACE + legacy)
     for history, reviewed, legacy in [
         ("stateNature", "nature", "StatePrinciple"),
@@ -1044,7 +1046,7 @@ SOVEREIGNTY_REPLACEMENTS = {
 
 SOVEREIGNTY_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty"
 SOVEREIGNTY_ASPECTS = {
-    SOVEREIGNTY_CHECK + "." + aspect: (STATE_NAMESPACE + history + "History", paragraph, old_type)
+    SOVEREIGNTY_CHECK + "." + aspect: (GENERAL_PRINCIPLE_NAMESPACE + history + "History", paragraph, old_type)
     for aspect, history, paragraph, old_type in [
         ("holder", "popularSovereignty", "1", "List CnLaw.Objects.ObjectId"),
         ("organs", "powerOrgans", "2", "List CnLaw.Organization.OrgRef"),
@@ -1060,12 +1062,12 @@ _RETAINED_MODEL = ORGANIZATION_CHECK + ".accountability"
 ORGANIZATION_ASPECTS = {
     ORGANIZATION_CHECK + "." + aspect: (history, paragraph, "List " + old_type)
     for aspect, history, paragraph, old_type in [
-        ("centralism", STATE_NAMESPACE + "democraticCentralismHistory", "1", STATE_NAMESPACE + "StatePrinciple"),
-        ("actors", STATE_NAMESPACE + "representativeOriginHistory", "2", "CnLaw.Organization.OrgRef"),
-        ("modes", STATE_NAMESPACE + "representativeOriginHistory", "2", STATE_NAMESPACE + "RepresentativeOrganRelation"),
+        ("centralism", GENERAL_PRINCIPLE_NAMESPACE + "democraticCentralismHistory", "1", STATE_NAMESPACE + "StatePrinciple"),
+        ("actors", GENERAL_PRINCIPLE_NAMESPACE + "representativeOriginHistory", "2", "CnLaw.Organization.OrgRef"),
+        ("modes", GENERAL_PRINCIPLE_NAMESPACE + "representativeOriginHistory", "2", STATE_NAMESPACE + "RepresentativeOrganRelation"),
         ("classes", _RETAINED_MODEL, "3", "CnLaw.Organization.OrgType"),
         ("duties", _RETAINED_MODEL, "3", STATE_NAMESPACE + "RepresentativeOrganRelation"),
-        ("division", STATE_NAMESPACE + "centralLocalDivisionHistory", "4", STATE_NAMESPACE + "StatePrinciple"),
+        ("division", GENERAL_PRINCIPLE_NAMESPACE + "centralLocalDivisionHistory", "4", STATE_NAMESPACE + "StatePrinciple"),
     ]
 }
 ASPECT_GROUPS = (
@@ -1084,7 +1086,7 @@ def attach_aspects(bindings, rows, positions=()):
             continue
         keys = ("registration", "law", "title", "edition", "article", "suffix", "paragraph", "quotation")
         matches = [r for r in positions if r["module"] == ORGANIZATION_OWNER
-                   and r["sentence"] == STATE_NAMESPACE + "stateOrganAccountability"
+                   and r["sentence"] == GENERAL_PRINCIPLE_NAMESPACE + "stateOrganAccountability"
                    and all(r[k] == b[k] for k in keys)]
         if len(matches) != 1:
             raise ValueError(f"Missing or ambiguous retained tree: {_RETAINED_MODEL}")

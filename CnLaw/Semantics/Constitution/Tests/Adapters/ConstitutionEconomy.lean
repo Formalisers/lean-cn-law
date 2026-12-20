@@ -9,7 +9,7 @@ namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy
 open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLawNormVerify.ArticleAlignment
 
 def guarantee := protectEconomy.modelInEdition ⟨.amended2018, by decide⟩

@@ -15,7 +15,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-Retir
 namespace CnLaw.Semantics.Constitution.MaterialAssistance
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.HealthAndSports
 open CnLaw.Semantics.Constitution.LaborAndEmployment
@@ -489,7 +489,7 @@ private def citizen45 : ObjectId := ⟨"person"⟩
 private def facts45 : List FactStatus := [.established, .negated, .undetermined]
 private def from45 (provider : Sum OrgId ObjectId) : FactStatus :=
   match provider with
-  | .inl g => if g == StateInstitutions.stateNature.subject.id then .established else .undetermined
+  | .inl g => if g == GeneralPrinciple.stateNature.subject.id then .established else .undetermined
   | .inr s => if s == protectRetiredLife.society then .negated else .undetermined
 
 open materialAssistance (citizen oldAge illness lost)

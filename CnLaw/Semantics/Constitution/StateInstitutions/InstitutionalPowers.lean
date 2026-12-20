@@ -304,8 +304,8 @@ theorem art89OtherPower_established_iff (e : Option FactStatus) :
 
 /-- 必要性须针对具体设立事项核定；本模型不由一般设立权自动确认必要。 -/
 @[legal_model] def specialRegionEstablishment (necessary : FactStatus) : FactStatus :=
-  LocalOrgans.establishSpecialRegion.establishment LocalOrgans.establishSpecialRegion.state
-    LocalOrgans.establishSpecialRegion.region (fun _ => necessary)
+  GeneralPrinciple.establishSpecialRegion.establishment GeneralPrinciple.establishSpecialRegion.state
+    GeneralPrinciple.establishSpecialRegion.region (fun _ => necessary)
 
 @[legal_model] def specialRegionEstablishmentBinding : LegalModel (FactStatus → FactStatus) :=
   ⟨{ source := LocalOrgans.specialRegion.reading.source
@@ -317,8 +317,8 @@ theorem art89OtherPower_established_iff (e : Option FactStatus) :
 @[legal_model] def specialRegionSystem (actor : OrgId) (form : CnLaw.Semantics.Legislation.Kind)
     (specificCircumstances : FactStatus) : FactStatus :=
   if form == .law then
-    LocalOrgans.prescribeSpecialRegionSystem.legislativePath (.organization actor)
-      LocalOrgans.prescribeSpecialRegionSystem.region LocalOrgans.prescribeSpecialRegionSystem.law
+    GeneralPrinciple.prescribeSpecialRegionSystem.legislativePath (.organization actor)
+      GeneralPrinciple.prescribeSpecialRegionSystem.region GeneralPrinciple.prescribeSpecialRegionSystem.law
       (fun _ => specificCircumstances)
   else .negated
 

@@ -15,7 +15,7 @@ open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 
 formalized_article article34
   retained_from .enacted1982
@@ -399,7 +399,7 @@ open votingAndCandidacy in
 private def qualification (right voter : ObjectId) (age : Option Nat) (loss : FactStatus) :=
   votingAndCandidacy.qualificationAt Nat 2018 voter right .established
     (fun t who nation kind =>
-      if t == 2018 && who == adultVoter && nation == StateInstitutions.stateNature.subject.id &&
+      if t == 2018 && who == adultVoter && nation == GeneralPrinciple.stateNature.subject.id &&
         kind == CitizenshipAndRights.defineCitizenship.citizenClass then .established else .undetermined)
     (fun t who act unit =>
       if t == 2018 && who == adultVoter && act == votingAndCandidacy.ageReached &&

@@ -10,7 +10,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem
 namespace CnLaw.Semantics.Constitution.StateOwnershipEconomy
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article7
@@ -329,7 +329,7 @@ private def beforeChange (e : Edition) := e == .enacted1982 || e == .amended1988
     x.term == economicRole.stateRunEconomyTerm || x.term == economicRole.stateOwnedEconomyTerm)
   refs.map (·.term) == [term] && refs.all (!·.declaresTerm) &&
     (protectEconomy.modelAt e).any fun m =>
-      m.expected.1 == CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id &&
+      m.expected.1 == CnLaw.Semantics.Constitution.GeneralPrinciple.stateNature.subject.id &&
       m.expected.2.2.1 != [protectEconomy.develop, protectEconomy.secure]
 
 #guard editions.all fun requested => editions.all fun supplied =>

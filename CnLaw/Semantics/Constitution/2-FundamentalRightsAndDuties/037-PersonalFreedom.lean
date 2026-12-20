@@ -19,7 +19,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 namespace CnLaw.Semantics.Constitution.PersonalFreedom
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
@@ -828,7 +828,7 @@ private def person37 : ObjectId := ⟨"case.person"⟩
 private def event37 : ObjectId := ⟨"case.arrest"⟩
 #guard statuses.all fun status =>
   personalFreedomInviolable.protectedFor person37 .established
-    (fun who country kind => if who == person37 && country == StateInstitutions.stateNature.subject.id &&
+    (fun who country kind => if who == person37 && country == GeneralPrinciple.stateNature.subject.id &&
        kind == PrivateProperty.protectListedOwnership.citizen then status else .undetermined) == status
 
 private def procedure37 (record : ObjectId) (issuer : OrgType) (act : ObjectId)

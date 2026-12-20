@@ -14,7 +14,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«038-Perso
 namespace CnLaw.Semantics.Constitution.CivicSupervision
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.PersonalityDignity
@@ -641,7 +641,7 @@ private def related41 (organ event kind : ObjectId) : FactStatus :=
   if organ == organ41 && event == case41 && kind == oversight.relevant then .established else .undetermined
 open oversight in
 #guard opinionsFor author41 official41 .established
-    (fun who state kind => if state == StateInstitutions.stateNature.subject.id
+    (fun who state kind => if state == GeneralPrinciple.stateNature.subject.id
       then classify41 who kind else .undetermined) classify41 ==
     [(criticism, .established), (suggestion, .established)]
 #guard oversight.forms == [oversight.appeal, oversight.accusation, oversight.report] &&

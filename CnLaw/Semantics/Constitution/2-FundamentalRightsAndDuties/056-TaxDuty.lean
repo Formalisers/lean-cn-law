@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivatePropert
 namespace CnLaw.Semantics.Constitution.TaxDuty
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 
@@ -112,7 +112,7 @@ private def other56 : ObjectId := ⟨"other"⟩
 private def action56 : ObjectId := ⟨"cn.constitution.art56.payTax"⟩
 private def states56 : List FactStatus := [.established,.negated,.undetermined]
 private def identity56 (s : FactStatus) (person period : ObjectId) (org : OrgId) (group : ObjectId) :=
-  if person == payer && period == year && org == StateInstitutions.stateNature.subject.id &&
+  if person == payer && period == year && org == GeneralPrinciple.stateNature.subject.id &&
     group == PrivateProperty.protectListedOwnership.citizen then s else .undetermined
 private def authority56 (s : FactStatus) (l r t y : ObjectId) :=
   if (l,r,t,y) == (RuleOfLaw.constitutionalSupremacy.nationalLaw,basis56,levy,year)

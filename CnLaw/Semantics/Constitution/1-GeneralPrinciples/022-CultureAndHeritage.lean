@@ -10,7 +10,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSoverei
 namespace CnLaw.Semantics.Constitution.CultureAndHeritage
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature popularSovereignty)
 
 formalized_article article22
   retained_from .enacted1982
@@ -421,8 +421,8 @@ private def relicDuty (matching : Bool) (value : FactStatus) :=
 #guard sentences.all fun row => String.join (Tree.tokens row.tree) == row.source.quotation
 open developCulture in
 #guard services == [literatureArts, newsAndBroadcast, publishing, library, museum, culturalCenter, otherCulture] &&
-  goals == [(StateInstitutions.popularSovereignty.holder, peopleService),
-    (StateInstitutions.stateNature.ideology, socialismService)]
+  goals == [(GeneralPrinciple.popularSovereignty.holder, peopleService),
+    (GeneralPrinciple.stateNature.ideology, socialismService)]
 open developCulture in
 #guard services.all fun missing =>
   goals.all fun (recipient, service) =>

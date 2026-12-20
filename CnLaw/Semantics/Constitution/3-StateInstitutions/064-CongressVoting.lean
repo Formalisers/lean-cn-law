@@ -13,7 +13,7 @@ import CnLaw.Kernel.VotingThreshold
 namespace CnLaw.Semantics.Constitution.CongressVoting
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions (powerOrgans)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.CongressStatus (standing)
 open CnLaw.Semantics.Constitution.CongressComposition

@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem
 namespace CnLaw.Semantics.Constitution.EconomicDevelopment
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature popularSovereignty)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
 formalized_article article14
@@ -815,7 +815,7 @@ private def group14 (row : SentenceProjection) (whole : String) (parts : List St
 #guard developProductivity.continuingAims.property ==
   [developProductivity.productivity, developProductivity.economicBenefit]
 #guard developProductivity.responsibilityForms.property == developProductivity.variedForms
-#guard improveLiving.beneficiary.subject == CnLaw.Semantics.Constitution.StateInstitutions.popularSovereignty.holder
+#guard improveLiving.beneficiary.subject == CnLaw.Semantics.Constitution.GeneralPrinciple.popularSovereignty.holder
 #guard improveLiving.beneficiary.property.map (·.1) == [improveLiving.materialLife, improveLiving.culturalLife]
 
 private def states14 := [FactStatus.established, .negated, .undetermined]

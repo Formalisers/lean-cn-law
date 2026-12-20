@@ -8,7 +8,7 @@ namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw
 open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.Organization
 open CnLaw.Semantics.Constitution.RuleOfLaw
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLawNormVerify.ArticleAlignment
 
 -- Independently select the reviewed edition. The generated driver selects

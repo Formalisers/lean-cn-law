@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 namespace CnLaw.Semantics.Constitution.EconomicSystem
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 
 formalized_article article6
   retained_from .enacted1982
@@ -560,7 +560,7 @@ private def archiveSupport (archive : CnLaw.LawSource.PrintedSentenceIndex) :=
   (publicOwnershipPrinciples.modelAt edition).any fun model =>
     let ((ideology, owner), (abolish, system, (subject, object, act)),
          (implement, principle, (scope, contribute, ability), (basis, distribute))) := model.expected
-    ideology == StateInstitutions.stateNature.ideology &&
+    ideology == GeneralPrinciple.stateNature.ideology &&
     owner == publicOwnershipFoundation.publicOwnership &&
     abolish == publicOwnershipPrinciples.abolish && system == publicOwnershipPrinciples.exploitation &&
     subject == publicOwnershipPrinciples.exploiterKind && object == publicOwnershipPrinciples.exploitedKind &&
@@ -591,7 +591,7 @@ private def stageRows := rows.filter (fun row =>
 
 #guard publicOwnershipFoundation.modality == .definition
 #guard publicOwnershipFoundation.nationalBasis ==
-  ((StateInstitutions.stateNature.subject.id, publicOwnershipFoundation.economicSystem),
+  ((GeneralPrinciple.stateNature.subject.id, publicOwnershipFoundation.economicSystem),
    (publicOwnershipFoundation.economicSystem, publicOwnershipFoundation.basisRelation),
    (publicOwnershipFoundation.publicOwnership, publicOwnershipFoundation.productionMeans))
 #guard primaryStageSystems.together == .collective

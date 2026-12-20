@@ -17,7 +17,7 @@ import CnLaw.Semantics.Shared.ReviewVocabulary
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 
-namespace CnLaw.Semantics.Constitution.StateInstitutions
+namespace CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLaw.Syntax (ClauseTree NodeProjection)
@@ -444,7 +444,7 @@ formalized_article article3
                 else .inr centralLocalDivision.divisionPrinciple), centralLocalDivision.compliance⟩ => node }
     | PUNCT "。"
 
-end CnLaw.Semantics.Constitution.StateInstitutions
+end CnLaw.Semantics.Constitution.GeneralPrinciple
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
@@ -458,7 +458,7 @@ validity of the constitutional text or any concrete exercise of power. -/
 namespace CnLaw.ConstitutionArticle3Checks
 
 open CnLaw.Organization CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 
@@ -985,12 +985,12 @@ private def compareRelations (base : Snapshot) (models : List CompiledRelation)
 #guard (compareArticle snapshot (compiled ++ compiled) effects relations).map Prod.snd ==
   List.replicate 4 .unavailable
 #guard (compareArticle snapshot compiled effects
-  (⟨`CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism.syntheticRelation, ⟨.purpose, none⟩⟩ ::
+  (⟨`CnLaw.Semantics.Constitution.GeneralPrinciple.democraticCentralism.syntheticRelation, ⟨.purpose, none⟩⟩ ::
     relations)).map Prod.snd == [.unavailable, .agrees, .agrees, .agrees]
 
 -- Matching subject and predicate strings cannot establish the three relations.
 private def simpleThird : CompiledEffect :=
-  ⟨`CnLaw.Semantics.Constitution.StateInstitutions.stateOrganAccountability.syntheticEffect, ⟨.procedure⟩⟩
+  ⟨`CnLaw.Semantics.Constitution.GeneralPrinciple.stateOrganAccountability.syntheticEffect, ⟨.procedure⟩⟩
 
 #guard results snapshot (simpleThird :: effects) ==
   [.agrees, .unavailable, .agrees, .unavailable]
@@ -1031,7 +1031,7 @@ private def changeFields (edit : Norm → Norm) : Snapshot :=
 
 -- Keep both deduplicated lists intact while changing one of twelve edges.
 open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
-  CnLaw.Semantics.Constitution.StateInstitutions in
+  CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard
   let edges := accountability.expected
   let changed := edges.map fun edge =>
@@ -1067,9 +1067,9 @@ private def evidenceState {α β : Type} [DecidableEq β] {model : LegalModel α
 
 -- Earlier editions have a model, but no independent historical snapshot here.
 -- Never treat the current edition's records as proof for a previous version.
-private def organizationRows := Semantics.Constitution.StateInstitutions.article3.reviewProjection.sentences
+private def organizationRows := Semantics.Constitution.GeneralPrinciple.article3.reviewProjection.sentences
 private def checksRow (row : SentenceProjection) : Bool :=
-  let name := `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey
+  let name := (``CnLaw.Semantics.Constitution.GeneralPrinciple.article3.reviewProjection).getPrefix.getPrefix ++ row.legacyDeclarationKey
   let wrong := { row with key := `wrongEvidence }
   let checked := match effects.filter (·.sentence == name), relations.filter (·.sentence == name) with
     | [binding], [] =>

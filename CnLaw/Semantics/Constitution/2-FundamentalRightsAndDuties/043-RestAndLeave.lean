@@ -12,7 +12,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterpris
 namespace CnLaw.Semantics.Constitution.RestAndLeave
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.EconomicDevelopment
 open CnLaw.Semantics.Constitution.StateEnterprise
 
@@ -256,7 +256,7 @@ private def person43 : ObjectId := ⟨"worker"⟩
 private def event43 : ObjectId := ⟨"event"⟩
 private def states43 : List FactStatus := [.established, .negated, .undetermined]
 private def actor43 (g : OrgId) : FactStatus :=
-  if g == StateInstitutions.stateNature.subject.id then .established else .negated
+  if g == GeneralPrinciple.stateNature.subject.id then .established else .negated
 
 #guard states43.all fun actual =>
   let query := fun who event => rightToRest.restAt who event .established

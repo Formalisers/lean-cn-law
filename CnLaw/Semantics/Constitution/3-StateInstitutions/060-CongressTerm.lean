@@ -16,8 +16,8 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Con
 namespace CnLaw.Semantics.Constitution.CongressTerm
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
-open CnLaw.Semantics.Constitution.StateInstitutions (powerOrgans)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
 open CnLaw.Semantics.Constitution.CongressStatus (standing)
 open CnLaw.Semantics.Constitution.CongressComposition
 open CnLaw.VotingThreshold

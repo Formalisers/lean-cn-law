@@ -10,7 +10,7 @@ import CnLaw.Syntax.SharedAdjunct
 namespace CnLaw.Semantics.Constitution.PublicProperty
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature prohibitUndermine)
 
 formalized_article article12
   retained_from .enacted1982

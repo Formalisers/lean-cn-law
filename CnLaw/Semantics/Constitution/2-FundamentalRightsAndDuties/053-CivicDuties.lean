@@ -17,7 +17,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«044-Retir
 namespace CnLaw.Semantics.Constitution.CivicDuties
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PublicProperty (inviolability)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
@@ -187,7 +187,7 @@ private def national53 := CnLawNational.N.Constitution.S001.i_120.rules
 private def branches53 : List (ObjectId × Option ObjectId × ObjectId) :=
   [(complianceDuty.compliance, none, constitutionalSupremacy.constitution),
    (complianceDuty.compliance, none, complianceDuty.laws),
-   (keep, some ⟨StateInstitutions.stateNature.subject.id.key⟩, secret),
+   (keep, some ⟨GeneralPrinciple.stateNature.subject.id.key⟩, secret),
    (care, some PublicProperty.inviolability.publicCharacter, PublicProperty.inviolability.propertyDomain),
    (observeDiscipline, some LaborAndEmployment.laborRights.labor, CivicEducation.buildCivicCulture.discipline),
    (observeOrder, some publicSphere, civicDuties.order),
@@ -204,7 +204,7 @@ private def evidence53 (e p : ObjectId) (key : ObjectId × Option ObjectId × Ob
     (s : FactStatus) (event actor act : ObjectId) (modifier : Option ObjectId) (target : ObjectId) :=
   if event == e && actor == p && (act, modifier, target) == key then s else .undetermined
 private def membership53 (s : FactStatus) (e p : ObjectId) (org : OrgId) (group : ObjectId) :=
-  if e == event53 && p == person53 && org == StateInstitutions.stateNature.subject.id &&
+  if e == event53 && p == person53 && org == GeneralPrinciple.stateNature.subject.id &&
       group == PrivateProperty.protectListedOwnership.citizen then s else .undetermined
 
 #guard branches53.all fun key => statuses53.all fun member =>

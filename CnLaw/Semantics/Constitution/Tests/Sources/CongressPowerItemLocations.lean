@@ -41,8 +41,8 @@ private def itemRows (article : ArticleProjection) :=
     return (row.source.quotation, [([row.source.provision.edition], s!"{paragraph}.{item}")])
 
 private def sentenceIndex : PrintedSentenceIndex :=
-  ⟨"cn_01_001", [(.ordinary 62, itemRows CongressPowers.article62.reviewProjection),
-               (.ordinary 63, itemRows CongressRemoval.article63.reviewProjection)]⟩
+  ⟨"cn_01_001", [(.ordinary 62, itemRows StateInstitution.article62.reviewProjection),
+               (.ordinary 63, itemRows StateInstitution.article63.reviewProjection)]⟩
 
 private def items62 (edition : CnLaw.Edition.Reference) : List SourceText :=
   (List.range 16).filterMap fun position =>
@@ -119,8 +119,8 @@ private def checksNodes (article : Nat)
         (sentenceIndex.findItem? edition (.ordinary article) 1 (position + 1)).any fun itemSource =>
           (texts.filter (· == itemSource.quotation)).length == 1
 
-#guard checksNodes 62 CongressPowers.powers.retainedSyntax 15 16
-#guard checksNodes 63 CongressRemoval.removals.retainedSyntax 5 6
+#guard checksNodes 62 StateInstitution.powers.retainedSyntax 15 16
+#guard checksNodes 63 StateInstitution.removals.retainedSyntax 5 6
 
 
 private def itemContent (quote : String) : String :=
@@ -140,7 +140,7 @@ private def locations62 (n : Nat) := (List.range n).map (fun i => s!"1.{i+1}")
     items.map (·.provision.paragraph) == locations62 expected.length &&
       (items.map (fun item => itemContent item.quotation)) ==
         (expected.map (fun item => itemContent item.quotation)) &&
-      (CongressPowers.article62.reviewProjection.findSource? ref (.ordinary 62) "1[1]").any
+      (StateInstitution.article62.reviewProjection.findSource? ref (.ordinary 62) "1[1]").any
         (·.quotation == intro ++ String.join (items.map (·.quotation))) &&
       (items.zipIdx.all fun (item, i) =>
         (item.quotation.splitOn "；").length == (if i == 4 || i == 5 then 3 else
@@ -187,7 +187,7 @@ private def extracted62 := CnLawNational.N.Constitution.S001.i_134.rules
 
 -- 保持公开机关接口，并与正式树的当版主体核对。
 #guard Congress.Function.electSupervisionDirector.holder == npcOrgId
-#guard (CongressPowers.powers.modelAt .amended2018).any fun model =>
+#guard (StateInstitution.powers.modelAt .amended2018).any fun model =>
   model.expected.1 == Congress.Function.electSupervisionDirector.holder
 
 -- 用迁移前保留的短语配对检查查询在整个有限输入域的结果。

@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 namespace CnLaw.Semantics.Constitution.NationalDefense
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature popularSovereignty)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 
 formalized_article article29
@@ -284,7 +284,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«029-NationalDefens
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.NationalDefense
-open CnLaw.Semantics.Constitution.StateInstitutions (popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (popularSovereignty)
 
 private def sentences := article29.reviewProjection.sentences
 #guard sentences.length == 18

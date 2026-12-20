@@ -9,7 +9,7 @@ namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelation
 open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects
 open CnLaw.Semantics.Constitution.EthnicRelations
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.LocalOrgans (Unit)
 open CnLawNormVerify.ArticleAlignment
 

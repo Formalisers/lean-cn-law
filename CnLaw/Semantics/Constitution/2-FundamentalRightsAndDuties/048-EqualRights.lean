@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«042-Labor
 namespace CnLaw.Semantics.Constitution.EqualRights
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.LaborAndEmployment
 
 
@@ -407,7 +407,7 @@ private def areas48 : List ObjectId :=
 #guard equalLifeRights.domains == areas48
 #guard areas48.all fun domain => roleStatuses.all fun actual =>
   equalLifeRights.equalityAt pair.woman pair.workComparison domain .established
-    (fun p country k => if p == pair.woman && country == StateInstitutions.stateNature.subject.id then women k else .negated)
+    (fun p country k => if p == pair.woman && country == GeneralPrinciple.stateNature.subject.id then women k else .negated)
     (fun _ _ => .negated)
     (fun event p area target relation comparator =>
       if event == pair.workComparison && p == pair.woman && area == domain &&

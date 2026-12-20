@@ -13,7 +13,7 @@ namespace CnLaw.Semantics.Constitution.CitizenshipAndRights
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 
 formalized_article article33
   retained_from .enacted1982
@@ -412,7 +412,7 @@ private def citizenEvidence (person kind : ObjectId) : FactStatus :=
 
 private def equalityAt (person : ObjectId) (status : FactStatus) :=
   equalBeforeLaw.equalityForCitizen person ⟨"case.treatment"⟩ .established
-    (fun country id kind => if country == StateInstitutions.stateNature.subject.id then
+    (fun country id kind => if country == GeneralPrinciple.stateNature.subject.id then
       citizenEvidence id kind else .undetermined)
     (fun context law treatment =>
       if context == ⟨"case.treatment"⟩ && law == RuleOfLaw.constitutionalSupremacy.nationalLaw &&
@@ -426,7 +426,7 @@ private def equalityAt (person : ObjectId) (status : FactStatus) :=
   [⟨"cn.constitution.art33.respectHumanRights"⟩, ⟨"cn.constitution.art33.protectHumanRights"⟩]
 private def humanFacts (second : FactStatus) :=
   respectHumanRights.performanceFor otherPerson ⟨"case.claim"⟩ fun actor act holder kind claim =>
-    if actor == StateInstitutions.stateNature.subject.id && holder == otherPerson &&
+    if actor == GeneralPrinciple.stateNature.subject.id && holder == otherPerson &&
        kind == respectHumanRights.humanRight && claim == ⟨"case.claim"⟩ then
       if act == respectHumanRights.respect then .established else second
     else .undetermined

@@ -14,7 +14,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«054-Mothe
 namespace CnLaw.Semantics.Constitution.DefenseAndService
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.NationalDefense (constitutionalMissions)
@@ -219,7 +219,7 @@ private def other55 : ObjectId := ⟨"other"⟩
 private def provision55 : ObjectId := ⟨"provision"⟩
 private def states55 : List FactStatus := [.established,.negated,.undetermined]
 private def member55 (s : FactStatus) (e p : ObjectId) (org : OrgId) (group : ObjectId) :=
-  if e == event55 && p == person55 && org == StateInstitutions.stateNature.subject.id &&
+  if e == event55 && p == person55 && org == GeneralPrinciple.stateNature.subject.id &&
     group == PrivateProperty.protectListedOwnership.citizen then s else .undetermined
 private def defensePairs := [(constitutionalMissions.protectCountry,safeguardHomeland.homeland),
   (constitutionalMissions.resistance,constitutionalMissions.resist)]

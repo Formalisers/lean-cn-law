@@ -9,7 +9,7 @@ namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature
 open CnLawNormVerify
 
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.TemporalValidity
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLawNormVerify.ArticleAlignment
 
 def nature := stateNatureHistory.ruleAt ⟨.amended2018, by decide⟩
@@ -88,7 +88,7 @@ private def prohibition (s : SentenceProjection) (kind : NKind) : Option Norm :=
 private def project (name : Lean.Name) (s : SentenceProjection) (kind : NKind) : Option Norm := do
   let [original] := article1.reviewProjection.sentences.filter (·.source == s.source) | none
   guard (s.tree.shape == original.tree.shape && s.key == original.key &&
-    name == `CnLaw.Semantics.Constitution.StateInstitutions ++ original.legacyDeclarationKey)
+    name == (``article1.reviewProjection).getPrefix.getPrefix ++ original.legacyDeclarationKey)
   if s.source == ban.reading.source then return ← prohibition s kind
   guard ((s.source == nature.reading.source && natureRoles) ||
     (s.source == system.reading.source && systemRoles) ||

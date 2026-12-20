@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 namespace CnLaw.Semantics.Constitution.CommunicationsProtection
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.OrganizationAuthority (publicSecurityType peopleProcuratorateType)
@@ -509,7 +509,7 @@ private def states40 : List FactStatus := [.established, .negated, .undetermined
     active40 f == (scope.and holder).and ((org.or person).and (free.or secret))
 
 private def classify40 (day : Nat) (who : ObjectId) (state : OrgId) (kind : ObjectId) : FactStatus :=
-  if day == key.instant && who == key.rightHolder && state == StateInstitutions.stateNature.subject.id &&
+  if day == key.instant && who == key.rightHolder && state == GeneralPrinciple.stateNature.subject.id &&
       kind == PrivateProperty.protectListedOwnership.citizen then .established else .undetermined
 #guard [freedom, secrecy].all fun right =>
   protectCommunication.protectedAt Nat 1 key.rightHolder right .established classify40 == .established &&

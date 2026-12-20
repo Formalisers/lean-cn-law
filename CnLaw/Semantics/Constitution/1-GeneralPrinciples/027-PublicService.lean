@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 namespace CnLaw.Semantics.Constitution.PublicService
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions (popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (popularSovereignty)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.Education
 
@@ -608,7 +608,7 @@ open serveAndAnswer in
   let run := fun actor => serviceEvidence .established actor
     (fun who kind => asCategory (if who == official then stateStaff else stateOrgan) kind)
     (fun who act target people =>
-      if who != official || people != CnLaw.Semantics.Constitution.StateInstitutions.popularSovereignty.holder then .negated
+      if who != official || people != CnLaw.Semantics.Constitution.GeneralPrinciple.popularSovereignty.holder then .negated
       else if act == listen && target == suggestions then .undetermined
       else if act == servePeople && target != people then .negated else .established)
     (fun who act key =>

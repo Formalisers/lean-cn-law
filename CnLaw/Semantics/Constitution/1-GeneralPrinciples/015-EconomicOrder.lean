@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnership
 namespace CnLaw.Semantics.Constitution.EconomicOrder
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature prohibitUndermine)
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 

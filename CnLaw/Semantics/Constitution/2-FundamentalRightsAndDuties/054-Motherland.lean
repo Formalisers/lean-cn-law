@@ -14,7 +14,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«050-Overs
 namespace CnLaw.Semantics.Constitution.Motherland
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.NationalDefense (constitutionalMissions)
 open CnLaw.Semantics.Constitution.OverseasChinese (protectOverseas)
@@ -192,7 +192,7 @@ private def actions54 : List (NKind × ObjectId) :=
 #guard maintainedAspects == objects54 && endangeredAspects == objects54
 #guard homeland == NationalDefense.constitutionalMissions.homeland && endangered == homeland
 private def member54 (s : FactStatus) (e p : ObjectId) (org : OrgId) (group : ObjectId) :=
-  if e == event54 && p == person54 && org == StateInstitutions.stateNature.subject.id &&
+  if e == event54 && p == person54 && org == GeneralPrinciple.stateNature.subject.id &&
     group == PrivateProperty.protectListedOwnership.citizen then s else .undetermined
 private def evidence54 (e p step owner item : ObjectId) (s : FactStatus)
     (event actor action recipient target : ObjectId) :=

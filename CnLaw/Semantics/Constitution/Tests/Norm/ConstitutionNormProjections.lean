@@ -52,7 +52,7 @@ namespace CnLawNormVerify.ConstitutionProjectionTests
 open CnLaw.Semantics.Constitution.Tests.Adapters
 
 open CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.Constitution.StateInstitutions
 open CnLaw.Semantics.OrganizationAuthority
 
 private def source : Snapshot :=

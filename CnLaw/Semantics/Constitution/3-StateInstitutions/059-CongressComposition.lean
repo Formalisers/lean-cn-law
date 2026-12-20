@@ -17,10 +17,10 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Con
 namespace CnLaw.Semantics.Constitution.CongressComposition
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
-open CnLaw.Semantics.Constitution.StateInstitutions (powerOrgans)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
 open CnLaw.Semantics.Constitution.CongressStatus (standing)
-open CnLaw.Semantics.Constitution.LocalOrgans (divisionOutline establishSpecialRegion)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (divisionOutline establishSpecialRegion)
 open CnLaw.Semantics.Constitution.EthnicRelations
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.ComparisonConditions (QuantitySample QuantityFinding)
@@ -276,7 +276,7 @@ private def person59 : ObjectId := ⟨"person"⟩
 private def other59 : ObjectId := ⟨"other"⟩
 #guard editions59.all fun e => (composition.modelAt e).any fun model =>
   let (_,_,_,query) := model.expected
-  let unit := Sum.inl (β := ObjectId) LocalOrgans.establishSpecialRegion.region
+  let unit := Sum.inl (β := ObjectId) GeneralPrinciple.establishSpecialRegion.region
   let fact := fun ev person u act role body =>
     if ev == event59 && person == person59 && u == unit &&
       act == (⟨"cn.constitution.art59.elect"⟩ : ObjectId) &&

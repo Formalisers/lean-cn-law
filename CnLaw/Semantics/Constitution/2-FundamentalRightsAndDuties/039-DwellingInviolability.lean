@@ -12,7 +12,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-Citiz
 namespace CnLaw.Semantics.Constitution.DwellingInviolability
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
 

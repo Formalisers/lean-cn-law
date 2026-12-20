@@ -9,7 +9,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 namespace CnLaw.Semantics.Constitution.RuleOfLaw
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature prohibitUndermine)
 
 formalized_article article5
   retained_from .enacted1982
@@ -750,7 +750,7 @@ private def key (s : String) : ObjectId := ⟨"cn.constitution.art5." ++ s⟩
 #guard ruleOfLawState.governedObject.subject == key "governUnderLaw" &&
   ruleOfLawState.governedObject.property == ⟨"cn-prc"⟩
 #guard legalUnity.systemCharacter.subject == key "socialistLegalSystem" &&
-  legalUnity.systemCharacter.property == StateInstitutions.stateNature.ideology
+  legalUnity.systemCharacter.property == GeneralPrinciple.stateNature.ideology
 #guard legalUnity.maintenanceTargets.map (fun r => r.participants false) ==
   [.inr (key "socialistLegalSystem", key "legalSystemUnity"),
    .inr (key "socialistLegalSystem", key "legalSystemDignity")]

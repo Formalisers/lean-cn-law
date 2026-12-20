@@ -12,7 +12,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivatePropert
 namespace CnLaw.Semantics.Constitution.UnityDuties
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.EthnicRelations (ethnicEquality ethnicConductBans)
 
@@ -131,7 +131,7 @@ private def national52 := CnLawNational.N.Constitution.S001.i_119.rules
   parts.contains ["国家","统一"] && parts.contains ["全国各民族","团结"] &&
   parts.contains ["全国","各民族"] && parts.contains ["各","民族"]
 
-private def country52 := StateInstitutions.stateNature.subject.id
+private def country52 := GeneralPrinciple.stateNature.subject.id
 private def stateGoal52 : PropertyAttribution OrgId ObjectId :=
   ⟨country52, ⟨"cn.constitution.art52.unity"⟩⟩
 private def communityGoal52 :

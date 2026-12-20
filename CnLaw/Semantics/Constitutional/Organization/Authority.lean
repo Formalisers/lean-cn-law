@@ -162,7 +162,7 @@ theorem nextYmdDay_exact_bound {d d' : Nat} (h : nextYmdDay d = some d') :
 
 @[deprecated "Use powerOrgans.npcInstitution.id." (since := "2026-12-20")]
 def npcOrgId : OrgId :=
-  CnLaw.Semantics.Constitution.StateInstitutions.powerOrgans.npcInstitution.id
+  CnLaw.Semantics.Constitution.GeneralPrinciple.powerOrgans.npcInstitution.id
 @[deprecated "Use standing.committeeInstitution.id." (since := "2026-12-20")]
 def npcscOrgId : OrgId :=
   CnLaw.Semantics.Constitution.CongressStatus.standing.committeeInstitution.id

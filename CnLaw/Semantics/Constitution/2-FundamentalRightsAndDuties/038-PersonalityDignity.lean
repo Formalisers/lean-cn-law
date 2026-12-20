@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«033-Citiz
 namespace CnLaw.Semantics.Constitution.PersonalityDignity
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.CitizenshipAndRights
 
@@ -296,7 +296,7 @@ private def classify38 (person kind : ObjectId) : FactStatus :=
 
 private def nationality38 (day : Nat) (person : ObjectId) (country : OrgId)
     (relation kind : ObjectId) : FactStatus :=
-  if day == 4 && person == subject && country == StateInstitutions.stateNature.subject.id &&
+  if day == 4 && person == subject && country == GeneralPrinciple.stateNature.subject.id &&
     relation == CitizenshipAndRights.defineCitizenship.hasNationality &&
     kind == CitizenshipAndRights.defineCitizenship.nationality then .established else .undetermined
 

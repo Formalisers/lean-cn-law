@@ -9,7 +9,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSoverei
 
 namespace CnLaw.Semantics.Constitution.CongressStatus
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature powerOrgans)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature powerOrgans)
 
 formalized_article article57
   retained_from .enacted1982
@@ -125,13 +125,13 @@ private def rows57 := article57.reviewProjection.sentences
     parts.contains ["常设","机关"]
 
 #guard highest.model.expected.status.property ==
-  (.definition, ⟨"cn.constitution.art57.highest"⟩, StateInstitutions.powerOrgans.statePower,
-    StateInstitutions.powerOrgans.organKind)
+  (.definition, ⟨"cn.constitution.art57.highest"⟩, GeneralPrinciple.powerOrgans.statePower,
+    GeneralPrinciple.powerOrgans.organKind)
 #guard standing.model.expected.relation.property ==
   (.definition, ⟨"cn.constitution.art57.standing"⟩, ⟨"cn.constitution.art57.organ"⟩,
-    StateInstitutions.powerOrgans.npc)
-#guard highest.country == StateInstitutions.stateNature.subject.id
-#guard !highest.holds .unidentified && !standing.standingOf .unidentified StateInstitutions.powerOrgans.npc
+    GeneralPrinciple.powerOrgans.npc)
+#guard highest.country == GeneralPrinciple.stateNature.subject.id
+#guard !highest.holds .unidentified && !standing.standingOf .unidentified GeneralPrinciple.powerOrgans.npc
 #guard statePowerRelations.expected == [.highest npcOrgId,.standingOf npcscOrgId npcOrgId]
 #guard statePowerRelationProjection.decode "是最高国家权力机关；它的常设机关是全国人民代表大会" == none
 example : highestOrganOfStatePower npcOrgId := rfl

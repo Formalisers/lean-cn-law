@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«048-Equal
 namespace CnLaw.Semantics.Constitution.FamilyProtection
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PopulationPolicy (populationPolicy)
 open CnLaw.Semantics.Constitution.EducationRights (cultivateFullDevelopment)
 open CnLaw.Semantics.Constitution.EqualRights (equalLifeRights)
@@ -328,7 +328,7 @@ private def one49 : ObjectId := ⟨"person1"⟩
 private def two49 : ObjectId := ⟨"person2"⟩
 private def known49 (ok : Bool) : FactStatus := if ok then .established else .undetermined
 private def statuses49 : List FactStatus := [.established,.undetermined,.negated]
-private def state49 (org : OrgId) := known49 (org == StateInstitutions.stateNature.subject.id)
+private def state49 (org : OrgId) := known49 (org == GeneralPrinciple.stateNature.subject.id)
 #guard protectFamily.protectedGroups ==
   [protectFamily.marriage,protectFamily.family,protectFamily.mother,EducationRights.cultivateFullDevelopment.children]
 #guard protectFamily.protectionAt event49 .established state49

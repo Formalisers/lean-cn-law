@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«016-StateEnterpris
 namespace CnLaw.Semantics.Constitution.LaborAndEmployment
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.StateEnterprise
 

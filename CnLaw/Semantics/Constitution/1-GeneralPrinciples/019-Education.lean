@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«006-EconomicSystem
 namespace CnLaw.Semantics.Constitution.Education
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature popularSovereignty)
 open CnLaw.Semantics.Constitution.CollectiveEnterprise
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
@@ -657,7 +657,7 @@ private def childrenFor (tree : Tree) (text : String) (expected : List String) :
 
 #guard sentences.all fun row => String.join (Tree.tokens row.tree) == row.source.quotation
 #guard (developEducation.dutiesWithFacets developEducation.state
-  (fun _ _ aspect => if aspect == StateInstitutions.popularSovereignty.holder then .undetermined
+  (fun _ _ aspect => if aspect == GeneralPrinciple.popularSovereignty.holder then .undetermined
                      else .established)).map (·.2.2) == [.established, .undetermined]
 
 open educationalStages in

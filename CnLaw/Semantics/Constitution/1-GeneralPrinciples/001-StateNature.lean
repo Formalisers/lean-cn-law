@@ -13,7 +13,7 @@ import CnLaw.Semantics.Shared.Qualifiers
 import CnLaw.Semantics.Shared.ReviewVocabulary
 
 
-namespace CnLaw.Semantics.Constitution.StateInstitutions
+namespace CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
@@ -672,7 +672,7 @@ formalized_article article1
       , { description := "「禁止」作用于其后的行为描述，不是在枚举两类主体的处罚。" }
     | PUNCT "。"
 
-end CnLaw.Semantics.Constitution.StateInstitutions
+end CnLaw.Semantics.Constitution.GeneralPrinciple
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature
@@ -680,7 +680,7 @@ import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 namespace CnLaw.ConstitutionArticle1Checks
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Syntax
 
 private def nature := "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"

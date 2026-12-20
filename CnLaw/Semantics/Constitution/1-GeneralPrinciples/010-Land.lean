@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEcon
 namespace CnLaw.Semantics.Constitution.Land
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature prohibitUndermine)
 open CnLaw.Semantics.Constitution.CollectiveEconomy (boundedRuralRights)
 
 formalized_article article10
@@ -861,7 +861,7 @@ private def childrenHave (row : SentenceProjection) (whole : String) (parts : Li
 #guard [collectiveLand.ruralLand, acquireLand.land, prohibitLandTransfer.objectLand,
         transferLandUse.landObject, useLandReasonably.parcel, useLandReasonably.dutyParcel].all
   (· == urbanLand.land)
-#guard acquireLand.state == CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id
+#guard acquireLand.state == CnLaw.Semantics.Constitution.GeneralPrinciple.stateNature.subject.id
 #guard acquireLand.publicNeedOf.subject == acquireLand.interestHead &&
   acquireLand.publicNeedOf.property == acquireLand.publicQualifier
 open prohibitLandTransfer in
@@ -988,7 +988,7 @@ private def transferWithSource (object law provision : CnLaw.Objects.ObjectId)
 
 namespace UrbanOwnershipChecks
 open CnLawNormVerify.ArticleAlignment CnLaw.Objects NormSemanticsPilot
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 
 -- 任意其他键的事实不能改变所有权判断。保留独立 Norm 和替换查询的反例。
 example (force : FactStatus) (facts : ObjectId → FactStatus) :

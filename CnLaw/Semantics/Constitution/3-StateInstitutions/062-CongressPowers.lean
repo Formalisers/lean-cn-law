@@ -13,12 +13,12 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Con
 2018 年修正案第四十一条新增第七项，后续项号顺移。实际提名、行权、表决和任免须另行取证。
 -/
 
-namespace CnLaw.Semantics.Constitution.CongressPowers
+namespace CnLaw.Semantics.Constitution.StateInstitution
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (powerOrgans stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans stateNature)
 open CnLaw.Semantics.Constitution.RuleOfLaw
-open CnLaw.Semantics.Constitution.LocalOrgans (establishSpecialRegion)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (establishSpecialRegion)
 open CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.CongressStatus (highest)
 
@@ -632,7 +632,7 @@ formalized_article article62
                     { explanation := "仅限有依据应由最高国家权力机关行使的其他职权。", value := .term residual }
           | PUNCT "。"
 
-end CnLaw.Semantics.Constitution.CongressPowers
+end CnLaw.Semantics.Constitution.StateInstitution
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Syntax.SentenceSource
@@ -643,6 +643,7 @@ import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution CnLaw.Semantics.Constitution.CongressPowers
+open CnLaw.Semantics.Constitution.StateInstitution
 open CnLaw.Semantics.OrganizationAuthority
 
 private def editions62 : List Edition :=

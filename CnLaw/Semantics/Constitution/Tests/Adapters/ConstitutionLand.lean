@@ -8,7 +8,7 @@ namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
 open CnLawNormVerify
 open CnLaw CnLaw.Objects CnLaw.Organization
 open CnLaw.Semantics.Constitution.Land
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLawNormVerify.ArticleAlignment
 
 def projection := article10.reviewProjection

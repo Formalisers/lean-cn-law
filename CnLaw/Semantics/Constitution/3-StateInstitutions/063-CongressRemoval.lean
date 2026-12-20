@@ -10,10 +10,10 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Pow
 后续项号顺移。罢免依据、程序和实际决定另行查证。
 -/
 
-namespace CnLaw.Semantics.Constitution.CongressRemoval
+namespace CnLaw.Semantics.Constitution.StateInstitution
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (powerOrgans stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans stateNature)
 open CnLaw.Semantics.OrganizationAuthority
 
 formalized_article article63
@@ -165,7 +165,7 @@ formalized_article article63
                   { explanation := "罢免权所列职位。", value := .term procuratorGeneralOffice }
           | PUNCT "。"
 
-end CnLaw.Semantics.Constitution.CongressRemoval
+end CnLaw.Semantics.Constitution.StateInstitution
 
 
 /- CNLAW-EMBEDDED-TESTS
@@ -175,6 +175,7 @@ import CnLawNational.N.Constitution.S001.Part002
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution CnLaw.Semantics.Constitution.CongressRemoval
+open CnLaw.Semantics.Constitution.StateInstitution
 open CnLaw.Semantics.OrganizationAuthority
 
 private def editions63 : List Edition :=

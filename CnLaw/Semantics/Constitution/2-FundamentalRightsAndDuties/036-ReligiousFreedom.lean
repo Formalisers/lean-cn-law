@@ -16,7 +16,7 @@ namespace CnLaw.Semantics.Constitution.ReligiousFreedom
 open CnLaw.Semantics.Constitution.PublicOrder
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature prohibitUndermine)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature prohibitUndermine)
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.ElectoralRights
@@ -631,7 +631,7 @@ private def separateBranches : List (FactStatus × FactStatus) :=
 
 private def thirdProtection := protectNormalReligiousActivities.model.expected
 #guard thirdProtection.state ==
-  CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id
+  CnLaw.Semantics.Constitution.GeneralPrinciple.stateNature.subject.id
 #guard thirdProtection.protection.effect == .duty
 #guard thirdProtection.protection.activeStatus (.established, .established, .established) == .established
 #guard thirdProtection.protection.activeStatus (.established, .established, .negated) == .negated
@@ -792,7 +792,7 @@ private def group36 (row : SentenceProjection) (parts : List String) (conjuncts 
 #guard protectionStates.all fun status =>
   religiousFreedom.freedomOfCitizen .established witnessTarget ElectoralRights.votingAndCandidacy.religion
     (fun person country kind =>
-      if person == witnessTarget && country == StateInstitutions.stateNature.subject.id &&
+      if person == witnessTarget && country == GeneralPrinciple.stateNature.subject.id &&
         kind == PrivateProperty.protectListedOwnership.citizen then status else .undetermined) == (.right, status)
 
 open coercionAndDiscrimination in
@@ -838,7 +838,7 @@ private def harm36 (orderStatus educationStatus : FactStatus) :=
       if id == witnessActivity && act == disruption && domain == socialScope &&
         item == PublicOrder.maintainPublicOrder.order then orderStatus else .undetermined)
     (fun id act state domain item =>
-      if id == witnessActivity && act == impedance && state == StateInstitutions.stateNature.subject.id &&
+      if id == witnessActivity && act == impedance && state == GeneralPrinciple.stateNature.subject.id &&
         domain == education && item == educationalSystem then educationStatus else .undetermined)
     (fun _ _ _ _ => .negated)
 #guard protectionStates.all fun status =>

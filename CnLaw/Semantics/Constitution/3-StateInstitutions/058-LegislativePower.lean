@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus
 namespace CnLaw.Semantics.Constitution.LegislativePower
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature powerOrgans)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature powerOrgans)
 open CnLaw.Semantics.Constitution.CongressStatus (standing)
 
 formalized_article article58
@@ -91,7 +91,7 @@ private def norms58 := CnLawNational.N.Constitution.S001.i_126.rules
 private def offices58 : List OrgRef := [.organization npcOrgId,.organization npcscOrgId]
 private def action58 : ObjectId := ⟨"cn.constitution.art58.exerciseLegislativePower"⟩
 private def target58 : PropertyAttribution OrgId ObjectId :=
-  ⟨StateInstitutions.stateNature.subject.id, ⟨"cn.constitution.art58.legislativePower"⟩⟩
+  ⟨GeneralPrinciple.stateNature.subject.id, ⟨"cn.constitution.art58.legislativePower"⟩⟩
 #guard legislation.actors == offices58
 #guard (rows58.map (·.source.quotation)).eraseDups == norms58.map (·.quote)
 #guard norms58.length == 1 && norms58.all fun r =>
@@ -123,18 +123,18 @@ private def right58 (a : OrgRef) := evidence58 a event58 ref58 action58 target58
   let proof := evidence58 actor event58 ref58
   let right := right58 actor .established
   let wrongs := [right58 (if actor == .organization npcOrgId then .organization npcscOrgId
-      else .organization npcOrgId), right58 StateInstitutions.powerOrgans.localCongress,
+      else .organization npcOrgId), right58 GeneralPrinciple.powerOrgans.localCongress,
     evidence58 actor other58 ref58 action58 target58,
     evidence58 actor event58 other58 action58 target58,
-    proof StateInstitutions.powerOrgans.action target58,
+    proof GeneralPrinciple.powerOrgans.action target58,
     proof action58 { target58 with subject := npcOrgId },
-    proof action58 { target58 with property := StateInstitutions.powerOrgans.statePower }]
+    proof action58 { target58 with property := GeneralPrinciple.powerOrgans.statePower }]
   wrongs.all fun bad =>
     let wrong := bad .established
     query wrong right right == (.power,.established,.undetermined,.established,.undetermined) &&
     query right wrong right == (.power,.established,.established,.established,.undetermined) &&
     query right right wrong == (.power,.established,.established,.undetermined,.undetermined)
-#guard [StateInstitutions.powerOrgans.localCongress, .organization stateCouncilOrgId].all fun actor =>
+#guard [GeneralPrinciple.powerOrgans.localCongress, .organization stateCouncilOrgId].all fun actor =>
   let claim := right58 actor .established
   legislation.exerciseAt .established actor event58 ref58 claim claim claim ==
     (.power,.negated,.negated,.established,.negated)

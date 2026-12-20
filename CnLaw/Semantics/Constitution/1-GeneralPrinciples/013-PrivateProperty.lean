@@ -11,7 +11,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty
 namespace CnLaw.Semantics.Constitution.PrivateProperty
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.Land
 open CnLaw.Semantics.Constitution.PublicProperty (inviolability)
 
@@ -707,7 +707,7 @@ private def states13 := [FactStatus.established, .negated, .undetermined]
     states13.all fun citizen => states13.all fun asset => states13.all fun basis =>
       states13.all fun property => states13.all fun inherited =>
         let common := citizen.and basis
-        assess CnLaw.Semantics.Constitution.StateInstitutions.stateNature.subject.id citizen asset basis property inherited ==
+        assess CnLaw.Semantics.Constitution.GeneralPrinciple.stateNature.subject.id citizen asset basis property inherited ==
           (if revised13 e then common.and (asset.and property) else .negated,
            if revised13 e then common.and inherited else common.and (asset.and inherited))
 

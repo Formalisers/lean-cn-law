@@ -12,7 +12,7 @@ import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
 
-namespace CnLaw.Semantics.Constitution.StateInstitutions
+namespace CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw CnLaw.Organization
 open CnLaw.Syntax (ClauseTree NodeProjection)
 open CnLaw.Interpretation (Candidate)
@@ -317,7 +317,7 @@ formalized_article article2
                (publicManagement.socialAffairs, [publicManagement.socialFacet])] => node }
     | PUNCT "。"
 
-end CnLaw.Semantics.Constitution.StateInstitutions
+end CnLaw.Semantics.Constitution.GeneralPrinciple
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
@@ -331,7 +331,7 @@ three-valued management conditions without assuming that they grant an office. -
 namespace CnLaw.ConstitutionArticle2Checks
 
 open CnLaw.Organization CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 
 private def quotations : List String :=
   ["中华人民共和国的一切权力属于人民。",
@@ -533,7 +533,7 @@ end CnLaw.ConstitutionArticle2Checks
 namespace CnLaw.ConstitutionArticle2Checks
 
 open CnLaw.Organization
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 
 open CnLaw.Objects
 
@@ -575,18 +575,18 @@ private def readsBothManagementConditions (query : FactStatus → FactStatus →
 
 end CnLaw.ConstitutionArticle2Checks
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard stateNature.workerClassHead == `socialClass
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard (stateNature.alliance Nat).id == stateNature.allianceHead
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard !(prohibitUndermine.applicableSystemReading ⟨"unrelated-object-kind"⟩ none).isSome
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard powerOrgans.npcInstitution.id.key == "cn-npc" &&
   powerOrgans.organs.contains (.organization CnLaw.Semantics.OrganizationAuthority.npcOrgId)
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard !powerOrgans.organs.contains (.organization CnLaw.Semantics.OrganizationAuthority.stateCouncilOrgId)
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard publicManagement.managementContext
     (fun law rule => if law == publicManagement.statute && rule == publicManagement.legalBasis
       then .established else .negated)
@@ -594,7 +594,7 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
       if channel == publicManagement.channel && forms == publicManagement.channels then .undetermined else .negated)
   == .undetermined
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun legal =>
   ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun method =>
     publicManagement.managementContext
@@ -604,7 +604,7 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
         if channel == publicManagement.channel && forms == publicManagement.channels then method else .negated)
       == legal.and method))
 
-open CnLaw.Semantics.Constitution.StateInstitutions in
+open CnLaw.Semantics.Constitution.GeneralPrinciple in
 #guard [publicManagement.stateAffairs, publicManagement.economyCulture, publicManagement.socialAffairs].all (fun matter =>
   ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun legal =>
     ([.established, .negated, .undetermined] : List CnLaw.Organization.FactStatus).all (fun method =>
@@ -617,7 +617,7 @@ open CnLaw.Semantics.Constitution.StateInstitutions in
 namespace CnLaw.ConstitutionArticle2NormChecks
 
 open CnLaw CnLaw.Syntax CnLaw.LawSource NormSemanticsPilot
-open CnLaw.Semantics.Constitution.StateInstitutions
+open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Semantics.OrganizationAuthority CnLaw.Semantics.Constitution.LocalOrgans
 open CnLawNormVerify.ArticleAlignment
 
@@ -634,7 +634,7 @@ private def management := publicManagementHistory.ruleAt ⟨.amended2018, by dec
 private def project (name : Lean.Name) (s : SentenceProjection) (kind : NKind) : Option Norm := do
   let [row] := article2.reviewProjection.sentences.filter (·.source == s.source) | none
   guard (s.key == row.key && s.tree.shape == row.tree.shape &&
-    name == `CnLaw.Semantics.Constitution.StateInstitutions ++ row.legacyDeclarationKey)
+    name == (``article2.reviewProjection).getPrefix.getPrefix ++ row.legacyDeclarationKey)
   if s.source == principle.reading.source then
     let [subject, relation, stop] := s.tree.children | none
     let [predicate, object] := relation.children | none
@@ -801,7 +801,7 @@ example : ¬ (allegedVote (.organization npcOrgId)).afterEvidence (fun _ => Fals
 private def individual : CnLaw.Objects.ObjectId := ⟨"case.individual"⟩
 
 #guard results snapshot compiled (effects.map fun e =>
-    if e.sentence == `CnLaw.Semantics.Constitution.StateInstitutions.powerOrgans then
+    if e.sentence == `CnLaw.Semantics.Constitution.GeneralPrinciple.powerOrgans then
       { e with effect := .power } else e) == [.agrees, .unavailable, .unavailable]
 
 #guard

@@ -12,7 +12,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«019-Education»
 namespace CnLaw.Semantics.Constitution.HealthAndSports
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature popularSovereignty)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature popularSovereignty)
 open CnLaw.Semantics.Constitution.CollectiveEconomy
 open CnLaw.Semantics.Constitution.Education
 
@@ -467,7 +467,7 @@ open promotePublicHealth in
     (fun _ _ => .established)).filter (·.2.2 != .established) ==
   [(developServices, healthServices, .negated)]
 open promoteSports in
-#guard (sportsEvidence state (fun _ _ key => if key == StateInstitutions.popularSovereignty.holder
+#guard (sportsEvidence state (fun _ _ key => if key == GeneralPrinciple.popularSovereignty.holder
     then .undetermined else .established)).filter (·.2.2 != .established) ==
   [(strengthenPhysique, physique, .undetermined)]
 #guard (health.duties ⟨"other"⟩).isEmpty && (sport.duties ⟨"other"⟩).isEmpty

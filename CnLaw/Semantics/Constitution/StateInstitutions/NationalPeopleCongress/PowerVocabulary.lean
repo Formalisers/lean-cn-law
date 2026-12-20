@@ -61,7 +61,7 @@ inductive RemovalOperand where
   | position (office : Office)
 
 open CnLaw.Semantics.OrganizationAuthority CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 
 @[legal_auxiliary "用具名机关身份检验职务所属，不决定罢免行为是否发生"]
 private def officeBody (office : Office) : OrgId :=

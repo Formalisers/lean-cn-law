@@ -8,7 +8,7 @@ rendering fields. This module has no dependency on the national Norm data. -/
 namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.Organization CnLaw.LegalModel
-open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.Constitution.GeneralPrinciple CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
 open CnLawNormVerify.ArticleAlignment
 
@@ -73,11 +73,11 @@ def project (fields : Fields) (name : Lean.Name) (sentence : SentenceProjection)
     (effect : RelationalNormEffect) : Option Norm := do
   let source := sentence.source
   let [original] := article3.reviewProjection.sentences.filter (·.source == source) | none
-  guard (name == `CnLaw.Semantics.Constitution.StateInstitutions ++ original.legacyDeclarationKey)
+  guard (name == (``article3.reviewProjection).getPrefix.getPrefix ++ original.legacyDeclarationKey)
   guard (sentence.key == original.key && sentence.tree.tokens == original.tree.tokens)
   let kind := effect.kind
   let quote := source.quotation
-  if name == `CnLaw.Semantics.Constitution.StateInstitutions.centralLocalDivision then
+  if name == `CnLaw.Semantics.Constitution.GeneralPrinciple.centralLocalDivision then
     guard (effect.distribution.isNone && divisionRoles)
     let [topic, comma, predicate, stop] := sentence.tree.children | none
     guard (Tree.tokens comma == ["，"] && Tree.tokens stop == ["。"])
@@ -96,13 +96,13 @@ def project (fields : Fields) (name : Lean.Name) (sentence : SentenceProjection)
   guard (Tree.tokens stop == ["。"] && Tree.tokens allMarker == ["都"] &&
     Tree.tokens comma == ["，"] && Tree.tokens comma' == ["，"])
   let who := String.join (Tree.tokens subject)
-  if name == `CnLaw.Semantics.Constitution.StateInstitutions.representativeOrigin then
+  if name == `CnLaw.Semantics.Constitution.GeneralPrinciple.representativeOrigin then
     guard representatives
     if let .extraction := fields then
       return { kind, quote, who,
                what := String.join ([formation, comma, responsible, comma', supervised].flatMap Tree.tokens) }
   else
-    guard (name == `CnLaw.Semantics.Constitution.StateInstitutions.stateOrganAccountability &&
+    guard (name == `CnLaw.Semantics.Constitution.GeneralPrinciple.stateOrganAccountability &&
       accountable sentence subject)
   return { kind, quote, who, what := String.join (Tree.tokens predicate) }
 
@@ -110,7 +110,7 @@ def project (fields : Fields) (name : Lean.Name) (sentence : SentenceProjection)
 Check both endpoints and its predicate before comparing the surface fields. -/
 def projectPrinciple (name : Lean.Name) (row : SentenceProjection) (effect : SimpleNormEffect) : Option Norm := do
   let [original] := article3.reviewProjection.sentences.filter (·.source == row.source) | none
-  guard (name == `CnLaw.Semantics.Constitution.StateInstitutions.democraticCentralism &&
+  guard (name == `CnLaw.Semantics.Constitution.GeneralPrinciple.democraticCentralism &&
     row.source.provision.paragraph == "1" && row.key == original.key &&
     row.tree.tokens == original.tree.tokens && democraticCentralism.subject.id == stateNature.subject.id &&
     democraticCentralism.principleHead == democraticCentralism.principle)

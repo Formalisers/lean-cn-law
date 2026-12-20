@@ -10,7 +10,7 @@ namespace CnLaw.Semantics.Constitution.CongressPowerSelection
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
 open CnLaw.Semantics.Constitution.CongressStatus (highest standing)
 open CnLaw.Semantics.Constitution.RuleOfLaw
-open CnLaw.Semantics.Constitution.LocalOrgans (establishSpecialRegion)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (establishSpecialRegion)
 open CnLaw.Semantics.OrganizationAuthority
 
 /-- 兜底事项中来自同一机关称谓的三个不同限定。 -/

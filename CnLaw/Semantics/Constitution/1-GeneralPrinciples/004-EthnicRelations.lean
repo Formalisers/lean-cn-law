@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.Organization
 namespace CnLaw.Semantics.Constitution.EthnicRelations
 
 open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.LocalOrgans (autonomousOrganRole autonomousOrganTypesBinding)
 
 formalized_article article4
@@ -912,7 +912,7 @@ private def relationQualities (e : Edition) :=
 
 #guard retained.all fun e => (protectionAndRelations.modelAt e).any fun model =>
   let (state, (act, groups, scope, goods), (actions, communities, relations, _)) := model.expected
-  state == StateInstitutions.stateNature.subject && state == ethnicEquality.state && act == protectionAndRelations.protect &&
+  state == GeneralPrinciple.stateNature.subject && state == ethnicEquality.state && act == protectionAndRelations.protect &&
   groups == protectionAndRelations.minority && scope == protectionAndRelations.lawful &&
   goods == [protectionAndRelations.rights, protectionAndRelations.interests] &&
   actions == [protectionAndRelations.maintain, protectionAndRelations.develop] &&

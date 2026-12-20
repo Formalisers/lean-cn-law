@@ -13,7 +13,7 @@ import CnLaw.Semantics.Constitution.«2-FundamentalRightsAndDuties».«050-Overs
 namespace CnLaw.Semantics.Constitution.ExerciseLimits
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
-open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
+open CnLaw.Semantics.Constitution.GeneralPrinciple (stateNature)
 open CnLaw.Semantics.Constitution.PrivateProperty (protectListedOwnership)
 open CnLaw.Semantics.Constitution.RetirementAndSupport (protectRetiredLife)
 open CnLaw.Semantics.Constitution.OverseasChinese (protectOverseas)
@@ -199,7 +199,7 @@ private def missing51 : ObjectId := ⟨"unrelated"⟩
 private def known51 (ok : Bool) : FactStatus := if ok then .established else .undetermined
 private def statuses51 : List FactStatus := [.established,.negated,.undetermined]
 private def owners51 : List ObjectId :=
-  [⟨StateInstitutions.stateNature.subject.id.key⟩, RetirementAndSupport.protectRetiredLife.society, collective]
+  [⟨GeneralPrinciple.stateNature.subject.id.key⟩, RetirementAndSupport.protectRetiredLife.society, collective]
 private def types51 := [freedom, OverseasChinese.protectOverseas.right]
 #guard holders == owners51 && holders.eraseDups.length == 3
 #guard kinds == types51 && personalTargets == types51 && freedom != entitlement
@@ -207,7 +207,7 @@ private def types51 := [freedom, OverseasChinese.protectOverseas.right]
 #guard interest == OverseasChinese.protectOverseas.interest && lawful == OverseasChinese.protectOverseas.lawful
 private def citizen51 (e person : ObjectId) (org : OrgId) (category : ObjectId) :=
   known51 (e == event51 && [actor51,victim51].contains person &&
-    org == StateInstitutions.stateNature.subject.id && category == citizen)
+    org == GeneralPrinciple.stateNature.subject.id && category == citizen)
 private def query51 (kind other owner target : ObjectId) (exercised valid injury : FactStatus) :=
   limitAt event51 actor51 kind other .established citizen51
     (fun e p step item => if e == event51 && p == actor51 && step == exercise && item == kind
