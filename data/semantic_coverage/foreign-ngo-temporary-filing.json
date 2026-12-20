@@ -112,5 +112,83 @@
     "article": "17",
     "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
     "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.emergencyCandidateExamples"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.filingTimeCompliant_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.temporaryFilingCompliant_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "9",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.temporaryFilingObligation_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "9",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.unfiledProhibitionApplies_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.extensionRefilingCompliant_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.stopMechanismTriggered_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.stopMechanismCompliant_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "30",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.approvedNameUsed_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "30",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.postActivityReportCompliant_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "32",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.chineseEntityAcceptanceProhibited_three_state"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.emergencyCandidates_lock"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.emergencyCandidates_difference_iff"
+  },
+  {
+    "law_id": "cn_06_025",
+    "article": "17",
+    "module": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling",
+    "theorem": "CnLaw.Semantics.Social.ForeignNGO.TemporaryActivityFiling.emergencyCandidates_both_reject_unfiled"
   }
 ]

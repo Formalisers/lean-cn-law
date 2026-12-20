@@ -65,6 +65,19 @@ private theorem and_negated_right (a : FactStatus) : a.and .negated = .negated :
 private theorem and_negated_left (a : FactStatus) : FactStatus.negated.and a = .negated := by
   cases a <;> rfl
 
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem all4_eq_negated_iff (a b c d : FactStatus) :
+    FactStatus.all [a, b, c, d] = .negated ↔
+      a = .negated ∨ b = .negated ∨ c = .negated ∨ d = .negated := by
+  cases a <;> cases b <;> cases c <;> cases d <;> decide
+
+@[legal_auxiliary "纯三值逻辑辅助，不构成独立法律判断"]
+private theorem all4_eq_undetermined_iff (a b c d : FactStatus) :
+    FactStatus.all [a, b, c, d] = .undetermined ↔
+      a ≠ .negated ∧ b ≠ .negated ∧ c ≠ .negated ∧ d ≠ .negated ∧
+      (a = .undetermined ∨ b = .undetermined ∨ c = .undetermined ∨ d = .undetermined) := by
+  cases a <;> cases b <;> cases c <;> cases d <;> decide
+
 /-! ## 第9条、第17条第1至2款：备案义务与时间限制 -/
 
 @[legal_source] def art9p1Source : LawSource.SourceText where
@@ -179,6 +192,19 @@ theorem filingTimeCompliant_negated_iff (e : FactStatus) (d : Int) :
   · simp [h]
   · cases e <;> simp [h]
 
+/-- 全三态封闭：`filingTimeCompliant` 在「十五日前或紧急」成立、在「未届十五日且非紧急」否定、
+在「未届十五日且紧急事实待定」待定；任一状态漂移（含单侧改写）都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem filingTimeCompliant_three_state (e : FactStatus) (d : Int) :
+    (filingTimeCompliant e d = .established ↔ 15 ≤ d ∨ e = .established) ∧
+    (filingTimeCompliant e d = .negated ↔ ¬ 15 ≤ d ∧ e = .negated) ∧
+    (filingTimeCompliant e d = .undetermined ↔
+      ¬ 15 ≤ d ∧ e = .undetermined) := by
+  unfold filingTimeCompliant
+  by_cases h : 15 ≤ d
+  · cases e <;> simp [h]
+  · cases e <;> simp [h]
+
 /-- 紧急情形下第17条第1款、第2款不设备案时间终点：任意相对日（含开展后）时间要求成立。
 防误报；不作为缺陷入库；待法学复核。 -/
 theorem emergency_no_time_limit (d : Int) :
@@ -194,6 +220,46 @@ theorem temporaryFilingCompliant_iff (f : TemporaryFilingFacts) :
       f.filingFiled = .established ∧ f.materialsComplete = .established := by
   unfold temporaryFilingCompliant
   exact all4_eq_established_iff _ _ _ _
+
+/-- 全三态封闭：综合备案合规在四项均成立时成立；任一项否定时否定；四项均非否定且至少一项待定时
+待定。任一分量（审批、时间、已备案、材料）漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem temporaryFilingCompliant_three_state (f : TemporaryFilingFacts) :
+    (temporaryFilingCompliant f = .established ↔
+      f.approvalHandled = .established ∧
+      filingTimeCompliant f.emergency f.daysBeforeStart = .established ∧
+      f.filingFiled = .established ∧ f.materialsComplete = .established) ∧
+    (temporaryFilingCompliant f = .negated ↔
+      f.approvalHandled = .negated ∨
+      filingTimeCompliant f.emergency f.daysBeforeStart = .negated ∨
+      f.filingFiled = .negated ∨ f.materialsComplete = .negated) ∧
+    (temporaryFilingCompliant f = .undetermined ↔
+      f.approvalHandled ≠ .negated ∧
+      filingTimeCompliant f.emergency f.daysBeforeStart ≠ .negated ∧
+      f.filingFiled ≠ .negated ∧ f.materialsComplete ≠ .negated ∧
+      (f.approvalHandled = .undetermined ∨
+        filingTimeCompliant f.emergency f.daysBeforeStart = .undetermined ∨
+        f.filingFiled = .undetermined ∨ f.materialsComplete = .undetermined)) := by
+  unfold temporaryFilingCompliant
+  exact ⟨all4_eq_established_iff _ _ _ _, all4_eq_negated_iff _ _ _ _,
+    all4_eq_undetermined_iff _ _ _ _⟩
+
+/-- 全三态封闭：备案义务触发状态的两项三值分解。任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem temporaryFilingObligation_three_state (f : TemporaryActivityFacts) :
+    (temporaryFilingObligation f = .established ↔
+      f.hasRepresentativeOffice = .negated ∧
+      f.conductsTemporaryActivity = .established) ∧
+    (temporaryFilingObligation f = .negated ↔
+      f.hasRepresentativeOffice = .established ∨
+      f.conductsTemporaryActivity = .negated) ∧
+    (temporaryFilingObligation f = .undetermined ↔
+      f.hasRepresentativeOffice ≠ .established ∧
+      f.conductsTemporaryActivity ≠ .negated ∧
+      (f.hasRepresentativeOffice = .undetermined ∨
+        f.conductsTemporaryActivity = .undetermined)) := by
+  rcases f with ⟨no, act⟩
+  cases no <;> cases act <;> decide
 
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem temporaryFilingObligation_iff (f : TemporaryActivityFacts) :
@@ -211,6 +277,19 @@ theorem unfiledProhibitionApplies_iff (noOffice filed : FactStatus) :
   unfold unfiledProhibitionApplies
   rw [all2_eq_established_iff]
   simp [not_eq_established_iff]
+
+/-- 全三态封闭：第9条第2款禁止触发状态的「未登记代表机构」与「未备案」两项三值分解。
+任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem unfiledProhibitionApplies_three_state (noOffice filed : FactStatus) :
+    (unfiledProhibitionApplies noOffice filed = .established ↔
+      noOffice = .established ∧ filed = .negated) ∧
+    (unfiledProhibitionApplies noOffice filed = .negated ↔
+      noOffice = .negated ∨ filed = .established) ∧
+    (unfiledProhibitionApplies noOffice filed = .undetermined ↔
+      noOffice ≠ .negated ∧ filed ≠ .established ∧
+      (noOffice = .undetermined ∨ filed = .undetermined)) := by
+  cases noOffice <;> cases filed <;> decide
 
 /-- 紧急情形下即使时间要求不构成障碍，未备案仍触发第9条第2款禁止状态，
 第17条的备案义务并未解除；紧急活动未备案时综合备案合规状态为否定。
@@ -263,6 +342,20 @@ theorem extensionRefilingCompliant_iff (e r : FactStatus) :
   rw [or_eq_established_iff]
   simp [not_eq_established_iff]
 
+/-- 全三态封闭：第17条第3款「延长须重新备案」的「是否延长」「是否重新备案」两项三值分解。
+任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem extensionRefilingCompliant_three_state (e r : FactStatus) :
+    (extensionRefilingCompliant e r = .established ↔
+      e = .negated ∨ r = .established) ∧
+    (extensionRefilingCompliant e r = .negated ↔
+      e = .established ∧ r = .negated) ∧
+    (extensionRefilingCompliant e r = .undetermined ↔
+      ¬ (e = .negated ∨ r = .established) ∧
+      ¬ (e = .established ∧ r = .negated)) := by
+  unfold extensionRefilingCompliant
+  cases e <;> cases r <;> decide
+
 /-- 第17条第4款义务触发事实：在备案临时活动域内，登记管理机关认定不符合第5条即触发
 及时通知中方合作单位停止活动的义务；通知发出与及时性另行检验履行。 -/
 @[legal_model] structure StopMechanismFacts where
@@ -298,6 +391,20 @@ theorem stopMechanismTriggered_iff (f : StopMechanismFacts) :
   unfold stopMechanismTriggered
   exact all2_eq_established_iff _ _
 
+/-- 全三态封闭：第17条第4款义务触发状态的「已备案活动」与「认定不符合第5条」两项三值分解。
+任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem stopMechanismTriggered_three_state (f : StopMechanismFacts) :
+    (stopMechanismTriggered f = .established ↔
+      f.filedTemporaryActivity = .established ∧ f.findingViolatesArt5 = .established) ∧
+    (stopMechanismTriggered f = .negated ↔
+      f.filedTemporaryActivity = .negated ∨ f.findingViolatesArt5 = .negated) ∧
+    (stopMechanismTriggered f = .undetermined ↔
+      f.filedTemporaryActivity ≠ .negated ∧ f.findingViolatesArt5 ≠ .negated ∧
+       (f.filedTemporaryActivity = .undetermined ∨ f.findingViolatesArt5 = .undetermined)) := by
+  rcases f with ⟨ft, fa, ns, nt⟩
+  cases ft <;> cases fa <;> cases ns <;> cases nt <;> decide
+
 /-- 防误报；不作为缺陷入库；待法学复核。
 义务触发后，已发出通知且通知及时才构成履行合规。 -/
 theorem stopMechanismCompliant_iff (f : StopMechanismFacts) :
@@ -308,6 +415,26 @@ theorem stopMechanismCompliant_iff (f : StopMechanismFacts) :
       f.notificationTimely = .established := by
   unfold stopMechanismCompliant
   exact all4_eq_established_iff _ _ _ _
+
+/-- 全三态封闭：第17条第4款履行合规的四项（已备案、认定不符合、已通知、及时）三值分解。
+任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem stopMechanismCompliant_three_state (f : StopMechanismFacts) :
+    (stopMechanismCompliant f = .established ↔
+      f.filedTemporaryActivity = .established ∧
+      f.findingViolatesArt5 = .established ∧
+      f.notificationSent = .established ∧ f.notificationTimely = .established) ∧
+    (stopMechanismCompliant f = .negated ↔
+      f.filedTemporaryActivity = .negated ∨ f.findingViolatesArt5 = .negated ∨
+      f.notificationSent = .negated ∨ f.notificationTimely = .negated) ∧
+    (stopMechanismCompliant f = .undetermined ↔
+      f.filedTemporaryActivity ≠ .negated ∧ f.findingViolatesArt5 ≠ .negated ∧
+      f.notificationSent ≠ .negated ∧ f.notificationTimely ≠ .negated ∧
+      (f.filedTemporaryActivity = .undetermined ∨ f.findingViolatesArt5 = .undetermined ∨
+        f.notificationSent = .undetermined ∨ f.notificationTimely = .undetermined)) := by
+  unfold stopMechanismCompliant
+  exact ⟨all4_eq_established_iff _ _ _ _, all4_eq_negated_iff _ _ _ _,
+    all4_eq_undetermined_iff _ _ _ _⟩
 
 /-- 合成对照：第17条期限12个月可过、13个月越界；延长未重新备案时否定；
 紧急活动时间要求成立而缺备案时综合状态否定。
@@ -400,6 +527,16 @@ theorem approvedNameUsed_iff (f u : FactStatus) :
   unfold approvedNameUsed
   exact all2_eq_established_iff _ _
 
+/-- 全三态封闭：第30条第1款「以经备案名称开展」的「名称已备案」与「实际使用」两项三值分解。
+任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem approvedNameUsed_three_state (f u : FactStatus) :
+    (approvedNameUsed f u = .established ↔ f = .established ∧ u = .established) ∧
+    (approvedNameUsed f u = .negated ↔ f = .negated ∨ u = .negated) ∧
+    (approvedNameUsed f u = .undetermined ↔
+      f ≠ .negated ∧ u ≠ .negated ∧ (f = .undetermined ∨ u = .undetermined)) := by
+  cases f <;> cases u <;> decide
+
 /-- 防误报；不作为缺陷入库；待法学复核。 -/
 theorem postActivityReportCompliant_iff (r : FactStatus) (d : Nat) :
     postActivityReportCompliant r d = .established ↔
@@ -407,6 +544,21 @@ theorem postActivityReportCompliant_iff (r : FactStatus) (d : Nat) :
   unfold postActivityReportCompliant
   rw [all2_eq_established_iff]
   simp [ofBool_decide_iff]
+
+/-- 全三态封闭：第30条第2款「三十日内书面报告」的「已报送」与「三十日内」两项三值分解；
+三十日端点计入，三十一日（即超出三十日，`¬ d ≤ 30`）为否定。任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem postActivityReportCompliant_three_state (r : FactStatus) (d : Nat) :
+    (postActivityReportCompliant r d = .established ↔ r = .established ∧ d ≤ 30) ∧
+    (postActivityReportCompliant r d = .negated ↔ r = .negated ∨ ¬ d ≤ 30) ∧
+    (postActivityReportCompliant r d = .undetermined ↔
+      r = .undetermined ∧ d ≤ 30) := by
+  unfold postActivityReportCompliant
+  by_cases h : d ≤ 30
+  · simp only [FactStatus.all, FactStatus.ofBool, h, decide_true] at *
+    cases r <;> decide
+  · simp only [FactStatus.all, FactStatus.ofBool, h, decide_false] at *
+    cases r <;> decide
 
 /-- 第30条活动结束后报告不替代第17条备案：紧急情形未备案时，即使活动后三十日内报告合规，
 第17条综合备案状态仍为否定。
@@ -429,6 +581,18 @@ theorem chineseEntityAcceptanceProhibited_iff (l a : FactStatus) :
   unfold chineseEntityAcceptanceProhibited
   rw [all2_eq_established_iff]
   simp [not_eq_established_iff]
+
+/-- 全三态封闭：第32条接受禁止触发状态的「已登记/备案」与「接受」两项三值分解。
+任一分量漂移都会使本定理失败。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem chineseEntityAcceptanceProhibited_three_state (l a : FactStatus) :
+    (chineseEntityAcceptanceProhibited l a = .established ↔
+      l = .negated ∧ a = .established) ∧
+    (chineseEntityAcceptanceProhibited l a = .negated ↔
+      l = .established ∨ a = .negated) ∧
+    (chineseEntityAcceptanceProhibited l a = .undetermined ↔
+      l ≠ .established ∧ a ≠ .negated ∧ (l = .undetermined ∨ a = .undetermined)) := by
+  cases l <;> cases a <;> decide
 
 /-- 合成对照：报告30日端点计入、31日否定；未登记或备案时境内主体接受行为禁止成立。
 防误报；不作为缺陷入库；待法学复核。 -/
@@ -499,8 +663,41 @@ def promptEmergencyCandidate : Interpretation.Candidate EmergencyFilingCase wher
   applies := fun _ => True
   holds := fun c => promptEmergencyTimingAccepted c = true
 
-/-- 两项候选均不进入现行规则集；仅在紧急、已备案且仅活动结束后才备案时，
-严格文义认为时间要求满足而尽快备案候选认为不满足。
+/-- 两候选的关键差别只在「仅活动结束后才备案」（`filedOnlyAfterEnd`）一项，其余分量（紧急、
+已备案）在两者中方向一致：候选词义锁点。两候选均不进入现行规则集。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem emergencyCandidates_lock (c : EmergencyFilingCase) :
+    (literalEmergencyTimingAccepted c = true ↔
+      c.emergency = true ∧ c.filingFiled = true) ∧
+    (promptEmergencyTimingAccepted c = true ↔
+      c.emergency = true ∧ c.filingFiled = true ∧ c.filedOnlyAfterEnd = false) := by
+  rcases c with ⟨e, f, r⟩
+  cases e <;> cases f <;> cases r <;> decide
+
+/-- 同一情形 `c` 上两候选「逐点差异」：当且仅当紧急、已备案、且仅在活动结束后才备案时，
+严格文义接受而尽快备案候选拒绝；其余情形两者结论相同。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem emergencyCandidates_difference_iff (c : EmergencyFilingCase) :
+    (literalEmergencyTimingAccepted c = true ∧
+        promptEmergencyTimingAccepted c = false) ↔
+      c.emergency = true ∧ c.filingFiled = true ∧ c.filedOnlyAfterEnd = true := by
+  rcases c with ⟨e, f, r⟩
+  cases e <;> cases f <;> cases r <;> decide
+
+/-- 两候选「都不允许用未备案代替备案」：紧急但从未备案时，两候选均不接受。
+防误报；不作为缺陷入库；待法学复核。 -/
+theorem emergencyCandidates_both_reject_unfiled (c : EmergencyFilingCase)
+    (he : c.emergency = true) (hf : c.filingFiled = false) :
+    literalEmergencyTimingAccepted c = false ∧
+      promptEmergencyTimingAccepted c = false := by
+  obtain ⟨e, f, r⟩ := c
+  simp only at he hf
+  subst he hf
+  cases r <;> decide
+
+/-- 两候选均不进入现行规则集；分歧存在当且仅当存在一个紧急、已备案且仅在活动结束后才备案的
+见证情形。分歧方向固定为「严格文义接受、尽快备案拒绝」，与逐点差异定理一致；两候选在
+紧急且未备案时一致拒绝，皆不许以未备案代替备案。
 防误报；不作为缺陷入库；待法学复核。 -/
 theorem emergency_candidates_disagree_iff :
     literalEmergencyCandidate.isCurrent = false ∧
