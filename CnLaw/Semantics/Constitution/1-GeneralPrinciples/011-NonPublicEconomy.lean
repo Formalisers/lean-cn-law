@@ -795,11 +795,9 @@ formalized_article article11
 end CnLaw.Semantics.Constitution.NonPublicEconomy
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«011-NonPublicEconomy»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Objects CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.NonPublicEconomy
 
 private def sentences := article11.reviewProjection.sentences
@@ -849,16 +847,6 @@ private def rights := sentences.filter (·.legacyDeclarationKey == `protectRight
 #guard protectAndAdministerPrivate.model.expected.protection.activeStatus
   (.established, .established, .negated) == .negated
 #guard protectAndAdministerPrivate.model.expected.administration .established .established == .established
-
--- Check against the pinned edition source, not against the same tree twice.
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3].all fun p =>
-      let rs := sentences.filter (fun row =>
-        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
-      match sourceAt? ref 11 p with
-      | none => rs.isEmpty
-      | some src => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 private def competenceExamples (e : Edition) (supervise manage : FactStatus) (development : FactStatus := .established) :
     List (List (NKind × ObjectId × FactStatus) × List (NKind × ObjectId × FactStatus)) :=

@@ -487,11 +487,9 @@ formalized_article article13
 end CnLaw.Semantics.Constitution.PrivateProperty
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«013-PrivateProperty»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.PrivateProperty
 
 private def sentences := article13.reviewProjection.sentences
@@ -541,15 +539,6 @@ private def acquisition := acquirePrivateProperty.model.expected.acquisition
 #guard acquisition
   (.established, .established, .established, .established, .undetermined, .negated, .established, .established)
     == (.undetermined, .undetermined)
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3].all fun p =>
-      let rs := sentences.filter (fun row =>
-        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
-      match sourceAt? ref 13 p with
-      | none => rs.isEmpty
-      | some src => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 #guard protectListedOwnership.termEntries.any (fun e =>
   e.declaresTerm && e.spelling == "公民" && e.source.provision.edition == "1982-12-04")

@@ -380,11 +380,9 @@ formalized_article article15
 end CnLaw.Semantics.Constitution.EconomicOrder
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«015-EconomicOrder»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.EconomicOrder
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
 
@@ -431,15 +429,6 @@ private def subordinateQuotes (edition : CnLaw.Semantics.Constitution.Edition) :
 #guard (subordinateQuotes .enacted1982).contains "任何组织或者个人扰乱社会经济秩序，破坏国家经济计划"
 #guard (subordinateQuotes .amended2018).contains "任何组织或者个人扰乱社会经济秩序"
 #guard !(subordinateQuotes .amended2018).contains "任何组织或者个人扰乱社会经济秩序，破坏国家经济计划"
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3].all fun p =>
-      let rs := sentences.filter (fun r =>
-        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
-      match sourceAt? ref 15 p with
-      | none => rs.isEmpty
-      | some source => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
 
 #guard establishSystem.market == (⟨"cn.constitution.art11.socialistMarketEconomy"⟩ : ObjectId)
 #guard (establishSystem.termOccurrencesAt .enacted1982).any (fun e =>

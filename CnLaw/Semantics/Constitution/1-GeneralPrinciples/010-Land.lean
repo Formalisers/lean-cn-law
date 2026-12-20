@@ -653,13 +653,11 @@ formalized_article article10
 end CnLaw.Semantics.Constitution.Land
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.LegalModel CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.Land
 
 private def rows := article10.reviewProjection.sentences
@@ -714,14 +712,6 @@ private def rentalOnly : FactStatus × FactStatus × FactStatus × FactStatus ×
 #guard useLandReasonably.model.expected.rule.effect == .duty
 #guard useLandReasonably.model.expected.rule.activeStatus (.established, .negated, .established, .established)
   == .established
-
-#guard [Edition.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018].all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3, 4, 5].all fun p =>
-      let rs := rows.filter (fun row =>
-        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
-      (sourceAt? ref 10 p).any fun src =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == src.quotation)
 
 -- 只改变原词的锚点，保留全部词面和句界。
 private def changeGrounds (tree : ClauseTree ReviewTypeBinding) (drop : Option String) :

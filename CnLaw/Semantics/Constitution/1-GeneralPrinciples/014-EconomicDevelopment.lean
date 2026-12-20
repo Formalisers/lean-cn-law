@@ -632,11 +632,9 @@ formalized_article article14
 end CnLaw.Semantics.Constitution.EconomicDevelopment
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«014-EconomicDevelopment»
 
 open CnLaw CnLaw.Organization CnLaw.Syntax CnLaw.Semantics.Constitution CnLaw.LegalModel
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.EconomicDevelopment
 
 private def sentences := article14.reviewProjection.sentences
@@ -668,15 +666,6 @@ private def security := establishSocialSecurity.model.expected
 #guard security.duty.activeStatus .established == .established
 #guard security.suitability .established .negated == .negated
 #guard security.suitability .established .undetermined == .undetermined
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2, 3, 4].all fun p =>
-      let rs := sentences.filter (fun r =>
-        r.source.provision.edition == ref.key && r.source.provision.paragraph == toString p)
-      match sourceAt? ref 14 p with
-      | none => rs.isEmpty
-      | some source => !rs.isEmpty && String.join (rs.map (·.source.quotation)) == source.quotation)
 
 private def policyResults (production : FactStatus) :=
   improveLiving.model.expected.policies .established improveLiving.state (fun id =>

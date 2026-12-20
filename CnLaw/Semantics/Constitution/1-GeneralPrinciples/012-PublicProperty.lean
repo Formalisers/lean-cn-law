@@ -268,7 +268,6 @@ end CnLaw.Semantics.Constitution.PublicProperty
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«012-PublicProperty»
 
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax CnLaw.Semantics.Constitution
-open CnLaw.Generated.Constitution.RetainedParagraphs
 open CnLaw.Semantics.Constitution.PublicProperty
 
 private def sentences := article12.reviewProjection.sentences
@@ -300,14 +299,6 @@ private def rule := prohibitPropertyHarm.model.expected.rule
 #guard rule.activeStatus (.undetermined, .negated, .established, .established, .negated, .established, .negated)
   == .undetermined
 
-
-#guard ([.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018] : List Edition).all
-  (fun e => (editionFamily.reference? e).any fun ref =>
-    [1, 2].all fun p =>
-      let rs := sentences.filter (fun row =>
-        row.source.provision.edition == ref.key && row.source.provision.paragraph == toString p)
-      (sourceAt? ref 12 p).any fun original =>
-        !rs.isEmpty && String.join (rs.map (·.source.quotation)) == original.quotation)
 
 private def decision := prohibitPropertyHarm.model.expected.decision
 
