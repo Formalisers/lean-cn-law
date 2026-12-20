@@ -104,7 +104,7 @@ class NormReviewQuestionTests(unittest.TestCase):
         # Use real changed bytes, not a mocked read of the old metadata path.
         files = [self.card, self.packet["proof"], "scripts/norm_verify_witnesses.lean",
                  "scripts/norm_verify_registrations.json",
-                 "scripts/tests/fixtures/norm_verify_required_regressions.json",
+                 "data/norm_verify_required_regressions.json",
                  "CnLaw/Generated/NormVerify.lean", "CnLaw/Generated/Constitution/NormVerify.lean",
                  path, index]
         for layer in ("N", "S"):
