@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.StateInstitutions.Organizations
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
@@ -21,7 +20,7 @@ formalized_article article63
   retained_from .enacted1982
   where
   -- AI 层级原文：句子｜全国人民代表大会有权罢免下列人员：（一）中华人民共和国主席、副主席；（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；（三）中央军事委员会主席和中央军事委员会其他组成人员；（四）国家监察委员会主任；最高人民法院院长；最高人民检察院检察长。
-  | S removals source
+  | S removals source 63 "1"
       ({ conclusion := "全国人大有权罢免本版所列人员。"
          scopeNote := "各项继承同一个罢免行为；本条不判断某次罢免的效力。"
          value := Personnel.deriveRemovalAuthority congress authorityMode removeAction offices })
@@ -168,37 +167,25 @@ end CnLaw.Semantics.Constitution.CongressRemoval
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»
-import CnLawNormVerify.ConstitutionCongressPersonnel
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel
 import CnLawNational.N.Constitution.S001.Part002
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution CnLaw.Semantics.Constitution.CongressRemoval
 open CnLaw.Semantics.OrganizationAuthority
-open CnLaw.Generated.Constitution.RetainedParagraphs
 
 private def editions63 : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
-private def archivedItems63 (ref : CnLaw.Edition.Reference) :=
-  ((sentenceIndex.rows.find? (·.1 == (.ordinary 63 : ArticleId))).map Prod.snd).getD []
-    |>.filterMap fun (quote, _) => (uniqueSentenceSource? ref (.ordinary 63) quote).filter
-      (·.provision.paragraph.startsWith "1.")
 private def rows63 := article63.reviewProjection.sentences
 #guard rows63.length == 6
 #guard editions63.all fun edition =>
   (editionFamily.reference? edition).any fun ref =>
     let rows := rows63.filter (·.source.provision.edition == ref.key)
-    let items := archivedItems63 ref
-    let length := if edition == .amended2018 then 6 else 5
-    rows.length == 1 && items.map (·.provision.paragraph) ==
-        (List.range length).map (fun i => s!"1.{i+1}") &&
-      rows.all fun row =>
-        let groups := row.tree.subtrees.map (fun n => n.children.map (String.join ∘ Tree.tokens))
-        row.source.provision.paragraph == "1" &&
-          (sourceAt? ref 63 1).any (·.quotation == row.source.quotation) &&
-          groups.contains ["全国人民代表大会","有权罢免下列人员：" ++ String.join (items.map (·.quotation))] &&
-          groups.contains (items.map (·.quotation)) &&
-          groups.contains ["中央军事委员会主席","和","中央军事委员会其他组成人员"] &&
-          (items.any (·.quotation == "（四）国家监察委员会主任；") == (edition == .amended2018))
+    rows.length == 1 && rows.all fun row =>
+      let groups := row.tree.subtrees.map (fun n => n.children.map (String.join ∘ Tree.tokens))
+      row.source.provision.paragraph == "1" &&
+        groups.contains ["中央军事委员会主席","和","中央军事委员会其他组成人员"]
+
 
 private def offices63 : List (List Personnel.Office) :=
   [[.president,.vicePresident],

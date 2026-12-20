@@ -63,16 +63,18 @@ set_option maxHeartbeats 9000000 in
       | throw (IO.userError s!"Article {{number}} has invalid or duplicate sentence sources")
     if sources.isEmpty then
       throw (IO.userError s!"Article {{number}} has no formal sentence source")
-    for sentence in sources do
+    for (sentence, projected) in sources.zip article.sentences do
       let provision := sentence.source.provision
       let position := sentence.address
       unless provision.law == .registered "cn_01_001" &&
           provision.article == .ordinary number do
         throw (IO.userError s!"Article {{number}} has a foreign sentence source at {{position}}")
+      let printedGroups := projected.tree.subtrees.map fun node =>
+        node.children.map (String.join ∘ Tree.tokens)
       rows := rows.push (Json.mkObj [
         ("article", toJson number), ("edition", toJson provision.edition),
         ("paragraph", toJson provision.paragraph), ("ordinal", toJson sentence.ordinal),
-        ("quotation", toJson sentence.source.quotation)])
+        ("quotation", toJson sentence.source.quotation), ("item_groups", toJson printedGroups)])
   IO.println (toJson rows).compress
 """
     command = ["lake", "env", "lean", "--stdin"]
@@ -80,19 +82,24 @@ set_option maxHeartbeats 9000000 in
         command = lean_cmd("lake env lean --stdin")
     completed = subprocess.run(
         command, cwd=ROOT, input=driver, stdout=subprocess.PIPE,
-        text=True, encoding="utf-8", check=True,
+        text=True, encoding="utf-8", check=False,
     )
+    if completed.returncode:
+        raise ValueError(f"Cannot export declared sources ({completed.returncode}): {completed.stdout.strip()}")
     return json.loads(completed.stdout)
 
 
 def verify_positions(rows, projects) -> tuple[int, int]:
     formal = defaultdict(dict)
+    formal_items = {}
     for row in rows:
         key = row["article"], row["edition"], row["paragraph"]
         ordinal = row["ordinal"]
         if ordinal in formal[key]:
             raise ValueError(f"Duplicate declared sentence address {key}[{ordinal}]")
         formal[key][ordinal] = row["quotation"]
+        if "item_groups" in row:
+            formal_items[key, ordinal] = row["item_groups"]
 
     expected = set()
     for article in projects:
@@ -109,6 +116,11 @@ def verify_positions(rows, projects) -> tuple[int, int]:
                     positions = sorted(set(actual) | set(wanted))
                     mismatches = [number for number in positions if actual.get(number) != wanted.get(number)]
                     raise ValueError(f"Source mismatch at {key}, sentence positions {mismatches}")
+            if items := edition.get("printed_items"):
+                key = (article, edition["edition"], "1")
+                groups = formal_items.get((key, 1), [])
+                if groups.count(items) != 1:
+                    raise ValueError(f"Numbered items at {key}[1] do not match a unique formal child group")
     if extra := set(formal) - expected:
         raise ValueError(f"Unexpected formal sentence parents: {sorted(extra)}")
     return len(formal), len(rows)

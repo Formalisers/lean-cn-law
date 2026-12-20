@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
@@ -630,9 +629,9 @@ end CnLaw.Semantics.Constitution.CongressPowers
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»
-import CnLawNormVerify.ConstitutionLegislativePowers
-import CnLawNormVerify.ConstitutionCongressPersonnel
-import CnLawNormVerify.ConstitutionListedPowers
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers
 
 open CnLaw CnLaw.Objects CnLaw.Organization CnLaw.Syntax
 open CnLaw.Semantics.Constitution CnLaw.Semantics.Constitution.CongressPowers
@@ -641,26 +640,13 @@ open CnLaw.Semantics.OrganizationAuthority
 private def editions62 : List Edition :=
   [.enacted1982,.amended1988,.amended1993,.amended1999,.amended2004,.amended2018]
 private def returns62 := article62.reviewProjection.sentences
-private def sources62 (ref : CnLaw.Edition.Reference) :=
-  CnLaw.Generated.Constitution.RetainedParagraphs.sentenceIndex.rows
-    |>.find? (·.1 == (.ordinary 62 : ArticleId))
-    |>.map Prod.snd |>.getD []
-    |>.filterMap fun (quote, _) =>
-      (CnLaw.Generated.Constitution.RetainedParagraphs.uniqueSentenceSource? ref (.ordinary 62) quote).filter
-        (·.provision.paragraph.startsWith "1.")
-
 #guard returns62.length == 6
 #guard editions62.all fun edition =>
   (editionFamily.reference? edition).any fun ref =>
     let rows := returns62.filter (·.source.provision.edition == ref.key)
-    let archived := sources62 ref
     rows.length == 1 && rows.all fun row =>
       let groups := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
       row.source.provision.paragraph == "1" &&
-      (CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt? ref 62 1).any
-        (·.quotation == row.source.quotation) &&
-      groups.contains (archived.map (·.quotation)) &&
-      groups.contains ["全国人民代表大会","行使下列职权：" ++ String.join (archived.map (·.quotation))] &&
       groups.contains ["（五）","根据中华人民共和国主席的提名，决定国务院总理的人选","；",
         "根据国务院总理的提名，决定国务院副总理、国务委员、各部部长、各委员会主任、审计长、秘书长的人选","；"] &&
       groups.contains ["（六）","选举中央军事委员会主席","；",
