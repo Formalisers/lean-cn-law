@@ -1263,6 +1263,11 @@ class NormVerifyShardingTest(unittest.TestCase):
         for label, snippet, expected_leaves in (
             ("open_ctor_dyn", open_ctor_dyn, all_leaves),
             ("ref_record_dyn", ref_record_dyn, all_leaves),
+            ("ref_pun", "import CnLaw.Kernel.Edition\n"
+             "def mkRef (instrument key : String) : CnLaw.Edition.Reference := { instrument, key }\n", all_leaves),
+            ("ref_concat_layout", "import CnLaw.Kernel.Edition\n"
+             'def mkRef (s k : String) : CnLaw.Edition.Reference :=\n'
+             '  { instrument := "cn_04_"\n       ++ s\n    key := k }\n', all_leaves),
             ("open_ctor_lit", open_ctor_lit, ["CnLaw.Generated.Administrative.S026.NormVerify"]),
             ("ref_record_lit", ref_record_lit, ["CnLaw.Generated.Administrative.S026.NormVerify"]),
         ):

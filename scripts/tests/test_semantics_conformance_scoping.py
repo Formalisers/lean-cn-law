@@ -555,6 +555,7 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
                 "def mkRef (s k : String) : CnLaw.Edition.Reference :=\n"
                 "  { instrument := s, key := k }\n"
             )
+            ref_pun = "import CnLaw.Kernel.Edition\ndef mkRef (instrument key : String) : CnLaw.Edition.Reference "
             ref_where_code = (
                 "import CnLaw.Kernel.Edition\n"
                 "def mkRef (s k : String) : CnLaw.Edition.Reference where\n"
@@ -575,6 +576,13 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
             for mod_tail, snippet in (
                 ("OpenCtorDyn", open_ctor_code),
                 ("RefRecordDyn", ref_record_code),
+                ("RefPun", ref_pun + ":= { instrument, key }\n"),
+                ("RefPunLast", ref_pun + ":= { key, instrument }\n"),
+                ("RefPunLayout", ref_pun + ":=\n  { key := key\n    instrument }\n"),
+                ("RefPunWhere", ref_pun + "where\n  instrument\n  key\n"),
+                ("RefPunUpdate", "import CnLaw.Kernel.Edition\n"
+                 "def upd (r : CnLaw.Edition.Reference) (instrument : String) := { r with instrument }\n"),
+                ("RefConcatLayout", ref_pun + ':=\n  { instrument := "cn_04_"\n       ++ instrument\n    key := key }\n'),
                 ("RefWhereDyn", ref_where_code),
                 ("RefConcatDyn", ref_concat_code),
                 ("OpenEditionAnonDyn", open_edition_anon_code),
@@ -621,6 +629,9 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
             for mod_tail, snippet in (
                 ("OpenCtorLit", open_ctor_lit),
                 ("RefRecordLit", ref_record_lit),
+                ("RefExampleText", ref_record_lit + 'def note := "{ instrument, key }"\n'),
+                ("RefAnonSpaced", 'import CnLaw.Kernel.Edition\ndef okRef : CnLaw.Edition.Reference := ⟨ "cn_04_026", "v" ⟩\n'),
+                ("RefOpenSpaced", 'import CnLaw.Kernel.Edition\nopen CnLaw.Edition\ndef okRef : Reference := ⟨ "cn_04_026", "v" ⟩\n'),
                 ("CommentedDyn", commented_dyn),
             ):
                 with self.subTest(literal_form=mod_tail):

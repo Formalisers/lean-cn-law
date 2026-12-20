@@ -1029,7 +1029,7 @@ _NON_LITERAL_REGISTERED_PATTERNS = (
     re.compile(r'(?:CnLaw\.Edition\.|Edition\.)?(?:Reference|Version|Family)\.mk\b(?!\s*")'),
     re.compile(
         r':\s*(?:CnLaw\.)?Edition\.(?:Reference|Version|Family)\b(?:\s+[A-Za-z0-9_.\(\)]+)*\s*:=\s*'
-        r'(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*(?:⟨\s*(?!(?:"(?:\\.|[^"\\\r\n])*"\s*,))|\.mk\b(?!\s*"))'
+        r'(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*(?:⟨(?!\s*(?:"(?:\\.|[^"\\\r\n])*"\s*,))|\.mk\b(?!\s*"))'
     ),
     re.compile(
         r':\s*(?:CnLaw\.)?Edition\.(?:Reference|Version|Family)\b(?:\s+[A-Za-z0-9_.\(\)]+)*\s*:=\s*by\b'
@@ -1057,12 +1057,18 @@ _BARE_REGISTERED_NON_LITERAL_RE = re.compile(r'(?<![\w.])registered\b(?!\s*")')
 _BARE_MK_NON_LITERAL_RE = re.compile(r'(?<![\w.])mk\b(?!\s*")')
 _BARE_REF_ANON_NON_LITERAL_RE = re.compile(
     r':\s*(?:Reference|Version|Family)\b(?:\s+[A-Za-z0-9_.\(\)]+)*\s*:=\s*'
-    r'(?:(?:(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*(?:⟨\s*(?!(?:"(?:\\.|[^"\\\r\n])*"\s*,))|\.mk\b(?!\s*")))'
+    r'(?:(?:(?:by\s+)?(?:(?:exact|refine)\s+)?(?:\(\s*)*(?:⟨(?!\s*(?:"(?:\\.|[^"\\\r\n])*"\s*,))|\.mk\b(?!\s*")))'
     r'|(?:by\b(?!\s+(?:exact|refine)\s+(?:\(\s*)*(?:⟨\s*"(?:\\.|[^"\\\r\n])*"\s*,|\{[^}]*\binstrument\s*:=\s*"(?:\\.|[^"\\\r\n])*"\s*[,;}\n]|\.?mk\s+"))))'
 )
 _EDITION_INSTRUMENT_CONTEXT_RE = re.compile(
     r"\b(?:Edition|Reference|Version|Family|legal_edition_family)\b"
 )
+# Lean permits field shorthand in brace literals, record updates and layout
+# blocks. A bare field selects a variable, even when no ":=" occurs.
+_INSTRUMENT_PUN_RE = re.compile(
+    r"(?:[{,]|\bwith\b|\bwhere\b|\n)[ \t]*instrument[ \t]*(?=[,}\n]|$)"
+)
+_INSTRUMENT_CONTINUATION_RE = re.compile(r"\n\s*(?:[.+]|\|>)")
 _INSTRUMENT_ASSIGN_RE = re.compile(r"\binstrument\s*:=\s*([^,;}\n]+)")
 _EXACT_STRING_LITERAL_RE = re.compile(r'"(?:\\.|[^"\\\r\n])*"')
 
@@ -1111,7 +1117,14 @@ def has_non_literal_registration(
         if _BARE_MK_NON_LITERAL_RE.search(stripped_opens):
             return True
     if _EDITION_INSTRUMENT_CONTEXT_RE.search(code):
+        # A field example inside a diagnostic string is not a construction.
+        code = _EXACT_STRING_LITERAL_RE.sub('""', code)
+        if _INSTRUMENT_PUN_RE.search(code):
+            return True
         for match in _INSTRUMENT_ASSIGN_RE.finditer(code):
+            # A literal prefix on the first line need not be the whole value.
+            if _INSTRUMENT_CONTINUATION_RE.match(code, match.end()):
+                return True
             rhs = match.group(1).strip()
             if _EXACT_STRING_LITERAL_RE.fullmatch(rhs):
                 continue
