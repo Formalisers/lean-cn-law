@@ -245,7 +245,7 @@ class ScopeClassificationTests(unittest.TestCase, FakeTreeMixin):
                 self.assertTrue(field.strip())
 
     def test_registered_law_tests_do_not_hide_research_artifact_gaps(self) -> None:
-        pilot = "CnLaw/Semantics/Economic/Taxation/Tests/Norm/PilotProvenance.lean"
+        pilot = "tests/fixtures/norm-pilot/NormPilotCheck.lean"
         research = "docs/research/interpretation-impact/Pilot.lean"
         draft = "tests/fixtures/draft-schedule/Replay.lean"
         with tempfile.TemporaryDirectory() as tmp:

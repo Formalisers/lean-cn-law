@@ -174,5 +174,52 @@
         ]
       }
     ]
-  }
+  },
+  "standalone": [
+    {
+      "file": "tests/semantics/RelicEvidence.lean",
+      "tag": "relic-evidence",
+      "replay": false
+    },
+    {
+      "file": "tests/semantics/FisheriesEvidence.lean",
+      "tag": "fisheries-evidence",
+      "replay": false
+    },
+    {
+      "file": "tests/semantics/TourismEvidence.lean",
+      "tag": "tourism-evidence",
+      "replay": false
+    },
+    {
+      "file": "tests/semantics/CreditorRevocationDeadline.lean",
+      "tag": "creditor-revocation",
+      "replay": false
+    },
+    {
+      "file": "tests/semantics/ReviewOutputs.lean",
+      "tag": "review-outputs",
+      "replay": false
+    },
+    {
+      "file": "tests/judgments/PropertyOvercharge.lean",
+      "tag": "property-overcharge",
+      "replay": true
+    },
+    {
+      "file": "tests/fixtures/norm-pilot/NormPilotCheck.lean",
+      "tag": "pilot-provenance",
+      "replay": false
+    },
+    {
+      "file": "tests/semantics/DonationEvidence.lean",
+      "tag": "donation-evidence",
+      "replay": false
+    },
+    {
+      "file": "tests/semantics/FarmerBurdenEvidence.lean",
+      "tag": "farmer-burden",
+      "replay": false
+    }
+  ]
 }

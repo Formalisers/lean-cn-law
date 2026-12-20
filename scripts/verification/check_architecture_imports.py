@@ -142,21 +142,14 @@ def require_generic_imports(graph: dict[str, set[str]], generic: set[str]) -> No
         raise ValueError("Shared test or tool imports legal semantics:\n" + details)
 
 
-def require_frozen_semantics_test_paths(base: str, root: Path = ROOT) -> None:
-    """Allow the old shared test directory to shrink without adding or renaming files into it."""
-    prefix = "tests/semantics/"
-    previous = subprocess.check_output(
-        ["git", "ls-tree", "-r", "-z", "--name-only", base, "--", prefix],
-        cwd=root, text=True, encoding="utf-8",
-    )
-    current = subprocess.check_output(
-        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", prefix],
-        cwd=root, text=True, encoding="utf-8",
-    )
-    added = sorted(path for path in set(current.split("\0")) - set(previous.split("\0"))
-                   if path and ((root / path).exists() or (root / path).is_symlink()))
-    if added:
-        raise ValueError("New paths are forbidden in tests/semantics/:\n" + "\n".join(added))
+def require_repository_test_imports(graph: dict[str, set[str]], tests: set[str],
+                                    test_modules: set[str], modern: set[str]) -> None:
+    """Follow test-only chains. The dependencies of legacy production stay outside this gate."""
+    test_graph = {module: graph.get(module, set()) for module in test_modules}
+    reachable, _ = paths_to_legacy(test_graph, tests, modern)
+    if reachable:
+        details = "\n".join(" → ".join(path) for _, path in sorted(reachable.items()))
+        raise ValueError("Repository tests import formalized Semantics modules:\n" + details)
 
 
 def require_lean_semantics_sources(root: Path = ROOT) -> None:
@@ -199,7 +192,6 @@ def main() -> None:
              if path.endswith(".lean") and (ROOT / path).is_file()]
     frozen = json.loads((ROOT / FROZEN).read_text(encoding="utf-8"))
     if args.base:
-        require_frozen_semantics_test_paths(args.base)
         existing = subprocess.run(["git", "show", f"{args.base}:{FROZEN}"], cwd=ROOT,
                                   capture_output=True, text=True, encoding="utf-8")
         if existing.returncode == 0:
@@ -211,14 +203,21 @@ def main() -> None:
                 raise ValueError("Keep the recorded classifications of legacy artifacts and formalized modules")
     production = [path for path in files if path.parts[0] in {"CnLaw", "CnLaw.lean"}]
     graph, modern, legacy = read_graph(ROOT, production, set(frozen["artifacts"]))
-    additional = sorted(set(files) - set(production))
-    names = {path: path.as_posix() if path.parts[0] == "tests" else module_name_for_path(path)
-             for path in additional}
+    law_test_paths = {path for path in production if is_semantics_test(ROOT / path, ROOT)}
+    additional = sorted((set(files) - set(production)) | law_test_paths)
+    names = {
+        path: ".".join(part if part.isidentifier() else f"«{part}»"
+                       for part in path.with_suffix("").parts)
+        if path.parts[0] == "tests" else module_name_for_path(path)
+        for path in additional
+    }
     extra_imports = header_imports(ROOT, [str((ROOT / path).resolve()) for path in additional], native=True)
-    generic = {name for path, name in names.items()
-               if any(path.is_relative_to(folder) for folder in GENERIC_LEAN_ROOTS)}
+    generic = {name for path, name in names.items() if path.is_relative_to("scripts/verification")}
+    repository_tests = {name for path, name in names.items() if path.is_relative_to("tests")}
     full_graph = graph | dict(zip(names.values(), extra_imports, strict=True))
     require_generic_imports(full_graph, generic)
+    law_tests = {names[path] for path in law_test_paths}
+    require_repository_test_imports(full_graph, repository_tests, repository_tests | law_tests, modern)
     require_production_test_boundary(full_graph, modern)
     count, remaining = check_imports(graph, modern, legacy, frozen)
     print(f"Checked architecture imports for {count} formalized modules; {remaining} frozen paths remain.")

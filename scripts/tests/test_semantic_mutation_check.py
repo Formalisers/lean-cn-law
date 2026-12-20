@@ -449,7 +449,7 @@ class DownstreamDiscoveryTests(unittest.TestCase):
     def test_real_bridge_uses_generated_witness_entry(self) -> None:
         self.assertEqual(
             smc.discover_direct_importers("CnLaw/Semantics/Shared/StatutoryTimePeriodBridge.lean"),
-            ["CnLaw/Semantics/CivilCommercial/Contracts/Tests/Semantics/CreditorRevocationDeadline.lean", "CnLaw/Generated/CivilCommercial/NormVerify.lean"],
+            ["CnLaw/Generated/CivilCommercial/NormVerify.lean", "tests/semantics/CreditorRevocationDeadline.lean"],
         )
 
     def test_fragment_body_is_checked_through_generated_entry(self) -> None:
@@ -517,7 +517,7 @@ class DownstreamDiscoveryTests(unittest.TestCase):
         )
         kernel_importers = smc.discover_direct_importers("CnLaw/Kernel/Organization.lean")
         for owner, module in consumers:
-            consumer = "CnLaw/Semantics/Tests/ReviewOutputs.lean"
+            consumer = "tests/semantics/ReviewOutputs.lean"
             self.assertIn(consumer, smc.discover_direct_importers(f"CnLaw/Semantics/{owner}/{module}.lean"))
             self.assertNotIn(consumer, kernel_importers)
 
@@ -541,7 +541,7 @@ class DownstreamDiscoveryTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             compile_lean.assert_not_called()
             payload = json.loads(out.read_text(encoding="utf-8"))
-            self.assertEqual(payload["downstream_importers"], ["CnLaw/Semantics/CivilCommercial/Contracts/Tests/Semantics/CreditorRevocationDeadline.lean", "CnLaw/Generated/CivilCommercial/NormVerify.lean"])
+            self.assertEqual(payload["downstream_importers"], ["CnLaw/Generated/CivilCommercial/NormVerify.lean", "tests/semantics/CreditorRevocationDeadline.lean"])
             self.assertEqual(payload["downstream_unchecked_sources"], ["scripts/norm_verify_witnesses.lean"])
             self.assertNotIn("baseline_ok", payload)
             self.assertIn("Not compiled independently", stdout.getvalue())

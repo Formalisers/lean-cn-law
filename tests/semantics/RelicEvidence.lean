@@ -1,4 +1,3 @@
--- @audit-tag relic-evidence
 import CnLaw.Semantics.Administrative.CulturalRelics.Discovery
 
 open CnLaw.Organization CnLaw.Semantics.CulturalRelics.Discovery

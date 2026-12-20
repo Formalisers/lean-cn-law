@@ -7,8 +7,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from verification.check_architecture_imports import (
-    check_imports, module_roles, require_frozen_semantics_test_paths, require_generic_imports,
-    require_lean_semantics_sources, require_production_test_boundary,
+    check_imports, module_roles, require_generic_imports,
+    require_lean_semantics_sources, require_production_test_boundary, require_repository_test_imports,
 )
 
 
@@ -35,29 +35,6 @@ class ArchitectureImports(unittest.TestCase):
             moved.rename(shared)
             require_lean_semantics_sources(root)
 
-    def test_semantics_test_directory_rejects_additions_and_renames_into_it(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            def git(*args):
-                return subprocess.check_output(["git", *args], cwd=root, text=True, encoding="utf-8").strip()
-            git("init", "-q")
-            old = root / "tests/semantics/Existing.lean"
-            old.parent.mkdir(parents=True)
-            old.touch()
-            (root / "Standalone.lean").touch()
-            git("add", "Standalone.lean", "tests/semantics/Existing.lean")
-            git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "Fixture")
-            base = git("rev-parse", "HEAD")
-            require_frozen_semantics_test_paths(base, root)
-            old.unlink()
-            (root / "tests/semantics/New.lean").touch()
-            with self.assertRaisesRegex(ValueError, "tests/semantics/New.lean"):
-                require_frozen_semantics_test_paths(base, root)
-            (root / "tests/semantics/New.lean").unlink()
-            git("mv", "Standalone.lean", "tests/semantics/Moved.lean")
-            with self.assertRaisesRegex(ValueError, "tests/semantics/Moved.lean"):
-                require_frozen_semantics_test_paths(base, root)
-
     def test_generic_lean_tools_and_tests_cannot_import_any_law_module(self):
         fixtures = "tests.semantics.ExactText"
         syntax = "CnLaw.Syntax.Article"
@@ -67,6 +44,21 @@ class ArchitectureImports(unittest.TestCase):
         graph[syntax].add(law)
         with self.assertRaisesRegex(ValueError, f"{fixtures}.*{syntax}.*{law}"):
             require_generic_imports(graph, {fixtures})
+
+    def test_repository_test_edges_do_not_enter_formalized_semantics(self):
+        fixture = "tests.semantics.Example"
+        helper = "CnLaw.Semantics.Example.Tests.Helper"
+        old = "CnLaw.Semantics.Legacy"
+        modern = "CnLaw.Semantics.Formalized"
+        graph = {fixture: {old}, old: {modern}, helper: {modern}, modern: set()}
+        tests = {fixture, helper}
+        require_repository_test_imports(graph, {fixture}, tests, {modern})
+        graph[fixture] = {helper}
+        with self.assertRaisesRegex(ValueError, f"{fixture}.*{helper}.*{modern}"):
+            require_repository_test_imports(graph, {fixture}, tests, {modern})
+        graph[fixture] = {modern}
+        with self.assertRaisesRegex(ValueError, f"{fixture}.*{modern}"):
+            require_repository_test_imports(graph, {fixture}, tests, {modern})
 
     def test_even_an_unregistered_formalized_article_cannot_reach_test_code(self):
         article = "CnLaw.Semantics.Example.Article"

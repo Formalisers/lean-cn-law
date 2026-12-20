@@ -1,4 +1,3 @@
--- @audit-tag donation-evidence
 import CnLaw.Semantics.Social.PublicWelfareDonation.AcceptanceAndUse
 
 open CnLaw.Organization CnLaw.Semantics.PublicWelfareDonation

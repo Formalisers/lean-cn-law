@@ -19138,7 +19138,7 @@ The full verification suite compiles the case facts and refund assertions in
 
 ```bash
 lake build CnLaw.Examples.PropertyOvercharge
-lake env lean --run CnLaw/Semantics/CivilCommercial/Contracts/Tests/Judgments/PropertyOvercharge.lean
+lake env lean --run tests/judgments/PropertyOvercharge.lean
 ```
 
 The value of 157440 fen is a published judicial

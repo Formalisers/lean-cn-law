@@ -56,6 +56,13 @@ def registered_audits(tag: str | None = None, *, root: Path = ROOT) -> list[Audi
             raise ValueError(f"Missing audit registration: {path.relative_to(root)}")
         audits.append(Audit(path, header.removeprefix(prefix).strip(), replay=replay))
 
+    registry = root / "scripts/verification/audit_cases.json"
+    if registry.is_file():
+        for row in json.loads(registry.read_text(encoding="utf-8")).get("standalone", ()):
+            path = (root / row["file"]).resolve()
+            if not path.is_relative_to(root / "tests") or path.suffix != ".lean" or not path.is_file():
+                raise ValueError(f"Standalone audit has an invalid test path: {row['file']}")
+            audits.append(Audit(path, row["tag"], replay=row.get("replay", False)))
     if tag is not None:
         audits.extend(registered_embedded_audits(root=root))
         audits = [audit for audit in audits if audit.tag == tag]
