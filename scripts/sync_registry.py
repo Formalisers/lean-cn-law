@@ -138,6 +138,11 @@ def is_advisory_norm_module(path: Path) -> bool:
         return source.readline().strip() == "-- @norm-verify-advisory"
 
 
+def is_semantics_test(path: Path, root: Path) -> bool:
+    semantics = root / "CnLaw" / "Semantics"
+    return path.is_relative_to(semantics) and "Tests" in path.relative_to(semantics).parts[:-1]
+
+
 def discover_cnlaw_modules(root: Path = ROOT) -> list[str]:
     """Return all non-shard Lean modules under CnLaw/ (excluding AxiomAudit) in canonical post-#1248 layer order."""
     cnlaw_dir = root / "CnLaw"
@@ -152,7 +157,8 @@ def discover_cnlaw_modules(root: Path = ROOT) -> list[str]:
     other: list[str] = []
 
     for path in sorted(cnlaw_dir.rglob("*.lean")):
-        if path == cnlaw_dir / "AxiomAudit.lean" or is_advisory_norm_module(path):
+        if (path == cnlaw_dir / "AxiomAudit.lean" or is_advisory_norm_module(path)
+                or is_semantics_test(path, root)):
             continue
         if path.relative_to(cnlaw_dir).parts[0] == "Generated" and SHARD_PART_RE.match(path.name):
             continue
@@ -235,7 +241,7 @@ def validate_semantics_reachability(
                 f"expected one of {', '.join(SEMANTICS_DEPARTMENTS)})"
             )
             continue
-        if is_advisory_norm_module(path):
+        if is_advisory_norm_module(path) or is_semantics_test(path, root):
             continue
         expected_mods.append(module_name_for_path(path.relative_to(root)))
 

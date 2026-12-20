@@ -48,7 +48,7 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 先独立核两版档案，再取两端的完整 `reviewProjection`。明确沿用同一条文时，条号变化不另造对象。原文未变时，`locate_sources` 可用 `RetainedArchive` 明写原条号、目标版键和目标条号，逐版查唯一原文。仅有同文、同号或同一法律的版次范围都不能证明延续。改义另附来源和适用范围，用相应版次的读法验证。合并、拆分本身不传递解释或证明。
 
-跨条回归放在 [ConstitutionSourceRelocation.lean](../../../tests/semantics/constitution/ConstitutionSourceRelocation.lean) 这类已登记的测试中。两端各给 `LineageSide`，包括版次、独立核对的原文列表和投影。按投影顺序给原文，不能拿被测树填预期。仅当核实该版无此条时用 `some []`，缺档用 `none`，检查应失败。条号和句键由各自的树提供。在 `S` 的版次范围之后写 `lineage`。每项依次给本端版次、对端版次、本句的标记。同组各端使用同一事件名和同一关系，各写自己的路径。路径从零起算，空路径选整句。无需导入对端条文。
+跨条回归放在 [ConstitutionSourceRelocation.lean](../../../CnLaw/Semantics/Constitution/Tests/ConstitutionSourceRelocation.lean) 这类已登记的测试中。两端各给 `LineageSide`，包括版次、独立核对的原文列表和投影。按投影顺序给原文，不能拿被测树填预期。仅当核实该版无此条时用 `some []`，缺档用 `none`，检查应失败。条号和句键由各自的树提供。在 `S` 的版次范围之后写 `lineage`。每项依次给本端版次、对端版次、本句的标记。同组各端使用同一事件名和同一关系，各写自己的路径。路径从零起算，空路径选整句。无需导入对端条文。
 
 以下取自测试 `MixedInTree`。旧第七条的「甲」参与合并，「乙」拆到新两条，句号沿用。
 
@@ -60,7 +60,7 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 - 改号且同文同树用 `.retained`，实质修改用 `.revised`，均为一对一。合并用 `.merged`，旧端至少两个，新端一个。拆分用 `.split`，旧端一个，新端至少两个。局部新增在新端用 `.inserted`，删除在旧端用 `.removed`。
 - 用 `LineagePlan.fromTrees? beforeSide afterSide` 对照两版档案。每句都要覆盖，包括未改动的部分。不能同时标父子节点。整个句子新增时别再给 `inserted_from` 重复配一个事件。旧 `article_lineage` 只保留兼容测试，新条文不在宏外写关系表。
-- 构建所导入模块后运行 `lake env lean tests/semantics/constitution/ConstitutionSourceRelocation.lean`。删掉新第十条的拆分端点后，应组不成一对多。另测对端版次错误、重复路径、类型冲突和缺档。仍需用独立清单核查是否漏交整组测试。门禁只检查已接入的回归，不判断法律解释。
+- 构建所导入模块后运行 `lake env lean CnLaw/Semantics/Constitution/Tests/ConstitutionSourceRelocation.lean`。删掉新第十条的拆分端点后，应组不成一对多。另测对端版次错误、重复路径、类型冲突和缺档。仍需用独立清单核查是否漏交整组测试。门禁只检查已接入的回归，不判断法律解释。
 
 ## 查术语的各版出处
 

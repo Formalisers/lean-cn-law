@@ -127,9 +127,9 @@
     {
       "module": "CnLaw.Generated.Constitution.NormVerify",
       "discover_reviewers": [
-        "CnLawNormVerify.ConstitutionCongressPersonnel",
-        "CnLawNormVerify.ConstitutionLegislativePowers",
-        "CnLawNormVerify.ConstitutionListedPowers"
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers"
       ],
       "imports": [
         "CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.LocalLegislation",
@@ -155,11 +155,11 @@
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeLegislation",
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress",
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers",
-        "CnLawNormVerify.ConstitutionListedPowers",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers",
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers",
-        "CnLawNormVerify.ConstitutionLegislativePowers",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers",
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel",
-        "CnLawNormVerify.ConstitutionCongressPersonnel",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel",
         "CnLaw.Kernel.Interpretation",
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm",
         "CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions",
@@ -503,6 +503,7 @@
         "CnLaw.Semantics.Constitution.CommitteeDecisions",
         "CnLaw.Semantics.Constitution.CommitteeDistinctions"
       ],
+      "standalone_witness_file": "CnLaw/Semantics/Constitution/Tests/NormWitnesses.lean",
       "witness_source_projections": {
         "NormSemanticsPilot.LegislativeFixtures": {
           "congressVotingArchiveText": {"text": "corpus/constitution-history/edition-2018.txt"}

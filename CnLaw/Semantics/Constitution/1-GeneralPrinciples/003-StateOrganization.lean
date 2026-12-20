@@ -450,7 +450,7 @@ formalized_article article3
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLawNormVerify.ConstitutionOrganization
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»
 
@@ -909,7 +909,7 @@ private def articleThree := (discover snapshot discovered).filter
   | .aligned [r] => some r.kind
   | _ => none) == [some .purpose, some .procedure, some .procedure, some .purpose]
 
-open CnLawNormVerify.ConstitutionOrganization CnLaw.Objects
+open CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization CnLaw.Objects
 
 private def compatible {α : Type} {model : LegalModel α}
     (aspect : CnLawNormVerify.CheckedAspect.Aspect model ObjectId) (values : List ObjectId) : Bool :=
@@ -971,7 +971,7 @@ private def results (base : Snapshot) (models : List CompiledEffect) :=
   [.differs, .unavailable, .unavailable, .unavailable]
 #guard results addedReading effects == List.replicate 4 .unavailable
 
-open CnLawNormVerify.ConstitutionOrganization
+open CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 
 private def relations : List CompiledRelation := normverify_relational_effects
 

@@ -193,35 +193,9 @@ def read_registered_complete_archive(root: Path, source: dict) -> tuple[dict, by
     return row, read_verified_corpus(root, row)[key]
 
 
-def render_archive_text_pins(manifest: dict) -> str:
-    q = lambda value: json.dumps(value, ensure_ascii=False)
-    rows = []
-    for item in sorted(registered_archived_texts(manifest), key=lambda row: row["local_file"]):
-        locator = PurePosixPath(item["local_file"])
-        rows.append(f"  ({q(PurePosixPath(*locator.parts[1:]).as_posix())}, {q(item['sha256'])})")
-    return (
-        "-- AI: Generated from corpus/manifest.json.\n"
-        "namespace CnLaw.CorpusTextPins\n\n"
-        "def pins : List (String × String) := [\n"
-        + ",\n".join(rows)
-        + "\n]\n\n"
-        "def lookup? (locator : String) : Option String := pins.lookup locator\n\n"
-        "end CnLaw.CorpusTextPins\n"
-    )
-
-
-def sync_archive_text_pins(root: Path, manifest: dict, *, check: bool) -> None:
-    path = root / "CnLaw/Generated/CorpusTextPins.lean"
-    expected = render_archive_text_pins(manifest)
-    if check:
-        if not path.is_file() or path.read_text(encoding="utf-8") != expected:
-            raise ValueError("Archived text pins are out of sync with corpus/manifest.json")
-    else:
-        path.write_text(expected, encoding="utf-8", newline="\n")
-
-
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1]
     manifest = json.loads((root / "corpus/manifest.json").read_text(encoding="utf-8"))
     verify_corpus_inventory(root, manifest)
-    sync_archive_text_pins(root, manifest, check=False)
+    for entry in registered_archived_texts(manifest):
+        read_verified_corpus(root, entry)

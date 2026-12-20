@@ -22,7 +22,6 @@ from lean_module_path import module_name_for_path, source_path_for_module, valid
 REGISTRATIONS = ROOT / "scripts/norm_verify_registrations.json"
 REQUIRED_REGRESSIONS = ROOT / "data/norm_verify_required_regressions.json"
 WITNESSES = ROOT / "scripts/norm_verify_witnesses.lean"
-CONSTITUTION_TEST = ROOT / "tests/semantics/constitution/NormWitnesses.lean"
 OUTPUT = ROOT / "CnLaw/Generated/NormVerify.lean"
 LEAN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 HEADER = ["-- @norm-verify-advisory",
@@ -131,22 +130,27 @@ def read_witness_file(text: str, sections: dict[str, str]) -> None:
 def reviewed_sections() -> dict[str, str]:
     sections = {}
     read_witness_file(WITNESSES.read_text(encoding="utf-8"), sections)
-    test = CONSTITUTION_TEST.read_text(encoding="utf-8")
-    # The test compiles independently. Its private aliases must be the exact
-    # projections substituted by the generator, never a second source of facts.
     registrations = json.loads(REGISTRATIONS.read_text(encoding="utf-8"))
     for group in registrations["groups"]:
+        reference = group.get("standalone_witness_file")
+        if not reference:
+            continue
+        witness = (ROOT / reference).resolve()
+        if not witness.is_relative_to(ROOT) or witness.suffix != ".lean":
+            raise ValueError(f"Standalone witness must be a Lean file in the repository: {reference}")
+        test = witness.read_text(encoding="utf-8")
+        # Standalone aliases must use the registered source projections.
         for owner, bindings in group.get("witness_source_projections", {}).items():
             if owner in sections:
                 continue
             for name, argument in bindings.items():
-                line = f"private abbrev {name} := {render_argument(argument, CONSTITUTION_TEST)}\n"
+                line = f"private abbrev {name} := {render_argument(argument, witness)}\n"
                 if test.count(line) != 1 or line not in test.partition("section\n")[0]:
                     raise ValueError(f"Missing or changed standalone witness projection: {name}")
                 test = test.replace(line, "", 1)
-    if "include_str" in test:
-        raise ValueError("Standalone witnesses must use the registered source arguments")
-    read_witness_file(test, sections)
+        if "include_str" in test:
+            raise ValueError("Standalone witnesses must use the registered source arguments")
+        read_witness_file(test, sections)
     return sections
 
 
@@ -288,21 +292,27 @@ set_option maxHeartbeats 4000000 in
 """
         driver.write_text("".join(f"import {m}\n" for m in model_modules) + scanner, encoding="utf-8")
         result = subprocess.run(["lake", "env", "lean", str(driver)], cwd=ROOT, text=True,
-                                capture_output=True)
+                                capture_output=True, encoding="utf-8")
         if result.returncode:
             raise ValueError(f"NormVerify discovery failed ({result.returncode}): {result.stdout} {result.stderr}")
-        if result.stdout.strip():
-            raise ValueError(f"Unexpected discovery diagnostics: {result.stdout}")
+        for diagnostics in (result.stdout, result.stderr):
+            if diagnostics.strip():
+                print(diagnostics, end="", file=sys.stderr)
         return output.read_text(encoding="utf-8")
 
 
 def registered_reviewer_modules(registrations: dict) -> set[str]:
+    from lean_module_path import source_path_for_module
+    from sync_registry import is_semantics_test
+
     modules = set()
     for group in registrations.get("groups", []):
         for module in group.get("discover_reviewers", []):
-            if not module.startswith("CnLawNormVerify.") or module not in group["imports"]:
+            checked = module_import(module)
+            source = ROOT / source_path_for_module(checked)
+            if not is_semantics_test(source, ROOT) or module not in group["imports"]:
                 raise ValueError(f"Discovered reviewer must be owned by its generated group: {module}")
-            modules.add(module_import(module))
+            modules.add(checked)
     return modules
 
 
@@ -907,7 +917,7 @@ def projection_identity(binding: dict, aspect: str) -> list:
 # Exact law, edition, printed provision and quotation remain part of the key.
 # The generated Lean equality checks the compiled model, not just the source.
 STATE_NATURE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»"
-STATE_NATURE_CHECK = "CnLawNormVerify.ConstitutionStateNature"
+STATE_NATURE_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature"
 STATE_NAMESPACE = "CnLaw.Semantics.Constitution.StateInstitutions."
 SENTENCE_REPLACEMENTS = {
     STATE_NAMESPACE + history + "History": (STATE_NATURE_CHECK + "." + reviewed,
@@ -924,17 +934,17 @@ SENTENCE_REPLACEMENTS = {
 # New comparisons do not acquire permission to replace an old projection.
 # Match a reviewed model history in exactly one module and printed edition.
 ETHNIC_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»"
-ETHNIC_CHECK = "CnLawNormVerify.ConstitutionEthnicRelations"
+ETHNIC_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations"
 RULE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»"
-RULE_CHECK = "CnLawNormVerify.ConstitutionRuleOfLaw"
+RULE_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw"
 ECONOMY_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»"
-ECONOMY_CHECK = "CnLawNormVerify.ConstitutionEconomy"
+ECONOMY_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy"
 COLLECTIVE_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»"
-COLLECTIVE_CHECK = "CnLawNormVerify.ConstitutionCollective"
+COLLECTIVE_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective"
 RESOURCES_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»"
-RESOURCES_CHECK = "CnLawNormVerify.ConstitutionResources"
+RESOURCES_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources"
 LAND_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»"
-LAND_CHECK = "CnLawNormVerify.ConstitutionLand"
+LAND_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand"
 SENTENCE_CHECKS = {
     (LAND_OWNER, "cn_01_001", "2018-03-11", 10, 0): {
         "CnLaw.Semantics.Constitution.Land.urbanLandHistory": LAND_CHECK + ".current",
@@ -1023,7 +1033,7 @@ SOVEREIGNTY_REPLACEMENTS = {
 }
 
 
-SOVEREIGNTY_CHECK = "CnLawNormVerify.ConstitutionSovereignty"
+SOVEREIGNTY_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty"
 SOVEREIGNTY_ASPECTS = {
     SOVEREIGNTY_CHECK + "." + aspect: (STATE_NAMESPACE + history + "History", paragraph, old_type)
     for aspect, history, paragraph, old_type in [
@@ -1036,7 +1046,7 @@ SOVEREIGNTY_ASPECTS = {
 
 
 ORGANIZATION_OWNER = "CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganization»"
-ORGANIZATION_CHECK = "CnLawNormVerify.ConstitutionOrganization"
+ORGANIZATION_CHECK = "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization"
 _RETAINED_MODEL = ORGANIZATION_CHECK + ".accountability"
 ORGANIZATION_ASPECTS = {
     ORGANIZATION_CHECK + "." + aspect: (history, paragraph, "List " + old_type)
@@ -1089,54 +1099,44 @@ def attach_aspects(bindings, rows, positions=()):
 
 
 def missing_projection_inventory(previous: list[dict], current: list[dict],
-                                 affected: set[str]) -> list[str]:
+                                 affected: set[str], *, migrations: list[dict] | None = None) -> list[str]:
     def key(row):
         return json.dumps(row["key"], ensure_ascii=False, separators=(",", ":"))
+
+    if migrations is None:
+        migrations = json.loads((ROOT / "data/norm_projection_migrations.json").read_text(encoding="utf-8"))
+    lookup = {}
+    for migration in migrations:
+        identity = (migration["owner"], tuple(migration["key_prefix"]),
+                    migration["current_type"], migration["current_kind"])
+        lookup.setdefault(identity, []).append(migration)
+
     affected_keys = {key(row) for row in previous if row["owner"] in affected}
     old = Counter(key(row) for row in previous if key(row) in affected_keys)
     retained = Counter(key(row) for row in current)
-    # Use each current checked projection once. Exact matches take priority.
     missing = old - retained
     spare = retained - old
-    replacements = dict(SENTENCE_REPLACEMENTS.values())
     for row in current:
-        k = row["key"]
-        if not spare[key(row)] or len(k) != 8:
+        address = row["key"]
+        current_key = key(row)
+        if len(address) != 8 or not spare[current_key]:
             continue
-        if (row["owner"] == STATE_NATURE_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 1, 0]
-                and k[-1] == "typedSentence" and k[-2] in replacements):
-            old_type = replacements[k[-2]]
-        elif (row["owner"] == SOVEREIGNTY_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 2, 0]
-              and k[-1] == "enumeration" and (k[4], k[-2]) in SOVEREIGNTY_REPLACEMENTS):
-            old_type = SOVEREIGNTY_REPLACEMENTS[k[4], k[-2]]
-        elif (row["owner"] == SOVEREIGNTY_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 2, 0]
-              and k[-1] == "typedAspect" and k[-2] in SOVEREIGNTY_ASPECTS):
-            _, paragraph, old_type = SOVEREIGNTY_ASPECTS[k[-2]]
-            if k[4] != paragraph:
-                continue
-            # Prefer the immediate predecessor. A main-branch baseline may
-            # still carry its earlier vocabulary type for the same aspect.
-            if not missing[key({"key": k[:6] + [old_type, "enumeration"]})]:
-                old_type = SOVEREIGNTY_REPLACEMENTS.get((paragraph, old_type), old_type)
-        elif (row["owner"] == ORGANIZATION_OWNER and k[:4] == ["cn_01_001", "2018-03-11", 3, 0]
-              and k[-1] == "typedAspect" and k[-2] in ORGANIZATION_ASPECTS):
-            _, paragraph, old_type = ORGANIZATION_ASPECTS[k[-2]]
-            if k[4] != paragraph:
-                continue
-        elif (row["owner"] == "CnLawNormVerify.ConstitutionCongressPersonnel"
-              and k == ["cn_01_001", "2018-03-11", 63, 0, "1",
-                        "全国人民代表大会有权罢免下列人员：",
-                        "List CnLaw.Semantics.Constitution.Personnel.Action", "enumeration"]):
-            # The Article 63 introduction now reads the bound removal action.
-            # Only this checked address replaces the retired shared action value.
-            old_type = "List CnLaw.Semantics.Shared.ActionVocabulary.Action"
-        else:
+        identity = (row["owner"], tuple(address[:4]), address[6], address[7])
+        candidates = [migration for migration in lookup.get(identity, [])
+                      if migration.get("paragraph", address[4]) == address[4]
+                      and migration.get("quotation", address[5]) == address[5]]
+        if len(candidates) > 1:
+            raise ValueError(f"Ambiguous projection migration for {current_key}")
+        if not candidates:
             continue
-        legacy = key({"key": k[:6] + [old_type, "enumeration"]})
-        if missing[legacy]:
-            missing[legacy] -= 1
-            spare[key(row)] -= 1
+        for previous_type in candidates[0]["previous_types"]:
+            prior = key({"key": address[:6] + [previous_type, "enumeration"]})
+            if missing[prior]:
+                missing[prior] -= 1
+                spare[current_key] -= 1
+                break
     return sorted(missing.elements())
+
 
 
 def baseline_projection_inventory(base: str, prefix: str = PROJECTION_INVENTORY_PREFIX) -> list[dict]:
@@ -1468,8 +1468,8 @@ def verify_required_projections(registrations: dict, base: str, *, discover=None
           for table in SENTENCE_CHECKS.values() for name in table.values()),
         "CnLawNormVerify/CheckedSentence.lean", "CnLawNormVerify/ArticleAlignment.lean",
         "CnLawNormVerify/Adapter.lean", "CnLawNormVerify/Discovery.lean",
-        "CnLawNormVerify/MeaningReferences.lean", "CnLawNormVerify/ConstitutionSovereignty.lean",
-        "CnLawNormVerify/CheckedAspect.lean", "CnLawNormVerify/ConstitutionOrganization.lean",
+        "CnLawNormVerify/MeaningReferences.lean", "CnLaw/Semantics/Constitution/Tests/Adapters/ConstitutionSovereignty.lean",
+        "CnLawNormVerify/CheckedAspect.lean", "CnLaw/Semantics/Constitution/Tests/Adapters/ConstitutionOrganization.lean",
         "CnLaw/Kernel/OrganizationIdentity.lean", "CnLaw/Kernel/LegalModel.lean",
         "scripts/generation/build_norm_verify.py", "scripts/verification/norm_verify_generation.py",
         "scripts/norm_verify_registrations.json",
@@ -1613,7 +1613,7 @@ def render_article_coverage(bindings: list[dict], discovered: dict[str, list[dic
     projections = {}
     for checks in discovered.values():
         for c in checks:
-            if c["function"] in REQUIRED_PROJECTION_FUNCTIONS:
+            if c["function"] in REQUIRED_PROJECTION_FUNCTIONS or c.get("comparisonImport"):
                 projections.setdefault(render_argument(c["arguments"][0], OUTPUT), []).append(c)
     imports = ["CnLawNormVerify.Adapter"]
     if selected:

@@ -4,7 +4,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«003-StateOrganizat
 
 /-! Article 3. Check the typed edges against their lexical roles before
 rendering fields. This module has no dependency on the national Norm data. -/
-namespace CnLawNormVerify.ConstitutionOrganization
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
 
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.Organization CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.OrganizationAuthority
@@ -135,23 +135,23 @@ def compareArticle (snapshot : NormSemanticsPilot.Snapshot) (articles : List Com
     | .inr e => project fields name row e
   rows.filter fun (source, _) => source.provision.article == .ordinary 3
 
-open CnLawNormVerify.CheckedAspect
+open CnLawNormVerify CnLawNormVerify.CheckedAspect
 export CnLawNormVerify.CheckedAspect (describe)
 
 /-- The enumeration checks preserve their separate coverage contributions.
 A field match alone cannot supply evidence for a missing or conflicting relation. -/
-private def agrees (source : LawSource.SourceText) (snapshot : Snapshot) : Bool :=
+private def agrees (source : LawSource.SourceText) (snapshot : NormSemanticsPilot.Snapshot) : Bool :=
   let rows := compareArticle snapshot normverify_compiled_articles normverify_simple_effects
     normverify_relational_effects
   (rows.filter (·.1 == source)).map Prod.snd == [.agrees]
 
 def checkedEvidence {α β : Type} [DecidableEq β] (model : LegalModel α)
-    (aspect : Aspect model β) (snapshot : Snapshot) : List RecordEvidence :=
-  if agrees model.reading.source snapshot then CheckedAspect.checkedEvidence model aspect snapshot else []
+    (aspect : Aspect model β) (snapshot : NormSemanticsPilot.Snapshot) : List CnLawNormVerify.RecordEvidence :=
+  if agrees model.reading.source snapshot then CnLawNormVerify.CheckedAspect.checkedEvidence model aspect snapshot else []
 
 def regressions {α β : Type} [DecidableEq β] (model : LegalModel α)
-    (aspect : Aspect model β) (snapshot : Snapshot) : List Bool :=
-  agrees model.reading.source snapshot :: CheckedAspect.regressions model aspect snapshot
+    (aspect : Aspect model β) (snapshot : NormSemanticsPilot.Snapshot) : List Bool :=
+  agrees model.reading.source snapshot :: CnLawNormVerify.CheckedAspect.regressions model aspect snapshot
 
 private def first := democraticCentralismHistory.ruleAt ⟨.amended2018, by decide⟩
 private def second := representativeOriginHistory.ruleAt ⟨.amended2018, by decide⟩
@@ -258,4 +258,4 @@ def division : Aspect fourth ObjectId where
         let clause ← text.dropPrefix? "职权的划分"
         mapping.decode ("中央和地方的国家机构职权的划分，" ++ clause.toString) }
 
-end CnLawNormVerify.ConstitutionOrganization
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization

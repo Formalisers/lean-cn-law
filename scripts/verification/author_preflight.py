@@ -18,7 +18,9 @@ from verification.verify_all import resolve_commit
 from verification.embedded_article_inventory import ARTICLE_TESTS, EMBEDDED_TEST_DEPENDENCIES
 from verification.embedded_article_tests import END, START, read_embedded_article_tests
 
-REGRESSION = "tests/semantics/TerminologyCatalogue.lean"
+from verification.run_registered_audits import registered_audits
+from sync_registry import is_semantics_test
+
 TERM_SCRIPT = "scripts/query_terminology.py"
 
 
@@ -49,7 +51,9 @@ def check_scope(paths: set[str]) -> tuple[list[str], list[str]]:
         name = PurePosixPath(path)
         if name.suffix != ".lean":
             continue
-        if path == "CnLaw.lean" or name.parts[0] in {"CnLaw", "CnLawNorm", "CnLawNormVerify"}:
+        if name.parts[:2] == ("CnLaw", "Semantics") and "Tests" in name.parts[2:-1]:
+            tests.append(path)
+        elif path == "CnLaw.lean" or name.parts[0] in {"CnLaw", "CnLawNorm", "CnLawNormVerify"}:
             modules.append(module_name_for_path(name))
         elif name.parts[0] == "Tests" or name.parts[:2] in {("tests", "semantics"), ("tests", "judgments")}:
             tests.append(path)
@@ -147,16 +151,17 @@ def check_term_dependencies(paths: set[str], index: Path | None, revision: str |
 
     if bool(index) != bool(revision):
         raise ValueError("Supply both the full terminology index and its exact commit.")
+    production = {path for path in paths if path.startswith("CnLaw/Semantics/")
+                  and path.endswith(".lean") and not is_semantics_test(ROOT / path, ROOT)}
     uses = any(
         term_references((ROOT / path).read_text(encoding="utf-8"))
-        for path in sorted(paths)
-        if path.startswith("CnLaw/Semantics/") and path.endswith(".lean")
+        for path in sorted(production)
     )
     if not uses:
         return
     if index is None or revision is None:
         raise ValueError("Term references require --base-index or --term-import-index with --term-index-commit.")
-    proposed = check_worktree(ROOT, paths, index, revision)
+    proposed = check_worktree(ROOT, production, index, revision)
     for module, owners in proposed.items():
         for owner in owners:
             print(f"{module} needs: import {owner}", flush=True)
@@ -176,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--term-import-index", type=Path, help="check proposed term imports against a pinned full index")
     parser.add_argument("--term-index-commit", help="40-character commit that produced --term-import-index")
     parser.add_argument("--fix-term-imports", action="store_true", help="write validated missing Lean imports before building")
+    parser.add_argument("--structure", action="store_true", help="run the architecture gate and inspect bindings in selected articles")
     parser.add_argument("--full", action="store_true", help="also run the repository's full local PR suite")
     parser.add_argument("paths", nargs="*", help="optionally check only these repository-relative Lean paths")
     args = parser.parse_args(argv)
@@ -195,6 +201,15 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("No changed Lean module or test. Use --full for non-Lean changes.")
         if bool(args.term_import_index) != bool(args.term_index_commit):
             raise ValueError("--term-import-index and --term-index-commit must be supplied together.")
+        if args.structure:
+            run(sys.executable, "scripts/verification/check_architecture_imports.py", "--base", base)
+            authored = sorted(path for path in paths
+                              if path.startswith("CnLaw/Semantics/") and path.endswith(".lean")
+                              and (ROOT / path).is_file() and not is_semantics_test(ROOT / path, ROOT))
+            if authored:
+                run("lake", "build", "CnLaw.Syntax.Article")
+                run(sys.executable, "scripts/verification/article_layer_advisory.py",
+                    "--bindings", "--reject-unbound-content", *authored)
         check_term_dependencies(
             paths,
             args.term_import_index or args.base_index,
@@ -207,8 +222,11 @@ def main(argv: list[str] | None = None) -> int:
         for path in embedded_articles:
             modules.extend(EMBEDDED_TEST_DEPENDENCIES.get(path.removeprefix(ARTICLE_ROOT), ()))
             modules.extend(test_imports(read_embedded_article_tests(ROOT / path)))
-        if (args.terminology or args.base_index) and REGRESSION not in tests:
-            tests.append(REGRESSION)
+        if args.terminology or args.base_index:
+            for audit in registered_audits("terminology"):
+                path = audit.file.relative_to(ROOT).as_posix()
+                if path not in tests:
+                    tests.append(path)
         for path in tests:
             modules.extend(test_imports((ROOT / path).read_text(encoding="utf-8")))
         for command in quick_commands(list(dict.fromkeys(modules)), tests):

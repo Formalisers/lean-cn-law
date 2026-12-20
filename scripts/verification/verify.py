@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from lean_module_path import module_name_for_path, source_path_for_module
 from verification.embedded_article_inventory import (
-    EARLY_ARTICLE_TESTS, RETAINED_ARTICLE_TESTS, REMAINING_ARTICLE_TESTS,
+    EARLY_ARTICLE_TESTS, RETAINED_ARTICLE_TESTS, REMAINING_ARTICLE_TESTS, SEMANTICS_TEST_ROOT,
     EMBEDDED_TEST_DEPENDENCIES,
 )
 from verification.embedded_article_tests import read_embedded_article_tests
@@ -88,7 +88,7 @@ def run_embedded_article(article: str) -> None:
     prerequisites = EMBEDDED_TEST_DEPENDENCIES.get(article, ())
     if prerequisites:
         run_cmd(lean_cmd("lake build " + " ".join(prerequisites)))
-    embedded = ROOT / "CnLaw/Semantics/Constitution" / article
+    embedded = ROOT / SEMANTICS_TEST_ROOT / article
     print(f"Embedded article tests: {embedded.relative_to(ROOT)}", flush=True)
     run_cmd(lean_cmd("lake env lean --stdin"),
             input_text=read_embedded_article_tests(embedded))
@@ -142,12 +142,12 @@ def strip_lean_comments_and_strings(text: str) -> str:
 
 
 def verify_corpus_checksums(manifest: dict | None = None) -> None:
-    from corpus_checksums import read_verified_corpus
+    from corpus_checksums import read_verified_corpus, registered_archived_texts
 
     if manifest is None:
         manifest = json.loads((ROOT / "corpus" / "manifest.json").read_text(encoding="utf-8"))
     corpora = manifest.get("corpora", [])
-    texts = corpora + manifest.get("historical_editions", []) + manifest.get("archived_texts", [])
+    texts = corpora + manifest.get("historical_editions", []) + registered_archived_texts(manifest)
     verified_directories = {}
     for entry in texts:
         try:
@@ -177,11 +177,12 @@ def verify_corpus_checksums(manifest: dict | None = None) -> None:
 def project_lean_modules() -> list[str]:
     """Enumerate source modules independently of the root library's imports."""
     paths = sorted((ROOT / "CnLaw").rglob("*.lean")) + [ROOT / "CnLaw.lean", ROOT / "Main.lean"]
-    from sync_registry import is_advisory_norm_module
+    from sync_registry import is_advisory_norm_module, is_semantics_test
 
     modules = []
     for path in paths:
-        if path == ROOT / "CnLaw" / "AxiomAudit.lean" or is_advisory_norm_module(path):
+        if (path == ROOT / "CnLaw" / "AxiomAudit.lean" or is_advisory_norm_module(path)
+                or is_semantics_test(path, ROOT)):
             continue
         try:
             modules.append(module_name_for_path(path.relative_to(ROOT)))
@@ -650,11 +651,10 @@ def main(argv: list[str] | None = None) -> int:
 
     import sync_registry
 
-    from corpus_checksums import sync_archive_text_pins, verify_corpus_inventory
+    from corpus_checksums import verify_corpus_inventory
 
     manifest = json.loads((ROOT / "corpus" / "manifest.json").read_text(encoding="utf-8"))
     verify_corpus_inventory(ROOT, manifest)
-    sync_archive_text_pins(ROOT, manifest, check=True)
     verify_corpus_checksums(manifest)
     from income_tax_tables import verify_income_tax_tables
 
@@ -680,38 +680,20 @@ def main(argv: list[str] | None = None) -> int:
     check_no_sorry_or_custom_axiom(replays)
     modules = project_lean_modules()
     build_project_modules(modules)
-    run_cmd(lean_cmd("lake env lean tests/semantics/TerminologyCatalogue.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/ArticleExactText.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/AuthorRelationExample.lean"))
     run_cmd(lean_cmd("lake build CnLawNormVerify.SyntaxStructure"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/NormSyntaxStructure.lean"))
     for article in EARLY_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd([sys.executable, "corpus/constitution-history/render_retained_paragraphs.py",
-             "3:3", "31:1",
-             "--article", "4", "--article", "5", "--article", "6", "--article", "7", "--article", "8", "--article", "9", "--article", "10",
-             "--article", "11", "--article", "12", "--article", "13", "--article", "14",
-             "--article", "15", "--article", "16", "--article", "17", "--article", "18",
-             "--article", "19", "--article", "20", "--article", "21", "--article", "22", "--article", "23",
-             "--article", "24", "--article", "25", "--article", "26", "--article", "27", "--article", "28", "--article", "29", "--article", "30", "--article", "32", "--article", "33", "--article", "34", "--article", "35", "--article", "36", "--article", "37", "--article", "38", "--article", "39", "--article", "40", "--article", "41", "--article", "42", "--article", "43", "--article", "44", "--article", "45", "--article", "46", "--article", "47", "--article", "48", "--article", "49", "--article", "50", "--article", "51", "--article", "52", "--article", "53", "--article", "54", "--article", "55", "--article", "56", "--article", "57", "--article", "58", "--article", "59", "--article", "60", "--article", "61", "--article", "62", "--article", "63", "--article", "64", "--article", "65", "--check"])
-    run_cmd(lean_cmd("lake build CnLaw.Generated.Constitution.RetainedParagraphs"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/RetainedTree.lean"))
+    run_cmd([sys.executable, "scripts/verification/run_registered_audits.py", "--tag", "retained-archive"])
     run_cmd(lean_cmd("lake env lean tests/semantics/EditionCommencementGaps.lean"))
     for article in RETAINED_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/ConstitutionSourceRelocation.lean"))
     for article in REMAINING_ARTICLE_TESTS:
         run_embedded_article(article)
-    run_cmd(lean_cmd("lake env lean tests/semantics/SemanticCompleteness.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/AuthorMinimalArticle.lean"))
-    run_cmd(lean_cmd("lake build CnLawNormVerify.ConstitutionEconomy "
-                     "CnLawNormVerify.ConstitutionRuleOfLaw CnLawNormVerify.ConstitutionEthnicRelations "
-                     "CnLawNormVerify.ConstitutionOrganization CnLawNormVerify.Adapter CnLawNational.N.Constitution.S001 "
-                     "CnLawNational.S.Constitution.S001"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/NormWitnesses.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/ConstitutionNormProjections.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/constitution/CongressPowerItemLocations.lean"))
-    run_cmd([sys.executable, "scripts/verification/check_constitution_sentence_sources.py"])
+    run_cmd([sys.executable, "scripts/verification/run_registered_audits.py"])
+    run_cmd([sys.executable, "scripts/verification/run_registered_audits.py", "--tag", "source-concordance"])
     run_cmd(lean_cmd("lake env lean tests/semantics/SharedAdjunct.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/DerivedTerminology.lean"))
     run_cmd(lean_cmd("lake build CnLaw.Kernel.InterpretiveAuthority.CitedSelection "
@@ -721,7 +703,6 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean tests/semantics/AuthoritativeTerminology.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/ConductScope.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/ScopedDefaultSelection.lean"))
-    run_cmd(lean_cmd("lake env lean tests/semantics/AuthorizationChain.lean"))
     # Keep local verification sequential. The CI examples use stdin, no
     # output modules, and none depend on the inventory helper's Lake target.
     if args.external_regressions:

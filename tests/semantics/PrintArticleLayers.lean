@@ -27,7 +27,7 @@ private partial def layers (f : FileMap) (s : Syntax) : List Json :=
   let nested := s.getArgs.toList.flatMap (layers f)
   let kind := s.getKind
   let sentence := [`CnLaw.Syntax.articleSourceAddressInForce, `CnLaw.Syntax.articleSourceAddressAtRoot,
-    `CnLaw.Syntax.articleSourceAtRoot].contains kind
+    `CnLaw.Syntax.articleDeclaredSourceModel, `CnLaw.Syntax.articleSourceAtRoot].contains kind
   if sentence || [`CnLaw.Syntax.articleIndentedPhrase, `CnLaw.Syntax.articleIndentedTerm].contains kind then
     let role := if sentence then "句子" else
       match s[1].getId.toString with

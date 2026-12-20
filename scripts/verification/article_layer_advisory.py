@@ -6,10 +6,14 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from sync_registry import is_semantics_test
+
 TAG = "-- AI 层级原文："
 
 
@@ -69,11 +73,14 @@ def main():
     if args.coverage_inventory and (args.bindings or args.reject_unbound_content):
         parser.error("choose the inventory or the detailed binding audit")
     pathspec = "CnLaw/**/*.lean" if args.coverage_inventory else "*.lean"
-    paths = args.paths or [
-        ROOT / os.fsdecode(p) for p in
-        subprocess.check_output(["git", "ls-files", "-z", "--", pathspec], cwd=ROOT).split(b"\0")
-        if p
-    ]
+    paths = args.paths
+    if not paths:
+        listed = subprocess.check_output(
+            ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", pathspec], cwd=ROOT)
+        paths = sorted(path for p in set(listed.split(b"\0"))
+                       if p and (path := ROOT / os.fsdecode(p)).is_file()
+                       and not is_semantics_test(path, ROOT))
+
     candidates = {}
     for path in paths:
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -88,8 +95,8 @@ def main():
         manifest = Path(directory) / "files.txt"
         manifest.write_text("\n".join(candidates), encoding="utf-8")
         data = subprocess.check_output(
-            ["lake", "env", "lean", str(HERE / "PrintArticleLayers.lean")],
-            cwd=ROOT, text=True, env={**os.environ, "CNLAW_ARTICLE_LAYER_INPUT": str(manifest)})
+            ["lake", "env", "lean", str(ROOT / "tests/semantics/PrintArticleLayers.lean")],
+            cwd=ROOT, text=True, encoding="utf-8", env={**os.environ, "CNLAW_ARTICLE_LAYER_INPUT": str(manifest)})
     if args.coverage_inventory:
         report_coverage_inventory(json.loads(data), strict=args.require_coverage)
         return

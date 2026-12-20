@@ -4,7 +4,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 /-! Compare the four 2018 records using the compiled sentence, its own
 modality and the typed roles. The independent extraction enters only at
 the final comparison. Individual membership and sanctions remain outside it. -/
-namespace CnLawNormVerify.ConstitutionStateNature
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature
+open CnLawNormVerify
 
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.TemporalValidity
 open CnLaw.Semantics.Constitution.StateInstitutions
@@ -114,4 +115,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) : List Bool :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionStateNature
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature

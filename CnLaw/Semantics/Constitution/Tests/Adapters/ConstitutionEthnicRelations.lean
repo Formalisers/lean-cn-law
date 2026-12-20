@@ -4,7 +4,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelation
 /-! Check the equality principle, both state duties, territorial unity and freedoms.
 The place in the autonomy clause is a topic. The protected group in the ban
 is a target. Neither supplies the missing actor of a concrete exercise. -/
-namespace CnLawNormVerify.ConstitutionEthnicRelations
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations
+open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects
 open CnLaw.Semantics.Constitution.EthnicRelations
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
@@ -147,4 +148,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) : List Bool :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionEthnicRelations
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations

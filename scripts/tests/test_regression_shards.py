@@ -40,7 +40,8 @@ class RegressionShardTests(unittest.TestCase):
         for name, command, advisory in (
             ("Verify registered syntax-node interpretation proofs", "NodeCompetition.inventoryProblems", False),
             ("Generate and verify the terminology catalogue", "--check-new-against", False),
-            ("Compare composed syntax with the bound text, Linglib and spaCy", "run-compiled.sh", True),
+            ("Check semantic completeness for audited rule inputs", "--require-coverage", False),
+            ("Run registered Norm relation advisories", "--tag norm-relations", True),
             ("Check reader labels on formalized article syntax layers", "article_layer_advisory.py", True),
         ):
             step = workflow.split("- name: " + name, 1)[1].split("- name:", 1)[0]

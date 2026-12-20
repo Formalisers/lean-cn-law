@@ -4,7 +4,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnership
 /-! The guarantee is one state duty with two coordinated aspects. The
 preceding apposition and leadership statement do not supply a typed
 definition modality, so they remain visible without a verdict. -/
-namespace CnLawNormVerify.ConstitutionEconomy
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy
+open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
@@ -60,4 +61,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionEconomy
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy

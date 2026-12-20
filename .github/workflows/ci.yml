@@ -339,8 +339,7 @@ jobs:
       - name: Check semantic completeness for audited rule inputs
         if: steps.changes.outputs.docs_only != 'true'
         run: |
-          lake build CnLaw/Semantics/Constitution/2-FundamentalRightsAndDuties/037-PersonalFreedom.lean
-          lake env lean tests/semantics/SemanticCompleteness.lean
+          python3 scripts/verification/run_registered_audits.py --tag semantic-completeness
           lake env lean --stdin <<'LEAN'
           import CnLaw
           open CnLaw.Syntax
@@ -354,7 +353,7 @@ jobs:
               throw (IO.userError (String.intercalate "\n" problems))
             IO.println s!"Verified inherited model positions for {checks.length} registered article declarations"
           LEAN
-          python3 tools/linglib-pilot/article_layer_advisory.py --require-coverage
+          python3 scripts/verification/article_layer_advisory.py --require-coverage
 
       - name: Generate and verify the terminology catalogue
         id: terminology
@@ -434,33 +433,17 @@ jobs:
           path: ${{ runner.temp }}/terminology-review.json
           if-no-files-found: error
 
-      - name: Run targeted Norm relation advisory
+      - name: Run registered Norm relation advisories
         if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
         continue-on-error: true
-        run: |
-          lake build CnLawNormVerify.Comparison CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.DeputyProtection CnLawNational.N.Constitution.S001.Part002
-          lake env lean tools/norm-relation-advisory/Article74.lean
-
-      # AI: Each check is advisory; a parser difference is not a legal judgment.
-      - name: Compare composed syntax with the bound text, Linglib and spaCy
-        if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
-        continue-on-error: true
-        shell: bash
-        run: |
-          revision=38d5d882a15ffb8c6158692683228daed20533ab
-          git init "$RUNNER_TEMP/linglib"
-          git -C "$RUNNER_TEMP/linglib" fetch --depth 1 https://github.com/linglib-community/linglib.git "$revision"
-          git -C "$RUNNER_TEMP/linglib" checkout --detach FETCH_HEAD
-          python3 -m pip install 'spacy==3.8.6' \
-            https://github.com/explosion/spacy-models/releases/download/zh_core_web_sm-3.8.0/zh_core_web_sm-3.8.0-py3-none-any.whl
-          CNLAW_SPACY_ADVISORY=1 bash tools/linglib-pilot/run-compiled.sh "$RUNNER_TEMP/linglib"
+        run: python3 scripts/verification/run_registered_audits.py --tag norm-relations
 
       - name: Check reader labels on formalized article syntax layers
         if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
         continue-on-error: true
         run: |
-          lake build CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
-          python3 tools/linglib-pilot/article_layer_advisory.py
+          lake build CnLaw.Syntax.Article
+          python3 scripts/verification/article_layer_advisory.py
 
       - name: Sample changed semantics with direct downstream proofs
         if: github.event_name == 'pull_request' && steps.changes.outputs.docs_only != 'true'
@@ -476,7 +459,7 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.core-cache.outputs.cache-hit != 'true'
         # A cold build remains valid if optional prewarming fails.
         continue-on-error: true
-        run: lake build CnLawNormVerify.Conformance CnLawNormVerify.Discovery CnLawNormVerify.Adapter CnLaw.Semantics.Constitution.Editions CnLaw.Generated.NormVerify CnLawNormVerify
+        run: python3 scripts/verification/run_registered_audits.py --tag warm-core
 
       - name: Save Lake build artifacts on main
         if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.core-cache.outputs.cache-hit != 'true'
@@ -626,11 +609,7 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.national-cache.outputs.cache-hit != 'true'
         # A cold build remains valid if optional prewarming fails.
         continue-on-error: true
-        run: >-
-          lake build CnLawNormVerify.Conformance CnLawNormVerify.Discovery CnLawNormVerify.Adapter
-          CnLaw.Semantics.Constitution.Editions CnLaw.Kernel.DatedReference
-          CnLaw.Generated.Constitutional.LegislationLaw2015 CnLaw.Generated.Social.LaborContractLaw2007
-          CnLaw.Semantics.Administrative.CivilAirDefense.Liability
+        run: python3 scripts/verification/run_registered_audits.py --tag warm-national
 
       - name: Save National Lake build artifacts on main
         if: steps.changes.outputs.docs_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.national-cache.outputs.cache-hit != 'true'

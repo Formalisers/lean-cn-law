@@ -3,7 +3,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
 /-! 第十条第一款。城市土地归属由树中的主体、关系和证据查询确定。
 其余句保留为尚未接入本比较的独立记录。 -/
-namespace CnLawNormVerify.ConstitutionLand
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
+open CnLawNormVerify
 open CnLaw CnLaw.Objects CnLaw.Organization
 open CnLaw.Semantics.Constitution.Land
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
@@ -59,4 +60,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionLand
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand

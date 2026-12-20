@@ -2,9 +2,9 @@ import CnLawNational.S.Constitution.S001
 import CnLawNormVerify.RetainedConstructorEvidence
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Kernel.LawSource.PrintedItem
-import CnLawNormVerify.ConstitutionLegislativePowers
-import CnLawNormVerify.ConstitutionCongressPersonnel
-import CnLawNormVerify.ConstitutionListedPowers
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers
 import CnLawNational.N.Constitution.S001.Part002
 
 open CnLaw CnLaw.LawSource CnLaw.Organization

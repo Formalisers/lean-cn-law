@@ -4,7 +4,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSoverei
 /-! Preserve the four reviewed extraction checks on the compiled sentences.
 These partial correspondences do not turn the definition into a grant of
 authority or the two conditions into an individual right. -/
-namespace CnLawNormVerify.ConstitutionSovereignty
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty
+open CnLawNormVerify
 open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions CnLaw.Semantics.OrganizationAuthority
 open CnLaw.Semantics.Constitution.LocalOrgans
@@ -70,4 +71,4 @@ def matters : Aspect third (ObjectId × ObjectId) where
     { relation := .right, actor := "人民", prerequisites := ["依照法律规定"], auditModelOmissions := true,
       decode := fun text => mapping.decode ("人民" ++ text) }
 
-end CnLawNormVerify.ConstitutionSovereignty
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty

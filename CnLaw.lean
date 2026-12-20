@@ -98,7 +98,6 @@ import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Generated.Constitutional.LegislationLaw
 import CnLaw.Generated.Constitutional.LegislationLaw2015
 import CnLaw.Generated.CorpusDigests
-import CnLaw.Generated.CorpusTextPins
 import CnLaw.Generated.Criminal.CriminalLawGeneral
 import CnLaw.Generated.CrossLevelCascadeAudit
 import CnLaw.Generated.DatedReferenceData

@@ -675,7 +675,7 @@ formalized_article article1
 end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLawNormVerify.ConstitutionStateNature
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 
@@ -788,7 +788,7 @@ private def identityAnswer (organization restricted : Bool) (recorded : Option B
 
 
 -- Independent 2018 snapshot. Source alignment alone cannot satisfy these checks.
-open CnLawNormVerify CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionStateNature
+open CnLawNormVerify CnLawNormVerify.ArticleAlignment CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature
 private def snapshot : Snapshot :=
   ⟨"cn_01_001", "2018-03-11", CnLawNational.N.Constitution.S001.items, []⟩
 private def compiled : List CompiledArticle := normverify_compiled_articles

@@ -1,6 +1,7 @@
 """Check formal Constitution sentence addresses against the pinned archive."""
 from __future__ import annotations
 
+import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -126,8 +127,17 @@ def verify_positions(rows, projects) -> tuple[int, int]:
     return len(formal), len(rows)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--article", type=int, action="append",
+                        help="check a registered article individually; repeat to check several")
+    args = parser.parse_args(argv)
     projects = registered_sources()
+    if args.article:
+        selected = set(args.article)
+        if missing := selected - projects.keys():
+            parser.error(f"unregistered article: {', '.join(map(str, sorted(missing)))}")
+        projects = {number: project for number, project in projects.items() if number in selected}
     paragraphs, sentences = verify_positions(formal_rows(projects), projects)
     print(f"Constitution sentence sources: {len(projects)} articles, {paragraphs} edition-local "
           f"paragraphs, {sentences} sentences; exact archive concordance and unique addresses.")

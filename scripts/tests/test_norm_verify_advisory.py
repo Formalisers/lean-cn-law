@@ -60,7 +60,7 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
                 with self.subTest(module=module), self.assertRaises(DiscoveryReached):
                     diff.return_value = (module.replace(".", "/") + ".lean\0").encode()
                     v.verify_required_projections({}, "base", discover=discover)
-            reviewer = "CnLawNormVerify.FixtureProjection"
+            reviewer = "CnLaw.Semantics.Fixture.Tests.Reviewer"
             registration = {"groups": [{"discover_reviewers": [reviewer], "imports": [reviewer]}]}
             diff.return_value = (reviewer.replace(".", "/") + ".lean\0").encode()
             with self.assertRaises(DiscoveryReached):
@@ -781,21 +781,26 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         wrong = dict(a,key=["fixture","v2",1,0,"1","text","T","enumeration"])
         self.assertEqual(len(missing_projection_inventory([a], [wrong], {"Fixture.A"})), 1)
 
-    def test_removal_action_type_migration_only_replaces_the_exact_introduction(self):
+    def test_registered_projection_migration_consumes_one_exact_predecessor(self):
         from generation.build_norm_verify import missing_projection_inventory
 
-        source = ["cn_01_001", "2018-03-11", 63, 0, "1", "全国人民代表大会有权罢免下列人员："]
-        previous = {"owner": "Legacy", "key": source +
-                    ["List CnLaw.Semantics.Shared.ActionVocabulary.Action", "enumeration"]}
-        current = {"owner": "CnLawNormVerify.ConstitutionCongressPersonnel", "key": source +
-                   ["List CnLaw.Semantics.Constitution.Personnel.Action", "enumeration"]}
-        self.assertFalse(missing_projection_inventory([previous], [current], {"Legacy"}))
-        for field, wrong in ((1, "2004-03-14"), (2, 62), (4, "1.1"), (5, "全国人大有权罢免下列人员：")):
+        source = ["fixture", "v1", 11, 0, "1", "wording"]
+        previous = {"owner": "Legacy", "key": source + ["Old", "enumeration"]}
+        current = {"owner": "Fixture.Reviewer", "key": source + ["New", "enumeration"]}
+        migration = {"owner": "Fixture.Reviewer", "key_prefix": source[:4],
+                     "current_type": "New", "current_kind": "enumeration",
+                     "previous_types": ["Old"], "paragraph": "1", "quotation": "wording"}
+
+        def missing(old, new):
+            return missing_projection_inventory(old, new, {"Legacy"}, migrations=[migration])
+
+        self.assertFalse(missing([previous], [current]))
+        for field, wrong in ((1, "v0"), (2, 12), (4, "1.1"), (5, "different wording")):
             key = current["key"].copy()
             key[field] = wrong
-            self.assertTrue(missing_projection_inventory([previous], [dict(current, key=key)], {"Legacy"}))
-        self.assertTrue(missing_projection_inventory([previous, previous], [current], {"Legacy"}))
-        self.assertTrue(missing_projection_inventory([previous], [dict(current, owner="Other")], {"Legacy"}))
+            self.assertTrue(missing([previous], [dict(current, key=key)]))
+        self.assertTrue(missing([previous, previous], [current]))
+        self.assertTrue(missing([previous], [dict(current, owner="Other")]))
 
     def test_article_coverage_selects_primary_changed_articles_and_exact_snapshot(self):
         from generation.build_norm_verify import render_article_coverage
@@ -819,7 +824,7 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         self.assertNotIn("Fixture.other.reading.source", driver)
         self.assertNotIn("99", driver)
         self.assertIn("CnLaw.Semantics.Shared.Other", modules)
-        check = {"function":"CnLawNormVerify.ConstitutionStateNature.regressions",
+        check = {"function":"Fixture.Reviewer.regressions",
                  "comparisonImport":"Fixture.Comparator",
                  "arguments":[{"declaration":n} for n in ("Fixture.rule","Fixture.reviewed","Fixture.snapshot")]}
         driver, modules, _ = render_article_coverage(
@@ -1198,33 +1203,31 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
 
     def test_standalone_witnesses_share_registration_and_reject_drift(self):
         from generation import build_norm_verify as build
-        text = build.CONSTITUTION_TEST.read_text(encoding="utf-8")
-        key = "CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation"
-        sections = build.reviewed_sections()
-        self.assertIn(sections[key], text)
+
         with tempfile.TemporaryDirectory() as directory:
-            path = pathlib.Path(directory) / "witness.lean"
-            original_archive = {"text": "corpus/constitution-history/edition-2004.txt"}
-            revised_archive = {"text": "corpus/constitution-history/edition-2018.txt"}
-            rendered = build.render_witness_sources(
-                "def archived := historicalPersonnelText",
-                {"historicalPersonnelText": original_archive}, build.OUTPUT)
-            self.assertIn(build.render_argument(original_archive, build.OUTPUT), rendered)
-            original_at_fixture = build.render_argument(original_archive, path)
-            revised_at_fixture = build.render_argument(revised_archive, path)
-            fixture = text.replace(build.render_argument(original_archive, build.CONSTITUTION_TEST),
-                                   original_at_fixture)
-            fixture = fixture.replace(build.render_argument(revised_archive, build.CONSTITUTION_TEST),
-                                      revised_at_fixture)
-            with patch.object(build, "CONSTITUTION_TEST", path):
+            root = pathlib.Path(directory)
+            primary = root / "base.lean"
+            primary.write_text("", encoding="utf-8")
+            registration = root / "registration.json"
+            witness = root / "witness.lean"
+            section = "section\nnamespace Fixture.Audit\nend Fixture.Audit\nend"
+            argument = {"declaration": "Fixture.Expected"}
+            registration.write_text(json.dumps({"groups": [{
+                "standalone_witness_file": "witness.lean",
+                "witness_source_projections": {"Fixture.Audit": {"expectedSource": argument}},
+            }]}), encoding="utf-8")
+            prefix = "private abbrev expectedSource := Fixture.Expected\n"
+            fixture = prefix + section + "\n"
+            with patch.object(build, "ROOT", root), patch.object(build, "WITNESSES", primary), \
+                    patch.object(build, "REGISTRATIONS", registration):
+                witness.write_text(fixture, encoding="utf-8")
+                self.assertEqual(build.reviewed_sections()["Fixture.Audit"], section)
                 for bad, diagnostic in [
-                    (fixture.replace("cityLegislationScope.reading.source",
-                                     "provincialLegislationScope.reading.source", 1), "standalone witness"),
-                    (fixture.replace(original_at_fixture, revised_at_fixture), "historicalPersonnelText"),
-                    (fixture + sections[key] + "\n", "Duplicate witness"),
+                    (fixture.replace("Fixture.Expected", "Fixture.Unrelated"), "standalone witness"),
+                    (fixture + section + "\n", "Duplicate witness"),
                     (fixture + "def extra := true\n", "Unregistered witness"),
                 ]:
-                    path.write_text(bad, encoding="utf-8")
+                    witness.write_text(bad, encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, diagnostic):
                         build.reviewed_sections()
 

@@ -4,7 +4,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEcon
 
 /-! 分类、受限权利和国家职责分别核对。「实行」给出了体制及其特征，
 没有给出将该关系判作定义的模态。保留该句，不从独立抽取补入模态。 -/
-namespace CnLawNormVerify.ConstitutionCollective
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective
+open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects
 open CnLaw.Semantics.Constitution.CollectiveEconomy
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
@@ -188,4 +189,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionCollective
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective

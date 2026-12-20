@@ -1,5 +1,7 @@
 """Shared inventory of Constitution regressions run separately from production."""
 
+SEMANTICS_TEST_ROOT = "CnLaw/Semantics/Constitution"
+
 EARLY_ARTICLE_TESTS = (
     "1-GeneralPrinciples/001-StateNature.lean",
     "1-GeneralPrinciples/002-PopularSovereignty.lean",
@@ -86,13 +88,13 @@ EMBEDDED_TEST_DEPENDENCIES = {
         "CnLawNational.N.Constitution.S001.Part002",
     ),
     "3-StateInstitutions/063-CongressRemoval.lean": (
-        "CnLawNormVerify.ConstitutionCongressPersonnel",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel",
         "CnLawNational.N.Constitution.S001.Part002",
     ),
     "3-StateInstitutions/062-CongressPowers.lean": (
-        "CnLawNormVerify.ConstitutionLegislativePowers",
-        "CnLawNormVerify.ConstitutionCongressPersonnel",
-        "CnLawNormVerify.ConstitutionListedPowers",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionListedPowers",
     ),
     "3-StateInstitutions/061-CongressSessions.lean": (
         "CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress",
@@ -118,16 +120,16 @@ EMBEDDED_TEST_DEPENDENCIES = {
         "CnLawNational.N.Constitution.S001.Part001",
     ),
     "1-GeneralPrinciples/001-StateNature.lean": (
-        "CnLawNormVerify.ConstitutionStateNature", "CnLawNational.N.Constitution.S001",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature", "CnLawNational.N.Constitution.S001",
     ),
     "1-GeneralPrinciples/002-PopularSovereignty.lean": (
-        "CnLawNormVerify.ArticleAlignment", "CnLawNormVerify.ConstitutionSovereignty",
+        "CnLawNormVerify.ArticleAlignment", "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty",
         "CnLawNational.N.Constitution.S001",
     ),
     "1-GeneralPrinciples/003-StateOrganization.lean": (
-        "CnLawNormVerify.ConstitutionOrganization", "CnLawNational.N.Constitution.S001",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization", "CnLawNational.N.Constitution.S001",
     ),
     "1-GeneralPrinciples/010-Land.lean": (
-        "CnLawNormVerify.ConstitutionLand", "CnLawNational.N.Constitution.S001",
+        "CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand", "CnLawNational.N.Constitution.S001",
     ),
 }

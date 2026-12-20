@@ -12,13 +12,29 @@ import author_preflight as preflight
 class AuthorPreflightChecks(unittest.TestCase):
     def test_lean_modules_and_regressions_are_checked_separately(self):
         modules, tests = preflight.check_scope({
-            "CnLaw/Semantics/CivilCommercial/Example.lean", "tests/semantics/TerminologyCatalogue.lean",
+            "CnLaw/Semantics/CivilCommercial/Example.lean", "CnLaw/Semantics/Synthetic/Tests/Terminology.lean",
             "docs/authoring.md", "CnLawNormVerify/Inventory.lean",
         })
         self.assertEqual(modules, ["CnLaw.Semantics.CivilCommercial.Example", "CnLawNormVerify.Inventory"])
-        self.assertEqual(tests, ["tests/semantics/TerminologyCatalogue.lean"])
+        self.assertEqual(tests, ["CnLaw/Semantics/Synthetic/Tests/Terminology.lean"])
         self.assertEqual(preflight.quick_commands(modules, tests), [
             ["lake", "build", *modules], ["lake", "env", "lean", tests[0]],
+        ])
+
+    @patch.object(preflight, "run")
+    @patch.object(preflight, "baseline_sha", return_value="base")
+    def test_author_structure_check_reuses_the_gate_and_scopes_binding_diagnostics(self, _base, run):
+        article = "CnLaw/Semantics/Synthetic/Example.lean"
+        with tempfile.TemporaryDirectory() as directory, patch.object(preflight, "ROOT", Path(directory)):
+            path = Path(directory) / article
+            path.parent.mkdir(parents=True)
+            path.write_text("-- Synthetic article", encoding="utf-8")
+            self.assertEqual(preflight.main(["--structure", article]), 0)
+        self.assertEqual([call.args for call in run.call_args_list[:3]], [
+            (sys.executable, "scripts/verification/check_architecture_imports.py", "--base", "base"),
+            ("lake", "build", "CnLaw.Syntax.Article"),
+            (sys.executable, "scripts/verification/article_layer_advisory.py",
+             "--bindings", "--reject-unbound-content", article),
         ])
 
     def test_invalid_module_name_is_rejected(self):
@@ -88,6 +104,7 @@ class AuthorPreflightChecks(unittest.TestCase):
     def test_terminology_preflight_builds_real_regression_dependencies(self):
         paths = ["CnLaw/Semantics/Shared/PoliticalOrganizations.lean",
                  "CnLaw/Semantics/Shared/StateOrganizations.lean"]
+        regression = preflight.registered_audits("terminology")[0].file.relative_to(preflight.ROOT).as_posix()
         with patch.object(preflight, "baseline_sha", return_value="base"), \
                 patch.object(preflight, "changed_files", return_value=set()), \
                 patch.object(preflight.subprocess, "check_output",
@@ -100,7 +117,7 @@ class AuthorPreflightChecks(unittest.TestCase):
                 "CnLaw.Semantics.Shared.PoliticalOrganizations",
                 "CnLaw.Semantics.Shared.StateOrganizations"))
             self.assertEqual(run.call_args_list[1].args,
-                             ("lake", "env", "lean", preflight.REGRESSION))
+                             ("lake", "env", "lean", regression))
 
     def test_embedded_imports_are_built_once_including_test_only_dependencies(self):
         root = preflight.ROOT

@@ -22,22 +22,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from lean_module_path import module_name_for_path
+from sync_registry import is_semantics_test
 
 ADVISORY_MARKER = "-- @norm-verify-advisory"
 AUDIT_FILE_NAME = "AxiomAudit.lean"
 NORM_VERIFY_SCOPE = "norm-verify"
 # Test and advisory executables, not sources of certified legal declarations.
 # Match known files only so an unrelated Lean object still fails the inventory.
-ADVISORY_PROGRAMS = {
-    "tools/linglib-pilot/Article1.lean",
-    "tools/linglib-pilot/CompiledSyntax.lean",
-    "tools/linglib-pilot/Dependency.lean",
-    "tools/linglib-pilot/ExportArticle1.lean",
-    "tools/linglib-pilot/ExportCompiledSyntax.lean",
-    "tools/linglib-pilot/Modality.lean",
-    "tools/linglib-pilot/PrintArticleLayers.lean",
-    "tools/norm-relation-advisory/Article74.lean",
-}
+ADVISORY_PROGRAMS = {"tests/semantics/PrintArticleLayers.lean"}
 
 
 
@@ -164,20 +156,20 @@ SCOPES: dict[str, Scope] = {
         ),
         Scope(
             name="advisory-programs",
-            coverage="Eight enumerated tools/ syntax and independent relation executables",
+            coverage="Standalone reader for authored article syntax layers",
             manifest=None,
             obligation=".github/workflows/ci.yml",
             reason="Read-only diagnostics and synthetic fixtures, not certified law modules.",
             alternative_check=(
-                "The advisory jobs exercise run-compiled.sh, article_layer_advisory.py and "
-                "norm-relation-advisory/Article74.lean. run.sh exercises the standalone "
-                "Article1.lean and Modality.lean examples manually, not as required CI."
+                "The reader-label audit runs through scripts/verification/article_layer_advisory.py. "
+                "Law-specific relation advisories run as registered embedded audits."
             ),
         ),
         Scope(
             name="lean-tests",
             coverage=(
-                "tests/{fixtures,semantics,judgments}/**/*.lean "
+                "tests/{fixtures,semantics,judgments}/**/*.lean and law-scoped "
+                "CnLaw/Semantics/<law>/Tests/**/*.lean "
                 "(historical uppercase Tests/** stays classified as lean-tests)"
             ),
             manifest=None,
@@ -437,6 +429,8 @@ def _classify_one(rel: str, advisory: bool) -> str | None:
         }.get(parts[:-1])
     if advisory or rel == "CnLawNormVerify.lean" or rel.startswith("CnLawNormVerify/"):
         return NORM_VERIFY_SCOPE
+    if is_semantics_test(ROOT / rel, ROOT):
+        return "lean-tests"
     if rel in {"CnLaw.lean", "Main.lean"} or rel.startswith("CnLaw/"):
         return "core"
     if rel == "CnLawNational.lean" or rel.startswith("CnLawNational/"):
@@ -449,10 +443,10 @@ def _classify_one(rel: str, advisory: bool) -> str | None:
         return "judgment-replay"
     if rel.startswith("results/") or rel.startswith("docs/research/interpretation-impact/"):
         return "research-artifact"
-    if rel.startswith(("Tests/", "tests/fixtures/", "tests/semantics/", "tests/judgments/")):
-        return "lean-tests"
     if rel in ADVISORY_PROGRAMS:
         return "advisory-programs"
+    if rel.startswith(("Tests/", "tests/fixtures/", "tests/semantics/", "tests/judgments/")):
+        return "lean-tests"
     return None
 
 

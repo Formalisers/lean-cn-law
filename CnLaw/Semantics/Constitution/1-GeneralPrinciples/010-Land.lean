@@ -655,7 +655,7 @@ formalized_article article10
 end CnLaw.Semantics.Constitution.Land
 
 /- CNLAW-EMBEDDED-TESTS
-import CnLawNormVerify.ConstitutionLand
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
 
@@ -1027,7 +1027,7 @@ example (force : FactStatus) (classify : ObjectId → FactStatus) :
     listedOwnershipFor force classify =
       force.and ((classify homestead).or ((classify reservedPlot).or (classify reservedHill))) := rfl
 
-open CnLawNormVerify.ConstitutionLand
+open CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand
 private def statute := CnLawNational.S.Constitution.S001.statute
 private def snapshot : Snapshot :=
   ⟨statute.id, statute.effectiveDate, CnLawNational.N.Constitution.S001.items, []⟩
@@ -1041,7 +1041,7 @@ private def verdict (base : Snapshot) (bindings : List CompiledRelation)
     if source == current.reading.source then some result else none
 
 #guard verdict snapshot effects == [.agrees]
-#guard CnLawNormVerify.ConstitutionLand.results snapshot == compareOwnership snapshot effects
+#guard CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLand.results snapshot == compareOwnership snapshot effects
 #guard verdict snapshot (effects.map fun row =>
   { row with declaration := ``urbanLand.ownershipFor }) == [.unavailable]
 #guard (compareOwnership snapshot effects) ==

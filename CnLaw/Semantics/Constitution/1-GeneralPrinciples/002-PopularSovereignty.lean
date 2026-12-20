@@ -326,7 +326,7 @@ end CnLaw.Semantics.Constitution.StateInstitutions
 
 /- CNLAW-EMBEDDED-TESTS
 import CnLawNormVerify.ArticleAlignment
-import CnLawNormVerify.ConstitutionSovereignty
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty
 import CnLawNational.N.Constitution.S001
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
@@ -773,8 +773,8 @@ example (ref : OrgRef) :
    { route with channels := [m.npc, .organization stateCouncilOrgId] },
    { route with channels := [m.npc] }].all fun wrong =>
     let invalid := { organs with expected := { m with exercise := wrong } }
-    (CnLawNormVerify.ConstitutionSovereignty.organs.select invalid.expected).isEmpty &&
-    (CnLawNormVerify.ConstitutionSovereignty.exercise.select invalid.expected).isEmpty
+    (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty.organs.select invalid.expected).isEmpty &&
+    (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionSovereignty.exercise.select invalid.expected).isEmpty
 
 -- Preserve each endpoint, action, reading, event and channel of the request.
 example {Event Model Channel : Type} [DecidableEq Channel]

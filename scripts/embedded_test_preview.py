@@ -4,11 +4,10 @@ from pathlib import Path, PurePosixPath
 
 from check_term_import_cycles import PreviewBuffer, import_insertion
 from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
-from verification.embedded_article_inventory import ARTICLE_TESTS
+from verification.embedded_article_inventory import ARTICLE_TESTS, SEMANTICS_TEST_ROOT
 from verification.embedded_article_tests import START, END, extract_embedded_tests
 
-ROOT = "CnLaw/Semantics/Constitution/"
-REGISTERED = {ROOT + name for name in ARTICLE_TESTS}
+REGISTERED = {f"{SEMANTICS_TEST_ROOT}/{name}" for name in ARTICLE_TESTS}
 
 
 def _imports(lines: list[str]) -> list[str]:

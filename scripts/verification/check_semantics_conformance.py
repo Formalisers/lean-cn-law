@@ -25,6 +25,7 @@ ANTI_BYPASS_GUARDED_INFRA = (
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from lean_module_path import module_name_for_path, source_path_for_module, valid_module_name
+from sync_registry import is_semantics_test
 
 
 def complete_source_articles(source: dict):
@@ -216,7 +217,8 @@ def new_gate_transition(pr_number: int | None, paths: set[str], *,
         return False, None
     config = json.loads(manifest_path.read_text(encoding="utf-8"))
     allowed = config.get("semantics_paths", {}).get(str(pr_number), [])
-    semantics = {p for p in paths if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
+    semantics = {p for p in paths if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")
+                 and not is_semantics_test(ROOT / p, ROOT)}
     infrastructure = ("CnLaw/Kernel/", "CnLawNormVerify/", "scripts/",
                       ".github/workflows/", ".agents/skills/")
     if (not isinstance(allowed, list) or not all(isinstance(p, str) for p in allowed)
@@ -251,7 +253,8 @@ def anti_bypass_transition(
         return False, None
     config = json.loads(manifest_path.read_text(encoding="utf-8"))
     allowed = config.get("semantics_paths", {}).get(str(pr_number), [])
-    semantics = {p for p in paths if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")}
+    semantics = {p for p in paths if p.startswith("CnLaw/Semantics/") and p.endswith(".lean")
+                 and not is_semantics_test(ROOT / p, ROOT)}
     if (not isinstance(allowed, list) or not all(isinstance(p, str) for p in allowed)
             or not semantics or not semantics <= set(allowed)
             or any(p.startswith(ANTI_BYPASS_GUARDED_INFRA) for p in paths)):

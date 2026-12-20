@@ -4,7 +4,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResourc
 
 /-! Ownership with a statutory exception, two coordinated protective duties,
 and a prohibition with independent alternatives for actors and actions. -/
-namespace CnLawNormVerify.ConstitutionResources
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources
+open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects
 open CnLaw.Semantics.Constitution.NaturalResources
 open CnLaw.Semantics.Constitution.EconomicSystem (publicOwnershipFoundation)
@@ -141,4 +142,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionResources
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources

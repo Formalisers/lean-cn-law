@@ -1,9 +1,9 @@
-import CnLawNormVerify.ConstitutionResources
-import CnLawNormVerify.ConstitutionCollective
-import CnLawNormVerify.ConstitutionEconomy
-import CnLawNormVerify.ConstitutionOrganization
-import CnLawNormVerify.ConstitutionEthnicRelations
-import CnLawNormVerify.ConstitutionRuleOfLaw
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionResources
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw
 import CnLawNormVerify.Adapter
 import CnLaw.Semantics.Constitution.GeneralPrinciples.StateOrgans
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
@@ -47,6 +47,8 @@ import CnLawNational.S.Constitution.S001
 /-! Test the Article 3 projections against the independent national snapshot,
 not a second extraction from the author tree. -/
 namespace CnLawNormVerify.ConstitutionProjectionTests
+
+open CnLaw.Semantics.Constitution.Tests.Adapters
 
 open CnLaw.LegalModel
 open CnLaw.Semantics.Constitution.StateInstitutions
@@ -97,7 +99,7 @@ private def article4Records := article4National.flatMap (·.rules)
 
 -- Keep unsupported sentences visible, even with absent or ambiguous input.
 section
-open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionEthnicRelations
+open CnLawNormVerify.ArticleAlignment CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations
 open CnLaw.Semantics.Constitution.EthnicRelations
 
 private def compiled4 : List CompiledArticle :=
@@ -217,7 +219,7 @@ private def article5Records := article5National.flatMap fun row =>
   | _ => false
 
 section
-open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionRuleOfLaw
+open CnLawNormVerify.ArticleAlignment CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw
 open CnLaw.Semantics.Constitution.RuleOfLaw
 
 private def compiled5 : List CompiledArticle :=
@@ -764,7 +766,7 @@ private def article37Norms := (source.items.filter fun row =>
   [[], ["非经人民检察院批准或者决定或者人民法院决定，并由公安机关执行"], []]
 
 section
-open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionEconomy
+open CnLawNormVerify.ArticleAlignment CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy
 open CnLaw.Semantics.Constitution.StateOwnershipEconomy
 private def duty : CompiledModality := ⟨``protectEconomy.guarantee, .duty⟩
 private def compareGuarantee (payloads : List CompiledModality) (snapshot : Snapshot := source) :=
@@ -782,7 +784,7 @@ private def compareGuarantee (payloads : List CompiledModality) (snapshot : Snap
 end
 
 section
-open CnLawNormVerify.ArticleAlignment CnLawNormVerify.ConstitutionCollective
+open CnLawNormVerify.ArticleAlignment CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective
 open CnLaw.Semantics.Constitution.CollectiveEconomy
 private def collectiveVerdicts (snapshot : Snapshot) :=
   (ConstitutionCollective.results snapshot).map (·.2)

@@ -3,7 +3,8 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 
 /-! Check the selected printed models against the independent snapshot.
 The requirement to pursue a violation does not specify a punishment. -/
-namespace CnLawNormVerify.ConstitutionRuleOfLaw
+namespace CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw
+open CnLawNormVerify
 open CnLaw CnLaw.Syntax CnLaw.Objects CnLaw.Organization
 open CnLaw.Semantics.Constitution.RuleOfLaw
 open CnLaw.Semantics.Constitution.StateInstitutions (stateNature)
@@ -142,4 +143,4 @@ def regressions {α : Type} (model reviewed : LegalModel α) (snapshot : Snapsho
     (_same : model = reviewed := by rfl) :=
   CheckedSentence.regressions model snapshot evidence
 
-end CnLawNormVerify.ConstitutionRuleOfLaw
+end CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionRuleOfLaw

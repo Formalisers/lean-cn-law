@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 from verification.embedded_article_inventory import ARTICLE_TESTS
+from sync_registry import is_semantics_test
 
 ROOT = Path(__file__).resolve().parents[2]
 CHAPTERS = tuple("CnLaw/Semantics/Constitution/" + name + "/"
@@ -17,6 +18,7 @@ def outside_commands(paths, root=ROOT):
     candidates = sorted({Path(p).as_posix() for p in paths
                          if Path(p).as_posix().startswith("CnLaw/Semantics/")
                          and Path(p).suffix == ".lean"
+                         and not is_semantics_test(root / p, root)
                          and (Path(p).as_posix().startswith(CHAPTERS) or
                               "formalized_article" in (root / p).read_text(encoding="utf-8"))})
     if not candidates:

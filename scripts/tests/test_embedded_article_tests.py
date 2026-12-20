@@ -1,13 +1,17 @@
 from pathlib import Path
 import unittest
 
-from scripts.verification.embedded_article_inventory import ARTICLE_TESTS, EMBEDDED_TEST_DEPENDENCIES
+from scripts.verification.embedded_article_inventory import (
+    ARTICLE_TESTS, EMBEDDED_TEST_DEPENDENCIES, SEMANTICS_TEST_ROOT,
+)
+from scripts.verification.run_registered_audits import registered_embedded_audits
 from scripts.verification.embedded_article_tests import END, START, extract_embedded_tests
 
 
 class EmbeddedArticleTests(unittest.TestCase):
     def test_registered_tests_cover_all_marked_constitution_files_once(self):
-        root = Path(__file__).resolve().parents[2] / "CnLaw/Semantics/Constitution"
+        repository = Path(__file__).resolve().parents[2]
+        root = repository / SEMANTICS_TEST_ROOT
         marked = []
         for article in root.rglob("*.lean"):
             source = article.read_text(encoding="utf-8")
@@ -15,7 +19,10 @@ class EmbeddedArticleTests(unittest.TestCase):
             if START in lines or END in lines:
                 extract_embedded_tests(source)
                 marked.append(article.relative_to(root).as_posix())
-        self.assertCountEqual(ARTICLE_TESTS, marked)
+        scoped = [audit.file.relative_to(root).as_posix()
+                  for audit in registered_embedded_audits(root=repository)
+                  if audit.file.is_relative_to(root)]
+        self.assertCountEqual([*ARTICLE_TESTS, *scoped], marked)
         self.assertFalse(EMBEDDED_TEST_DEPENDENCIES.keys() - set(marked))
 
     def test_preserves_payload_and_line_number(self):

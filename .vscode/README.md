@@ -17,7 +17,7 @@
 macOS 或 Linux 上，先用 Lake 构建该条和测试依赖。可在仓库根目录运行
 
 ```sh
-lake build CnLaw CnLawNormVerify.ConstitutionStateNature CnLawNormVerify.ConstitutionOrganization CnLawNational.N.Constitution.S001
+lake build CnLaw CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionStateNature CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionOrganization CnLawNational.N.Constitution.S001
 code .vscode/embedded-tests.code-workspace
 ```
 

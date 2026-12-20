@@ -1,4 +1,6 @@
 import CnLawNormVerify.Adapter
+import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm
+import CnLaw.Semantics.Constitution.StateInstitutions.SupervisionCommissions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.LocalLegislation
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.DeputiesAndPowers
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilAdministration
@@ -7,18 +9,18 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Com
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteePersonnel
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeWork
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
-import CnLawNormVerify.ConstitutionLegislativePowers
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionLegislativePowers
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.ListedPowers
-import CnLawNormVerify.ConstitutionCongressPersonnel
+import CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCongressPersonnel
 import CnLawNational.N.Constitution.S001
 
 /-! 宪法核验见证。下列缩写供单独编译使用，生成器逐项核对登记的模型和档案来源。 -/
 private abbrev provincialLegislationScopeSource := (CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.provincialLegislationScope.reading.source)
 private abbrev cityLegislationScopeSource := (CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.cityLegislationScope.reading.source)
 private abbrev legislationCityCompetence := (CnLaw.LegalModel.supportingSource CnLaw.Semantics.Constitution.LocalOrgans.LocalLegislation.ordinaryLocalLawBridgeModelBinding ⟨.registered "cn_02_035", "2023-03-13", ⟨81,0⟩, "1"⟩)
-private abbrev historicalPersonnelText := (include_str "../../../corpus/constitution-history/edition-2004.txt")
-private abbrev currentPersonnelText := (include_str "../../../corpus/constitution-history/edition-2018.txt")
-private abbrev congressVotingArchiveText := (include_str "../../../corpus/constitution-history/edition-2018.txt")
+private abbrev historicalPersonnelText := (include_str "../../../../corpus/constitution-history/edition-2004.txt")
+private abbrev currentPersonnelText := (include_str "../../../../corpus/constitution-history/edition-2018.txt")
+private abbrev congressVotingArchiveText := (include_str "../../../../corpus/constitution-history/edition-2018.txt")
 
 section
 namespace CnLaw.Semantics.Constitution.LocalOrgans.DeputiesAndPowers
@@ -1692,4 +1694,196 @@ def _root_.CnLaw.Semantics.Constitution.LegislativePowers.adoptionVoteModelBindi
    quoted {snapshot with items := []} == none]
 
 end NormSemanticsPilot.LegislativeFixtures
+end
+
+section
+namespace NormSemanticsPilot.CommitteeTermFixtures
+open CnLawNormVerify
+
+private abbrev constitution : Snapshot :=
+  { law := CnLawNational.S.Constitution.S001.statute.id
+    edition := CnLawNational.S.Constitution.S001.statute.effectiveDate
+    items := CnLawNational.N.Constitution.S001.items }
+open CnLaw CnLaw.Organization CnLaw.Semantics.Constitution.StandingCommitteeTerm
+
+private def src (article : Nat) (path : String) :=
+  lookup ⟨.registered constitution.law, constitution.edition, ⟨article, 0⟩, path⟩ constitution
+
+private def title : String → Option Office
+  | "委员长" => some .chair
+  | "副委员长" => some .viceChair
+  | "秘书长" => some .secretaryGeneral
+  | "委员" => some .member
+  | _ => none
+
+-- The snapshot separates each Art. 65 office onto its own path.
+private def officeAt (path : String) : Option Office := (src 65 path).decode fun rs => do
+  let [r] := rs | none
+  guard (r.kind == .definition && r.who == "全国人民代表大会常务委员会" &&
+    r.cond.isEmpty && r.exc.isEmpty && r.scope.isEmpty)
+  let some office := r.what.dropPrefix? "组成人员包括" | none
+  title ((office.dropSuffix? "若干人").getD office).toString
+
+#guard ["2","3","4","5"].mapM officeAt =
+    some [.chair,.viceChair,.secretaryGeneral,.member]
+#guard officeAt "6" = none
+
+private def termLimit (o : Office) (n : Nat) : List Norm → Option Bool
+  | [r] => do
+    guard (r.kind == .prohibition && r.what == "连续任职不得超过两届" &&
+      r.when == "连续任职" && r.amt == "两届" && r.cond.isEmpty && r.exc.isEmpty && r.scope.isEmpty)
+    let covered ← (r.who.splitOn "、").mapM title
+    guard (covered.contains o)
+    return n ≤ 2
+  | _ => none
+
+#guard [Office.chair,.viceChair,.secretaryGeneral,.member].all fun o =>
+  [2,3].all fun n => (src 66 "2").decode (termLimit o n) == withinConsecutiveLimit o n
+
+private def continuation (elected : FactStatus) (committee congress : Nat) : List Norm → Option (Bool × FactStatus)
+  | [r] => do
+    guard (r.kind == .procedure && r.who == "全国人民代表大会常务委员会" &&
+      r.what == "每届任期同全国人民代表大会每届任期相同，行使职权到下届全国人民代表大会选出新的常务委员会为止" &&
+      r.when == "每届" && r.exc.isEmpty && r.cond.isEmpty && r.scope.isEmpty)
+    return (committee == congress, elected.not)
+  | _ => none
+
+private theorem termAnchor : src 66 "1" = .found CnLawNational.N.Constitution.S001.i_146.rules := by
+  simp only [src, lookup, constitution, CnLawNational.N.Constitution.S001.items, List.filter_append]
+  rfl
+
+example (e : FactStatus) (a b : Nat) : (src 66 "1").decode (continuation e a b) =
+    some (sameTerm a b, outgoingContinues e) := by
+  rw [termAnchor]
+  simp [Lookup.decode, CnLawNational.N.Constitution.S001.i_146, continuation, guard,
+    sameTerm, outgoingContinues]
+
+#guard outgoingContinues .undetermined = .undetermined
+#guard outgoingContinues .established = .negated
+#guard outgoingContinues .negated = .established
+
+-- Only the duty, actor, allocation criterion and absence of qualifications
+-- are projected. Neither a seat count nor an assessment is extracted here.
+private def allocationDuty (edit : Norm → Norm) : Option Bool :=
+  (src 65 "6").decode fun rs => do
+    let [n] := rs | none
+    let r := edit n
+    guard (r.who == "全国人民代表大会常务委员会" &&
+      r.what == "组成人员中应当有适当名额的少数民族代表" && r.amt == "适当名额" &&
+      r.cond.isEmpty && r.exc.isEmpty && r.scope.isEmpty && r.refs.isEmpty && r.when.isEmpty)
+    return r.kind == .duty
+
+#guard allocationDuty id == some true
+#guard allocationDuty (fun r => {r with kind := .prohibition}) == some false
+#guard allocationDuty (fun r => {r with amt := "一名"}) == none
+#guard minorityAllocationCompliance .undetermined == .undetermined
+#guard minorityAllocationCompliance .established == .established
+#guard minorityAllocationCompliance .negated == .negated
+
+open CnLaw.Semantics.OrganizationAuthority in
+private def memberPower (edit : Norm → Norm) : Option Bool := (src 65 "7").decode fun rs => do
+  let [n] := rs | none
+  let r := edit n
+  guard (r.kind == .power && r.what == "选举并有权罢免全国人民代表大会常务委员会的组成人员" &&
+    r.exc.isEmpty && r.cond.isEmpty && r.scope.isEmpty && r.when.isEmpty && r.amt.isEmpty && r.refs.isEmpty)
+  let who ← if r.who == "全国人民代表大会" then some npcOrgId
+    else if r.who == "全国人民代表大会常务委员会" then some npcscOrgId else none
+  return electsOrMayRemoveMembers who npcscOrgId
+
+#guard memberPower id == some true
+#guard memberPower (fun r => {r with who := "全国人民代表大会常务委员会"}) == some false
+#guard memberPower (fun r => {r with who := ""}) == none
+
+
+/-- 真实条文条件与个案选举事实分开；直接的 LegalModel 声明即为发现入口。 -/
+def _root_.CnLaw.Semantics.Constitution.StandingCommitteeTerm.committeeTermModelBindingReview
+    (model : CnLaw.LegalModel ((Nat → Nat → Bool) × (FactStatus → FactStatus)))
+    (snapshot : CnLawNormVerify.Snapshot) : List Bool :=
+  let check (s : CnLawNormVerify.Snapshot) (edit : Norm → Norm)
+      (elected : FactStatus) (a b : Nat) : Option (Bool × FactStatus) :=
+    (lookup model.provision s).decode fun rs => do
+      let [original] := rs | none
+      let r := edit original
+      guard (r.quote == model.quotation)
+      continuation elected a b [r]
+  [model.readingCompleteness == some true,
+   [FactStatus.established,.negated,.undetermined].all (fun e =>
+     [(5,5),(5,6),(6,6)].all fun (a,b) => check snapshot id e a b ==
+       some (model.expected.1 a b, model.expected.2 e)),
+   check snapshot id .undetermined 5 5 == some (true,.undetermined),
+   check snapshot (fun r => {r with what := r.what.replace "选出新的常务委员会为止" "届满为止"}) .undetermined 5 5 == none,
+   check {snapshot with edition := "wrong-edition"} id .undetermined 5 5 == none,
+   check {snapshot with items := []} id .undetermined 5 5 == none]
+
+
+/-- 类型建模本身也给出真实明列类别的独立对照；不由构造子数推断人员数量。 -/
+def _root_.CnLaw.Semantics.Constitution.StandingCommitteeTerm.committeeOfficeTypeModelReview
+    (model : CnLaw.LegalModel (List Office)) (snapshot : CnLawNormVerify.Snapshot) : List Bool :=
+  let sources := model.reading.source :: model.supporting
+  let decode (source : CnLaw.LawSource.SourceText) (s : CnLawNormVerify.Snapshot) (edit : Norm → Norm) : Option Office :=
+    (lookup source.provision s).decode fun rs => do
+      let [original] := rs | none
+      let r := edit original
+      guard (r.quote == source.quotation && r.kind == .definition &&
+        r.who == "全国人民代表大会常务委员会" && r.cond.isEmpty && r.exc.isEmpty &&
+        r.scope.isEmpty && r.when.isEmpty && r.amt.isEmpty && r.refs.isEmpty)
+      let text ← r.what.dropPrefix? "组成人员包括"
+      title ((text.dropSuffix? "若干人").getD text).toString
+  let compare (ss : List CnLaw.LawSource.SourceText) (s : CnLawNormVerify.Snapshot) (edit : Norm → Norm) : Option Bool := do
+    let actual ← ss.mapM (fun source => decode source s edit)
+    return decide (actual.Perm model.expected)
+  [model.readingCompleteness == some true,
+   sources.length == 4,
+   compare sources snapshot id == some true,
+   compare sources.reverse snapshot id == some true,
+   compare (sources.drop 1) snapshot id == some false,
+   compare (sources ++ [model.reading.source]) snapshot id == some false,
+   compare sources snapshot (fun r => {r with who := "全国人民代表大会"}) == none,
+   compare sources {snapshot with edition := "wrong-edition"} id == none,
+   compare sources {snapshot with items := []} id == none,
+   compare sources snapshot (fun r => if r.what == "组成人员包括秘书长" then
+     {r with what := "组成人员包括委员长"} else r) == some false]
+
+end NormSemanticsPilot.CommitteeTermFixtures
+end
+
+section
+/-! 2018年宪法修正案第52条的局部条号沿革。登记版次与条款地址供沿革查询；
+入库检查单独核对各版语料摘要，2018年版另从全国抽取数据回读。法源、手工核对范围及未决问题见专题说明。 -/
+namespace NormSemanticsPilot.SupervisionCommissionHistory
+open CnLawNormVerify
+
+private abbrev constitution : Snapshot :=
+  { law := CnLawNational.S.Constitution.S001.statute.id
+    edition := CnLawNational.S.Constitution.S001.statute.effectiveDate
+    items := CnLawNational.N.Constitution.S001.items }
+
+open CnLaw CnLaw.Semantics.Constitution.SupervisionCommissions
+
+-- Verify the recorded insertion separately from the recorded transfer.
+example : ([], [⟨.registered "cn_01_001", "2018-03-11", ⟨124, 0⟩, "1"⟩]) ∈
+    amendment.map CnLaw.Syntax.Lineage.ends := by decide
+
+private def sourceText (article : Nat) (path : String) : Option String :=
+  match lookup ⟨.registered "cn_01_001", "2018-03-11", ⟨article, 0⟩, path⟩ constitution with
+  | .found [r] => some r.quote
+  | _ => none
+
+-- 路径 "7" 是全国数据的定位键，包含逐项拆分的列表行。
+example : sourceText 124 "1" = some "中华人民共和国设立国家监察委员会和地方各级监察委员会。" ∧
+    sourceText 124 "7" = some "监察委员会的组织和职权由法律规定。" ∧
+    sourceText 129 "1" = some "中华人民共和国设立最高人民法院、地方各级人民法院和军事法院等专门人民法院。" := by
+  simp only [sourceText, lookup, constitution, CnLawNational.N.Constitution.S001.items, List.filter_append]
+  exact ⟨rfl, rfl, rfl⟩
+
+example : sourceText 124 "6" = some
+    "监察委员会主任每届任期同本级人民代表大会每届任期相同。国家监察委员会主任连续任职不得超过两届。" := by
+  simp only [sourceText, lookup, constitution, CnLawNational.N.Constitution.S001.items, List.filter_append]
+  rfl
+
+example : ¬ directorTermWithinArt124 .national 5 5 3 ∧ directorTermWithinArt124 .local 5 5 3 := by
+  rw [nationalTerm_iff, localTerm_iff]
+  decide
+
+end NormSemanticsPilot.SupervisionCommissionHistory
 end
