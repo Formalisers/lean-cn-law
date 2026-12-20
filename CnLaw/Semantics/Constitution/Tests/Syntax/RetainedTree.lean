@@ -37,11 +37,11 @@ private def organizationAt (node : ClauseTree ReviewTypeBinding) : Option (List 
     | `procuratorate => some peopleProcuratorateType
     | _ => none)
 
-private def article3Source : RetainedSource Edition ReviewTypeBinding (List OrgType) :=
-  ⟨readingAt, fun _ => organizationAt⟩
+private def article3Plan : RetainedInterpretation Edition ReviewTypeBinding (List OrgType) :=
+  ⟨"选择机关类型", "检验逐版的实际节点。", fun _ => organizationAt, [.literal]⟩
 
 formalized_article article3Prototype retained_from .enacted1982 where
-  | S organsPrototype source article3Source
+  | S organsPrototype source 3 "3" article3Plan
     | NOUN
       | (namedNode "国家行政机关" `administration)
       | PUNCT "、"
@@ -210,17 +210,13 @@ private def corpusSource := CnLaw.Generated.Constitution.RetainedParagraphs.sour
 
 -- Synthetic: a target that only exists in the later retained branch must
 -- not silently disappear in an earlier review of a common parent.
-private def candidateSource : RetainedSource Edition ReviewTypeBinding Unit :=
-  ⟨fun e => (editionFamily.reference? e).map fun ref =>
-    let text := if e == .amended2018 then "和谐社会关系。" else "社会关系。"
-    { source := LawSource.SourceText.inEdition ref 4 "1" text
-      methods := [.literal], conclusion := text, scopeNote := "仅检查句法引用。" },
-    fun _ _ => some ()⟩
+private def candidatePlan : RetainedInterpretation Edition ReviewTypeBinding Unit :=
+  ⟨"此处只检查句法引用。", "隔离回归。", fun _ _ => some (), [.literal]⟩
 
 /-- error: candidateSentence: 2004-03-14: missing syntax candidate reference `harmony` -/
 #guard_msgs in
 formalized_article invalidCandidate retained_from .amended2004 where
-  | S candidateSentence source candidateSource
+  | S candidateSentence source 4 "1" candidatePlan
     | NOUN
       | ([node_version retained_from .amended2004 through .amended2004 absent,
           node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
@@ -232,7 +228,7 @@ formalized_article invalidCandidate retained_from .amended2004 where
 
 -- A retained clause keeps its native category and attachment in both editions.
 formalized_article attachedClause retained_from .amended2004 where
-  | S clauseSentence source candidateSource
+  | S clauseSentence source 4 "1" candidatePlan
     | S .adjunction
       | ([node_version retained_from .amended2004 through .amended2004 absent,
           node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
@@ -254,7 +250,7 @@ formalized_article attachedClause retained_from .amended2004 where
 /-- error: segmentSentence: 2004-03-14: segmentSentence.broken: part `错误` must identify one direct constituent or explicit shared-head member; 2018-03-11: segmentSentence.broken: part `错误` must identify one direct constituent or explicit shared-head member -/
 #guard_msgs in
 formalized_article invalidSegments retained_from .amended2004 where
-  | S segmentSentence source candidateSource
+  | S segmentSentence source 4 "1" candidatePlan
     | S .projection
       | ([node_version retained_from .amended2004 through .amended2004 absent,
           node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
@@ -401,16 +397,18 @@ private def evidenceAt (e : Edition) : Option ConceptReading := do
   pure { source := LawSource.SourceText.inEdition ref 4 "1" text
          methods := [.literal], conclusion := "测试换序", scopeNote := "隔离示例" }
 
-private def archive : RetainedSource Edition ReviewTypeBinding (List Terminology.TermId) :=
-  ⟨evidenceAt, fun e tree => do
+private def plan : RetainedInterpretation Edition ReviewTypeBinding (List Terminology.TermId) where
+  conclusion := "比较两版的词序。"
+  scopeNote := "隔离示例"
+  evaluate := fun e tree => do
     let reading ← evidenceAt e
     let [noun, _] := tree.children | none
     let [modifier, _] := noun.children | none
     let .phrase { linguistic := some (.lex .NOUN), .. } .adjunction := modifier.value | none
-    return (ClauseTree.termEntries reading.source 0 modifier).2.map (·.term)⟩
+    return (ClauseTree.termEntries reading.source 0 modifier).2.map (·.term)
 
 formalized_article reordered retained_from .amended2004 where
-  | S qualities source archive
+  | S qualities source 4 "1" plan
     | NOUN
       | NOUN .adjunction retained_from .amended2004 through .amended2004
         | ADJ "平等" export_term equal =>

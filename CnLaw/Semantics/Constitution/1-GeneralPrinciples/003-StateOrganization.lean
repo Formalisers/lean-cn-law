@@ -221,16 +221,9 @@ formalized_article article3
 
   -- AI 层级原文：句子｜国家行政机关、审判机关、检察机关都由人民代表大会产生，对它负责，受它监督。
   -- AI 层级原文：分版原文由下列同一棵树产生；2018 年版只在主语内增加一个成员。
-  | S stateOrganAccountability source
+  | S stateOrganAccountability source 3 "3"
       (open stateOrganAccountability in
-        CnLaw.Syntax.RetainedSource.binaryRelations
-          (fun edition =>
-            match (retainedSyntax edition).join with
-            | none => none
-            | some tree => do
-              let reference ← editionFamily.reference? edition
-              let quotation := String.join (tree.components.map (·.text))
-              return CnLaw.LawSource.SourceText.inEdition reference (.ordinary 3) "3" quotation)
+        CnLaw.Syntax.RetainedInterpretation.binaryRelations
           "列名机关均与人民代表大会具有本款的三项关系。"
           "不由这三项关系推断同级机关或个案任免、报告及监督程序。"
           listedOrgans
@@ -730,8 +723,11 @@ run_cmd do
   unless actual.isAppOf ``CnLaw.Syntax.RetainedSource.forGrammar &&
       actual.getAppArgs[actual.getAppArgs.size - 2]!.isConstOf ``stateOrganAccountability.retainedSyntax do
     throwError "Article 3(3) must select bindings from its own edition tree"
-  let actual := actual.getAppArgs.back!
-  unless actual.isAppOf ``CnLaw.Syntax.RetainedSource.binaryRelations &&
+  let source := actual.getAppArgs.back!
+  unless source.isAppOf ``CnLaw.Syntax.RetainedSource.fromDeclaredTree do
+    throwError "Article 3(3) must use the declared source address"
+  let actual := source.getAppArgs.back!
+  unless actual.isAppOf ``CnLaw.Syntax.RetainedInterpretation.binaryRelations &&
       (names expected).isSome && names actual.getAppArgs.back! == names expected do
     throwError "Article 3(3) needs the distinct role readers in predicate order"
 
@@ -745,9 +741,7 @@ private def withThirdQuantifier (q : Option CnLaw.LegalModel.ScopeQuantifier)
   match (stateOrganAccountability.retainedSyntax .amended2018).join with
   | none => none
   | some tree =>
-    let source := RetainedSource.binaryRelations
-      (fun (edition : CnLaw.Semantics.Constitution.Edition) =>
-        (stateOrganAccountability.readingAt edition).map (fun (r : CnLaw.LegalModel.ConceptReading) => r.source))
+    let source := RetainedInterpretation.binaryRelations (Edition := CnLaw.Semantics.Constitution.Edition)
       "测试" "只替换量词，保持机关类别、端点和谓词不变。"
       [stateOrganAccountability.administrationAtNode, stateOrganAccountability.supervisionCommissionAtNode,
         stateOrganAccountability.courtAtNode, stateOrganAccountability.procuratorateAtNode]

@@ -1839,13 +1839,21 @@ structure RetainedSource (Edition : Type) (Component : Type u) (Value : Type) wh
   readingAt : Edition → Option ConceptReading
   evaluate : Edition → ClauseTree Component → Option Value
 
+/-- A semantic rule supplies its reasoning and typed value. Its source is
+bound by the article tree, independently of how the rule is evaluated. -/
+structure RetainedInterpretation (Edition : Type) (Component : Type u) (Value : Type) where
+  conclusion : String
+  scopeNote : String
+  evaluate : Edition → ClauseTree Component → Option Value
+  methods : List CnLaw.Interpretation.Method := [.literal]
+
 /-- Construct an authored source from its declared address and the selected
 syntax. The independent edition text is checked by the corpus verifier. -/
 def RetainedSource.fromDeclaredTree {Edition Value : Type} {Component : Type u}
     [DecidableEq Edition] (family : CnLaw.Edition.Family Edition)
     (addressAt : Edition → Option (CnLaw.ArticleId × String))
-    (syntaxAt : RetainedNode Edition Component) (conclusion scopeNote : String)
-    (evaluate : Edition → ClauseTree Component → Option Value) :
+    (syntaxAt : RetainedNode Edition Component)
+    (interpretation : RetainedInterpretation Edition Component Value) :
     RetainedSource Edition Component Value :=
   ⟨fun edition =>
     match (syntaxAt edition).join with
@@ -1856,10 +1864,10 @@ def RetainedSource.fromDeclaredTree {Edition Value : Type} {Component : Type u}
       let quotation := String.join ((ClauseTree.components tree).map SourceComponent.text)
       return {
         source := CnLaw.LawSource.SourceText.inEdition reference article paragraph quotation
-        methods := [.literal]
-        conclusion := conclusion
-        scopeNote := scopeNote },
-   evaluate⟩
+        methods := interpretation.methods
+        conclusion := interpretation.conclusion
+        scopeNote := interpretation.scopeNote },
+   interpretation.evaluate⟩
 
 /-- An edition belongs to a declared source only when exactly one address applies. -/
 def RetainedSource.addressInWindows {Edition Address : Type} [DecidableEq Edition]
@@ -1983,9 +1991,8 @@ be present, and the references must point to the same typed endpoint.
 When supplied, each relation must also bind its own source-level role; the
 ordered role projections witness the selected endpoint and predicate. A
 reader that substitutes either field invalidates the entire binding. -/
-def RetainedSource.binaryRelations {Edition Left Right Relation : Type}
+def RetainedInterpretation.binaryRelations {Edition Left Right Relation : Type}
     [DecidableEq Left] [DecidableEq Right] [DecidableEq Relation]
-    (sourceAt : Edition → Option CnLaw.LawSource.SourceText)
     (conclusion scopeNote : String)
     (lefts : List (ClauseTree ReviewTypeBinding → Option (Option Left)))
     (right : ClauseTree ReviewTypeBinding → Option (Option Right))
@@ -1994,13 +2001,12 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type}
     (universal : Option (ClauseTree ReviewTypeBinding → Option (Option ScopeQuantifier)) := none)
     (roles : List (ClauseTree ReviewTypeBinding →
       Option (Option (Right → Relation → CnLaw.Objects.PropertyAttribution Right Relation))) := []) :
-    RetainedSource Edition ReviewTypeBinding
-      (List (CnLaw.Objects.ObjectRelation Bool (Left ⊕ Right) Relation)) :=
-  ⟨fun edition => (sourceAt edition).map fun source =>
-        { source, methods := [.literal, .systematic], conclusion, scopeNote },
-   fun edition tree => do
-      let source ← sourceAt edition
-      guard (String.join (tree.components.map (·.text)) == source.quotation)
+    RetainedInterpretation Edition ReviewTypeBinding
+      (List (CnLaw.Objects.ObjectRelation Bool (Left ⊕ Right) Relation)) where
+  conclusion := conclusion
+  scopeNote := scopeNote
+  methods := [.literal, .systematic]
+  evaluate := fun _ tree => do
       let [subject, predicate, _] := tree.children | none
       guard (subject.value.cat.linguistic == some (.lex .NOUN) &&
         predicate.value.cat.linguistic == some (.lex .VERB))
@@ -2037,7 +2043,7 @@ def RetainedSource.binaryRelations {Edition Left Right Relation : Type}
           guard (linked.subject == endpoint && linked.property == mode)
           return (linked.subject, linked.property)
       return selected.flatMap fun subject => pairs.map fun (right, relation) =>
-        ⟨fun isLeft => if isLeft then .inl subject else .inr right, relation⟩⟩
+        ⟨fun isLeft => if isLeft then .inl subject else .inr right, relation⟩
 
 /-- Check that every claimed retained edition supplies an exact tree and its
 typed model. The checked sub-tree, not a source span count, is the witness. -/
@@ -3911,6 +3917,8 @@ macro_rules
     let mut inheritedChecks : Array (TSyntax `term) := #[]
     let mut insertions : Array (TSyntax `term) := #[]
     for authoredItem in items do
+      if authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAtRoot then
+        Macro.throwErrorAt authoredItem "declare a source address before the sentence model"
       if authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressAtRoot then
         Macro.throwErrorAt authoredItem "declare the base edition through the source window"
       if rootReader.isSome &&
@@ -3994,7 +4002,7 @@ macro_rules
         let inlineModel := match history with
           | `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) => true
           | _ => false
-        if inlineModel || children.any (fun node => containsVersionedNode node.raw) then
+        if sourceAddress.isSome || inlineModel || children.any (fun node => containsVersionedNode node.raw) then
           let some (family, windows) := articleWindows |
             Macro.throwErrorAt authoredItem "edition-varying syntax requires a registered family and windows"
           let (editions, family) ← match editionScope with
@@ -4066,17 +4074,19 @@ macro_rules
           let retainedSyntax := mkIdentFrom mapping (mapping.getId.str "retainedSyntax")
           let assembled : TSyntax `term := ⟨assembled⟩
           clauseCommands := clauseCommands.push (← `(def $retainedSyntax := $assembled))
-          let history ← match history with
+          let some addressAt := sourceAddress
+            | Macro.throwErrorAt authoredItem "declare a source address before the sentence model"
+          let interpretation ← match history with
             | `(({ conclusion := $conclusion:str, scopeNote := $scope:str, value := $model:term })) => do
               let evaluate ← selectedEvaluator editions retainedSyntax words selected model
-              let some addressAt := sourceAddress
-                | Macro.throwErrorAt authoredItem "declare a source address before the sentence model"
-              `(RetainedSource.fromDeclaredTree $family
-                $addressAt $retainedSyntax $conclusion $scope $evaluate)
-            | _ =>
-              if subjectGroup.isSome then
-                `(RetainedSource.forGrammar $retainedSyntax $history)
-              else pure history
+              `(({ conclusion := $conclusion, scopeNote := $scope, evaluate := $evaluate } :
+                RetainedInterpretation _ _ _))
+            | _ => pure history
+          let history ← `(RetainedSource.fromDeclaredTree $family
+            $addressAt $retainedSyntax $interpretation)
+          let history ← if subjectGroup.isSome then
+              `(RetainedSource.forGrammar $retainedSyntax $history)
+            else pure history
           let retainedSource := mkIdentFrom mapping (mapping.getId.str "retainedSource")
           clauseCommands := clauseCommands.push (← `(
             @[legal_auxiliary "AI: one retained source and evaluation for all article projections"]
@@ -4287,8 +4297,11 @@ macro_rules
           def $fixed := RetainedNode.fixedFor $family $authored))
         let source := mkIdentFrom mapping (mapping.getId.str "retainedSource")
         clauseCommands := clauseCommands.push (← `(
-          def $source := RetainedSource.fromDeclaredTree $family $addressAt
-            $fixed ($base).reading.conclusion ($base).reading.scopeNote (fun _ _ => some ($base).expected)))
+          def $source := RetainedSource.fromDeclaredTree $family $addressAt $fixed {
+            conclusion := ($base).reading.conclusion
+            scopeNote := ($base).reading.scopeNote
+            methods := ($base).reading.methods
+            evaluate := fun _ _ => some ($base).expected }))
         clauseCommands := clauseCommands.push (← `(
           def $checked := ArticleSentence.declaredViewBinding? $key $family $editions $source $fixed))
         clauseCommands := clauseCommands.push (← `(
