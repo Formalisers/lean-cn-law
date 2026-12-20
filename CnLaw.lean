@@ -212,6 +212,7 @@ import CnLaw.Semantics.Administrative.AirDefensePlanning.Evacuation
 import CnLaw.Semantics.Administrative.Archives.Administration
 import CnLaw.Semantics.Administrative.Archives.TransferSecurity
 import CnLaw.Semantics.Administrative.Archives.UseAndPublication
+import CnLaw.Semantics.Administrative.ArmedPolice.ArmedPolice
 import CnLaw.Semantics.Administrative.BasicHealthcare.CareAccess
 import CnLaw.Semantics.Administrative.BasicHealthcare.InstitutionFines
 import CnLaw.Semantics.Administrative.BloodDonation.ClinicalSafety
@@ -268,6 +269,7 @@ import CnLaw.Semantics.Administrative.EntryExit.DetentionAndRepatriation
 import CnLaw.Semantics.Administrative.EntryExit.StayAndResidence
 import CnLaw.Semantics.Administrative.FilingReview.LocalUltraViresContract
 import CnLaw.Semantics.Administrative.Film.ScreeningReview
+import CnLaw.Semantics.Administrative.FilmIndustry.Penalties
 import CnLaw.Semantics.Administrative.FireProtection.Obstructions
 import CnLaw.Semantics.Administrative.FireProtection.Regime
 import CnLaw.Semantics.Administrative.FireRescueRank.Approval
@@ -1064,6 +1066,7 @@ import CnLaw.Semantics.Criminal.AntiOrganizedCrime.Prevention
 import CnLaw.Semantics.Criminal.AntiTelecomFraud.AntiTelecomFraud
 import CnLaw.Semantics.Criminal.Counterespionage.Measures
 import CnLaw.Semantics.Criminal.GeneralProvisions.Applicability
+import CnLaw.Semantics.Criminal.GeneralProvisions.CapacityLeniency
 import CnLaw.Semantics.Criminal.GeneralProvisions.CriminalPrincipalScope
 import CnLaw.Semantics.Criminal.GeneralProvisions.Inchoate
 import CnLaw.Semantics.Criminal.GeneralProvisions.SurrenderAndMerit

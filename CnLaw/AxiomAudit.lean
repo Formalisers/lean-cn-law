@@ -1076,6 +1076,34 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.Archives.UseAndPublication.supplementary_cannot_replace
 #print axioms CnLaw.Semantics.Archives.UseAndPublication.use_iff
 #print axioms CnLaw.Semantics.Archives.UseAndPublication.use_without_publication
+-- CnLaw.Semantics.Administrative.ArmedPolice.ArmedPolice
+#print axioms CnLaw.Semantics.ArmedPolice.art10_joint_and_wartime_split
+#print axioms CnLaw.Semantics.ArmedPolice.art10_local_government_always_negated
+#print axioms CnLaw.Semantics.ArmedPolice.art10_peacetime_armed_police_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art11_art14_below_county_negated
+#print axioms CnLaw.Semantics.ArmedPolice.art11_duty_target_unit_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art14_duty_target_unit_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art14_duty_target_unit_undetermined_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art15_major_event_demand
+#print axioms CnLaw.Semantics.ArmedPolice.art19p1i2_patrol_check_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art20_control_and_transfer_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art24_vs_art25_credential_presenter_split
+#print axioms CnLaw.Semantics.ArmedPolice.art25_loss_requires_compensation
+#print axioms CnLaw.Semantics.ArmedPolice.art25_loss_undetermined
+#print axioms CnLaw.Semantics.ArmedPolice.art25_post_duty_return_and_fee_independent_of_loss
+#print axioms CnLaw.Semantics.ArmedPolice.art36_vs_art45_uniform_item_split
+#print axioms CnLaw.Semantics.ArmedPolice.art41_internal_strictly_broader_than_external
+#print axioms CnLaw.Semantics.ArmedPolice.art41p2_excludes_defense_combat
+#print axioms CnLaw.Semantics.ArmedPolice.art45_armed_police_cannot_self_sanction
+#print axioms CnLaw.Semantics.ArmedPolice.art45_detention_days_valid_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art45_fine_endpoints_exact
+#print axioms CnLaw.Semantics.ArmedPolice.art45_fine_monotone
+#print axioms CnLaw.Semantics.ArmedPolice.art45_fine_range_well_formed
+#print axioms CnLaw.Semantics.ArmedPolice.art45_positive_gain_strictly_positive_fine
+#print axioms CnLaw.Semantics.ArmedPolice.art45_zero_gain_fine_collapse
+#print axioms CnLaw.Semantics.ArmedPolice.art46_criminal_liability_iff
+#print axioms CnLaw.Semantics.ArmedPolice.art51_effective_cliff_concrete
+#print axioms CnLaw.Semantics.ArmedPolice.art51_in_force_iff
 -- CnLaw.Semantics.Administrative.BasicHealthcare.CareAccess
 #print axioms CnLaw.Semantics.BasicHealthcare.CareAccess.defer_to_other_law
 #print axioms CnLaw.Semantics.BasicHealthcare.CareAccess.disparity_iff
@@ -2009,6 +2037,34 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.Film.ScreeningReview.review_controls
 #print axioms CnLaw.Semantics.Film.ScreeningReview.review_iff
 #print axioms CnLaw.Semantics.Film.ScreeningReview.separate_routes
+-- CnLaw.Semantics.Administrative.FilmIndustry.Penalties
+#print axioms CnLaw.Semantics.FilmIndustry.ad_fine_iff
+#print axioms CnLaw.Semantics.FilmIndustry.ad_fine_requires_warning
+#print axioms CnLaw.Semantics.FilmIndustry.ad_warning_iff
+#print axioms CnLaw.Semantics.FilmIndustry.admissible_iff
+#print axioms CnLaw.Semantics.FilmIndustry.art47_tier_iff
+#print axioms CnLaw.Semantics.FilmIndustry.art49_art52_flat_nested
+#print axioms CnLaw.Semantics.FilmIndustry.art49_art52_multiplier_touch
+#print axioms CnLaw.Semantics.FilmIndustry.art49_tier_iff
+#print axioms CnLaw.Semantics.FilmIndustry.art50_tier_iff
+#print axioms CnLaw.Semantics.FilmIndustry.art51_cumulative_unsatisfiable
+#print axioms CnLaw.Semantics.FilmIndustry.art51_model_readings
+#print axioms CnLaw.Semantics.FilmIndustry.art51_overlap_at_threshold
+#print axioms CnLaw.Semantics.FilmIndustry.art51_overlap_unique
+#print axioms CnLaw.Semantics.FilmIndustry.art51_readings_diverge
+#print axioms CnLaw.Semantics.FilmIndustry.art51_tier_iff
+#print axioms CnLaw.Semantics.FilmIndustry.cumulative_imp_admissible
+#print axioms CnLaw.Semantics.FilmIndustry.film_ad_fine_expected
+#print axioms CnLaw.Semantics.FilmIndustry.film_ad_warning_expected
+#print axioms CnLaw.Semantics.FilmIndustry.film_art47_expected_iff
+#print axioms CnLaw.Semantics.FilmIndustry.film_art48_expected_iff
+#print axioms CnLaw.Semantics.FilmIndustry.film_art49_expected_iff
+#print axioms CnLaw.Semantics.FilmIndustry.film_art50_expected_iff
+#print axioms CnLaw.Semantics.FilmIndustry.film_art52_expected_iff
+#print axioms CnLaw.Semantics.FilmIndustry.flatAllows_mandatory
+#print axioms CnLaw.Semantics.FilmIndustry.flatAllows_of_floor_zero_of_optional
+#print axioms CnLaw.Semantics.FilmIndustry.overlap_at_threshold
+#print axioms CnLaw.Semantics.FilmIndustry.overlap_unique
 -- CnLaw.Semantics.Administrative.FireProtection.Obstructions
 #print axioms CnLaw.Semantics.FireProtection.distinct_lists
 #print axioms CnLaw.Semantics.FireProtection.enforcement_iff
@@ -14242,6 +14298,23 @@ DO NOT hand-edit; regenerate with:
 #print axioms CnLaw.Semantics.CriminalApplicability.old_measure_and_evasion
 #print axioms CnLaw.Semantics.CriminalApplicability.same_day_requires_order
 #print axioms CnLaw.Semantics.CriminalApplicability.senior_boundary
+-- CnLaw.Semantics.Criminal.GeneralProvisions.CapacityLeniency
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_diminished_iff
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_intermittent_edges
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_intermittent_iff
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_intoxicated_edges
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_intoxicated_iff
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_measures_exact
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_measures_iff
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_no_liability_exact
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_no_liability_iff
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art18_no_liability_undetermined_edges
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art19_blind_undetermined_edges
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art19_edges
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art19_eligible_exact
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art19_eligible_iff
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art19_leniency_exact
+#print axioms CnLaw.Semantics.CriminalCapacityLeniency.art19_leniency_iff
 -- CnLaw.Semantics.Criminal.GeneralProvisions.CriminalPrincipalScope
 #print axioms CnLaw.Semantics.CriminalPrincipalScope.empty_iff
 #print axioms CnLaw.Semantics.CriminalPrincipalScope.excluded_scope
