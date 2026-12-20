@@ -140,7 +140,8 @@ def is_advisory_norm_module(path: Path) -> bool:
 
 def is_semantics_test(path: Path, root: Path) -> bool:
     semantics = root / "CnLaw" / "Semantics"
-    return path.is_relative_to(semantics) and "Tests" in path.relative_to(semantics).parts[:-1]
+    return path.is_relative_to(semantics) and bool(
+        {"Test", "Tests"}.intersection(path.relative_to(semantics).parts[:-1]))
 
 
 def discover_cnlaw_modules(root: Path = ROOT) -> list[str]:

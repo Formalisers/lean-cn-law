@@ -244,15 +244,18 @@ class ScopeClassificationTests(unittest.TestCase, FakeTreeMixin):
             for field in (exception.reason, exception.alternative_check, exception.not_covered):
                 self.assertTrue(field.strip())
 
-    def test_migrated_pilot_retains_gap_while_draft_replay_has_ci(self) -> None:
-        pilot = "tests/fixtures/norm-pilot/NormPilotCheck.lean"
+    def test_registered_law_tests_do_not_hide_research_artifact_gaps(self) -> None:
+        pilot = "CnLaw/Semantics/Economic/Taxation/Tests/Norm/PilotProvenance.lean"
+        research = "docs/research/interpretation-impact/Pilot.lean"
         draft = "tests/fixtures/draft-schedule/Replay.lean"
         with tempfile.TemporaryDirectory() as tmp:
             result = scope.classify(self.make_tree(tmp, {
                 pilot: "example : True := trivial\n",
+                research: "example : True := trivial\n",
                 draft: "example : True := trivial\n",
             }))
-            self.assertIn(pilot, {obj.rel for obj in result.in_scope("research-artifact")})
+            self.assertIn(pilot, {obj.rel for obj in result.in_scope("lean-tests")})
+            self.assertIn(research, {obj.rel for obj in result.in_scope("research-artifact")})
             self.assertIn(draft, {obj.rel for obj in result.in_scope("lean-tests")})
             self.assertIn("GAP  research-artifact:", scope.render_scope_ledger(result))
 

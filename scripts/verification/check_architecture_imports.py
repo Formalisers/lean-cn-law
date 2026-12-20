@@ -21,7 +21,9 @@ from semantic_mutation_check import mask_lean_source
 from sync_registry import is_semantics_test
 
 FROZEN = "scripts/verification/architecture_import_legacy.json"
-GENERIC_LEAN_ROOTS = ("tests/semantics", "scripts/verification")
+GENERIC_LEAN_ROOTS = ("tests", "scripts/verification")
+OTHER_LIBRARIES = ("CnLawNational", "CnLawNational.lean", "CnLawNorm", "CnLawNorm.lean",
+                   "CnLawNormVerify", "CnLawNormVerify.lean")
 ARTICLE = re.compile(r"(?m)^[ \t]*formalized_article(?=\s)")
 LEGACY = re.compile(r"(?m)^[ \t]*(?:@\[[^\]]*\]\s*)?"
                     r"(?:(?:private|protected|noncomputable|unsafe|partial)\s+)*"
@@ -120,6 +122,17 @@ def revision_graph(ref: str, registered_legacy: set[str]):
         return read_graph(tree, files, registered_legacy)
 
 
+def require_production_test_boundary(graph: dict[str, set[str]], articles: set[str]) -> None:
+    tests = {module for imports in graph.values() for module in imports
+             if module.startswith(("test.", "Test.", "tests.", "Tests.")) or
+             (module.startswith("CnLaw.Semantics.") and
+              {"Test", "Tests"}.intersection(module.split(".")[2:-1]))}
+    reachable, _ = paths_to_legacy(graph, articles, tests)
+    if reachable:
+        details = "\n".join(" → ".join(path) for _, path in sorted(reachable.items()))
+        raise ValueError("Formalized articles may not import tests:\n" + details)
+
+
 def require_generic_imports(graph: dict[str, set[str]], generic: set[str]) -> None:
     semantics = {dependency for imports in graph.values() for dependency in imports
                  if dependency == "CnLaw.Semantics" or dependency.startswith("CnLaw.Semantics.")}
@@ -167,7 +180,7 @@ def main() -> None:
 
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "-co", "--exclude-standard", "--", "CnLaw", "CnLaw.lean",
-         *GENERIC_LEAN_ROOTS],
+         *GENERIC_LEAN_ROOTS, *OTHER_LIBRARIES],
         cwd=ROOT, text=True, encoding="utf-8",
     )
     files = [Path(path) for path in set(tracked.split("\0"))
@@ -184,10 +197,17 @@ def main() -> None:
                     raise ValueError("Architecture migrations may remove legacy exceptions only")
             if any(set(old[field]) - set(frozen[field]) for field in ("artifacts", "modern")):
                 raise ValueError("Keep the recorded classifications of legacy artifacts and formalized modules")
-    graph, modern, legacy = read_graph(ROOT, files, set(frozen["artifacts"]))
-    generic = {module_name_for_path(path) for path in files
-               if any(path.is_relative_to(folder) for folder in map(Path, GENERIC_LEAN_ROOTS))}
-    require_generic_imports(graph, generic)
+    production = [path for path in files if path.parts[0] in {"CnLaw", "CnLaw.lean"}]
+    graph, modern, legacy = read_graph(ROOT, production, set(frozen["artifacts"]))
+    additional = sorted(set(files) - set(production))
+    names = {path: path.as_posix() if path.parts[0] == "tests" else module_name_for_path(path)
+             for path in additional}
+    extra_imports = header_imports(ROOT, [str((ROOT / path).resolve()) for path in additional], native=True)
+    generic = {name for path, name in names.items()
+               if any(path.is_relative_to(folder) for folder in GENERIC_LEAN_ROOTS)}
+    full_graph = graph | dict(zip(names.values(), extra_imports, strict=True))
+    require_generic_imports(full_graph, generic)
+    require_production_test_boundary(full_graph, modern)
     count, remaining = check_imports(graph, modern, legacy, frozen)
     print(f"Checked architecture imports for {count} formalized modules; {remaining} frozen paths remain.")
 

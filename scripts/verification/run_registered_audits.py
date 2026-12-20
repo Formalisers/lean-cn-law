@@ -25,6 +25,7 @@ class Audit:
     file: Path
     tag: str | None = None
     embedded: bool = False
+    replay: bool = False
 
 
 def registered_embedded_audits(*, root: Path = ROOT) -> list[Audit]:
@@ -49,10 +50,11 @@ def registered_audits(tag: str | None = None, *, root: Path = ROOT) -> list[Audi
             header = source.readline().strip()
         if header == "-- @audit-support":
             continue
-        prefix = "-- @audit-tag "
+        replay = header.startswith("-- @audit-replay ")
+        prefix = "-- @audit-replay " if replay else "-- @audit-tag "
         if not header.startswith(prefix) or not header.removeprefix(prefix).strip():
             raise ValueError(f"Missing audit registration: {path.relative_to(root)}")
-        audits.append(Audit(path, header.removeprefix(prefix).strip()))
+        audits.append(Audit(path, header.removeprefix(prefix).strip(), replay=replay))
 
     if tag is not None:
         audits.extend(registered_embedded_audits(root=root))
@@ -95,12 +97,13 @@ def run_audits(audits: list[Audit], *, root: Path = ROOT) -> None:
                       if (root / source_path_for_module(module)).is_file()})
     if modules:
         subprocess.run(["lake", "build", *modules], cwd=root, check=True)
-    for path in paths:
+    for path, audit in zip(paths, audits, strict=True):
         if path in embedded:
             subprocess.run(["lake", "env", "lean", "--stdin"], cwd=root, check=True,
                            input=embedded[path], encoding="utf-8")
         else:
-            subprocess.run(["lake", "env", "lean", path], cwd=root, check=True)
+            flags = ["--run"] if audit.replay else []
+            subprocess.run(["lake", "env", "lean", *flags, path], cwd=root, check=True)
 
 
 def external_commands(tag: str, *, root: Path = ROOT) -> list[list[str]]:

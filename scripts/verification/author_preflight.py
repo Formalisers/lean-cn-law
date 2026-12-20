@@ -51,7 +51,7 @@ def check_scope(paths: set[str]) -> tuple[list[str], list[str]]:
         name = PurePosixPath(path)
         if name.suffix != ".lean":
             continue
-        if name.parts[:2] == ("CnLaw", "Semantics") and "Tests" in name.parts[2:-1]:
+        if is_semantics_test(ROOT / name, ROOT):
             tests.append(path)
         elif path == "CnLaw.lean" or name.parts[0] in {"CnLaw", "CnLawNorm", "CnLawNormVerify"}:
             modules.append(module_name_for_path(name))

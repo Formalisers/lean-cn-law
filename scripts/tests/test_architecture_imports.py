@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from verification.check_architecture_imports import (
     check_imports, module_roles, require_frozen_semantics_test_paths, require_generic_imports,
+    require_production_test_boundary,
 )
 
 
@@ -52,6 +53,19 @@ class ArchitectureImports(unittest.TestCase):
         graph[syntax].add(law)
         with self.assertRaisesRegex(ValueError, f"{fixtures}.*{syntax}.*{law}"):
             require_generic_imports(graph, {fixtures})
+
+    def test_even_an_unregistered_formalized_article_cannot_reach_test_code(self):
+        article = "CnLaw.Semantics.Example.Article"
+        shared = "CnLaw.Kernel.Shared"
+        law_test = "CnLaw.Semantics.Example.Tests.Syntax.Scope"
+        generic_test = "tests.semantics.Example"
+        graph = {"CnLaw": set(), article: {shared}, shared: set()}
+        require_production_test_boundary(graph, {article})
+        for imported in (law_test, law_test.replace(".Tests.", ".Test."), generic_test):
+            with self.subTest(imported=imported):
+                graph[shared] = {imported}
+                with self.assertRaisesRegex(ValueError, f"{article}.*{shared}.*{imported}"):
+                    require_production_test_boundary(graph, {article})
 
     def test_legacy_import_cannot_be_hidden_in_a_shared_module(self):
         graph = {"Article": {"Shared", "Types"}, "Shared": {"Older"}, "Types": set(), "Older": set()}

@@ -136,7 +136,6 @@ SCOPES: dict[str, Scope] = {
             name="research-artifact",
             coverage=(
                 "docs/research/interpretation-impact/**/*.lean, "
-                "tests/fixtures/norm-pilot/NormPilotCheck.lean "
                 "(results/**/*.lean stays classified here if reintroduced)"
             ),
             manifest=None,
@@ -144,8 +143,8 @@ SCOPES: dict[str, Scope] = {
             reason=(
                 "Committed research sources outside every lean_lib root: the "
                 "docs/research/interpretation-impact/** package, which carries its own "
-                "replay.py/verify.py for manual runs, and the relocated NormPilotCheck.lean. "
-                "Neither has a build target or CI replay. Any results/**/*.lean would "
+                "replay.py/verify.py for manual runs. This has no build target or CI replay. "
+                "Any results/**/*.lean would "
                 "classify here too."
             ),
             alternative_check=(
@@ -175,10 +174,10 @@ SCOPES: dict[str, Scope] = {
             manifest=None,
             obligation="scripts/tests/test_creditor_revocation_deadline.py",
             reason=(
-                "Test Lean sources outside every lean_lib root: compile-time example checks, an "
+                "Lean sources excluded from the production inventory: compile-time examples, an "
                 "executable judgment replay, and a synthetic review-proof fixture that is not "
                 "legal or compiler evidence. The draft replays are checked separately from "
-                "the unreplayed Norm pilot. None is a build target of the library."
+                "law-owned provenance checks and executable replays. None is a build target of the library."
             ),
             alternative_check=(
                 "scripts/verification/verify.py checks and replays the draft-labor and "
@@ -190,8 +189,7 @@ SCOPES: dict[str, Scope] = {
                 "regression suite; scripts/tests/test_review_proof_bindings.py copies "
                 "tests/fixtures/review-proof/CnLaw/Fixture.lean into a scratch repository. "
                 "The verification runner executes tests/semantics/DerivedTerminology.lean; "
-                "tests/judgments/PropertyOvercharge.lean is an executable replay documented in "
-                "the mapping docs but no CI step runs it."
+                "the registered law suites execute the provenance checks and judgment replays."
             ),
         ),
     )
@@ -435,8 +433,6 @@ def _classify_one(rel: str, advisory: bool) -> str | None:
         return "core"
     if rel == "CnLawNational.lean" or rel.startswith("CnLawNational/"):
         return "national"
-    if rel == "tests/fixtures/norm-pilot/NormPilotCheck.lean":
-        return "research-artifact"
     if rel == "scripts/norm_verify_witnesses.lean":
         return "generator-source"
     if rel.startswith("scripts/judgments/"):
