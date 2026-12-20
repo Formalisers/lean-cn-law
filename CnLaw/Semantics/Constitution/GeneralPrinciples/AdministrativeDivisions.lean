@@ -6,6 +6,9 @@ deprecated_module "Use the formal Article 30 and 31 modules." (since := "2026-12
 
 namespace CnLaw.Semantics.Constitution.LocalOrgans
 
+-- Legacy proofs opening LocalOrgans use the predecessor form of natural-number bounds.
+attribute [scoped simp] Nat.lt_succ_iff
+
 @[simp] private theorem nationalUnits_for_legacy_simp :
     divisionOutline.nationalUnits = [.province, .autonomousRegion, .municipality] := rfl
 
