@@ -65,10 +65,10 @@ import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentLead
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.GovernmentStatus
 import CnLaw.Semantics.Constitution.StateInstitutions.LocalOrgans.StandingCommitteePowers
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.Organization
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.CouncilFunctions
 import CnLaw.Semantics.Constitution.StateInstitutions.StateCouncil.DepartmentalWork
-import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«009-NaturalResources»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«010-Land»
@@ -543,9 +543,9 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.6","（六）最高人民检察院检察长。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,13]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",64,0,"1","宪法的修改，由全国人民代表大会常务委员会或者五分之一以上的全国人民代表大会代表提议，并由全国人民代表大会以全体代表的三分之二以上的多数通过。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers"],"spans":[[0,41],[42,69]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",64,0,"1","宪法的修改，由全国人民代表大会常务委员会或者五分之一以上的全国人民代表大会代表提议，并由全国人民代表大会以全体代表的三分之二以上的多数通过。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«064-CongressVoting»"],"spans":[[0,41],[42,69]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",64,0,"2","法律和其他议案由全国人民代表大会以全体代表的过半数通过。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers"],"spans":[[0,27]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",64,0,"2","法律和其他议案由全国人民代表大会以全体代表的过半数通过。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.«3-StateInstitutions».«064-CongressVoting»"],"spans":[[0,27]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",65,0,"1","全国人民代表大会常务委员会由下列人员组成："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm"],"spans":[[0,20]],"unmappedClauses":[]}
 
@@ -1777,10 +1777,14 @@ def _root_.CnLaw.Semantics.Constitution.Congress.ordinaryElectionBindingReview
 end NormSemanticsPilot.CongressFixtures
 end
 
+-- Reviewed witness citations use registered archives or bound models.
 section
 namespace NormSemanticsPilot.LegislativeFixtures
-open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
+open CnLaw CnLaw.Organization CnLawNormVerify CnLaw.Semantics.OrganizationAuthority CnLaw.VotingThreshold
 open CnLaw.Semantics.Constitution.LegislativePowers
+
+private abbrev constitution : Snapshot :=
+  { law := "cn_01_001", edition := "2018-03-11", items := CnLawNational.N.Constitution.S001.items }
 
 private def src (article : Nat) (paragraph := "1") :=
   lookup ⟨.registered constitution.law, constitution.edition, ⟨article, 0⟩, paragraph⟩ constitution
@@ -1804,7 +1808,7 @@ private def grant (label : String) (rs : List Norm) : Option (OrgId × List Func
 
 private def agrees (label : String) (actions : List Function) : Bool := Id.run do
   let some (actor, extracted) := (src 62).decode (grant label) | return false
-  return decide (actions = extracted) && actions.all (fun f => holder f == some actor)
+  return decide (actions = extracted) && actions.all (fun f => legislativePowerHolder f == some actor)
 
 #guard agrees "（一）" [.amendConstitution] && agrees "（二）" [.superviseImplementation] &&
   agrees "（三）" [.enactBasicLaw, .amendBasicLaw]
@@ -1820,10 +1824,19 @@ private def proposal (byCommittee : Bool) (n total : Nat) : List Norm → Option
   | _ => none
 
 example (committee : Bool) (n total : Nat) :
-    (src 64).decode (proposal committee n total) = some (amendmentProposal committee n total) := by
+    (src 64).decode (proposal committee n total) = some (amendmentProposalForCounts committee n total) := by
+  have comparison :
+      amendmentProposalForCounts committee n total =
+        (committee || (total > 0 && n ≤ total && total ≤ n * 5)) := by
+    change ((FactStatus.ofBool committee).or
+      (if total > 0 && n ≤ total then
+        FactStatus.ofBool ((⟨1, 5, .atLeast⟩ : RatioThreshold).meets n total)
+      else .undetermined) == .established) = _
+    cases committee <;> by_cases pos : 0 < total <;> by_cases bound : n ≤ total <;>
+      by_cases votes : total ≤ 5 * n <;>
+      simp [RatioThreshold.meets, FactStatus.ofBool, FactStatus.or, pos, bound, votes, Nat.mul_comm n 5]
+  rw [comparison]
   simp only [src, lookup, constitution, CnLawNational.N.Constitution.S001.items, List.filter_append]
-  unfold amendmentProposal
-  rw [Nat.mul_comm 5 n]
   rfl
 
 private def vote (readQuote : Bool) (yes total : Nat) : List Norm → Option Bool
@@ -1837,11 +1850,11 @@ private def vote (readQuote : Bool) (yes total : Nat) : List Norm → Option Boo
   | _ => none
 
 #guard (src 64).decode (vote false 4 6) = none
-#guard (src 64).agreesWith (vote true 4 6) (adoptedByVote .constitutionalAmendment npcOrgId 4 6) = some true
+#guard (src 64).agreesWith (vote true 4 6) (voteAcceptedForCounts .constitutionalAmendment npcOrgId 4 6) = some true
 #guard (src 64).decode (vote true 3 6) = some false
-#guard (src 64 "2").agreesWith (vote false 3 6) (adoptedByVote .lawOrOtherBill npcOrgId 3 6) = some true
+#guard (src 64 "2").agreesWith (vote false 3 6) (voteAcceptedForCounts .lawOrOtherBill npcOrgId 3 6) = some true
 #guard (src 64 "2").decode (vote false 4 6) = some true
-#guard adoptedByVote .constitutionalAmendment npcscOrgId 4 6 = false
+#guard voteAcceptedForCounts .constitutionalAmendment npcscOrgId 4 6 = false
 
 private def articleLines (heading nextHeading : String) : Option (List String) := do
   let text := (include_str "../../../corpus/constitution-history/edition-2018.txt")
@@ -1871,9 +1884,9 @@ private def record (label : String) (rules : List Norm) : Option Norm := do
   guard (clean r && r.amt.isEmpty && r.kind == .power && r.who == "全国人民代表大会")
   return r
 
-#guard listed npcOrgId .approve .sarEstablishment .established = .negated
-#guard listed npcOrgId .change .standingCommitteeDecision .undetermined = .undetermined
-#guard listed npcscOrgId .revoke .standingCommitteeDecision .established = .negated
+#guard listedPower npcOrgId .approve .sarEstablishment .established = .negated
+#guard listedPower npcOrgId .change .standingCommitteeDecision .undetermined = .undetermined
+#guard listedPower npcscOrgId .revoke .standingCommitteeDecision .established = .negated
 
 private def completeQuotes (edit : List Norm → List Norm) : Option Bool := do
   let _ :: items ← articleLines "第六十二条" "第六十三条" | none
@@ -1890,10 +1903,10 @@ private def completeQuotes (edit : List Norm → List Norm) : Option Bool := do
 -- no answer about either test matter on its own.
 private def assessed (m : String) : FactStatus :=
   if m == "fixture-A" then .established else .undetermined
-#guard otherPower npcOrgId "fixture-A" none = .undetermined
-#guard otherPower npcOrgId "fixture-A" (some assessed) = .established
-#guard otherPower npcOrgId "fixture-B" (some assessed) = .undetermined
-#guard otherPower npcscOrgId "fixture-A" (some assessed) = .negated
+#guard residualPower npcOrgId "fixture-A" none = .undetermined
+#guard residualPower npcOrgId "fixture-A" (some assessed) = .established
+#guard residualPower npcOrgId "fixture-B" (some assessed) = .undetermined
+#guard residualPower npcscOrgId "fixture-A" (some assessed) = .negated
 
 end Listed
 /-- 第64条第1款提议条件：实际结构字段与独立计数模型比较，不借引句填充通过条件。 -/
@@ -6638,6 +6651,38 @@ end
     CnLaw.Semantics.Constitution.DeputyProtection.protectionBinding
     NormSemanticsPilot.constitution)
 
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。","CnLawNormVerify.ConstitutionEthnicRelations.equality","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.ethnicEqualityHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionEthnicRelations.equality
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。","CnLawNormVerify.ConstitutionEthnicRelations.areas","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionEthnicRelations.areas
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。","CnLawNormVerify.ConstitutionEthnicRelations.assistance","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.minorityDevelopmentHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionEthnicRelations.assistance
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。","CnLawNormVerify.ConstitutionEthnicRelations.freedoms","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory_v_50_48_49_56_45_48_51_45_49_49
+    CnLawNormVerify.ConstitutionEthnicRelations.freedoms
+    NormSemanticsPilot.constitution)
+
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLaw.Semantics.Constitution.LegislativePowers.amendmentProposalModelBindingReview
     CnLaw.Semantics.Constitution.LegislativePowers.amendmentProposalModelBinding
@@ -7379,38 +7424,6 @@ end
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionEstablishmentAction
     CnLaw.Semantics.Constitution.SupervisionCommissions.supervisionEstablishmentActionProjection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","中华人民共和国各民族一律平等。","CnLawNormVerify.ConstitutionEthnicRelations.equality","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.ethnicEqualityHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLawNormVerify.ConstitutionEthnicRelations.equality
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"3","各民族自治地方都是中华人民共和国不可分离的部分。","CnLawNormVerify.ConstitutionEthnicRelations.areas","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.autonomousAreasInStateHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLawNormVerify.ConstitutionEthnicRelations.areas
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"2","国家根据各少数民族的特点和需要，帮助各少数民族地区加速经济和文化的发展。","CnLawNormVerify.ConstitutionEthnicRelations.assistance","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.minorityDevelopmentHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLawNormVerify.ConstitutionEthnicRelations.assistance
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"4","各民族都有使用和发展自己的语言文字的自由，都有保持或者改革自己的风俗习惯的自由。","CnLawNormVerify.ConstitutionEthnicRelations.freedoms","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
-    CnLaw.Semantics.Constitution.EthnicRelations.culturalFreedomsHistory_v_50_48_49_56_45_48_51_45_49_49
-    CnLawNormVerify.ConstitutionEthnicRelations.freedoms
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«008-CollectiveEconomy»","key":["cn_01_001","2018-03-11",8,0,"3","国家保护城乡集体经济组织的合法的权利和利益，鼓励、指导和帮助集体经济的发展。","CnLawNormVerify.ConstitutionCollective.protection","typedSentence"]}
@@ -9103,6 +9116,14 @@ end
     "第七十四条　全国人民代表大会代表，非经全国人民代表大会会议主席团许可，在全国人民代表大会闭会期间非经全国人民代表大会常务委员会许可，不受逮捕或者刑事审判。"
     .exactParagraph)
 
+-- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。","CnLawNormVerify.ConstitutionEthnicRelations.protection","typedSentence"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
+    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelInEdition 5)
+    CnLawNormVerify.ConstitutionEthnicRelations.protection
+    NormSemanticsPilot.constitution)
+
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.optionalHistoricalQuotationRegressions
     (CnLaw.LegalModel.HistoricalQuotationProjection.witnessAt? CnLaw.Semantics.Constitution.CouncilFunctions.historicalItem8Quotations 0 "第八十九条　")
@@ -9138,14 +9159,6 @@ end
     (CnLaw.LegalModel.HistoricalQuotationProjection.witnessAt? CnLaw.Semantics.Constitution.CouncilFunctions.historicalItem8Quotations 5 "第八十九条　")
     "第八十九条　国务院行使下列职权：\n（一）根据宪法和法律，规定行政措施，制定行政法规，发布决定和命令；\n（二）向全国人民代表大会或者全国人民代表大会常务委员会提出议案；\n（三）规定各部和各委员会的任务和职责，统一领导各部和各委员会的工作，并且领导不属于各部和各委员会的全国性的行政工作；\n（四）统一领导全国地方各级国家行政机关的工作，规定中央和省、自治区、直辖市的国家行政机关的职权的具体划分；\n（五）编制和执行国民经济和社会发展计划和国家预算；\n（六）领导和管理经济工作和城乡建设、生态文明建设；\n（七）领导和管理教育、科学、文化、卫生、体育和计划生育工作；\n（八）领导和管理民政、公安、司法行政等工作；\n（九）管理对外事务，同外国缔结条约和协定；\n（十）领导和管理国防建设事业；\n（十一）领导和管理民族事务，保障少数民族的平等权利和民族自治地方的自治权利；\n（十二）保护华侨的正当的权利和利益，保护归侨和侨眷的合法的权利和利益；\n（十三）改变或者撤销各部、各委员会发布的不适当的命令、指示和规章；\n（十四）改变或者撤销地方各级国家行政机关的不适当的决定和命令；\n（十五）批准省、自治区、直辖市的区域划分，批准自治州、县、自治县、市的建置和区域划分；\n（十六）依照法律规定决定省、自治区、直辖市的范围内部分地区进入紧急状态；\n（十七）审定行政机构的编制，依照法律规定任免、培训、考核和奖惩行政人员；\n（十八）全国人民代表大会和全国人民代表大会常务委员会授予的其他职权。"
     .exactParagraph)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»","key":["cn_01_001","2018-03-11",4,0,"1","国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等团结互助和谐关系。","CnLawNormVerify.ConstitutionEthnicRelations.protection","typedSentence"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.ConstitutionEthnicRelations.regressions
-    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelInEdition 5)
-    CnLawNormVerify.ConstitutionEthnicRelations.protection
-    NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«007-StateOwnershipEconomy»","key":["cn_01_001","2018-03-11",7,0,"1","国家保障国有经济的巩固和发展。","CnLawNormVerify.ConstitutionEconomy.guarantee","typedSentence"]}
 

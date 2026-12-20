@@ -3,6 +3,7 @@ import CnLaw.Semantics.Constitution.Editions
 import CnLaw.Kernel.VotingThreshold
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«064-CongressVoting»
 
 /-!
 # 全国人民代表大会立法职权、修宪提议与表决（宪法第62条第1—3项、第64条）
@@ -29,6 +30,7 @@ import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Con
 namespace CnLaw.Semantics.Constitution.LegislativePowers
 
 open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority
+open CnLaw.Semantics.Constitution.CongressVoting
 
 /-! ## 第62条第1—3项：立法及监督职权 -/
 
@@ -53,16 +55,21 @@ abbrev holder : Function → Option OrgId := legislativePowerHolder
 
 /-- 第64条的修宪提议与临时会议提议虽可复用比例计算，法律事件各异。首项输入指常委会实际提出修宪提议。
 常委会提出修宪可满足提议条件，独立代表路径要求总人数正、提议人数合法且五倍提议人数不小于总数；不要求两个路径同时满足。 -/
-@[legal_model] def amendmentProposal (committeeProposes : Bool) (deputies total : Nat) : Bool :=
-  committeeProposes || (total > 0 && deputies ≤ total && 5 * deputies ≥ total)
+@[legal_model] def amendmentProposalForCounts (committeeProposes : Bool) (deputies total : Nat) : Bool :=
+  amendment.proposalFrom (FactStatus.ofBool committeeProposes) (some (deputies, total)) == .established
+
+@[deprecated amendmentProposalForCounts (since := "2026-12-20"),
+  legal_auxiliary "旧的计数参数转发到第六十四条的正式提议模型"]
+abbrev amendmentProposal (committeeProposes : Bool) (deputies total : Nat) : Bool :=
+  amendmentProposalForCounts committeeProposes deputies total
 
 
 @[legal_model] def amendmentProposalModelBinding :=
   CnLaw.LegalModel.mk
-    { source := (constitutionFamily.source .amended2018 64 "1" "宪法的修改，由全国人民代表大会常务委员会或者五分之一以上的全国人民代表大会代表提议，并由全国人民代表大会以全体代表的三分之二以上的多数通过。"), methods := [.literal]
+    { source := (editionFamily.source .amended2018 64 "1" amendment.model.quotation), methods := [.literal]
       conclusion := "常委会提出或五分之一以上代表提议修宪。"
       scopeNote := "分母为全体代表，提议与表决通过分开。" }
-    ((amendmentProposal))
+    amendmentProposalForCounts
 
 /-! ### 表决通过 -/
 
@@ -74,11 +81,16 @@ abbrev holder : Function → Option OrgId := legislativePowerHolder
 /-- 只核对人大赞成票门槛。修宪允许恰好三分之二；普通议案须严格超过一半。
 机关、票数计数及分母的真实性由调用方核定。
 motion 决定严格或包含等号的门槛；actor 须为全国人大，yes 不超过正的 total。模型只核验赞成票规则，不含会议法定人数。 -/
-@[legal_model] def adoptedByVote (motion : Motion) (actor : OrgId) (yes total : Nat) : Bool :=
+@[legal_model] def voteAcceptedForCounts (motion : Motion) (actor : OrgId) (yes total : Nat) : Bool :=
   some actor == orgIdOfBody .npc && total > 0 && yes ≤ total &&
     match motion with
-    | .constitutionalAmendment => 3 * yes ≥ 2 * total
-    | .lawOrOtherBill => 2 * yes > total
+    | .constitutionalAmendment => amendment.voteThreshold.meets yes total
+    | .lawOrOtherBill => ordinaryMotion.threshold.meets yes total
+
+@[deprecated voteAcceptedForCounts (since := "2026-12-20"),
+  legal_auxiliary "旧的计数参数转发到第六十四条的正式表决模型"]
+abbrev adoptedByVote (motion : Motion) (actor : OrgId) (yes total : Nat) : Bool :=
+  voteAcceptedForCounts motion actor yes total
 
 
 @[legal_model] def adoptionVoteModelBinding :=
@@ -86,8 +98,8 @@ motion 决定严格或包含等号的门槛；actor 须为全国人大，yes 不
     { source := amendmentProposalModelBinding.reading.source, methods := [.literal]
       conclusion := "修宪须全体代表三分之二以上，法律及其他议案须全体代表过半数。"
       scopeNote := "只核验赞成票法定门槛，不等于会议出席条件或程序合法。"
-      supporting := [⟨(constitutionFamily.source .amended2018 64 "2" "法律和其他议案由全国人民代表大会以全体代表的过半数通过。"),.relatedProvision,"同一判断所涉独立条文。"⟩] }
-    ((adoptedByVote))
+      supporting := [⟨(editionFamily.source .amended2018 64 "2" ordinaryMotion.model.quotation),.relatedProvision,"同一判断所涉独立条文。"⟩] }
+    ((voteAcceptedForCounts))
 
 @[legal_model] def motionTypes : CnLaw.LegalModel (List Motion) :=
   CnLaw.LegalModel.mk adoptionVoteModelBinding.reading [.constitutionalAmendment,.lawOrOtherBill]
@@ -100,7 +112,7 @@ open CnLaw.LegalModel
 open CnLaw.VotingThreshold
 
 /-! ### 第64条：分别核验修宪提议、普通议案赞成票及真实 Norm 漏抽
-使用共享比例值表达法定门槛，现有 adoptedByVote 仍为独立的全体代表
+使用共享比例值表达法定门槛，现有 voteAcceptedForCounts 仍为独立的全体代表
 赞成票判断，不引入出席门槛或任何人数扣减。 -/
 
 @[legal_model, legal_non_action] inductive AmendmentProposer where
@@ -108,7 +120,7 @@ open CnLaw.VotingThreshold
   deriving DecidableEq
 
 @[legal_model] def amendmentProposerAlternatives : CnLaw.LegalModel (List AmendmentProposer) :=
-  ⟨amendmentProposalModelBinding.reading,[.standingCommittee,.deputies ⟨1,5,.atLeast⟩]⟩
+  ⟨amendmentProposalModelBinding.reading,[.standingCommittee,.deputies amendment.proposalThreshold]⟩
 
 @[legal_model] def amendmentProposerMapping : EnumerationMapping amendmentProposerAlternatives :=
   { entries := [("宪法的修改，由全国人民代表大会常务委员会或者五分之一以上的全国人民代表大会代表提议",
@@ -122,34 +134,34 @@ open CnLaw.VotingThreshold
 /-- 第64条赞成票的法定比例，基数为全体代表。共享计算本身没有法律
 分母；这里约定基数恰为全体法定代表数，不能扣减或换成出席人数。 -/
 @[legal_model] def adoptionThreshold : Motion → RatioThreshold
-  | .constitutionalAmendment => atLeastTwoThirds
-  | .lawOrOtherBill => strictHalf
+  | .constitutionalAmendment => amendment.voteThreshold
+  | .lawOrOtherBill => ordinaryMotion.threshold
 
 @[legal_model] def adoptionThresholdBinding : CnLaw.LegalModel (Motion → RatioThreshold) :=
   ⟨adoptionVoteModelBinding.reading,adoptionThreshold⟩
 
 theorem adoptedByVote_matches_threshold (motion : Motion) (actor : OrgId) (yes total : Nat) :
-    adoptedByVote motion actor yes total =
+    voteAcceptedForCounts motion actor yes total =
       (some actor == orgIdOfBody .npc && total > 0 && yes ≤ total &&
         (adoptionThreshold motion).meets yes total) := by
-  cases motion <;> simp [adoptedByVote,adoptionThreshold,atLeastTwoThirds,strictHalf,RatioThreshold.meets] <;> rfl
+  cases motion <;> rfl
 
 /-- 以全体十二名代表作同一分母，分别核验严格过半与包含等号的三分之二。
 这里没有出席人数参数，不能把不足票数用减少出席分母补足。
 计数有效性已由通用阈值等价定理覆盖，不再复制通用输入防护算例。 -/
-example : adoptedByVote .lawOrOtherBill npcOrgId 6 12 = false ∧
-    adoptedByVote .lawOrOtherBill npcOrgId 7 12 = true ∧
-    adoptedByVote .constitutionalAmendment npcOrgId 7 12 = false ∧
-    adoptedByVote .constitutionalAmendment npcOrgId 8 12 = true := by decide
+example : voteAcceptedForCounts .lawOrOtherBill npcOrgId 6 12 = false ∧
+    voteAcceptedForCounts .lawOrOtherBill npcOrgId 7 12 = true ∧
+    voteAcceptedForCounts .constitutionalAmendment npcOrgId 7 12 = false ∧
+    voteAcceptedForCounts .constitutionalAmendment npcOrgId 8 12 = true := by decide
 
 /-- 提议与通过不能相互替代：常委会路径独立成立，代表路径须达到全体五分之一。
 这个算例只检查已核定的提议事实；不将提议成立推出修宪已通过。 -/
-example : amendmentProposal true 0 12 = true ∧
-    amendmentProposal false 2 12 = false ∧
-    amendmentProposal false 3 12 = true := by decide
+example : amendmentProposalForCounts true 0 12 = true ∧
+    amendmentProposalForCounts false 2 12 = false ∧
+    amendmentProposalForCounts false 3 12 = true := by decide
 
 @[legal_model] def ordinaryMotionVote : CnLaw.LegalModel (List (Motion × RatioThreshold)) :=
-  ⟨{ source := constitutionFamily.source .amended2018 64 "2" "法律和其他议案由全国人民代表大会以全体代表的过半数通过。"
+  ⟨{ source := editionFamily.source .amended2018 64 "2" ordinaryMotion.model.quotation
      methods := [.literal],conclusion := "法律和其他议案须全体代表过半数通过。"
      scopeNote := "严格超过一半，不含出席人数门槛，不以实到人数替代全体。" },
     [(.lawOrOtherBill,adoptionThreshold .lawOrOtherBill)]⟩

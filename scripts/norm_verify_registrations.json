@@ -504,6 +504,9 @@
         "CnLaw.Semantics.Constitution.CommitteeDistinctions"
       ],
       "witness_source_projections": {
+        "NormSemanticsPilot.LegislativeFixtures": {
+          "congressVotingArchiveText": {"text": "corpus/constitution-history/edition-2018.txt"}
+        },
         "NormSemanticsPilot.PersonnelFixtures": {
           "historicalPersonnelText": {"text": "corpus/constitution-history/edition-2004.txt"},
           "currentPersonnelText": {"text": "corpus/constitution-history/edition-2018.txt"}
