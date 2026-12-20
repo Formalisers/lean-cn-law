@@ -1272,6 +1272,14 @@ class NormVerifyShardingTest(unittest.TestCase):
 
         for label, snippet, expected_leaves in (
             ("open_ctor_dyn", open_ctor_dyn, all_leaves),
+            ("source_inferred", "import CnLaw.Kernel.LawSource\nopen CnLaw.LawSource\n"
+             'def demo : SourceText := ⟨⟨(by constructor!; exact "cn_04_" ++ "026"), "v", 13, "2"⟩, "TEST"⟩\n',
+             all_leaves),
+            ("source_literal", "import CnLaw.Kernel.LawSource\nopen CnLaw.LawSource\n"
+             'def demo : SourceText := ⟨⟨.registered "cn_04_026", "v", 13, "2"⟩, "TEST"⟩\n',
+             ["CnLaw.Generated.Administrative.S026.NormVerify"]),
+            ("alias_dynamic", "import CnLaw.Kernel.Edition\nabbrev Ref := CnLaw.Edition.Reference\n"
+             'def demo (s : String) : Ref := ⟨s, "v"⟩\n', all_leaves),
             ("ref_record_dyn", ref_record_dyn, all_leaves),
             ("ref_branch", "import CnLaw.Kernel.Edition\n"
              "def ref (s k : String) (b : Bool) : CnLaw.Edition.Reference :=\n"

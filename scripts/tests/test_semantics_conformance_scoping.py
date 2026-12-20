@@ -590,7 +590,54 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
                 "    uniqueKeys := by decide, uniqueValues := by decide }\n"
             )
             self.assertTrue(nvr.has_non_literal_registration(ref_expr + "⟨s, k⟩", {"s"}))
+            source_header = "import CnLaw.Kernel.LegalModel.Attributes\nopen CnLaw CnLaw.LawSource\n"
+            source_prefix = source_header + "@[legal_source] def demo : SourceText where\n  provision := ⟨"
+            source_suffix = ', "2021-01-22", 13, "2"⟩\n  quotation := "TEST"\n'
+            # Same inferred source layout as AdministrativePenalty/DecisionRules.
+            # Synthetic text keeps the scanner input free of unrelated law IDs.
+            inferred = '⟨⟨(by constructor!; exact "cn_04_" ++ "026"), "v", 13, "2"⟩, "TEST"⟩'
+            literal = '⟨⟨.registered "cn_04_026", "v", 13, "2"⟩, "TEST"⟩'
+            model = (
+                "import CnLaw.Kernel.LegalModel.Attributes\nimport CnLaw.Kernel.Organization\n"
+                "open CnLaw CnLaw.Organization\n"
+                "@[legal_model] def demo : LegalModel Nat :=\n  ⟨{ source := "
+            )
+            reading = '\n     methods := [.literal]\n     conclusion := "TEST"\n     scopeNote := "TEST"'
+            ref_alias = "import CnLaw.Kernel.Edition\nabbrev Ref := CnLaw.Edition.Reference\n"
+            named = "import CnLaw.Kernel.Edition\ndef demo (s : String) : CnLaw.Edition.NamedReference := "
+            pinned = ("import CnLaw.Kernel.Edition\ndef demo (s : String) (v : CnLaw.Edition.Version) "
+                      ": CnLaw.Edition.PinnedVersion := ")
             for mod_tail, snippet in (
+                ("InlineSource", model + inferred + reading + " }, 1⟩\n"),
+                ("InlineSupport", model + literal + reading + "\n     supporting := [⟨" + inferred
+                 + ', .relatedProvision, "TEST"⟩] }, 1⟩\n'),
+                ("SourceInferred", source_prefix + '(by constructor!; exact "cn_04_" ++ "026")' + source_suffix),
+                ("SourceLambdaArgument", source_header + "@[legal_source] def demo := "
+                 + "(fun x : SourceText => x) " + inferred + "\n"),
+                ("SourceBranchInput", source_header + "def choose (p : LawIdentity) (b : Bool) :=\n"
+                 '  if b then p else (by constructor!; exact "cn_04_" ++ "026")\n'),
+                ("SourceAbbrevInput", source_header + "abbrev choose (p : LawIdentity) (s : String) :=\n"
+                 "  [p, (by constructor; exact s)]\n"),
+                ("ProofLambdaArgument", source_header + "example (s : String) :\n"
+                 "    (fun p : LawIdentity => p) (by constructor; exact s) = (by constructor; exact s) := by rfl\n"),
+                ("SourceBinderUpdate", source_header + "def update (p : Provision) (s : String) :=\n"
+                 "  { p with law := by constructor!; exact s }\n"),
+                ("SourceBinderResult", source_header + "def copy (p : Provision) (s : String) : LawIdentity :=\n"
+                 "  by constructor!; exact s\n"),
+                ("SourceProofTerm", source_header + "example (s : String) :\n"
+                 "    ((by constructor!; exact s) : LawIdentity) = (by constructor!; exact s) := by rfl\n"),
+                ("SourceConcat", source_prefix + '.registered ("cn_04_" ++ "026")' + source_suffix),
+                ("DirectIdentity", source_header + "def demo (s : String) : LawIdentity := by constructor; exact s\n"),
+                ("ProvisionField", source_header + "def demo (s : String) : Provision where\n"
+                 "  law := by constructor!; exact s\n"
+                 '  edition := "v"\n  article := 13\n  paragraph := "2"\n'),
+                ("AliasIdentity", source_header + "abbrev IdRef := LawIdentity\n"
+                 "def demo (s : String) : IdRef := let t := s; by constructor!; exact t\n"),
+                ("AliasReference", ref_alias + 'def demo (s : String) : Ref := ⟨s, "v"⟩\n'),
+                ("ChainedAlias", ref_alias + 'abbrev Link := Ref\ndef demo (s : String) : Option Link := some ⟨s, "v"⟩\n'),
+                ("WrappedAlias", ref_alias + 'abbrev Link := Option Ref\ndef demo (s : String) : Link := some ⟨s, "v"⟩\n'),
+                ("NamedDynamic", named + '⟨⟨s, "x"⟩, "X"⟩\n'),
+                ("PinnedDynamic", pinned + '⟨⟨s, "x"⟩, v⟩\n'),
                 ("RefWrappedDynamic", wrapped + "⟨⟨s, k⟩, title⟩\n"),
                 ("RefWrappedConcat", wrapped + '⟨⟨"cn_04_" ++ s, k⟩, title⟩\n'),
                 ("RefShadowed", ref_expr + 'let r : CnLaw.Edition.Reference := ⟨"cn_04_026", k⟩; '
@@ -671,6 +718,27 @@ class ShardedRegistrationsAndCompleteTextTests(unittest.TestCase):
             )
             for mod_tail, snippet in (
                 ("OpenCtorLit", open_ctor_lit),
+                ("InlineStatic", model + literal + reading + " }, (by exact 1)⟩\n"),
+                ("SourceInputProof", model + literal + reading + " }, 1⟩\n"
+                 "example :\n  let loc := fun (s : LawSource.SourceText) => s.provision.paragraph\n"
+                 '  loc demo.reading.source = "2" ∧ True := by exact ⟨rfl, trivial⟩\n'),
+                ("SourceLambdaProof", model + literal + reading + " }, 1⟩\n"
+                 "example :\n  let loc := fun s : LawSource.SourceText => s.provision.paragraph\n"
+                 '  loc demo.reading.source = "2" ∧ True := by exact ⟨rfl, trivial⟩\n'),
+                ("LocalProvisionProof", model + literal + reading + " }, 1⟩\n"
+                 "structure Provision where\n  n : Nat\n"
+                 "theorem same (p : Provision) (ps : List Provision) : p = p ∧ ps = ps := by exact ⟨rfl, rfl⟩\n"),
+                ("InlineStaticSupport", model + literal + reading + "\n     supporting := [⟨" + literal
+                 + ', .relatedProvision, "TEST"⟩] }, 1⟩\n'),
+                ("UnrelatedSource", source_header + "structure Other where\n  source : Nat\n  supporting : Nat\n"
+                 'def other : Other := { source := by exact 1, supporting := by exact 2 }\ndef tag := "cn_04_026"\n'),
+                ("SourceRegistered", source_prefix + '.registered "cn_04_026"' + source_suffix),
+                ("SourceExact", source_prefix + '(by exact .registered "cn_04_026")' + source_suffix),
+                ("AliasLiteral", ref_alias + 'def demo : Ref := ⟨"cn_04_026", "v"⟩\n'),
+                ("NamedLiteral", named + '⟨⟨"cn_04_026", "x"⟩, "X"⟩\n'),
+                ("PinnedLiteral", pinned + '⟨⟨"cn_04_026", "x"⟩, v⟩\n'),
+                ("UnrelatedField", source_header + "structure Other where\n  law : Nat × Nat\n"
+                 'def demo : Other where\n  law := by constructor <;> exact 1\ndef tag := "cn_04_026"\n'),
                 ("RefRecordLit", ref_record_lit),
                 ("RefWrappedLiteral", wrapped + '⟨⟨"cn_04_026", k⟩, title⟩\n'),
                 ("RefWrappedExact", wrapped + 'by exact ⟨⟨"cn_04_026", k⟩, title⟩\n'),
