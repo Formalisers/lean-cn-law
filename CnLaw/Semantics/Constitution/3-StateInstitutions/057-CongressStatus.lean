@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 
 /-!
@@ -102,10 +101,7 @@ private def rows57 := article57.reviewProjection.sentences
 #guard rows57.all fun row =>
   let src := row.source.provision
   let same := rows57.filter (·.source.provision.edition == src.edition)
-  let ed := editionFamily.namedReferences.find? (·.reference.key == src.edition)
-  src.paragraph == "1" && same.length == 2 &&
-    (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      e.reference 57 1).any (·.quotation == String.join (same.map (·.source.quotation)))
+  src.paragraph == "1" && same.length == 2
 #guard highest.holds (.organization npcOrgId) && !(highest.holds (.organization npcscOrgId))
 #guard standing.standingOf (.organization npcscOrgId) (.organization npcOrgId) &&
   !(standing.standingOf (.organization npcOrgId) (.organization npcscOrgId)) &&

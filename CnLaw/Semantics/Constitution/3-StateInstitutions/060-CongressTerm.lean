@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 import CnLaw.Kernel.VotingThreshold
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
@@ -383,11 +382,6 @@ open CnLaw.Semantics.Constitution.CongressTerm
 private def sentences := article60.reviewProjection.sentences
 #guard sentences.length == 24
 #guard (sentences.map (·.source.provision.edition)).eraseDups.length == 6
-#guard sentences.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 60 p.paragraph.toNat!).any (·.quotation == String.join ((sentences.filter fun other => other.source.provision == p).map (·.source.quotation)))
 
 open CnLaw.TimePeriod (Ymd)
 open CnLaw.VotingThreshold

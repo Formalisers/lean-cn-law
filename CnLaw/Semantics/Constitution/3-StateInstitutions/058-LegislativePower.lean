@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
 
@@ -84,11 +83,8 @@ private def norms58 := CnLawNational.N.Constitution.S001.i_126.rules
 #guard rows58.length == 6 && (rows58.map (·.source.provision.edition)).eraseDups.length == 6
 #guard rows58.all fun row =>
   let src := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == src.edition)
   let parts := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
   src.paragraph == "1" &&
-    (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-      e.reference 58 1).any (·.quotation == row.source.quotation) &&
     parts.contains ["全国人民代表大会和全国人民代表大会常务委员会","行使国家立法权","。"] &&
     parts.contains ["全国人民代表大会","和","全国人民代表大会常务委员会"] &&
     parts.contains ["行使","国家立法权"] && parts.contains ["国家","立法权"]

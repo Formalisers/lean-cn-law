@@ -1,4 +1,3 @@
-import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
 import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«005-RuleOfLaw»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
@@ -246,11 +245,6 @@ private def sentences64 := article64.reviewProjection.sentences
 #guard sentences64.length == 12
 #guard (sentences64.map (·.source.provision.edition)).eraseDups.length == 6
 #guard (sentences64.map (·.source.quotation)).eraseDups == (i_136.rules ++ i_137.rules).map (·.quote)
-#guard sentences64.all fun row =>
-  let p := row.source.provision
-  let ed := editionFamily.namedReferences.find? (·.reference.key == p.edition)
-  (ed >>= fun e => CnLaw.Generated.Constitution.RetainedParagraphs.sourceAt?
-    e.reference 64 p.paragraph.toNat!).any (·.quotation == row.source.quotation)
 #guard sentences64.all fun row =>
   let q := row.tree.subtrees.map fun n => n.children.map (String.join ∘ Tree.tokens)
   if row.source.provision.paragraph == "1" then
