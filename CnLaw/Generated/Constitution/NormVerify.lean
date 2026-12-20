@@ -9141,7 +9141,7 @@ end
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.regressions
-    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelInEdition 5)
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.EthnicRelations.protectionAndRelations.modelAt CnLaw.Semantics.Constitution.EthnicRelations.article4.retainedEditions 5)
     CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEthnicRelations.protection
     NormSemanticsPilot.constitution)
 
@@ -9185,7 +9185,7 @@ end
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy.regressions
-    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelInEdition 5)
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.StateOwnershipEconomy.protectEconomy.modelAt CnLaw.Semantics.Constitution.StateOwnershipEconomy.article7.retainedEditions 5)
     CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionEconomy.guarantee
     NormSemanticsPilot.constitution)
 
@@ -9193,6 +9193,6 @@ end
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.regressions
-    (CnLawNormVerify.CheckedSentence.selectRetained CnLaw.Semantics.Constitution.CollectiveEconomy.ruralCooperatives.modelInEdition 5)
+    (CnLawNormVerify.CheckedSentence.selectPrinted CnLaw.Semantics.Constitution.CollectiveEconomy.ruralCooperatives.modelAt CnLaw.Semantics.Constitution.CollectiveEconomy.article8.retainedEditions 5)
     CnLaw.Semantics.Constitution.Tests.Adapters.ConstitutionCollective.rural
     NormSemanticsPilot.constitution)
