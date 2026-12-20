@@ -254,7 +254,13 @@ private def rows65 := article65.reviewProjection.sentences
         ["国家行政机关","、","监察机关","、","审判机关","和","检察机关"]
       else ["国家行政机关","、","审判机关","和","检察机关"]
     q.contains agencies &&
-      q.any (fun pair => pair == [String.join agencies ++ "的", "职务"])
+      row.tree.subtrees.any (fun phrase =>
+        match phrase.children with
+        | [modifier, office] =>
+          (match modifier.value with | .phrase _ .adjunction => true | _ => false) &&
+            String.join (Tree.tokens modifier) == String.join agencies ++ "的" &&
+            String.join (Tree.tokens office) == "职务"
+        | _ => false)
 
 -- 独立 Norm 保留八个排印位置。前五个共属第一款，之后各为一款。
 open CnLawNational.N.Constitution.S001 in
