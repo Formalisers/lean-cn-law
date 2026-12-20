@@ -1664,6 +1664,55 @@ class RSIBacklogTriageTests(unittest.TestCase):
             "Label-marked keep-draft PRs (object list) must be treated as reserved drafts",
         )
 
+    def test_snapshot_review_history_protects_relay_candidates(self) -> None:
+        now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+        original = {
+            "author": "alice", "comments": [], "comments_complete": True,
+            "updated_at": "2026-12-19T06:00:00Z", "head_revised_at": "2026-12-19T02:00:00Z",
+        }
+        review = {
+            "author": {"login": "bob"}, "state": "COMMENTED",
+            "body": "请勿接管", "submittedAt": "2026-12-19T04:00:00Z",
+        }
+        reply = dict(review, author={"login": "Alice"}, body="收到", submittedAt="2026-12-19T11:00:00Z")
+        for extra, drafts, ready in (
+            ({}, [405], [500]),
+            ({"reviews": []}, [405], [500]),
+            ({"reviews": [review]}, [], [500]),
+            ({"reviews": [dict(review, state="PENDING")]}, [405], [500]),
+            ({"reviews": [dict(review, author={"__typename": "Bot"})]}, [405], [500]),
+            ({"reviews": [dict(review, body="<!-- 请勿接管 -->")]}, [405], [500]),
+            ({"reviews": [dict(review, body="明晚我来改")]}, [405], [500]),
+            ({"reviews": [reply]}, [], []),
+            ({"reviews": [{"user": {"login": "alice"}, "body": "收到", "state": "COMMENTED",
+                           "submitted_at": "2026-12-19T11:00:00Z"}]}, [], []),
+            ({"reviews": [{"user": {"login": "worker[bot]"}, "body": "请勿接管",
+                           "state": "COMMENTED"}]}, [405], [500]),
+            ({"reviews": [dict(reply, body="明晚我来改", submittedAt="2026-12-19T03:00:00Z")]}, [], []),
+            ({"reviews": [dict(reply, body="明晚我来改", submittedAt="2026-12-19T01:00:00Z")]}, [405], [500]),
+            ({"reviews": {"nodes": [review], "pageInfo": {"hasPreviousPage": False}}}, [], [500]),
+            ({"reviews": {"nodes": [], "pageInfo": {"hasPreviousPage": True}}}, [], []),
+            ({"reviews": {"nodes": [], "pageInfo": {"hasPreviousPage": False}, "totalCount": 1}}, [], []),
+            ({"reviews": None}, [], []),
+            ({"reviews_complete": False, "reviews": []}, [], []),
+            ({"reviews": {"nodes": [], "pageInfo": {"hasPreviousPage": False, "hasNextPage": True}}}, [], []),
+            ({"reviews": [{}]}, [], []),
+            ({"comments": [{}]}, [], []),
+            ({"reviews": [dict(reply, submittedAt=None)]}, [], []),
+            ({"comments": [{"author": {"login": "alice"}, "body": "明晚我来改"}]}, [], []),
+            ({"comments_complete": False, "reviews": []}, [], []),
+        ):
+            with self.subTest(extra=extra):
+                fields = {**original, **extra}
+                pulls = [
+                    dict(fields, number=405, draft=True),
+                    dict(fields, number=500, draft=False, checks_detail="FAILURE",
+                         ci_failed_at="2026-12-19T05:00:00Z"),
+                ]
+                triage, _, _ = rsi.classify_backlog_triage(pulls, ref_now=now)
+                self.assertEqual(triage["stale_unreserved_draft_for_relay"], drafts)
+                self.assertEqual(triage["stale_blocked_ready_for_relay"], ready)
+
     def test_ready_relay_requires_complete_comments_and_a_bound_conflict(self) -> None:
         now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
         start = "2026-12-19T06:00:00Z"
@@ -1821,6 +1870,18 @@ class RSIBacklogTriageTests(unittest.TestCase):
         self.assertTrue(meta["author_schedule_declared"])
         self.assertTrue(meta["draft_reserved"])
         self.assertTrue(meta["comments_complete"])
+
+        # A compact live export must not certify silence when an author reply is undated.
+        for field, clock in (("comments", "createdAt"), ("reviews", "submittedAt")):
+            partial = json.loads(json.dumps(node))
+            partial["comments"]["nodes"] = []
+            partial[field]["nodes"].append({
+                "author": {"login": "alice", "__typename": "User"}, "body": "收到",
+                "state": "COMMENTED", clock: "2026-12-19T11:00:00",
+            })
+            incomplete = rsi._review_metadata(partial, files=[], files_complete=True)
+            self.assertFalse(incomplete["comments_complete"])
+            self.assertNotIn("earliest_unanswered_cr_at", incomplete)
 
         # A truncated reply history can hide a schedule even for a settled CI failure.
         for field in ("comments", "reviews"):

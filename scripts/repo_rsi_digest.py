@@ -954,18 +954,31 @@ def _iter_pr_comments(raw_comments: Any) -> tuple[list[dict[str, Any]], bool | N
     """Normalize PR comments from GraphQL connection or flat list with completeness flag."""
     if isinstance(raw_comments, dict):
         nodes = raw_comments.get("nodes")
-        page_info = raw_comments.get("pageInfo")
-        complete: bool | None = None
-        if isinstance(page_info, dict) and isinstance(page_info.get("hasPreviousPage"), bool):
-            complete = not page_info["hasPreviousPage"]
         if not isinstance(nodes, list):
-            return ([], False)
-        comments = [c for c in nodes if isinstance(c, dict)]
-        return (comments, complete if len(comments) == len(nodes) else False)
-    if isinstance(raw_comments, list):
-        comments = [c for c in raw_comments if isinstance(c, dict)]
-        return (comments, len(comments) == len(raw_comments))
-    return ([], None)
+            return [], False
+        page = raw_comments.get("pageInfo")
+        total = raw_comments.get("totalCount", len(nodes))
+        complete = (
+            isinstance(page, dict) and page.get("hasPreviousPage") is False
+            and page.get("hasNextPage", False) is False
+            and type(total) is int and total == len(nodes)
+        )
+    elif isinstance(raw_comments, list):
+        nodes, complete = raw_comments, True
+    else:
+        return [], None
+
+    comments = []
+    for node in nodes:
+        if not isinstance(node, dict):
+            complete = False
+            continue
+        if "author" not in node and "user" in node:
+            node = {**node, "author": node["user"]}
+        if node.get("state") != "PENDING" and not isinstance(node.get("body"), str):
+            complete = False
+        comments.append(node)
+    return comments, complete
 
 
 def _visible_pr_body(pr: dict[str, Any]) -> str:
@@ -981,6 +994,26 @@ def declares_draft_reservation(comment: dict[str, Any]) -> bool:
         return False
     visible = _HTML_COMMENT_RE.sub(" ", raw_body)
     return bool(_DRAFT_RESERVED_RE.search(visible))
+
+
+def _author_times_known(
+    comments: list[dict[str, Any]], reviews: list[dict[str, Any]], author_login: str | None,
+) -> bool:
+    """An undated author reply cannot establish six hours of silence."""
+    key = author_login.strip().casefold() if isinstance(author_login, str) else ""
+    for entries, field, alias in ((comments, "createdAt", "created_at"), (reviews, "submittedAt", "submitted_at")):
+        for entry in entries:
+            actor = entry.get("author")
+            if entry.get("state") == "PENDING" or _is_bot_comment_actor(actor):
+                continue
+            login = actor.get("login") if isinstance(actor, dict) else None
+            if not key or not isinstance(login, str) or not login.strip():
+                return False
+            if login.strip().casefold() == key:
+                dt = _parse_iso_dt(entry.get(field) or entry.get(alias))
+                if dt is None or dt.tzinfo is None:
+                    return False
+    return True
 
 
 def _extract_comment_signals(
@@ -1113,15 +1146,23 @@ def classify_backlog_triage(
             pr.get("created_at"), f"open_prs[{index}].created_at"
         )
 
-        raw_comments_list, inferred_comments_complete = _iter_pr_comments(pr.get("comments"))
-        comments_complete = pr.get("comments_complete")
-        if comments_complete is None or ("comments" in pr and inferred_comments_complete is not True):
-            comments_complete = inferred_comments_complete
+        # Compact live exports carry the combined flag and derived signals.
+        # Raw history, when supplied, can invalidate but never upgrade that flag.
         author_login = pr.get("author") or (pr.get("user") or {}).get("login")
-        _, inline_author_comment_dt, inline_schedule = _extract_comment_signals(
-            raw_comments_list,
-            author_login if isinstance(author_login, str) else None,
-            head_commit_utc=head_revised_dt,
+        if isinstance(author_login, dict):
+            author_login = author_login.get("login")
+        comments, comments_complete = _iter_pr_comments(pr.get("comments"))
+        reviews, reviews_complete = _iter_pr_comments(pr.get("reviews"))
+        if "comments" not in pr:
+            comments_complete = pr.get("comments_complete")
+        comments_complete = (
+            comments_complete is True and pr.get("comments_complete", True) is True
+            and ("reviews" not in pr or reviews_complete is True)
+            and pr.get("reviews_complete", True) is True
+            and _author_times_known(comments, reviews, author_login)
+        )
+        inline_reserved, inline_author_comment_dt, inline_schedule = _extract_comment_signals(
+            comments, author_login, reviews=reviews, head_commit_utc=head_revised_dt,
         )
         if inline_author_comment_dt is not None and (
             latest_author_comment_dt is None or inline_author_comment_dt > latest_author_comment_dt
@@ -1167,6 +1208,7 @@ def classify_backlog_triage(
                 no_escalation_label
                 and comments_complete is True
                 and not author_schedule_declared
+                and not inline_reserved
                 and not _is_reserved_draft(pr, excluded_negative_controls)
                 and draft_activity_dt is not None
                 and (ref_now - draft_activity_dt) >= timedelta(hours=STALE_RELAY_HOURS)
@@ -2924,7 +2966,10 @@ def _review_metadata(
     comment_nodes, comments_complete = _iter_pr_comments(node.get("comments"))
     # Replies and schedules can also be submitted as reviews.
     raw_review_nodes, reviews_complete = _iter_pr_comments(node.get("reviews"))
-    comments_complete = comments_complete is True and reviews_complete is True
+    comments_complete = (
+        comments_complete is True and reviews_complete is True
+        and _author_times_known(comment_nodes, raw_review_nodes, author)
+    )
     draft_reserved_in_comments, latest_author_comment_utc, author_schedule_declared = (
         _extract_comment_signals(
             comment_nodes,
