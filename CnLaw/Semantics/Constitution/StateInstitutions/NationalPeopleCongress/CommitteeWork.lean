@@ -4,6 +4,7 @@ import CnLaw.Semantics.Shared.ActionVocabulary
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.StandingCommitteeTerm
 import CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.CommitteeLists
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«068-StandingCommitteeLeadership»
 
 /-!
 # 全国人大常委会工作与委员会程序（第68—71条）
@@ -76,7 +77,8 @@ open CnLaw.Organization CnLaw.Semantics.OrganizationAuthority StandingCommitteeT
     ((chairMeetingWork))
 
 /-- 第68条的委员长会议为法定组织类别；具体成员以及本次会议另查。 -/
-@[legal_model] def chairMeetingType : OrgType := ⟨"prc.npcsc.chair_meeting"⟩
+@[legal_model, deprecated "Use StandingCommitteeLeadership.chairsMeeting.body." (since := "2026-12-20")]
+def chairMeetingType : OrgType := StandingCommitteeLeadership.chairsMeeting.body
 
 @[legal_model] def chairMeetingClass : CnLaw.LegalModel OrgType :=
   ⟨{ source := chairMeetingBinding.reading.source

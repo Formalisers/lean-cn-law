@@ -958,6 +958,9 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«064-CongressVoting
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«065-StandingCommitteeComposition»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«066-StandingCommitteeDuration»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«067-StandingCommitteePowers»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«068-StandingCommitteeLeadership»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«069-StandingCommitteeAccountability»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«070-SpecialCommittees»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
