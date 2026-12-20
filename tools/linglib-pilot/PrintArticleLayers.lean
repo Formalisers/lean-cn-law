@@ -106,6 +106,11 @@ private partial def bareLeaves (f : FileMap) (s : Syntax)
         else []
       | _ => s.getArgs.toList.flatMap (fun child => bareLeaves f child owner windows)
 
+/-- The body of a scoped command remains subject to the same layer audit. -/
+private partial def scopedCommandBody (command : Syntax) : Syntax :=
+  if command.isOfKind `Lean.Parser.Command.in then scopedCommandBody command[2]
+  else command
+
 private def articleLayers (env : Environment) (path : String) : IO (List Json) := do
   let input ← IO.FS.readFile path
   let context := Parser.mkInputContext input path
@@ -118,6 +123,7 @@ private def articleLayers (env : Environment) (path : String) : IO (List Json) :
     if Parser.isTerminalCommand command then break
     state := next
     messages := log
+    let command := scopedCommandBody command
     if command.isOfKind `CnLaw.Syntax.formalizedArticleCmd then
       let lines := layers context.fileMap command
       let start := (context.fileMap.toPosition (command.getPos?.getD ⟨0⟩)).line
@@ -130,7 +136,9 @@ private def articleLayers (env : Environment) (path : String) : IO (List Json) :
 elab "#articleLayers" : command => do
   let some manifest ← IO.getEnv "CNLAW_ARTICLE_LAYER_INPUT" |
     throwError "set CNLAW_ARTICLE_LAYER_INPUT to a list of source files"
-  let paths := (← IO.FS.readFile manifest).splitOn "\n" |>.filter (!·.isEmpty)
+  let paths := (← IO.FS.readFile manifest).splitOn "\n" |>.filterMap fun line =>
+    let path := if line.endsWith "\r" then (line.dropEnd 1).toString else line
+    if path.isEmpty then none else some path
   let env ← getEnv
   let results ← paths.mapM fun path => do
     let layers ← articleLayers env path
