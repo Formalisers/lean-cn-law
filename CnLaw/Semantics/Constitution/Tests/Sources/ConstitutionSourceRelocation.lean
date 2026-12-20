@@ -9,6 +9,37 @@ import CnLaw.Syntax.Article
 open CnLaw CnLaw.LegalModel CnLaw.Syntax CnLaw.Semantics.Constitution
 open CnLaw.Generated.Constitution.RetainedParagraphs (uniqueSentenceSource? sentenceIndex)
 
+
+-- Address depth is independent of the names or number of legal subdivisions.
+namespace NestedSourcePositions
+
+formalized_article nested retained_from .amended2018 source 7 where
+  | S phrase source "1"
+      ({ conclusion := "层级回归。", scopeNote := "测试数据。", value := some () })
+    | NOUN source 7 "1[1].2"
+      | NOUN source 7 "1[1].2.3"
+        | NOUN source 7 "1[1].2.3.4"
+          | NOUN source 7 "1[1].2.3.4.5"
+            | NOUN "甲"
+    | PUNCT "。"
+
+#guard (editionFamily.reference? .amended2018).any fun ref =>
+  (nested.reviewProjection.findSource? ref (.ordinary 7) "1[1].2.3.4.5").any
+    (·.quotation == "甲") &&
+  (nested.reviewProjection.findSource? ref (.ordinary 7) "1[1].2.4.5").isNone
+
+formalized_article skippedParent retained_from .amended2018 source 7 where
+  | S phrase2 source "1"
+      ({ conclusion := "层级回归。", scopeNote := "测试数据。", value := some () })
+    | NOUN source 7 "1[1].2"
+      | NOUN source 7 "1[1].2.3.4"
+        | NOUN "甲"
+    | PUNCT "。"
+
+#guard skippedParent.reviewProjection.locatedSources?.isNone
+
+end NestedSourcePositions
+
 private def oldClause := "国家维护社会主义法制的统一和尊严。"
 private def inserted := "中华人民共和国实行依法治国，建设社会主义法治国家。"
 private def source (edition : Edition) (quotation : String) :=
@@ -56,9 +87,9 @@ private def wrongArticle : RetainedSource Edition ReviewTypeBinding String :=
 
 -- This fixture checks the author entry and the index. The same export is
 -- selectable at the actual printed position, without an alias at the old address.
-formalized_article relocationIndexFixture retained_from .enacted1982
-  locate_sources sentenceIndex where
-  | S sameWords source 5 "1"
+formalized_article relocationIndexFixture retained_from .enacted1982 source 5 where
+  | S sameWords source "1" retained_from .enacted1982 through .amended1993
+      source "2" retained_from .amended1999
     | NOUN "国家"
     | VERB "维护"
     | NOUN export_term fixtureLegalSystem
@@ -100,8 +131,10 @@ private def linked (archive : RetainedArchive) : RetainedSource Edition ReviewTy
   ((linked ⟨movedIndex, links⟩).readingAt .amended2018).isNone
 
 formalized_article renumberedFixture retained_from .enacted1982
-  locate_sources movedArchive where
-  | S renumberedWords source 5 "1"
+  source 5 retained_from .enacted1982 through .amended2004
+  source 6 retained_from .amended2018 where
+  | S renumberedWords source "1" retained_from .enacted1982 through .amended2004
+      source "3" retained_from .amended2018
     | NOUN "国家"
     | VERB "维护"
     | NOUN export_term renumberedTerm
@@ -120,6 +153,16 @@ formalized_article renumberedFixture retained_from .enacted1982
 #guard (renumberedWords.modelAt .amended2018).any fun m =>
   m.expected.value == "unchanged-type-value" &&
   decide (m.reading.source = editionFamily.source .amended2018 6 "3" oldClause)
+#guard (editionFamily.reference? .enacted1982).any fun ref =>
+  (renumberedFixture.reviewProjection.findSource? ref (.ordinary 5) "").any
+    (·.quotation == oldClause)
+#guard (editionFamily.reference? .amended2018).any fun ref =>
+  (renumberedFixture.reviewProjection.findSource? ref (.ordinary 6) "").any
+    (·.quotation == oldClause) &&
+  (renumberedFixture.reviewProjection.findSource? ref (.ordinary 6) "3[1]").any
+    (·.quotation == oldClause) &&
+  (renumberedFixture.reviewProjection.findSource? ref (.ordinary 5) "3[1]").isNone
+
 #guard renumberedWords.termEntries.length == 6
 #guard (Terminology.lookup renumberedWords.termEntries "社会主义法制").map
   (fun (entry, _) => entry.recordedWindows.length) == [6]

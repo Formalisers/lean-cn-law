@@ -123,10 +123,13 @@ private def personnelClause (actor : OrgId) (action : Personnel.Action)
     | .nominator _ => false
     | _ => true)
   let officesTree : RoseTree (SelectedNode Personnel.RemovalOperand) := target.map fun node =>
-    ⟨node.spelling, (match node.binding with
-      | some (.office office) => some (.position office)
-      | some (.body body) => some (.body body)
-      | _ => none), node.isModifier⟩
+    { spelling := node.spelling
+      binding := match node.binding with
+        | some (.office office) => some (.position office)
+        | some (.body body) => some (.body body)
+        | _ => none
+      isModifier := node.isModifier
+      sourceAddress := node.sourceAddress }
   let offices ← Personnel.officesInScope officesTree
   guard (!offices.isEmpty)
   return .personnel (offices.map fun office => ⟨actor, action, office, nomination⟩)

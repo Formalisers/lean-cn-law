@@ -65,6 +65,8 @@ set_option maxHeartbeats 9000000 in
       | throw (IO.userError s!"Article {{number}} has invalid or duplicate sentence sources")
     if sources.isEmpty then
       throw (IO.userError s!"Article {{number}} has no formal sentence source")
+    let some located := article.locatedSources?
+      | throw (IO.userError s!"Article {{number}} has a missing, foreign or repeated node address")
     for (sentence, projected) in sources.zip article.sentences do
       let provision := sentence.source.provision
       let position := sentence.address
@@ -73,10 +75,16 @@ set_option maxHeartbeats 9000000 in
         throw (IO.userError s!"Article {{number}} has a foreign sentence source at {{position}}")
       let printedGroups := projected.tree.subtrees.map fun node =>
         node.children.map (String.join ∘ Tree.tokens)
+      let items := located.filterMap fun row => do
+        let .sentence paragraph ordinal [number] := row.position | none
+        guard (row.source.provision.edition == provision.edition &&
+          paragraph == provision.paragraph && ordinal == sentence.ordinal)
+        return (number, row.source.quotation)
       rows := rows.push (Json.mkObj [
         ("article", toJson number), ("edition", toJson provision.edition),
         ("paragraph", toJson provision.paragraph), ("ordinal", toJson sentence.ordinal),
-        ("quotation", toJson sentence.source.quotation), ("item_groups", toJson printedGroups)])
+        ("quotation", toJson sentence.source.quotation), ("item_groups", toJson printedGroups),
+        ("item_sources", toJson items)])
   IO.println (toJson rows).compress
 """
     command = ["lake", "env", "lean", "--stdin"]
@@ -94,6 +102,7 @@ set_option maxHeartbeats 9000000 in
 def verify_positions(rows, projects) -> tuple[int, int]:
     formal = defaultdict(dict)
     formal_items = {}
+    formal_item_sources = {}
     for row in rows:
         key = row["article"], row["edition"], row["paragraph"]
         ordinal = row["ordinal"]
@@ -102,6 +111,8 @@ def verify_positions(rows, projects) -> tuple[int, int]:
         formal[key][ordinal] = row["quotation"]
         if "item_groups" in row:
             formal_items[key, ordinal] = row["item_groups"]
+        if row.get("item_sources"):
+            formal_item_sources[key, ordinal] = row["item_sources"]
 
     expected = set()
     for article in projects:
@@ -123,6 +134,12 @@ def verify_positions(rows, projects) -> tuple[int, int]:
                 groups = formal_items.get((key, 1), [])
                 if groups.count(items) != 1:
                     raise ValueError(f"Numbered items at {key}[1] do not match a unique formal child group")
+                actual_items = formal_item_sources.pop((key, 1), [])
+                expected_items = [[number, text] for number, text in enumerate(items, 1)]
+                if actual_items != expected_items:
+                    raise ValueError(f"Declared item addresses at {key}[1] do not match the archive")
+    if formal_item_sources:
+        raise ValueError(f"Unexpected declared items at {sorted(formal_item_sources)}")
     if extra := set(formal) - expected:
         raise ValueError(f"Unexpected formal sentence parents: {sorted(extra)}")
     return len(formal), len(rows)

@@ -1228,6 +1228,7 @@ structure SelectedNode (Value : Type u) where
   spelling : String := ""
   binding : Option Value := none
   isModifier : Bool := false
+  sourceAddress : Option (Nat × CnLaw.LawSource.ArticlePosition) := none
 
 /-- Preserve the actual item order and phrase boundaries for a typed collection.
 Readers identify words in the selected tree before this projection; punctuation
@@ -1240,10 +1241,12 @@ def ClauseTree.numberedSelection (tree : ClauseTree Component)
       let (payload, remaining) := match label, remaining with
         | .terminal cat word, (anchor, value) :: rest =>
           if cat.anchor.any (fun actual => Anchor.slot actual == Anchor.slot anchor) then
-            (⟨word.text, some value, false⟩, rest)
-          else (⟨word.text, none, false⟩, remaining)
-        | .terminal _ word, [] => (⟨word.text, none, false⟩, [])
-        | .phrase _ .adjunction, _ => (⟨"", none, true⟩, remaining)
+            ({ spelling := word.text, binding := some value }, rest)
+          else ({ spelling := word.text }, remaining)
+        | .terminal _ word, [] => ({ spelling := word.text }, [])
+        | .phrase category kind, _ =>
+          ({ isModifier := kind == .adjunction
+             sourceAddress := category.note.bind (·.sourceAddress) }, remaining)
         | _, _ => ({}, remaining)
       let (projected, rest) := children.foldl (fun (seen, pending) (visit : Reader) =>
         let (child, pending) := visit pending
@@ -1251,15 +1254,18 @@ def ClauseTree.numberedSelection (tree : ClauseTree Component)
       (RoseTree.node payload projected.reverse, rest)
   let (selected, []) := project members | none
   let item (node : RoseTree (SelectedNode Value)) := do
+    let (_, .sentence _ _ path) ← node.value.sourceAddress | none
+    let number ← path.getLast?
     let first ← node.children.head?
     guard (isPrintedItemLabel first.value.spelling)
     guard (node.subtrees.any (·.value.binding.isSome))
-    return (first.value.spelling, node)
+    return (number, first.value.spelling, node)
   let candidate := selected.subtrees.filterMap fun parent => do
     guard (parent.children.length > 1)
     let items ← parent.children.mapM item
+    guard (items.map Prod.fst == List.range' 1 items.length)
     guard ((parent.subtrees.filter (·.value.binding.isSome)).length == members.length)
-    return items
+    return items.map Prod.snd
   let [items] := candidate | none
   return items
 
@@ -1856,8 +1862,8 @@ def RetainedSource.fromDeclaredTree {Edition Value : Type} {Component : Type u}
    evaluate⟩
 
 /-- An edition belongs to a declared source only when exactly one address applies. -/
-def RetainedSource.paragraphInWindows {Edition : Type} [DecidableEq Edition]
-    (windows : List (List Edition × String)) (edition : Edition) : Option String :=
+def RetainedSource.addressInWindows {Edition Address : Type} [DecidableEq Edition]
+    (windows : List (List Edition × Address)) (edition : Edition) : Option Address :=
   match windows.filterMap (fun (editions, paragraph) =>
     if editions.contains edition then some paragraph else none) with
   | [paragraph] => some paragraph
@@ -1955,28 +1961,6 @@ def RetainedSource.fromPrintedTree {Edition Value : Type} {Component : Type u} [
       return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote },
    evaluate⟩
 
-private def printedLocationOrder (lhs rhs : String × String × String) : Bool :=
-  lhs.1 < rhs.1
-
-/-- Read the exact archive location selected at elaboration for each active version.
-The kernel still binds the archived quotation to the selected authored tree.
-An uncached edition keeps the exact archival reading lookup. The selected
-model remains subject to its authored edition window. -/
-private def RetainedSource.fromResolvedPrints {Edition Value : Type} {Component : Type u}
-    [DecidableEq Edition] (family : CnLaw.Edition.Family Edition) (article : CnLaw.ArticleId)
-    (locations : Array (String × String × String)) (conclusion scopeNote : String)
-    (archiveSource : RetainedSource Edition Component Value) :
-    RetainedSource Edition Component Value :=
-  { archiveSource with readingAt := fun edition => do
-      let reference ← family.reference? edition
-      match locations.binSearch (reference.key, "", "") printedLocationOrder with
-      | some (_, paragraph, quotation) =>
-        let source := CnLaw.LawSource.SourceText.inEdition reference article paragraph quotation
-        return { source := source, methods := [.literal], conclusion := conclusion, scopeNote := scopeNote }
-      | none => archiveSource.readingAt edition }
-
-/-- Without a fixed sentence anchor the registered archive must identify
-one article by exact text at every selected date. Do not guess from names. -/
 def RetainedNode.printedArticle? {Edition : Type} [DecidableEq Edition]
     (family : CnLaw.Edition.Family Edition) (archive : CnLaw.LawSource.PrintedSentenceIndex)
     (editions : List Edition) (syntaxAt : RetainedNode Edition ReviewTypeBinding) :
@@ -2074,26 +2058,6 @@ def ArticleSentence.checkedRetainedSourceFor {Edition Value : Type} {Component :
     Edition → Option (RetainedSentenceBinding Value) :=
   fun edition => if editions.contains edition then
     retainedTreeBinding? key family syntaxAt source.readingAt source.evaluate edition
-  else none
-
-/-- AI: The printed location is the only version-changing input. Check the
-unchanged tree once, and separately check every actual archive address. Review
-policies that remove tokens require the general per-edition tree route. -/
-def ArticleSentence.checkedPrintedSourceFor {Edition Value : Type} {Component : Type u}
-    [DecidableEq Edition] (key : Lean.Name) (family : CnLaw.Edition.Family Edition)
-    (editions : List Edition) (base : LegalModel Value)
-    (archive : RetainedArchive)
-    (tree : ClauseTree Component)
-    (_stable : (tree.indexedEditionReviews 0).2.isEmpty = true := by decide)
-    (_wording : ((tree.layout.tree? (tree.components.map SourceComponent.text)).bind
-      (fun realized => ReadingTree.bind? realized base.reading)).isSome = true := by decide)
-    (_sources : (!editions.isEmpty && editions.all (fun e =>
-      ((RetainedSource.atPrintedAddress (Component := Component) family base archive.index.find? archive.renumberings).readingAt e).isSome))
-        = true := by decide +kernel) : Edition → Option (RetainedSentenceBinding Value) :=
-  let source : RetainedSource Edition Component Value :=
-    RetainedSource.atPrintedAddress family base archive.index.find? archive.renumberings
-  fun edition => if editions.contains edition then
-    retainedTreeBinding? key family (RetainedNode.fixed tree) source.readingAt source.evaluate edition
   else none
 
 /-- AI: A named edition already covered by the authoring check has a total
@@ -2961,7 +2925,15 @@ syntax (name := articleWrittenBoundLeaf) "|" ident str "(" ident " := " term ")"
 syntax (name := articleWrittenReferenceLeaf) "|" ident str "(" ident ")"
   (colGt "," term:max)? : articleIndentedLine
 syntax "|" ident "⟨" term "⟩" : articleIndentedLine
+declare_syntax_cat articleSourceParagraph
+syntax str : articleSourceParagraph
+syntax (name := articleSourceParagraphWindows) atomic(
+  str &" retained_from " term:max (&" through " term:max)?
+  (ppLine colGt &" source " (num)? str &" retained_from " term:max (&" through " term:max)?)+) :
+  articleSourceParagraph
+
 declare_syntax_cat articlePhraseExport
+syntax (name := articlePhraseSource) ident num articleSourceParagraph : articlePhraseExport
 syntax "collect_selected " ident (" : " term:max)? : articlePhraseExport
 syntax "bind_selected " ident " := " term:max : articlePhraseExport
 syntax &"export_term " ident ("[" str,+ "]")? : articlePhraseExport
@@ -2999,6 +2971,37 @@ private def lowerPhraseTags (tag : TSyntax `ident) (marks : Array (TSyntax `iden
   if kinds.size > 1 || relations.size > 1 then
     Macro.throwErrorAt tag "expected at most one attachment and one dependency"
   lowerDependency (← lowerNativePhrase tag kinds[0]? children) relations[0]?
+
+private def positionTerm (spelling : TSyntax `str) : MacroM (TSyntax `term) := do
+  match CnLaw.LawSource.ArticlePosition.parse? spelling.getString with
+  | some .article => `(CnLaw.LawSource.ArticlePosition.article)
+  | some (.paragraph label) => `(CnLaw.LawSource.ArticlePosition.paragraph $(quote label))
+  | some (.sentence label ordinal nodes) =>
+    `(CnLaw.LawSource.ArticlePosition.sentence $(quote label) $(quote ordinal) $(quote nodes))
+  | none => Macro.throwErrorAt spelling "invalid structural source address"
+
+private def ClauseTree.withAuthoredSource (tree : ClauseTree Component) (article : Nat)
+    (address : CnLaw.LawSource.ArticlePosition) : ClauseTree Component :=
+  ClauseTree.annotate (fun c =>
+    let note := c.note.getD { description := "" }
+    { c with note := some { note with sourceAddress := some (article, address) } }) tree
+
+private def RetainedNode.withAuthoredSource (node : RetainedNode Edition Component) (article : Nat)
+    (addressAt : Edition → Option CnLaw.LawSource.ArticlePosition) : RetainedNode Edition Component :=
+  fun edition => do
+    match ← node edition with
+    | none => return none
+    | some tree =>
+      match addressAt edition with
+      | none => none
+      | some address => some (some (tree.withAuthoredSource article address))
+
+private def phraseSource? (spec : TSyntax `articlePhraseExport) :
+    Option (TSyntax `num × TSyntax `articleSourceParagraph) :=
+  match spec with
+  | `(articlePhraseExport| $keyword:ident $article:num $address:articleSourceParagraph) =>
+    if keyword.getId == `source then some (article, address) else none
+  | _ => none
 
 private def withPhraseNote (tree : ClauseTree Component) (note : PhraseReview) :
     ClauseTree Component :=
@@ -3306,8 +3309,16 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
       | some name, some relation => `(model_phrase $name:ident := ($relation:term) => $child:term)
       | _, _ => pure child
     let mut child := child
+    if (exports.filterMap phraseSource?).size > 1 then
+      Macro.throwErrorAt line "use one source binding per node"
     for spec in exports.reverse do
       match spec with
+      | `(articlePhraseExport| $keyword:ident $article:num $address:articleSourceParagraph) =>
+        unless keyword.getId == `source do Macro.throwErrorAt keyword "expected source"
+        let `(articleSourceParagraph| $position:str) := address
+          | Macro.throwErrorAt spec "edition-specific source requires a retained clause"
+        let declared ← positionTerm position
+        child ← `(ClauseTree.withAuthoredSource $child $article $declared)
       | `(articlePhraseExport| export_term $id:ident [$parts:str,*]) =>
         -- Validate selectors once against the elaborated tree and its exact offsets.
         child ← `(export_term $id [$parts:str,*] => $child)
@@ -3353,14 +3364,8 @@ private partial def lowerNestedIndentedTerms (tree : Syntax) : MacroM Syntax := 
 private partial def containsVersionedNode (stx : Syntax) : Bool :=
   stx.isOfKind `CnLaw.Syntax.articleWindowedLeaf || stx.isOfKind `CnLaw.Syntax.articleEndingLeaf ||
     (stx.isOfKind `CnLaw.Syntax.articleIndentedPhrase && (!stx[3].getArgs.isEmpty || !stx[4].getArgs.isEmpty)) ||
+    stx.isOfKind `CnLaw.Syntax.articleSourceParagraphWindows ||
     stx[0].getAtomVal == "node_version" || stx.getArgs.any containsVersionedNode
-
-declare_syntax_cat articleSourceParagraph
-syntax str : articleSourceParagraph
-syntax (name := articleSourceParagraphWindows) atomic(
-  str &" retained_from " term:max (&" through " term:max)?
-  (ppLine colGt &" source " num str &" retained_from " term:max (&" through " term:max)?)+) :
-  articleSourceParagraph
 
 syntax (name := articleSourceAddressAtRoot) withPosition(
   "|" &"S" ident &" source " term:max num articleSourceParagraph (articleEditionScope)?
@@ -3372,6 +3377,14 @@ syntax (name := articleSourceAddressInForce) withPosition(
 
 syntax (name := articleDeclaredSourceModel) withPosition(
   "|" &"S" ident &" source " num articleSourceParagraph term:max (articleEditionScope)?
+  colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
+
+syntax (name := articleInheritedSourceAddress) withPosition(
+  "|" &"S" ident &" source " articleSourceParagraph (articleEditionScope)?
+  colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
+
+syntax (name := articleInheritedSourceModel) withPosition(
+  "|" &"S" ident &" source " articleSourceParagraph term:max (articleEditionScope)?
   colGt many1Indent(ppLine colEq articleIndentedLine)) : articleSentenceSpec
 
 syntax (name := articleSourceAtRoot) withPosition(
@@ -3394,21 +3407,6 @@ macro_rules
       | none => `(none)
       | some last => `(some $last)
     `(RetainedNode.Branch.mk $first $ending (some $node))
-
-/-- Derive the article from sibling source anchors. No name or quotation guessing. -/
-private def sourceArticle (items : Array (TSyntax `articleSentenceSpec))
-    (here : TSyntax `ident) : MacroM (Option (TSyntax `num)) := do
-  let mut numbers := #[]
-  for item in items do
-    let s := item.raw
-    if s.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then
-      numbers := numbers.push s[4]
-    else if s.isOfKind `CnLaw.Syntax.articleSourceAddressAtRoot then
-      numbers := numbers.push s[5]
-  let some n := numbers[0]? | return none
-  unless numbers.all (fun other => other.isNatLit? == n.isNatLit?) do
-    Macro.throwErrorAt here "ambiguous article source anchors"
-  return some ⟨n⟩
 
 /-- Check resolved locals, so a global or shadowing binder with the same spelling is legal. -/
 elab "selected_scope% " "[" forbidden:ident,* "] " value:term : term => do
@@ -3480,23 +3478,23 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
     let (child, more) ← selectedPhrases inlineModel child bindings windows
     nested := nested.push child
     bindings := more
-  let numberedChild (child : TSyntax `articleIndentedLine) := Id.run do
-    let `(articleIndentedLine| | $_tag:ident $[. $_marks:ident]* $[retained_from $_first:term]? $[through $_last:term]? $_exports:articlePhraseExport* $[($_name:ident := $_rel:term)]? $[[$_pair:ident]]? $lines:articleIndentedLine* $[, $_review:term]?) := child | return false
-    let some (first : TSyntax `articleIndentedLine) := lines[0]? | return false
-    match first with
-    | `(articleIndentedLine| | $pos:ident $text:str $[. $_dep:ident]?)
-    | `(articleIndentedLine| | $pos:ident $text:str $[. $_dep:ident]? through $_to:term $[=> $_value:term]?)
-    | `(articleIndentedLine| | $pos:ident $text:str $[. $_dep:ident]? retained_from $_from:term
-        $[through $_to:term]? $[=> $_value:term]?) =>
-        return pos.getId == `PUNCT && isPrintedItemLabel text.getString
-    | _ => return false
+  let numberedChild (child : TSyntax `articleIndentedLine) :=
+    child.raw.isOfKind `CnLaw.Syntax.articleIndentedPhrase &&
+      child.raw[5].getArgs.any fun spec =>
+        match phraseSource? ⟨spec⟩ with
+        | some (_, address) =>
+          let first : TSyntax `str := ⟨address.raw[0]⟩
+          match CnLaw.LawSource.ArticlePosition.parse? first.getString with
+          | some (.sentence _ _ path) => !path.isEmpty
+          | _ => false
+        | none => false
   let numbered := children.size > 1 && children.all numberedChild
   let mut keep := #[]
   for spec in exports do
     match spec with
     | `(articlePhraseExport| collect_selected $id:ident $[: $operandType:term]?) =>
-      if operandType.isSome && !numbered then
-        Macro.throwErrorAt id "a typed item collection requires numbered children"
+      if (operandType.isSome || children.any numberedChild) && !numbered then
+        Macro.throwErrorAt id "each direct item needs its own source address"
       -- A stable coordination inside a changing sentence still has the
       -- same member boundaries as a fixed sentence. Compose its checked
       -- locals instead of flattening multi-word members into one list.
@@ -3636,6 +3634,43 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
       let $index := ($tree).localAnchorIndex
       ($body:term))
 
+private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
+    (last : Option (TSyntax `term)) : MacroM (TSyntax `term) :=
+  match last with
+  | some last => `(CnLaw.Edition.Family.between $family $first $last)
+  | none => `(CnLaw.Edition.Family.recordedFrom $family $windows $first)
+
+private def articleParagraphAt (path : TSyntax `articleSourceParagraph) (article : TSyntax `num)
+    (context : Option (TSyntax `ident × TSyntax `term))
+    (lower : TSyntax `str → MacroM (TSyntax `term) := fun spelling => pure ⟨spelling.raw⟩) :
+    MacroM (TSyntax `term) :=
+  match path with
+  | `(articleSourceParagraph| $literal:str) => do
+    let position ← lower literal
+    `(fun _ => some $position)
+  | _ => do
+    unless path.raw.isOfKind `CnLaw.Syntax.articleSourceParagraphWindows do
+      Macro.throwErrorAt path "expected a paragraph or edition windows"
+    let some (family, windows) := context
+      | Macro.throwErrorAt path "source windows require the registered edition family"
+    let first : TSyntax `str := ⟨path.raw[0]⟩
+    let start : TSyntax `term := ⟨path.raw[2]⟩
+    let stop : Option (TSyntax `term) := (path.raw[3].getArgs[1]?).map fun stx => ⟨stx⟩
+    let firstEditions ← retainedEditionsTerm family windows start stop
+    let firstPosition ← lower first
+    let mut entries ← pure #[← `(($firstEditions, $firstPosition))]
+    for row in path.raw[4].getArgs do
+      let number : Option (TSyntax `num) := (row[1].getArgs[0]?).map fun stx => ⟨stx⟩
+      let paragraph : TSyntax `str := ⟨row[2]⟩
+      let first : TSyntax `term := ⟨row[4]⟩
+      let last : Option (TSyntax `term) := (row[5].getArgs[1]?).map fun stx => ⟨stx⟩
+      if number.any (·.getNat != article.getNat) then
+        Macro.throwErrorAt row "declare article number changes at the article source"
+      let editions ← retainedEditionsTerm family windows first last
+      let position ← lower paragraph
+      entries := entries.push (← `(($editions, $position)))
+    `(RetainedSource.addressInWindows [$entries,*])
+
 -- Lower only the changed native spine. Unaffected children still
 -- use the ordinary authoring pipeline. The independent quotation is bound later.
 private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : TSyntax `term)
@@ -3674,7 +3709,9 @@ private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : 
       let lo ← bound first
       let hi ← bound last
       return ← `(RetainedNode.within $defaults $editions $lo $hi $child)
-    unless exports.isEmpty && name.isNone && relation.isNone && pair.isNone do
+    let sources := exports.filterMap phraseSource?
+    unless sources.size == exports.size && sources.size ≤ 1 && name.isNone &&
+        relation.isNone && pair.isNone do
       Macro.throwErrorAt line "edition-dependent export or model binding is not yet supported on the varied parent"
     let (kinds, relations) := marks.partition fun mark => [`adjunction, `projection].contains mark.getId
     unless kinds.size ≤ 1 && relations.size ≤ 1 do
@@ -3694,83 +3731,45 @@ private partial def lowerRetainedLine (inlineModel : Bool) (defaults editions : 
     let built ← if inlineModel && children.any directConjunct then
         `(ClauseTree.selectConjuncts $built) else pure built
     let retained ← children.mapM (lowerRetainedLine inlineModel defaults editions)
-    `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
+    let tree ← `(RetainedNode.assemble [$retained,*] (fun $selected => $built))
+    if let some (article, address) := sources[0]? then
+      let family := mkIdent (← MonadQuotation.addMacroScope `sourceFamily)
+      let windows ← `(CnLaw.Edition.ArticleDefaults.windows $defaults)
+      let addressAt ← articleParagraphAt address article (some (family, windows)) positionTerm
+      `(let $family := CnLaw.Edition.ArticleDefaults.family $defaults
+        RetainedNode.withAuthoredSource $tree $article $addressAt)
+    else pure tree
   | _ => Macro.throwErrorAt line "put the edition range on the changed word or phrase"
+
+declare_syntax_cat articleRootSource
+syntax num : articleRootSource
+syntax (name := articleRootSourceWindows) atomic(
+  num &" retained_from " term:max (&" through " term:max)?
+  (ppLine colGt &" source " num &" retained_from " term:max (&" through " term:max)?)+) :
+  articleRootSource
+
+private def rootArticleAt (source : TSyntax `articleRootSource) (family : TSyntax `ident)
+    (windows : TSyntax `term) : MacroM (TSyntax `term) := do
+  let first : TSyntax `num := ⟨source.raw[0]⟩
+  if !source.raw.isOfKind `CnLaw.Syntax.articleRootSourceWindows then
+    return ← `(RetainedSource.addressInWindows
+      [(CnLaw.Edition.Family.registered $family |>.map Prod.fst, CnLaw.ArticleId.ordinary $first)])
+  let start : TSyntax `term := ⟨source.raw[2]⟩
+  let stop : Option (TSyntax `term) := (source.raw[3].getArgs[1]?).map fun stx => ⟨stx⟩
+  let firstEditions ← retainedEditionsTerm family windows start stop
+  let mut entries ← pure #[← `(($firstEditions, CnLaw.ArticleId.ordinary $first))]
+  for row in source.raw[4].getArgs do
+    let number : TSyntax `num := ⟨row[1]⟩
+    let first : TSyntax `term := ⟨row[3]⟩
+    let last : Option (TSyntax `term) := (row[4].getArgs[1]?).map fun stx => ⟨stx⟩
+    let editions ← retainedEditionsTerm family windows first last
+    entries := entries.push (← `(($editions, CnLaw.ArticleId.ordinary $number)))
+  `(RetainedSource.addressInWindows [$entries,*])
 
 syntax (name := formalizedArticleCmd) "formalized_article " ident
   (" retained_from " term:max (&" through " term:max)? (" in " ident " with_windows " term)?)?
-  (" history_suffixes " term:max)? (" locate_sources " term:max)?
-  " where " articleSentenceSpec+ : command
-
-/-- Emit the address selected by exact archive lookup as a small literal.
-The lookup must succeed and agree across sentences; typed retained coverage still
-checks the selected tree and archive source at every claimed edition. -/
-private def emitInferredArticleId (decl : Lean.Name) (found expected : Option CnLaw.ArticleId) :
-    Lean.Elab.Command.CommandElabM Unit := do
-  let some article := found | throwError "missing or ambiguous printed article source"
-  if expected.any (· != article) then
-    throwError "inconsistent printed article source"
-  let value ← match article.extension with
-    | .plain => `(CnLaw.ArticleId.ordinary $(quote article.base))
-    | .inserted suffix _ => `(CnLaw.ArticleId.inserted $(quote article.base) $(quote suffix))
-    | .dotted digits _ => `(CnLaw.ArticleId.dotted $(quote article.base) $(quote digits))
-  let id := mkIdent decl
-  Lean.Elab.Command.elabCommand (← `(private def $id:ident : CnLaw.ArticleId := $value))
-
-/-- Use the existing exact and ambiguity-rejecting archive reader before emitting
-a small indexed table. Every row retains its own edition and printed location. -/
-private def emitPrintedLocations (decl : Lean.Name)
-    (locations : Option (List (String × String × String))) : Lean.Elab.Command.CommandElabM Unit := do
-  let some locations := locations
-    | throwError "missing or ambiguous printed sentence source"
-  unless (locations.map Prod.fst).eraseDups.length == locations.length do
-    throwError "duplicate printed sentence edition"
-  let rows ← (locations.mergeSort (fun a b => !printedLocationOrder b a)).toArray.mapM
-    fun (edition, paragraph, quotation) =>
-      `(($(quote edition), $(quote paragraph), $(quote quotation)))
-  let id := mkIdent decl
-  Lean.Elab.Command.elabCommand (← `(private def $id:ident : Array (String × String × String) := #[$rows,*]))
-
-private def printedLocations {Edition : Type} [DecidableEq Edition]
-    (family : CnLaw.Edition.Family Edition) (archive : CnLaw.LawSource.PrintedSentenceIndex)
-    (article : CnLaw.ArticleId) (syntaxAt : RetainedNode Edition ReviewTypeBinding)
-    (editions : List Edition) : Option (List (String × String × String)) :=
-  let locator := RetainedSource.fromPrintedTree (Value := Unit) family archive article syntaxAt "" ""
-    (fun _ _ => none)
-  editions.mapM fun edition => do
-    let reading ← locator.readingAt edition
-    return (reading.source.provision.edition, reading.source.provision.paragraph, reading.source.quotation)
-
-private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
-    (last : Option (TSyntax `term)) : MacroM (TSyntax `term) :=
-  match last with
-  | some last => `(CnLaw.Edition.Family.between $family $first $last)
-  | none => `(CnLaw.Edition.Family.recordedFrom $family $windows $first)
-
-private def articleParagraphAt (path : TSyntax `articleSourceParagraph) (article : TSyntax `num)
-    (context : Option (TSyntax `ident × TSyntax `term)) : MacroM (TSyntax `term) :=
-  match path with
-  | `(articleSourceParagraph| $literal:str) => `(fun _ => some $literal)
-  | _ => do
-    unless path.raw.isOfKind `CnLaw.Syntax.articleSourceParagraphWindows do
-      Macro.throwErrorAt path "expected a paragraph or edition windows"
-    let some (family, windows) := context
-      | Macro.throwErrorAt path "source windows require the registered edition family"
-    let first : TSyntax `str := ⟨path.raw[0]⟩
-    let start : TSyntax `term := ⟨path.raw[2]⟩
-    let stop : Option (TSyntax `term) := (path.raw[3].getArgs[1]?).map fun stx => ⟨stx⟩
-    let firstEditions ← retainedEditionsTerm family windows start stop
-    let mut entries ← pure #[← `(($firstEditions, $first))]
-    for row in path.raw[4].getArgs do
-      let number : TSyntax `num := ⟨row[1]⟩
-      let paragraph : TSyntax `str := ⟨row[2]⟩
-      let first : TSyntax `term := ⟨row[4]⟩
-      let last : Option (TSyntax `term) := (row[5].getArgs[1]?).map fun stx => ⟨stx⟩
-      unless number.getNat == article.getNat do
-        Macro.throwErrorAt row "source windows for a sentence must use the same article number"
-      let editions ← retainedEditionsTerm family windows first last
-      entries := entries.push (← `(($editions, $paragraph)))
-    `(RetainedSource.paragraphInWindows [$entries,*])
+  (" history_suffixes " term:max)?
+  (&" source " articleRootSource)? " where " articleSentenceSpec+ : command
 
 private def temporalRoot (word : NamedModelWord) : Bool :=
   word.role.any (fun role => role.raw[0].getAtomVal == "root_time_field")
@@ -3862,10 +3861,8 @@ private def compileSentenceModel (mapping reading : TSyntax `ident) (words : Arr
 macro_rules
   | `(formalized_article $name:ident
       $[retained_from $first:term $[through $last:term]? $[in $retainedFamily:ident with_windows $windows:term]?]?
-      $[history_suffixes $suffixes:term]? $[locate_sources $locator:term]?
-      where $items:articleSentenceSpec*) => do
-    if locator.isSome && (first.isNone || suffixes.isSome) then
-      Macro.throwErrorAt name "printed source lookup needs registered retained editions and no fixed history aliases"
+      $[history_suffixes $suffixes:term]?
+      $[source $rootSource:articleRootSource]? where $items:articleSentenceSpec*) => do
     let mut commands : Array (TSyntax `command) := #[]
     -- AI: Without explicit compatibility inputs, resolve the single declaration
     -- from the authored namespace, not by searching or guessing an instrument.
@@ -3882,6 +3879,14 @@ macro_rules
         pure (some family, some windows, some suffixes)
       | _, family, windows => pure (family, windows, none)
     let articleWindows := retainedFamily.bind fun family => windows.map (family, ·)
+    let mut rootReader : Option (TSyntax `ident × TSyntax `num) := none
+    if let some source := rootSource then
+      let some (family, retainedWindows) := articleWindows
+        | Macro.throwErrorAt source "article source requires a registered edition family"
+      let reader := mkIdentFrom name (name.getId.str "sourceArticleAt")
+      let address ← rootArticleAt source family retainedWindows
+      commands := commands.push (← `(def $reader (edition : _) := $address edition))
+      rootReader := some (reader, ⟨source.raw[0]⟩)
     let suffixes := suffixes.orElse fun _ => defaultSuffixes
     let declared := mkIdentFrom name (name.getId.str "retainedEditions")
     if let (some first, some family, some evidence) := (first, retainedFamily, windows) then
@@ -3905,10 +3910,17 @@ macro_rules
     let mut views : Array (TSyntax `term) := #[]
     let mut inheritedChecks : Array (TSyntax `term) := #[]
     let mut insertions : Array (TSyntax `term) := #[]
-    let mut inferredArticle : Option (TSyntax `ident) := none
     for authoredItem in items do
+      if authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressAtRoot then
+        Macro.throwErrorAt authoredItem "declare the base edition through the source window"
+      if rootReader.isSome &&
+          (authoredItem.raw.isOfKind `CnLaw.Syntax.articleDeclaredSourceModel ||
+            authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce) then
+        Macro.throwErrorAt authoredItem
+          "declare the article number on the article source, then give the sentence's relative position"
       -- All sentence forms put the optional edition scope before the children.
       -- Keep the event on its own edition while reusing the retained window.
+      let inheritedFixed := authoredItem.raw.isOfKind `CnLaw.Syntax.articleInheritedSourceAddress
       let mut normalized := authoredItem
       do
         let raw := authoredItem.raw
@@ -3923,7 +3935,7 @@ macro_rules
             let retained ← `(articleEditionScope| retained_from $start:term $[through $stop:term]?)
             normalized := (⟨normalized.raw.setArg idx (raw[idx].setArg 0 retained.raw)⟩ : TSyntax `articleSentenceSpec)
       let (authoredItem, sourceAddress) :
-          TSyntax `articleSentenceSpec × Option (TSyntax `num × TSyntax `term) ←
+          TSyntax `articleSentenceSpec × Option (TSyntax `term) ←
         if normalized.raw.isOfKind `CnLaw.Syntax.articleDeclaredSourceModel then do
           let args := normalized.raw.getArgs
           unless args.size == 9 do
@@ -3932,16 +3944,29 @@ macro_rules
             (args.extract 0 4 ++ args.extract 6 9)
           let number : TSyntax `num := ⟨args[4]!⟩
           let paragraphAt ← articleParagraphAt ⟨args[5]!⟩ number articleWindows
-          pure (⟨sentence⟩, some (number, paragraphAt))
+          let address ← `(fun edition => ($paragraphAt edition).map
+            (fun path => (CnLaw.ArticleId.ordinary $number, path)))
+          pure (⟨sentence⟩, some address)
+        else if normalized.raw.isOfKind `CnLaw.Syntax.articleInheritedSourceModel then do
+          let some (articleAt, firstNumber) := rootReader
+            | Macro.throwErrorAt normalized "a relative sentence source needs an article source"
+          let args := normalized.raw.getArgs
+          let sentence := Syntax.node normalized.raw.getHeadInfo `CnLaw.Syntax.articleSourceAtRoot
+            (args.extract 0 4 ++ args.extract 5 8)
+          let paragraphAt ← articleParagraphAt ⟨args[4]!⟩ firstNumber articleWindows
+          let address ← `(fun edition => do
+            let article ← ($articleAt edition)
+            let path ← ($paragraphAt edition)
+            return (article, path))
+          pure (⟨sentence⟩, some address)
         else pure (normalized, none)
       -- AI: Use the retained start as the candidate witness, not as proof
       -- of text identity. Explicit edition locators remain available.
       let authoredItem ←
-        if authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then do
+        if inheritedFixed || authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then do
           let args := authoredItem.raw.getArgs
-          unless args.size == 8 do
-            Macro.throwErrorAt authoredItem "unexpected source locator structure"
-          let scope := args[6]!
+          let scopeIndex := if inheritedFixed then 5 else 6
+          let scope := args[scopeIndex]!
           let version ← if scope.getArgs.isEmpty then
             match first with
             | some starts => pure starts.raw
@@ -3950,8 +3975,14 @@ macro_rules
             pure scope[0][1]
           else
             Macro.throwErrorAt authoredItem "a noncontiguous retained selection needs an explicit source edition"
+          let headArgs := (args.extract 0 4).push version
+          let fields ← if inheritedFixed then do
+            let some (_, number) := rootReader
+              | Macro.throwErrorAt authoredItem "a relative sentence source needs an article source"
+            pure (headArgs.push number.raw ++ args.extract 4 7)
+          else pure (headArgs ++ args.extract 4 8)
           pure (⟨Syntax.node authoredItem.raw.getHeadInfo `CnLaw.Syntax.articleSourceAddressAtRoot
-            ((args.extract 0 4).push version ++ args.extract 4 8)⟩ : TSyntax `articleSentenceSpec)
+            fields⟩ : TSyntax `articleSentenceSpec)
         else pure authoredItem
       -- A versioned source term already carries independent per-edition
       -- quotations and values. Only the changed tree route uses it; the ordinary
@@ -3964,8 +3995,6 @@ macro_rules
           | `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) => true
           | _ => false
         if inlineModel || children.any (fun node => containsVersionedNode node.raw) then
-          if locator.isSome then
-            Macro.throwErrorAt authoredItem "a whole-article printed source lookup currently requires fixed sentence wording"
           let some (family, windows) := articleWindows |
             Macro.throwErrorAt authoredItem "edition-varying syntax requires a registered family and windows"
           let (editions, family) ← match editionScope with
@@ -4040,43 +4069,10 @@ macro_rules
           let history ← match history with
             | `(({ conclusion := $conclusion:str, scopeNote := $scope:str, value := $model:term })) => do
               let evaluate ← selectedEvaluator editions retainedSyntax words selected model
-              if let some (number, paragraphAt) := sourceAddress then
-                `(RetainedSource.fromDeclaredTree $family
-                  (fun edition => ($paragraphAt edition).map (fun path => (CnLaw.ArticleId.ordinary $number, path)))
-                  $retainedSyntax $conclusion $scope $evaluate)
-              else
-                let article ← sourceArticle items mapping
-                -- Anchor the archive in the resolved family namespace. Never let
-                -- the sentence or its enclosing namespace shadow the index.
-                let registry := if retainedFamily == some family && explicitFamily.isNone then
-                    Name.mkSimple "articleEditionDefaults"
-                  else family.getId
-                let [(owner, [])] ← Macro.resolveGlobalName registry |
-                  Macro.throwErrorAt mapping "cannot resolve a unique edition registry"
-                let archive := mkCIdentFrom mapping (owner.getPrefix.str "articleSentenceIndex")
-                let resolved ← if let some n := article then
-                  `(CnLaw.ArticleId.ordinary $n)
-                else
-                  -- Opaque legacy alternatives still require an explicit source.
-                  for child in children do
-                    if let `(articleIndentedLine| | ([$_branches:term,*])) := child then
-                      Macro.throwErrorAt mapping "a versioned sentence needs an article source anchor"
-                  let found := mkIdentFrom mapping (mapping.getId.str "printedArticle")
-                  clauseCommands := clauseCommands.push (← `(
-                    private def $found := RetainedNode.printedArticle? $family $archive $editions $retainedSyntax))
-                  let resolved := mkIdentFrom mapping (mapping.getId.str "resolvedPrintedArticle")
-                  let expected ← match inferredArticle with
-                    | some previous => `(some $previous)
-                    | none => `(none)
-                  inferredArticle := some resolved
-                  clauseCommands := clauseCommands.push (← `(
-                    run_cmd emitInferredArticleId $(quote resolved.getId) $found $expected))
-                  `($resolved)
-                let locations := mkIdentFrom mapping (mapping.getId.str "printedLocations")
-                clauseCommands := clauseCommands.push (← `(
-                  run_cmd emitPrintedLocations $(quote locations.getId) (printedLocations $family $archive $resolved $retainedSyntax $editions)))
-                `(RetainedSource.fromResolvedPrints $family $resolved $locations $conclusion $scope
-                    (RetainedSource.fromPrintedTree $family $archive $resolved $retainedSyntax $conclusion $scope $evaluate))
+              let some addressAt := sourceAddress
+                | Macro.throwErrorAt authoredItem "declare a source address before the sentence model"
+              `(RetainedSource.fromDeclaredTree $family
+                $addressAt $retainedSyntax $conclusion $scope $evaluate)
             | _ =>
               if subjectGroup.isSome then
                 `(RetainedSource.forGrammar $retainedSyntax $history)
@@ -4155,15 +4151,25 @@ macro_rules
           let quotation := quote text
           let reading := mkIdentFrom mapping (mapping.getId.str "reading")
           let native ← children.mapM (fun child => lowerIndentedLine child mapping.getId)
-          let (path, declared) ← match paragraph with
-            | `(articleSourceParagraph| $literal:str) => pure (⟨literal.raw⟩, none)
-            | _ => do
-              if locator.isSome then
-                Macro.throwErrorAt paragraph "declare the edition's source on the sentence without an archive lookup"
-              let paragraphAt ← articleParagraphAt paragraph article articleWindows
-              pure (← `(RetainedSource.baseParagraph $family $paragraphAt $edition), some (article, paragraphAt))
+          let (number, path, declared) ← if inheritedFixed then do
+            let some (articleAt, _) := rootReader
+              | Macro.throwErrorAt paragraph "a relative sentence source needs an article source"
+            let paragraphAt ← articleParagraphAt paragraph article articleWindows
+            let addressAt ← `(fun edition => do
+              let article ← ($articleAt edition)
+              let path ← ($paragraphAt edition)
+              return (article, path))
+            let number ← `(($articleAt $edition).getD (CnLaw.ArticleId.ordinary $article))
+            pure (number, ← `(RetainedSource.baseParagraph $family $paragraphAt $edition), some addressAt)
+          else if let `(articleSourceParagraph| $literal:str) := paragraph then
+            pure (← `(CnLaw.ArticleId.ordinary $article), ⟨literal.raw⟩, none)
+          else do
+            let paragraphAt ← articleParagraphAt paragraph article articleWindows
+            let number ← `(CnLaw.ArticleId.ordinary $article)
+            let addressAt ← `(fun edition => ($paragraphAt edition).map (fun path => ($number, path)))
+            pure (number, ← `(RetainedSource.baseParagraph $family $paragraphAt $edition), some addressAt)
           let evidence ← `(
-            { source := CnLaw.Edition.Family.source $family $edition $article $path $quotation
+            { source := CnLaw.Edition.Family.source $family $edition $number $path $quotation
               methods := [.literal], conclusion := $quotation
               scopeNote := "逐处的解释、适用条件和证明见对应句法节点。" })
           pure (mapping, reading, evidence, editionScope, ← `(ltree% [S $native*]), declared)
@@ -4197,9 +4203,9 @@ macro_rules
         | none => `([])
       let stem := quote history.getId.getString!
       let names ← `(CnLaw.Edition.Family.historyAliases $family $editions $stem $suffixes)
-      let (reading, withSource) ← if locator.isSome || declaredAddress.isSome then do
-        -- The ordinary helper derives a same-address quotation history. Do
-        -- not expose those synthetic locations on the printed-source route.
+      let (reading, withSource) ← if declaredAddress.isSome then do
+        -- The retained source exposes the selected address rather than a
+        -- synthetic history at the first edition's position.
         let baseReading ← `(private def $reading : CnLaw.LegalModel.ConceptReading := $evidence)
         pure (⟨reading.raw⟩, commands.push baseReading)
       else bindNamedSource reading evidence family editions articleWindows commands
@@ -4268,7 +4274,7 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(run_cmd validateSyntaxReferences $key $authored))
       if !termCommands.isEmpty then
         clauseCommands := clauseCommands.push (← `(run_cmd validateTermParts $authored))
-      if locator.isSome || declaredAddress.isSome then
+      if let some addressAt := declaredAddress then
         if words.any (fun word => temporalRoot word || word.field.isSome || word.organization.isSome) then
           Macro.throwErrorAt authoredItem "printed source lookup does not yet support temporal fields, exposed fields or local organization exports"
         let key := quote mapping.getId
@@ -4279,23 +4285,14 @@ macro_rules
         clauseCommands := clauseCommands.push (← `(
           @[legal_auxiliary "AI: the same sentence tree at every printed location"]
           def $fixed := RetainedNode.fixedFor $family $authored))
-        if let some (article, paragraphAt) := declaredAddress then
-          let source := mkIdentFrom mapping (mapping.getId.str "retainedSource")
-          clauseCommands := clauseCommands.push (← `(
-            def $source := RetainedSource.fromDeclaredTree $family
-              (fun edition => ($paragraphAt edition).map (fun path => (CnLaw.ArticleId.ordinary $article, path)))
-              $fixed ($base).reading.conclusion ($base).reading.scopeNote (fun _ _ => some ($base).expected)))
-          clauseCommands := clauseCommands.push (← `(
-            def $checked := ArticleSentence.declaredViewBinding? $key $family $editions $source $fixed))
-          clauseCommands := clauseCommands.push (← `(
-            def $modelAt := RetainedSource.declaredModelAt? $editions $source $fixed))
-        else if let some lookup := locator then
-          clauseCommands := clauseCommands.push (← `(
-            @[legal_auxiliary "AI: exact source binding for the syntax tree"]
-            def $checked := ArticleSentence.checkedPrintedSourceFor $key $family $editions $base $lookup $authored))
-          clauseCommands := clauseCommands.push (← `(
-            @[legal_auxiliary "AI: typed model projected from the exact printed source"]
-            def $modelAt := fun edition => ($checked edition).map RetainedSentenceBinding.model))
+        let source := mkIdentFrom mapping (mapping.getId.str "retainedSource")
+        clauseCommands := clauseCommands.push (← `(
+          def $source := RetainedSource.fromDeclaredTree $family $addressAt
+            $fixed ($base).reading.conclusion ($base).reading.scopeNote (fun _ _ => some ($base).expected)))
+        clauseCommands := clauseCommands.push (← `(
+          def $checked := ArticleSentence.declaredViewBinding? $key $family $editions $source $fixed))
+        clauseCommands := clauseCommands.push (← `(
+          def $modelAt := RetainedSource.declaredModelAt? $editions $source $fixed))
         clauseCommands := clauseCommands.push (← `(
           @[legal_auxiliary "AI: edition review projected from the exact printed source"]
           def $view := fun edition => ($checked edition).map RetainedSentenceBinding.view))

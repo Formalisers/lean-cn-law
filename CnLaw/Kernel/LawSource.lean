@@ -34,6 +34,50 @@ This is a display/reference locator; identity checks still compare the typed pro
 def Provision.referenceKey (p : Provision) : String :=
   p.registeredKey?.getD (s!"{repr p.law}:{p.edition}:{p.article.key}:{p.paragraph}")
 
+/-- A position inside one printed article. An empty position refers to the
+article, a paragraph can be cited on its own, and descendants of a sentence
+retain the sentence ordinal as part of their address. -/
+inductive ArticlePosition where
+  | article
+  | paragraph (label : String)
+  | sentence (paragraph : String) (ordinal : Nat) (nodes : List Nat := [])
+  deriving BEq, DecidableEq, Repr
+
+def ArticlePosition.key : ArticlePosition → String
+  | .article => ""
+  | .paragraph label => label
+  | .sentence label ordinal nodes =>
+    s!"{label}[{ordinal}]" ++ String.join (nodes.map fun node => s!".{node}")
+
+private def positiveOrdinal? (raw : String) : Option Nat := do
+  let value ← raw.toNat?
+  if value == 0 || toString value != raw then none else some value
+
+/-- Parse an address declared in the formal tree. This uses no corpus, and a
+malformed or unqualified address never falls back to another paragraph. -/
+def ArticlePosition.parse? (raw : String) : Option ArticlePosition := do
+  if raw.isEmpty then return .article
+  let validParagraph := fun paragraph : String =>
+    !paragraph.isEmpty && !(paragraph.toList.any fun c => c == '.' || c == '[' || c == ']')
+  match raw.splitOn "[" with
+  | [label] => if validParagraph label then some (.paragraph label) else none
+  | [label, tail] =>
+    guard (validParagraph label)
+    let [ordinal, children] := tail.splitOn "]" | none
+    let line ← positiveOrdinal? ordinal
+    let "" :: fragments := children.splitOn "." | none
+    let nodes ← fragments.mapM positiveOrdinal?
+    return .sentence label line nodes
+  | _ => none
+
+/-- Refine an address inside the same sentence without duplicating the
+article, paragraph or sentence numbers on a child node. -/
+def ArticlePosition.child? (parent : ArticlePosition) (ordinal : Nat) : Option ArticlePosition :=
+  match parent with
+  | .sentence label line nodes =>
+    if ordinal == 0 then none else some (.sentence label line (nodes ++ [ordinal]))
+  | _ => none
+
 /-- 先于法律模型声明的法源对象。此对象只定位原文，不要求已有抽取 Norm。 -/
 structure SourceText where
   provision : Provision

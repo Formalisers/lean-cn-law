@@ -133,30 +133,6 @@ private unsafe def checkedOptionalSources (owner reader editions : Name)
     throwError "Missing or ambiguous edition selection for {owner}"
   return sources
 
-/-- Read the compiled optional model at every edition of the enclosing
-article, retaining holes before insertion. A position alone is insufficient. -/
-private unsafe def printedSelections (owner editions : Name) (i : ModuleIdx)
-    (sentences : List CnLaw.Syntax.SentenceProjection) : MetaM (List (Option SourceText)) := do
-  let env ← getEnv
-  let name := owner.str "modelAt"
-  let binding := owner.str "retainedBinding"
-  let some (.lam _ _ body _) := (env.find? name).bind (·.value?)
-    | throwError "Missing printed model reader for {owner}"
-  let some checked := (env.find? binding).bind (·.value?)
-    | throwError "Missing printed source binding for {owner}"
-  let args := checked.getAppArgs
-  let read := body.getAppArgs
-  unless [name, binding, editions, owner.str "model", owner.str "syntax"].all
-      (fun n => env.getModuleIdxFor? n == some i) &&
-      checked.isAppOf ``CnLaw.Syntax.ArticleSentence.checkedPrintedSourceFor && args.size >= 6 &&
-      args[args.size - 6]!.isConstOf (owner.str "model") &&
-      args[args.size - 4]!.isConstOf (owner.str "syntax") &&
-      body.isAppOf ``Option.map && read.size >= 2 &&
-      read[read.size - 2]!.isAppOf ``CnLaw.Syntax.RetainedSentenceBinding.model &&
-      read.back! == mkApp (mkConst binding) (mkBVar 0) do
-    throwError "Unexpected printed model reader for {owner}"
-  checkedOptionalSources owner name editions sentences
-
 /-- An explicitly addressed retained sentence reads directly from its selected tree.
 The article edition window can contain editions in which this sentence is absent. -/
 private unsafe def declaredSelections (owner editions : Name) (i : ModuleIdx)
@@ -227,10 +203,7 @@ private unsafe def realizedMappings (i : ModuleIdx)
               | none =>
                 let matching := article.sentences.filter
                   (·.legacyDeclarationKey == sentence.legacyDeclarationKey)
-                if ((env.find? reader).bind (·.value?)).any
-                    (·.isAppOf ``CnLaw.Syntax.RetainedSource.declaredModelAt?) then
-                  declaredSelections owner editions i matching
-                else printedSelections owner editions i matching
+                declaredSelections owner editions i matching
             printed := printed.insert owner sources
             let some index := sources.findIdx? (· == some src)
               | throwError "Missing printed model at {owner}"

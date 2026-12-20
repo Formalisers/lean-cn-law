@@ -707,8 +707,8 @@ private def extraExplanation (tree : PrinciplesTree) : PrinciplesTree :=
       publicOwnershipPrinciples.retainedSource.evaluate edition changed ==
         publicOwnershipPrinciples.retainedSource.evaluate edition tree)
 -- A reused sentence cannot acquire a source in a gap or from two active addresses.
-#guard (RetainedSource.paragraphInWindows
+#guard (RetainedSource.addressInWindows
   [([Edition.amended1993], "2"), ([.amended2004], "1")] .amended1999).isNone
-#guard (RetainedSource.paragraphInWindows
+#guard (RetainedSource.addressInWindows
   [([Edition.amended1999], "2"), ([.amended1999], "1")] .amended1999).isNone
 CNLAW-END-TESTS -/

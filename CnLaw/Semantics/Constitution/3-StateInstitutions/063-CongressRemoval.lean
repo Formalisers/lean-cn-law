@@ -18,9 +18,10 @@ open CnLaw.Semantics.OrganizationAuthority
 
 formalized_article article63
   retained_from .enacted1982
+  source 63
   where
   -- AI 层级原文：句子｜全国人民代表大会有权罢免下列人员：（一）中华人民共和国主席、副主席；（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；（三）中央军事委员会主席和中央军事委员会其他组成人员；（四）国家监察委员会主任；最高人民法院院长；最高人民检察院检察长。
-  | S removals source 63 "1"
+  | S removals source "1"
       ({ conclusion := "全国人大有权罢免本版所列人员。"
          scopeNote := "各项继承同一个罢免行为；本条不判断某次罢免的效力。"
          value := Personnel.deriveRemovalAuthority congress authorityMode removeAction offices })
@@ -44,7 +45,7 @@ formalized_article article63
       -- AI 层级原文：名词短语｜（一）中华人民共和国主席、副主席；（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；（三）中央军事委员会主席和中央军事委员会其他组成人员；（四）国家监察委员会主任；最高人民法院院长；最高人民检察院检察长。
       | NOUN collect_selected offices
         -- AI 层级原文：名词短语｜（一）中华人民共和国主席、副主席；
-        | NOUN
+        | NOUN source 63 "1[1].1"
           | PUNCT "（一）"
           -- AI 层级原文：名词短语｜中华人民共和国主席、副主席
           | NOUN
@@ -63,7 +64,7 @@ formalized_article article63
                     { explanation := "罢免权所列职位。", value := .term vicePresidentOffice }
           | PUNCT "；"
         -- AI 层级原文：名词短语｜（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；
-        | NOUN
+        | NOUN source 63 "1[1].2"
           | PUNCT "（二）"
           -- AI 层级原文：名词短语｜国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长
           | NOUN
@@ -101,7 +102,7 @@ formalized_article article63
                     { explanation := "罢免权所列职位。", value := .term secretaryGeneralOffice }
           | PUNCT "；"
         -- AI 层级原文：名词短语｜（三）中央军事委员会主席和中央军事委员会其他组成人员；
-        | NOUN
+        | NOUN source 63 "1[1].3"
           | PUNCT "（三）"
           -- AI 层级原文：名词短语｜中央军事委员会主席和中央军事委员会其他组成人员
           | NOUN
@@ -124,7 +125,7 @@ formalized_article article63
                     { explanation := "罢免权所列职位。", value := .term militaryMemberOffice }
           | PUNCT "；"
         -- AI 层级原文：名词短语｜（四）国家监察委员会主任；
-        | NOUN retained_from .amended2018
+        | NOUN retained_from .amended2018 source 63 "1[1].4"
           | PUNCT "（四）"
           -- AI 层级原文：名词短语｜国家监察委员会主任
           | NOUN
@@ -136,7 +137,8 @@ formalized_article article63
                   { explanation := "罢免权所列职位。", value := .term supervisionDirectorOffice }
           | PUNCT "；"
         -- AI 层级原文：名词短语｜最高人民法院院长；
-        | NOUN
+        | NOUN source 63 "1[1].4" retained_from .enacted1982 through .amended2004
+            source 63 "1[1].5" retained_from .amended2018
           | PUNCT "（四）" through .amended2004
           | PUNCT "（五）" retained_from .amended2018
           -- AI 层级原文：名词短语｜最高人民法院院长
@@ -149,7 +151,8 @@ formalized_article article63
                   { explanation := "罢免权所列职位。", value := .term courtPresidentOffice }
           | PUNCT "；"
         -- AI 层级原文：名词短语｜最高人民检察院检察长。
-        | NOUN
+        | NOUN source 63 "1[1].5" retained_from .enacted1982 through .amended2004
+            source 63 "1[1].6" retained_from .amended2018
           | PUNCT "（五）" through .amended2004
           | PUNCT "（六）" retained_from .amended2018
           -- AI 层级原文：名词短语｜最高人民检察院检察长

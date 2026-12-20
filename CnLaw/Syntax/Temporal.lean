@@ -60,6 +60,7 @@ structure PhraseReview where
   adjunctDistribution : AdjunctDistribution := .unresolved
   conditionGrouping : Option ConditionGrouping := none
   conditionInput : Option Lean.Name := none
+  sourceAddress : Option (Nat × CnLaw.LawSource.ArticlePosition) := none
   deriving Repr
 
 /-- AI: Source display annotations belong to constituents, not to a second

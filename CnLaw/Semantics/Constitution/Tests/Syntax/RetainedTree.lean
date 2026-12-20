@@ -135,15 +135,12 @@ private def article4Evidence (e : Edition) : Option ConceptReading := do
 private def auditEditions : List Edition :=
   [.enacted1982, .amended1988, .amended1993, .amended1999, .amended2004, .amended2018]
 
-private def article4History : Versioned Edition Unit :=
-  Versioned.ofCases editionFamily id
-    (auditEditions.filterMap fun e => (article4Evidence e).map fun r => (r, ()))
-
 private def fixtureTerm (key : Lean.Name) (text : String) : ClauseTree ReviewTypeBinding :=
   ClauseTree.terminology (ClauseTree.writtenToken .NOUN text) ⟨key⟩ true []
 
 formalized_article article4Prototype retained_from .enacted1982 where
-  | S relationsPrototype source (RetainedSource.fromHistory article4History)
+  | S relationsPrototype source 4 "1"
+      ({ conclusion := "各版原文只由正式树产生。", scopeNote := "独立回归校对档案。", value := some () })
     | NOUN "国家保障各少数民族的合法的权利和利益"
     | PUNCT "，"
     | VERB "维护和发展"
@@ -310,24 +307,16 @@ example (neighbor : Nat) : Nat := neighbor + selected_scope% [neighbor] ((fun ne
 #guard_msgs in
 example (neighbor : Nat) : Nat := selected_scope% [neighbor] (neighbor + 1)
 
-/-- error: a versioned sentence needs an article source anchor -/
+/-- error: a relative sentence source needs an article source -/
 #guard_msgs in
 formalized_article missingAnchor retained_from .amended2004 where
-  | S variation source ({ conclusion := "测试", scopeNote := "锚点", value := some () })
-    | ([node_version retained_from .amended2004 through .amended2004 absent,
-        node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
+  | S variation source "1" ({ conclusion := "测试", scopeNote := "锚点", value := some () })
     | PUNCT "。"
 
-/-- error: ambiguous article source anchors -/
+/-- error: declare the article number on the article source, then give the sentence's relative position -/
 #guard_msgs in
-formalized_article mixedAnchors retained_from .amended2004 where
-  | S variation source ({ conclusion := "测试", scopeNote := "锚点", value := some () })
-    | ([node_version retained_from .amended2004 through .amended2004 absent,
-        node_version retained_from .amended2018 => fixtureTerm `harmony "和谐"])
-    | PUNCT "。"
-  | S one source 4 "1"
-    | PUNCT "。"
-  | S two source 5 "1"
+formalized_article mixedAnchors retained_from .amended2004 source 4 where
+  | S variation source 5 "1" ({ conclusion := "测试", scopeNote := "锚点", value := some () })
     | PUNCT "。"
 
 -- An omitted endpoint is the corresponding sentence boundary. Bad ranges are
@@ -363,12 +352,12 @@ private def articleSentenceIndex : CnLaw.LawSource.PrintedSentenceIndex := ⟨"c
 private def varied.articleSentenceIndex : CnLaw.LawSource.PrintedSentenceIndex := ⟨"cn_01_001", []⟩
 
 formalized_article archived retained_from .amended2004 where
-  | S anchorClause source .amended2004 4 "1"
+  | S anchorClause source 4 "1"
     | NOUN "中华人民共和国各民族一律平等" =>
         model_word root_field marker : String := "anchor" =>
           { explanation := "只核对地址。", value := .term marker }
     | PUNCT "。"
-  | S varied source ({ conclusion := "档案定位", scopeNote := "测试", value := some qualities })
+  | S varied source 4 "1" ({ conclusion := "档案定位", scopeNote := "测试", value := some qualities })
     | NOUN "国家保障各少数民族的合法的权利和利益，维护和发展各民族的平等"
     | PUNCT "、" through .amended2004
     | NOUN "团结"
@@ -462,7 +451,10 @@ def articleSentenceIndex : LawSource.PrintedSentenceIndex :=
 
 -- 同文异款仍按对应版次保留各自的档案位置。
 formalized_article differentPositions retained_from .amended2004 in family with_windows articleEditionDefaults.windows where
-  | S sameText source ({ conclusion := "同文异款。", scopeNote := "档案定位回归。", value := some () })
+  | S sameText source 4 "3" retained_from .amended1999 through .amended1999
+      source "1" retained_from .amended2004 through .amended2004
+      source "2" retained_from .amended2018
+      ({ conclusion := "同文异款。", scopeNote := "档案定位回归。", value := some () })
     | NOUN "档案文字"
     | PUNCT "。"
 
@@ -472,5 +464,9 @@ formalized_article differentPositions retained_from .amended2004 in family with_
 #guard (sameText.readingAt .amended1999).any fun r => r.source.provision.paragraph == "3"
 #guard (sameText.modelAt .amended1999).isNone
 #guard (sameText.readingAt .amended1993).isNone
+#guard ([Edition.amended1999, .amended2004, .amended2018]).all fun edition =>
+  (editionFamily.reference? edition).any fun ref =>
+    (sameText.readingAt edition).map (·.source) ==
+      articleSentenceIndex.find? ref (.ordinary 4) "档案文字。"
 
 end ResolvedPrintedLocations
