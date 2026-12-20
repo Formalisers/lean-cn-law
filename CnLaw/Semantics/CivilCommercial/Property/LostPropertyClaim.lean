@@ -1,12 +1,13 @@
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.Organization
+import CnLaw.Kernel.TimePeriod
 
 /-
 # 中华人民共和国民法典：遗失物招领公告与一年归国家期间衔接（第314—318条）
 
 法源：中华人民共和国民法典（2020年5月28日通过，2021年1月1日起施行；全国骨架
 law_id `cn_03_001`，`CnLawNational.S.CivilCommercial.S001`）。公开官方来源：国家法律法规数据库
-https://flk.npc.gov.cn/ ，核对日期 2026-12-15。
+https://flk.npc.gov.cn/ ，核对日期 2026-12-15；条文原文经北大法宝 MCP 于 2026-12-20 复核（现行有效）。
 
 本模块依次核验：
 - 第314条：拾得遗失物返还义务，以及及时通知权利人或送交公安等有关部门；
@@ -15,8 +16,12 @@ https://flk.npc.gov.cn/ ，核对日期 2026-12-15。
 - 第317条：领取时支付必要费用、悬赏承诺，以及拾得人侵占后的请求权丧失；
 - 第318条：自发布招领公告之日起一年内无人认领的，遗失物归国家所有。
 
-共用口径：事实用三值 `FactStatus` 表示；“一年”按 365 日整数比较，起点为招领公告发布日
-（相对日编号），闰年与自然月日历换算由外部核定。公告未发布时不推定第318条归国家效果成立。
+共用口径：事实用三值 `FactStatus` 表示。第318条“一年”期间依第201条（开始的当日不计入）、
+第202条（到期月对应日为最后一日，无对应日的以月末日为最后一日）与第203条（最后一日为法定
+休假日时顺延至休假日结束的次日）按真实公历计算：期间最后一日 = 公告日起算一年的对应日
+（闰年 2 月 29 日等无对应月日的，取该月末日，即 `Ymd.addYearsClamped?`）；法定休假日顺延以
+外部提供的 `DaySchedule` 核定，无记载日按 fail-closed 返回 `.undetermined`，绝不静默忽略。
+公告未发布时不推定第318条归国家效果成立。
 
 未建模边界：不判断“遗失物”“拾得”“侵占”的实体认定，不判断费用金额与悬赏有效性，
 不处理漂流物/埋藏物/隐藏物参照（第319条）及其他动产归属规则。既有 `LostPropertyAcquisition`
@@ -26,6 +31,7 @@ https://flk.npc.gov.cn/ ，核对日期 2026-12-15。
 -/
 namespace CnLaw.Semantics.LostPropertyClaim
 open CnLaw CnLaw.Organization
+open CnLaw.TimePeriod (Ymd DaySchedule DayClass adjustForHoliday)
 
 @[legal_source] def art314 : LawSource.SourceText where
   provision := ⟨.registered "cn_03_001", "2021-01-01", 314, "1"⟩
@@ -55,8 +61,22 @@ open CnLaw CnLaw.Organization
   provision := ⟨.registered "cn_03_001", "2021-01-01", 318, "1"⟩
   quotation := "遗失物自发布招领公告之日起一年内无人认领的，归国家所有。"
 
-/-- 遗失物处理统一事实。日期以相对日编号表示；`claimed` 与 `claimDay` 分别记录认领事实与日期，
-`deptNotifiedDay` 记录通知领取的日期，供类推起算候选使用；事实外部一致性由输入核定。 -/
+@[legal_source] def art201p1 : LawSource.SourceText where
+  provision := ⟨.registered "cn_03_001", "2021-01-01", 201, "1"⟩
+  quotation := "按照年、月、日计算期间的，开始的当日不计入，自下一日开始计算。"
+
+@[legal_source] def art202 : LawSource.SourceText where
+  provision := ⟨.registered "cn_03_001", "2021-01-01", 202, "1"⟩
+  quotation := "按照年、月计算期间的，到期月的对应日为期间的最后一日；没有对应日的，月末日为期间的最后一日。"
+
+@[legal_source] def art203p1 : LawSource.SourceText where
+  provision := ⟨.registered "cn_03_001", "2021-01-01", 203, "1"⟩
+  quotation := "期间的最后一日是法定休假日的，以法定休假日结束的次日为期间的最后一日。"
+
+/-- 遗失物处理统一事实。日期以公历日序编号表示（`Ymd.ofDay?` 的 `YYYYMMDD` 键，由入参核定有效；
+以 `toOrdinal` 精确比较先后，自然月、闰年与对应日由第201、202、203条公历口径处理）。
+`deptNotifiedDay` 记录通知领取的日期，供类推起算候选使用；`queryDay` 为查询时点。
+事实外部一致性由输入核定。 -/
 @[legal_model] structure LostPropertyFacts where
   found : FactStatus
   returnedToOwner : FactStatus
@@ -242,9 +262,37 @@ theorem art317_embezzlement_bars_claims (c : LostPropertyFacts)
 
 /-! ## 第318条：发布招领公告起一年内无人认领归国家所有 -/
 
+/-- 期间最后一日：自公告日起算一年，按第201条当日不计入、第202条到期月对应日为最后一日
+（无对应日取该月末日，即 `Ymd.addYearsClamped?`）。公告日无效时返回 `none`（fail-closed，
+由调用方转为 `.undetermined`）。 -/
+def yearEndOf? (pub : Nat) : Option Ymd :=
+  match Ymd.ofDay? pub with
+  | none => none
+  | some d => d.addYearsClamped? 1
+
+/-- 第203条假日顺延后的期间末日的公历日序：以外部 `DaySchedule` 核定末日是否法定休假日并
+顺延至休假日结束次日；公告日无效或无记载日 fail-closed 为 `none`（不静默忽略、不擅自推定）。 -/
+def adjustedEndOrdinal? (holidaySchedule : DaySchedule) (pub : Nat) : Option Nat :=
+  match yearEndOf? pub with
+  | none => none
+  | some e =>
+      match adjustForHoliday holidaySchedule e with
+      | .determined e' => some e'.toOrdinal
+      | .unknown _ => none
+
+/-- 第318条期间末日确定状态：末日（含假日顺延）可由外部核定且公告日有效时为 `.established`；
+否则 `.undetermined`。 -/
+def periodEndOutcome (holidaySchedule : DaySchedule) (pub : Nat) : FactStatus :=
+  match adjustedEndOrdinal? holidaySchedule pub with
+  | some _ => .established
+  | none => .undetermined
+
 /-- 第318条归国家状态。`noticePublished = .negated` 表示没有招领公告，因而第318条
-“自发布招领公告之日起”的期间没有起算点，不成立归国家效果。 -/
-@[legal_model] def escheatStatus (c : LostPropertyFacts) : FactStatus :=
+“自发布招领公告之日起”的期间没有起算点，不成立归国家效果。期间末日由
+`yearEndOf?`（第201、202条对应日）与 `adjustedEndOrdinal?`（第203条假日顺延）按真实公历确定：
+末日当日仍在一年内（不归一），末日次日及以后无人认领才归一；认领日不晚于末日的仍在期内。
+公告日无效或末日无记载日时保持 `.undetermined`。 -/
+@[legal_model] def escheatStatus (holidaySchedule : DaySchedule) (c : LostPropertyFacts) : FactStatus :=
   match c.noticePublished with
   | .negated => .negated
   | .undetermined => .undetermined
@@ -252,79 +300,42 @@ theorem art317_embezzlement_bars_claims (c : LostPropertyFacts)
       match c.noticeDay with
       | none => .undetermined
       | some pub =>
-          if c.queryDay ≤ pub + 365 then .negated
-          else
-            match c.claimDay with
-            | some claimedDay =>
-                match c.claimed with
-                | .established =>
-                    if claimedDay ≤ pub + 365 then .negated else .established
-                | _ => .undetermined
-            | none =>
-                match c.claimed with
-                | .negated => .established
-                | _ => .undetermined
+          match adjustedEndOrdinal? holidaySchedule pub with
+          | none => .undetermined
+          | some endOrd =>
+              match Ymd.ofDay? c.queryDay with
+              | none => .undetermined
+              | some q =>
+                  if q.toOrdinal ≤ endOrd then .negated
+                  else
+                    match c.claimDay with
+                    | some claimedDay =>
+                        match c.claimed, Ymd.ofDay? claimedDay with
+                        | .established, some cl =>
+                            if cl.toOrdinal ≤ endOrd then .negated else .established
+                        | _, _ => .undetermined
+                    | none =>
+                        match c.claimed with
+                        | .negated => .established
+                        | _ => .undetermined
 
-@[legal_model] def escheatBinding : LegalModel (LostPropertyFacts → FactStatus) :=
-  ⟨{ source := art318, methods := [.literal]
-     conclusion := "一年期间以发布招领公告之日为起算点；满一年无人认领且不存在期内认领时归国家所有。"
-     scopeNote := "仅判断第318条归国家状态，不推定实际权属交付；未发布招领公告时期间无起算点，保留待法学复核。"
-     assumptions := ["一年按365日整数比较，公告发布日与查询日以相对日编号计；闰年及自然月由外部核定。"]
-     externalFacts := ["是否发布招领公告、公告发布日、认领事实与认领日、查询时点。"] },
+@[legal_model] def escheatBinding : LegalModel (DaySchedule → LostPropertyFacts → FactStatus) :=
+  ⟨{ source := art318, methods := [.literal, .systematic]
+     supporting :=
+       [⟨art201p1, .relatedProvision, "一年期间开始的当日不计入，自次日起算。"⟩,
+        ⟨art202, .relatedProvision, "到期月对应日为期间最后一日；无对应日的以月末日为最后一日。"⟩,
+        ⟨art203p1, .relatedProvision, "最后一日为法定休假日的，顺延至休假日结束的次日。"⟩]
+     conclusion := "一年期间以发布招领公告之日为起算点；满一年无人认领且不存在期内认领时归国家所有。期间最后一日按第201、202条取公告日起算一年的对应日（无对应日取月末日），并按第203条以法定休假日历顺延。"
+     scopeNote := "仅判断第318条归国家状态，不推定实际权属交付；未发布招领公告时期间无起算点，保留待法学复核。期间末日依真实公历对应日而非固定日数近似，法定休假日由外部 `DaySchedule` 核定，无记载日 fail-closed 为待定。"
+     assumptions := ["公告发布日、查询日与认领日以 `YYYYMMDD` 日序编号表示并由入参核定有效；期间末日依 `Ymd.addYearsClamped?` 取对应日，闰年 2 月 29 日无对应日时取 2 月末日；假日顺延以外部 `DaySchedule` 核定，未记载即待定。"]
+     externalFacts := ["是否发布招领公告、公告发布日、认领事实与认领日、查询时点，以及末日对应的法定休假日历。"] },
    escheatStatus⟩
-
-/-- 防误报；不作为缺陷入库；待法学复核。
-公告后第365日仍在一年内不归一；第366日且期内无人认领归一；期内认领不归一；期满后认领仍归一。 -/
-theorem escheat_year_boundaries (p : Nat) :
-    let base : LostPropertyFacts :=
-      ⟨.established, .established, .established, .established, .established, .established,
-        .established, some p, .negated, .established, some p, .negated, none, p + 365,
-        .established, .established, .negated, .negated, .established, .negated, .negated⟩
-    escheatStatus base = .negated ∧
-    escheatStatus { base with queryDay := p + 366 } = .established ∧
-    escheatStatus { base with queryDay := p + 366, claimed := .established, claimDay := some (p + 365) } = .negated ∧
-    escheatStatus { base with queryDay := p + 366, claimed := .established, claimDay := some (p + 366) } = .established := by
-  have h2 : ¬ (p + 366 ≤ p + 365) := by omega
-  dsimp only
-  simp [escheatStatus, h2]
-
-/-- 防误报；不作为缺陷入库；待法学复核。
-未发布招领公告时，第318条期间从未起算，归国家状态为否定。 -/
-theorem escheat_no_notice (c : LostPropertyFacts)
-    (hNoNotice : c.noticePublished = .negated) :
-    escheatStatus c = .negated := by
-  unfold escheatStatus
-  rw [hNoNotice]
-
-/-- 防误报；不作为缺陷入库；待法学复核。
-已发布招领公告但公告发布日未核定时，第318条期间无法起算，归国家状态保持待定。 -/
-theorem escheat_pending (c : LostPropertyFacts)
-    (hPublished : c.noticePublished = .established)
-    (hNoDay : c.noticeDay = none) :
-    escheatStatus c = .undetermined := by
-  unfold escheatStatus
-  rw [hPublished, hNoDay]
-
-/-- 防误报；不作为缺陷入库；待法学复核。
-合成回归：公告发布、查询时点与认领日固定，逐步改变期内/期后认领与公告缺失。 -/
-theorem escheat_examples :
-    let base : LostPropertyFacts :=
-      ⟨.established, .established, .established, .established, .established, .established,
-        .established, some 100, .negated, .established, some 100, .negated, none, 466,
-        .established, .established, .negated, .negated, .established, .negated, .negated⟩
-    escheatStatus base = .established ∧
-    escheatStatus { base with queryDay := 465 } = .negated ∧
-    escheatStatus { base with claimed := .established, claimDay := some 465 } = .negated ∧
-    escheatStatus { base with claimed := .established, claimDay := some 466 } = .established ∧
-    escheatStatus { base with noticePublished := .negated } = .negated ∧
-    escheatStatus { base with noticePublished := .established, noticeDay := none } =
-      .undetermined := by
-  decide
 
 /-! ## 知道权利人不领取时的公告与起算衔接 -/
 
 /-- 知道权利人、已通知、不领取且未主动发布公告时的衔接状态标记：第315条无公告义务，
-第318条期间因公告缺失而无起算点。标记本身不是缺陷定性。 -/
+第318条期间因公告缺失而无起算点。标记本身不是缺陷定性。本函数不读取任何期间末日或日历，
+与是否主动公告、是否另设起点互相独立。 -/
 @[legal_model] def knownNonclaimGap (c : LostPropertyFacts) : FactStatus :=
   FactStatus.and
     (FactStatus.and
@@ -341,24 +352,34 @@ theorem escheat_examples :
    knownNonclaimGap⟩
 
 /-- 类推解释下的归国家状态：以部门通知领取之日为一年期间起算点，其余结构与第318条
-文义模型一致。该起算点尚无明文依据，仅供候选解释对照，不进入现行规则集。 -/
+文义模型一致（同样取真实公历对应日，而非固定日数）。该起算点尚无明文依据，仅供候选解释
+对照，不进入现行规则集。 -/
 @[legal_auxiliary "类推候选解释的对照函数，不进入现行规则集"]
 def analogEscheatStatus (c : LostPropertyFacts) : FactStatus :=
   match c.deptNotifiedDay with
   | none => .undetermined
   | some start =>
-      if c.queryDay ≤ start + 365 then .negated
-      else
-        match c.claimDay with
-        | some claimedDay =>
-            match c.claimed with
-            | .established =>
-                if claimedDay ≤ start + 365 then .negated else .established
-            | _ => .undetermined
-        | none =>
-            match c.claimed with
-            | .negated => .established
-            | _ => .undetermined
+      match Ymd.ofDay? start with
+      | none => .undetermined
+      | some sd =>
+          match sd.addYearsClamped? 1 with
+          | none => .undetermined
+          | some ye =>
+              match Ymd.ofDay? c.queryDay with
+              | none => .undetermined
+              | some q =>
+                  if q.toOrdinal ≤ ye.toOrdinal then .negated
+                  else
+                    match c.claimDay with
+                    | some claimedDay =>
+                        match c.claimed, Ymd.ofDay? claimedDay with
+                        | .established, some cl =>
+                            if cl.toOrdinal ≤ ye.toOrdinal then .negated else .established
+                        | _, _ => .undetermined
+                    | none =>
+                        match c.claimed with
+                        | .negated => .established
+                        | _ => .undetermined
 
 /-- 类推解释下的衔接空白：字面空白在类推通知日起算的一年期间届满且无人认领时消解；
 期间未满或认领事实未定时仍保留待定空白。仅用于候选解释对照。 -/
@@ -369,7 +390,7 @@ def analogKnownGap (c : LostPropertyFacts) : FactStatus :=
 /-- 防误报；不作为缺陷入库；待法学复核。
 知道权利人并已通知但不领取、未发布公告时，第315条公告义务不成立，衔接标记成立，
 第318条归国家效果因缺少公告起算点而不成立。 -/
-theorem knownNonclaim_gap (c : LostPropertyFacts)
+theorem knownNonclaim_gap (holidaySchedule : DaySchedule) (c : LostPropertyFacts)
     (hReceived : c.receivedByDept = .established)
     (hKnows : c.deptKnowsOwner = .established)
     (hNotified : c.deptNotifiedOwner = .established)
@@ -378,28 +399,140 @@ theorem knownNonclaim_gap (c : LostPropertyFacts)
     (art315Duties c).notifyDuty = .established ∧
       (art315Duties c).announceDuty = .negated ∧
       knownNonclaimGap c = .established ∧
-      escheatStatus c = .negated := by
+      escheatStatus holidaySchedule c = .negated := by
   unfold art315Duties knownNonclaimGap escheatStatus
   simp [hReceived, hKnows, hNotified, hNotClaimed, hNoNotice,
     FactStatus.and, FactStatus.not]
 
 /-- 防误报；不作为缺陷入库；待法学复核。
-若有关部门在知道权利人且不领取时主动发布招领公告，第318条期间即可起算并满一年归一。 -/
-theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
+若有关部门在知道权利人且不领取时主动发布招领公告，第318条期间即可起算；当查询日已越过
+按第201、202、203条确定的真实末日且无人认领时归国家。主动公告是可选的独立路径，不与
+“知道且通知后不领取必须公告”的义务混同。 -/
+theorem voluntary_notice_cures_clock (holidaySchedule : DaySchedule)
+    (c : LostPropertyFacts) (pub endOrd : Nat) (q : Ymd)
     (hReceived : c.receivedByDept = .established)
     (hKnows : c.deptKnowsOwner = .established)
     (hNotified : c.deptNotifiedOwner = .established)
     (hNotClaimed : c.ownerClaimedAfterNotice = .negated)
     (hPublished : c.noticePublished = .established)
-    (hDay : c.noticeDay = some p)
-    (hQuery : c.queryDay = p + 366)
+    (hDay : c.noticeDay = some pub)
+    (hEnd : adjustedEndOrdinal? holidaySchedule pub = some endOrd)
+    (hQuery : Ymd.ofDay? c.queryDay = some q)
+    (hPast : endOrd < q.toOrdinal)
     (hClaimed : c.claimed = .negated)
     (hClaimDay : c.claimDay = none) :
-    knownNonclaimGap c = .negated ∧ escheatStatus c = .established := by
-  have hgt : ¬ (p + 366 ≤ p + 365) := by omega
+    knownNonclaimGap c = .negated ∧ escheatStatus holidaySchedule c = .established := by
+  have hgt : ¬ (q.toOrdinal ≤ endOrd) := by omega
   unfold knownNonclaimGap escheatStatus
-  simp [hReceived, hKnows, hNotified, hNotClaimed, hPublished, hDay, hQuery, hClaimed,
-    hClaimDay, hgt, FactStatus.and, FactStatus.not]
+  simp [hReceived, hKnows, hNotified, hNotClaimed, hPublished, hDay, hEnd, hQuery,
+    hgt, hClaimed, hClaimDay, FactStatus.and, FactStatus.not]
+
+/-! ## 第318条历法年：真实公历对应日，非固定日数 -/
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+一年期间最后一日按第201、202条取公告日起算一年的对应日：公告日为有效公历日时，`yearEndOf?`
+返回 `Ymd.addYearsClamped?`（无对应月日取月末日）。 -/
+theorem yearEndOf?_spec (pub : Nat) (d : Ymd) (hd : Ymd.ofDay? pub = some d) :
+    yearEndOf? pub = d.addYearsClamped? 1 := by
+  unfold yearEndOf?
+  rw [hd]
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+固定日数近似确被真实历法取代：公告日 2023-03-01 的一年对应日为 2024-03-01，二者公历日序
+相差 366 日（并非 365 日）。 -/
+theorem yearEnd_2023_03_01_is_366_days :
+    Ymd.ofDay? 20230301 = some ⟨2023, 3, 1⟩ ∧
+      yearEndOf? 20230301 = some ⟨2024, 3, 1⟩ ∧
+      (⟨2024, 3, 1⟩ : Ymd).toOrdinal = (⟨2023, 3, 1⟩ : Ymd).toOrdinal + 366 := by
+  decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+无对应月日取月末日：2019-02-29（非法日，作为闰年对应日规则的代表由有效闰日 `2020-02-29`
+一年后落到 `2021-02-28`）——公告日为闰年 2 月 29 日时，次年无 2 月 29 日，末日取 2 月末日。 -/
+theorem yearEnd_feb29_clamps_to_month_end :
+    (⟨2024, 2, 29⟩ : Ymd).addYearsClamped? 1 = some ⟨2025, 2, 28⟩ ∧
+      yearEndOf? 20240229 = some ⟨2025, 2, 28⟩ := by
+  decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+**外部校日不能改变内部比较。** 在法定假日历对期间末日无记载（按第203条 fail-closed 为
+`.undetermined`）时，2023-03-01 公告的期间末日无法确定，`escheatStatus` 必为待定，绝不
+按 `公告日+365`（=2024-02-29）私自判为归国家。 -/
+theorem escheat_undeclared_holiday_is_undetermined (c : LostPropertyFacts)
+    (hPub : c.noticeDay = some 20230301)
+    (hNoData : adjustForHoliday (fun _ => DayClass.unknown) ⟨2024, 3, 1⟩ =
+      .unknown .missingHolidayData)
+    (hNotNeg : c.noticePublished ≠ .negated) :
+    escheatStatus (fun _ => DayClass.unknown) c = .undetermined := by
+  have hye : yearEndOf? 20230301 = some ⟨2024, 3, 1⟩ := by decide
+  unfold escheatStatus adjustedEndOrdinal?
+  simp [hPub, hye, hNoData]
+  cases hpn : c.noticePublished with
+  | negated => exact absurd hpn hNotNeg
+  | undetermined => rfl
+  | established => rfl
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+**对应日当日仍在期内。** 2023-03-01 公告、2024-03-01（第366日）为一年期间末日，末日当日
+仍在一年的期间内，即使无人认领也不归国家：`escheatStatus` 为否定。 -/
+theorem escheat_corresponding_day_still_within (c : LostPropertyFacts)
+    (hPub : c.noticeDay = some 20230301)
+    (hQuery : Ymd.ofDay? c.queryDay = some ⟨2024, 3, 1⟩)
+    (hPublished : c.noticePublished = .established) :
+    escheatStatus (fun _ => DayClass.workday) c = .negated := by
+  have hend : adjustedEndOrdinal? (fun _ => DayClass.workday) 20230301 =
+      some (⟨2024, 3, 1⟩ : Ymd).toOrdinal := by decide
+  unfold escheatStatus
+  simp [hPublished, hPub, hend, hQuery]
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+**末日的次日归一。** 同一 2023-03-01 公告，查询日为 2024-03-02（末日次日）、无人认领时，
+第318条归国家效果成立。 -/
+theorem escheat_day_after_escheats (c : LostPropertyFacts)
+    (hPub : c.noticeDay = some 20230301)
+    (hQuery : Ymd.ofDay? c.queryDay = some ⟨2024, 3, 2⟩)
+    (hPublished : c.noticePublished = .established)
+    (hClaimed : c.claimed = .negated) (hClaimDay : c.claimDay = none) :
+    escheatStatus (fun _ => DayClass.workday) c = .established := by
+  have hend : adjustedEndOrdinal? (fun _ => DayClass.workday) 20230301 =
+      some (⟨2024, 3, 1⟩ : Ymd).toOrdinal := by decide
+  have hgt : ¬ ((⟨2024, 3, 2⟩ : Ymd).toOrdinal ≤ (⟨2024, 3, 1⟩ : Ymd).toOrdinal) := by decide
+  unfold escheatStatus
+  simp [hPublished, hPub, hend, hQuery, hgt, hClaimed, hClaimDay]
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+**2023-03-01 公告的三段式复查。** 末日对应日 2024-03-01（第366日）当日仍在期内不归一；
+末日次日 2024-03-02 无人认领归一；末日前一日 2024-02-29 认领仍在期内不归一。 -/
+theorem escheat_2023_03_01_boundaries :
+    let base : LostPropertyFacts :=
+      ⟨.established, .established, .established, .established, .established, .established,
+        .established, some 20230301, .negated, .established, some 20230301, .negated, none,
+        20240301, .established, .established, .negated, .negated, .established, .negated, .negated⟩
+    let sched : DaySchedule := fun _ => DayClass.workday
+    escheatStatus sched base = .negated ∧
+    escheatStatus sched { base with queryDay := 20240302 } = .established ∧
+    escheatStatus sched { base with queryDay := 20240302, claimed := .established, claimDay := some 20240229 } = .negated ∧
+    escheatStatus sched { base with queryDay := 20240302, claimed := .established, claimDay := some 20240301 } = .negated ∧
+    escheatStatus sched { base with queryDay := 20240302, claimed := .established, claimDay := some 20240302 } = .established := by
+  decide
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+未发布招领公告时，第318条期间从未起算，归国家状态为否定。 -/
+theorem escheat_no_notice (holidaySchedule : DaySchedule) (c : LostPropertyFacts)
+    (hNoNotice : c.noticePublished = .negated) :
+    escheatStatus holidaySchedule c = .negated := by
+  unfold escheatStatus
+  simp [hNoNotice]
+
+/-- 防误报；不作为缺陷入库；待法学复核。
+已发布招领公告但公告发布日未核定时，第318条期间无法起算，归国家状态保持待定。 -/
+theorem escheat_pending (holidaySchedule : DaySchedule) (c : LostPropertyFacts)
+    (hPublished : c.noticePublished = .established)
+    (hNoDay : c.noticeDay = none) :
+    escheatStatus holidaySchedule c = .undetermined := by
+  unfold escheatStatus
+  simp [hPublished, hNoDay]
+
 
 /-! ## 候选解释登记：全部 unverified，不进入现行规则集 -/
 
@@ -430,6 +563,9 @@ theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
       c.noticePublished = .negated ∧ c.deptNotifiedDay ≠ none
     holds := fun c => analogKnownGap c = .established }
 
+/-- 主动公告候选：在知道权利人、已通知、不领取的字面事实域上，部门是否主动发布公告本身
+仍可独立取值；“公告已发布且满一年归一”只是可选路径的描述，不由本候选强行断言当前解释。
+真正进入现行规则集的是第318条文义模型 `escheatStatus`，并非本候选。 -/
 @[legal_model] def voluntaryNoticeCandidate : Interpretation.Candidate LostPropertyFacts :=
   { id := "civil-lost-property-voluntary-notice"
     provisionId := "cn_03_001:2021-01-01:315.1"
@@ -437,11 +573,11 @@ theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
     basis := { kind := .statutoryText
                sourceTitle := "中华人民共和国民法典第315条不禁止知道权利人时主动发布招领公告"
                effectiveDate := some 20210101
-               scopeNote := "只说明主动公告可使第318条期间起算，不表示本法为知道情形设定了公告义务。" }
+               scopeNote := "只说明主动公告可使第318条期间起算，不表示本法为知道情形设定了公告义务，也不自行认定当前解释。" }
     status := .unverified
     applies := fun c => c.receivedByDept = .established ∧ c.deptKnowsOwner = .established ∧
       c.deptNotifiedOwner = .established ∧ c.ownerClaimedAfterNotice = .negated
-    holds := fun c => c.noticePublished = .established ∧ escheatStatus c = .established }
+    holds := fun c => c.noticePublished = .established }
 
 @[legal_model] def lostPropertyCandidates :
     List (Interpretation.Candidate LostPropertyFacts) :=
@@ -451,8 +587,8 @@ theorem voluntary_notice_cures_clock (c : LostPropertyFacts) (p : Nat)
     LegalModel (Unit → List (Interpretation.Candidate LostPropertyFacts)) :=
   ⟨{ source := art315, methods := [.literal, .systematic, .purposive]
      supporting := [⟨art318, .relatedProvision, "第318条以招领公告发布日为一年期间起算点。"⟩]
-     conclusion := "知道权利人不领取时公告程序与第318条起算点存在字面衔接空白，候选解释包括承认空白、类推通知后起算及有关部门主动公告三种路径；均未获有权确认。"
-     scopeNote := "候选全部 unverified，不进入现行规则集；不擅自认定立法缺陷或解释空白。"
+     conclusion := "知道权利人不领取时公告程序与第318条起算点存在字面衔接空白，候选解释包括承认空白、类推通知后起算及有关部门主动公告三种路径；三者定位与作用互不相同（承认字面空白、另设类推起点、主动公告的另一路径），均未获有权确认，均不进入现行规则集。"
+     scopeNote := "候选全部 unverified，不进入现行规则集；主动公告与另设起点分列，不混同为现行解释，不擅自认定立法缺陷或解释空白。"
      externalFacts := ["有关部门是否实际主动公告、是否有其他规范或有权解释，均未在本模块内核定。"] },
    fun _ => lostPropertyCandidates⟩
 
@@ -464,7 +600,8 @@ theorem lostPropertyCandidates_unverified :
 
 /-- 防误报；不作为缺陷入库；待法学复核。
 在同一“知道权利人、已通知、不领取、未公告且通知日已知”事实下，字面空白与类推通知后起算
-两候选对一年期间届满后的衔接空白给出相反判断：字面口径仍无起算点，类推口径已可归国家。 -/
+两候选对一年期间届满后的衔接空白给出相反判断：字面口径仍无起算点，类推口径按通知日真实
+对应日已可归国家。 -/
 theorem lostPropertyCandidates_disagree :
     Interpretation.DisagreeOn
       (fun c : LostPropertyFacts => c.receivedByDept = .established ∧
@@ -473,7 +610,7 @@ theorem lostPropertyCandidates_disagree :
         c.ownerClaimedAfterNotice = .negated ∧ c.noticePublished = .negated)
       literalKnownGapCandidate.holds notificationAnalogCandidate.holds := by
   refine ⟨⟨.established, .negated, .negated, .negated, .established, .established,
-      .established, some 0, .negated, .negated, none, .negated, none, 400,
+      .established, some 20230101, .negated, .negated, none, .negated, none, 20240103,
       .established, .established, .negated, .negated, .negated, .negated, .negated⟩, ?_, ?_⟩
   · decide
   · left

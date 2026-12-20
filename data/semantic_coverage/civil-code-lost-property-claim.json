@@ -69,12 +69,6 @@
     "law_id": "cn_03_001",
     "article": "318",
     "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
-    "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_year_boundaries"
-  },
-  {
-    "law_id": "cn_03_001",
-    "article": "318",
-    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
     "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_no_notice"
   },
   {
@@ -87,6 +81,42 @@
     "law_id": "cn_03_001",
     "article": "318",
     "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
-    "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_examples"
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.yearEndOf?_spec"
+  },
+  {
+    "law_id": "cn_03_001",
+    "article": "318",
+    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.yearEnd_2023_03_01_is_366_days"
+  },
+  {
+    "law_id": "cn_03_001",
+    "article": "318",
+    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.yearEnd_feb29_clamps_to_month_end"
+  },
+  {
+    "law_id": "cn_03_001",
+    "article": "318",
+    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_undeclared_holiday_is_undetermined"
+  },
+  {
+    "law_id": "cn_03_001",
+    "article": "318",
+    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_corresponding_day_still_within"
+  },
+  {
+    "law_id": "cn_03_001",
+    "article": "318",
+    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_day_after_escheats"
+  },
+  {
+    "law_id": "cn_03_001",
+    "article": "318",
+    "module": "CnLaw.Semantics.CivilCommercial.Property.LostPropertyClaim",
+    "theorem": "CnLaw.Semantics.LostPropertyClaim.escheat_2023_03_01_boundaries"
   }
 ]
