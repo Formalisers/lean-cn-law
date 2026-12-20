@@ -100,6 +100,9 @@ def revision_lean_sources(ref: str, *scopes: str):
                 path = Path(member.name)
                 if member.isfile() and path.suffix == ".lean":
                     yield path, archive.extractfile(member).read()
+        # Git may still be writing tar padding after the end-of-archive marker.
+        while task.stdout.read(64 * 1024):
+            pass
         task.stdout.close()
         if task.wait():
             raise ValueError(f"Cannot read architecture revision {ref}")
