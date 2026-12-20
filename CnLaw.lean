@@ -16,6 +16,7 @@ import CnLaw.Kernel.InterpretiveAuthority.CitedSelection
 import CnLaw.Kernel.InterpretiveAuthority.DefaultSelection
 import CnLaw.Kernel.InterpretiveCitation
 import CnLaw.Kernel.LawSource
+import CnLaw.Kernel.LawSource.PrintedItem
 import CnLaw.Kernel.LegalModel
 import CnLaw.Kernel.LegalModel.Attributes
 import CnLaw.Kernel.LegalModel.Builders

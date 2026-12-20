@@ -1,6 +1,7 @@
 import CnLawNational.S.Constitution.S001
 import CnLawNormVerify.RetainedConstructorEvidence
 import CnLaw.Generated.Constitution.RetainedParagraphs
+import CnLaw.Kernel.LawSource.PrintedItem
 import CnLawNormVerify.ConstitutionLegislativePowers
 import CnLawNormVerify.ConstitutionCongressPersonnel
 import CnLawNormVerify.ConstitutionListedPowers
@@ -35,6 +36,81 @@ private def items62 (edition : CnLaw.Edition.Reference) : List SourceText :=
   ((sentenceIndex.rows.find? (·.1 == (.ordinary 62 : ArticleId))).map Prod.snd).getD [] |>.filterMap
     fun (quotation, _) => (sentenceIndex.find? edition (.ordinary 62) quotation).filter
       fun item => item.provision.paragraph.startsWith "1."
+
+-- 直接查本版项号，并与归档引文反查及正式子树往返核对。
+private def itemRoundTrip (article : Nat) (oldCount newCount : Nat) :=
+  editions62.all fun named => (editionFamily.reference? named).any fun edition =>
+    let length := if named == .amended2018 then newCount else oldCount
+    (List.range length).all (fun position =>
+      (sentenceIndex.findItem? edition (.ordinary article) 1 (position + 1)).any fun quote =>
+        sentenceIndex.find? edition (.ordinary article) quote.quotation == some quote) &&
+    (sentenceIndex.findItem? edition (.ordinary article) 1 (length + 1)).isNone &&
+    (sentenceIndex.findItem? edition (.ordinary article) 0 1).isNone &&
+    (sentenceIndex.findItem? edition (.ordinary article) 1 0).isNone &&
+    (sentenceIndex.findItem? edition (.ordinary article) 2 1).isNone
+
+#guard itemRoundTrip 62 15 16
+#guard itemRoundTrip 63 5 6
+
+#guard (editionFamily.reference? .amended2018).any fun edition =>
+  ((sentenceIndex.findItem? edition (.ordinary 62) 1 7).map (·.quotation)) ==
+    some "（七）选举国家监察委员会主任；" &&
+  ((sentenceIndex.findItem? edition (.ordinary 63) 1 4).map (·.quotation)) ==
+    some "（四）国家监察委员会主任；" &&
+  (sentenceIndex.findItem? {edition with instrument := "another law"} (.ordinary 62) 1 7).isNone &&
+  (sentenceIndex.findItem? {edition with key := "1900-01-01"} (.ordinary 62) 1 7).isNone &&
+  (sentenceIndex.findItem? edition (.ordinary 64) 1 1).isNone
+
+#guard (editionFamily.reference? .amended2004).any fun edition =>
+  ((sentenceIndex.findItem? edition (.ordinary 62) 1 7).map (·.quotation)) ==
+    some "（七）选举最高人民法院院长；" &&
+  ((sentenceIndex.findItem? edition (.ordinary 63) 1 4).map (·.quotation)) ==
+    some "（四）最高人民法院院长；"
+
+#guard (editionFamily.reference? .amended2018).any fun edition =>
+  let duplicate : PrintedSentenceIndex :=
+    ⟨edition.instrument, [(.ordinary 62, [
+      ("first text", [([edition.key], "1.7")]),
+      ("second text", [([edition.key], "1.7")])
+    ])]⟩
+  (duplicate.findItem? edition (.ordinary 62) 1 7).isNone
+
+#guard (editionFamily.reference? .amended2018).any fun edition =>
+  let separatelyNumbered : PrintedSentenceIndex :=
+    ⟨edition.instrument, [(.ordinary 62, [
+      ("first paragraph", [([edition.key], "1.7")]),
+      ("second paragraph", [([edition.key], "2.7")]),
+      ("duplicate edition", [([edition.key, edition.key], "3.7")])
+    ])]⟩
+  ((separatelyNumbered.findItem? edition (.ordinary 62) 2 7).map (·.quotation)) ==
+    some "second paragraph" &&
+  (separatelyNumbered.findItem? edition (.ordinary 62) 3 7).isNone
+
+private abbrev Binding := CnLaw.LegalModel.ReviewTypeBinding
+
+private def itemNodeTexts (tree : CnLaw.Syntax.ClauseTree Binding) : List String :=
+  (tree.fold fun label (children : List (CnLaw.Syntax.ClauseTree Binding × List String)) =>
+    let node := RoseTree.node label (children.map Prod.fst)
+    let text := String.join ((CnLaw.Syntax.ClauseTree.grammar node).filterMap fun row =>
+      match row.1 with
+      | .inl word => some word
+      | .inr _ => none)
+    (node, text :: children.flatMap Prod.snd)).2
+
+private def checksNodes (article : Nat)
+    (trees : CnLaw.Syntax.RetainedNode Edition Binding)
+    (oldCount newCount : Nat) :=
+  editions62.all fun named => (editionFamily.reference? named).any fun edition =>
+    let count := if named == .amended2018 then newCount else oldCount
+    (trees named).join.any fun tree =>
+      let texts := itemNodeTexts tree
+      (List.range count).all fun position =>
+        (sentenceIndex.findItem? edition (.ordinary article) 1 (position + 1)).any fun itemSource =>
+          (texts.filter (· == itemSource.quotation)).length == 1
+
+#guard checksNodes 62 CongressPowers.powers.retainedSyntax 15 16
+#guard checksNodes 63 CongressRemoval.removals.retainedSyntax 5 6
+
 
 private def itemContent (quote : String) : String :=
   String.join ((quote.splitOn "）").drop 1 |>.intersperse "）")
