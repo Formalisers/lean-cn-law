@@ -1230,6 +1230,13 @@ structure SelectedNode (Value : Type u) where
   isModifier : Bool := false
   sourceAddress : Option (Nat × CnLaw.LawSource.ArticlePosition) := none
 
+/-- A typed numbered phrase can determine the enclosing sentence model.
+The evaluator receives only edition-selected values and their actual anchors. -/
+class NumberedSentence (Context Operand : Type) (Value : outParam Type) where
+  conclusion : String
+  scopeNote : String
+  evaluate : Context → List (String × RoseTree (SelectedNode Operand)) → Option Value
+
 /-- Preserve the actual item order and phrase boundaries for a typed collection.
 Readers identify words in the selected tree before this projection; punctuation
 and scopes come from that same tree. -/
@@ -3516,6 +3523,11 @@ private partial def selectedPhrases (inlineModel : Bool) (line : TSyntax `articl
   let result ← `(articleIndentedLine| | $tag:ident $[. $marks:ident]* $[retained_from $first:term]? $[through $last:term]? $keep:articlePhraseExport* $[($name:ident := $relation:term)]? $[[$pair:ident]]? $nested:articleIndentedLine* $[, $review:term]?)
   return (result, bindings)
 
+private partial def hasTypedSelection (s : Syntax) : Bool :=
+  match (⟨s⟩ : TSyntax `articlePhraseExport) with
+  | `(articlePhraseExport| collect_selected $_:ident : $_:term) => true
+  | _ => s.getArgs.any hasTypedSelection
+
 /-- Compare grammatical structure before reusing a selected evaluator. The
 preorder with child counts preserves nesting even for identical token streams.
 Review notes and executable payloads are deliberately not syntax. -/
@@ -3639,6 +3651,32 @@ private def selectedEvaluator (editions : TSyntax `term) (syntaxAt : TSyntax `id
         ClauseTree.grammar expected == ClauseTree.grammar $tree)
       let $index := ($tree).localAnchorIndex
       ($body:term))
+
+private def inferredNumberedInterpretation (authoredItem : TSyntax `articleSentenceSpec)
+    (editions : TSyntax `term) (retainedSyntax : TSyntax `ident) (words : Array NamedModelWord)
+    (selected : Array SelectedPhrase) : MacroM (TSyntax `term) := do
+  let #[group] := selected |
+    Macro.throwErrorAt authoredItem "a derived numbered sentence needs exactly one typed collection"
+  let some operand := group.operandType |
+    Macro.throwErrorAt group.name "expected a typed numbered collection"
+  let mut contextType ← `(Unit)
+  let mut context ← `(())
+  for word in words.reverse do
+    if group.members.contains word.name.getId then continue
+    let some anchor := word.anchor |
+      Macro.throwErrorAt word.name "a numbered sentence context needs a typed anchor"
+    let ty := word.type
+    let name := word.name
+    contextType ← `((Anchor × $ty) × $contextType)
+    context ← `((($anchor, $name), $context))
+  let derivation := mkIdent (← MonadQuotation.addMacroScope `numberedSentence)
+  let items := group.name
+  let result ← `(NumberedSentence.evaluate $context $items)
+  let evaluate ← selectedEvaluator editions retainedSyntax words selected result
+  `(letI $derivation : NumberedSentence $contextType $operand _ := inferInstance
+    ({ conclusion := NumberedSentence.conclusion (self := $derivation)
+       scopeNote := NumberedSentence.scopeNote (self := $derivation)
+       evaluate := $evaluate } : RetainedInterpretation _ _ _))
 
 private def retainedEditionsTerm (family : TSyntax `ident) (windows first : TSyntax `term)
     (last : Option (TSyntax `term)) : MacroM (TSyntax `term) :=
@@ -3928,6 +3966,13 @@ macro_rules
           "declare the article number on the article source, then give the sentence's relative position"
       -- All sentence forms put the optional edition scope before the children.
       -- Keep the event on its own edition while reusing the retained window.
+      let derivedAddress (s : Syntax) :=
+        s.isOfKind `CnLaw.Syntax.articleInheritedSourceAddress && hasTypedSelection s
+      let derived := if authoredItem.raw.isOfKind `choice then
+          authoredItem.raw.getArgs.find? derivedAddress
+        else if derivedAddress authoredItem.raw then some authoredItem.raw else none
+      let inferred := derived.isSome
+      let authoredItem : TSyntax `articleSentenceSpec := ⟨derived.getD authoredItem.raw⟩
       let inheritedFixed := authoredItem.raw.isOfKind `CnLaw.Syntax.articleInheritedSourceAddress
       let mut normalized := authoredItem
       do
@@ -3955,12 +4000,15 @@ macro_rules
           let address ← `(fun edition => ($paragraphAt edition).map
             (fun path => (CnLaw.ArticleId.ordinary $number, path)))
           pure (⟨sentence⟩, some address)
-        else if normalized.raw.isOfKind `CnLaw.Syntax.articleInheritedSourceModel then do
+        else if inferred || normalized.raw.isOfKind `CnLaw.Syntax.articleInheritedSourceModel then do
           let some (articleAt, firstNumber) := rootReader
             | Macro.throwErrorAt normalized "a relative sentence source needs an article source"
           let args := normalized.raw.getArgs
-          let sentence := Syntax.node normalized.raw.getHeadInfo `CnLaw.Syntax.articleSourceAtRoot
-            (args.extract 0 4 ++ args.extract 5 8)
+          let fields ← if inferred then do
+            let emptyModel ← `(())
+            pure (args.extract 0 4 ++ #[emptyModel.raw] ++ args.extract 5 7)
+          else pure (args.extract 0 4 ++ args.extract 5 8)
+          let sentence := Syntax.node normalized.raw.getHeadInfo `CnLaw.Syntax.articleSourceAtRoot fields
           let paragraphAt ← articleParagraphAt ⟨args[4]!⟩ firstNumber articleWindows
           let address ← `(fun edition => do
             let article ← ($articleAt edition)
@@ -3971,7 +4019,8 @@ macro_rules
       -- AI: Use the retained start as the candidate witness, not as proof
       -- of text identity. Explicit edition locators remain available.
       let authoredItem ←
-        if inheritedFixed || authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then do
+        if (inheritedFixed && !inferred) ||
+            authoredItem.raw.isOfKind `CnLaw.Syntax.articleSourceAddressInForce then do
           let args := authoredItem.raw.getArgs
           let scopeIndex := if inheritedFixed then 5 else 6
           let scope := args[scopeIndex]!
@@ -4001,7 +4050,7 @@ macro_rules
         -- the whole sentence has a retention window.
         let inlineModel := match history with
           | `(({ conclusion := $_:str, scopeNote := $_:str, value := $_:term })) => true
-          | _ => false
+          | _ => inferred
         if sourceAddress.isSome || inlineModel || children.any (fun node => containsVersionedNode node.raw) then
           let some (family, windows) := articleWindows |
             Macro.throwErrorAt authoredItem "edition-varying syntax requires a registered family and windows"
@@ -4081,7 +4130,10 @@ macro_rules
               let evaluate ← selectedEvaluator editions retainedSyntax words selected model
               `(({ conclusion := $conclusion, scopeNote := $scope, evaluate := $evaluate } :
                 RetainedInterpretation _ _ _))
-            | _ => pure history
+            | _ =>
+              if inferred then
+                inferredNumberedInterpretation authoredItem editions retainedSyntax words selected
+              else pure history
           let history ← `(RetainedSource.fromDeclaredTree $family
             $addressAt $retainedSyntax $interpretation)
           let history ← if subjectGroup.isSome then

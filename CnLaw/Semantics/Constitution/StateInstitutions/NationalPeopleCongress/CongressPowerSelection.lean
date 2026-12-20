@@ -234,14 +234,17 @@ private def itemEffect (actor : OrgId) (exercise : ObjectId) (item : ItemTree) :
     return .personnel routes.flatten
   | [] => none
 
-/-- 从每版真实编号项和统领句导出兼容查询。 -/
-@[legal_auxiliary "依直接支配关系生成权能，不断言实际行权"]
-def derive (actor : OrgRef) (exercise : ObjectId) (mode : NKind) (items : List (String × ItemTree)) :
-    Option (OrgId × NKind × LegislativePowers.Function × LegislativePowers.Function ×
+private abbrev PowerModel :=
+  OrgId × NKind × LegislativePowers.Function × LegislativePowers.Function ×
       List (LegislativePowers.Function × LegislativePowers.BasicLawClass) ×
       List (List Personnel.Power) × List (List (ListedPowers.Action × ListedPowers.Subject)) ×
       ListedPowers.ResidualPowerBasis ×
-      (OrgId → ListedPowers.Action → ListedPowers.Subject → FactStatus → FactStatus)) := do
+      (OrgId → ListedPowers.Action → ListedPowers.Subject → FactStatus → FactStatus)
+
+/-- 从每版真实编号项和统领句导出兼容查询。 -/
+@[legal_auxiliary "依直接支配关系生成权能，不断言实际行权"]
+def derive (actor : OrgRef) (exercise : ObjectId) (mode : NKind) (items : List (String × ItemTree)) :
+    Option PowerModel := do
   let .organization identity := actor | none
   guard (identity == npcOrgId && mode == .power)
   let effects ← items.mapM (itemEffect identity exercise ∘ Prod.snd)
@@ -269,5 +272,16 @@ def derive (actor : OrgRef) (exercise : ObjectId) (mode : NKind) (items : List (
       | none => .negated
   return (identity, mode, amendment, oversight, legislation,
     selection, listed.map Prod.fst, residual, query)
+
+ @[legal_auxiliary "从编号项及所属统领句自动取得版内职权"]
+instance : NumberedSentence
+    ((Anchor × OrgRef) × (Anchor × ObjectId) × (Anchor × NKind) × Unit)
+    Operand PowerModel where
+  conclusion := "全国人大行使本版逐项列明的职权。"
+  scopeNote := "各项分别确定行为、对象和明文条件。其他职权须有独立依据。"
+  evaluate
+    | ((subject, actor), (predicate, exercise), (nominal, mode), ()), items => do
+      guard (subject.role == .sentence && predicate.role == .predicate && nominal.role == .nominal)
+      derive actor exercise mode items
 
 end CnLaw.Semantics.Constitution.CongressPowerSelection
