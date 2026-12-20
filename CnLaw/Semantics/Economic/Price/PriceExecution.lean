@@ -41,16 +41,16 @@ open CnLaw CnLaw.Organization CnLaw.Semantics.PricingAuthority
      scopeNote := "只检查金额。上下界由具体定价文件换算，含端点，不预设对称幅度、取整规则或上下界有序。"
      externalFacts := ["每单位金额上下界与实际报价，均以分计。"]
      supporting := [⟨art3p5, .relatedProvision, "政府定价的单一金额情形"⟩] },
-   fun lo hi p => p < lo ∨ hi < p⟩
+   fun loFen hiFen quoteFen => quoteFen < loFen ∨ hiFen < quoteFen⟩
 
-theorem within_band_iff (lo hi p : Nat) :
-    ¬ outsideBand.expected lo hi p ↔ lo ≤ p ∧ p ≤ hi := by
-  change ¬ (p < lo ∨ hi < p) ↔ _
+theorem within_band_iff (loFen hiFen quoteFen : Nat) :
+    ¬ outsideBand.expected loFen hiFen quoteFen ↔ loFen ≤ quoteFen ∧ quoteFen ≤ hiFen := by
+  change ¬ (quoteFen < loFen ∨ hiFen < quoteFen) ↔ _
   omega
 
-theorem fixed_price_iff (fixed p : Nat) :
-    outsideBand.expected fixed fixed p ↔ p ≠ fixed := by
-  change p < fixed ∨ fixed < p ↔ _
+theorem fixed_price_iff (fixedFen quoteFen : Nat) :
+    outsideBand.expected fixedFen fixedFen quoteFen ↔ quoteFen ≠ fixedFen := by
+  change quoteFen < fixedFen ∨ fixedFen < quoteFen ↔ _
   omega
 
 @[legal_model] def listedPriceApplies : LegalModel (PricingAct → FactStatus → FactStatus) :=
@@ -93,12 +93,12 @@ theorem city_county_basis_iff (w i rest : FactStatus) (ap au : Bool) :
      scopeNote := "单项金额检查，适用性未知时越界保留待核。"
      externalFacts := ["对本笔交易的适用性、上下限和报价"]
      supporting := [⟨art3p4, .relatedProvision, "指导价"⟩, ⟨art3p5, .relatedProvision, "政府定价"⟩] },
-   fun applies lo hi p =>
-     if p < lo ∨ hi < p then applies else .negated⟩
+   fun applies loFen hiFen quoteFen =>
+     if quoteFen < loFen ∨ hiFen < quoteFen then applies else .negated⟩
 
-theorem departure_iff (a : FactStatus) (lo hi p : Nat) :
-    departure.expected a lo hi p = .established ↔
-      a = .established ∧ outsideBand.expected lo hi p := by
+theorem departure_iff (a : FactStatus) (loFen hiFen quoteFen : Nat) :
+    departure.expected a loFen hiFen quoteFen = .established ↔
+      a = .established ∧ outsideBand.expected loFen hiFen quoteFen := by
   simp only [departure, outsideBand]
   split <;> simp_all
 
@@ -111,96 +111,96 @@ theorem departure_iff (a : FactStatus) (lo hi p : Nat) :
      externalFacts := ["三项要求各自是否合法且对本笔交易仍适用", "价格区间、限价、冻结价及报价"]
      supporting := [⟨art30p1, .relatedProvision, "规定限价"⟩,
        ⟨art31p1, .relatedProvision, "冻结价格"⟩, ⟨art32p1, .relatedProvision, "及时解除"⟩] },
-   fun g c f lo hi cap frozen p =>
-     (departure.expected g lo hi p).or
-       ((departure.expected c 0 cap p).or (departure.expected f frozen frozen p))⟩
+   fun g c f loFen hiFen capFen frozenFen quoteFen =>
+     (departure.expected g loFen hiFen quoteFen).or
+       ((departure.expected c 0 capFen quoteFen).or (departure.expected f frozenFen frozenFen quoteFen))⟩
 
-theorem non_execution_iff (g c f : FactStatus) (lo hi cap frozen p : Nat) :
-    nonExecution.expected g c f lo hi cap frozen p = .established ↔
-      (g = .established ∧ (p < lo ∨ hi < p)) ∨
-      (c = .established ∧ cap < p) ∨ (f = .established ∧ p ≠ frozen) := by
+theorem non_execution_iff (g c f : FactStatus) (loFen hiFen capFen frozenFen quoteFen : Nat) :
+    nonExecution.expected g c f loFen hiFen capFen frozenFen quoteFen = .established ↔
+      (g = .established ∧ (quoteFen < loFen ∨ hiFen < quoteFen)) ∨
+      (c = .established ∧ capFen < quoteFen) ∨ (f = .established ∧ quoteFen ≠ frozenFen) := by
   simp only [nonExecution, FactStatus.or_eq_established_iff, departure_iff,
     fixed_price_iff]
   simp [outsideBand]
 
-theorem both_lifted (g : FactStatus) (lo hi cap frozen p : Nat) :
-    nonExecution.expected g .negated .negated lo hi cap frozen p =
-      departure.expected g lo hi p := by
+theorem both_lifted (g : FactStatus) (loFen hiFen capFen frozenFen quoteFen : Nat) :
+    nonExecution.expected g .negated .negated loFen hiFen capFen frozenFen quoteFen =
+      departure.expected g loFen hiFen quoteFen := by
   simp [nonExecution, departure, FactStatus.or_negated]
 
-theorem city_departure_iff (w i rest : FactStatus) (ap au : Bool) (lo hi p : Nat) :
+theorem city_departure_iff (w i rest : FactStatus) (ap au : Bool) (loFen hiFen quoteFen : Nat) :
     departure.expected
       (listedPriceApplies.expected ⟨.cityCountyGovernment, w, i, ap, au⟩ rest)
-      lo hi p = .established ↔
+      loFen hiFen quoteFen = .established ↔
       ((au = true ∧ w = .established) ∧ rest = .established) ∧
-        (p < lo ∨ hi < p) := by
+        (quoteFen < loFen ∨ hiFen < quoteFen) := by
   rw [departure_iff, city_county_basis_iff]
   rfl
 
-theorem clear_iff (g c f : FactStatus) (lo hi cap frozen p : Nat) :
-    nonExecution.expected g c f lo hi cap frozen p = .negated ↔
-      (g = .negated ∨ lo ≤ p ∧ p ≤ hi) ∧
-      (c = .negated ∨ p ≤ cap) ∧ (f = .negated ∨ p = frozen) := by
-  have single (a : FactStatus) (l u : Nat) :
-      departure.expected a l u p = .negated ↔ a = .negated ∨ l ≤ p ∧ p ≤ u := by
+theorem clear_iff (g c f : FactStatus) (loFen hiFen capFen frozenFen quoteFen : Nat) :
+    nonExecution.expected g c f loFen hiFen capFen frozenFen quoteFen = .negated ↔
+      (g = .negated ∨ loFen ≤ quoteFen ∧ quoteFen ≤ hiFen) ∧
+      (c = .negated ∨ quoteFen ≤ capFen) ∧ (f = .negated ∨ quoteFen = frozenFen) := by
+  have single (a : FactStatus) (lFen uFen : Nat) :
+      departure.expected a lFen uFen quoteFen = .negated ↔ a = .negated ∨ lFen ≤ quoteFen ∧ quoteFen ≤ uFen := by
     simp only [departure]
     split <;> cases a <;> simp_all <;> omega
-  have same : frozen ≤ p ∧ p ≤ frozen ↔ p = frozen := by omega
+  have same : frozenFen ≤ quoteFen ∧ quoteFen ≤ frozenFen ↔ quoteFen = frozenFen := by omega
   simp [nonExecution, FactStatus.or_eq_negated_iff, single, same]
 
-theorem pending_iff (g c f : FactStatus) (lo hi cap frozen p : Nat) :
-    nonExecution.expected g c f lo hi cap frozen p = .undetermined ↔
-      (g = .undetermined ∧ (p < lo ∨ hi < p) ∨
-       c = .undetermined ∧ cap < p ∨ f = .undetermined ∧ p ≠ frozen) ∧
-      (g ≠ .established ∨ lo ≤ p ∧ p ≤ hi) ∧
-      (c ≠ .established ∨ p ≤ cap) ∧ (f ≠ .established ∨ p = frozen) := by
+theorem pending_iff (g c f : FactStatus) (loFen hiFen capFen frozenFen quoteFen : Nat) :
+    nonExecution.expected g c f loFen hiFen capFen frozenFen quoteFen = .undetermined ↔
+      (g = .undetermined ∧ (quoteFen < loFen ∨ hiFen < quoteFen) ∨
+       c = .undetermined ∧ capFen < quoteFen ∨ f = .undetermined ∧ quoteFen ≠ frozenFen) ∧
+      (g ≠ .established ∨ loFen ≤ quoteFen ∧ quoteFen ≤ hiFen) ∧
+      (c ≠ .established ∨ quoteFen ≤ capFen) ∧ (f ≠ .established ∨ quoteFen = frozenFen) := by
   have tri (a : FactStatus) :
       a = .undetermined ↔ ¬ (a = .established) ∧ ¬ (a = .negated) := by
     cases a <;> decide
   rw [tri, non_execution_iff, clear_iff]
   cases g <;> cases c <;> cases f <;> simp <;> omega
 
-theorem cap_after_thaw (lo hi cap frozen p : Nat) :
-    nonExecution.expected .established .established .negated lo hi cap frozen p = .negated ↔
-      lo ≤ p ∧ p ≤ hi ∧ p ≤ cap := by
+theorem cap_after_thaw (loFen hiFen capFen frozenFen quoteFen : Nat) :
+    nonExecution.expected .established .established .negated loFen hiFen capFen frozenFen quoteFen = .negated ↔
+      loFen ≤ quoteFen ∧ quoteFen ≤ hiFen ∧ quoteFen ≤ capFen := by
   rw [clear_iff]
   simp [and_assoc]
 
-theorem feasible_after_thaw (lo hi cap frozen : Nat) :
-    (∃ p, nonExecution.expected .established .established .negated lo hi cap frozen p =
-      .negated) ↔ lo ≤ hi ∧ lo ≤ cap := by
+theorem feasible_after_thaw (loFen hiFen capFen frozenFen : Nat) :
+    (∃ quoteFen, nonExecution.expected .established .established .negated loFen hiFen capFen frozenFen quoteFen =
+      .negated) ↔ loFen ≤ hiFen ∧ loFen ≤ capFen := by
   simp only [cap_after_thaw]
   exact ⟨fun ⟨_, h, u, v⟩ => ⟨Nat.le_trans h u, Nat.le_trans h v⟩,
-    fun ⟨u, v⟩ => ⟨lo, Nat.le_refl _, u, v⟩⟩
+    fun ⟨u, v⟩ => ⟨loFen, Nat.le_refl _, u, v⟩⟩
 
-theorem feasible_with_freeze (lo hi cap frozen : Nat) :
-    (∃ p, nonExecution.expected .established .established .established lo hi cap frozen p =
-      .negated) ↔ lo ≤ frozen ∧ frozen ≤ hi ∧ frozen ≤ cap := by
+theorem feasible_with_freeze (loFen hiFen capFen frozenFen : Nat) :
+    (∃ quoteFen, nonExecution.expected .established .established .established loFen hiFen capFen frozenFen quoteFen =
+      .negated) ↔ loFen ≤ frozenFen ∧ frozenFen ≤ hiFen ∧ frozenFen ≤ capFen := by
   simp [clear_iff, and_assoc]
   constructor
   · rintro ⟨_, l, u, c, rfl⟩
     exact ⟨l, u, c⟩
   · rintro ⟨l, u, c⟩
-    exact ⟨frozen, l, u, c, rfl⟩
+    exact ⟨frozenFen, l, u, c, rfl⟩
 
-theorem incompatible_orders (lo hi cap frozen : Nat) (h : cap < frozen) (p : Nat) :
-    nonExecution.expected .established .established .established lo hi cap frozen p =
+theorem incompatible_orders (loFen hiFen capFen frozenFen : Nat) (h : capFen < frozenFen) (quoteFen : Nat) :
+    nonExecution.expected .established .established .established loFen hiFen capFen frozenFen quoteFen =
       .established := by
   rw [non_execution_iff]
-  by_cases e : p = frozen
+  by_cases e : quoteFen = frozenFen
   · exact .inr (.inl ⟨rfl, e ▸ h⟩)
   · exact .inr (.inr ⟨rfl, e⟩)
 
-theorem freeze_after_cap_lifted (lo hi cap frozen p : Nat) :
-    nonExecution.expected .established .negated .established lo hi cap frozen p = .negated ↔
-      lo ≤ p ∧ p ≤ hi ∧ p = frozen := by
+theorem freeze_after_cap_lifted (loFen hiFen capFen frozenFen quoteFen : Nat) :
+    nonExecution.expected .established .negated .established loFen hiFen capFen frozenFen quoteFen = .negated ↔
+      loFen ≤ quoteFen ∧ quoteFen ≤ hiFen ∧ quoteFen = frozenFen := by
   simp [clear_iff, and_assoc]
 
-theorem uncertain_freeze (lo hi cap frozen p : Nat)
-    (h : lo ≤ p) (u : p ≤ hi) (v : p ≤ cap) (d : p ≠ frozen) :
-    nonExecution.expected .established .established .undetermined lo hi cap frozen p =
+theorem uncertain_freeze (loFen hiFen capFen frozenFen quoteFen : Nat)
+    (h : loFen ≤ quoteFen) (u : quoteFen ≤ hiFen) (v : quoteFen ≤ capFen) (d : quoteFen ≠ frozenFen) :
+    nonExecution.expected .established .established .undetermined loFen hiFen capFen frozenFen quoteFen =
       .undetermined := by
-  have hd : p < frozen ∨ frozen < p := by omega
+  have hd : quoteFen < frozenFen ∨ frozenFen < quoteFen := by omega
   simp [nonExecution, departure, Nat.not_lt.mpr h, Nat.not_lt.mpr u, Nat.not_lt.mpr v, hd,
     FactStatus.or]
 
