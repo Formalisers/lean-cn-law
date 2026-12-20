@@ -1,3 +1,5 @@
+import CnLaw.Syntax.SentenceSource
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«004-EthnicRelations»
 import CnLaw.Syntax.Continuity
 import CnLaw.Generated.Constitution.RetainedParagraphs
 import CnLaw.Semantics.Constitution.Editions
@@ -343,3 +345,25 @@ private def parentChange (e : Edition) :=
       [2,i] [2,i]).any fun item =>
         item.syntaxChange.sameShape && item.syntaxChange.contextChanged == changed
   check renumberedFixture false && check parentChange true
+
+namespace SentenceSourceCoordinates
+
+open CnLaw CnLaw.Syntax CnLaw.Semantics.Constitution
+open CnLaw.Semantics.Constitution.EthnicRelations
+
+#guard (editionFamily.reference? .amended2018).any fun edition =>
+  (article4.reviewProjection.findSentenceSource? edition (.ordinary 4) "1[2]").any fun row =>
+    row.provision.paragraph == "1" &&
+    row.quotation.startsWith "国家保障各少数民族的合法的权利和利益" &&
+    (article4.reviewProjection.findSentenceSource? edition (.ordinary 4) "1.2").isNone
+
+-- Distinct sentences cannot claim the same numbered source address.
+#guard
+  let firstParagraph := article4.reviewProjection.sentences.filter fun row =>
+    row.source.provision.edition == "2018-03-11" && row.source.provision.paragraph == "1"
+  match firstParagraph with
+  | first :: second :: _ =>
+    (ArticleProjection.mk [first, {second with key := first.key}]).sentenceSources?.isNone
+  | _ => false
+
+end SentenceSourceCoordinates

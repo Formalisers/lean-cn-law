@@ -1901,6 +1901,7 @@ import CnLaw.Syntax.Projection
 import CnLaw.Syntax.RuleConditions
 import CnLaw.Syntax.SemanticCompleteness
 import CnLaw.Syntax.Sentence
+import CnLaw.Syntax.SentenceSource
 import CnLaw.Syntax.SharedAdjunct
 import CnLaw.Syntax.Temporal
 

@@ -710,6 +710,7 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd(lean_cmd("lake env lean tests/semantics/constitution/NormWitnesses.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/constitution/ConstitutionNormProjections.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/constitution/CongressPowerItemLocations.lean"))
+    run_cmd([sys.executable, "scripts/verification/check_constitution_sentence_sources.py"])
     run_cmd(lean_cmd("lake env lean tests/semantics/SharedAdjunct.lean"))
     run_cmd(lean_cmd("lake env lean tests/semantics/DerivedTerminology.lean"))
     run_cmd(lean_cmd("lake build CnLaw.Kernel.InterpretiveAuthority.CitedSelection "
