@@ -41,6 +41,21 @@ class ArticleBoundary(unittest.TestCase):
         self.assertEqual([json.loads(line)["path"] for line in result.stdout.splitlines()],
                          ["model", "annotation", "wrapper", "unlimitedBudget", "hiddenDefinition"])
 
+    def test_author_source_accepts_coordinates_only(self):
+        subprocess.run(["lake", "build", "CnLaw.Syntax.Article"], cwd=ROOT, check=True)
+        for source in ["(default : Nat)", '.first 7 "1"']:
+            with self.subTest(source=source):
+                driver = (
+                    "import CnLaw.Syntax.Article\n"
+                    "formalized_article sample retained_from .first where\n"
+                    f"  | S phrase source {source}\n"
+                    '    | NOUN "甲"\n'
+                )
+                result = subprocess.run(["lake", "env", "lean", "--stdin"], input=driver, cwd=ROOT,
+                                        encoding="utf-8", capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("expected articleSourceParagraph or numeral", result.stdout)
+
     def test_adjacent_query_cannot_hide_in_an_unmarked_file(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -68,7 +83,7 @@ class ArticleBoundary(unittest.TestCase):
             ]
             (root / path).write_text(
                 "import CnLaw.Syntax.Article\nformalized_article demo retained_from .amended2004 where\n"
-                "  | S sample source archive\n    | NOUN .adjunction through .amended2004\n"
+                "  | S sample source 2 \"1\"\n    | NOUN .adjunction through .amended2004\n"
                 '      | ADJ "平等"\n    | NOUN .adjunction retained_from .amended2018\n'
                 '      | ADJ "平等"\n    ' + "\n    ".join(lines) + "\n"
                 "/- CNLAW-EMBEDDED-TESTS\n    | (hidden)\nCNLAW-END-TESTS -/\n")
@@ -83,7 +98,7 @@ class ArticleBoundary(unittest.TestCase):
             (root / path).parent.mkdir(parents=True)
             (root / path).write_text(
                 "import CnLaw.Syntax.Article\nset_option maxHeartbeats 900000 in\nformalized_article demo retained_from .amended2004 where\n"
-                '  | S sample source archive\n    | NOUN\n'
+                '  | S sample source 2 "1"\n    | NOUN\n'
                 '      | ADP "以" [] at_slot intro\n'
                 '      | VERB "为" [relation] at_slot link , { explanation := "test" }\n'
                 '      | NOUN "基础" => model_word basis : Nat := 1 at_slot ⟨`basis, .nominal⟩ => exampleNode\n'
