@@ -578,6 +578,16 @@ class SemanticsReachabilityGuardTests(unittest.TestCase):
         for required in ("Constitution", "Constitutional", "Ecology", "Shared"):
             self.assertIn(required, sync_registry.SEMANTICS_DEPARTMENTS)
 
+    def test_top_level_semantics_tests_are_not_production_modules(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            path = root / "CnLaw/Semantics/Tests/ReviewOutputs.lean"
+            path.parent.mkdir(parents=True)
+            path.write_text("-- @audit-tag review-outputs\n", encoding="utf-8")
+            self.assertEqual(sync_registry.validate_semantics_reachability(root), [])
+            self.assertNotIn("CnLaw.Semantics.Tests.ReviewOutputs",
+                             sync_registry.discover_cnlaw_modules(root))
+
     def test_live_repository_semantics_reachability_in_rendered_root(self) -> None:
         # Topic PRs cannot hand-edit CnLaw.lean (AGENTS.md Art. 3.1), so check
         # layout + discovery + rendered root reachability here; strict on-disk

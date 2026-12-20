@@ -216,7 +216,8 @@ def validate_semantics_reachability(
 
     Verifies:
       1. Every `.lean` file under `CnLaw/Semantics/` lives inside a recognized top-level
-         department directory listed in `SEMANTICS_DEPARTMENTS` (synced with `scripts/law_departments.py`).
+         department directory listed in `SEMANTICS_DEPARTMENTS` (synced with `scripts/law_departments.py`)
+         or in the shared `Tests` directory.
       2. Every non-advisory `.lean` file under `CnLaw/Semantics/` is included in `discover_cnlaw_modules(root)`
          and emitted as an `import` line by `render_cnlaw_root(root)`.
       3. When `check_on_disk=True`, every such module is also imported by the on-disk `CnLaw.lean`.
@@ -236,6 +237,8 @@ def validate_semantics_reachability(
             )
             continue
         dept = rel_sem.parts[0]
+        if dept == "Tests":
+            continue
         if dept not in allowed_depts:
             invalid_paths.append(
                 f"{path.relative_to(root).as_posix()} (unknown semantics department {dept!r}; "
@@ -946,6 +949,12 @@ def render_progress_bar(ratio: float, width: int = 10) -> str:
     return "█" * filled + "░" * (width - filled)
 
 
+def _dismissed_progress(count: int, lang: str) -> str:
+    if not count:
+        return ""
+    return f" · 排除误报 {count} 项" if lang == "zh" else f" · {count} dismissed as false positives"
+
+
 def render_status_table_zh(m: dict[str, Any]) -> str:
     unnum = f" + {m['unnumbered_sections']} 处无条号正文节点" if m["unnumbered_sections"] else ""
     distinct_total = int(m.get("distinct_total_statutes", 0))
@@ -1017,7 +1026,7 @@ def render_status_table_zh(m: dict[str, Any]) -> str:
     if dl:
         ds = dl.get("summary", {})
         lines.append(
-            f"| 跨来源去重后的疑似问题复核总清单 | **去重总计 {int(ds.get('total_deduplicated', 0))} 项：已人工复核确认 {int(ds.get('confirmed_total', 0))} 项 · 机器筛出待人工复核 {int(ds.get('candidate_to_review_total', 0))} 项（其中 {int(ds.get('candidate_with_lean_proof', 0))} 项已附 Lean 4 证明，专题建模新暴露 {int(ds.get('deep_semantics_exposed_new_unique', 0))} 项）** | [复核总清单 JSON](../results/unified_defects_ledger.json) |"
+            f"| 跨来源去重后的疑似问题复核总清单 | **去重总计 {int(ds.get('total_deduplicated', 0))} 项：已人工复核确认 {int(ds.get('confirmed_total', 0))} 项{_dismissed_progress(int(ds.get('resolved_false_positive_total', 0)), 'zh')} · 机器筛出待人工复核 {int(ds.get('candidate_to_review_total', 0))} 项（其中 {int(ds.get('candidate_with_lean_proof', 0))} 项已附 Lean 4 证明，专题建模新暴露 {int(ds.get('deep_semantics_exposed_new_unique', 0))} 项）** | [复核总清单 JSON](../results/unified_defects_ledger.json) |"
         )
     return "\n".join(lines)
 
@@ -1093,7 +1102,7 @@ def render_status_table_en(m: dict[str, Any]) -> str:
     if dl:
         ds = dl.get("summary", {})
         lines.append(
-            f"| Deduplicated review ledger across all sources | **{int(ds.get('total_deduplicated', 0))} deduplicated entries: {int(ds.get('confirmed_total', 0))} confirmed by human review · {int(ds.get('candidate_to_review_total', 0))} machine-screened candidates awaiting review ({int(ds.get('candidate_with_lean_proof', 0))} Lean-4-proved, {int(ds.get('deep_semantics_exposed_new_unique', 0))} newly surfaced during modeling)** | [Review ledger JSON](../../results/unified_defects_ledger.json) |"
+            f"| Deduplicated review ledger across all sources | **{int(ds.get('total_deduplicated', 0))} deduplicated entries: {int(ds.get('confirmed_total', 0))} confirmed by human review{_dismissed_progress(int(ds.get('resolved_false_positive_total', 0)), 'en')} · {int(ds.get('candidate_to_review_total', 0))} machine-screened candidates awaiting review ({int(ds.get('candidate_with_lean_proof', 0))} Lean-4-proved, {int(ds.get('deep_semantics_exposed_new_unique', 0))} newly surfaced during modeling)** | [Review ledger JSON](../../results/unified_defects_ledger.json) |"
         )
     return "\n".join(lines)
 
@@ -1152,16 +1161,18 @@ def _public_ledger_metrics(m: dict[str, Any]) -> dict[str, Any]:
     if dl and isinstance(dl.get("summary"), dict):
         ds = dl["summary"]
         ledger_confirmed = int(ds.get("confirmed_total", m["confirmed_findings"]))
+        ledger_resolved_fp = int(ds.get("resolved_false_positive_total", 0))
         ledger_candidates = int(ds.get("candidate_to_review_total", 0))
         ledger_candidates_proved = int(ds.get("candidate_with_lean_proof", 0))
-        ledger_total = int(ds.get("total_deduplicated", ledger_confirmed + ledger_candidates))
+        ledger_total = int(ds.get("total_deduplicated", ledger_confirmed + ledger_resolved_fp + ledger_candidates))
     else:
         ledger_confirmed = int(m["confirmed_findings"])
+        ledger_resolved_fp = 0
         ledger_candidates = int(m["under_review_findings"]) + survived
         ledger_candidates_proved = national_proved + z3_proved_clauses
         ledger_total = ledger_confirmed + ledger_candidates
 
-    review_ratio = ledger_confirmed / max(1, ledger_total)
+    review_ratio = (ledger_confirmed + ledger_resolved_fp) / max(1, ledger_total)
     review_pct = round(review_ratio * 100.0, 1)
 
     return {
@@ -1197,6 +1208,7 @@ def _public_ledger_metrics(m: dict[str, Any]) -> dict[str, Any]:
         "core_reviewed_ratio": core_reviewed_ratio,
         "core_reviewed_pct": core_reviewed_pct,
         "ledger_confirmed": ledger_confirmed,
+        "ledger_resolved_fp": ledger_resolved_fp,
         "ledger_candidates": ledger_candidates,
         "ledger_candidates_proved": ledger_candidates_proved,
         "ledger_total": ledger_total,
@@ -1253,7 +1265,7 @@ def render_readme_summary_zh(m: dict[str, Any]) -> str:
 
     review_bar = f"`{render_progress_bar(p['review_ratio'])}` **{p['review_pct']:.1f}%**"
     review_detail = (
-        f"已人工复核确认 **{p['ledger_confirmed']} 项** · 机器筛出待复核 **{p['ledger_candidates']} 项**"
+        f"已人工复核确认 **{p['ledger_confirmed']} 项**{_dismissed_progress(p['ledger_resolved_fp'], 'zh')} · 机器筛出待复核 **{p['ledger_candidates']} 项**"
         f"（其中 **{p['ledger_candidates_proved']} 项**已附 Lean 4 证明）"
     )
 
@@ -1295,7 +1307,7 @@ def render_readme_summary_en(m: dict[str, Any]) -> str:
 
     review_bar = f"`{render_progress_bar(p['review_ratio'])}` **{p['review_pct']:.1f}%**"
     review_detail = (
-        f"**{p['ledger_confirmed']}** confirmed by legal review · **{p['ledger_candidates']}** machine-screened "
+        f"**{p['ledger_confirmed']}** confirmed by legal review{_dismissed_progress(p['ledger_resolved_fp'], 'en')} · **{p['ledger_candidates']}** machine-screened "
         f"candidates awaiting review (**{p['ledger_candidates_proved']}** backed by Lean 4 proofs)"
     )
 
@@ -1361,7 +1373,7 @@ def render_portal_progress_html(m: dict[str, Any], *, lang: str) -> str:
                 f"{p['review_pct']:.1f}%",
                 review_width,
                 "is-crimson",
-                f"已人工复核确认 {p['ledger_confirmed']} 项 · 机器筛出待复核 {p['ledger_candidates']} 项"
+                f"已人工复核确认 {p['ledger_confirmed']} 项{_dismissed_progress(p['ledger_resolved_fp'], 'zh')} · 机器筛出待复核 {p['ledger_candidates']} 项"
                 f"（其中 {p['ledger_candidates_proved']} 项已附 Lean 4 证明）——"
                 '<a href="docs/dashboard.html">详细进度仪表盘 →</a> · '
                 '<a href="defects/index.html">疑似漏洞复核中心 →</a>',
@@ -1412,7 +1424,7 @@ def render_portal_progress_html(m: dict[str, Any], *, lang: str) -> str:
                 f"{p['review_pct']:.1f}%",
                 review_width,
                 "is-crimson",
-                f"{p['ledger_confirmed']} confirmed by legal review · {p['ledger_candidates']} machine-screened "
+                f"{p['ledger_confirmed']} confirmed by legal review{_dismissed_progress(p['ledger_resolved_fp'], 'en')} · {p['ledger_candidates']} machine-screened "
                 f"candidates awaiting review ({p['ledger_candidates_proved']} backed by Lean 4 proofs) — "
                 '<a href="docs/dashboard.html">Progress Dashboard →</a> · '
                 '<a href="defects/index.html">Defect Review Center →</a>',
