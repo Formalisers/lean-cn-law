@@ -157,6 +157,7 @@ HIGH_IMPACT_INFRA_EXACT: frozenset[str] = frozenset(
     {
         "ARCHITECTURE.md",
         "scripts/sync_registry.py",
+        "scripts/audit_high_impact_merges.py",
     }
 )
 HIGH_IMPACT_INFRA_PREFIXES: tuple[str, ...] = (
@@ -1031,8 +1032,7 @@ def _is_reserved_draft(pr: dict[str, Any], excluded_negative_controls: set[int])
         return True
     if pr.get("draft_reserved") is True:
         return True
-    labels = pr.get("labels") or []
-    label_text = "\n".join(str(lbl) for lbl in labels if isinstance(lbl, str))
+    label_text = "\n".join(_extract_label_names(pr))
     visible_body = _HTML_COMMENT_RE.sub(" ", str(pr.get("body") or ""))
     text = f"{pr.get('title') or ''}\n{visible_body}\n{label_text}"
     if _DRAFT_RESERVED_RE.search(text):
@@ -1077,6 +1077,10 @@ def classify_backlog_triage(
         ci_failed_dt = _parse_snapshot_timestamp(
             pr.get("ci_failed_at"),
             f"open_prs[{index}].ci_failed_at",
+        )
+        conflict_observed_dt = _parse_snapshot_timestamp(
+            pr.get("conflict_observed_at"),
+            f"open_prs[{index}].conflict_observed_at",
         )
         latest_author_comment_dt = _parse_snapshot_timestamp(
             pr.get("latest_author_comment_at"),
@@ -1137,7 +1141,7 @@ def classify_backlog_triage(
             )
             if (
                 no_escalation_label
-                and comments_complete is not False
+                and comments_complete is True
                 and not author_schedule_declared
                 and not _is_reserved_draft(pr, excluded_negative_controls)
                 and draft_activity_dt is not None
@@ -1211,7 +1215,14 @@ def classify_backlog_triage(
         ):
             stale_conflicting_prs.append(num)
 
-        relay_cr_dt = earliest_unanswered_cr_dt or latest_cr_dt
+        # Only changes requested bound to the current HEAD qualify for relay timing;
+        # stale-SHA-only objections belong to the original reviewer for re-review.
+        stale_cr_flag = pr.get("stale_changes_requested_only") is True
+        relay_cr_dt = (
+            earliest_unanswered_cr_dt
+            if earliest_unanswered_cr_dt is not None
+            else (latest_cr_dt if pr.get("stale_changes_requested_only") is False else None)
+        )
         author_recently_active = (
             latest_author_comment_dt is not None
             and (ref_now - latest_author_comment_dt) < timedelta(hours=STALE_RELAY_HOURS)
@@ -1219,11 +1230,10 @@ def classify_backlog_triage(
         unanswered_cr_stale = (
             not has_head_positive
             and pr.get("changes_requested") is True
+            and not stale_cr_only
+            and not stale_cr_flag
             and relay_cr_dt is not None
-            and (
-                not stale_cr_only
-                or (head_revised_dt is not None and head_revised_dt <= relay_cr_dt)
-            )
+            and (head_revised_dt is None or head_revised_dt <= relay_cr_dt)
             and (latest_author_comment_dt is None or latest_author_comment_dt < relay_cr_dt)
             and (ref_now - relay_cr_dt) >= timedelta(hours=STALE_RELAY_HOURS)
         )
@@ -1237,14 +1247,26 @@ def classify_backlog_triage(
             and (latest_author_comment_dt is None or latest_author_comment_dt < ci_failed_dt)
             and (ref_now - ci_failed_dt) >= timedelta(hours=STALE_RELAY_HOURS)
         )
-        conflict_activity_dt = max(
-            (dt for dt in (head_revised_dt, latest_author_comment_dt) if dt is not None),
-            default=(updated_dt or created_dt),
+        # Without an explicit first-observed timestamp bound to the current HEAD, merge conflicts
+        # stay in conflict reminders only and never start a 6h relay clock from an older commit time.
+        pr_head_sha = pr.get("head_sha")
+        obs_head_sha = pr.get("conflict_observed_head_sha")
+        conflict_head_matches = (
+            obs_head_sha is None
+            or (
+                isinstance(pr_head_sha, str)
+                and isinstance(obs_head_sha, str)
+                and bool(pr_head_sha)
+                and pr_head_sha == obs_head_sha
+            )
         )
         conflicting_stale = (
             is_conflicting
-            and conflict_activity_dt is not None
-            and (ref_now - conflict_activity_dt) >= timedelta(hours=STALE_RELAY_HOURS)
+            and conflict_observed_dt is not None
+            and conflict_head_matches
+            and (head_revised_dt is None or conflict_observed_dt >= head_revised_dt)
+            and (latest_author_comment_dt is None or latest_author_comment_dt < conflict_observed_dt)
+            and (ref_now - conflict_observed_dt) >= timedelta(hours=STALE_RELAY_HOURS)
         )
         if (
             no_escalation_label
@@ -1486,11 +1508,11 @@ def compute_rsi_metrics(
         )
     if backlog_triage["stale_blocked_ready_for_relay"]:
         recs.append(
-            f"{len(backlog_triage['stale_blocked_ready_for_relay'])} blocked Ready PR(s) have had no author update for >{STALE_RELAY_HOURS}h: maintainers may relay-fix and upgrade via `.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md`, then route to independent re-review."
+            f"{len(backlog_triage['stale_blocked_ready_for_relay'])} blocked Ready PR(s) have had no author update for >={STALE_RELAY_HOURS}h: maintainers may verify live state, relay-fix and upgrade via `.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md`, then route to independent re-review."
         )
     if backlog_triage["stale_unreserved_draft_for_relay"]:
         recs.append(
-            f"{len(backlog_triage['stale_unreserved_draft_for_relay'])} unreserved Draft PR(s) have been idle >{STALE_RELAY_HOURS}h: maintainers may relay-fix, mark Ready via `.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md`, and route to independent review."
+            f"{len(backlog_triage['stale_unreserved_draft_for_relay'])} unreserved Draft PR(s) have been idle >={STALE_RELAY_HOURS}h: maintainers may verify live state, relay-fix, mark Ready via `.agents/skills/lean-cn-law-pr-repair/maintainer-finish.md`, and route to independent review."
         )
     known_ready_authors = [
         (author, count) for author, count in ready_prs_by_author if author != "unknown"
@@ -1680,8 +1702,8 @@ def render_rsi_markdown(metrics: RSIMetrics) -> str:
             f"- **`author_revised_waiting_rereview` ({len(b2)})**: Ready `CHANGES_REQUESTED` PRs with a newer HEAD commit (`committedDate`) waiting >{REREVIEW_WAIT_HOURS}h for re-review — {_pr_links(b2)}",
             f"- **`external_fork_awaiting_ci` ({len(b3)})**: Ready cross-repo PRs with `action_required` or missing check runs awaiting security diff review and CI approval — {_pr_links(b3)}",
             f"- **`stale_conflicting_or_expiring` ({len(b4)})**: Ready conflicting PRs stale >{STALE_CONFLICT_HOURS}h since latest commit/update ({len(metrics.stale_conflicting_prs)}) and transition-window PRs expiring within {TRANSITION_EXPIRY_WARNING_DAYS}d ({expiring_unique_count}) — {_pr_links(b4)}",
-            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked by unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`, excluding queued/running `OTHER`), or merge conflicts for >= {STALE_RELAY_HOURS}h with no subsequent author commit, reply, or schedule (excluding `needs-legal-review`/`needs-owner-decision`); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
-            f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Maintainer verification candidates — Unreserved Draft PRs idle >= {STALE_RELAY_HOURS}h (excluding drafts reserved in title, visible body, labels, or non-bot comments, and drafts with incomplete comment history); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b6)}",
+            f"- **`stale_blocked_ready_for_relay` ({len(b5)})**: Maintainer verification candidates — Ready PRs blocked by current-HEAD unanswered `CHANGES_REQUESTED`, confirmed required-CI failure (`checks_detail=FAILURE`, excluding queued/running `OTHER`), or explicitly timed merge conflicts for >= {STALE_RELAY_HOURS}h with no subsequent author commit, reply, or schedule (excluding `needs-legal-review`/`needs-owner-decision`; conflicts without a first-observed timestamp stay in conflict reminders only); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b5)}",
+            f"- **`stale_unreserved_draft_for_relay` ({len(b6)})**: Maintainer verification candidates — Unreserved Draft PRs idle >= {STALE_RELAY_HOURS}h with verified complete comment history (`comments_complete=True`, excluding drafts reserved in title, visible body, labels, or non-bot comments, and drafts with missing or paginated comment evidence); verify live state before relaying via `maintainer-finish.md` — {_pr_links(b6)}",
         ]
     )
     if metrics.expiring_transition_prs:
@@ -2149,19 +2171,68 @@ _AUDIT_CONVERGED = {
 _AUDIT_CONFLICT = re.compile(r"(?<![A-Z0-9a-z])(?:BLOCK|FAIL|CHANGES_REQUIRED)(?![A-Z0-9a-z])")
 _AUDIT_UNVERIFIED = re.compile(r"(?<![A-Z0-9a-z])UNVERIFIED(?![A-Z0-9a-z])")
 _AUDIT_ANY_CONFLICT = re.compile(r"(?<![A-Z0-9a-z])(?:BLOCK|FAIL|CHANGES_REQUIRED|UNVERIFIED)(?![A-Z0-9a-z])")
-_AUDIT_TOP_BULLET = re.compile(r"^- \*\*([^*]+)\*\*:?[ \t]+(.*)$")
-_AUDIT_ANY_BULLET = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*([^*]+)\*\*(?::[ \t]*|[ \t]+)(.*)$")
+_AUDIT_TOP_BULLET = re.compile(r"^- \*\*([^*]+)\*\*(?:：[ \t]*|:[ \t]+|[ \t]+)(.*)$")
+_AUDIT_ANY_BULLET = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\*\*([^*]+)\*\*(?:[:：][ \t]*|[ \t]+)(.*)$")
 _AUDIT_LIST_START = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])[ \t]+(.*)$")
+_V2_STATUS_MAP: dict[str, str] = {
+    "PASS": "PASS",
+    "通过": "PASS",
+    "BLOCK": "BLOCK",
+    "阻塞": "BLOCK",
+    "UNVERIFIED": "UNVERIFIED",
+    "未核实": "UNVERIFIED",
+}
 _AUDIT_V2_STATUS = re.compile(
-    r"^(?:\*\*|__)?(PASS|BLOCK|UNVERIFIED)(?:\*\*|__)?(?:([ \t\u3000—–\-:：。/／|｜\x00].*)|)$"
+    r"^(?:\*\*|__)?(PASS|BLOCK|UNVERIFIED|通过|阻塞|未核实)(?:\*\*|__)?(?:([ \t\u3000—–\-:：。，,/／|｜\x00].*)|)$"
 )
-_AUDIT_V2_SCOPE = re.compile(r"^\*\*Scope\*\*:[ \t]*(.*)$")
-_AUDIT_V2_HIGH_IMPACT = re.compile(r"^\*\*High-Impact\*\*:[ \t]*(.*)$")
-_AUDIT_V2_MICRO_RSI = frozenset({"**Micro-RSI**", "### Micro-RSI"})
+_AUDIT_SLASH_BLOCK = re.compile(
+    r"^[/／|｜ \t\u3000\x00]*(?:\*\*|__)?(?:BLOCK|FAIL|CHANGES_REQUIRED|阻塞)(?:\*\*|__)?(?![A-Za-z0-9])"
+)
+_AUDIT_SLASH_UNVERIFIED = re.compile(
+    r"^[/／|｜ \t\u3000\x00]*(?:\*\*|__)?(?:UNVERIFIED|未核实)(?:\*\*|__)?(?![A-Za-z0-9])"
+)
+_AUDIT_V2_SCOPE = re.compile(r"^\*\*(?:Scope|审查范围)\*\*[:：][ \t]*(.*)$")
+_AUDIT_V2_SCOPE_SPLIT = re.compile(r"[,，、]")
+_AUDIT_V2_HIGH_IMPACT = re.compile(r"^\*\*(?:High-Impact|高影响基建)\*\*[:：][ \t]*(.*)$")
+_AUDIT_V2_MICRO_RSI = frozenset({"**Micro-RSI**", "### Micro-RSI", "**流程改进建议**", "### 流程改进建议"})
+_V2_SCOPE_PREFIXES = ("**Scope**", "**审查范围**")
+_V2_HIGH_IMPACT_PREFIXES = ("**High-Impact**", "**高影响基建**")
+_V2_HIGH_IMPACT_REQUIRED_VALUES = frozenset({"REQUIRED", "必查"})
+_V2_DISALLOWED_HEADERS = ("**Blocking Findings**", "**阻塞项**")
 _V2_CORE = frozenset({"Intent", "System", "Safety"})
 _V2_TRACKS = frozenset({"S", "K", "E", "W", "G"})
 _V2_HIGH_IMPACT_KEY = "High-Impact"
 _V2_ALL_KEYS = _V2_CORE | _V2_TRACKS | {_V2_HIGH_IMPACT_KEY}
+_V2_CORE_ALIASES: dict[str, str] = {
+    "Intent": "Intent",
+    "意图对齐": "Intent",
+    "System": "System",
+    "全系统对齐": "System",
+    "Safety": "Safety",
+    "安全底线": "Safety",
+}
+_V2_TRACK_ALIASES: dict[str, str] = {
+    "S": "S",
+    "法律语义": "S",
+    "K": "K",
+    "Lean 内核": "K",
+    "Lean内核": "K",
+    "E": "E",
+    "工程与自动化": "E",
+    "W": "W",
+    "文档与站点": "W",
+    "G": "G",
+    "治理与协作": "G",
+}
+_V2_HIGH_IMPACT_ALIASES: dict[str, str] = {
+    "High-Impact": _V2_HIGH_IMPACT_KEY,
+    "高影响基建": _V2_HIGH_IMPACT_KEY,
+}
+_V2_KEY_ALIASES: dict[str, str] = {
+    **_V2_CORE_ALIASES,
+    **_V2_TRACK_ALIASES,
+    **_V2_HIGH_IMPACT_ALIASES,
+}
 _AUDIT_RATIONALE_CONTENT = re.compile(r"[0-9A-Za-z\u4e00-\u9fff]")
 _AUDIT_HEAD_SHA = re.compile(r"[0-9a-f]{40}")
 _AUDIT_HIDDEN = re.compile(
@@ -2262,7 +2333,20 @@ def _scan_visible_bullet_objections(lines: list[str]) -> tuple[bool, bool, bool]
         if not mb:
             continue
         rest = mb.group(2).strip()
-        if _AUDIT_CONFLICT.search(rest):
+        ms = _AUDIT_V2_STATUS.match(rest)
+        status = _V2_STATUS_MAP[ms.group(1)] if ms else None
+        tail = (ms.group(2) or "") if ms else ""
+        lead = tail.lstrip(" \t\u3000\x00")
+        if status == "BLOCK":
+            has_block = True
+        elif status == "UNVERIFIED":
+            has_unverified = True
+        elif status == "PASS" and lead[:1] in {"/", "／", "|", "｜"}:
+            if _AUDIT_CONFLICT.search(tail) or _AUDIT_SLASH_BLOCK.match(lead):
+                has_block = True
+            elif _AUDIT_UNVERIFIED.search(tail) or _AUDIT_SLASH_UNVERIFIED.match(lead):
+                has_unverified = True
+        elif _AUDIT_CONFLICT.search(rest):
             has_block = True
         elif _AUDIT_UNVERIFIED.search(rest):
             has_unverified = True
@@ -2308,10 +2392,21 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
     incomplete |= nested_incomplete
     heading = visible.partition("\n")[0].rstrip(" \t\x00")
     expected_v1 = f"### Independent 3-Track Audit (`{head}`)" if valid_head else ""
-    expected_v2 = f"### Independent PR Audit (`{head}`)" if valid_head else ""
+    expected_v2_headings = (
+        {
+            f"### Independent PR Audit (`{head}`)",
+            f"### 独立 PR 审查（`{head}`）",
+            f"### 独立 PR 审查 (`{head}`)",
+        }
+        if valid_head
+        else set()
+    )
     if heading.startswith("### Independent 3-Track Audit") and heading != expected_v1:
         return ("", None, False)
-    if heading.startswith("### Independent PR Audit") and heading != expected_v2:
+    if (
+        heading.startswith("### Independent PR Audit")
+        or heading.startswith("### 独立 PR 审查")
+    ) and heading not in expected_v2_headings:
         return ("", None, False)
     if incomplete:
         return (None, None, False)
@@ -2321,7 +2416,11 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
     if lines and _AUDIT_SIGNATURE.fullmatch(lines[-1]):
         lines.pop()
     verdicts = [line for line in lines if _AUDIT_VERDICT.match(line)]
-    proto = "v2" if (valid_head and heading == expected_v2) else ("v1" if (valid_head and heading == expected_v1) else None)
+    proto = (
+        "v2"
+        if (valid_head and heading in expected_v2_headings)
+        else ("v1" if (valid_head and heading == expected_v1) else None)
+    )
     if any(_AUDIT_CONFLICT.search(line) for line in verdicts):
         return ("CHANGES_REQUIRED", proto, False)
     if any(_AUDIT_UNVERIFIED.search(line) for line in verdicts):
@@ -2341,18 +2440,31 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
         has_block = has_unverified = duplicate_item = bad_pass = False
         for line in micro_lines:
             stripped = line.lstrip(" \t")
-            if stripped.startswith("**Scope**") or stripped.startswith("**High-Impact**"):
+            if stripped.startswith(_V2_SCOPE_PREFIXES) or stripped.startswith(_V2_HIGH_IMPACT_PREFIXES):
                 invalid = True
             else:
                 mb = _AUDIT_ANY_BULLET.fullmatch(line)
-                if mb and mb.group(1).strip() in _V2_ALL_KEYS:
+                if mb and _V2_KEY_ALIASES.get(mb.group(1).strip()) in _V2_ALL_KEYS:
                     invalid = True
                     ms = _AUDIT_V2_STATUS.match(mb.group(2).strip())
                     if ms:
-                        if ms.group(1) == "BLOCK":
+                        st = _V2_STATUS_MAP[ms.group(1)]
+                        tail = ms.group(2) or ""
+                        lead = tail.lstrip(" \t\u3000\x00")
+                        if st == "BLOCK":
                             has_block = True
-                        elif ms.group(1) == "UNVERIFIED":
+                        elif st == "UNVERIFIED":
                             has_unverified = True
+                        elif st == "PASS":
+                            if lead[:1] in {"/", "／", "|", "｜"}:
+                                if _AUDIT_CONFLICT.search(tail) or _AUDIT_SLASH_BLOCK.match(lead):
+                                    has_block = True
+                                elif _AUDIT_UNVERIFIED.search(tail) or _AUDIT_SLASH_UNVERIFIED.match(lead):
+                                    has_unverified = True
+                            elif _AUDIT_CONFLICT.search(tail):
+                                has_block = True
+                            elif _AUDIT_UNVERIFIED.search(tail):
+                                has_unverified = True
                     elif _AUDIT_CONFLICT.search(mb.group(2)):
                         has_block = True
                     elif _AUDIT_UNVERIFIED.search(mb.group(2)):
@@ -2363,19 +2475,19 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
         items: dict[str, str] = {}
         for line in audit_lines:
             stripped = line.lstrip(" \t")
-            if stripped.startswith("**Scope**"):
+            if stripped.startswith(_V2_SCOPE_PREFIXES):
                 ms = _AUDIT_V2_SCOPE.fullmatch(line)
                 if ms:
                     scope_values.append(ms.group(1).strip())
                 else:
                     invalid = True
-            elif stripped.startswith("**High-Impact**"):
+            elif stripped.startswith(_V2_HIGH_IMPACT_PREFIXES):
                 mh = _AUDIT_V2_HIGH_IMPACT.fullmatch(line)
                 if mh:
                     hi_values.append(mh.group(1).strip())
                 else:
                     invalid = True
-            elif stripped.startswith(("**Blocking Findings**",)):
+            elif stripped.startswith(_V2_DISALLOWED_HEADERS):
                 invalid = True
             elif _AUDIT_ANY_BULLET.fullmatch(line) or stripped.startswith(("- **", "* **", "+ **")):
                 mb_any = _AUDIT_ANY_BULLET.fullmatch(line)
@@ -2391,7 +2503,8 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
                     # Indented or non-'-' list markers cannot supply positive evidence,
                     # but still propagate explicit BLOCK/UNVERIFIED objections.
                     invalid = True
-                key = mb_any.group(1).strip()
+                raw_key = mb_any.group(1).strip()
+                key = _V2_KEY_ALIASES.get(raw_key)
                 rest = mb_any.group(2).strip()
                 ms = _AUDIT_V2_STATUS.match(rest)
                 if not ms:
@@ -2401,7 +2514,7 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
                         has_unverified = True
                     invalid = True
                     continue
-                status = ms.group(1)
+                status = _V2_STATUS_MAP[ms.group(1)]
                 tail = ms.group(2) or ""
                 if status == "BLOCK":
                     has_block = True
@@ -2410,9 +2523,9 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
                 elif status == "PASS":
                     lead = tail.lstrip(" \t\u3000\x00")
                     if lead[:1] in {"/", "／", "|", "｜"}:
-                        if _AUDIT_CONFLICT.search(tail):
+                        if _AUDIT_CONFLICT.search(tail) or _AUDIT_SLASH_BLOCK.match(lead):
                             has_block = True
-                        elif _AUDIT_UNVERIFIED.search(tail):
+                        elif _AUDIT_UNVERIFIED.search(tail) or _AUDIT_SLASH_UNVERIFIED.match(lead):
                             has_unverified = True
                         bad_pass = True
                     elif _AUDIT_CONFLICT.search(tail):
@@ -2421,7 +2534,7 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
                         has_unverified = True
                     elif not _has_non_empty_rationale(tail):
                         bad_pass = True
-                if key not in _V2_ALL_KEYS:
+                if key is None:
                     invalid = True
                 elif key in items:
                     duplicate_item = True
@@ -2447,18 +2560,19 @@ def _audit_details(body: str, head: str) -> tuple[str | None, str | None, bool]:
         ):
             return ("", "v2", False)
 
-        raw_tokens = [tok.strip() for tok in scope_values[0].split(",")]
+        raw_tokens = [tok.strip() for tok in _AUDIT_V2_SCOPE_SPLIT.split(scope_values[0])]
+        norm_tokens = [_V2_TRACK_ALIASES.get(tok) for tok in raw_tokens]
         if (
-            not raw_tokens
-            or any(tok not in _V2_TRACKS for tok in raw_tokens)
-            or len(raw_tokens) != len(set(raw_tokens))
+            not norm_tokens
+            or any(tok is None for tok in norm_tokens)
+            or len(norm_tokens) != len(set(norm_tokens))
         ):
             return ("", "v2", False)
-        declared_scope = set(raw_tokens)
+        declared_scope = {tok for tok in norm_tokens if tok is not None}
 
         hi_declared = False
         if hi_values:
-            if hi_values[0] != "REQUIRED":
+            if hi_values[0] not in _V2_HIGH_IMPACT_REQUIRED_VALUES:
                 return ("", "v2", False)
             hi_declared = True
 
@@ -2807,15 +2921,30 @@ def _review_metadata(
         if latest_author_comment_utc is not None
         else None
     )
+    current_head_cr_reviews = [
+        r for r in all_cr_reviews
+        if valid_head_oid
+        and _AUDIT_HEAD_SHA.fullmatch(head_oid)
+        and (r.get("commit") or {}).get("oid") == head_oid
+    ]
+    current_head_cr_times: list[datetime] = []
+    current_head_cr_times_complete = bool(current_head_cr_reviews)
+    for r in current_head_cr_reviews:
+        dt = _parse_iso_dt(r.get("submittedAt"))
+        if dt is None or dt.tzinfo is None:
+            current_head_cr_times_complete = False
+            break
+        current_head_cr_times.append(dt.astimezone(timezone.utc))
+
     unanswered_cr_times = [
         dt
-        for dt in cr_times
+        for dt in current_head_cr_times
         if (head_commit_utc is None or dt >= head_commit_utc)
         and (latest_author_comment_utc is None or dt > latest_author_comment_utc)
     ]
     earliest_unanswered_cr_at = (
         min(unanswered_cr_times).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        if cr_times_complete and unanswered_cr_times
+        if opinions_complete and current_head_cr_times_complete and unanswered_cr_times
         else None
     )
 
@@ -2848,8 +2977,9 @@ def _review_metadata(
         meta["author_schedule_declared"] = True
     if draft_reserved_in_comments:
         meta["draft_reserved"] = True
-    if comments_complete is not None:
-        meta["comments_complete"] = comments_complete
+    meta["comments_complete"] = comments_complete is True
+    if valid_head_oid:
+        meta["head_sha"] = head_oid
     if head_revised_at is not None:
         meta["head_revised_at"] = head_revised_at
     if isinstance(node.get("isCrossRepository"), bool):
@@ -2986,11 +3116,18 @@ def fetch_live_snapshot(
             files = fetch_pr_files(repo, int(pr["number"]), token)
             files_complete = len(files) < 3000
             file_fetches += 1
-        node = pr_nodes.get((pr["number"], (pr.get("head") or {}).get("sha")))
+        head_sha_rest = (pr.get("head") or {}).get("sha")
+        node = pr_nodes.get((pr["number"], head_sha_rest))
         meta = (
             _review_metadata(node, files=files, files_complete=files_complete)
             if node is not None
-            else {"mergeable": "UNKNOWN", "files": files, "files_complete": files_complete}
+            else {
+                "mergeable": "UNKNOWN",
+                "comments_complete": False,
+                "files": files,
+                "files_complete": files_complete,
+                **({"head_sha": head_sha_rest} if isinstance(head_sha_rest, str) and head_sha_rest else {}),
+            }
         )
         rest_extras: dict[str, Any] = {}
         if "created_at" not in meta and isinstance(pr.get("created_at"), str):
