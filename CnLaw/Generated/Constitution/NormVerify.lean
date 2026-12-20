@@ -683,19 +683,19 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",80,0,"1","中华人民共和国主席根据全国人民代表大会的决定和全国人民代表大会常务委员会的决定，公布法律，任免国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长，授予国家的勋章和荣誉称号，发布特赦令，宣布进入紧急状态，宣布战争状态，发布动员令。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«080-PresidentialDomesticPowers»"],"spans":[[0,44],[45,81],[82,94],[95,100],[101,109],[110,116],[117,122]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",81,0,"1","中华人民共和国主席代表中华人民共和国，进行国事活动，接受外国使节；根据全国人民代表大会常务委员会的决定，派遣和召回驻外全权代表，批准和废除同外国缔结的条约和重要协定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions","CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,18],[19,25],[26,32],[33,63],[64,82]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",81,0,"1","中华人民共和国主席代表中华人民共和国，进行国事活动，接受外国使节；根据全国人民代表大会常务委员会的决定，派遣和召回驻外全权代表，批准和废除同外国缔结的条约和重要协定。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.HistoricalCentralInstitutions","CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«081-PresidentialForeignPowers»"],"spans":[[0,18],[19,25],[26,32],[33,63],[64,82]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",82,0,"1","中华人民共和国副主席协助主席工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",82,0,"1","中华人民共和国副主席协助主席工作。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«082-VicePresidentialDuties»"],"spans":[[0,16]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",82,0,"2","中华人民共和国副主席受主席的委托，可以代行主席的部分职权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,16],[17,28]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",82,0,"2","中华人民共和国副主席受主席的委托，可以代行主席的部分职权。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«082-VicePresidentialDuties»"],"spans":[[0,16],[17,28]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",83,0,"1","中华人民共和国主席、副主席行使职权到下届全国人民代表大会选出的主席、副主席就职为止。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,41]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",83,0,"1","中华人民共和国主席、副主席行使职权到下届全国人民代表大会选出的主席、副主席就职为止。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«083-PresidentialContinuance»"],"spans":[[0,41]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"1","中华人民共和国主席缺位的时候，由副主席继任主席的职位。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,14],[15,26]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"1","中华人民共和国主席缺位的时候，由副主席继任主席的职位。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«084-PresidentialVacancies»"],"spans":[[0,14],[15,26]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"2","中华人民共和国副主席缺位的时候，由全国人民代表大会补选。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,15],[16,27]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"2","中华人民共和国副主席缺位的时候，由全国人民代表大会补选。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«084-PresidentialVacancies»"],"spans":[[0,15],[16,27]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"3","中华人民共和国主席、副主席都缺位的时候，由全国人民代表大会补选；在补选以前，由全国人民代表大会常务委员会委员长暂时代理主席职位。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,19],[20,31],[32,37],[38,63]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"3","中华人民共和国主席、副主席都缺位的时候，由全国人民代表大会补选；在补选以前，由全国人民代表大会常务委员会委员长暂时代理主席职位。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency","CnLaw.Semantics.Constitution.«3-StateInstitutions».«084-PresidentialVacancies»"],"spans":[[0,19],[20,31],[32,37],[38,63]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",84,0,"3","在补选以前，由全国人民代表大会常务委员会委员长暂时代理主席职位。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.Presidency"],"spans":[[0,5],[6,31]],"unmappedClauses":[]}
 

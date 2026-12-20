@@ -971,6 +971,10 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«077-DeputySupervis
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«078-CongressLegislativeReservation»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«079-PresidentialElection»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«080-PresidentialDomesticPowers»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«081-PresidentialForeignPowers»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«082-VicePresidentialDuties»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«083-PresidentialContinuance»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«084-PresidentialVacancies»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
