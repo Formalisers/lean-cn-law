@@ -59,7 +59,7 @@ class HistoricalTexts(unittest.TestCase):
         self.assertIn("国家在必要时得设立特别行政区。", render([(31, 1)]))
 
     def test_congress_powers_are_addressed_as_printed_items(self):
-        from render_retained_paragraphs import _congress_powers_segments, render
+        from render_retained_paragraphs import _numbered_congress_segments, render
 
         rendered = render([], [62])
         self.assertIn("| 62, 1 =>", rendered)
@@ -68,19 +68,33 @@ class HistoricalTexts(unittest.TestCase):
         for row in article_evidence(62)["editions"]:
             key, lines = row["edition"], row["paragraphs"]
             with self.subTest(edition=key):
-                introduction, items = _congress_powers_segments(lines, key)
+                introduction, items = _numbered_congress_segments(lines, key, 62)
                 self.assertEqual(lines, [introduction, *items])
                 self.assertEqual([i for i, item in enumerate(items, 1) if item.count("；") > 1], [5, 6])
                 first, rest = items[4].split("；", 1)
                 broken = [introduction, *items[:4], first + "；", rest, *items[5:]]
                 with self.assertRaisesRegex(ValueError, "item coverage"):
-                    _congress_powers_segments(broken, key)
+                    _numbered_congress_segments(broken, key, 62)
                 wrong_number = [introduction, *items[:6], "（八）" + items[6][len("（七）"):], *items[7:]]
                 with self.assertRaisesRegex(ValueError, "malformed printed item 7"):
-                    _congress_powers_segments(wrong_number, key)
+                    _numbered_congress_segments(wrong_number, key, 62)
                 combined = [introduction, *items[:4], items[4] + items[5], *items[5:]]
                 with self.assertRaisesRegex(ValueError, "combined printed item 5"):
-                    _congress_powers_segments(combined, key)
+                    _numbered_congress_segments(combined, key, 62)
+
+    def test_committee_composition_printing_maps_to_four_legal_paragraphs(self):
+        from render_retained_paragraphs import _addressable_editions, render
+
+        original = {row["edition"]: row["paragraphs"] for row in article_evidence(65)["editions"]}
+        for row in _addressable_editions(65):
+            lines = original[row["edition"]]
+            with self.subTest(edition=row["edition"]):
+                self.assertEqual(len(lines), 8)
+                self.assertEqual(row["paragraphs"], ["".join(lines[:5]), *lines[5:]])
+                self.assertNotIn("printed_items", row)
+        rendered = render([], [65])
+        self.assertIn("| 65, 4 =>", rendered)
+        self.assertNotIn("| 65, 5 =>", rendered)
 
     def test_every_current_numbered_article_ends_before_the_next_heading(self):
         text = source("edition", 2018)

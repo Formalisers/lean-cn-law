@@ -54,6 +54,16 @@ def _addressable_editions(article):
             row["printed_items"] = printed
             row["paragraphs"] = [head + "".join(printed)]
             continue
+        if article == 65:
+            # The four unnumbered office lines complete the colon-led sentence.
+            # Preserve all original punctuation; do not invent statutory items.
+            if (len(paragraphs) != 8 or
+                paragraphs[0] != "全国人民代表大会常务委员会由下列人员组成：" or
+                [part[-1:] for part in paragraphs[1:5]] != ["，", "，", "，", "。"] or
+                not all(part.endswith("。") for part in paragraphs[5:])):
+                raise ValueError(f"article 65 malformed composition list in {row['edition']}")
+            row["paragraphs"] = ["".join(paragraphs[:5]), *paragraphs[5:]]
+            continue
         items = [text for text in paragraphs if _ITEM_HEADING.match(text.lstrip())]
         if not items:
             continue
