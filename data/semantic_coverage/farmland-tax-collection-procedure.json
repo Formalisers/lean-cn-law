@@ -1,0 +1,122 @@
+[
+  {
+    "law_id": "cn_05_053",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.collectionAuthority_established_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.collectionAuthority_negated_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "9",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.collectionAuthority_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.occurrenceTiming_established_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.occurrenceTiming_negated_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.occurrenceTiming_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.filingDeadline_established_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.filingDeadline_negated_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.filingDeadline_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.approvalIssuance_established_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.approvalIssuance_negated_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.approvalIssuance_undetermined_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.approvalIssuance_negated_when_otherDocs_negated"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "10",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.approvalIssuance_undetermined_when_all_undetermined"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "14",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.collectionManagementReferral_established_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "14",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.collectionManagementReferral_negated_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "14",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.collectionManagementReferral_undetermined_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "15",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.legalLiability_established_iff"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "15",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.legalLiability_negated_stays"
+  },
+  {
+    "law_id": "cn_05_053",
+    "article": "15",
+    "module": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure",
+    "theorem": "CnLaw.Semantics.Economic.Taxation.FarmlandTaxCollectionProcedure.legalLiability_undetermined_stays"
+  }
+]
