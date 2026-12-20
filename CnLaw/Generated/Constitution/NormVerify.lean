@@ -476,13 +476,13 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",60,0,"2","如果遇到不能进行选举的非常情况，由全国人民代表大会常务委员会以全体组成人员的三分之二以上的多数通过，可以推迟选举，延长本届全国人民代表大会的任期。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»"],"spans":[[0,15],[16,49],[50,56],[57,72]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,33]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»"],"spans":[[0,33]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。如果全国人民代表大会常务委员会认为必要，或者有五分之一以上的全国人民代表大会代表提议，可以临时召集全国人民代表大会会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,33],[34,76],[77,93]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","全国人民代表大会会议每年举行一次，由全国人民代表大会常务委员会召集。如果全国人民代表大会常务委员会认为必要，或者有五分之一以上的全国人民代表大会代表提议，可以临时召集全国人民代表大会会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»"],"spans":[[0,33],[34,76],[77,93]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","如果全国人民代表大会常务委员会认为必要，或者有五分之一以上的全国人民代表大会代表提议，可以临时召集全国人民代表大会会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,42],[43,59]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"1","如果全国人民代表大会常务委员会认为必要，或者有五分之一以上的全国人民代表大会代表提议，可以临时召集全国人民代表大会会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»"],"spans":[[0,42],[43,59]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"2","全国人民代表大会举行会议的时候，选举主席团主持会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress"],"spans":[[0,25]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",61,0,"2","全国人民代表大会举行会议的时候，选举主席团主持会议。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»"],"spans":[[0,25]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1","全国人民代表大会行使下列职权："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers","CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[0,14]],"unmappedClauses":[]}
 

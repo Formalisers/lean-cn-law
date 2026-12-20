@@ -940,6 +940,7 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«058-LegislativePower»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«059-CongressComposition»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«060-CongressTerm»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«061-CongressSessions»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection
 import CnLaw.Semantics.Constitutional.Assembly.ConductDispersal
