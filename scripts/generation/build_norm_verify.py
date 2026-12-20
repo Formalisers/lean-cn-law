@@ -1123,6 +1123,13 @@ def missing_projection_inventory(previous: list[dict], current: list[dict],
             _, paragraph, old_type = ORGANIZATION_ASPECTS[k[-2]]
             if k[4] != paragraph:
                 continue
+        elif (row["owner"] == "CnLawNormVerify.ConstitutionCongressPersonnel"
+              and k == ["cn_01_001", "2018-03-11", 63, 0, "1",
+                        "全国人民代表大会有权罢免下列人员：",
+                        "List CnLaw.Semantics.Constitution.Personnel.Action", "enumeration"]):
+            # The Article 63 introduction now reads the bound removal action.
+            # Only this checked address replaces the retired shared action value.
+            old_type = "List CnLaw.Semantics.Shared.ActionVocabulary.Action"
         else:
             continue
         legacy = key({"key": k[:6] + [old_type, "enumeration"]})

@@ -781,6 +781,22 @@ class NormVerifyAdvisoryTest(unittest.TestCase):
         wrong = dict(a,key=["fixture","v2",1,0,"1","text","T","enumeration"])
         self.assertEqual(len(missing_projection_inventory([a], [wrong], {"Fixture.A"})), 1)
 
+    def test_removal_action_type_migration_only_replaces_the_exact_introduction(self):
+        from generation.build_norm_verify import missing_projection_inventory
+
+        source = ["cn_01_001", "2018-03-11", 63, 0, "1", "全国人民代表大会有权罢免下列人员："]
+        previous = {"owner": "Legacy", "key": source +
+                    ["List CnLaw.Semantics.Shared.ActionVocabulary.Action", "enumeration"]}
+        current = {"owner": "CnLawNormVerify.ConstitutionCongressPersonnel", "key": source +
+                   ["List CnLaw.Semantics.Constitution.Personnel.Action", "enumeration"]}
+        self.assertFalse(missing_projection_inventory([previous], [current], {"Legacy"}))
+        for field, wrong in ((1, "2004-03-14"), (2, 62), (4, "1.1"), (5, "全国人大有权罢免下列人员：")):
+            key = current["key"].copy()
+            key[field] = wrong
+            self.assertTrue(missing_projection_inventory([previous], [dict(current, key=key)], {"Legacy"}))
+        self.assertTrue(missing_projection_inventory([previous, previous], [current], {"Legacy"}))
+        self.assertTrue(missing_projection_inventory([previous], [dict(current, owner="Other")], {"Legacy"}))
+
     def test_article_coverage_selects_primary_changed_articles_and_exact_snapshot(self):
         from generation.build_norm_verify import render_article_coverage
         a = {"declaration": "Fixture.rule", "module":"CnLaw.Semantics.Shared.Fixture",

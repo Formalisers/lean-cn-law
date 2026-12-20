@@ -525,19 +525,23 @@ def NormSemanticsPilot.constitution : CnLawNormVerify.Snapshot :=
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",62,0,"1.9","（九）选举最高人民检察院检察长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Congress","CnLaw.Semantics.Constitution.«3-StateInstitutions».«062-CongressPowers»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,15]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员："],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[0,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员："],"owners":["CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[0,16]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.1","（一）中华人民共和国主席、副主席；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,16]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员：\n（一）中华人民共和国主席、副主席；\n（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；\n（三）中央军事委员会主席和中央军事委员会其他组成人员；\n（四）国家监察委员会主任；\n（五）最高人民法院院长；\n（六）最高人民检察院检察长。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[0,16],[21,30],[31,34],[39,44],[45,48],[49,53],[54,58],[59,65],[66,69],[70,73],[78,87],[88,101],[106,115],[120,128],[133,143]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.2","（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,37]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员：（一）中华人民共和国主席、副主席；（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；（三）中央军事委员会主席和中央军事委员会其他组成人员；（四）国家监察委员会主任；（五）最高人民法院院长；（六）最高人民检察院检察长。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[0,16],[20,29],[30,33],[37,42],[43,46],[47,51],[52,56],[57,63],[64,67],[68,71],[75,84],[85,98],[102,111],[115,123],[127,137]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.3","（三）中央军事委员会主席和中央军事委员会其他组成人员；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,26]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.1","（一）中华人民共和国主席、副主席；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,16]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.4","（四）国家监察委员会主任；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,12]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.2","（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,37]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.5","（五）最高人民法院院长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,11]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.3","（三）中央军事委员会主席和中央军事委员会其他组成人员；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,26]],"unmappedClauses":[]}
 
--- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.6","（六）最高人民检察院检察长。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel"],"spans":[[3,13]],"unmappedClauses":[]}
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.4","（四）国家监察委员会主任；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,12]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.5","（五）最高人民法院院长；"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,11]],"unmappedClauses":[]}
+
+-- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",63,0,"1.6","（六）最高人民检察院检察长。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","CnLaw.Semantics.Constitution.«3-StateInstitutions».«063-CongressRemoval»","CnLawNormVerify.ConstitutionCongressPersonnel"],"spans":[[3,13]],"unmappedClauses":[]}
 
 -- @norm-verify-text-mapping {"key":["cn_01_001","2018-03-11",64,0,"1","宪法的修改，由全国人民代表大会常务委员会或者五分之一以上的全国人民代表大会代表提议，并由全国人民代表大会以全体代表的三分之二以上的多数通过。"],"owners":["CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.LegislativePowers"],"spans":[[0,41],[42,69]],"unmappedClauses":[]}
 
@@ -4873,62 +4877,6 @@ end
     CnLaw.Semantics.Constitution.Congress.electionPresidingActorProjection
     NormSemanticsPilot.constitution)
 
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1.5","（五）最高人民法院院长；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalItem5
-    CnLaw.Semantics.Constitution.Personnel.removalItem5Projection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1.3","（三）中央军事委员会主席和中央军事委员会其他组成人员；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalItem3
-    CnLaw.Semantics.Constitution.Personnel.removalItem3Projection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1.6","（六）最高人民检察院检察长。","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalItem6
-    CnLaw.Semantics.Constitution.Personnel.removalItem6Projection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1.1","（一）中华人民共和国主席、副主席；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalItem1
-    CnLaw.Semantics.Constitution.Personnel.removalItem1Projection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员：","List CnLaw.Semantics.Shared.ActionVocabulary.Action","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalIntroduction
-    CnLaw.Semantics.Constitution.Personnel.removalIntroductionProjection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1.2","（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalItem2
-    CnLaw.Semantics.Constitution.Personnel.removalItem2Projection
-    NormSemanticsPilot.constitution)
-
--- @norm-verify-typed-projection {"owner":"CnLaw.Semantics.Constitution.StateInstitutions.NationalPeopleCongress.Personnel","key":["cn_01_001","2018-03-11",63,0,"1.4","（四）国家监察委员会主任；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
-
-#guard (fun results : List Bool => !results.isEmpty && results.all id)
-  (CnLawNormVerify.enumerationProjectionRegressions
-    CnLaw.Semantics.Constitution.Personnel.removalItem4
-    CnLaw.Semantics.Constitution.Personnel.removalItem4Projection
-    NormSemanticsPilot.constitution)
-
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLaw.Semantics.Constitution.StandingCommitteeTerm.committeeOfficeTypeModelReview
     CnLaw.Semantics.Constitution.StandingCommitteeTerm.committeeOfficeTypeModel
@@ -7537,12 +7485,28 @@ end
     CnLaw.Semantics.Constitution.Personnel.selectionItem9Projection
     NormSemanticsPilot.constitution)
 
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1.5","（五）最高人民法院院长；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalItem5
+    CnLaw.Semantics.Constitution.Personnel.removalItem5Projection
+    NormSemanticsPilot.constitution)
+
 -- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",62,0,"1.8","（八）选举最高人民法院院长；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.Constitution.Personnel.selectionItem8
     CnLaw.Semantics.Constitution.Personnel.selectionItem8Projection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1.3","（三）中央军事委员会主席和中央军事委员会其他组成人员；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalItem3
+    CnLaw.Semantics.Constitution.Personnel.removalItem3Projection
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",62,0,"1.4","（四）选举中华人民共和国主席、副主席；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
@@ -7561,12 +7525,52 @@ end
     CnLaw.Semantics.Constitution.Personnel.selectionItem6Projection
     NormSemanticsPilot.constitution)
 
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1.6","（六）最高人民检察院检察长。","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalItem6
+    CnLaw.Semantics.Constitution.Personnel.removalItem6Projection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1.1","（一）中华人民共和国主席、副主席；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalItem1
+    CnLaw.Semantics.Constitution.Personnel.removalItem1Projection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1","全国人民代表大会有权罢免下列人员：","List CnLaw.Semantics.Constitution.Personnel.Action","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalIntroduction
+    CnLaw.Semantics.Constitution.Personnel.removalIntroductionProjection
+    NormSemanticsPilot.constitution)
+
 -- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",62,0,"1.7","（七）选举国家监察委员会主任；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
 
 #guard (fun results : List Bool => !results.isEmpty && results.all id)
   (CnLawNormVerify.enumerationProjectionRegressions
     CnLaw.Semantics.Constitution.Personnel.selectionItem7
     CnLaw.Semantics.Constitution.Personnel.selectionItem7Projection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1.2","（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalItem2
+    CnLaw.Semantics.Constitution.Personnel.removalItem2Projection
+    NormSemanticsPilot.constitution)
+
+-- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionCongressPersonnel","key":["cn_01_001","2018-03-11",63,0,"1.4","（四）国家监察委员会主任；","List CnLaw.Semantics.Constitution.Personnel.Power","enumeration"]}
+
+#guard (fun results : List Bool => !results.isEmpty && results.all id)
+  (CnLawNormVerify.enumerationProjectionRegressions
+    CnLaw.Semantics.Constitution.Personnel.removalItem4
+    CnLaw.Semantics.Constitution.Personnel.removalItem4Projection
     NormSemanticsPilot.constitution)
 
 -- @norm-verify-typed-projection {"owner":"CnLawNormVerify.ConstitutionLegislativePowers","key":["cn_01_001","2018-03-11",62,0,"1.2","（二）监督宪法的实施；","List CnLaw.Semantics.Constitution.LegislativePowers.Function","enumeration"]}

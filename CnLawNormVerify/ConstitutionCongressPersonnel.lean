@@ -213,4 +213,188 @@ private def selectionItem9Reading : CnLaw.Interpretation.Reading CnLaw.LawSource
     selectionItem9Entries selectionItemRowsMatch (by decide)
     (present := by simp [selectionItem9Entries])
 
+/-! ## 独立核验第六十三条的罢免 -/
+
+private def removalEntries1 : List (String × List Power) :=
+  [("中华人民共和国主席、副主席",[⟨npcOrgId,.remove,.president,none⟩,⟨npcOrgId,.remove,.vicePresident,none⟩])]
+
+private def removalEntries2 : List (String × List Power) :=
+  [("国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长",[⟨npcOrgId,.remove,.premier,none⟩,⟨npcOrgId,.remove,.vicePremier,none⟩,⟨npcOrgId,.remove,.stateCouncillor,none⟩,⟨npcOrgId,.remove,.minister,none⟩,⟨npcOrgId,.remove,.commissionDirector,none⟩,⟨npcOrgId,.remove,.auditorGeneral,none⟩,⟨npcOrgId,.remove,.secretaryGeneral,none⟩])]
+
+private def removalEntries3 : List (String × List Power) :=
+  [("中央军事委员会主席和中央军事委员会其他组成人员",[⟨npcOrgId,.remove,.militaryChair,none⟩,⟨npcOrgId,.remove,.militaryMember,none⟩])]
+
+private def removalEntries4 : List (String × List Power) :=
+  [("国家监察委员会主任",[⟨npcOrgId,.remove,.supervisionDirector,none⟩])]
+
+private def removalEntries5 : List (String × List Power) :=
+  [("最高人民法院院长",[⟨npcOrgId,.remove,.courtPresident,none⟩])]
+
+private def removalEntries6 : List (String × List Power) :=
+  [("最高人民检察院检察长",[⟨npcOrgId,.remove,.procuratorGeneral,none⟩])]
+
+private def removalEntryGroups : List (List (String × List Power)) :=
+  [removalEntries1, removalEntries2, removalEntries3, removalEntries4, removalEntries5, removalEntries6]
+
+private def independentlyReviewedRemovals : List (List Power) :=
+  removalEntryGroups.map (·.flatMap Prod.snd)
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 900000 in
+private theorem removalRowsMatch : independentlyReviewedRemovals = removalItemRoutes := by
+  decide +kernel
+
+/-- 第63条总句的罢免行为与各项对象共同作为解释依据，不把提名路线移入罢免。 -/
+@[legal_model] def removalPowers : CnLaw.LegalModel (List Power) :=
+  ⟨{ removalRouteModelBinding.reading with
+      source := (editionFamily.source .amended2018 63 "1" "全国人民代表大会有权罢免下列人员：")
+      supporting := ⟨removalRouteModelBinding.reading.source,.relatedProvision,"首项明列职务。"⟩ :: removalRouteModelBinding.reading.supporting },
+   removalItemRoutes.flatten⟩
+
+@[legal_model] def removalPowerMapping : CnLaw.LegalModel.EnumerationMapping removalPowers :=
+  { entries := removalEntryGroups.flatten
+    complete := List.Perm.of_eq (by
+      calc
+        _ = independentlyReviewedRemovals.flatten := by decide
+        _ = removalItemRoutes.flatten := congrArg List.flatten removalRowsMatch) }
+
+/-! 罢免术语的解码只处理本条的正式职位记录。 -/
+
+/-- 罢免动作由实际记录提供；候选人名单的提名条件不会迁入罢免。 -/
+@[legal_model] def decodeRemovalRecord (text : String) : Option (List Power) := do
+  let offices ← text.dropPrefix? "罢免"
+  removalPowerMapping.decode offices.toString
+
+
+private def removalReading1 : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := editionFamily.source .amended2018 63 "1.1" "（一）中华人民共和国主席、副主席；"
+  methods := [.literal]
+  conclusion := "本项明列全国人大有权罢免的职务。"
+  scopeNote := "本条未规定提名条件；个案程序另依法核验。"
+  supporting := [⟨removalPowers.reading.source,.relatedProvision,"本条统领句明确罢免主体及动作。"⟩]
+
+@[legal_model] def removalItem1 : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk removalReading1 (removalItemRoutes[0]?.getD [])
+
+@[legal_model] def removalItem1Mapping : EnumerationMapping removalItem1 :=
+  EnumerationMapping.ofProjectedEquality removalReading1 removalItemRoutes (fun rows => rows[0]?.getD [])
+    removalEntries1 removalRowsMatch (by decide) (present := by simp [removalEntries1])
+
+@[norm_projection] def removalItem1Projection : EnumerationProjection removalItem1 :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := decodeRemovalRecord }
+
+
+private def removalReading2 : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := editionFamily.source .amended2018 63 "1.2" "（二）国务院总理、副总理、国务委员、各部部长、各委员会主任、审计长、秘书长；"
+  methods := [.literal]
+  conclusion := "本项明列全国人大有权罢免的职务。"
+  scopeNote := "本条未规定提名条件；个案程序另依法核验。"
+  supporting := [⟨removalPowers.reading.source,.relatedProvision,"本条统领句明确罢免主体及动作。"⟩]
+
+@[legal_model] def removalItem2 : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk removalReading2 (removalItemRoutes[1]?.getD [])
+
+@[legal_model] def removalItem2Mapping : EnumerationMapping removalItem2 :=
+  EnumerationMapping.ofProjectedEquality removalReading2 removalItemRoutes (fun rows => rows[1]?.getD [])
+    removalEntries2 removalRowsMatch (by decide) (present := by simp [removalEntries2])
+
+@[norm_projection] def removalItem2Projection : EnumerationProjection removalItem2 :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := decodeRemovalRecord }
+
+
+private def removalReading3 : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := editionFamily.source .amended2018 63 "1.3" "（三）中央军事委员会主席和中央军事委员会其他组成人员；"
+  methods := [.literal]
+  conclusion := "本项明列全国人大有权罢免的职务。"
+  scopeNote := "本条未规定提名条件；个案程序另依法核验。"
+  supporting := [⟨removalPowers.reading.source,.relatedProvision,"本条统领句明确罢免主体及动作。"⟩]
+
+@[legal_model] def removalItem3 : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk removalReading3 (removalItemRoutes[2]?.getD [])
+
+@[legal_model] def removalItem3Mapping : EnumerationMapping removalItem3 :=
+  EnumerationMapping.ofProjectedEquality removalReading3 removalItemRoutes (fun rows => rows[2]?.getD [])
+    removalEntries3 removalRowsMatch (by decide) (present := by simp [removalEntries3])
+
+@[norm_projection] def removalItem3Projection : EnumerationProjection removalItem3 :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := decodeRemovalRecord }
+
+
+private def removalReading4 : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := editionFamily.source .amended2018 63 "1.4" "（四）国家监察委员会主任；"
+  methods := [.literal]
+  conclusion := "本项明列全国人大有权罢免的职务。"
+  scopeNote := "本条未规定提名条件；个案程序另依法核验。"
+  supporting := [⟨removalPowers.reading.source,.relatedProvision,"本条统领句明确罢免主体及动作。"⟩]
+
+@[legal_model] def removalItem4 : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk removalReading4 (removalItemRoutes[3]?.getD [])
+
+@[legal_model] def removalItem4Mapping : EnumerationMapping removalItem4 :=
+  EnumerationMapping.ofProjectedEquality removalReading4 removalItemRoutes (fun rows => rows[3]?.getD [])
+    removalEntries4 removalRowsMatch (by decide) (present := by simp [removalEntries4])
+
+@[norm_projection] def removalItem4Projection : EnumerationProjection removalItem4 :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := decodeRemovalRecord }
+
+
+private def removalReading5 : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := editionFamily.source .amended2018 63 "1.5" "（五）最高人民法院院长；"
+  methods := [.literal]
+  conclusion := "本项明列全国人大有权罢免的职务。"
+  scopeNote := "本条未规定提名条件；个案程序另依法核验。"
+  supporting := [⟨removalPowers.reading.source,.relatedProvision,"本条统领句明确罢免主体及动作。"⟩]
+
+@[legal_model] def removalItem5 : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk removalReading5 (removalItemRoutes[4]?.getD [])
+
+@[legal_model] def removalItem5Mapping : EnumerationMapping removalItem5 :=
+  EnumerationMapping.ofProjectedEquality removalReading5 removalItemRoutes (fun rows => rows[4]?.getD [])
+    removalEntries5 removalRowsMatch (by decide) (present := by simp [removalEntries5])
+
+@[norm_projection] def removalItem5Projection : EnumerationProjection removalItem5 :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := decodeRemovalRecord }
+
+
+private def removalReading6 : CnLaw.Interpretation.Reading CnLaw.LawSource.SourceText where
+  source := editionFamily.source .amended2018 63 "1.6" "（六）最高人民检察院检察长。"
+  methods := [.literal]
+  conclusion := "本项明列全国人大有权罢免的职务。"
+  scopeNote := "本条未规定提名条件；个案程序另依法核验。"
+  supporting := [⟨removalPowers.reading.source,.relatedProvision,"本条统领句明确罢免主体及动作。"⟩]
+
+@[legal_model] def removalItem6 : CnLaw.LegalModel (List Power) :=
+  CnLaw.LegalModel.mk removalReading6 (removalItemRoutes[5]?.getD [])
+
+@[legal_model] def removalItem6Mapping : EnumerationMapping removalItem6 :=
+  EnumerationMapping.ofProjectedEquality removalReading6 removalItemRoutes (fun rows => rows[5]?.getD [])
+    removalEntries6 removalRowsMatch (by decide) (present := by simp [removalEntries6])
+
+@[norm_projection] def removalItem6Projection : EnumerationProjection removalItem6 :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],auditModelOmissions := true
+    decode := decodeRemovalRecord }
+
+
+/-- 第63条统领句只确认共同的罢免机关及行为，子项对象各自核验。 -/
+@[legal_model] def removalIntroduction : CnLaw.LegalModel (List Action) :=
+  ⟨removalPowers.reading,[CongressRemoval.current.expected.2.2.1]⟩
+
+@[legal_model] def removalIntroductionMapping : EnumerationMapping removalIntroduction :=
+  { entries := [("全国人民代表大会有权罢免下列人员",[.remove])]
+    complete := List.Perm.of_eq (by decide +kernel) }
+
+@[norm_projection] def removalIntroductionProjection : EnumerationProjection removalIntroduction :=
+  { relation := .authority,actor := "全国人民代表大会",prerequisites := [],
+    decode := fun text => removalIntroductionMapping.decode ("全国人民代表大会" ++ text) }
+
+/-! ## 既有解码查询入口 -/
+
+@[legal_model] def removalDecoderBinding :=
+  CnLaw.LegalModel.mk removalRouteModelBinding.reading decodeRemovalRecord
+
 end CnLaw.Semantics.Constitution.Personnel

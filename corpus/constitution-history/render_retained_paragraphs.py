@@ -20,24 +20,28 @@ def plain_sentences(text):
 _ITEM_HEADING = re.compile(r"^[（(][〇零一二三四五六七八九十百两0-9]+[）)]")
 
 
-def _congress_powers_segments(paragraphs, edition):
+def _numbered_congress_segments(paragraphs, edition, article):
     """Locate the printed list by its item markers, preserving internal punctuation."""
-    if not paragraphs or paragraphs[0] != "全国人民代表大会行使下列职权：":
-        raise ValueError("article 62 list introduction missing")
+    intro, base_count = {
+        62: ("全国人民代表大会行使下列职权：", 15),
+        63: ("全国人民代表大会有权罢免下列人员：", 5),
+    }[article]
+    if not paragraphs or paragraphs[0] != intro:
+        raise ValueError(f"article {article} list introduction missing")
     labels = ("一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
               "十一", "十二", "十三", "十四", "十五", "十六")
     items = paragraphs[1:]
-    # Article 41 of the 2018 amendment inserted item seven.
-    expected = 16 if edition == "2018-03-11" else 15
+    # Articles 41 and 42 of the 2018 amendment each inserted one item.
+    expected = base_count + (edition == "2018-03-11")
     if len(items) != expected:
-        raise ValueError("article 62 item coverage incomplete")
+        raise ValueError(f"article {article} item coverage incomplete")
     for ordinal, (label, text) in enumerate(zip(labels, items), 1):
         marker = f"（{label}）"
         tail = "。" if ordinal == len(items) else "；"
         if not text.startswith(marker) or not text.endswith(tail):
-            raise ValueError(f"article 62 malformed printed item {ordinal}")
+            raise ValueError(f"article {article} malformed printed item {ordinal}")
         if re.search(_ITEM_HEADING.pattern.removeprefix("^"), text[len(marker):]):
-            raise ValueError(f"article 62 combined printed item {ordinal}")
+            raise ValueError(f"article {article} combined printed item {ordinal}")
     return paragraphs[0], items
 
 
@@ -45,8 +49,8 @@ def _addressable_editions(article):
     rows = article_evidence(article)["editions"]
     for row in rows:
         paragraphs = row["paragraphs"] or []
-        if article == 62:
-            head, printed = _congress_powers_segments(paragraphs, row["edition"])
+        if article in (62, 63):
+            head, printed = _numbered_congress_segments(paragraphs, row["edition"], article)
             row["printed_items"] = printed
             row["paragraphs"] = [head + "".join(printed)]
             continue
