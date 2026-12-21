@@ -1,7 +1,6 @@
-"""Reject new article-authoring style findings using Lean's parser."""
+"""Reject article-authoring style findings in changed production files."""
 
 import argparse
-from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -29,7 +28,7 @@ def changed_articles(base, head):
         after = git("show", f"{head if base else ''}:{path}").stdout
         before = git("show", f"{base or 'HEAD'}:{path}", check=False).stdout
         if b"formalized_article" in after or b"formalized_article" in before:
-            yield path, before, after
+            yield path, after
 
 
 def rollout_base(base, branch):
@@ -58,19 +57,6 @@ def findings(document):
     return rows
 
 
-def new_findings(base, staged):
-    def identity(row):
-        return row["kind"], row["text"], row.get("scope")
-
-    existing = Counter(map(identity, findings(base)))
-    for row in findings(staged):
-        key = identity(row)
-        if existing[key]:
-            existing[key] -= 1
-        else:
-            yield row
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="compare committed revisions instead of staged changes")
@@ -88,15 +74,13 @@ def main():
     with TemporaryDirectory() as tmp:
         directory = Path(tmp)
         inputs = []
-        for number, (path, base, staged) in enumerate(articles):
-            before = directory / f"{number}-base.lean"
+        for number, (path, staged) in enumerate(articles):
             after = directory / f"{number}-staged.lean"
-            before.write_bytes(base)
             after.write_bytes(staged)
-            inputs.append((path, before, after))
+            inputs.append((path, after))
         manifest = directory / "inputs.txt"
         manifest.write_text(
-            "\n".join(str(file) for _, before, after in inputs for file in (before, after)),
+            "\n".join(str(after) for _, after in inputs),
             encoding="utf-8",
         )
         # A Git hook inherits index and worktree variables. Lake may launch Git
@@ -115,13 +99,13 @@ def main():
         documents = json.loads(output.stdout)
 
     failed = False
-    for path, before, after in inputs:
-        base, staged = documents[str(before)], documents[str(after)]
-        if base["parseError"] or staged["parseError"]:
-            print(f"{path}: cannot parse the baseline or staged article for style audit", file=sys.stderr)
+    for path, after in inputs:
+        staged = documents[str(after)]
+        if staged["parseError"]:
+            print(f"{path}: cannot parse the candidate article for style audit", file=sys.stderr)
             failed = True
             continue
-        for row in new_findings(base, staged):
+        for row in findings(staged):
             first_line = next((line.strip() for line in row["text"].splitlines() if line.strip()), "")
             print(f'{path}:{row["line"]}: {row["kind"]}: {first_line[:130]}', file=sys.stderr)
             failed = True

@@ -29,7 +29,9 @@ private def natureRoles : Bool :=
     target == regime.id && basis.id == m.alliance.id &&
     basis.id.key == "cn.constitution.workerPeasantAlliance" &&
     m.allianceComposition.subject == basis.id &&
-    m.allianceComposition.previous.id == .worker && m.allianceComposition.next.id == .peasant
+    m.allianceComposition.previous.left == basis.id && m.allianceComposition.next.left == basis.id &&
+    m.allianceComposition.previous.right.key == "cn.constitution.art1.worker" &&
+    m.allianceComposition.next.right.key == "cn.constitution.art1.peasant"
 
 private def systemRoles : Bool :=
   let m := system.expected
@@ -42,10 +44,13 @@ private def systemRoles : Bool :=
 private def partyRoles : Bool :=
   let m := party.expected
   let relation := m.feature dateClock
+  let degree := partyLeadership.featureDegree Day dateClock
   m.party.id == ⟨"cn-cpc"⟩ && relation.right.1 == m.party.id &&
     relation.right.2.key == "cn.constitution.art1.partyLeadership" &&
     relation.left.key == "cn.constitution.socialismWithChineseCharacteristics" &&
-    relation.kind == (.superlative, .essential)
+    relation.kind.key == "cn.constitution.art1.essentialFeature" &&
+    degree.left == (relation.left, relation.kind, relation.right) &&
+    degree.right.key == "cn.constitution.art1.highestDegree"
 
 /-- Classification is by the two actor types. Eligibility of a particular
 organization or person belongs to the separate candidate readings. -/

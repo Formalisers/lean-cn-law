@@ -70,7 +70,7 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 
 用 `git config --worktree core.hooksPath .githooks` 启用本工作树的提交检查。若仓库尚未启用工作树配置，先运行 `git config --local extensions.worktreeConfig true`。已有其他提交钩子时，把 `python scripts/verification/check_article_style.py` 接入现有钩子。
 
-检查对照 HEAD 和暂存区中同一文件的 Lean 语法树，拒绝新增的树外声明、句首 `value` 中手拼模型的 `let` 和无直接绑定或已核继承的词叶。结构词可以通过实际父关系承载。既有待核项可以原样保留，删去后再次加入会被拦截。合并 CI 调用同一检查器，对照目标分支与候选合并提交。首次引入规则的 PR 对照启用规则前的提交。查询是否实际使用绑定，仍由同文错挂和对应查询的独立回归验证。
+本地检查用 HEAD 找出暂存区改动的正式条文，逐个用 Lean 解析候选文件。被修改的整个文件都要修正树外声明、句首 `value` 中手拼模型的 `let`、无直接绑定或已核继承的词叶等问题。结构词可以通过实际父关系承载。CI 使用同一检查器，以合并目标确定改动文件。首次引入规则的 PR 用启用规则前的提交确定范围。未改动的文件不在此次检查范围内。查询是否实际使用绑定，仍由同文错挂和对应查询的独立回归验证。
 
 ## 作者入口盘点
 

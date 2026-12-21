@@ -266,10 +266,14 @@ example : (stateNature.workers Int).id =
 -- AI: The short names in this sentence resolve to the original typed bindings.
 example : stateNature.workerClassKind =
     GroupClaims.classification stateNature.workers `socialClass := rfl
-example : stateNature.workerClassLiteral =
-    GroupClaims.membershipFromStatus stateNature.workers
-      stateNature.workerPersonKind
-      stateNature.workerStatus.id := rfl
+example (Instant : Type) (records : List (TemporalRelation Instant CnLaw.Objects.PersonId Unit CnLaw.Objects.ObjectId))
+    (applies : ConceptReading → Instant → Bool) :
+    stateNature.workerClassLiteral Instant records applies =
+      fun hasKindAt belongsAt =>
+        GroupClaims.membershipFromStatus stateNature.workers stateNature.workerPersonKind
+          stateNature.workerStatus Instant CnLaw.Objects.PersonId hasKindAt
+          (fun instant person status =>
+            TemporalRelation.uniqueTruthAt records applies person () status instant = some true) belongsAt := rfl
 #guard (firstClauseWords.filter fun w => w.text == "的").length == 3
 #guard ((firstClauseWords.filter fun w => w.text == "的").map (·.explanation)).eraseDups.length == 3
 #guard (firstClauseWords.find? fun w => w.text == "。").any

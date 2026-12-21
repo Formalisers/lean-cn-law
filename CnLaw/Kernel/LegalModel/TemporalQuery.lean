@@ -298,6 +298,14 @@ structure TemporalRelation (Instant Left Kind Right : Type) (Source : Type := So
   basis : PropertyBasis Source
   affirmed : Bool := true
 
+/-- Bind an interpreted relation to the registered source window at the caller's instant. -/
+def TemporalRelation.during (window : TemporalValidity.ProvisionWindow)
+    (clock : TemporalValidity.EditionClock Instant) (reading : ConceptReading)
+    (left : Left) (kind : Kind) (right : Right) :
+    TemporalRelation Instant Left Kind Right :=
+  ⟨left, kind, right, ⟨fun instant => window.statusAtInstant clock instant == .inForce⟩,
+    .interpreted reading, true⟩
+
 def TemporalRelation.withLegalClock (relation : TemporalRelation TemporalValidity.Day Left Kind Right Source)
     (clock : TemporalValidity.EditionClock Instant) : TemporalRelation Instant Left Kind Right Source :=
   ⟨relation.left, relation.kind, relation.right,

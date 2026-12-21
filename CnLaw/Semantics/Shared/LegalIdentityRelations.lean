@@ -1,14 +1,14 @@
-import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
+import CnLaw.Kernel.ActorIdentityEvidence
 
 namespace CnLaw.Semantics.Shared.LegalIdentityRelations
 
-@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.PersonStatusKind (since := "2026-05-22")]
-abbrev PersonStatusKind := CnLaw.Semantics.Constitution.GeneralPrinciple.PersonStatusKind
-
-@[deprecated CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalPersonStatus (since := "2026-05-22")]
-abbrev TemporalPersonStatus := CnLaw.Semantics.Constitution.GeneralPrinciple.TemporalPersonStatus
-
 open CnLaw.LegalModel CnLaw.Organization CnLaw.Objects
+
+inductive PersonStatusKind where
+  | worker | peasant
+  deriving DecidableEq
+
+abbrev TemporalPersonStatus := TemporalConcept PersonStatusKind
 
 /-- 身份证据关联人与身份类别，不单独证明其与群体的参与关系。 -/
 @[deprecated "Use TemporalRelation for the selected identity evidence." (since := "2026-12-21")]
@@ -21,6 +21,9 @@ def TemporalPersonStatus.statusAt (status : TemporalPersonStatus)
     (readingApplies : ConceptReading → Instant → Bool)
     (person : PersonId) (instant : Instant) : FactStatus :=
   identityFactStatus (TemporalRelation.uniqueTruthAt records readingApplies person () status.id instant)
+
+attribute [deprecated "Use an ObjectId in dated identity evidence." (since := "2026-12-21")] PersonStatusKind
+attribute [deprecated "Use a TemporalRelation with the person and the identity property." (since := "2026-12-21")] TemporalPersonStatus
 
 -- 合成回归数据，不断言任何现实身份或国籍。
 example :
