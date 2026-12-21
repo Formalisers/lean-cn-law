@@ -40,7 +40,7 @@ def membershipFromStatus (group : (Time : Type) → TemporalConcept Group)
 
 /-- A membership reading from independent category and dated status evidence.
 The proposition retains both premises for the same object and instant. -/
-def membershipFromDatedStatus
+def membershipIfCategoryAndStatus
     (group : (Time : Type) → TemporalConcept ObjectId)
     (category status : ObjectId) (Instant : Type)
     (records : List (TemporalObjectRelation Instant ObjectId

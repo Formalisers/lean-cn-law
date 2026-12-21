@@ -102,7 +102,7 @@ formalized_article article1
                                     ``stateNature.workerPersonKind]
                                   proposal := "必要条件：要认定某个对象属于这个社会阶级，须先有依据认定该对象是人。" } =>
                               model_phrase workerClassLiteral :=
-                                (CnLaw.Syntax.GroupClaims.membershipFromDatedStatus
+                                (CnLaw.Syntax.GroupClaims.membershipIfCategoryAndStatus
                                   workers workerPersonKind workerStatus)
                               , { parallelRole := some .inference
                                   sourceNodes := [
