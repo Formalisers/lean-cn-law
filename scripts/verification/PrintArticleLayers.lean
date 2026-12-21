@@ -85,6 +85,11 @@ private partial def bareLeaves (f : FileMap) (s : Syntax)
           Json.mkObj [("from", toJson first), ("through", toJson last)]))]]
   if s.isOfKind `CnLaw.Syntax.articleWrittenLeaf then
     finding s[1].getId.toString (s[2].isStrLit?.getD "") "spelling-only"
+  else if s.isOfKind `CnLaw.Syntax.articleWindowedLeaf then
+    match (⟨s⟩ : TSyntax `articleIndentedLine) with
+    | `(articleIndentedLine| | $tag:ident $word:str $[. $_:ident]? $_:articleNodeWindow $[=> $body:term]?) =>
+      if body.isNone then finding tag.getId.toString word.getString "windowed-spelling-only" else []
+    | _ => []
   else if s.isOfKind `CnLaw.Syntax.articleWrittenFieldsLeaf then
     match (⟨s⟩ : TSyntax `articleIndentedLine) with
     | `(articleIndentedLine| | $tag:ident $word:str $[. $_:ident]? , { $fields:structInstField,* }) =>
@@ -111,13 +116,37 @@ private partial def scopedCommandBody (command : Syntax) : Syntax :=
   if command.isOfKind `Lean.Parser.Command.in then scopedCommandBody command[2]
   else command
 
-private def articleLayers (env : Environment) (path : String) : IO (List Json) := do
+private def styleFinding (f : FileMap) (kind : String) (s : Syntax) : Json :=
+  let position := f.toPosition (s.getPos?.getD ⟨0⟩)
+  Json.mkObj [("line", toJson position.line), ("kind", toJson kind),
+    ("text", toJson (s.reprint.getD "").trimAscii.toString)]
+
+private partial def usesLet (s : Syntax) : Bool :=
+  s.isOfKind `Lean.Parser.Term.let || s.getArgs.any usesLet
+
+private partial def manualSentenceValues (f : FileMap) (s : Syntax) : List Json :=
+  if s.isOfKind `CnLaw.Syntax.articleDeclaredSourceModel then
+    match (⟨s[6]⟩ : TSyntax `term) with
+    | `(($body:term)) => scan body.raw
+    | _ => scan s[6]
+  else s.getArgs.toList.flatMap (manualSentenceValues f)
+where
+  scan (s : Syntax) : List Json :=
+    match (⟨s⟩ : TSyntax `Lean.Parser.Term.structInstField) with
+    | `(Lean.Parser.Term.structInstField| $name:ident := $rhs:term) =>
+      if name.getId == `value && usesLet rhs.raw then
+        [styleFinding f "hand-built sentence value" s]
+      else []
+    | _ => s.getArgs.toList.flatMap scan
+
+private def articleLayers (env : Environment) (path : String) (includeStyle : Bool) : IO Json := do
   let input ← IO.FS.readFile path
   let context := Parser.mkInputContext input path
   let (_, initial, messages) ← Parser.parseHeader context
   let mut state := initial
   let mut messages := messages
   let mut result := []
+  let mut style := []
   repeat
     let (command, next, log) := Parser.parseCommand context { env, options := {} } state messages
     if Parser.isTerminalCommand command then break
@@ -126,12 +155,18 @@ private def articleLayers (env : Environment) (path : String) : IO (List Json) :
     let command := scopedCommandBody command
     if command.isOfKind `CnLaw.Syntax.formalizedArticleCmd then
       let lines := layers context.fileMap command
+      if includeStyle then style := (manualSentenceValues context.fileMap command).reverse ++ style
       let start := (context.fileMap.toPosition (command.getPos?.getD ⟨0⟩)).line
       let stop := (context.fileMap.toPosition (command.getTailPos?.getD ⟨0⟩)).line
       result := Json.mkObj [("article", toJson command[1].getId.toString),
         ("start", toJson start), ("end", toJson stop),
         ("layers", toJson lines), ("bareLeaves", toJson (bareLeaves context.fileMap command))] :: result
-  return result.reverse
+    else if includeStyle && command.isOfKind `Lean.Parser.Command.declaration then
+      style := styleFinding context.fileMap "declaration outside formalized_article" command :: style
+  if includeStyle then
+    return Json.mkObj [("articles", toJson result.reverse), ("style", toJson style.reverse),
+      ("parseError", toJson messages.hasErrors)]
+  return toJson result.reverse
 
 elab "#articleLayers" : command => do
   let some manifest ← IO.getEnv "CNLAW_ARTICLE_LAYER_INPUT" |
@@ -140,9 +175,9 @@ elab "#articleLayers" : command => do
     let path := if line.endsWith "\r" then (line.dropEnd 1).toString else line
     if path.isEmpty then none else some path
   let env ← getEnv
+  let includeStyle := (← IO.getEnv "CNLAW_ARTICLE_STYLE") == some "1"
   let results ← paths.mapM fun path => do
-    let layers ← articleLayers env path
-    return (path, toJson layers)
+    return (path, ← articleLayers env path includeStyle)
   liftIO <| IO.println (Json.mkObj results).compress
 
 #articleLayers

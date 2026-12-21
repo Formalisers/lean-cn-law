@@ -66,6 +66,12 @@ python3 scripts/verification/embedded_article_tests.py CnLaw/Semantics/Constitut
 先核 `selectionStatus`，再读 `selectedDefinition`。版次唯一也可能只有沿用窗口，`locationStatus` 为 `unrecorded` 时回查该版档案，不把首版条号当作本版出处。声明沿用不证明解释当然适用。跨声明的拆分、合并须另查两版正式树和独立回归，不能按同名归并。
 
 
+## 本地提交检查
+
+用 `git config --worktree core.hooksPath .githooks` 启用本工作树的提交检查。若仓库尚未启用工作树配置，先运行 `git config --local extensions.worktreeConfig true`。已有其他提交钩子时，把 `python scripts/verification/check_article_style.py` 接入现有钩子。
+
+检查对照 HEAD 和暂存区中同一文件的 Lean 语法树，拒绝新增的树外声明、句首 `value` 中手拼模型的 `let` 和无直接绑定或已核继承的词叶。结构词可以通过实际父关系承载。既有待核项可以原样保留，删去后再次加入会被拦截。合并 CI 调用同一检查器，对照目标分支与候选合并提交。首次引入规则的 PR 对照启用规则前的提交。查询是否实际使用绑定，仍由同文错挂和对应查询的独立回归验证。
+
 ## 作者入口盘点
 
 按 [条文语法](../../../CnLaw/Syntax/Article.lean)、[版别登记](../../../CnLaw/Syntax/EditionRegistry.lean) 和[旧句入口](../../../CnLaw/Syntax/Sentence.lean) 核对。词和短语已经共用一个窗口语法及选版入口。两者都可以只写 `through`，省略的起点取所属句的首版。句级或条级的出现范围由其上层约束，法源地址由 `source` 独立登记。
