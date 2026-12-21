@@ -15,8 +15,8 @@ formalized_article exampleArticle retained_from .enacted2020 where
     | NOUN "机关"
     | VERB "登记"
     | NOUN "事项" =>
-        model_word root_field subject : ObjectId := ⟨"example.item"⟩ =>
-          { explanation := "登记所指事项，不断言该行为已经发生。", value := .term subject }
+        (model root_field subject := (⟨"example.item"⟩ : ObjectId) =>
+          { explanation := "登记所指事项，不断言该行为已经发生。" })
     | PUNCT "。"
 
 #guard registration.model.quotation == "机关登记事项。"
