@@ -1,0 +1,32 @@
+[
+  {
+    "law_id": "cn_03_021",
+    "article": "22",
+    "module": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence.eligible_negated_iff"
+  },
+  {
+    "law_id": "cn_03_021",
+    "article": "22",
+    "module": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence.eligible_undetermined_iff"
+  },
+  {
+    "law_id": "cn_03_021",
+    "article": "30",
+    "module": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence.thresholds_shape"
+  },
+  {
+    "law_id": "cn_03_021",
+    "article": "30",
+    "module": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence.thresholds_none_iff"
+  },
+  {
+    "law_id": "cn_03_021",
+    "article": "30",
+    "module": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence",
+    "theorem": "CnLaw.Semantics.CivilCommercial.Cooperative.MemberVotingEvidence.thresholds_false_iff"
+  }
+]
