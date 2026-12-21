@@ -38,23 +38,37 @@ def membershipFromStatus (group : (Time : Type) → TemporalConcept Group)
   hasKindAt instant identity kind →
     hasStatusAt instant identity status → membership group Time Identity belongsAt instant identity
 
-/-- A membership reading from independent category and dated status evidence.
-The proposition retains both premises for the same object and instant. -/
+/-- A relation vocabulary and independent observations for one query instant. -/
+structure EvidenceAt (Instant : Type) where
+  instant : Instant
+  definitions : List (TemporalObject Instant ObjectId ObjectId Bool CnLaw.LawSource.SourceText)
+  records : List (TemporalObjectRelation Instant ObjectId (Option ObjectId)
+    ObjectId ObjectId Bool CnLaw.LawSource.SourceText)
+  readingApplies : ConceptReading → Instant → Bool
+
+/-- Resolve the dated relation meaning before consulting its role-bound evidence. -/
+def EvidenceAt.answer (evidence : EvidenceAt Instant) (key : ObjectId)
+    (roles : List (ObjectId × ObjectId)) : Option Bool := do
+  let [_] := (evidence.definitions.filter (·.id == key)).flatMap
+    fun definition => definition.meaningsAt evidence.readingApplies evidence.instant | none
+  TemporalObjectRelation.uniqueAttributeAtFor evidence.records roles
+    evidence.readingApplies key evidence.instant
+
+/-- The short form expresses affirmative evidence. Unknown and negative
+answers remain distinguishable through `EvidenceAt.answer`. -/
+scoped notation:50 evidence " ⊩[" key "] " roles =>
+  EvidenceAt.answer evidence key roles = some true
+
+/-- A membership reading using three distinct relations at the same instant. -/
 def membershipIfCategoryAndStatus
     (group : (Time : Type) → TemporalConcept ObjectId)
-    (category status : ObjectId) (Instant : Type)
-    (records : List (TemporalObjectRelation Instant ObjectId
-      (Option ObjectId) ObjectId ObjectId
-      Bool CnLaw.LawSource.SourceText))
-    (readingApplies : ConceptReading → Instant → Bool)
-    (holdsAt : Instant → ObjectId → ObjectId →
-      ObjectId → Prop) :=
-  membershipFromStatus group category status Instant ObjectId
-    (fun instant object kind => holdsAt instant object ⟨"relation.classification"⟩ kind)
-    (fun instant object key =>
-      TemporalObjectRelation.uniqueAttributeAtFor records
-        [(⟨"role.holder"⟩, object)] readingApplies key instant = some true)
-    (fun instant object target => holdsAt instant object ⟨"relation.membership"⟩ target)
+    (category status : ObjectId) (Instant : Type) (evidence : EvidenceAt Instant)
+    (object : ObjectId) : Prop :=
+  (evidence ⊩[⟨"relation.classification"⟩]
+    [(⟨"role.subject"⟩, object), (⟨"role.category"⟩, category)]) →
+  (evidence ⊩[status] [(⟨"role.holder"⟩, object)]) →
+  (evidence ⊩[⟨"relation.membership"⟩]
+    [(⟨"role.member"⟩, object), (⟨"role.group"⟩, (group Instant).id)])
 
 end GroupClaims
 

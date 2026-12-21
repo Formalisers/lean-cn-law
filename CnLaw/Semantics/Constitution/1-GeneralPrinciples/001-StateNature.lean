@@ -817,12 +817,32 @@ example : stateNature.allianceComposition.previous.right = stateNature.workerSta
 example : stateNature.allianceComposition.next.right = stateNature.peasantStatus := rfl
 example : stateNature.workerStatus ≠ stateNature.peasantStatus := by decide
 
--- The authored rule selects separate classification and membership relations.
-example (holdsAt : Bool → ObjectId → ObjectId → ObjectId → Prop) (instant : Bool) (object : ObjectId) :
-    stateNature.workerClassLiteral Bool [] (fun _ _ => true) holdsAt instant object =
-      (holdsAt instant object ⟨"relation.classification"⟩ stateNature.workerPersonKind →
-        (none : Option Bool) = some true →
-        holdsAt instant object ⟨"relation.membership"⟩ (stateNature.workers Bool).id) := rfl
+-- Different relation concepts use the same role-based notation at one instant.
+open scoped CnLaw.Syntax.GroupClaims in
+example (atInstant : GroupClaims.EvidenceAt Bool) (object : ObjectId) :
+    stateNature.workerClassLiteral Bool atInstant object =
+      ((atInstant ⊩[⟨"relation.classification"⟩]
+        [(⟨"role.subject"⟩, object), (⟨"role.category"⟩, stateNature.workerPersonKind)]) →
+       (atInstant ⊩[stateNature.workerStatus] [(⟨"role.holder"⟩, object)]) →
+       (atInstant ⊩[⟨"relation.membership"⟩]
+        [(⟨"role.member"⟩, object), (⟨"role.group"⟩, (stateNature.workers Bool).id)])) := rfl
+
+-- No relation meaning, or more than one selected meaning, leaves the answer unknown.
+#guard
+  let object : ObjectId := ⟨"fixture.worker"⟩
+  let kind : ObjectId := ⟨"relation.classification"⟩
+  let holder : ObjectId := ⟨"role.subject"⟩
+  let reading := (stateNature.model Day).reading
+  let recordId : ObjectId := ⟨"fixture.classification"⟩
+  let observed : TemporalObjectRelation Bool ObjectId (Option ObjectId) ObjectId ObjectId Bool LawSource.SourceText :=
+    ⟨fun role => if role == holder then some object else none,
+      ⟨recordId, [], [⟨recordId, kind, true, ⟨id⟩, .recorded reading.source⟩]⟩⟩
+  let evidence : GroupClaims.EvidenceAt Bool := ⟨true, [⟨kind, [reading], []⟩], [observed], fun _ i => i⟩
+  evidence.answer kind [(holder, object)] == some true &&
+    ({ evidence with instant := false }).answer kind [(holder, object)] == none &&
+    ({ evidence with definitions := [] }).answer kind [(holder, object)] == none &&
+    ({ evidence with definitions := [⟨kind, [reading, reading], []⟩] }).answer kind [(holder, object)] == none &&
+    evidence.answer kind [(holder, ⟨"fixture.other"⟩)] == none
 
 -- Worker evidence belongs to one person, identity and instant.
 #guard
