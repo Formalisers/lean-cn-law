@@ -703,6 +703,11 @@ private def rows := article1.reviewProjection.sentences
 
 #guard (⟨"property.degree"⟩ : ObjectId).under ⟨"property"⟩
 #guard !(⟨"property.degree"⟩ : ObjectId).under ⟨"prop"⟩
+#guard (⟨"property.01"⟩ : ObjectId).path? == some (Lean.Name.str `property "01")
+#guard decide ((⟨"property.01"⟩ : ObjectId) ≠ ⟨"property.1"⟩)
+#guard ["", ".degree", "degree.", "property..degree", "行政.集体", "cn-prc", "property.01"].all
+  (fun key => (⟨key⟩ : ObjectId).key == key)
+#guard !(⟨"property..degree"⟩ : ObjectId).under ⟨"property"⟩
 #guard (⟨"property..degree"⟩ : ObjectId).path?.isNone
 #guard stateNature.subject.objectId.key == "cn-prc"
 
