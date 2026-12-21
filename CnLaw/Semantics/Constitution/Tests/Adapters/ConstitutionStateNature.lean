@@ -44,13 +44,17 @@ private def systemRoles : Bool :=
 private def partyRoles : Bool :=
   let m := party.expected
   let relation := m.feature dateClock
-  let degree := partyLeadership.featureDegree Day dateClock
-  m.party.id == ⟨"cn-cpc"⟩ && relation.right.1 == m.party.id &&
-    relation.right.2.key == "cn.constitution.art1.partyLeadership" &&
-    relation.left.key == "cn.constitution.socialismWithChineseCharacteristics" &&
-    relation.kind.key == "cn.constitution.art1.essentialFeature" &&
-    degree.left == (relation.left, relation.kind, relation.right) &&
-    degree.right.key == "cn.constitution.art1.highestDegree"
+  let expected : List (ObjectId × ObjectId) := [
+    (⟨"role.subject"⟩, ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩),
+    (⟨"role.actor"⟩, ⟨"cn-cpc"⟩),
+    (⟨"role.action"⟩, ⟨"cn.constitution.art1.partyLeadership"⟩)]
+  let supported : CnLaw.LegalModel.ConceptReading → Day → Bool := fun reading day =>
+    reading.source == party.reading.source && day == 20180311
+  m.party.id == ⟨"cn-cpc"⟩ && relation.matchesRoles expected &&
+    relation.history.uniqueAttributeAt supported (⟨"property.feature-kind"⟩)
+      20180311 == some ⟨"cn.constitution.art1.essentialFeature"⟩ &&
+    partyLeadership.featureDegree Day dateClock expected supported 20180311 ==
+      some ⟨"cn.constitution.art1.highestDegree"⟩
 
 /-- Classification is by the two actor types. Eligibility of a particular
 organization or person belongs to the separate candidate readings. -/

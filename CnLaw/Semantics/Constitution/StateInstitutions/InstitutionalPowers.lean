@@ -21,6 +21,24 @@ import CnLaw.Semantics.Constitutional.Legislation.Conflict
 再交既有权限内核判断事项、期限及地域。授权记录缺失、重号或请求机关错误时，不凭兜底产生权力。
 本文件证明三类区分：立法机关范围、同机关不同解释事项以及缺授权不得认定。
 -/
+namespace CnLaw.Semantics.Constitution.LocalOrgans
+open CnLaw CnLaw.Syntax CnLaw.Organization CnLaw.Objects
+open CnLaw.Semantics.Constitution.GeneralPrinciple (establishSpecialRegion prescribeSpecialRegionSystem)
+
+/-- 旧投影所用首款读法由两个已核实的原文句子组成。 -/
+@[legal_model] def specialRegion : LegalModel (List Unit) :=
+  ⟨{ source := editionFamily.source .amended2018 31 "1"
+       (establishSpecialRegion.model.quotation ++ prescribeSpecialRegionSystem.model.quotation)
+     methods := [.literal]
+     conclusion := "可在必要时设立特别行政区，区内制度由全国人大以法律规定。"
+     scopeNote := "不将普通行政区的层级和权限默认适用于特别行政区。" },
+   [establishSpecialRegion.region]⟩
+
+@[legal_model] def specialRegionMapping : LegalModel.EnumerationMapping specialRegion :=
+  { entries := [("特别行政区",[establishSpecialRegion.region])] }
+
+end CnLaw.Semantics.Constitution.LocalOrgans
+
 namespace CnLaw.Semantics.Constitution
 
 open CnLaw CnLaw.Organization CnLaw.Semantics.OrganizationAuthority

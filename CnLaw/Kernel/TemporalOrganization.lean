@@ -1,4 +1,5 @@
 import CnLaw.Kernel.Organization
+import CnLaw.Kernel.Objects
 import CnLaw.Kernel.LegalModel.TemporalQuery
 import Lean
 
@@ -9,6 +10,10 @@ open CnLaw.LegalModel
 structure TemporalOrganization where
   id : OrgId
   deriving DecidableEq
+
+/-- Preserve the published organization key at the boundary to neutral object relations. -/
+def TemporalOrganization.objectId (organization : TemporalOrganization) : CnLaw.Objects.ObjectId :=
+  ⟨organization.id.key⟩
 
 /-- AI: Register the exact discovery spelling once, at the shared identity.
 It is not evidence about the legal history of the organization's name. -/

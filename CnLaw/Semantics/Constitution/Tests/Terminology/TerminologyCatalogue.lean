@@ -210,8 +210,9 @@ private def renamedSyntax := (Article.projectForReview renamedArticle
   actualSyntax.any fun row => row.key == candidate.key && row.source == candidate.source
 
 example {Instant : Type} (clock : CnLaw.TemporalValidity.EditionClock Instant) :
-    (partyLeadership.feature Instant clock).right.1 =
-      partyLeadership.party.id := rfl
+    (partyLeadership.feature Instant clock).participants
+      (⟨"role.actor"⟩) =
+        some partyLeadership.party.objectId := rfl
 
 set_option linter.deprecated false in
 example : CnLaw.Semantics.Shared.StateOrganizations.PRC =
@@ -245,7 +246,7 @@ private abbrev firstClauseWords := stateNature.components
   fun word => match word.value with
   | .term _ => some word.text
   | _ => none) == ["阶级", "联盟"]
-example : stateNature.workerClassHead = `socialClass := rfl
+example : stateNature.workerClassHead.key = "category.social-class" := rfl
 example : stateNature.allianceHead = (stateNature.alliance Unit).id := rfl
 example : (stateNature.alliance Unit).id.key =
     "cn.constitution.workerPeasantAlliance" := rfl
@@ -265,15 +266,8 @@ example : (stateNature.workers Int).id =
 
 -- AI: The short names in this sentence resolve to the original typed bindings.
 example : stateNature.workerClassKind =
-    GroupClaims.classification stateNature.workers `socialClass := rfl
-example (Instant : Type) (records : List (TemporalRelation Instant CnLaw.Objects.PersonId Unit CnLaw.Objects.ObjectId))
-    (applies : ConceptReading → Instant → Bool) :
-    stateNature.workerClassLiteral Instant records applies =
-      fun hasKindAt belongsAt =>
-        GroupClaims.membershipFromStatus stateNature.workers stateNature.workerPersonKind
-          stateNature.workerStatus Instant CnLaw.Objects.PersonId hasKindAt
-          (fun instant person status =>
-            TemporalRelation.uniqueTruthAt records applies person () status instant = some true) belongsAt := rfl
+    GroupClaims.classification stateNature.workers (⟨"category.social-class"⟩ : CnLaw.Objects.ObjectId) := rfl
+example : stateNature.workerPersonKind.key = "category.person" := rfl
 #guard (firstClauseWords.filter fun w => w.text == "的").length == 3
 #guard ((firstClauseWords.filter fun w => w.text == "的").map (·.explanation)).eraseDups.length == 3
 #guard (firstClauseWords.find? fun w => w.text == "。").any
@@ -526,15 +520,16 @@ example : (stateNature.model CnLaw.TemporalValidity.Day).expected.leading.id ≠
     partyLeadership.leading.id := by decide
 
 example {Instant : Type} (clock : CnLaw.TemporalValidity.EditionClock Instant) :
-    (partyLeadership.feature Instant clock).right.2 =
-      partyLeadership.leading.id := rfl
+    (partyLeadership.feature Instant clock).participants
+      (⟨"role.action"⟩) = some partyLeadership.leading.id := rfl
 
 -- The fact instant is not itself a calendar day; only the source window uses one.
 #guard
   let clock : CnLaw.TemporalValidity.EditionClock Bool :=
     ⟨fun after => if after then 20180311 else 20180310⟩
-  let feature := partyLeadership.feature Bool clock
-  !feature.period.contains false && feature.period.contains true
+  let degree := partyLeadership.featureDegree Bool clock
+    [(⟨"role.actor"⟩, partyLeadership.party.objectId)] (fun _ _ => true)
+  (degree false).isNone && degree true == some partyLeadership.degree
 
 #guard ((Terminology.lookup terminology_index "领导").map fun (entry, _) => entry.term).eraseDups.length == 2
 

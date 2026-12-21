@@ -17,7 +17,7 @@ open CnLaw.Interpretation (Candidate)
 open CnLaw.Semantics.Shared.LegalIdentityRelations
 
 open CnLaw.LegalModel
-open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination)
+open CnLaw.Objects (ObjectId PersonId PropertyAttribution PropertyCoordination TemporalObjectRelation)
 
 open CnLaw.TemporalValidity (Day ProvisionWindow dateClock)
 
@@ -70,16 +70,14 @@ formalized_article article1
                       | NOUN .adjunction
                         | NOUN "工" =>
                             model_word workerStatus : ObjectId := ⟨"cn.constitution.art1.worker"⟩ =>
-                                { explanation := "给出工人身份的限定，不仅凭该字断言任何人的身份。"
-                                  value := .term workerStatus }
+                                { explanation := "给出工人身份的限定，不仅凭该字断言任何人的身份。" }
                         | NOUN "人" =>
-                            model_word workerPersonKind : Lean.Name := `person =>
+                            model_word workerPersonKind : ObjectId := ⟨"category.person"⟩ =>
                                 { explanation := "给出文义判断中的人的类别条件。" }
                         , { description := "「工人」作为定语，内部的「工」给出身份限定，「人」给出对象类别条件。" }
                       | NOUN "阶级" =>
-                          model_word workerClassHead : Lean.Name := `socialClass =>
-                            { explanation := "是社会阶级类别；「工人」限定它，不凭词形认定成员。",
-                              value := .term workerClassHead }
+                          model_word workerClassHead : ObjectId := ⟨"category.social-class"⟩ =>
+                            { explanation := "是社会阶级类别；「工人」限定它，不凭词形认定成员。" }
                       , { description :=
                             "「工人」修饰「阶级」。四项是并行判断，不是四选一。" ++
                             "前三项是相对稳定的背景；第四项是成员判定的文义解释，若有替代读法，只与第四项比较。"
@@ -104,14 +102,8 @@ formalized_article article1
                                     ``stateNature.workerPersonKind]
                                   proposal := "必要条件：要认定某个对象属于这个社会阶级，须先有依据认定该对象是人。" } =>
                               model_phrase workerClassLiteral :=
-                                (fun (Instant : Type)
-                                  (records : List (TemporalRelation Instant PersonId Unit ObjectId))
-                                  (readingApplies : ConceptReading → Instant → Bool) hasKindAt belongsAt =>
-                                    CnLaw.Syntax.GroupClaims.membershipFromStatus
-                                      workers workerPersonKind workerStatus Instant PersonId hasKindAt
-                                      (fun instant person status =>
-                                        TemporalRelation.uniqueTruthAt records readingApplies
-                                          person () status instant = some true) belongsAt)
+                                (CnLaw.Syntax.GroupClaims.membershipFromDatedStatus
+                                  workers workerPersonKind workerStatus)
                               , { parallelRole := some .inference
                                   sourceNodes := [
                                     ``stateNature.workerPersonKind,
@@ -124,7 +116,6 @@ formalized_article article1
                           ⟨⟨"cn.constitution.art1.workerLeadership"⟩,
                             stateNature.reading.retained⟩ =>
                           { explanation := "在本款定义工人阶级领导这一动作；具体关系和适用时点按本款核对。"
-                            value := .term leading
                             scopeFacets := [⟨"动作范围", "限于工人阶级的领导，不直接认定某机关或个人有具体权限。"⟩] }
                     | PART "的" []
                         , { explanation := "把工人阶级领导接到人民民主专政。"
@@ -153,13 +144,11 @@ formalized_article article1
                         | NOUN "农" .conj =>
                             model_word peasantStatus : ObjectId := ⟨"cn.constitution.art1.peasant"⟩ =>
                                 { explanation := "指农民，复用时变个人身份；本款不规定具体认定标准。"
-                                  value := .term peasantStatus
                                   scopeFacets := [⟨"身份范围", "用于识别同一时点的农民候选，不直接认定联盟成员。"⟩] }
                         , { description := "「工」与「农」在词内并列，不能据此认定任何具体成员。" }
                       | NOUN "联盟" =>
                           model_word allianceHead : ObjectId := ⟨"cn.constitution.workerPeasantAlliance"⟩ =>
-                            { explanation := "联盟为中心词；工农限定其构成方向，不认定个案成员。",
-                              value := .term allianceHead }
+                            { explanation := "联盟为中心词；工农限定其构成方向，不认定个案成员。" }
                       , { description := "「工农联盟」指一个联盟对象；「工」和「农」限定其构成方向。"
                           model := some ``stateNature.alliance
                           formalization := fun node => export_term workerPeasantAllianceTerm models
@@ -211,7 +200,6 @@ formalized_article article1
                       ⟨⟨"cn.constitution.peoplesDemocraticDictatorship"⟩,
                         stateNature.reading.retained⟩ =>
                     { explanation := "对象类别是政治制度。"
-                      value := .term regime
                       scopeFacets := [⟨"概念范围", "指人民民主专政这一政治制度，不从词项推出具体机关权限。"⟩,
                         ⟨"构词", "整个用语作名词；「专政」可有动作义，但本句不把「民主」定为其方式状语。"⟩] })
             | PART "的" =>
@@ -375,7 +363,6 @@ formalized_article article1
                 ⟨⟨"cn.constitution.socialistSystem"⟩, stateNature.ideology⟩
               exposes =>
               { explanation := "具体制度是否符合条件，由「社会主义制度」短语的解释按时点核查。"
-                value := (.term classification)
                 scopeFacets := [⟨"概念范围", "此处保留归类条件；是否符合，要对具体对象核对。"⟩] }
       , { description := "「制度」提供待归类的对象；本短语继承「社会主义」的读法，不另选一次。"
           scope := [
@@ -468,34 +455,32 @@ formalized_article article1
       | PROPN "中国共产党" export_term cpcTerm =>
           model_word root_field party : TemporalOrganization := ⟨⟨"cn-cpc"⟩⟩ =>
             { explanation := "本节点定义本句所指的中国共产党组织对象，并保留既有标识。"
-              value := .term party
               scopeFacets := [⟨"主体", "只标识所指组织；本句的生效时点不是其成立日期，也不据此推定具体职权。"⟩] }
       | VERB "领导" export_term partyLeadershipTerm =>
           model_word leading : (TemporalConcept ObjectId) :=
             ⟨⟨"cn.constitution.art1.partyLeadership"⟩, [partyLeadership.reading]⟩ =>
             { explanation := "在本句定义党的领导动作；与第一款同字，不因此沿用第一款的解释或推定具体职权。"
-              value := .term leading
               scopeFacets := [⟨"动作范围", "只指本句所述的党的领导，不推定具体职权。"⟩] }
     -- AI 层级原文：动词短语｜是中国特色社会主义最本质的特征
     | VERB
       | AUX "是" =>
         model_word modality : CnLaw.NKind := .definition =>
           { explanation := "把中国共产党领导连接到中国特色社会主义，具体限定由特征节点给出。"
-            value := (.term (fun (feature : Option (OrgId × ObjectId)) (leader : OrgId) (act : ObjectId) =>
-                feature = some (leader, act)))
+            value := .termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant)
+                (leader action : ObjectId) =>
+              (partyLeadership.feature Instant clock).matchesRoles
+                [(⟨"role.actor"⟩, leader), (⟨"role.action"⟩, action)])
             scopeFacets := [⟨"述谓", "把党的领导关系作为该主义的特征，不把主体等同于特征。"⟩] }
       -- AI 层级原文：名词短语｜中国特色社会主义最本质的特征
       | NOUN
         | NOUN "中国特色社会主义" export_term socialismWithChineseCharacteristicsTerm =>
-              ClauseTree.word
-                ⟨spelling, "referent",
-                  "与既有主义概念共用身份和解释；不指某日实行的具体制度。",
-                  (.termAtType (fun Instant (clock : CnLaw.TemporalValidity.EditionClock Instant)
-                      (readingsAt : Instant → ObjectId → List ConceptReading) (instant : Instant) =>
-                    let subject := (partyLeadership.feature Instant clock).left
-                    (subject, readingsAt instant subject))),
-                  [⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩,
-                   ⟨"构词", "可以识别「中国特色」和「社会主义」，但不能由构词自动引入其他条文的读法。"⟩], []⟩
+              model_word featureSubject : ObjectId := ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩ =>
+                { explanation := "与既有主义概念共用身份和解释；不指某日实行的具体制度。"
+                  value := .termAtType (fun Instant (readingsAt : Instant → ObjectId → List ConceptReading)
+                      (instant : Instant) => (featureSubject, readingsAt instant featureSubject))
+                  scopeFacets := [
+                    ⟨"概念范围", "指时变中国特色社会主义这个主义概念，不指某时点实行的一项具体制度。"⟩,
+                    ⟨"构词", "可以识别「中国特色」和「社会主义」，但不能由构词自动引入其他条文的读法。"⟩] }
         -- AI 层级原文：名词短语｜最本质的特征
         | NOUN export_term mostEssentialFeatureTerm
           -- AI 层级原文：形容词短语·修饰｜最本质的
@@ -508,7 +493,6 @@ formalized_article article1
             | NOUN "本质" =>
                 model_word essence : ObjectId := ⟨"cn.constitution.art1.essentialFeature"⟩ =>
                     { explanation := "本质性是对特征的定性限定；本句另由程度副词修饰它。"
-                      value := (.term essence)
                       scopeFacets := [⟨"限定范围", "限定特征是否本质；程度由「最」另行限定。"⟩] }
             | PART "的"
               , { explanation := "把由最和本质组合成的限定接到特征上。"
@@ -518,22 +502,35 @@ formalized_article article1
             , { description := "「最」给出本质特征关系的程度属性。"
                 formalization := fun node =>
                   model_phrase featureDegree :=
-                    (fun (Instant : Type) (clock : CnLaw.TemporalValidity.EditionClock Instant) =>
+                    (fun (Instant : Type) (clock : CnLaw.TemporalValidity.EditionClock Instant)
+                      (required : List (ObjectId × ObjectId))
+                      (readingApplies : ConceptReading → Instant → Bool) (instant : Instant) =>
                       let feature := partyLeadership.feature Instant clock
-                      (⟨(feature.left, feature.kind, feature.right),
-                        (⟨"cn.constitution.art1.featureDegree"⟩ : ObjectId), partyLeadership.degree,
-                        feature.period, feature.basis, feature.affirmed⟩ :
-                        TemporalRelation Instant (ObjectId × ObjectId × (OrgId × ObjectId))
-                          ObjectId ObjectId)) => node }
-          -- AI：程度属性沿用同一条本质特征关系的端点、时效和依据。
-          -- 只有选定解释并查询某一时点时，才从同一关系投影属性；2018 年新增不追溯。
+                      if feature.matchesRoles required then
+                        feature.history.uniqueAttributeAt readingApplies
+                          (⟨"property.degree"⟩) instant
+                      else none) => node }
+          -- AI：先由角色确定整条特征关系，再在相应时点查询该关系的程度属性。
           | NOUN "特征" =>
               model_word root_time_field feature :
                 ((Instant : Type) → CnLaw.TemporalValidity.EditionClock Instant →
-                  TemporalRelation Instant ObjectId ObjectId (OrgId × ObjectId)) :=
-                (fun _ clock => TemporalRelation.during partyLeadership.reading.retainedWindow clock
-                  partyLeadership.reading ⟨"cn.constitution.socialismWithChineseCharacteristics"⟩
-                  partyLeadership.essence (partyLeadership.party.id, partyLeadership.leading.id)) =>
+                  TemporalObjectRelation Instant ObjectId (Option ObjectId)
+                    ObjectId ObjectId ObjectId CnLaw.LawSource.SourceText) :=
+                (fun Instant clock =>
+                  let relationId : ObjectId := ⟨"relation.feature.socialism-with-chinese-characteristics.party-leadership"⟩
+                  let participants : List (ObjectId × ObjectId) := [
+                    (⟨"role.subject"⟩, partyLeadership.featureSubject),
+                    (⟨"role.actor"⟩, partyLeadership.party.objectId),
+                    (⟨"role.action"⟩, partyLeadership.leading.id)]
+                  let period : PropertyPeriod Instant := ⟨fun instant =>
+                    (partyLeadership.reading.retainedWindow).statusAtInstant clock instant == .inForce⟩
+                  let datedProperty (key value : ObjectId) :
+                      TemporalFactRelation Instant ObjectId ObjectId ObjectId CnLaw.LawSource.SourceText :=
+                    ⟨relationId, key, value, period, .interpreted partyLeadership.reading⟩
+                  ⟨fun role => participants.lookup role,
+                    ⟨relationId, [partyLeadership.reading],
+                      [datedProperty (⟨"property.feature-kind"⟩) partyLeadership.essence,
+                       datedProperty (⟨"property.degree"⟩) partyLeadership.degree]⟩⟩) =>
                 { explanation := "把中国特色社会主义与中国共产党领导连接为有时效、有法源的特征关系。"
                   value := .termAtType feature
                   scopeFacets := [⟨"关系范围", "只指相应时点的最本质特征，不将党的领导等同于该主义。"⟩] }
@@ -547,7 +544,6 @@ formalized_article article1
       | VERB "禁止" export_term prohibitionTerm =>
             (model_word root_field modality : CnLaw.NKind := .prohibition =>
             { explanation := "这条禁令属于中华人民共和国宪法；针对后述行为，不把中华人民共和国当作破坏行为的主体。"
-              value := (.term modality)
               scopeFacets := [
                 ⟨"规范后果", "只判断行为是否受该禁令约束，不在此判定处罚。"⟩] })
       -- AI 层级原文：从句｜任何组织或者个人破坏社会主义制度
@@ -658,7 +654,6 @@ formalized_article article1
               model_word root_field action : (TemporalConcept ObjectId) :=
                 ⟨⟨"cn.constitution.art1.damage"⟩, prohibitUndermine.reading.retained⟩ =>
                 { explanation := "禁令所指的动作；按时点和法源查询解释，具体事实是否构成破坏须另核。"
-                  value := .term action
                   scopeFacets := [⟨"动作范围", "只指禁令中的破坏动作，个案是否构成破坏另须核对。"⟩] }
           -- AI 层级原文：名词短语｜社会主义制度
           | NOUN
@@ -671,8 +666,7 @@ formalized_article article1
                           [⟨"概念范围", "未另选时沿用第一款的限定；客体仍须按本款的制度归类核对。"⟩], []⟩
             | NOUN "制度" =>
                 model_word systemHead : ObjectId := ⟨"cn.constitution.art1.systemCategory"⟩ =>
-                  { explanation := "是受保护的制度类别；只有款首所选解释核对这一制度是否属于社会主义。",
-                    value := .term systemHead }
+                  { explanation := "是受保护的制度类别；只有款首所选解释核对这一制度是否属于社会主义。" }
             , { description := "「社会主义制度」直接复用款首术语及其解释；本句只确定它是「破坏」的宾语。"
                 model := some ``prohibitUndermine.systemReading
                 formalization := fun node =>
@@ -695,7 +689,7 @@ import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«001-StateNature»
 namespace CnLaw.ConstitutionArticle1Checks
 open CnLaw.Semantics.Constitution.GeneralPrinciple
 open CnLaw.Syntax
-open CnLaw.Objects (ObjectId PersonId)
+open CnLaw.Objects (ObjectId PersonId TemporalObjectRelation)
 open CnLaw.TemporalValidity (Day)
 
 private def nature := "中华人民共和国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家。"
@@ -706,6 +700,11 @@ private def ban := "禁止任何组织或者个人破坏社会主义制度。"
 private def rows := article1.reviewProjection.sentences
 
 #guard rows.length == 19
+
+#guard (⟨"property.degree"⟩ : ObjectId).under ⟨"property"⟩
+#guard !(⟨"property.degree"⟩ : ObjectId).under ⟨"prop"⟩
+#guard (⟨"property..degree"⟩ : ObjectId).path?.isNone
+#guard stateNature.subject.objectId.key == "cn-prc"
 
 -- Direct word values are available to review and to terminology consumers.
 example : stateNature.prcTerm.exportedModel.value.id = ⟨"cn-prc"⟩ := rfl
@@ -818,18 +817,31 @@ example : stateNature.allianceComposition.previous.right = stateNature.workerSta
 example : stateNature.allianceComposition.next.right = stateNature.peasantStatus := rfl
 example : stateNature.workerStatus ≠ stateNature.peasantStatus := by decide
 
+-- The authored rule selects separate classification and membership relations.
+example (holdsAt : Bool → ObjectId → ObjectId → ObjectId → Prop) (instant : Bool) (object : ObjectId) :
+    stateNature.workerClassLiteral Bool [] (fun _ _ => true) holdsAt instant object =
+      (holdsAt instant object ⟨"relation.classification"⟩ stateNature.workerPersonKind →
+        (none : Option Bool) = some true →
+        holdsAt instant object ⟨"relation.membership"⟩ (stateNature.workers Bool).id) := rfl
+
 -- Worker evidence belongs to one person, identity and instant.
 #guard
-  let worker : PersonId := ⟨"worker-fixture"⟩
-  let other : PersonId := ⟨"other-fixture"⟩
+  let worker : ObjectId := ⟨"fixture.identity.worker"⟩
+  let other : ObjectId := ⟨"fixture.identity.other"⟩
+  let holder : ObjectId := ⟨"role.holder"⟩
   let source := (stateNature.model Day).reading.source
-  let record : CnLaw.LegalModel.TemporalRelation Bool PersonId Unit ObjectId :=
-    ⟨worker, (), stateNature.workerStatus, ⟨id⟩, .recorded source, true⟩
-  let answer := CnLaw.LegalModel.TemporalRelation.uniqueTruthAt [record] (fun _ _ => true)
-  answer worker () stateNature.workerStatus true == some true &&
-    answer worker () stateNature.workerStatus false == none &&
-    answer other () stateNature.workerStatus true == none &&
-    answer worker () stateNature.peasantStatus true == none
+  let id : ObjectId := ⟨"fixture.relation.identity"⟩
+  let record (value : Bool) : TemporalObjectRelation Bool ObjectId (Option ObjectId)
+      ObjectId ObjectId Bool CnLaw.LawSource.SourceText :=
+    ⟨fun role => if role == holder then some worker else none,
+      ⟨id, [], [⟨id, stateNature.workerStatus, value, ⟨fun instant => instant⟩, .recorded source⟩]⟩⟩
+  let answer := TemporalObjectRelation.uniqueAttributeAtFor [record true]
+  answer [(holder, worker)] (fun _ _ => true) stateNature.workerStatus true == some true &&
+    answer [(holder, worker)] (fun _ _ => true) stateNature.workerStatus false == none &&
+    answer [(holder, other)] (fun _ _ => true) stateNature.workerStatus true == none &&
+    answer [(holder, worker)] (fun _ _ => true) stateNature.peasantStatus true == none &&
+    TemporalObjectRelation.uniqueAttributeAtFor [record true, record false]
+      [(holder, worker)] (fun _ _ => true) stateNature.workerStatus true == none
 
 -- Test the named relations at their actual source windows and endpoints.
 #guard
@@ -843,14 +855,18 @@ example : stateNature.workerStatus ≠ stateNature.peasantStatus := by decide
 
 #guard
   let clock := CnLaw.TemporalValidity.dateClock
+  let roles := [
+    (⟨"role.subject"⟩, partyLeadership.featureSubject),
+    (⟨"role.actor"⟩, partyLeadership.party.objectId),
+    (⟨"role.action"⟩, partyLeadership.leading.id)]
   let degree := partyLeadership.featureDegree Day clock
-  let feature := partyLeadership.feature Day clock
-  let answer := CnLaw.LegalModel.TemporalRelation.uniqueTruthAt [degree] (fun _ _ => true)
-  !degree.period.contains 20180310 && degree.period.contains 20180311 &&
-    answer (feature.left, feature.kind, feature.right) degree.kind partyLeadership.degree 20180311 ==
-      some true &&
-    answer (feature.left, feature.kind, (stateNature.subject.id, feature.right.2))
-      degree.kind partyLeadership.degree 20180311 == none
+  degree roles (fun _ _ => true) 20180310 == none &&
+    degree roles.reverse (fun _ _ => true) 20180311 == some partyLeadership.degree &&
+    degree roles (fun _ _ => false) 20180311 == none &&
+    degree [(⟨"role.actor"⟩, stateNature.subject.objectId)]
+      (fun _ _ => true) 20180311 == none &&
+    degree (roles ++ [(⟨"role.unsupported"⟩, stateNature.subject.objectId)])
+      (fun _ _ => true) 20180311 == none
 
 #guard
   let object : ObjectId := ⟨"fixture-system"⟩

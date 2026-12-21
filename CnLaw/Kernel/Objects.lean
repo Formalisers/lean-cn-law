@@ -1,4 +1,5 @@
 import CnLaw.Kernel.LegalModel
+import Lean.Data.Name
 
 /-!
 # 法律对象、人员与性质
@@ -26,6 +27,23 @@ abbrev PersonId := CnLaw.OfficeHolding.PersonId
 structure ObjectId where
   key : String
   deriving DecidableEq, Repr
+
+namespace ObjectId
+
+/-- Interpret dots as segment separators for hierarchy queries. The key
+itself remains verbatim, including when an old key has an invalid path. -/
+def path? (id : ObjectId) : Option Lean.Name :=
+  let segments := id.key.splitOn "."
+  if segments.all (fun segment => !segment.isEmpty) then
+    some (segments.foldl Lean.Name.str .anonymous)
+  else none
+
+def under (id ancestor : ObjectId) : Bool :=
+  match id.path?, ancestor.path? with
+  | some path, some head => head.isPrefixOf path
+  | _, _ => false
+
+end ObjectId
 
 /-- 指定某个对象的分类和性质。分类不同于身份，性质的含义由调用方决定。 -/
 structure ObjectProfile (Identity : Type u) (Classification : Type v) (Property : Type w) where
@@ -82,6 +100,26 @@ properties are separate from the identity of each endpoint. -/
 structure TemporalObjectRelation (Instant Role Identity RelationId Key Value Source : Type) where
   participants : Role → Identity
   history : CnLaw.LegalModel.TemporalObject Instant RelationId Key Value Source
+
+/-- Match the requested roles independently of their order and number. -/
+def TemporalObjectRelation.matchesRoles [BEq Identity]
+    (relation : TemporalObjectRelation Instant Role (Option Identity) RelationId Key Value Source)
+    (required : List (Role × Identity)) : Bool :=
+  required.all fun (role, identity) => relation.participants role == some identity
+
+/-- Compare all applicable observations for the requested roles. Conflicting
+values and missing evidence both leave the property unresolved. -/
+def TemporalObjectRelation.uniqueAttributeAtFor [BEq Identity] [DecidableEq RelationId]
+    [DecidableEq Key] [DecidableEq Value]
+    (relations : List (TemporalObjectRelation Instant Role (Option Identity) RelationId Key Value Source))
+    (required : List (Role × Identity))
+    (readingApplies : CnLaw.Interpretation.Reading Source → Instant → Bool)
+    (key : Key) (instant : Instant) : Option Value :=
+  let values := (relations.filter (·.matchesRoles required)).flatMap fun relation =>
+    (relation.history.attributesAt readingApplies key instant).map (·.value)
+  match values.eraseDups with
+  | [value] => some value
+  | _ => none
 
 /-- AI：一个可引用的行为事实。参与者按角色连接中立对象；缺少某个角色
 不证明没有该参与者。动作保留自己的标识，由查询选用的解释按实际时点判读。

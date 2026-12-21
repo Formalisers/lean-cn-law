@@ -12,10 +12,12 @@ open CnLaw.LegalModel
 reuse the declared group identity and never infer actual members from its name. -/
 namespace GroupClaims
 
-variable {Group Status : Type}
+open CnLaw.Objects (ObjectId TemporalObjectRelation)
 
-def classification (group : (Time : Type) → TemporalConcept Group) (kind : Lean.Name)
-    (Time : Type) (hasKindAt : Time → Group → Lean.Name → Prop) (instant : Time) : Prop :=
+variable {Group Kind Status : Type}
+
+def classification (group : (Time : Type) → TemporalConcept Group) (kind : Kind)
+    (Time : Type) (hasKindAt : Time → Group → Kind → Prop) (instant : Time) : Prop :=
   hasKindAt instant (group Time).id kind
 
 def membership (group : (Time : Type) → TemporalConcept Group)
@@ -23,18 +25,36 @@ def membership (group : (Time : Type) → TemporalConcept Group)
     (instant : Time) (identity : Identity) : Prop :=
   belongsAt instant identity (group Time).id
 
-def memberKind (group : (Time : Type) → TemporalConcept Group) (kind : Lean.Name)
-    (Time Identity : Type) (hasKindAt : Time → Identity → Lean.Name → Prop)
+def memberKind (group : (Time : Type) → TemporalConcept Group) (kind : Kind)
+    (Time Identity : Type) (hasKindAt : Time → Identity → Kind → Prop)
     (belongsAt : Time → Identity → Group → Prop) (instant : Time) (identity : Identity) : Prop :=
   membership group Time Identity belongsAt instant identity → hasKindAt instant identity kind
 
 def membershipFromStatus (group : (Time : Type) → TemporalConcept Group)
-    (kind : Lean.Name) (status : Status)
-    (Time Identity : Type) (hasKindAt : Time → Identity → Lean.Name → Prop)
+    (kind : Kind) (status : Status)
+    (Time Identity : Type) (hasKindAt : Time → Identity → Kind → Prop)
     (hasStatusAt : Time → Identity → Status → Prop) (belongsAt : Time → Identity → Group → Prop)
     (instant : Time) (identity : Identity) : Prop :=
   hasKindAt instant identity kind →
     hasStatusAt instant identity status → membership group Time Identity belongsAt instant identity
+
+/-- A membership reading from independent category and dated status evidence.
+The proposition retains both premises for the same object and instant. -/
+def membershipFromDatedStatus
+    (group : (Time : Type) → TemporalConcept ObjectId)
+    (category status : ObjectId) (Instant : Type)
+    (records : List (TemporalObjectRelation Instant ObjectId
+      (Option ObjectId) ObjectId ObjectId
+      Bool CnLaw.LawSource.SourceText))
+    (readingApplies : ConceptReading → Instant → Bool)
+    (holdsAt : Instant → ObjectId → ObjectId →
+      ObjectId → Prop) :=
+  membershipFromStatus group category status Instant ObjectId
+    (fun instant object kind => holdsAt instant object ⟨"relation.classification"⟩ kind)
+    (fun instant object key =>
+      TemporalObjectRelation.uniqueAttributeAtFor records
+        [(⟨"role.holder"⟩, object)] readingApplies key instant = some true)
+    (fun instant object target => holdsAt instant object ⟨"relation.membership"⟩ target)
 
 end GroupClaims
 
