@@ -979,6 +979,10 @@ import CnLaw.Semantics.Constitution.«3-StateInstitutions».«085-StateCouncilId
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«086-StateCouncilOrganization»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«087-StateCouncilTerm»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«088-StateCouncilMeetings»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«089-StateCouncilPowers»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«090-StateCouncilDepartmentalWork»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«091-StateCouncilAudit»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«092-StateCouncilAccountability»
 import CnLaw.Semantics.Constitution.«3-StateInstitutions».«112-AutonomousOrganComposition»
 import CnLaw.Semantics.Constitutional.AntiForeignSanctions.Countermeasures
 import CnLaw.Semantics.Constitutional.AntiSecession.MeasuresAndProtection

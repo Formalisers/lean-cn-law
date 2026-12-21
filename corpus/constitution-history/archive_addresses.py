@@ -15,10 +15,11 @@ def plain_sentences(text):
 _ITEM_HEADING = re.compile(r"^[（(][〇零一二三四五六七八九十百两0-9]+[）)]")
 
 
-_CONGRESS_LISTS = {
-    62: ("全国人民代表大会行使下列职权：", 15),
-    63: ("全国人民代表大会有权罢免下列人员：", 5),
-    67: ("全国人民代表大会常务委员会行使下列职权：", 21),
+_NUMBERED_LISTS = {
+    62: ("全国人民代表大会行使下列职权：", 15, 16),
+    63: ("全国人民代表大会有权罢免下列人员：", 5, 6),
+    67: ("全国人民代表大会常务委员会行使下列职权：", 21, 22),
+    89: ("国务院行使下列职权：", 18, 18),
 }
 
 
@@ -29,14 +30,13 @@ def _item_marker(ordinal):
     return "（" + prefix + (digits[units] if units else "") + "）"
 
 
-def _numbered_congress_segments(paragraphs, edition, article):
+def _numbered_segments(paragraphs, edition, article):
     """Locate the printed list by its item markers, preserving internal punctuation."""
-    intro, base_count = _CONGRESS_LISTS[article]
+    intro, base_count, current_count = _NUMBERED_LISTS[article]
     if not paragraphs or paragraphs[0] != intro:
         raise ValueError(f"article {article} list introduction missing")
     items = paragraphs[1:]
-    # The 2018 amendment inserted one supervisory-commission item in each list.
-    expected = base_count + (edition == "2018-03-11")
+    expected = current_count if edition == "2018-03-11" else base_count
     if len(items) != expected:
         raise ValueError(f"article {article} item coverage incomplete")
     for ordinal, text in enumerate(items, 1):
@@ -76,8 +76,8 @@ def addressable_editions(article):
     rows = article_evidence(article)["editions"]
     for row in rows:
         paragraphs = row["paragraphs"] or []
-        if article in _CONGRESS_LISTS:
-            head, printed = _numbered_congress_segments(paragraphs, row["edition"], article)
+        if article in _NUMBERED_LISTS:
+            head, printed = _numbered_segments(paragraphs, row["edition"], article)
             row["printed_items"] = printed
             row["paragraphs"] = [head + "".join(printed)]
             continue

@@ -61,15 +61,15 @@ formalized_article article87
                   model_word legislativeTerm : ObjectId := termLength.tenure =>
                     { explanation := "同第六十条的任期概念。", value := .term legislativeTerm }
       | ADJ "相同" =>
-          model_word equality : NKind := .definition =>
+          model_word equality : (Nat → Nat → Bool) := (fun left right => left == right) =>
             { explanation := "两机关每届任期相同。", value := .term equality }
       , { formalization := fun node =>
           model_phrase root_field rule :
-            (OrgId × OrgRef × CnLaw.LegalModel.ScopeQuantifier × ObjectId) :=
-            (duration.cabinet, duration.legislature, duration.everyCabinetTerm,
-              duration.cabinetTerm) =>
-          model_phrase sameDuration :=
-            (fun (cabinetYears congressYears : Nat) => cabinetYears == congressYears) => node }
+            ((OrgId × CnLaw.LegalModel.ScopeQuantifier × ObjectId) ×
+              (OrgRef × CnLaw.LegalModel.ScopeQuantifier × ObjectId)) :=
+            ((duration.cabinet, duration.everyCabinetTerm, duration.cabinetTerm),
+              (duration.legislature, duration.everyLegislativeTerm, duration.legislativeTerm)) =>
+          model_phrase sameDuration := duration.equality => node }
     | PUNCT "。"
   -- AI 层级原文：句子｜总理、副总理、国务委员连续任职不得超过两届。
   | S limit source 87 "2"
@@ -142,7 +142,8 @@ private def states : List FactStatus := [.established, .negated, .undetermined]
 open CnLaw.Semantics.Constitution
 open CnLaw.Semantics.Constitution.StateCouncilOrganization (composition)
 #guard duration.rule ==
-  (⟨"cn-state-council"⟩, powerOrgans.npc, .universal, ⟨"cn.constitution.art60.tenure"⟩)
+  ((⟨"cn-state-council"⟩, .universal, ⟨"cn.constitution.art60.tenure"⟩),
+    (powerOrgans.npc, .universal, ⟨"cn.constitution.art60.tenure"⟩))
 #guard duration.sameDuration 5 5 && duration.sameDuration 6 6 && !duration.sameDuration 5 6
 #guard limit.offices == [.premier, .vicePremier, .stateCouncillor]
 #guard limit.force == .prohibition

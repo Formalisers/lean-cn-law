@@ -1228,6 +1228,7 @@ structure SelectedNode (Value : Type u) where
   spelling : String := ""
   binding : Option Value := none
   isModifier : Bool := false
+  adjunctDistribution : AdjunctDistribution := .unresolved
   sourceAddress : Option (Nat × CnLaw.LawSource.ArticlePosition) := none
 
 /-- A typed numbered phrase can determine the enclosing sentence model.
@@ -1253,6 +1254,7 @@ def ClauseTree.numberedSelection (tree : ClauseTree Component)
         | .terminal _ word, [] => ({ spelling := word.text }, [])
         | .phrase category kind, _ =>
           ({ isModifier := kind == .adjunction
+             adjunctDistribution := (category.note.map (·.adjunctDistribution)).getD .unresolved
              sourceAddress := category.note.bind (·.sourceAddress) }, remaining)
         | _, _ => ({}, remaining)
       let (projected, rest) := children.foldl (fun (seen, pending) (visit : Reader) =>

@@ -49,8 +49,13 @@ class HistoricalTexts(unittest.TestCase):
     def test_archive_addresses_do_not_treat_printed_items_as_paragraphs(self):
         from archive_addresses import addressable_editions
 
-        with self.assertRaisesRegex(ValueError, "article 89 has printed items"):
-            addressable_editions(89)
+        from unittest.mock import patch
+
+        unknown = {"editions": [{"edition": "2018-03-11",
+                                "paragraphs": ["引导句：", "（一）测试项。"]}]}
+        with patch("archive_addresses.article_evidence", return_value=unknown):
+            with self.assertRaisesRegex(ValueError, "article 90 has printed items"):
+                addressable_editions(90)
         for row in addressable_editions(30):
             self.assertEqual(len(row["paragraphs"]), 3)
             self.assertEqual(row["paragraphs"][0],
@@ -60,7 +65,7 @@ class HistoricalTexts(unittest.TestCase):
             self.assertTrue(row["paragraphs"][0].startswith("国家在必要时得设立特别行政区。"))
 
     def test_congress_powers_are_addressed_as_printed_items(self):
-        from archive_addresses import _numbered_congress_segments, sentence_source_evidence
+        from archive_addresses import _numbered_segments, sentence_source_evidence
 
         editions = {row["edition"]: row for row in sentence_source_evidence(62)}
         current = editions["2018-03-11"]
@@ -69,22 +74,22 @@ class HistoricalTexts(unittest.TestCase):
         for row in article_evidence(62)["editions"]:
             key, lines = row["edition"], row["paragraphs"]
             with self.subTest(edition=key):
-                introduction, items = _numbered_congress_segments(lines, key, 62)
+                introduction, items = _numbered_segments(lines, key, 62)
                 self.assertEqual(lines, [introduction, *items])
                 self.assertEqual([i for i, item in enumerate(items, 1) if item.count("；") > 1], [5, 6])
                 first, rest = items[4].split("；", 1)
                 broken = [introduction, *items[:4], first + "；", rest, *items[5:]]
                 with self.assertRaisesRegex(ValueError, "item coverage"):
-                    _numbered_congress_segments(broken, key, 62)
+                    _numbered_segments(broken, key, 62)
                 wrong_number = [introduction, *items[:6], "（八）" + items[6][len("（七）"):], *items[7:]]
                 with self.assertRaisesRegex(ValueError, "malformed printed item 7"):
-                    _numbered_congress_segments(wrong_number, key, 62)
+                    _numbered_segments(wrong_number, key, 62)
                 combined = [introduction, *items[:4], items[4] + items[5], *items[5:]]
                 with self.assertRaisesRegex(ValueError, "combined printed item 5"):
-                    _numbered_congress_segments(combined, key, 62)
+                    _numbered_segments(combined, key, 62)
 
     def test_standing_committee_powers_keep_versioned_item_addresses(self):
-        from archive_addresses import _numbered_congress_segments, sentence_source_evidence
+        from archive_addresses import _numbered_segments, sentence_source_evidence
 
         editions = {row["edition"]: row for row in sentence_source_evidence(67)}
         self.assertEqual(sum(len(row["numbered_groups"][0]["items"])
@@ -107,7 +112,28 @@ class HistoricalTexts(unittest.TestCase):
                 broken = [*lines[:-1], lines[-2][:lines[-2].index("）") + 1] +
                           lines[-1][lines[-1].index("）") + 1:]]
                 with self.assertRaisesRegex(ValueError, "malformed printed item"):
-                    _numbered_congress_segments(broken, key, 67)
+                    _numbered_segments(broken, key, 67)
+
+    def test_council_powers_keep_eighteen_items_and_versioned_text(self):
+        from archive_addresses import _numbered_segments, sentence_source_evidence
+
+        rows = list(sentence_source_evidence(89))
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            edition = row["edition"]
+            with self.subTest(edition=edition):
+                group, = row["numbered_groups"]
+                items = group["items"]
+                self.assertEqual((group["paragraph"], group["sentence"], len(items)), ("1", 1, 18))
+                self.assertEqual("生态文明建设" in items[5], edition == "2018-03-11")
+                self.assertEqual("和监察" in items[7], edition != "2018-03-11")
+                self.assertEqual("紧急状态" in items[15], edition >= "2004-03-14")
+                self.assertIn("指示", items[12])
+                self.assertNotIn("指示", items[13])
+                broken = ["国务院行使下列职权：", *items]
+                broken[13] = broken[13].replace("（十三）", "（十四）", 1)
+                with self.assertRaisesRegex(ValueError, "malformed printed item 13"):
+                    _numbered_segments(broken, edition, 89)
 
     def test_council_composition_printing_maps_to_three_legal_paragraphs(self):
         from archive_addresses import _composition_paragraphs, sentence_source_evidence

@@ -1,0 +1,178 @@
+import CnLaw.Semantics.Constitution.«1-GeneralPrinciples».«002-PopularSovereignty»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«057-CongressStatus»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«085-StateCouncilIdentity»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«069-StandingCommitteeAccountability»
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«070-SpecialCommittees»
+
+/-!
+# 国务院负责与报告工作
+
+分号前指全国人大。分号后只有全国人大闭会期间适用，接收机关为全国人大常委会。
+-/
+
+namespace CnLaw.Semantics.Constitution.StateCouncilAccountability
+open CnLaw CnLaw.Organization CnLaw.Objects CnLaw.Syntax
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
+open CnLaw.Semantics.Constitution.CongressStatus (standing)
+open CnLaw.Semantics.Constitution.StateCouncilIdentity (identity)
+
+/-- The addressee, two actions and conditioning legislature are independent. -/
+structure AccountabilityBranch where
+  addressee : OrgRef
+  responsibility : ObjectId
+  report : ObjectId
+  work : ObjectId
+  recessOf : Option OrgRef
+  deriving DecidableEq
+
+formalized_article article92
+  retained_from .enacted1982
+  where
+  -- AI 层级原文：句子｜国务院对全国人民代表大会负责并报告工作；在全国人民代表大会闭会期间，对全国人民代表大会常务委员会负责并报告工作。
+  | S accountability source 92 "1"
+    | PROPN "国务院" =>
+        use_term identity.cabinetTerm =>
+          model_word cabinet : OrgId := identity.cabinet =>
+            { explanation := "指第八十五条规定的国务院。", value := .term cabinet }
+    -- AI 层级原文：动词短语｜对全国人民代表大会负责并报告工作；在全国人民代表大会闭会期间，对全国人民代表大会常务委员会负责并报告工作
+    | VERB
+      -- AI 层级原文：动词短语｜对全国人民代表大会负责并报告工作
+      | VERB
+        -- AI 层级原文：介词短语·修饰｜对全国人民代表大会
+        | ADP .adjunction
+          | ADP "对",
+              { explanation := "负责与报告均面向这个机关。", value := .term accountability.recipient }
+          | PROPN "全国人民代表大会" =>
+              use_term powerOrgans.npcTerm =>
+                model_word recipient : OrgRef := powerOrgans.npc =>
+                  { explanation := "沿用第二条的全国人民代表大会。", value := .term recipient }
+        | VERB "负责" =>
+            model_word responsibility : ObjectId := CnLaw.Semantics.Constitution.StandingCommitteeAccountability.accountability.responsibility =>
+              { explanation := "负责与实际报告是不同义务。", value := .term responsibility }
+        | CCONJ "并" =>
+            ClauseTree.word { explanation := "负责与报告两者并列。", value := .term accountability.report }
+        -- AI 层级原文：动词短语｜报告工作
+        | VERB .conj
+          | VERB "报告" =>
+              model_word report : ObjectId := CnLaw.Semantics.Constitution.StandingCommitteeAccountability.accountability.report =>
+                { explanation := "报告指定机关。", value := .term report }
+          | NOUN "工作" =>
+              model_word work : ObjectId := ⟨"cn.constitution.art92.work"⟩ =>
+                { explanation := "报告国务院的工作。", value := .term work }
+        , { formalization := fun node =>
+            model_phrase root_field regular : AccountabilityBranch :=
+              ⟨accountability.recipient,accountability.responsibility,accountability.report,accountability.work,none⟩ => node }
+      | PUNCT "；"
+      -- AI 层级原文：动词短语｜在全国人民代表大会闭会期间，对全国人民代表大会常务委员会负责并报告工作
+      | VERB .conj
+        -- AI 层级原文：介词短语·修饰｜在全国人民代表大会闭会期间
+        | ADP .adjunction
+          | ADP "在",
+              { explanation := "仅本分句有时间条件。", value := .term accountability.recessOf }
+          -- AI 层级原文：名词短语｜全国人民代表大会闭会期间
+          | NOUN
+            | PROPN "全国人民代表大会" =>
+                use_term powerOrgans.npcTerm =>
+                  model_word recessOf : OrgRef := powerOrgans.npc =>
+                    { explanation := "沿用第二条的全国人民代表大会。", value := .term recessOf }
+            | VERB "闭会" =>
+                model_word recess : ObjectId := ⟨"cn.constitution.art92.recess"⟩ =>
+                  { explanation := "形成本分句的全国人大闭会条件。", value := .term recess }
+            | NOUN "期间",
+                { explanation := "当次事项处在该机关闭会期间。", value := .term accountability.recess }
+        | PUNCT "，"
+        -- AI 层级原文：动词短语｜对全国人民代表大会常务委员会负责并报告工作
+        | VERB
+          -- AI 层级原文：介词短语·修饰｜对全国人民代表大会常务委员会
+          | ADP .adjunction
+            | ADP "对",
+                { explanation := "负责与报告均面向这个机关。", value := .term accountability.recipient2 }
+            | PROPN "全国人民代表大会常务委员会" =>
+                use_term standing.npcscTerm =>
+                  model_word recipient2 : OrgRef := standing.committee =>
+                    { explanation := "沿用第五十七条的全国人大常委会。", value := .term recipient2 }
+          | VERB "负责" =>
+              model_word responsibility2 : ObjectId := CnLaw.Semantics.Constitution.StandingCommitteeAccountability.accountability.responsibility =>
+                { explanation := "负责与实际报告是不同义务。", value := .term responsibility2 }
+          | CCONJ "并" =>
+              ClauseTree.word { explanation := "负责与报告两者并列。", value := .term accountability.report2 }
+          -- AI 层级原文：动词短语｜报告工作
+          | VERB .conj
+            | VERB "报告" =>
+                model_word report2 : ObjectId := CnLaw.Semantics.Constitution.StandingCommitteeAccountability.accountability.report =>
+                  { explanation := "报告指定机关。", value := .term report2 }
+            | NOUN "工作" =>
+                model_word work2 : ObjectId := accountability.work =>
+                  { explanation := "报告国务院的工作。", value := .term work2 }
+          , { formalization := fun node =>
+              model_phrase root_field inRecess : AccountabilityBranch :=
+                ⟨accountability.recipient2,accountability.responsibility2,accountability.report2,
+                  accountability.work2,some accountability.recessOf⟩ => node }
+      , { formalization := fun node =>
+          model_phrase root_field rule : (OrgId × NKind × List AccountabilityBranch) :=
+            (accountability.cabinet, .duty, [accountability.regular,accountability.inRecess]) =>
+          model_phrase dutyAt :=
+            (fun (actor : OrgId) (recipient : OrgRef) (event action : ObjectId)
+                (isInRecess : OrgRef → ObjectId → FactStatus) =>
+              let applicable := rule.2.2.filter (fun branch =>
+                branch.addressee == recipient && (action == branch.responsibility || action == branch.report))
+              match applicable with
+              | [branch] =>
+                (FactStatus.ofBool (actor == accountability.cabinet)).and
+                  (branch.recessOf.elim .established (fun organ => isInRecess organ event))
+              | _ => .negated) =>
+          model_phrase performanceAt :=
+            (fun (actor : OrgId) (recipient : OrgRef) (event action : ObjectId)
+                (isInRecess : OrgRef → ObjectId → FactStatus)
+                (observed : OrgId → OrgRef → ObjectId → ObjectId → Option ObjectId → FactStatus) =>
+              let work := if action == accountability.regular.report then some accountability.regular.work else none
+              (dutyAt actor recipient event action isInRecess).and (observed actor recipient event action work)) => node }
+    | PUNCT "。"
+
+end CnLaw.Semantics.Constitution.StateCouncilAccountability
+
+/- CNLAW-EMBEDDED-TESTS
+import CnLaw.Semantics.Constitution.«3-StateInstitutions».«092-StateCouncilAccountability»
+import CnLawNational.N.Constitution.S001.Part002
+open CnLaw CnLaw.Organization CnLaw.Objects
+open CnLaw.Semantics.Constitution.StateCouncilAccountability
+open CnLaw.Semantics.Constitution.GeneralPrinciple (powerOrgans)
+open CnLaw.Semantics.Constitution.CongressStatus (standing)
+
+private def rows := article92.reviewProjection.sentences
+private def reference := CnLawNational.N.Constitution.S001.i_196.rules
+#guard rows.length == 6 && (rows.map (·.source.provision.edition)).eraseDups.length == 6
+#guard ((rows.filter (·.source.provision.edition == "2018-03-11")).map (·.source.quotation)) ==
+  reference.map (·.quote)
+#guard reference.map (·.kind) == [.duty]
+private def states : List FactStatus := [.established, .negated, .undetermined]
+
+private def council : OrgId := ⟨"cn-state-council"⟩
+private def first : ObjectId := ⟨"session-one"⟩
+private def other : ObjectId := ⟨"session-two"⟩
+#guard accountability.regular.addressee == powerOrgans.npc &&
+  accountability.regular.recessOf == none &&
+  accountability.inRecess.addressee == standing.committee &&
+  accountability.inRecess.recessOf == some powerOrgans.npc
+#guard states.all fun state =>
+  let recess := fun organ event =>
+    if (organ,event) == (powerOrgans.npc,first) then state
+    else if (organ,event) == (standing.committee,first) then .established else .undetermined
+  [accountability.regular.responsibility,accountability.regular.report].all fun act =>
+    accountability.dutyAt council powerOrgans.npc first act recess == .established &&
+    accountability.dutyAt council standing.committee first act recess == state &&
+    accountability.dutyAt council standing.committee other act recess == .undetermined &&
+    accountability.dutyAt ⟨"another-organ"⟩ standing.committee first act recess == .negated
+
+#guard states.all fun state =>
+  let recess := fun organ event => FactStatus.ofBool ((organ,event) == (powerOrgans.npc,first))
+  let observed := fun actor recipient event action scope =>
+    if (actor,recipient,event,action,scope) ==
+      (council,standing.committee,first,accountability.inRecess.report,some accountability.inRecess.work)
+    then state else .undetermined
+  accountability.performanceAt council standing.committee first accountability.inRecess.report recess observed == state &&
+  accountability.performanceAt council standing.committee first accountability.inRecess.responsibility recess observed ==
+    .undetermined &&
+  accountability.performanceAt council powerOrgans.npc first accountability.regular.report recess observed == .undetermined
+
+CNLAW-END-TESTS -/

@@ -41,7 +41,10 @@ private def detail : CongressDetails → Operand
   | .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr item)))))))) => .object item
 
 private def details (tree : RoseTree (SelectedNode CongressDetails)) : RoseTree (SelectedNode Operand) :=
-  tree.map fun node => ⟨node.spelling, node.binding.map detail, node.isModifier, node.sourceAddress⟩
+  tree.map fun node =>
+    { spelling := node.spelling, binding := node.binding.map detail
+      isModifier := node.isModifier, adjunctDistribution := node.adjunctDistribution
+      sourceAddress := node.sourceAddress }
 
 @[legal_auxiliary "逐项片段保留原字和已选中词值"]
 private abbrev ItemTree := RoseTree (SelectedNode Operand)
