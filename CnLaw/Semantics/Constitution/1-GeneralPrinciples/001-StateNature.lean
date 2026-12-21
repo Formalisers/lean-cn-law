@@ -447,16 +447,13 @@ formalized_article article1
         -- AI 层级原文：专名短语·修饰｜中华人民共和国的
         | PROPN .adjunction
           | PROPN "中华人民共和国" =>
-              use_term stateNature.prcTerm =>
-                model_word root_field owner : TemporalOrganization :=
-                  stateNature.subject =>
-                  { explanation := "复用第一款定义的同一国家对象。"
-                    value := .term owner
-                    scopeFacets := [⟨"主体", "只标识相对于谁判断根本制度。"⟩] }
+              use_term stateNature.prcTerm as root_field owner =>
+                { explanation := "复用第一款定义的同一国家对象。"
+                  scopeFacets := [⟨"主体", "只标识相对于谁判断根本制度。"⟩] }
           | PART "的"
             , { explanation := "以中华人民共和国为参照，判断具体制度是否具有根本地位。"
                 value :=
-                  (.term (⟨stateNature.subject.id,
+                  (.term (⟨fundamentalSystem.owner.id,
                     fundamentalSystem.model.expected⟩ : PropertyAttribution OrgId fundamentalSystem.model.Shape))
                 scopeFacets := [⟨"归属", "「的」只确定参照对象，不在此处判定哪个制度具有根本地位。"⟩] }
         -- AI 层级原文：名词短语｜根本制度
@@ -692,11 +689,8 @@ formalized_article article1
                     value := .term systemHead }
             , { description := "「社会主义制度」直接复用款首术语及其解释；本句只确定它是「破坏」的宾语。"
                 model := some ``prohibitUndermine.systemReading
-                formalization := fun node => use_term fundamentalSystem.socialistSystemTerm =>
-                  model_phrase systemReading := (fun (requested : Option Lean.Name) =>
-                    (CnLaw.Syntax.NodeCompetition.Alternatives.selected?
-                      fundamentalSystem.socialismInterpretations requested).map fun candidate =>
-                        candidate.interpret fundamentalSystem.model.reading) =>
+                formalization := fun node =>
+                  use_term fundamentalSystem.socialistSystemTerm as systemReading =>
                   model_phrase applicableSystemReading :=
                     (fun (kind : ObjectId) (requested : Option Lean.Name) =>
                       if kind == prohibitUndermine.systemHead then systemReading requested else none) => node }
@@ -724,6 +718,22 @@ private def ban := "禁止任何组织或者个人破坏社会主义制度。"
 private def rows := article1.reviewProjection.sentences
 
 #guard rows.length == 19
+
+-- The use site derives the same subject and keeps the defining roster's default.
+example : fundamentalSystem.owner.id = ⟨"cn-prc"⟩ := rfl
+
+#guard (fundamentalSystem.socialismInterpretations.selected? none).map Terminology.Candidate.key ==
+    some `article1SocialismFromFirst
+
+example : prohibitUndermine.systemReading none =
+    (fundamentalSystem.socialismInterpretations.selected? none).map
+      (fun candidate => candidate.interpret fundamentalSystem.model.reading) := rfl
+
+example : prohibitUndermine.systemReading (some `article1SocialismAtDate) =
+    some (fundamentalSystem.socialismInterpretations.second.interpret
+      fundamentalSystem.model.reading) := rfl
+
+#guard (prohibitUndermine.systemReading (some `notDeclared)).isNone
 
 example : fundamentalSystem.classificationRef.field.name =
     ``fundamentalSystem.model.Shape.classification := rfl
