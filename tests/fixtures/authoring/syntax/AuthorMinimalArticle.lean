@@ -1,4 +1,4 @@
-import CnLaw.Syntax.Article
+import CnLaw.Syntax.Projection
 import CnLaw.Syntax.EditionRegistry
 import CnLaw.Kernel.Objects
 
@@ -21,5 +21,35 @@ formalized_article exampleArticle retained_from .enacted2020 where
 
 #guard registration.model.quotation == "机关登记事项。"
 #guard exampleArticle.reviewProjection.sentences.length == 1
+
+/-! Relative selections distinguish a direct relation from a non-nearest
+ancestor. Intervening nodes need not themselves declare a model. -/
+formalized_article ancestorExample retained_from .enacted2020 where
+  | S nesting source 2 "1"
+    | NOUN "甲" =>
+        model_word root_time_field subject : (Type → CnLaw.Organization.TemporalOrganization) :=
+          fun _ => ⟨⟨"example.outer"⟩⟩ =>
+          { explanation := "外层模型。", value := .termAtType subject }
+    | NOUN "乙" =>
+        model_word root_field innerValue : ObjectId := ⟨"example.inner"⟩ =>
+          { explanation := "内层模型。" }
+    | VERB .adjunction (outerRef := NodeProjection.field nesting.subjectBinding
+        `outer .modifier (fun shape => shape.subject))
+      | NOUN .adjunction (innerRef := NodeProjection.field nesting.subjectBinding
+          `inner .modifier (fun shape => shape.innerValue))
+        | PART "的" []
+        | PART "之" [-1]
+        | VERB .adjunction
+          | PART "在" [-2]
+          | NOUN .adjunction
+            | PART "所" [-3]
+    | PUNCT "。"
+
+#guard (nesting.model Nat).reading.source.quotation == "甲乙的之在所。"
+
+example : ((nesting.components.filter fun word =>
+    ["的", "之", "在", "所"].contains word.text).map (·.value)) =
+    [nesting.innerRef.review, nesting.outerRef.review, nesting.outerRef.review,
+      nesting.outerRef.review] := rfl
 
 end CnLaw.AuthorMinimalArticle

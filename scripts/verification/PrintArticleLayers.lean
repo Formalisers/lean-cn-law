@@ -4,7 +4,8 @@ private def leaves := [
   `CnLaw.Syntax.articleWrittenLeaf, `CnLaw.Syntax.articleWrittenReviewedLeaf,
   `CnLaw.Syntax.articleWrittenFieldsLeaf, `CnLaw.Syntax.articleWrittenLinkedLeaf,
   `CnLaw.Syntax.articleWrittenBoundLeaf,
-  `CnLaw.Syntax.articleWrittenReferenceLeaf, `CnLaw.Syntax.articleParentRelationLeaf]
+  `CnLaw.Syntax.articleWrittenReferenceLeaf, `CnLaw.Syntax.articleParentRelationLeaf,
+  `CnLaw.Syntax.articleAncestorRelationLeaf]
 private def retainedBranch (s : TSyntax `term) : Option (Option Syntax) :=
   match s with
   | `(node_version retained_from $_:term $[through $_:term]? => $tree:term) => some (some tree.raw)

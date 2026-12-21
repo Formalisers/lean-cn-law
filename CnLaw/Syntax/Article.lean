@@ -3082,6 +3082,9 @@ syntax (name := articleWrittenLinkedLeaf) "|" ident str "[" ident (", " ident)? 
 -- It is never inferred from the POS or spelling of the leaf.
 syntax (name := articleParentRelationLeaf) "|" ident str "[" "]"
   (&" at_slot " ident)? (colGt "," term:max)? : articleIndentedLine
+-- [-n] starts from the same parent as [] and climbs n more tree edges.
+syntax (name := articleAncestorRelationLeaf) "|" ident str "[" "-" num "]"
+  (colGt "," term:max)? : articleIndentedLine
 syntax (name := articleWrittenFieldsLeaf) "|" ident str ("." ident)?
   colGt "," term:max : articleIndentedLine
 syntax (name := articleWrittenBoundLeaf) "|" ident str "(" ident " := " term ")"
@@ -3255,6 +3258,7 @@ private partial def writtenQuotation (stx : Syntax) : String :=
       stx.isOfKind `CnLaw.Syntax.articleWrittenFieldsLeaf ||
       stx.isOfKind `CnLaw.Syntax.articleWrittenLinkedLeaf ||
       stx.isOfKind `CnLaw.Syntax.articleParentRelationLeaf ||
+      stx.isOfKind `CnLaw.Syntax.articleAncestorRelationLeaf ||
       stx.isOfKind `CnLaw.Syntax.articleWrittenBoundLeaf ||
       stx.isOfKind `CnLaw.Syntax.articleWrittenReferenceLeaf then
     stx[2].isStrLit?.getD ""
@@ -3391,9 +3395,22 @@ private def fixedCoordination (mapping : Name) (id : TSyntax `ident)
   `([$members,*])
 
 private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
-    (mapping : Name := .anonymous) :
+    (mapping : Name := .anonymous) (ancestors : List (Option IndentedParentRelation) := [])
+    (path : Name := `inheritedRelation) :
     MacroM (TSyntax `labelledTree) := do
   match line with
+  | `(articleIndentedLine| | $tag:ident $text:str [- $depth:num]
+        $[, $note:term]?) =>
+    if depth.getNat == 0 then Macro.throwErrorAt depth "use [] for the direct parent"
+    let some relation := ancestors[depth.getNat]? |
+      Macro.throwErrorAt depth "ancestor reference goes above the authored phrase tree"
+    let anchor := mkIdentFrom text path
+    let (selected, slot) ← match relation with
+      | some (.projected name _) => pure (.projected name false, some anchor)
+      | some (.pair first second _) => pure (.pair first second anchor, none)
+      | _ => Macro.throwErrorAt depth "the selected ancestor must declare a typed relation"
+    let marker ← `(articleIndentedLine| | $tag $text [] $[at_slot $slot]? $[, $note]?)
+    lowerIndentedLine (← inheritParentRelation (some selected) marker) mapping ancestors path
   | `(articleIndentedLine| | ($node:term)) => `(labelledTree| ($node))
   | `(articleIndentedLine| | $tag:ident $text:str ($name:ident := $value:term) $[, $review:term]?) =>
     let pos := mkIdentFrom tag (`UD.UPOS ++ tag.getId)
@@ -3491,14 +3508,14 @@ private partial def lowerIndentedLine (line : TSyntax `articleIndentedLine)
       | _ => none
     if collections.size > 1 then
       Macro.throwErrorAt line "expected one collection per coordination"
-    let native ← children.mapM fun (child : TSyntax `articleIndentedLine) => do
+    let native ← children.mapIdxM fun index (child : TSyntax `articleIndentedLine) => do
       if let `(articleIndentedLine| | $pos:ident $text:str []) := child then
         if !collections.isEmpty && pos.getId == `CCONJ && name.isNone && pair.isNone then
           let id := collections[0]!
           let members := mkIdentFrom id (mapping ++ id.getId)
           return ← lowerIndentedLine (← `(articleIndentedLine| | $pos $text ,
             { explanation := "连接本短语内按原文顺序列举的成员。", value := .term $members })) mapping
-      lowerIndentedLine (← inheritParentRelation parent child) mapping
+      lowerIndentedLine (← inheritParentRelation parent child) mapping (parent :: ancestors) (path.num index)
     let tree ← lowerPhraseTags tag marks native
     let child ← attachPhraseReview tree review
     let child ← match name, relation with
@@ -3538,7 +3555,7 @@ syntax:max (name := articleIndentedTerm) withPosition(
 private def lowerIndentedTerm (tree : TSyntax `term) : MacroM (TSyntax `term) := do
   let `((| $tag:ident $[. $marks:ident]* $children:articleIndentedLine* $[, $review:term]?)) := tree
     | Macro.throwErrorAt tree "expected an indented tree"
-  let native ← children.mapM (fun child => lowerIndentedLine child)
+  let native ← children.mapIdxM (fun index child => lowerIndentedLine child (path := .num `inheritedRelation index))
   let tree ← lowerPhraseTags tag marks native
   attachPhraseReview tree review
 
@@ -4404,7 +4421,8 @@ macro_rules
             Macro.throwErrorAt authoredItem "compact source requires explicit original words"
           let quotation := quote text
           let reading := mkIdentFrom mapping (mapping.getId.str "reading")
-          let native ← children.mapM (fun child => lowerIndentedLine child mapping.getId)
+          let native ← children.mapIdxM (fun index child =>
+            lowerIndentedLine child mapping.getId (path := .num `inheritedRelation index))
           let (number, path, declared) ← if inheritedFixed then do
             let some (articleAt, _) := rootReader
               | Macro.throwErrorAt paragraph "a relative sentence source needs an article source"
@@ -4507,7 +4525,7 @@ macro_rules
       authoredTree := ⟨lowered⟩
       -- AI: The typed subject already comes from the word in the root model.
       let binding := mkIdentFrom mapping (mapping.getId.str "subjectBinding")
-      if mentionsBinding binding.getId authoredTree.raw then
+      if mentionsBinding binding.getId authoredTreeWithProofs then
         clauseCommands := clauseCommands.push (← `(@[legal_auxiliary "AI: sentence-to-subject projection"]
           private def $binding :=
             CnLaw.LegalModel.BoundSentenceSyntax.mk (Sentence := $shape) $model (·.subject.id)))
