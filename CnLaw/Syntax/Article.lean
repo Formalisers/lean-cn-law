@@ -2737,6 +2737,12 @@ private partial def isExportedModelWord (s : Syntax) : Bool :=
     | `(owned_organization_word% $_:str in $inner:term) | `(($inner:term)) => isExportedModelWord inner.raw
     | _ => false)
 
+private def hasWordReviewValue (fields : TSyntaxArray ``Lean.Parser.Term.structInstField) : Bool :=
+  fields.any fun field =>
+    let head := field.raw[0][0]
+    if head.isIdent then head.getId.eraseMacroScopes.getRoot == `value
+    else head.isNatLit? == some 4  -- SourceComponent.value is the fourth field.
+
 /-- AI: Collect and lower named words in source order. No traversal per model field. -/
 private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
     (words : Array NamedModelWord) (ownedSpelling : Option (TSyntax `str) := none)
@@ -2746,11 +2752,12 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
       (⟨tree⟩ : TSyntax `term) then
     let `({ $fields:structInstField,* }) := render |
       Macro.throwErrorAt render "expected review fields; use_term supplies the node value"
+    if hasWordReviewValue fields.getElems then
+      Macro.throwErrorAt render "use_term supplies the node value"
     let editions ← reuseEditionEvidence scope tree
     let value ← `(Terminology.ExportedModel.reuse $(modelExportName termName) $editions (by decide))
     let lowered ← `(use_term $termName =>
-      model_word $role $name : (type_of% $value) := $value =>
-        { value := .term $name, $fields,* })
+      model_word $role $name : (type_of% $value) := $value => $render)
     return ← lowerNamedModelWords mapping lowered.raw words ownedSpelling scope
   if let `(owned_organization_word% $text:str in $body:term) := (⟨tree⟩ : TSyntax `term) then
     return ← lowerNamedModelWords mapping body.raw words (some text) scope
@@ -2786,7 +2793,10 @@ private partial def lowerNamedModelWords (mapping : Name) (tree : Syntax)
     let render ← match render with
       | `({ $fields:structInstField,* }) =>
         let spelling := mkIdentFrom name `spelling
-        `(({ text := $spelling, category := "", $fields,* } :
+        let fields ← if hasWordReviewValue fields.getElems then pure fields.getElems else do
+          let direct ← `(Lean.Parser.Term.structInstField| value := .term $name)
+          pure (fields.getElems.push direct)
+        `(({ text := $spelling, category := "", $fields:structInstField,* } :
           CnLaw.LegalModel.SourceComponent CnLaw.LegalModel.ReviewTypeBinding))
       | _ => pure render
     let anchor ← match anchor, field with

@@ -77,7 +77,6 @@ formalized_article article1
     | PROPN "中华人民共和国" export_term prcTerm =>
         model_word root_field subject : TemporalOrganization := ⟨⟨"cn-prc"⟩⟩ =>
           { explanation := "本节点定义条文所指的国家对象，并保留既有标识。"
-            value := .term subject
             scopeFacets := [⟨"主体", "只标识所指国家，不认定成立日期、组织类别或权限。"⟩] }
     -- AI 层级原文：动词短语｜是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家
     | VERB
@@ -111,8 +110,7 @@ formalized_article article1
                                   value := .term workerStatus }
                         | NOUN "人" =>
                             model_word workerPersonKind : Lean.Name := `person =>
-                                { explanation := "给出文义判断中的人的类别条件。"
-                                  value := .term workerPersonKind }
+                                { explanation := "给出文义判断中的人的类别条件。" }
                         , { description := "「工人」作为定语，内部的「工」给出身份限定，「人」给出对象类别条件。" }
                       | NOUN "阶级" =>
                           model_word workerClassHead : Lean.Name := `socialClass =>
@@ -719,8 +717,20 @@ private def rows := article1.reviewProjection.sentences
 
 #guard rows.length == 19
 
--- The use site derives the same subject and keeps the defining roster's default.
+-- Direct word values are available to review and to terminology consumers.
+example : stateNature.prcTerm.exportedModel.value.id = ⟨"cn-prc"⟩ := rfl
 example : fundamentalSystem.owner.id = ⟨"cn-prc"⟩ := rfl
+
+#guard ["中华人民共和国", "人"].all fun text =>
+  stateNature.syntax.components.any fun component =>
+    component.text == text && match component.value with
+    | .term _ => true
+    | _ => false
+
+#guard fundamentalSystem.syntax.components.any fun component =>
+  component.text == "是" && match component.value with
+  | .termWithExamples _ examples => !examples.isEmpty
+  | _ => false
 
 #guard (fundamentalSystem.socialismInterpretations.selected? none).map Terminology.Candidate.key ==
     some `article1SocialismFromFirst
